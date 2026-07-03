@@ -91,6 +91,10 @@ artifacts/
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt
 
+#Aspire CLI
+.aspire/
+.modules/
+
 # StyleCop
 StyleCopReport.xml
 
@@ -427,3 +431,9 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# Claude
+.claude/
+
+# LocalPilot
+.localpilot/

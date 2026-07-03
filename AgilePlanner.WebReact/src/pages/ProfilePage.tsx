@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Divider,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
+import { useGetMeQuery, useUpdateMeMutation } from "../store/api";
+import UserAvatar from "../components/UserAvatar";
+import LinkTypesSettings from "../components/LinkTypesSettings";
+
+// Resize/crop an uploaded image to a small square JPEG data URL so avatars stay tiny.
+function toResizedDataUrl(file: File, size = 128): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return reject(new Error("Canvas not supported"));
+        const scale = Math.max(size / img.width, size / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => reject(new Error("Could not read image"));
+      img.src = reader.result as string;
+    };
+    reader.onerror = () => reject(new Error("Could not read file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function ProfilePage() {
+  const { data: me } = useGetMeQuery();
+  const [updateMe, { isLoading: saving }] = useUpdateMeMutation();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [image, setImage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (me) {
+      setFirstName(me.firstName ?? "");
+      setLastName(me.lastName ?? "");
+      setImage(me.profileImageUrl ?? null);
+    }
+  }, [me]);
+
+  const pickFile = async (file?: File) => {
+    if (!file) return;
+    setError(null);
+    try {
+      setImage(await toResizedDataUrl(file));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load image.");
+    }
+  };
+
+  const save = async () => {
+    setError(null);
+    setSaved(false);
+    try {
+      await updateMe({ firstName: firstName || null, lastName: lastName || null, profileImageUrl: image }).unwrap();
+      setSaved(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save.");
+    }
+  };
+
+  const displayName = `${firstName} ${lastName}`.trim() || me?.username;
+
+  return (
+    <Box sx={{ maxWidth: 560 }}>
+      <Typography variant="h4" mb={2}>
+        Settings
+      </Typography>
+
+      <Card>
+        <CardContent>
+          <Typography variant="h6" gutterBottom>
+            Profile
+          </Typography>
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+              {error}
+            </Alert>
+          )}
+          {saved && (
+            <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSaved(false)}>
+              Profile saved.
+            </Alert>
+          )}
+
+          <Stack direction="row" spacing={3} alignItems="center" mb={3}>
+            <UserAvatar name={displayName} imageUrl={image} size={96} tooltip={false} />
+            <Box>
+              <Button
+                variant="outlined"
+                startIcon={<PhotoCameraIcon />}
+                onClick={() => fileRef.current?.click()}
+              >
+                Upload picture
+              </Button>
+              {image && (
+                <Button color="inherit" sx={{ ml: 1 }} onClick={() => setImage(null)}>
+                  Remove
+                </Button>
+              )}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => pickFile(e.target.files?.[0])}
+              />
+              <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+                {me?.username} · {me?.email}
+              </Typography>
+            </Box>
+          </Stack>
+
+          <Divider sx={{ mb: 3 }} />
+
+          <Stack spacing={2}>
+            <TextField label="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+            <TextField label="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+            <Box>
+              <Button variant="contained" onClick={save} disabled={saving}>
+                {saving ? "Saving…" : "Save changes"}
+              </Button>
+            </Box>
+          </Stack>
+        </CardContent>
+      </Card>
+
+      {/* Application-level configuration */}
+      <Box mt={3}>
+        <LinkTypesSettings />
+      </Box>
+    </Box>
+  );
+}

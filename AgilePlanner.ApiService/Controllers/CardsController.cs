@@ -1,0 +1,144 @@
+using AgilePlanner.ApiService.Services;
+using AgilePlanner.Dtos.Planner;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace AgilePlanner.ApiService.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api/v1/cards")]
+public class CardsController(
+    CardService svc,
+    BoardService boards,
+    SprintService sprints,
+    ProjectMemberService members) : ControllerBase
+{
+    private string CurrentUser =>
+        User?.Identity?.Name
+        ?? User?.FindFirst("preferred_username")?.Value
+        ?? "system";
+
+
+    private Task<bool> CanAccessProject(long projectId) => members.CanAccessAsync(projectId, User);
+
+    private async Task<bool> CanAccessCard(long cardId)
+    {
+        var card = await svc.GetDtoAsync(cardId);
+        return card is not null && await CanAccessProject(card.ProjectId);
+    }
+
+    // Mutations require edit rights (Observers are read-only).
+    private Task<bool> CanEditProject(long projectId) => members.CanEditAsync(projectId, User);
+
+    private async Task<bool> CanEditCard(long cardId)
+    {
+        var card = await svc.GetDtoAsync(cardId);
+        return card is not null && await CanEditProject(card.ProjectId);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetAll(
+        [FromQuery] long? boardId,
+        [FromQuery] long? sprintId,
+        [FromQuery] long? backlogProjectId,
+        [FromQuery] long? projectId,
+        [FromQuery] bool assignedToMe = false)
+    {
+        if (projectId.HasValue)
+        {
+            if (!await CanAccessProject(projectId.Value)) return Forbid();
+            return Ok(await svc.GetByProjectAsync(projectId.Value));
+        }
+        if (assignedToMe)
+        {
+            var userId = await members.ResolveUserIdAsync(User);
+            if (userId is null)
+            {
+                return Ok(Array.Empty<CardDto>());
+            }
+            var projectIds = await members.AccessibleProjectIdsAsync(userId.Value);
+            return Ok(await svc.GetAssignedToAsync(userId.Value, projectIds.ToList()));
+        }
+        if (sprintId.HasValue)
+        {
+            var sprint = await sprints.GetDtoAsync(sprintId.Value);
+            if (sprint is null || !await CanAccessProject(sprint.ProjectId)) return Forbid();
+            return Ok(await svc.GetBySprintAsync(sprintId.Value));
+        }
+        if (backlogProjectId.HasValue)
+        {
+            if (!await CanAccessProject(backlogProjectId.Value)) return Forbid();
+            return Ok(await svc.GetBacklogAsync(backlogProjectId.Value));
+        }
+        if (boardId.HasValue)
+        {
+            var board = await boards.GetDtoAsync(boardId.Value);
+            if (board is null || !await CanAccessProject(board.ProjectId)) return Forbid();
+            return Ok(await svc.GetByBoardAsync(boardId.Value));
+        }
+        return Ok(await svc.GetAllAsync());
+    }
+
+    [HttpGet("{id:long}")]
+    public async Task<IActionResult> Get(long id)
+    {
+        var dto = await svc.GetDtoAsync(id);
+        if (dto is null) return NotFound();
+        if (!await CanAccessProject(dto.ProjectId)) return Forbid();
+        return Ok(dto);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateCardDto c)
+    {
+        if (!await CanEditProject(c.ProjectId)) return Forbid();
+        var created = await svc.AddAsync(c, CurrentUser);
+        return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+    }
+
+    [HttpPut("{id:long}")]
+    public async Task<IActionResult> Update(long id, UpdateCardDto dto)
+    {
+        if (!await CanEditCard(id)) return Forbid();
+        var updated = await svc.UpdateAsync(id, dto);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
+    [HttpPut("{id:long}/move")]
+    public async Task<IActionResult> Move(long id, MoveCardDto move)
+    {
+        if (!await CanEditCard(id)) return Forbid();
+        var moved = await svc.MoveAsync(id, move);
+        return moved is null ? NotFound() : Ok(moved);
+    }
+
+    // Planning-board drag: changes only the card's sprint, preserving points/assignee/etc.
+    [HttpPut("{id:long}/sprint")]
+    public async Task<IActionResult> AssignSprint(long id, AssignCardSprintDto dto)
+    {
+        if (!await CanEditCard(id)) return Forbid();
+        var updated = await svc.AssignToSprintAsync(id, dto.SprintId);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
+    // Epic-board drag: changes only the card's epic membership.
+    [HttpPut("{id:long}/epic")]
+    public async Task<IActionResult> AssignEpic(long id, AssignCardEpicDto dto)
+    {
+        if (!await CanEditCard(id)) return Forbid();
+        var updated = await svc.AssignToEpicAsync(id, dto.EpicId);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(long id)
+    {
+        if (!await CanEditCard(id)) return Forbid();
+        var deleted = await svc.DeleteAsync(id);
+        return deleted ? NoContent() : NotFound();
+    }
+}

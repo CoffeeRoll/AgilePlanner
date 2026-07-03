@@ -1,0 +1,103 @@
+using AgilePlanner.ApiService.Services;
+using AgilePlanner.Dtos.Planner;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Threading.Tasks;
+
+namespace AgilePlanner.ApiService.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api/v1/sprints")]
+public class SprintsController(SprintService svc, ProjectMemberService members) : ControllerBase
+{
+    private string CurrentUser =>
+        User?.Identity?.Name
+        ?? User?.FindFirst("preferred_username")?.Value
+        ?? "system";
+
+
+    private async Task<bool> CanAccessSprint(long sprintId)
+    {
+        var sprint = await svc.GetDtoAsync(sprintId);
+        return sprint is not null && await members.CanAccessAsync(sprint.ProjectId, User);
+    }
+
+    private async Task<bool> IsSprintAdmin(long sprintId)
+    {
+        var sprint = await svc.GetDtoAsync(sprintId);
+        return sprint is not null && await members.IsAdminAsync(sprint.ProjectId, User);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetAll([FromQuery] long projectId, [FromQuery] bool activeOnly = false)
+    {
+        if (!await members.CanAccessAsync(projectId, User))
+        {
+            return Forbid();
+        }
+        if (activeOnly)
+        {
+            var active = await svc.GetActiveAsync(projectId);
+            return Ok(active);
+        }
+        return Ok(await svc.GetByProjectAsync(projectId));
+    }
+
+    [HttpGet("{id:long}")]
+    public async Task<IActionResult> Get(long id)
+    {
+        var dto = await svc.GetDtoAsync(id);
+        return dto is null ? NotFound() : Ok(dto);
+    }
+
+    // Creating (and reshaping/deleting) sprints is restricted to project admins; members
+    // still plan into them and can activate/complete.
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateSprintDto dto)
+    {
+        if (!await members.IsAdminAsync(dto.ProjectId, User)) return Forbid();
+        var created = await svc.AddAsync(dto, CurrentUser);
+        return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+    }
+
+    [HttpPut("{id:long}")]
+    public async Task<IActionResult> Update(long id, UpdateSprintDto dto)
+    {
+        if (!await IsSprintAdmin(id)) return Forbid();
+        var updated = await svc.UpdateAsync(id, dto);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
+    [HttpPost("{id:long}/activate")]
+    public async Task<IActionResult> Activate(long id)
+    {
+        var sprint = await svc.GetDtoAsync(id);
+        if (sprint is null) return NotFound();
+        if (!await members.CanEditAsync(sprint.ProjectId, User)) return Forbid();
+        if (sprint.StartDate is null || sprint.EndDate is null)
+        {
+            return BadRequest("Start and end dates are required before a sprint can be activated.");
+        }
+        var activated = await svc.ActivateAsync(id);
+        return activated is null ? NotFound() : Ok(activated);
+    }
+
+    [HttpPost("{id:long}/complete")]
+    public async Task<IActionResult> Complete(long id)
+    {
+        var sprint = await svc.GetDtoAsync(id);
+        if (sprint is null) return NotFound();
+        if (!await members.CanEditAsync(sprint.ProjectId, User)) return Forbid();
+        var completed = await svc.CompleteAsync(id);
+        return completed is null ? NotFound() : Ok(completed);
+    }
+
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(long id)
+    {
+        if (!await IsSprintAdmin(id)) return Forbid();
+        var deleted = await svc.DeleteAsync(id);
+        return deleted ? NoContent() : NotFound();
+    }
+}

@@ -1,0 +1,154 @@
+using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+using AgilePlanner.Dtos.Planner;
+using AutoMapper;
+using Microsoft.Extensions.Logging;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace AgilePlanner.ApiService.Services;
+
+public class ProjectService(
+    ProjectRepository _projectRepository,
+    BoardRepository _boardRepository,
+    ColumnRepository _columnRepository,
+    IMapper _mapper,
+    ILogger<ProjectService> _logger)
+{
+    public async Task<ProjectDto?> GetDtoAsync(long id)
+    {
+        var project = await _projectRepository.GetByIdAsync(id);
+        if (project is null)
+        {
+            return null;
+        }
+        var dto = _mapper.Map<ProjectDto>(project);
+        var all = (await _projectRepository.GetAllAsync()).ToDictionary(p => p.Id);
+        dto.EffectiveArchiveDeletedCards = ProjectHierarchy.ResolveArchiveDeletedCards(id, all);
+        return dto;
+    }
+
+    public async Task<IReadOnlyList<ProjectDto>> GetByIdsAsync(IReadOnlyCollection<long> ids)
+    {
+        var projects = await _projectRepository.GetByIdsAsync(ids);
+        var all = (await _projectRepository.GetAllAsync()).ToDictionary(p => p.Id);
+        var dtos = projects.Select(_mapper.Map<ProjectDto>).ToList();
+        foreach (var dto in dtos)
+        {
+            dto.EffectiveArchiveDeletedCards = ProjectHierarchy.ResolveArchiveDeletedCards(dto.Id, all);
+        }
+        return dtos;
+    }
+
+    public async Task<ProjectDto> AddAsync(CreateProjectDto dto, string createdBy)
+    {
+        var project = _mapper.Map<Project>(dto);
+        project.Key = await GenerateKeyAsync(dto.Key, dto.Name);
+        project.CreatedAt = DateTime.UtcNow;
+        project.UpdatedAt = DateTime.UtcNow;
+        project.CreatedByName = createdBy;
+
+        project = await _projectRepository.AddAsync(project);
+        _logger.LogInformation("Created project {ProjectId} ({Key})", project.Id, project.Key);
+
+        // Every project gets a ready-to-use default board with template columns,
+        // so the user lands on a working board without any extra setup.
+        await CreateDefaultBoardAsync(project, createdBy);
+
+        return _mapper.Map<ProjectDto>(project);
+    }
+
+    /// <summary>
+    /// Resolves the project key: sanitizes a requested key, or derives one from the name
+    /// (word initials, else first letters), then de-dupes against existing project keys.
+    /// </summary>
+    private async Task<string> GenerateKeyAsync(string? requested, string name)
+    {
+        var key = new string((requested ?? "").Where(char.IsLetterOrDigit).Take(6).ToArray()).ToUpperInvariant();
+
+        if (key.Length == 0)
+        {
+            var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(w => char.IsLetterOrDigit(w[0]))
+                .ToList();
+            key = words.Count >= 2
+                ? string.Concat(words.Take(4).Select(w => char.ToUpperInvariant(w[0])))
+                : new string(name.Where(char.IsLetter).Take(3).ToArray()).ToUpperInvariant();
+        }
+        if (key.Length == 0)
+        {
+            key = "PRJ";
+        }
+
+        var existing = (await _projectRepository.GetAllAsync())
+            .Select(p => p.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!existing.Contains(key))
+        {
+            return key;
+        }
+        for (var i = 2; ; i++)
+        {
+            var candidate = key + i;
+            if (!existing.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
+    }
+
+    private async Task CreateDefaultBoardAsync(Project project, string createdBy)
+    {
+        var board = await _boardRepository.AddAsync(new Board
+        {
+            ProjectId = project.Id,
+            Name = "Board",
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+            CreatedByName = createdBy,
+        });
+
+        var columns = BoardTemplates.ColumnsFor(project.Type);
+        for (var i = 0; i < columns.Count; i++)
+        {
+            await _columnRepository.AddAsync(new BoardColumn
+            {
+                BoardId = board.Id,
+                Name = columns[i],
+                Position = i,
+            });
+        }
+    }
+
+    public async Task<ProjectDto?> UpdateAsync(long id, UpdateProjectDto dto)
+    {
+        var project = await _projectRepository.GetByIdAsync(id);
+        if (project is null)
+        {
+            return null;
+        }
+
+        if (dto.ParentProjectId is long parentId)
+        {
+            var all = (await _projectRepository.GetAllAsync()).ToDictionary(p => p.Id);
+            if (parentId == id || !all.ContainsKey(parentId) || ProjectHierarchy.WouldCreateCycle(id, parentId, all))
+            {
+                throw new InvalidOperationException("Invalid parent project: it would create a cycle in the hierarchy.");
+            }
+        }
+
+        project.Name = dto.Name;
+        project.Description = dto.Description;
+        project.Type = (ProjectType)dto.Type;
+        project.ParentProjectId = dto.ParentProjectId;
+        project.ArchiveDeletedCards = dto.ArchiveDeletedCards;
+        project.UpdatedAt = DateTime.UtcNow;
+
+        project = await _projectRepository.UpdateAsync(project);
+        return (await GetDtoAsync(project.Id))!;
+    }
+
+    public Task<bool> DeleteAsync(long id) => _projectRepository.DeleteAsync(id);
+}

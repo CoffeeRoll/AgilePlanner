@@ -1,0 +1,61 @@
+import { CardType, ProjectType } from "./types";
+
+export function projectTypeLabel(t: ProjectType): string {
+  switch (t) {
+    case ProjectType.Scrum:
+      return "Scrum";
+    case ProjectType.Waterfall:
+      return "Waterfall";
+    case ProjectType.IssueTracker:
+      return "Issue tracker";
+    case ProjectType.Generic:
+      return "Generic";
+    default:
+      return "Kanban";
+  }
+}
+
+export function cardTypeLabel(t: CardType): string {
+  switch (t) {
+    case CardType.Bug:
+      return "Bug";
+    case CardType.Story:
+      return "Story";
+    case CardType.Epic:
+      return "Epic";
+    case CardType.Feature:
+      return "Feature";
+    default:
+      return "Task";
+  }
+}
+
+type ChipColor = "default" | "error" | "success" | "primary" | "info";
+
+export function cardTypeColor(t: CardType): ChipColor {
+  switch (t) {
+    case CardType.Bug:
+      return "error";
+    case CardType.Story:
+      return "success";
+    case CardType.Epic:
+      return "primary";
+    case CardType.Feature:
+      return "info";
+    default:
+      return "default";
+  }
+}
+
+/** Jira-style card reference like "AGP-42" (falls back to the raw id for legacy data). */
+export function cardRef(c: { projectKey?: string | null; number?: number | null; id: number }): string {
+  return c.projectKey && c.number ? `${c.projectKey}-${c.number}` : `#${c.id}`;
+}
+
+export function initials(name?: string | null): string {
+  if (!name) return "?";
+  const parts = name.split(" ").filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0][0]!.toUpperCase();
+  return (parts[0][0]! + parts[parts.length - 1][0]!).toUpperCase();
+}

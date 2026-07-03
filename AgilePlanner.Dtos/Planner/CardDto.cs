@@ -1,0 +1,53 @@
+using System;
+
+namespace AgilePlanner.Dtos.Planner
+{
+    public class CardDto
+    {
+        public long Id { get; set; }
+        public long ProjectId { get; set; }
+        public long? BoardId { get; set; }
+        public long? ColumnId { get; set; }
+        public long? SwimlaneId { get; set; }
+        public long? SprintId { get; set; }
+
+        /// <summary>Per-project sequence number; render with ProjectKey as "AGP-42".</summary>
+        public int Number { get; set; }
+
+        /// <summary>Short key of the owning project (enriched).</summary>
+        public string ProjectKey { get; set; } = string.Empty;
+
+        /// <summary>Parent epic card id, if any.</summary>
+        public long? EpicId { get; set; }
+
+        /// <summary>Parent epic title (enriched).</summary>
+        public string? EpicTitle { get; set; }
+
+        /// <summary>Parent epic color (enriched).</summary>
+        public string? EpicColor { get; set; }
+
+        /// <summary>Display color (hex); used by Epic cards.</summary>
+        public string? Color { get; set; }
+
+        public string Title { get; set; } = string.Empty;
+        public string? Description { get; set; }
+
+        /// <summary>Work item type: 0=Task, 1=Bug, 2=Story, 3=Epic, 4=Feature.</summary>
+        public int Type { get; set; }
+
+        public long? Priority { get; set; }
+        public long? SortOrder { get; set; }
+        public int? StoryPoints { get; set; }
+        public DateTime? CompletedAt { get; set; }
+
+        public Guid? AssignedUserId { get; set; }
+        public string? AssignedUserName { get; set; }
+        public string? AssignedUserImageUrl { get; set; }
+
+        public int CommentCount { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+        public DateTime UpdatedAt { get; set; }
+        public string CreatedByName { get; set; } = string.Empty;
+    }
+}
