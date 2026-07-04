@@ -35,10 +35,22 @@ namespace AgilePlanner.Dtos.Planner
         /// <summary>Work item type: 0=Task, 1=Bug, 2=Story, 3=Epic, 4=Feature.</summary>
         public int Type { get; set; }
 
+        /// <summary>Workflow state name. Cards start in "New"; "Closed" means complete.</summary>
+        public string State { get; set; } = "New";
+
         public long? Priority { get; set; }
         public long? SortOrder { get; set; }
         public int? StoryPoints { get; set; }
         public DateTime? CompletedAt { get; set; }
+
+        /// <summary>Optional planned start/due dates (timeline planning).</summary>
+        public DateTime? StartDate { get; set; }
+        public DateTime? DueDate { get; set; }
+
+        /// <summary>Attention flag and blocked status (set via the board's context menu).</summary>
+        public bool IsFlagged { get; set; }
+        public bool IsBlocked { get; set; }
+        public string? BlockedReason { get; set; }
 
         public Guid? AssignedUserId { get; set; }
         public string? AssignedUserName { get; set; }

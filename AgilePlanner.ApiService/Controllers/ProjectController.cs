@@ -18,7 +18,8 @@ public class ProjectController(ProjectService svc, ProjectMemberService members)
         ?? User?.FindFirst("preferred_username")?.Value
         ?? "system";
 
-    // Only projects the caller is a member of are visible.
+    // Projects the caller is a member of, plus public projects (viewable read-only:
+    // MyRole is null on those).
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
@@ -28,8 +29,10 @@ public class ProjectController(ProjectService svc, ProjectMemberService members)
             return Ok(Array.Empty<ProjectDto>());
         }
 
-        var ids = await members.AccessibleProjectIdsAsync(userId.Value);
-        var projects = (await svc.GetByIdsAsync(ids.ToList())).ToList();
+        var ids = (await members.AccessibleProjectIdsAsync(userId.Value))
+            .Union(await svc.PublicProjectIdsAsync())
+            .ToList();
+        var projects = (await svc.GetByIdsAsync(ids)).ToList();
         foreach (var p in projects)
         {
             p.MyRole = (int?)await members.GetRoleAsync(p.Id, userId.Value);
@@ -42,17 +45,18 @@ public class ProjectController(ProjectService svc, ProjectMemberService members)
     {
         var userId = await members.ResolveUserIdAsync(User);
         var role = userId is null ? null : await members.GetRoleAsync(id, userId.Value);
-        if (role is null)
-        {
-            return Forbid();
-        }
 
         var dto = await svc.GetDtoAsync(id);
         if (dto is null)
         {
             return NotFound();
         }
-        dto.MyRole = (int)role;
+        // Non-members may view public projects read-only (MyRole stays null).
+        if (role is null && !dto.IsPublic)
+        {
+            return Forbid();
+        }
+        dto.MyRole = (int?)role;
         return Ok(dto);
     }
 

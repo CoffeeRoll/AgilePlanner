@@ -15,6 +15,7 @@ namespace AgilePlanner.ApiService.Repositories
             return await _dbSet
                 .Where(c => !c.IsDeleted && c.BoardId == boardId)
                 .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
                 .ToListAsync();
         }
 
@@ -23,6 +24,7 @@ namespace AgilePlanner.ApiService.Repositories
             return await _dbSet
                 .Where(c => !c.IsDeleted && c.ProjectId == projectId)
                 .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
                 .ToListAsync();
         }
 
@@ -31,6 +33,7 @@ namespace AgilePlanner.ApiService.Repositories
             return await _dbSet
                 .Where(c => !c.IsDeleted && c.SprintId == sprintId)
                 .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
                 .ToListAsync();
         }
 
@@ -67,6 +70,7 @@ namespace AgilePlanner.ApiService.Repositories
             return await _dbSet
                 .Where(c => !c.IsDeleted && c.AssignedUserId == userId && projectIds.Contains(c.ProjectId))
                 .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
                 .ToListAsync();
         }
 
@@ -77,6 +81,34 @@ namespace AgilePlanner.ApiService.Repositories
             return await _dbSet
                 .Where(c => !c.IsDeleted && c.ProjectId == projectId && c.SprintId == null && c.Type != CardType.Epic)
                 .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
+                .ToListAsync();
+        }
+
+        /// <summary>Typeahead search within a project: matches the title (case-insensitive) or the
+        /// card number ("42" or "AGP-42"), optionally filtered by type. Capped, so dropdowns never
+        /// pull a project's entire card set.</summary>
+        public async Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, CardType? type, int limit)
+        {
+            var query = _dbSet.Where(c => !c.IsDeleted && c.ProjectId == projectId);
+            if (type is not null)
+            {
+                query = query.Where(c => c.Type == type);
+            }
+
+            var t = term.Trim().ToLower();
+            if (t.Length > 0)
+            {
+                // "AGP-42" or a bare "42" also matches by card number.
+                var dash = t.LastIndexOf('-');
+                int? number = int.TryParse(dash >= 0 ? t[(dash + 1)..] : t, out var parsed) ? parsed : null;
+                query = query.Where(c => c.Title.ToLower().Contains(t) || (number != null && c.Number == number));
+            }
+
+            return await query
+                .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
+                .Take(limit)
                 .ToListAsync();
         }
 
@@ -86,6 +118,7 @@ namespace AgilePlanner.ApiService.Repositories
             return await _dbSet
                 .Where(c => !c.IsDeleted && c.ColumnId == columnId && c.SwimlaneId == swimlaneId)
                 .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
                 .ToListAsync();
         }
 

@@ -11,13 +11,14 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Services;
 
 /// <summary>
-/// Owns project membership and the access checks built on top of it. A user must be a
-/// member of a project to access its data; only project admins can manage members or
-/// configure boards.
+/// Owns project membership and the access checks built on top of it. Members (and anyone,
+/// for public projects) can view a project's data; only members can change it, and only
+/// project admins can manage members or configure boards.
 /// </summary>
 public class ProjectMemberService(
     MembershipRepository _members,
     UserRepository _users,
+    ProjectRepository _projects,
     ILogger<ProjectMemberService> _logger)
 {
     /// <summary>
@@ -66,10 +67,20 @@ public class ProjectMemberService(
         return member?.Role;
     }
 
+    /// <summary>Read access: any member, or any signed-in user when the project is public.</summary>
     public async Task<bool> CanAccessAsync(long projectId, ClaimsPrincipal? principal)
     {
         var userId = await ResolveUserIdAsync(principal);
-        return userId is not null && await _members.GetAsync(projectId, userId.Value) is not null;
+        if (userId is null)
+        {
+            return false;
+        }
+        if (await _members.GetAsync(projectId, userId.Value) is not null)
+        {
+            return true;
+        }
+        var project = await _projects.GetByIdAsync(projectId);
+        return project?.IsPublic == true;
     }
 
     public async Task<bool> IsAdminAsync(long projectId, ClaimsPrincipal? principal)

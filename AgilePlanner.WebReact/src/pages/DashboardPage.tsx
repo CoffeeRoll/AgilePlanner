@@ -43,6 +43,10 @@ export default function DashboardPage() {
   const myOpen = myCards.filter((c) => !c.completedAt);
   const myOpenPoints = myOpen.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
 
+  // The dashboard is personal: public projects the user isn't a member of stay off it
+  // (they're still reachable from the sidebar and the Projects page).
+  const myProjects = projects.filter((p) => p.myRole != null);
+
   // Group assigned tasks by project so multi-project work stays readable.
   const byProject = projects
     .map((p) => ({ project: p, cards: myOpen.filter((c) => c.projectId === p.id) }))
@@ -62,7 +66,7 @@ export default function DashboardPage() {
 
       {/* Stats */}
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3, 1fr)" }, gap: 1.5, mb: 2 }}>
-        <Stat label="Projects" value={String(projects.length)} />
+        <Stat label="Projects" value={String(myProjects.length)} />
         <Stat label="Your open items" value={String(myOpen.length)} />
         <Stat label="Your open points" value={String(myOpenPoints)} />
       </Box>
@@ -126,7 +130,7 @@ export default function DashboardPage() {
             <Typography variant="h6" gutterBottom>
               Your Projects
             </Typography>
-            {projects.length === 0 ? (
+            {myProjects.length === 0 ? (
               <Box sx={{ p: 2, textAlign: "center" }}>
                 <Typography color="text.secondary" mb={1}>
                   You don't have any projects yet.
@@ -137,7 +141,7 @@ export default function DashboardPage() {
               </Box>
             ) : (
               <Stack spacing={1}>
-                {projects.map((p) => (
+                {myProjects.map((p) => (
                   <ProjectOverviewRow key={p.id} project={p} />
                 ))}
               </Stack>

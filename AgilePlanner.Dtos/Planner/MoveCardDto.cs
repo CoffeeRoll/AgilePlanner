@@ -7,7 +7,9 @@ namespace AgilePlanner.Dtos.Planner
 
         public long? SwimlaneId { get; set; }
 
-        /// <summary>Zero-based index within the target column+swimlane cell.</summary>
-        public int TargetIndex { get; set; }
+        /// <summary>Zero-based index within the target column+swimlane cell. Null keeps the
+        /// card's current sort order — used for cross-lane/cross-column drops, where only
+        /// same-cell drags may reposition.</summary>
+        public int? TargetIndex { get; set; }
     }
 }

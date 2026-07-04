@@ -13,5 +13,20 @@ namespace AgilePlanner.Dtos.Planner
 
         /// <summary>true=archive deleted cards, false=delete permanently, null=inherit from parent.</summary>
         public bool? ArchiveDeletedCards { get; set; }
+
+        /// <summary>true=any signed-in user can view read-only, false=members only, null=unchanged.</summary>
+        public bool? IsPublic { get; set; }
+
+        // Feature toggles; null leaves the current value unchanged.
+        public bool? EnableSprints { get; set; }
+        public bool? EnableEpics { get; set; }
+        public bool? EnableStoryPoints { get; set; }
+        public bool? EnablePoker { get; set; }
+        public bool? EnableReports { get; set; }
+        public bool? EnforceWipLimits { get; set; }
+        public bool? EnableGantt { get; set; }
+
+        /// <summary>Type for newly created cards; null leaves it unchanged.</summary>
+        public int? DefaultCardType { get; set; }
     }
 }

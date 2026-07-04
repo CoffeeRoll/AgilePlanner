@@ -26,7 +26,8 @@ import {
   useRevealPokerVotesMutation,
   useUpdateCardMutation,
 } from "../store/api";
-import { CardType, ProjectRole, type CardDto } from "../types";
+import { CardType, type CardDto } from "../types";
+import { canEditProject } from "../permissions";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import UserAvatar from "../components/UserAvatar";
 
@@ -40,7 +41,7 @@ export default function PokerPage() {
   const { data: cards = [] } = useGetProjectCardsQuery(projectId);
   const { data: me } = useGetMeQuery();
 
-  const canVote = project != null && project.myRole !== ProjectRole.Observer;
+  const canVote = canEditProject(project);
 
   const candidates = cards.filter((c) => c.type !== CardType.Epic && !c.completedAt && c.storyPoints == null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -135,6 +136,8 @@ function VotingPanel({ card, myUserId, canVote }: { card: CardDto; myUserId: str
           epicId: card.epicId,
           color: card.color,
           priority: card.priority,
+          startDate: card.startDate,
+          dueDate: card.dueDate,
           sortOrder: card.sortOrder,
           storyPoints: points,
           assignedUserId: card.assignedUserId,

@@ -65,6 +65,7 @@ public partial class Program
         builder.Services.AddScoped<CardLinkRepository>();
         builder.Services.AddScoped<LinkTypeRepository>();
         builder.Services.AddScoped<PokerVoteRepository>();
+        builder.Services.AddScoped<WorkflowStateRepository>();
 
         // Register services with the dependency injection container.
         builder.Services.AddScoped<CardService>();
@@ -79,6 +80,7 @@ public partial class Program
         builder.Services.AddScoped<CardLinkService>();
         builder.Services.AddScoped<LinkTypeService>();
         builder.Services.AddScoped<PokerService>();
+        builder.Services.AddScoped<WorkflowService>();
 
         // Add service defaults & Aspire client integrations.
         builder.AddServiceDefaults();

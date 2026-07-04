@@ -42,6 +42,10 @@ public class ProjectService(
         return dtos;
     }
 
+    /// <summary>Ids of projects any signed-in user may view read-only.</summary>
+    public async Task<IReadOnlyList<long>> PublicProjectIdsAsync()
+        => (await _projectRepository.GetAllAsync()).Where(p => p.IsPublic).Select(p => p.Id).ToList();
+
     public async Task<ProjectDto> AddAsync(CreateProjectDto dto, string createdBy)
     {
         var project = _mapper.Map<Project>(dto);
@@ -49,6 +53,7 @@ public class ProjectService(
         project.CreatedAt = DateTime.UtcNow;
         project.UpdatedAt = DateTime.UtcNow;
         project.CreatedByName = createdBy;
+        ApplyFeatureTemplate(project);
 
         project = await _projectRepository.AddAsync(project);
         _logger.LogInformation("Created project {ProjectId} ({Key})", project.Id, project.Key);
@@ -58,6 +63,41 @@ public class ProjectService(
         await CreateDefaultBoardAsync(project, createdBy);
 
         return _mapper.Map<ProjectDto>(project);
+    }
+
+    /// <summary>Seeds the feature flags from the project type. The type is only a starting
+    /// template — admins can toggle every feature afterwards in project settings.</summary>
+    private static void ApplyFeatureTemplate(Project project)
+    {
+        switch (project.Type)
+        {
+            case ProjectType.Kanban:
+                project.EnableSprints = false;
+                project.EnableReports = false;
+                project.EnableGantt = false;
+                project.EnforceWipLimits = true;
+                break;
+            case ProjectType.Scrum:
+                // Iteration-based rather than date-based; the timeline stays opt-in.
+                project.EnableGantt = false;
+                break;
+            case ProjectType.Waterfall:
+                project.EnableSprints = false;
+                project.EnableStoryPoints = false;
+                project.EnablePoker = false;
+                project.EnableReports = false;
+                break;
+            case ProjectType.IssueTracker:
+                project.EnableSprints = false;
+                project.EnableEpics = false;
+                project.EnableStoryPoints = false;
+                project.EnablePoker = false;
+                project.EnableReports = false;
+                project.EnableGantt = false;
+                project.DefaultCardType = CardType.Bug;
+                break;
+            // Generic keeps everything enabled (the entity defaults).
+        }
     }
 
     /// <summary>
@@ -118,6 +158,7 @@ public class ProjectService(
                 BoardId = board.Id,
                 Name = columns[i],
                 Position = i,
+                MappedState = BoardTemplates.MappedStateFor(i, columns.Count, columns[i]),
             });
         }
     }
@@ -144,6 +185,18 @@ public class ProjectService(
         project.Type = (ProjectType)dto.Type;
         project.ParentProjectId = dto.ParentProjectId;
         project.ArchiveDeletedCards = dto.ArchiveDeletedCards;
+        if (dto.IsPublic is bool isPublic)
+        {
+            project.IsPublic = isPublic;
+        }
+        if (dto.EnableSprints is bool sprints) project.EnableSprints = sprints;
+        if (dto.EnableEpics is bool epics) project.EnableEpics = epics;
+        if (dto.EnableStoryPoints is bool points) project.EnableStoryPoints = points;
+        if (dto.EnablePoker is bool poker) project.EnablePoker = poker;
+        if (dto.EnableReports is bool reports) project.EnableReports = reports;
+        if (dto.EnforceWipLimits is bool wip) project.EnforceWipLimits = wip;
+        if (dto.EnableGantt is bool gantt) project.EnableGantt = gantt;
+        if (dto.DefaultCardType is int defaultType) project.DefaultCardType = (CardType)defaultType;
         project.UpdatedAt = DateTime.UtcNow;
 
         project = await _projectRepository.UpdateAsync(project);

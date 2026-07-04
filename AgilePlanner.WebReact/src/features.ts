@@ -1,9 +1,9 @@
-import { CardType, ProjectType } from "./types";
+import { CardType, ProjectType, type ProjectDto } from "./types";
 
 /**
- * Feature set derived from a project's type. This is what makes the five project types
- * genuinely different: each type enables the workflows that fit it. Generic keeps
- * everything available (all optional). UI-level gating; the API allows all operations.
+ * A project's enabled feature set. The project TYPE is only a starting template — it seeds
+ * these flags server-side at creation; admins can toggle each feature afterwards in project
+ * settings. UI-level gating; the API allows all operations.
  */
 export interface ProjectFeatures {
   /** Sprint planning, activation, completion, archive. */
@@ -12,37 +12,45 @@ export interface ProjectFeatures {
   epics: boolean;
   /** Story-point estimation (and the points field on cards). */
   storyPoints: boolean;
-  /** Planning poker (requires storyPoints). */
+  /** Planning poker (works best with storyPoints). */
   poker: boolean;
   /** Sprint-based reports (burndown/velocity — requires sprints). */
   reports: boolean;
   /** Enforce WIP limits on the board: drops over the limit are blocked, not just flagged. */
   hardWip: boolean;
+  /** Timeline (Gantt) planning of epics and tasks by start/due dates. */
+  gantt: boolean;
   /** Default type for newly created cards. */
   defaultCardType: CardType;
 }
 
-export function projectFeatures(type: ProjectType): ProjectFeatures {
-  switch (type) {
-    case ProjectType.Kanban:
-      // Continuous flow: no iterations, the board IS the plan; WIP limits are enforced.
-      return { sprints: false, epics: true, storyPoints: true, poker: true, reports: false, hardWip: true, defaultCardType: CardType.Task };
-    case ProjectType.Scrum:
-      // Full iteration workflow.
-      return { sprints: true, epics: true, storyPoints: true, poker: true, reports: true, hardWip: false, defaultCardType: CardType.Task };
-    case ProjectType.Waterfall:
-      // Sequential phases; deliverables map to epics, no iteration mechanics.
-      return { sprints: false, epics: true, storyPoints: false, poker: false, reports: false, hardWip: false, defaultCardType: CardType.Task };
-    case ProjectType.IssueTracker:
-      // Ticket flow: priority-driven, no planning ceremony.
-      return { sprints: false, epics: false, storyPoints: false, poker: false, reports: false, hardWip: false, defaultCardType: CardType.Bug };
-    default:
-      // Generic: everything available, nothing enforced.
-      return { sprints: true, epics: true, storyPoints: true, poker: true, reports: true, hardWip: false, defaultCardType: CardType.Task };
-  }
+/** Used before the project loads: everything available, nothing enforced. */
+const ALL_ENABLED: ProjectFeatures = {
+  sprints: true,
+  epics: true,
+  storyPoints: true,
+  poker: true,
+  reports: true,
+  hardWip: false,
+  gantt: true,
+  defaultCardType: CardType.Task,
+};
+
+export function projectFeatures(project?: ProjectDto | null): ProjectFeatures {
+  if (!project) return ALL_ENABLED;
+  return {
+    sprints: project.enableSprints,
+    epics: project.enableEpics,
+    storyPoints: project.enableStoryPoints,
+    poker: project.enablePoker,
+    reports: project.enableReports,
+    hardWip: project.enforceWipLimits,
+    gantt: project.enableGantt,
+    defaultCardType: project.defaultCardType,
+  };
 }
 
-/** Copy for the project-type picker. */
+/** Copy for the project-type picker. Types are starting templates for the feature flags. */
 export const PROJECT_TYPE_INFO: { type: ProjectType; title: string; description: string; features: string }[] = [
   {
     type: ProjectType.Generic,
@@ -65,8 +73,8 @@ export const PROJECT_TYPE_INFO: { type: ProjectType; title: string; description:
   {
     type: ProjectType.Waterfall,
     title: "Waterfall",
-    description: "Sequential phases (requirements → design → implementation → verification). Deliverables are organized as epics.",
-    features: "Phase board · Backlog · Epics",
+    description: "Sequential phases (requirements → design → implementation → verification). Deliverables are organized as epics and planned on a timeline.",
+    features: "Phase board · Backlog · Epics · Timeline (Gantt)",
   },
   {
     type: ProjectType.IssueTracker,

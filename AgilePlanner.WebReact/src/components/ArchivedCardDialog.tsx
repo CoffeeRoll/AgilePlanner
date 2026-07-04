@@ -21,7 +21,8 @@ import UserAvatar from "./UserAvatar";
 interface Props {
   card: CardDto;
   cloning: boolean;
-  onClone: (card: CardDto) => void;
+  /** Omit to hide the clone action (read-only viewers can't create cards). */
+  onClone?: (card: CardDto) => void;
   onClose: () => void;
 }
 
@@ -107,9 +108,11 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Close</Button>
-        <Button variant="contained" startIcon={<ContentCopyIcon />} disabled={cloning} onClick={() => onClone(card)}>
-          {cloning ? "Cloning…" : "Clone to backlog"}
-        </Button>
+        {onClone && (
+          <Button variant="contained" startIcon={<ContentCopyIcon />} disabled={cloning} onClick={() => onClone(card)}>
+            {cloning ? "Cloning…" : "Clone to backlog"}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );

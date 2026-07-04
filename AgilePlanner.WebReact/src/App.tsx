@@ -10,6 +10,7 @@ import ReportsPage from "./pages/ReportsPage";
 import SprintsPage from "./pages/SprintsPage";
 import EpicsPage from "./pages/EpicsPage";
 import PokerPage from "./pages/PokerPage";
+import GanttPage from "./pages/GanttPage";
 import ProfilePage from "./pages/ProfilePage";
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/projects/:projectId/sprints" element={<SprintsPage />} />
           <Route path="/projects/:projectId/epics" element={<EpicsPage />} />
           <Route path="/projects/:projectId/poker" element={<PokerPage />} />
+          <Route path="/projects/:projectId/gantt" element={<GanttPage />} />
           <Route path="/projects/:projectId/archive" element={<ArchivePage />} />
           <Route path="/projects/:projectId/reports" element={<ReportsPage />} />
           <Route path="/boards/:boardId" element={<BoardPage />} />

@@ -30,15 +30,36 @@ public class Card : AuditableEntity
     /// <summary>Work item type (task, bug, story, etc.) so the product is not kanban-only.</summary>
     public CardType Type { get; set; } = CardType.Task;
 
+    /// <summary>Workflow state name. Every card starts in "New" and is complete exactly when
+    /// in "Closed" — independent of board structure, so editing columns can't corrupt
+    /// completion. Board columns map to states (BoardColumn.MappedState); a card whose state
+    /// no board column maps to is shown in the board's orphan list.</summary>
+    public string State { get; set; } = WorkflowState.NewName;
+
     public long? Priority { get; set; }
     public long? SortOrder { get; set; }
 
     /// <summary>Estimation in story points.</summary>
     public int? StoryPoints { get; set; }
 
-    /// <summary>Set when the card reaches the board's last ("done") column; cleared if moved back.
+    /// <summary>Set when the card enters the "Closed" state; cleared when it leaves it.
     /// Drives sprint burndown/burnup reports.</summary>
     public DateTime? CompletedAt { get; set; }
+
+    /// <summary>Attention marker (board right-click): highlights the card.</summary>
+    public bool IsFlagged { get; set; }
+
+    /// <summary>Blocked marker (board right-click): the card is waiting on something.</summary>
+    public bool IsBlocked { get; set; }
+
+    /// <summary>Optional note on what the card is blocked by; cleared when unblocked.</summary>
+    public string? BlockedReason { get; set; }
+
+    /// <summary>Optional planned start, for timeline (Gantt) planning.</summary>
+    public DateTime? StartDate { get; set; }
+
+    /// <summary>Optional due date, for timeline (Gantt) planning.</summary>
+    public DateTime? DueDate { get; set; }
 
     /// <summary>The user this card is assigned to, if any.</summary>
     public Guid? AssignedUserId { get; set; }

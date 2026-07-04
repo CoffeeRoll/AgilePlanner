@@ -145,6 +145,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<long>("BoardId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("MappedState")
+                        .HasColumnType("text");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
@@ -170,6 +173,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.Property<Guid?>("AssignedUserId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("BlockedReason")
+                        .HasColumnType("text");
 
                     b.Property<long?>("BoardId")
                         .HasColumnType("bigint");
@@ -199,10 +205,19 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long?>("EpicId")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("IsBlocked")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsFlagged")
                         .HasColumnType("boolean");
 
                     b.Property<int>("Number")
@@ -225,6 +240,13 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.Property<long?>("SprintId")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("StartDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<int?>("StoryPoints")
                         .HasColumnType("integer");
@@ -378,10 +400,37 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<long>("CreatedByUserId")
                         .HasColumnType("bigint");
 
+                    b.Property<int>("DefaultCardType")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
+                    b.Property<bool>("EnableEpics")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EnableGantt")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EnablePoker")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EnableReports")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EnableSprints")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EnableStoryPoints")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EnforceWipLimits")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsPublic")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Key")
@@ -508,6 +557,35 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Swimlanes");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.WorkflowState", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("CardType")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsFixed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("ProjectId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WorkflowStates");
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Board", b =>

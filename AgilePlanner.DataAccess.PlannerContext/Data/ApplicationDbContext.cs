@@ -30,6 +30,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<PokerVote> PokerVotes { get; set; }
 
+        public DbSet<WorkflowState> WorkflowStates { get; set; }
+
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
         {

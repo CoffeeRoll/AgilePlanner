@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   AppBar,
   Box,
-  Collapse,
   Divider,
   Drawer,
   IconButton,
@@ -12,12 +11,12 @@ import {
   ListItemIcon,
   ListItemText,
   ListSubheader,
+  MenuItem,
   Stack,
+  TextField,
   Toolbar,
   Typography,
 } from "@mui/material";
-import ExpandLessIcon from "@mui/icons-material/ExpandLess";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import MenuIcon from "@mui/icons-material/Menu";
 import SpaceDashboardIcon from "@mui/icons-material/SpaceDashboard";
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
@@ -28,8 +27,9 @@ import BarChartIcon from "@mui/icons-material/BarChart";
 import InventoryIcon from "@mui/icons-material/Inventory2";
 import SettingsIcon from "@mui/icons-material/Settings";
 import StyleIcon from "@mui/icons-material/Style";
+import ViewTimelineIcon from "@mui/icons-material/ViewTimeline";
 import LogoutIcon from "@mui/icons-material/Logout";
-import { Link as RouterLink, useLocation } from "react-router-dom";
+import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
 import { logout } from "../auth";
 import { useGetBoardQuery, useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectsQuery } from "../store/api";
 import { ProjectRole, type ProjectDto } from "../types";
@@ -37,6 +37,9 @@ import { projectFeatures } from "../features";
 import UserAvatar from "./UserAvatar";
 
 const DRAWER_WIDTH = 240;
+
+/** The last project shown in the sidebar, restored on the next visit. */
+const LAST_PROJECT_KEY = "agileplanner.sidebar.project";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -91,22 +94,43 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
 function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const { data: me } = useGetMeQuery();
   const displayName = me ? `${me.firstName ?? ""} ${me.lastName ?? ""}`.trim() || me.username : "";
   const { data: projects = [] } = useGetProjectsQuery();
 
-  // Resolve the project context from the route (boards resolve their project via the API)
-  // so the routed project's section auto-expands.
+  // Only assigned projects are switch targets; public projects are reached via the Projects page.
+  const assigned = projects.filter((p) => p.myRole != null);
+
+  // Resolve the project context from the route (boards resolve their project via the API).
   const projectMatch = location.pathname.match(/^\/projects\/(\d+)/);
   const boardMatch = location.pathname.match(/^\/boards\/(\d+)/);
   const routeBoardId = boardMatch ? Number(boardMatch[1]) : 0;
   const { data: routeBoard } = useGetBoardQuery(routeBoardId, { skip: !boardMatch });
   const routeProjectId = projectMatch ? Number(projectMatch[1]) : routeBoard?.projectId ?? 0;
 
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  // One project at a time: the routed one wins, else the last one used, else the first assigned.
+  const [lastId, setLastId] = useState<number>(() => Number(localStorage.getItem(LAST_PROJECT_KEY) ?? 0));
   useEffect(() => {
-    if (routeProjectId) setExpandedId(routeProjectId);
+    if (routeProjectId) {
+      localStorage.setItem(LAST_PROJECT_KEY, String(routeProjectId));
+      setLastId(routeProjectId);
+    }
   }, [routeProjectId]);
+
+  const currentId =
+    routeProjectId ||
+    (projects.some((p) => p.id === lastId) ? lastId : 0) ||
+    assigned[0]?.id ||
+    0;
+  const current = projects.find((p) => p.id === currentId) ?? null;
+
+  const switchProject = (id: number) => {
+    localStorage.setItem(LAST_PROJECT_KEY, String(id));
+    setLastId(id);
+    navigate(`/projects/${id}`);
+    onNavigate();
+  };
 
   const items = [
     {
@@ -147,27 +171,41 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
           ))}
         </List>
 
-        {projects.length > 0 && (
+        {(current || assigned.length > 0) && (
           <>
             <Divider />
             <List
               dense
               subheader={
                 <ListSubheader component="div" sx={{ lineHeight: "32px" }}>
-                  Your projects
+                  Project
                 </ListSubheader>
               }
             >
-              {projects.map((p) => (
-                <SidebarProject
-                  key={p.id}
-                  project={p}
-                  expanded={expandedId === p.id}
-                  onToggle={() => setExpandedId(expandedId === p.id ? null : p.id)}
-                  onNavigate={onNavigate}
-                  pathname={location.pathname}
-                />
-              ))}
+              <Box sx={{ px: 2, pb: 1 }}>
+                <TextField
+                  select
+                  size="small"
+                  fullWidth
+                  value={current ? String(current.id) : ""}
+                  onChange={(e) => switchProject(Number(e.target.value))}
+                  aria-label="Switch project"
+                >
+                  {/* A public project reached from the Projects page is shown while viewed,
+                      but only assigned projects are offered as switch targets. */}
+                  {current && current.myRole == null && (
+                    <MenuItem value={String(current.id)} disabled>
+                      {current.key} · {current.name} (read-only)
+                    </MenuItem>
+                  )}
+                  {assigned.map((p) => (
+                    <MenuItem key={p.id} value={String(p.id)}>
+                      {p.key} · {p.name}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Box>
+              {current && <ProjectNav project={current} pathname={location.pathname} onNavigate={onNavigate} />}
             </List>
           </>
         )}
@@ -201,22 +239,12 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
   );
 }
 
-interface SidebarProjectProps {
-  project: ProjectDto;
-  expanded: boolean;
-  onToggle: () => void;
-  onNavigate: () => void;
-  pathname: string;
-}
-
-/** One assigned project in the sidebar: name row + collapsible project navigation.
- * Items are filtered by the project type's feature set. */
-function SidebarProject({ project, expanded, onToggle, onNavigate, pathname }: SidebarProjectProps) {
-  // Board link needs the project's primary board; only fetched while expanded.
-  const { data: boards = [] } = useGetBoardsByProjectQuery(project.id, { skip: !expanded });
+/** Navigation for the sidebar's current project, filtered by the project type's feature set. */
+function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pathname: string; onNavigate: () => void }) {
+  const { data: boards = [] } = useGetBoardsByProjectQuery(project.id);
   const primaryBoard = boards[0];
   const isAdmin = project.myRole === ProjectRole.Admin;
-  const features = projectFeatures(project.type);
+  const features = projectFeatures(project);
   const base = `/projects/${project.id}`;
   const onBoardOfProject = primaryBoard != null && pathname === `/boards/${primaryBoard.id}`;
 
@@ -230,6 +258,9 @@ function SidebarProject({ project, expanded, onToggle, onNavigate, pathname }: S
       : []),
     ...(features.sprints
       ? [{ label: "Sprints", icon: <DirectionsRunIcon fontSize="small" />, to: `${base}/sprints`, selected: pathname === `${base}/sprints` }]
+      : []),
+    ...(features.gantt
+      ? [{ label: "Timeline", icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/gantt`, selected: pathname === `${base}/gantt` }]
       : []),
     ...(features.poker
       ? [{ label: "Poker", icon: <StyleIcon fontSize="small" />, to: `${base}/poker`, selected: pathname === `${base}/poker` }]
@@ -247,47 +278,20 @@ function SidebarProject({ project, expanded, onToggle, onNavigate, pathname }: S
 
   return (
     <>
-      <ListItem
-        disablePadding
-        secondaryAction={
-          <IconButton size="small" edge="end" onClick={onToggle} aria-label={expanded ? "Collapse" : "Expand"}>
-            {expanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
-          </IconButton>
-        }
-      >
-        <ListItemButton
-          component={RouterLink}
-          to={base}
-          onClick={onNavigate}
-          selected={!expanded && pathname.startsWith(base)}
-          sx={{ pr: 6 }}
-        >
-          <ListItemText
-            primary={project.name}
-            secondary={project.key}
-            primaryTypographyProps={{ noWrap: true, fontWeight: 600, variant: "body2" }}
-            secondaryTypographyProps={{ variant: "caption" }}
-          />
-        </ListItemButton>
-      </ListItem>
-      <Collapse in={expanded} timeout="auto" unmountOnExit>
-        <List dense disablePadding>
-          {subItems.map((item) => (
-            <ListItem key={item.label} disablePadding>
-              <ListItemButton
-                component={RouterLink}
-                to={item.to}
-                selected={item.selected}
-                onClick={onNavigate}
-                sx={{ pl: 4 }}
-              >
-                <ListItemIcon sx={{ minWidth: 32 }}>{item.icon}</ListItemIcon>
-                <ListItemText primary={item.label} primaryTypographyProps={{ variant: "body2" }} />
-              </ListItemButton>
-            </ListItem>
-          ))}
-        </List>
-      </Collapse>
+      {subItems.map((item) => (
+        <ListItem key={item.label} disablePadding>
+          <ListItemButton
+            component={RouterLink}
+            to={item.to}
+            selected={item.selected}
+            onClick={onNavigate}
+            sx={{ pl: 3 }}
+          >
+            <ListItemIcon sx={{ minWidth: 32 }}>{item.icon}</ListItemIcon>
+            <ListItemText primary={item.label} primaryTypographyProps={{ variant: "body2" }} />
+          </ListItemButton>
+        </ListItem>
+      ))}
     </>
   );
 }

@@ -25,6 +25,7 @@ import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import StyleIcon from "@mui/icons-material/Style";
+import ViewTimelineIcon from "@mui/icons-material/ViewTimeline";
 import {
   useCreateProjectMutation,
   useGetBoardsByProjectQuery,
@@ -171,7 +172,8 @@ export default function ProjectsPage() {
               />
               <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} multiline />
               <Typography variant="caption" color="text.secondary">
-                A board with starter columns for this type is created automatically.
+                A board with starter columns for this type is created automatically. The type is a
+                starting template — every feature can be toggled later in Settings.
               </Typography>
             </Stack>
           )}
@@ -199,7 +201,7 @@ function ProjectSummary({ project }: { project: ProjectDto }) {
   const { data: members = [] } = useGetMembersQuery(project.id);
 
   const isAdmin = project.myRole === ProjectRole.Admin;
-  const features = projectFeatures(project.type);
+  const features = projectFeatures(project);
   const activeSprint = sprints.find((s) => s.isActive);
   const board = boards[0];
 
@@ -214,6 +216,8 @@ function ProjectSummary({ project }: { project: ProjectDto }) {
             <Chip size="small" variant="outlined" label={project.key} />
             <Chip size="small" label={projectTypeLabel(project.type)} />
             {isAdmin && <Chip size="small" color="primary" variant="outlined" label="Admin" />}
+            {project.isPublic && <Chip size="small" variant="outlined" label="Public" />}
+            {project.myRole == null && <Chip size="small" label="Read-only" />}
           </Stack>
           {project.description && (
             <Typography variant="body2" color="text.secondary" mt={0.5}>
@@ -283,6 +287,17 @@ function ProjectSummary({ project }: { project: ProjectDto }) {
             to={`/projects/${project.id}/reports`}
           >
             Reports
+          </Button>
+        )}
+        {features.gantt && (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<ViewTimelineIcon />}
+            component={RouterLink}
+            to={`/projects/${project.id}/gantt`}
+          >
+            Timeline
           </Button>
         )}
         {isAdmin && (

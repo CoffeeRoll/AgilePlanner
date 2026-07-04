@@ -14,7 +14,8 @@ public partial class Program
             .WithExternalHttpEndpoints();
 
         // Add a Postgres database instance named "postgres" to be shared by multiple services.
-        var postgres = builder.AddPostgres("postgres");
+        var postgres = builder.AddPostgres("postgres")
+            .WithDataVolume();
 
         // Add a specific database named "postgresdb" within the "postgres" instance.
         var postgresDb = postgres.AddDatabase("postgresdb");

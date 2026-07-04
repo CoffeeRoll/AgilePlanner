@@ -25,6 +25,9 @@ public class ColumnService(ColumnRepository _columnRepository, IMapper _mapper)
     public async Task<BoardColumnDto> AddAsync(CreateBoardColumnDto dto)
     {
         var column = _mapper.Map<BoardColumn>(dto);
+        // A column represents a workflow state; unless mapped explicitly it represents
+        // the state named after itself.
+        column.MappedState = string.IsNullOrWhiteSpace(dto.MappedState) ? column.Name : dto.MappedState.Trim();
         column = await _columnRepository.AddAsync(column);
         return _mapper.Map<BoardColumnDto>(column);
     }
@@ -40,6 +43,10 @@ public class ColumnService(ColumnRepository _columnRepository, IMapper _mapper)
         column.Name = dto.Name;
         column.Position = dto.Position;
         column.WipLimit = dto.WipLimit;
+        if (!string.IsNullOrWhiteSpace(dto.MappedState))
+        {
+            column.MappedState = dto.MappedState.Trim();
+        }
 
         column = await _columnRepository.UpdateAsync(column);
         return _mapper.Map<BoardColumnDto>(column);

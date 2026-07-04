@@ -2,11 +2,10 @@ import { useEffect, useState } from "react";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
+  Autocomplete,
   Box,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
+  FormControlLabel,
   IconButton,
   Link,
   List,
@@ -14,11 +13,14 @@ import {
   ListItemText,
   MenuItem,
   Stack,
+  Switch,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  Tabs,
   TextField,
   Typography,
 } from "@mui/material";
@@ -33,11 +35,20 @@ import {
   useGetProjectQuery,
   useGetProjectsQuery,
   useGetUsersQuery,
+  useGetWorkflowQuery,
+  useAddWorkflowStateMutation,
+  useDeleteWorkflowStateMutation,
   useRemoveMemberMutation,
   useUpdateMemberRoleMutation,
   useUpdateProjectMutation,
 } from "../store/api";
-import { ProjectRole } from "../types";
+import { CardType, ProjectRole, type UserDto } from "../types";
+import { cardTypeLabel, projectTypeLabel } from "../labels";
+import { useDebounced } from "../hooks/useDebounced";
+import UserAvatar from "../components/UserAvatar";
+
+const userLabel = (u: UserDto) =>
+  u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username;
 
 export default function ProjectSettingsPage() {
   const projectId = Number(useParams().projectId);
@@ -46,7 +57,6 @@ export default function ProjectSettingsPage() {
 
   const { data: boards = [] } = useGetBoardsByProjectQuery(projectId, { skip: !isAdmin });
   const { data: members = [] } = useGetMembersQuery(projectId, { skip: !isAdmin });
-  const { data: users = [] } = useGetUsersQuery(undefined, { skip: !isAdmin });
   const { data: allProjects = [] } = useGetProjectsQuery(undefined, { skip: !isAdmin });
 
   const [createBoard] = useCreateBoardMutation();
@@ -58,12 +68,30 @@ export default function ProjectSettingsPage() {
   const [deleteProject, { isLoading: deleting }] = useDeleteProjectMutation();
   const navigate = useNavigate();
 
+  const [tab, setTab] = useState(0);
   const [boardName, setBoardName] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [addUserId, setAddUserId] = useState("");
+  const [addUser, setAddUser] = useState<UserDto | null>(null);
+  const [userSearch, setUserSearch] = useState("");
   const [addRole, setAddRole] = useState<ProjectRole>(ProjectRole.Member);
+
+  // Server-side typeahead: the user table is filtered and capped on the API. When the input
+  // still shows the picked user's label, search with "" so reopening lists the first matches.
+  const userTerm = useDebounced(addUser && userSearch === userLabel(addUser) ? "" : userSearch);
+  const { data: users = [] } = useGetUsersQuery(userTerm, { skip: !isAdmin });
   const [parent, setParent] = useState("");
   const [deleteBehavior, setDeleteBehavior] = useState("inherit"); // inherit | archive | delete
+  const [visibility, setVisibility] = useState("public"); // public | members
+  const [feat, setFeat] = useState({
+    sprints: true,
+    epics: true,
+    storyPoints: true,
+    poker: true,
+    reports: true,
+    hardWip: false,
+    gantt: true,
+    defaultCardType: CardType.Task as CardType,
+  });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -72,6 +100,17 @@ export default function ProjectSettingsPage() {
       setDeleteBehavior(
         project.archiveDeletedCards == null ? "inherit" : project.archiveDeletedCards ? "archive" : "delete",
       );
+      setVisibility(project.isPublic ? "public" : "members");
+      setFeat({
+        sprints: project.enableSprints,
+        epics: project.enableEpics,
+        storyPoints: project.enableStoryPoints,
+        poker: project.enablePoker,
+        reports: project.enableReports,
+        hardWip: project.enforceWipLimits,
+        gantt: project.enableGantt,
+        defaultCardType: project.defaultCardType,
+      });
     }
   }, [project]);
 
@@ -88,6 +127,29 @@ export default function ProjectSettingsPage() {
   const addableUsers = users.filter((u) => !memberIds.has(u.id));
   const parentOptions = allProjects.filter((p) => p.id !== projectId);
 
+  const saveFeatures = () =>
+    run(async () => {
+      if (!project) return;
+      await updateProject({
+        id: projectId,
+        body: {
+          name: project.name,
+          description: project.description,
+          type: project.type,
+          parentProjectId: project.parentProjectId ?? null,
+          archiveDeletedCards: project.archiveDeletedCards ?? null,
+          enableSprints: feat.sprints,
+          enableEpics: feat.epics,
+          enableStoryPoints: feat.storyPoints,
+          enablePoker: feat.poker,
+          enableReports: feat.reports,
+          enforceWipLimits: feat.hardWip,
+          enableGantt: feat.gantt,
+          defaultCardType: feat.defaultCardType,
+        },
+      }).unwrap();
+    });
+
   const saveBehavior = () =>
     run(async () => {
       if (!project) return;
@@ -99,6 +161,7 @@ export default function ProjectSettingsPage() {
           type: project.type,
           parentProjectId: parent ? Number(parent) : null,
           archiveDeletedCards: deleteBehavior === "inherit" ? null : deleteBehavior === "archive",
+          isPublic: visibility === "public",
         },
       }).unwrap();
     });
@@ -117,10 +180,25 @@ export default function ProjectSettingsPage() {
     );
 
   return (
-    <Box>
-      <Typography variant="h4" mb={2}>
+    <Box sx={{ maxWidth: 860 }}>
+      <Typography variant="h4" mb={1}>
         {project.name} — settings
       </Typography>
+
+      <Tabs
+        value={tab}
+        onChange={(_, v) => setTab(v)}
+        variant="scrollable"
+        allowScrollButtonsMobile
+        sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}
+      >
+        <Tab label="General" />
+        <Tab label="Features" />
+        <Tab label="Members" />
+        <Tab label="Boards" />
+        <Tab label="Workflows" />
+        <Tab label="Danger zone" />
+      </Tabs>
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
@@ -128,238 +206,414 @@ export default function ProjectSettingsPage() {
         </Alert>
       )}
 
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "5fr 7fr" }, gap: 3 }}>
-        {/* Boards */}
-        <Card>
-            <CardHeader title="Boards" />
-            <List dense>
-              {boards.map((b) => (
-                <ListItem
-                  key={b.id}
-                  secondaryAction={
-                    boards.length > 1 ? (
-                      <IconButton edge="end" onClick={() => run(() => deleteBoard(b.id).unwrap())}>
-                        <DeleteOutlineIcon />
-                      </IconButton>
-                    ) : undefined
-                  }
-                >
-                  <ListItemText primary={<Link component={RouterLink} to={`/boards/${b.id}`}>{b.name}</Link>} />
-                </ListItem>
-              ))}
-            </List>
-            <CardContent>
-              <Stack direction="row" spacing={1}>
-                <TextField
-                  size="small"
-                  fullWidth
-                  placeholder="New board name (optional)"
-                  value={boardName}
-                  onChange={(e) => setBoardName(e.target.value)}
+      {/* General: hierarchy, visibility, delete behavior */}
+      {tab === 0 && (
+        <Stack spacing={2} sx={{ maxWidth: 520 }}>
+          <TextField
+            select
+            label="Parent project"
+            value={parent}
+            onChange={(e) => setParent(e.target.value)}
+            helperText="Child projects inherit settings and custom link types from their parent."
+          >
+            <MenuItem value="">None</MenuItem>
+            {parentOptions.map((p) => (
+              <MenuItem key={p.id} value={String(p.id)}>
+                {p.key} · {p.name}
+              </MenuItem>
+            ))}
+          </TextField>
+
+          <TextField
+            select
+            label="Visibility"
+            value={visibility}
+            onChange={(e) => setVisibility(e.target.value)}
+            helperText="Non-members can never change anything either way."
+          >
+            <MenuItem value="public">Everyone — any signed-in user can view (read-only)</MenuItem>
+            <MenuItem value="members">Members only</MenuItem>
+          </TextField>
+
+          <TextField
+            select
+            label="Deleted tasks"
+            value={deleteBehavior}
+            onChange={(e) => setDeleteBehavior(e.target.value)}
+            helperText={`Currently effective: ${
+              project.effectiveArchiveDeletedCards ? "archive" : "delete permanently"
+            }.`}
+          >
+            <MenuItem value="inherit">Inherit{parent ? " from parent" : " (default: archive)"}</MenuItem>
+            <MenuItem value="archive">Archive (recoverable)</MenuItem>
+            <MenuItem value="delete">Delete permanently</MenuItem>
+          </TextField>
+
+          <Box>
+            <Button variant="contained" onClick={saveBehavior} disabled={savingBehavior}>
+              {savingBehavior ? "Saving…" : "Save"}
+            </Button>
+          </Box>
+        </Stack>
+      )}
+
+      {/* Features */}
+      {tab === 1 && (
+        <Box sx={{ maxWidth: 520 }}>
+          <Typography variant="body2" color="text.secondary" mb={1}>
+            The project type ({projectTypeLabel(project.type)}) only chose the starting configuration —
+            these switches are the live settings.
+          </Typography>
+
+          <Stack spacing={0.5}>
+            {(
+              [
+                { key: "sprints", label: "Sprints", hint: "Sprint planning and activation, plus the completed-sprint archive." },
+                { key: "epics", label: "Epics", hint: "Group and track work as epics." },
+                { key: "storyPoints", label: "Story points", hint: "Estimation fields on tasks." },
+                { key: "poker", label: "Planning poker", hint: "Team estimation sessions — works best with story points." },
+                { key: "reports", label: "Reports", hint: "Burndown, burnup, and velocity charts — needs sprints." },
+                { key: "gantt", label: "Timeline (Gantt)", hint: "Plan epics and tasks on a drag-and-drop timeline with start and due dates." },
+                { key: "hardWip", label: "Enforce WIP limits", hint: "Block dropping tasks into board columns that are at their limit." },
+              ] as { key: "sprints" | "epics" | "storyPoints" | "poker" | "reports" | "gantt" | "hardWip"; label: string; hint: string }[]
+            ).map((f) => (
+              <Box key={f.key}>
+                <FormControlLabel
+                  control={<Switch checked={feat[f.key]} onChange={(_, v) => setFeat({ ...feat, [f.key]: v })} />}
+                  label={f.label}
                 />
-                <Button
-                  variant="contained"
-                  onClick={() =>
-                    run(async () => {
-                      await createBoard({ projectId, name: boardName.trim() || null }).unwrap();
-                      setBoardName("");
-                    })
-                  }
-                >
-                  Add
-                </Button>
-              </Stack>
-            </CardContent>
-          </Card>
-
-        {/* Members */}
-        <Card>
-            <CardHeader title="Members & permissions" />
-            <CardContent>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>User</TableCell>
-                    <TableCell>Email</TableCell>
-                    <TableCell>Role</TableCell>
-                    <TableCell />
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {members.map((m) => (
-                    <TableRow key={m.userId}>
-                      <TableCell>{m.displayName}</TableCell>
-                      <TableCell>{m.email}</TableCell>
-                      <TableCell>
-                        <TextField
-                          select
-                          size="small"
-                          value={m.role}
-                          onChange={(e) =>
-                            run(() =>
-                              updateRole({ projectId, userId: m.userId, role: Number(e.target.value) }).unwrap(),
-                            )
-                          }
-                        >
-                          <MenuItem value={ProjectRole.Member}>Member</MenuItem>
-                          <MenuItem value={ProjectRole.Admin}>Admin</MenuItem>
-                          <MenuItem value={ProjectRole.Observer}>Observer</MenuItem>
-                        </TextField>
-                      </TableCell>
-                      <TableCell align="right">
-                        <IconButton onClick={() => run(() => removeMember({ projectId, userId: m.userId }).unwrap())}>
-                          <DeleteOutlineIcon />
-                        </IconButton>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-
-              <Typography variant="subtitle2" sx={{ mt: 2 }}>
-                Add a member
-              </Typography>
-              {addableUsers.length === 0 ? (
-                <Typography variant="body2" color="text.secondary">
-                  Everyone is already a member.
+                <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 5.75, mt: -1 }}>
+                  {f.hint}
                 </Typography>
-              ) : (
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={1} mt={1}>
-                  <TextField
-                    select
-                    size="small"
-                    label="User"
-                    value={addUserId}
-                    onChange={(e) => setAddUserId(e.target.value)}
-                    sx={{ flex: 1, minWidth: 180 }}
-                  >
-                    {addableUsers.map((u) => (
-                      <MenuItem key={u.id} value={u.id}>
-                        {u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username} ({u.email})
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField
-                    select
-                    size="small"
-                    label="Role"
-                    value={addRole}
-                    onChange={(e) => setAddRole(Number(e.target.value))}
-                    sx={{ minWidth: 120 }}
-                  >
-                    <MenuItem value={ProjectRole.Member}>Member</MenuItem>
-                    <MenuItem value={ProjectRole.Admin}>Admin</MenuItem>
-                    <MenuItem value={ProjectRole.Observer}>Observer</MenuItem>
-                  </TextField>
-                  <Button
-                    variant="contained"
-                    disabled={!addUserId}
-                    onClick={() =>
-                      run(async () => {
-                        await addMember({ projectId, body: { userId: addUserId, role: addRole } }).unwrap();
-                        setAddUserId("");
-                        setAddRole(ProjectRole.Member);
-                      })
-                    }
-                  >
-                    Add
-                  </Button>
-                </Stack>
-              )}
-              <Typography variant="caption" color="text.secondary" display="block" mt={1}>
-                A user can't see this project until you add them here. Observers can view everything but change nothing.
-              </Typography>
-            </CardContent>
-          </Card>
-      </Box>
-
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "5fr 7fr" }, gap: 3, mt: 3 }}>
-        {/* Hierarchy & behavior */}
-        <Card>
-          <CardHeader title="Hierarchy & behavior" />
-          <CardContent>
-            <Stack spacing={2}>
-              <TextField
-                select
-                label="Parent project"
-                value={parent}
-                onChange={(e) => setParent(e.target.value)}
-                helperText="Child projects inherit settings and custom link types from their parent."
-              >
-                <MenuItem value="">None</MenuItem>
-                {parentOptions.map((p) => (
-                  <MenuItem key={p.id} value={String(p.id)}>
-                    {p.key} · {p.name}
-                  </MenuItem>
-                ))}
-              </TextField>
-
-              <TextField
-                select
-                label="Deleted tasks"
-                value={deleteBehavior}
-                onChange={(e) => setDeleteBehavior(e.target.value)}
-                helperText={`Currently effective: ${
-                  project.effectiveArchiveDeletedCards ? "archive" : "delete permanently"
-                }.`}
-              >
-                <MenuItem value="inherit">Inherit{parent ? " from parent" : " (default: archive)"}</MenuItem>
-                <MenuItem value="archive">Archive (recoverable)</MenuItem>
-                <MenuItem value="delete">Delete permanently</MenuItem>
-              </TextField>
-
-              <Box>
-                <Button variant="contained" onClick={saveBehavior} disabled={savingBehavior}>
-                  {savingBehavior ? "Saving…" : "Save"}
-                </Button>
               </Box>
-            </Stack>
-          </CardContent>
-        </Card>
+            ))}
+          </Stack>
 
-        {/* Danger zone */}
-        <Card sx={{ borderColor: "error.light", borderWidth: 1, borderStyle: "solid", alignSelf: "start" }}>
-          <CardHeader title="Danger zone" titleTypographyProps={{ color: "error" }} />
-          <CardContent>
-            <Typography variant="body2" color="text.secondary" mb={1.5}>
-              Deleting a project permanently removes its boards, tasks, sprints, and history.
-            </Typography>
-            {confirmDelete ? (
-              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                <Typography variant="body2" color="error">
-                  Delete "{project.name}" and all of its work?
-                </Typography>
-                <Button
-                  size="small"
-                  color="error"
-                  variant="contained"
-                  disabled={deleting}
-                  onClick={() =>
-                    run(async () => {
-                      await deleteProject(projectId).unwrap();
-                      navigate("/projects");
-                    })
-                  }
-                >
-                  Delete
-                </Button>
-                <Button size="small" onClick={() => setConfirmDelete(false)}>
-                  Cancel
-                </Button>
-              </Stack>
-            ) : (
-              <Button
-                color="error"
-                variant="outlined"
-                startIcon={<DeleteOutlineIcon />}
-                onClick={() => setConfirmDelete(true)}
+          <TextField
+            select
+            size="small"
+            label="New tasks default to"
+            value={feat.defaultCardType}
+            onChange={(e) => setFeat({ ...feat, defaultCardType: Number(e.target.value) })}
+            sx={{ minWidth: 200, mt: 2 }}
+          >
+            {[CardType.Task, CardType.Bug, CardType.Story, CardType.Feature].map((t) => (
+              <MenuItem key={t} value={t}>
+                {cardTypeLabel(t)}
+              </MenuItem>
+            ))}
+          </TextField>
+
+          <Box mt={3}>
+            <Button variant="contained" onClick={saveFeatures} disabled={savingBehavior}>
+              {savingBehavior ? "Saving…" : "Save"}
+            </Button>
+          </Box>
+        </Box>
+      )}
+
+      {/* Members & permissions */}
+      {tab === 2 && (
+        <Box>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell>User</TableCell>
+                <TableCell>Email</TableCell>
+                <TableCell>Role</TableCell>
+                <TableCell />
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {members.map((m) => (
+                <TableRow key={m.userId}>
+                  <TableCell>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <UserAvatar name={m.displayName} imageUrl={m.profileImageUrl} size={26} tooltip={false} />
+                      <span>{m.displayName}</span>
+                    </Stack>
+                  </TableCell>
+                  <TableCell>{m.email}</TableCell>
+                  <TableCell>
+                    <TextField
+                      select
+                      size="small"
+                      value={m.role}
+                      onChange={(e) =>
+                        run(() =>
+                          updateRole({ projectId, userId: m.userId, role: Number(e.target.value) }).unwrap(),
+                        )
+                      }
+                    >
+                      <MenuItem value={ProjectRole.Member}>Member</MenuItem>
+                      <MenuItem value={ProjectRole.Admin}>Admin</MenuItem>
+                      <MenuItem value={ProjectRole.Observer}>Observer</MenuItem>
+                    </TextField>
+                  </TableCell>
+                  <TableCell align="right">
+                    <IconButton onClick={() => run(() => removeMember({ projectId, userId: m.userId }).unwrap())}>
+                      <DeleteOutlineIcon />
+                    </IconButton>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+
+          <Typography variant="subtitle2" sx={{ mt: 3 }}>
+            Add a member
+          </Typography>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} mt={1}>
+            <Autocomplete
+              size="small"
+              sx={{ flex: 1, minWidth: 220 }}
+              options={addableUsers}
+              value={addUser}
+              onChange={(_, v) => setAddUser(v)}
+              inputValue={userSearch}
+              onInputChange={(_, v) => setUserSearch(v)}
+              filterOptions={(x) => x} // options are already filtered server-side
+              getOptionLabel={userLabel}
+              isOptionEqualToValue={(o, v) => o.id === v.id}
+              noOptionsText="No matching users"
+              renderOption={(props, u) => (
+                <li {...props} key={u.id}>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <UserAvatar name={userLabel(u)} imageUrl={u.profileImageUrl} size={26} tooltip={false} />
+                    <Box>
+                      <Typography variant="body2">{userLabel(u)}</Typography>
+                      <Typography variant="caption" color="text.secondary" display="block">
+                        {u.email}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                </li>
+              )}
+              renderInput={(params) => <TextField {...params} label="User" placeholder="Search by name or email" />}
+            />
+            <TextField
+              select
+              size="small"
+              label="Role"
+              value={addRole}
+              onChange={(e) => setAddRole(Number(e.target.value))}
+              sx={{ minWidth: 120 }}
+            >
+              <MenuItem value={ProjectRole.Member}>Member</MenuItem>
+              <MenuItem value={ProjectRole.Admin}>Admin</MenuItem>
+              <MenuItem value={ProjectRole.Observer}>Observer</MenuItem>
+            </TextField>
+            <Button
+              variant="contained"
+              disabled={!addUser}
+              onClick={() =>
+                run(async () => {
+                  if (!addUser) return;
+                  await addMember({ projectId, body: { userId: addUser.id, role: addRole } }).unwrap();
+                  setAddUser(null);
+                  setUserSearch("");
+                  setAddRole(ProjectRole.Member);
+                })
+              }
+            >
+              Add
+            </Button>
+          </Stack>
+          <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+            A user can't see this project until you add them here. Observers can view everything but change nothing.
+          </Typography>
+        </Box>
+      )}
+
+      {/* Boards */}
+      {tab === 3 && (
+        <Box sx={{ maxWidth: 520 }}>
+          <List dense disablePadding>
+            {boards.map((b) => (
+              <ListItem
+                key={b.id}
+                disableGutters
+                secondaryAction={
+                  boards.length > 1 ? (
+                    <IconButton edge="end" onClick={() => run(() => deleteBoard(b.id).unwrap())}>
+                      <DeleteOutlineIcon />
+                    </IconButton>
+                  ) : undefined
+                }
               >
-                Delete project
+                <ListItemText primary={<Link component={RouterLink} to={`/boards/${b.id}`}>{b.name}</Link>} />
+              </ListItem>
+            ))}
+          </List>
+          <Stack direction="row" spacing={1} mt={2}>
+            <TextField
+              size="small"
+              fullWidth
+              placeholder="New board name (optional)"
+              value={boardName}
+              onChange={(e) => setBoardName(e.target.value)}
+            />
+            <Button
+              variant="contained"
+              onClick={() =>
+                run(async () => {
+                  await createBoard({ projectId, name: boardName.trim() || null }).unwrap();
+                  setBoardName("");
+                })
+              }
+            >
+              Add
+            </Button>
+          </Stack>
+          <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+            New boards start with the column template for this project's type.
+          </Typography>
+        </Box>
+      )}
+
+      {/* Workflows */}
+      {tab === 4 && <WorkflowSettings projectId={projectId} onError={(m) => setError(m)} />}
+
+      {/* Danger zone */}
+      {tab === 5 && (
+        <Box sx={{ maxWidth: 520, border: 1, borderColor: "error.light", borderRadius: 1, p: 2 }}>
+          <Typography variant="body2" color="text.secondary" mb={1.5}>
+            Deleting a project permanently removes its boards, tasks, sprints, and history.
+          </Typography>
+          {confirmDelete ? (
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+              <Typography variant="body2" color="error">
+                Delete "{project.name}" and all of its work?
+              </Typography>
+              <Button
+                size="small"
+                color="error"
+                variant="contained"
+                disabled={deleting}
+                onClick={() =>
+                  run(async () => {
+                    await deleteProject(projectId).unwrap();
+                    navigate("/projects");
+                  })
+                }
+              >
+                Delete
               </Button>
-            )}
-          </CardContent>
-        </Card>
-      </Box>
+              <Button size="small" onClick={() => setConfirmDelete(false)}>
+                Cancel
+              </Button>
+            </Stack>
+          ) : (
+            <Button
+              color="error"
+              variant="outlined"
+              startIcon={<DeleteOutlineIcon />}
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete project
+            </Button>
+          )}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+/**
+ * Admin editor for the per-card-type workflows. "New" and "Closed" are built-in and
+ * locked; intermediates can be added and removed. Removing a state never touches its
+ * tasks — they surface in the board's orphan list until moved to a mapped state.
+ */
+function WorkflowSettings({ projectId, onError }: { projectId: number; onError: (message: string) => void }) {
+  const [cardType, setCardType] = useState<CardType>(CardType.Task);
+  const [newState, setNewState] = useState("");
+
+  const { data: states = [] } = useGetWorkflowQuery({ projectId, cardType });
+  const [addState] = useAddWorkflowStateMutation();
+  const [deleteState] = useDeleteWorkflowStateMutation();
+
+  const run = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+    } catch (e) {
+      const detail = (e as { data?: unknown })?.data;
+      onError(typeof detail === "string" ? detail : "Something went wrong.");
+    }
+  };
+
+  const add = () =>
+    run(async () => {
+      if (!newState.trim()) return;
+      await addState({ projectId, body: { cardType, name: newState.trim() } }).unwrap();
+      setNewState("");
+    });
+
+  return (
+    <Box sx={{ maxWidth: 520 }}>
+      <Typography variant="body2" color="text.secondary" mb={2}>
+        The states tasks move through, per task type. Board columns map to these states.
+      </Typography>
+
+      <TextField
+        select
+        size="small"
+        label="Task type"
+        value={cardType}
+        onChange={(e) => setCardType(Number(e.target.value))}
+        sx={{ minWidth: 160, mb: 1 }}
+      >
+        {[CardType.Task, CardType.Bug, CardType.Story, CardType.Feature, CardType.Epic].map((t) => (
+          <MenuItem key={t} value={t}>
+            {cardTypeLabel(t)}
+          </MenuItem>
+        ))}
+      </TextField>
+
+      <List dense>
+        {states.map((s) => (
+          <ListItem
+            key={s.id}
+            secondaryAction={
+              s.isFixed ? undefined : (
+                <IconButton edge="end" size="small" onClick={() => run(() => deleteState({ projectId, stateId: s.id }).unwrap())}>
+                  <DeleteOutlineIcon fontSize="small" />
+                </IconButton>
+              )
+            }
+          >
+            <ListItemText
+              primary={s.name}
+              secondary={
+                s.isFixed
+                  ? s.name === "New"
+                    ? "Built-in start — every task begins here"
+                    : "Built-in end — tasks here count as complete"
+                  : undefined
+              }
+            />
+          </ListItem>
+        ))}
+      </List>
+
+      <Stack direction="row" spacing={1}>
+        <TextField
+          size="small"
+          fullWidth
+          placeholder="Add a state (e.g. In Progress)"
+          value={newState}
+          onChange={(e) => setNewState(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") add();
+          }}
+        />
+        <Button variant="contained" disabled={!newState.trim()} onClick={add}>
+          Add
+        </Button>
+      </Stack>
+      <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+        Deleting a state never touches its tasks — they appear in the board's "Off-board tasks" list until
+        they're dragged into a column.
+      </Typography>
     </Box>
   );
 }

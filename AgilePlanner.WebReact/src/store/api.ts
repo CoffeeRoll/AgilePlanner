@@ -9,6 +9,7 @@ import type {
   CardCommentDto,
   CardDto,
   CardLinkDto,
+  CardType,
   CreateCardLinkDto,
   CreateLinkTypeDto,
   LinkTypeDto,
@@ -19,16 +20,21 @@ import type {
   CreateBoardDto,
   CreateCardDto,
   CreateCommentDto,
+  FlagCardDto,
+  CreateWorkflowStateDto,
   CreateProjectDto,
   CreateSprintDto,
   CreateSwimlaneDto,
   MoveCardDto,
   ProjectDto,
+  ReorderCardDto,
+  ScheduleCardDto,
   ProjectMemberDto,
   ProjectRole,
   SprintDto,
   SwimlaneDto,
   UpdateCardDto,
+  WorkflowStateDto,
   UpdateProfileDto,
   UserDto,
 } from "../types";
@@ -55,7 +61,7 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
 export const api = createApi({
   reducerPath: "api",
   baseQuery,
-  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker"],
+  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow"],
   endpoints: (build) => ({
     // ---- Projects ----
     getProjects: build.query<ProjectDto[], void>({
@@ -146,6 +152,27 @@ export const api = createApi({
       query: (projectId) => `cards?projectId=${projectId}`,
       providesTags: ["Cards"],
     }),
+    // Typeahead: filtered and capped server-side so dropdowns never pull every card.
+    searchCards: build.query<CardDto[], { projectId: number; search: string; type?: CardType; limit?: number }>({
+      query: ({ projectId, search, type, limit }) =>
+        `cards?projectId=${projectId}&search=${encodeURIComponent(search)}${type != null ? `&type=${type}` : ""}&limit=${limit ?? 20}`,
+      providesTags: ["Cards"],
+    }),
+    // Board context menu: changes only the flag/blocked markers.
+    flagCard: build.mutation<CardDto, { id: number; body: FlagCardDto }>({
+      query: ({ id, body }) => ({ url: `cards/${id}/flags`, method: "PUT", body }),
+      invalidatesTags: ["Cards"],
+    }),
+    // Timeline drag: changes only the planned start/due dates.
+    scheduleCard: build.mutation<CardDto, { id: number; body: ScheduleCardDto }>({
+      query: ({ id, body }) => ({ url: `cards/${id}/schedule`, method: "PUT", body }),
+      invalidatesTags: ["Cards"],
+    }),
+    // Assignee-lane drag: changes only the assignee; every other field is preserved.
+    assignCardUser: build.mutation<CardDto, { id: number; userId: string | null }>({
+      query: ({ id, userId }) => ({ url: `cards/${id}/assignee`, method: "PUT", body: { userId } }),
+      invalidatesTags: ["Cards"],
+    }),
     // Epic-board drag: changes only the epic membership; every other field is preserved.
     assignCardEpic: build.mutation<CardDto, { id: number; epicId: number | null }>({
       query: ({ id, epicId }) => ({ url: `cards/${id}/epic`, method: "PUT", body: { epicId } }),
@@ -164,6 +191,20 @@ export const api = createApi({
     deleteCardLink: build.mutation<void, number>({
       query: (id) => ({ url: `cardlinks/${id}`, method: "DELETE" }),
       invalidatesTags: ["Links"],
+    }),
+
+    // ---- Workflows (per project, per card type; New/Closed are fixed) ----
+    getWorkflow: build.query<WorkflowStateDto[], { projectId: number; cardType: CardType }>({
+      query: ({ projectId, cardType }) => `projects/${projectId}/workflow?cardType=${cardType}`,
+      providesTags: ["Workflow"],
+    }),
+    addWorkflowState: build.mutation<WorkflowStateDto, { projectId: number; body: CreateWorkflowStateDto }>({
+      query: ({ projectId, body }) => ({ url: `projects/${projectId}/workflow`, method: "POST", body }),
+      invalidatesTags: ["Workflow"],
+    }),
+    deleteWorkflowState: build.mutation<void, { projectId: number; stateId: number }>({
+      query: ({ projectId, stateId }) => ({ url: `projects/${projectId}/workflow/${stateId}`, method: "DELETE" }),
+      invalidatesTags: ["Workflow"],
     }),
 
     // ---- Planning poker ----
@@ -211,6 +252,11 @@ export const api = createApi({
     }),
     moveCard: build.mutation<CardDto, { id: number; body: MoveCardDto }>({
       query: ({ id, body }) => ({ url: `cards/${id}/move`, method: "PUT", body }),
+      invalidatesTags: ["Cards"],
+    }),
+    // List drag on the backlog/epics pages: repositions the card in the project ordering.
+    reorderCard: build.mutation<CardDto, { id: number; body: ReorderCardDto }>({
+      query: ({ id, body }) => ({ url: `cards/${id}/reorder`, method: "PUT", body }),
       invalidatesTags: ["Cards"],
     }),
     // Planning drag: changes only the sprint; every other field is preserved server-side.
@@ -278,8 +324,9 @@ export const api = createApi({
     }),
 
     // ---- Users ----
-    getUsers: build.query<UserDto[], void>({
-      query: () => "users",
+    // Typeahead: filtered and capped server-side so dropdowns never pull the whole user table.
+    getUsers: build.query<UserDto[], string | void>({
+      query: (search) => `users?search=${encodeURIComponent(search ?? "")}&limit=20`,
       providesTags: ["Users"],
     }),
     getMe: build.query<UserDto, void>({
@@ -314,7 +361,12 @@ export const {
   useGetCardsBySprintQuery,
   useGetMyCardsQuery,
   useGetProjectCardsQuery,
+  useSearchCardsQuery,
+  useLazyGetCardQuery,
   useAssignCardEpicMutation,
+  useAssignCardUserMutation,
+  useScheduleCardMutation,
+  useFlagCardMutation,
   useGetCardLinksQuery,
   useAddCardLinkMutation,
   useDeleteCardLinkMutation,
@@ -328,6 +380,10 @@ export const {
   useCreateCardMutation,
   useUpdateCardMutation,
   useMoveCardMutation,
+  useReorderCardMutation,
+  useGetWorkflowQuery,
+  useAddWorkflowStateMutation,
+  useDeleteWorkflowStateMutation,
   useAssignCardSprintMutation,
   useDeleteCardMutation,
   useGetSprintsQuery,

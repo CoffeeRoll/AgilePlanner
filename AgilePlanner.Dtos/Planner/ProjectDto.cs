@@ -11,16 +11,36 @@ namespace AgilePlanner.Dtos.Planner
         /// <summary>Short uppercase identifier used in card references like "AGP-42".</summary>
         public string Key { get; set; } = string.Empty;
 
-        /// <summary>Workflow style: 0=Kanban, 1=Scrum, 2=Waterfall, 3=IssueTracker, 4=Generic.</summary>
+        /// <summary>Workflow style: 0=Kanban, 1=Scrum, 2=Waterfall, 3=IssueTracker, 4=Generic.
+        /// A starting template — the feature flags below are the live configuration.</summary>
         public int Type { get; set; }
+
+        public bool EnableSprints { get; set; }
+        public bool EnableEpics { get; set; }
+        public bool EnableStoryPoints { get; set; }
+        public bool EnablePoker { get; set; }
+        public bool EnableReports { get; set; }
+
+        /// <summary>When true, board drops into a column at its WIP limit are blocked.</summary>
+        public bool EnforceWipLimits { get; set; }
+
+        /// <summary>Timeline (Gantt) planning of epics and tasks by start/due dates.</summary>
+        public bool EnableGantt { get; set; }
+
+        /// <summary>Type for newly created cards: 0=Task, 1=Bug, 2=Story, 3=Epic, 4=Feature.</summary>
+        public int DefaultCardType { get; set; }
 
         public long? ParentProjectId { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public string CreatedByName { get; set; } = string.Empty;
 
-        /// <summary>The requesting user's role on this project: 0=Member, 1=Admin, null=no access.</summary>
+        /// <summary>The requesting user's role: 0=Member, 1=Admin, 2=Observer, null=not a member
+        /// (read-only viewer of a public project).</summary>
         public int? MyRole { get; set; }
+
+        /// <summary>When true, any signed-in user can view the project read-only.</summary>
+        public bool IsPublic { get; set; }
 
         /// <summary>Raw setting: true=archive deleted cards, false=delete permanently, null=inherit.</summary>
         public bool? ArchiveDeletedCards { get; set; }

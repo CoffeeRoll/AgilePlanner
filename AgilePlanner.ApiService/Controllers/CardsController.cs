@@ -46,11 +46,24 @@ public class CardsController(
         [FromQuery] long? sprintId,
         [FromQuery] long? backlogProjectId,
         [FromQuery] long? projectId,
+        [FromQuery] string? search,
+        [FromQuery] int? type,
+        [FromQuery] int? limit,
         [FromQuery] bool assignedToMe = false)
     {
         if (projectId.HasValue)
         {
             if (!await CanAccessProject(projectId.Value)) return Forbid();
+            // Typeahead for dropdowns: filtered and capped server-side instead of shipping
+            // the project's entire card set to the client.
+            if (search is not null)
+            {
+                return Ok(await svc.SearchAsync(
+                    projectId.Value,
+                    search,
+                    type is null ? null : (DataAccess.PlannerContext.Entities.Planner.CardType)type,
+                    limit ?? 20));
+            }
             return Ok(await svc.GetByProjectAsync(projectId.Value));
         }
         if (assignedToMe)
@@ -116,12 +129,48 @@ public class CardsController(
         return moved is null ? NotFound() : Ok(moved);
     }
 
+    // List drag on the backlog/epics pages: repositions the card in the project ordering.
+    [HttpPut("{id:long}/reorder")]
+    public async Task<IActionResult> Reorder(long id, ReorderCardDto dto)
+    {
+        if (!await CanEditCard(id)) return Forbid();
+        var updated = await svc.ReorderAsync(id, dto);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
     // Planning-board drag: changes only the card's sprint, preserving points/assignee/etc.
     [HttpPut("{id:long}/sprint")]
     public async Task<IActionResult> AssignSprint(long id, AssignCardSprintDto dto)
     {
         if (!await CanEditCard(id)) return Forbid();
         var updated = await svc.AssignToSprintAsync(id, dto.SprintId);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
+    // Board context menu: changes only the flag/blocked markers.
+    [HttpPut("{id:long}/flags")]
+    public async Task<IActionResult> SetFlags(long id, FlagCardDto dto)
+    {
+        if (!await CanEditCard(id)) return Forbid();
+        var updated = await svc.SetFlagsAsync(id, dto);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
+    // Timeline drag: changes only the card's planned start/due dates.
+    [HttpPut("{id:long}/schedule")]
+    public async Task<IActionResult> Schedule(long id, ScheduleCardDto dto)
+    {
+        if (!await CanEditCard(id)) return Forbid();
+        var updated = await svc.ScheduleAsync(id, dto);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
+    // Assignee-lane drag: changes only the card's assignee.
+    [HttpPut("{id:long}/assignee")]
+    public async Task<IActionResult> AssignUser(long id, AssignCardUserDto dto)
+    {
+        if (!await CanEditCard(id)) return Forbid();
+        var updated = await svc.AssignToUserAsync(id, dto.UserId);
         return updated is null ? NotFound() : Ok(updated);
     }
 

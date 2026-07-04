@@ -24,6 +24,7 @@ import {
 import BarChartIcon from "@mui/icons-material/BarChart";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { useGetCardsBySprintQuery, useGetProjectQuery, useGetSprintsQuery } from "../store/api";
+import { canEditProject } from "../permissions";
 import { useCloneCard } from "../hooks/useCloneCard";
 import { SprintStatus, type CardDto, type SprintDto } from "../types";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
@@ -37,6 +38,7 @@ export default function ArchivePage() {
   const completed = sprints.filter((s) => s.status === SprintStatus.Completed);
 
   const { clone: cloneCard, cloning } = useCloneCard(projectId);
+  const canClone = canEditProject(project);
   const [selected, setSelected] = useState<CardDto | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +82,7 @@ export default function ArchivePage() {
               sprint={s}
               projectId={projectId}
               onView={setSelected}
-              onClone={clone}
+              onClone={canClone ? clone : undefined}
             />
           ))}
         </Stack>
@@ -91,7 +93,7 @@ export default function ArchivePage() {
           key={selected.id}
           card={selected}
           cloning={cloning}
-          onClone={clone}
+          onClone={canClone ? clone : undefined}
           onClose={() => setSelected(null)}
         />
       )}
@@ -111,7 +113,7 @@ interface ArchivedSprintProps {
   sprint: SprintDto;
   projectId: number;
   onView: (card: CardDto) => void;
-  onClone: (card: CardDto) => void;
+  onClone?: (card: CardDto) => void;
 }
 
 function ArchivedSprint({ sprint, projectId, onView, onClone }: ArchivedSprintProps) {
@@ -156,11 +158,13 @@ function ArchivedSprint({ sprint, projectId, onView, onClone }: ArchivedSprintPr
                 secondaryAction={
                   <Stack direction="row" spacing={1} alignItems="center">
                     {c.storyPoints != null && <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} />}
-                    <Tooltip title="Clone to backlog">
-                      <IconButton edge="end" size="small" onClick={() => onClone(c)}>
-                        <ContentCopyIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
+                    {onClone && (
+                      <Tooltip title="Clone to backlog">
+                        <IconButton edge="end" size="small" onClick={() => onClone(c)}>
+                          <ContentCopyIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                   </Stack>
                 }
               >

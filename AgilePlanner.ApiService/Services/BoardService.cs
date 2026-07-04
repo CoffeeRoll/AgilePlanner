@@ -53,7 +53,13 @@ public class BoardService(
         var columns = BoardTemplates.ColumnsFor(project?.Type ?? ProjectType.Kanban);
         for (var i = 0; i < columns.Count; i++)
         {
-            await _columnRepository.AddAsync(new BoardColumn { BoardId = board.Id, Name = columns[i], Position = i });
+            await _columnRepository.AddAsync(new BoardColumn
+            {
+                BoardId = board.Id,
+                Name = columns[i],
+                Position = i,
+                MappedState = BoardTemplates.MappedStateFor(i, columns.Count, columns[i]),
+            });
         }
 
         _logger.LogInformation("Created board {BoardId} in project {ProjectId}", board.Id, board.ProjectId);

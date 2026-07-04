@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Alert,
+  Autocomplete,
   Box,
   Button,
   Chip,
@@ -22,25 +23,39 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 import {
   useAddCardLinkMutation,
+  useGetProjectQuery,
   useAddCommentMutation,
   useDeleteCardLinkMutation,
   useDeleteCardMutation,
   useGetCardLinksQuery,
   useGetCommentsQuery,
   useGetLinkTypesQuery,
-  useGetProjectCardsQuery,
+  useGetWorkflowQuery,
+  useLazyGetCardQuery,
+  useSearchCardsQuery,
   useUpdateCardMutation,
 } from "../store/api";
 import { CardType, type CardDto, type CardLinkDto, type ProjectMemberDto, type SprintDto } from "../types";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
+import { projectFeatures } from "../features";
+import { useDebounced } from "../hooks/useDebounced";
 import PriorityIcon, { PRIORITIES } from "./PriorityIcon";
+import UserAvatar from "./UserAvatar";
+
+/** Option shape for the searchable card pickers (epic, link target). */
+interface CardOption {
+  id: number;
+  label: string;
+}
+
+const toCardOption = (c: CardDto): CardOption => ({ id: c.id, label: `${cardRef(c)} · ${c.title}` });
 
 interface Props {
   card: CardDto | null;
   members: ProjectMemberDto[];
   sprints: SprintDto[];
   onClose: () => void;
-  /** Observer mode: the card can be viewed but nothing can be changed. */
+  /** Read-only mode (Observer or non-member viewer): the card can be viewed but not changed. */
   readOnly?: boolean;
 }
 
@@ -63,22 +78,29 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
 
   const { data: comments = [] } = useGetCommentsQuery(active?.id ?? 0, { skip: !active });
   const { data: links = [] } = useGetCardLinksQuery(active?.id ?? 0, { skip: !active });
-  const { data: projectCards = [] } = useGetProjectCardsQuery(active?.projectId ?? 0, { skip: !active });
   const { data: linkTypes = [] } = useGetLinkTypesQuery(undefined, { skip: !active });
+  const { data: cardProject } = useGetProjectQuery(active?.projectId ?? 0, { skip: !active });
+  const features = projectFeatures(cardProject);
+  const [fetchCard] = useLazyGetCardQuery();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState<CardType>(CardType.Task);
+  const [state, setState] = useState("New");
   const [assignee, setAssignee] = useState("");
   const [sprint, setSprint] = useState("");
-  const [epic, setEpic] = useState("");
+  const [epicSel, setEpicSel] = useState<CardOption | null>(null);
+  const [epicSearch, setEpicSearch] = useState("");
   const [storyPoints, setStoryPoints] = useState("");
+  const [startDate, setStartDate] = useState(""); // yyyy-MM-dd
+  const [dueDate, setDueDate] = useState("");
   const [color, setColor] = useState("");
   const [priority, setPriority] = useState("");
   const [creator, setCreator] = useState("");
   const [newComment, setNewComment] = useState("");
   const [relation, setRelation] = useState(""); // "{linkTypeId}:out" | "{linkTypeId}:in"
-  const [linkTarget, setLinkTarget] = useState("");
+  const [linkSel, setLinkSel] = useState<CardOption | null>(null);
+  const [linkSearch, setLinkSearch] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
 
   // Unsaved-changes guard: a navigation (linked card, back, close) that would lose edits is
@@ -90,20 +112,45 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
       setTitle(active.title);
       setDescription(active.description ?? "");
       setType(active.type);
+      setState(active.state);
       setAssignee(active.assignedUserId ?? "");
       setSprint(active.sprintId != null ? String(active.sprintId) : "");
-      setEpic(active.epicId != null ? String(active.epicId) : "");
+      setEpicSel(active.epicId != null ? { id: active.epicId, label: active.epicTitle ?? `#${active.epicId}` } : null);
+      setEpicSearch("");
       setStoryPoints(active.storyPoints != null ? String(active.storyPoints) : "");
+      setStartDate(active.startDate ? active.startDate.slice(0, 10) : "");
+      setDueDate(active.dueDate ? active.dueDate.slice(0, 10) : "");
       setColor(active.color ?? "");
       setPriority(active.priority != null ? String(active.priority) : "");
       setCreator(active.createdByName ?? "");
       setNewComment("");
       setRelation("");
-      setLinkTarget("");
+      setLinkSel(null);
+      setLinkSearch("");
       setLinkError(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.id]);
+
+  // The state dropdown offers the workflow for this card's (possibly re-selected) type.
+  const { data: workflow = [] } = useGetWorkflowQuery(
+    { projectId: card?.projectId ?? 0, cardType: type },
+    { skip: !card },
+  );
+
+  // Server-side typeahead for the epic and link pickers — filtered and capped on the API,
+  // never the whole card table. When the input still shows the selected label, search with
+  // "" so reopening the dropdown lists the first matches instead of an over-specific query.
+  const epicTerm = useDebounced(epicSel && epicSearch === epicSel.label ? "" : epicSearch);
+  const { data: epicResults = [], isFetching: epicSearching } = useSearchCardsQuery(
+    { projectId: active?.projectId ?? 0, search: epicTerm, type: CardType.Epic },
+    { skip: !active || type === CardType.Epic },
+  );
+  const linkTerm = useDebounced(linkSel && linkSearch === linkSel.label ? "" : linkSearch);
+  const { data: linkResults = [], isFetching: linkSearching } = useSearchCardsQuery(
+    { projectId: active?.projectId ?? 0, search: linkTerm },
+    { skip: !active },
+  );
 
   if (!card || !active) return null;
 
@@ -112,10 +159,13 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
     title !== active.title ||
     description !== (active.description ?? "") ||
     type !== active.type ||
+    state !== active.state ||
     assignee !== (active.assignedUserId ?? "") ||
     sprint !== (active.sprintId != null ? String(active.sprintId) : "") ||
-    (type !== CardType.Epic && epic !== (active.epicId != null ? String(active.epicId) : "")) ||
+    (type !== CardType.Epic && (epicSel?.id ?? null) !== (active.epicId ?? null)) ||
     storyPoints !== (active.storyPoints != null ? String(active.storyPoints) : "") ||
+    startDate !== (active.startDate ? active.startDate.slice(0, 10) : "") ||
+    dueDate !== (active.dueDate ? active.dueDate.slice(0, 10) : "") ||
     color !== (active.color ?? "") ||
     priority !== (active.priority != null ? String(active.priority) : "") ||
     creator !== (active.createdByName ?? "");
@@ -131,10 +181,10 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
 
   const requestClose = () => guard(onClose);
 
-  const epics = projectCards.filter((c) => c.type === CardType.Epic && c.id !== active.id);
-  const linkableCards = projectCards.filter(
-    (c) => c.id !== active.id && !links.some((l) => l.sourceCardId === c.id || l.targetCardId === c.id),
-  );
+  const epicOptions = epicResults.filter((c) => c.id !== active.id).map(toCardOption);
+  const linkOptions = linkResults
+    .filter((c) => c.id !== active.id && !links.some((l) => l.sourceCardId === c.id || l.targetCardId === c.id))
+    .map(toCardOption);
 
   const save = async () => {
     await updateCard({
@@ -143,15 +193,18 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
         title: title.trim() || active.title,
         description: description || null,
         type,
+        state,
         boardId: active.boardId,
         columnId: active.columnId,
         swimlaneId: active.swimlaneId,
         sprintId: sprint ? Number(sprint) : null,
-        epicId: type === CardType.Epic ? null : epic ? Number(epic) : null,
+        epicId: type === CardType.Epic ? null : epicSel?.id ?? null,
         color: color || null,
         priority: priority === "" ? null : Number(priority),
         sortOrder: active.sortOrder,
         storyPoints: storyPoints === "" ? null : Number(storyPoints),
+        startDate: startDate ? `${startDate}T00:00:00Z` : null,
+        dueDate: dueDate ? `${dueDate}T00:00:00Z` : null,
         assignedUserId: assignee || null,
         createdByName: creator || null,
       },
@@ -182,10 +235,10 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
   const effectiveRelation = relation || relationOptions[0]?.key || "";
 
   const createLink = async () => {
-    if (!linkTarget || !effectiveRelation) return;
+    if (!linkSel || !effectiveRelation) return;
     setLinkError(null);
     const [typeIdRaw, direction] = effectiveRelation.split(":");
-    const other = Number(linkTarget);
+    const other = linkSel.id;
     const incoming = direction === "in";
     try {
       await addLink({
@@ -193,7 +246,8 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
         targetCardId: incoming ? active.id : other,
         linkTypeId: Number(typeIdRaw),
       }).unwrap();
-      setLinkTarget("");
+      setLinkSel(null);
+      setLinkSearch("");
     } catch (e) {
       setLinkError(e instanceof Error ? e.message : "Could not create the link.");
     }
@@ -211,8 +265,10 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
   };
 
   const openLinked = (otherId: number) => {
-    const target = projectCards.find((c) => c.id === otherId);
-    if (target) guard(() => setOverride(target));
+    void fetchCard(otherId)
+      .unwrap()
+      .then((target) => guard(() => setOverride(target)))
+      .catch(() => setLinkError("Couldn't open the linked item."));
   };
 
   return (
@@ -235,7 +291,7 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
       </DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
-          {readOnly && <Alert severity="info">Read-only — you are an Observer on this project.</Alert>}
+          {readOnly && <Alert severity="info">Read-only — only project members can make changes here.</Alert>}
           <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} fullWidth />
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField
@@ -253,6 +309,22 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
             </TextField>
             <TextField
               select
+              label="State"
+              value={state}
+              onChange={(e) => setState(e.target.value)}
+              helperText={state === "Closed" ? "Closed = complete" : undefined}
+              sx={{ flex: 1 }}
+            >
+              {/* Current value stays selectable even if it left the workflow (orphan state). */}
+              {!workflow.some((s) => s.name === state) && <MenuItem value={state}>{state} (retired)</MenuItem>}
+              {workflow.map((s) => (
+                <MenuItem key={s.id} value={s.name}>
+                  {s.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
               label="Assignee"
               value={assignee}
               onChange={(e) => setAssignee(e.target.value)}
@@ -261,7 +333,10 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
               <MenuItem value="">Unassigned</MenuItem>
               {members.map((m) => (
                 <MenuItem key={m.userId} value={m.userId}>
-                  {m.displayName}
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <UserAvatar name={m.displayName} imageUrl={m.profileImageUrl} size={22} tooltip={false} />
+                    <span>{m.displayName}</span>
+                  </Stack>
                 </MenuItem>
               ))}
             </TextField>
@@ -280,41 +355,53 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
                 </MenuItem>
               ))}
             </TextField>
+            {features.storyPoints && (
+              <TextField
+                label="Story points"
+                type="number"
+                value={storyPoints}
+                onChange={(e) => setStoryPoints(e.target.value)}
+                inputProps={{ min: 0, step: 1 }}
+                sx={{ width: { xs: "100%", sm: 130 } }}
+              />
+            )}
+          </Stack>
+
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField
-              label="Story points"
-              type="number"
-              value={storyPoints}
-              onChange={(e) => setStoryPoints(e.target.value)}
-              inputProps={{ min: 0, step: 1 }}
-              sx={{ width: { xs: "100%", sm: 130 } }}
+              label="Start date"
+              type="date"
+              InputLabelProps={{ shrink: true }}
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label="Due date"
+              type="date"
+              InputLabelProps={{ shrink: true }}
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              sx={{ flex: 1 }}
+              helperText={
+                startDate && dueDate && dueDate < startDate ? "Due date is before the start date." : undefined
+              }
+              error={Boolean(startDate && dueDate && dueDate < startDate)}
             />
           </Stack>
 
           {type !== CardType.Epic && (
-            <TextField
-              select
-              label="Epic"
-              value={epic}
-              onChange={(e) => setEpic(e.target.value)}
-              helperText={epics.length === 0 ? "No epics in this project yet." : undefined}
-            >
-              <MenuItem value="">None</MenuItem>
-              {epics.map((e2) => (
-                <MenuItem key={e2.id} value={String(e2.id)}>
-                  <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
-                    <Chip
-                      size="small"
-                      color={e2.color ? undefined : "primary"}
-                      label={cardRef(e2)}
-                      sx={e2.color ? { bgcolor: e2.color, color: "#fff" } : undefined}
-                    />
-                    <Typography variant="body2" noWrap>
-                      {e2.title}
-                    </Typography>
-                  </Stack>
-                </MenuItem>
-              ))}
-            </TextField>
+            <Autocomplete
+              options={epicOptions}
+              value={epicSel}
+              onChange={(_, v) => setEpicSel(v)}
+              inputValue={epicSearch}
+              onInputChange={(_, v) => setEpicSearch(v)}
+              filterOptions={(x) => x} // options are already filtered server-side
+              loading={epicSearching}
+              isOptionEqualToValue={(o, v) => o.id === v.id}
+              renderInput={(params) => <TextField {...params} label="Epic" placeholder="Search epics by title or ref…" />}
+            />
           )}
 
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
@@ -349,7 +436,10 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
               )}
               {members.map((m) => (
                 <MenuItem key={m.userId} value={m.displayName}>
-                  {m.displayName}
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <UserAvatar name={m.displayName} imageUrl={m.profileImageUrl} size={22} tooltip={false} />
+                    <span>{m.displayName}</span>
+                  </Stack>
                 </MenuItem>
               ))}
             </TextField>
@@ -401,15 +491,11 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
             <Stack spacing={0.75}>
               {links.map((l) => {
                 const { relationLabel, other } = linkParts(l);
-                const otherCard = projectCards.find((c) => c.id === other.id);
                 return (
                   <Stack key={l.id} direction="row" alignItems="center" spacing={1}>
                     <Typography variant="body2" color="text.secondary" sx={{ minWidth: 140, flexShrink: 0 }}>
                       {relationLabel}
                     </Typography>
-                    {otherCard && (
-                      <Chip size="small" color={cardTypeColor(otherCard.type)} label={cardTypeLabel(otherCard.type)} />
-                    )}
                     <MuiLink
                       component="button"
                       type="button"
@@ -447,27 +533,20 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
                 </MenuItem>
               ))}
             </TextField>
-            <TextField
-              select
+            <Autocomplete
               size="small"
-              value={linkTarget}
-              onChange={(e) => setLinkTarget(e.target.value)}
               sx={{ flex: 1 }}
-              SelectProps={{ displayEmpty: true }}
-            >
-              <MenuItem value="">Select an item…</MenuItem>
-              {linkableCards.map((c) => (
-                <MenuItem key={c.id} value={String(c.id)}>
-                  <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
-                    <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} />
-                    <Typography variant="body2" noWrap>
-                      {cardRef(c)} · {c.title}
-                    </Typography>
-                  </Stack>
-                </MenuItem>
-              ))}
-            </TextField>
-            <Button size="small" variant="outlined" disabled={!linkTarget || readOnly} onClick={createLink}>
+              options={linkOptions}
+              value={linkSel}
+              onChange={(_, v) => setLinkSel(v)}
+              inputValue={linkSearch}
+              onInputChange={(_, v) => setLinkSearch(v)}
+              filterOptions={(x) => x} // options are already filtered server-side
+              loading={linkSearching}
+              isOptionEqualToValue={(o, v) => o.id === v.id}
+              renderInput={(params) => <TextField {...params} placeholder="Search items by title or ref…" />}
+            />
+            <Button size="small" variant="outlined" disabled={!linkSel || readOnly} onClick={createLink}>
               Link
             </Button>
           </Stack>

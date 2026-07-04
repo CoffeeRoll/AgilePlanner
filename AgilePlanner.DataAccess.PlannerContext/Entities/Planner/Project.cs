@@ -15,8 +15,29 @@ public class Project : AuditableEntity
     /// Null inherits from the parent project chain; the ultimate default is archive.</summary>
     public bool? ArchiveDeletedCards { get; set; }
 
-    /// <summary>The workflow style of the project; drives the default board template.</summary>
+    /// <summary>The workflow style of the project. Acts as a starting template: it drives the
+    /// default board columns and seeds the feature flags below at creation. The flags are the
+    /// live configuration afterwards — admins can toggle them in project settings.</summary>
     public ProjectType Type { get; set; } = ProjectType.Kanban;
+
+    public bool EnableSprints { get; set; } = true;
+    public bool EnableEpics { get; set; } = true;
+    public bool EnableStoryPoints { get; set; } = true;
+    public bool EnablePoker { get; set; } = true;
+    public bool EnableReports { get; set; } = true;
+
+    /// <summary>When true, board drops into a column at its WIP limit are blocked, not just flagged.</summary>
+    public bool EnforceWipLimits { get; set; }
+
+    /// <summary>Timeline (Gantt) planning of epics and tasks by start/due dates.</summary>
+    public bool EnableGantt { get; set; } = true;
+
+    /// <summary>Type given to newly created cards (e.g. Bug for issue trackers).</summary>
+    public CardType DefaultCardType { get; set; } = CardType.Task;
+
+    /// <summary>When true (the default), any signed-in user can view the project read-only;
+    /// when false it is visible to project members only.</summary>
+    public bool IsPublic { get; set; } = true;
 
     public long? ParentProjectId { get; set; }
     public JsonDocument? Settings { get; set; }

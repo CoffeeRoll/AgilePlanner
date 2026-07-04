@@ -38,22 +38,37 @@ public class CardService(
         return epicId;
     }
 
-    /// <summary>A column is "done" when it is the last (highest-position) column on its board.
-    /// Returns whether the target column is done, plus the board it belongs to.</summary>
-    private async Task<(bool IsDone, long? BoardId)> ResolveColumnAsync(long? columnId)
+    /// <summary>Resolves the workflow state a column maps to (defaulting to the column's name),
+    /// plus the board it belongs to. Completion is driven purely by the "Closed" state — never
+    /// by column position — so restructuring a board can't corrupt completion.</summary>
+    private async Task<(string? MappedState, long? BoardId)> ResolveColumnAsync(long? columnId)
     {
         if (columnId is null)
         {
-            return (false, null);
+            return (null, null);
         }
         var column = await _columnRepository.GetByIdAsync(columnId.Value);
         if (column is null)
         {
-            return (false, null);
+            return (null, null);
         }
-        var columns = await _columnRepository.GetByBoardAsync(column.BoardId);
-        var maxPosition = columns.Count == 0 ? column.Position : columns.Max(c => c.Position);
-        return (column.Position == maxPosition, column.BoardId);
+        var mapped = string.IsNullOrWhiteSpace(column.MappedState) ? column.Name : column.MappedState;
+        return (mapped, column.BoardId);
+    }
+
+    /// <summary>Postgres timestamptz requires UTC kinds; date-only values arrive Unspecified.</summary>
+    private static DateTime? ToUtc(DateTime? value) =>
+        value is null || value.Value.Kind == DateTimeKind.Utc
+            ? value
+            : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
+
+    /// <summary>Keeps CompletedAt in lockstep with the state: stamped when the card enters
+    /// "Closed" (preserved while it stays there), cleared when it leaves.</summary>
+    private static void ApplyCompletion(Card card)
+    {
+        card.CompletedAt = card.State == WorkflowState.ClosedName
+            ? card.CompletedAt ?? DateTime.UtcNow
+            : null;
     }
 
     /// <summary>A card may only be assigned to a member of its project; otherwise the assignment is dropped.</summary>
@@ -95,6 +110,9 @@ public class CardService(
     public async Task<IReadOnlyList<CardDto>> GetByProjectAsync(long projectId)
         => await EnrichAsync(await _cardRepository.GetByProjectAsync(projectId));
 
+    public async Task<IReadOnlyList<CardDto>> SearchAsync(long projectId, string term, CardType? type, int limit)
+        => await EnrichAsync(await _cardRepository.SearchAsync(projectId, term, type, Math.Clamp(limit, 1, 50)));
+
     public async Task<CardDto> AddAsync(CreateCardDto cardDto, string createdBy)
     {
         var newCard = _mapper.Map<Card>(cardDto);
@@ -108,9 +126,11 @@ public class CardService(
         // Jira-style per-project sequence, never reused (max includes soft-deleted cards).
         newCard.Number = await _cardRepository.GetMaxNumberAsync(newCard.ProjectId) + 1;
 
-        var (isDone, boardId) = await ResolveColumnAsync(newCard.ColumnId);
+        // A card added straight to a column starts in that column's state; otherwise "New".
+        var (mappedState, boardId) = await ResolveColumnAsync(newCard.ColumnId);
         if (boardId is not null) newCard.BoardId = boardId;
-        newCard.CompletedAt = isDone ? DateTime.UtcNow : null;
+        newCard.State = mappedState ?? WorkflowState.NewName;
+        ApplyCompletion(newCard);
 
         // Place the new card at the end of its column.
         newCard.SortOrder = await _cardRepository.GetMaxSortOrderAsync(newCard.ColumnId) + 1;
@@ -138,6 +158,8 @@ public class CardService(
         card.SprintId = dto.SprintId;
         card.Priority = dto.Priority;
         card.StoryPoints = dto.StoryPoints;
+        card.StartDate = ToUtc(dto.StartDate);
+        card.DueDate = ToUtc(dto.DueDate);
         card.Color = dto.Color;
         card.EpicId = await ValidateEpicAsync(card.ProjectId, (CardType)dto.Type, dto.EpicId);
         card.AssignedUserId = await ValidateAssigneeAsync(card.ProjectId, dto.AssignedUserId);
@@ -149,9 +171,12 @@ public class CardService(
         {
             card.SortOrder = dto.SortOrder;
         }
+        if (!string.IsNullOrWhiteSpace(dto.State))
+        {
+            card.State = dto.State.Trim();
+        }
 
-        var (isDone, _) = await ResolveColumnAsync(card.ColumnId);
-        card.CompletedAt = isDone ? (card.CompletedAt ?? DateTime.UtcNow) : null;
+        ApplyCompletion(card);
         card.UpdatedAt = DateTime.UtcNow;
 
         card = await _cardRepository.UpdateAsync(card);
@@ -179,12 +204,22 @@ public class CardService(
             .Where(c => c.Id != id)
             .ToList();
 
-        var index = Math.Clamp(move.TargetIndex, 0, target.Count);
-        var (isDone, boardId) = await ResolveColumnAsync(move.ColumnId);
+        // An explicit index positions the card (same-cell reorder); null preserves its rank —
+        // the card slots into the target cell wherever its current SortOrder places it.
+        var index = move.TargetIndex is int requested
+            ? Math.Clamp(requested, 0, target.Count)
+            : target.Count(c => (c.SortOrder ?? 0) < (card.SortOrder ?? 0)
+                || ((c.SortOrder ?? 0) == (card.SortOrder ?? 0) && c.Id < card.Id));
+        var (mappedState, boardId) = await ResolveColumnAsync(move.ColumnId);
         card.ColumnId = move.ColumnId;
         card.SwimlaneId = move.SwimlaneId;
         if (boardId is not null) card.BoardId = boardId;
-        card.CompletedAt = isDone ? (card.CompletedAt ?? DateTime.UtcNow) : null;
+        // Dropping a card into a column moves it to that column's state.
+        if (mappedState is not null)
+        {
+            card.State = mappedState;
+        }
+        ApplyCompletion(card);
         card.UpdatedAt = DateTime.UtcNow;
         target.Insert(index, card);
 
@@ -211,6 +246,123 @@ public class CardService(
     }
 
     /// <summary>
+    /// List drag (backlog/epic pages): place the card before/after a neighbor in the
+    /// project-wide ordering, then renumber the whole project densely. Renumbering keeps
+    /// every filtered view (backlog, epic children, board cells) in a consistent relative
+    /// order because subsequences preserve their order.
+    /// </summary>
+    public async Task<CardDto?> ReorderAsync(long id, ReorderCardDto dto)
+    {
+        var card = await _cardRepository.GetByIdAsync(id);
+        if (card is null)
+        {
+            return null;
+        }
+
+        // Ties happen (board moves renumber per cell), so break them by Id for determinism —
+        // the same ordering the read queries use.
+        var ordered = (await _cardRepository.GetByProjectAsync(card.ProjectId))
+            .Where(c => c.Id != id)
+            .OrderBy(c => c.SortOrder ?? long.MaxValue)
+            .ThenBy(c => c.Id)
+            .ToList();
+
+        var index = ordered.Count;
+        if (dto.BeforeCardId is long before)
+        {
+            var i = ordered.FindIndex(c => c.Id == before);
+            index = i >= 0 ? i : ordered.Count;
+        }
+        else if (dto.AfterCardId is long after)
+        {
+            var i = ordered.FindIndex(c => c.Id == after);
+            index = i >= 0 ? i + 1 : ordered.Count;
+        }
+
+        ordered.Insert(index, card);
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            if (ordered[i].SortOrder != i)
+            {
+                ordered[i].SortOrder = i;
+            }
+        }
+        card.UpdatedAt = DateTime.UtcNow;
+
+        await _cardRepository.SaveChangesAsync();
+        return (await EnrichAsync([card]))[0];
+    }
+
+    /// <summary>
+    /// Context-menu markers: change ONLY the flag/blocked status. Null fields are left
+    /// untouched; unblocking clears the blocked reason.
+    /// </summary>
+    public async Task<CardDto?> SetFlagsAsync(long id, FlagCardDto dto)
+    {
+        var card = await _cardRepository.GetByIdAsync(id);
+        if (card is null)
+        {
+            return null;
+        }
+
+        if (dto.IsFlagged is bool flagged)
+        {
+            card.IsFlagged = flagged;
+        }
+        if (dto.IsBlocked is bool blocked)
+        {
+            card.IsBlocked = blocked;
+            card.BlockedReason = blocked ? NormalizeReason(dto.BlockedReason) : null;
+        }
+        card.UpdatedAt = DateTime.UtcNow;
+
+        card = await _cardRepository.UpdateAsync(card);
+        return (await EnrichAsync([card]))[0];
+
+        static string? NormalizeReason(string? reason)
+            => string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+    }
+
+    /// <summary>
+    /// Timeline drag: change ONLY the card's planned start/due dates (null clears them).
+    /// Every other field is preserved.
+    /// </summary>
+    public async Task<CardDto?> ScheduleAsync(long id, ScheduleCardDto dto)
+    {
+        var card = await _cardRepository.GetByIdAsync(id);
+        if (card is null)
+        {
+            return null;
+        }
+
+        card.StartDate = ToUtc(dto.StartDate);
+        card.DueDate = ToUtc(dto.DueDate);
+        card.UpdatedAt = DateTime.UtcNow;
+
+        card = await _cardRepository.UpdateAsync(card);
+        return (await EnrichAsync([card]))[0];
+    }
+
+    /// <summary>
+    /// Assignee-lane drag: change ONLY the card's assignee (validated against project
+    /// membership; invalid assignees are dropped to null). Every other field is preserved.
+    /// </summary>
+    public async Task<CardDto?> AssignToUserAsync(long id, Guid? userId)
+    {
+        var card = await _cardRepository.GetByIdAsync(id);
+        if (card is null)
+        {
+            return null;
+        }
+
+        card.AssignedUserId = await ValidateAssigneeAsync(card.ProjectId, userId);
+        card.UpdatedAt = DateTime.UtcNow;
+
+        card = await _cardRepository.UpdateAsync(card);
+        return (await EnrichAsync([card]))[0];
+    }
+
+    /// <summary>
     /// Planning-board move: change ONLY the card's sprint. Story points, assignee, and every
     /// other field are preserved. Moving to the backlog also clears the board position (and
     /// completion) so the card re-enters a future sprint cleanly.
@@ -228,6 +380,11 @@ public class CardService(
         {
             card.ColumnId = null;
             card.SwimlaneId = null;
+            // A closed card returning to the backlog restarts its workflow.
+            if (card.State == WorkflowState.ClosedName)
+            {
+                card.State = WorkflowState.NewName;
+            }
             card.CompletedAt = null;
         }
         card.UpdatedAt = DateTime.UtcNow;

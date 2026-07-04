@@ -23,11 +23,19 @@ namespace AgilePlanner.Dtos.Planner
         /// <summary>Work item type: 0=Task, 1=Bug, 2=Story, 3=Epic, 4=Feature.</summary>
         public int Type { get; set; }
 
+        /// <summary>Workflow state name; null leaves it unchanged.</summary>
+        public string? State { get; set; }
+
         public long? Priority { get; set; }
 
         public long? SortOrder { get; set; }
 
         public int? StoryPoints { get; set; }
+
+        /// <summary>Optional planned start/due dates (timeline planning). Full-replace like
+        /// most fields here — clients must round-trip current values.</summary>
+        public DateTime? StartDate { get; set; }
+        public DateTime? DueDate { get; set; }
 
         public Guid? AssignedUserId { get; set; }
 

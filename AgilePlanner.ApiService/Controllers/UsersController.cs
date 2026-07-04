@@ -12,8 +12,17 @@ namespace AgilePlanner.ApiService.Controllers;
 [Route("api/v1/users")]
 public class UsersController(UserService svc, ProjectMemberService members) : ControllerBase
 {
+    // With search/limit this is a capped typeahead query; without them it returns everything
+    // (kept for legacy callers — the SPA always passes a limit).
     [HttpGet]
-    public async Task<IActionResult> GetAll() => Ok(await svc.GetAllAsync());
+    public async Task<IActionResult> GetAll([FromQuery] string? search, [FromQuery] int? limit)
+    {
+        if (search is not null || limit is not null)
+        {
+            return Ok(await svc.SearchAsync(search ?? "", limit ?? 20));
+        }
+        return Ok(await svc.GetAllAsync());
+    }
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id)

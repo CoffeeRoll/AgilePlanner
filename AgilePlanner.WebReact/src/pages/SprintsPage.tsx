@@ -4,37 +4,43 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   Chip,
+  Collapse,
+  IconButton,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemText,
   Paper,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import EditIcon from "@mui/icons-material/Edit";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import {
   useActivateSprintMutation,
   useCompleteSprintMutation,
-  useCreateSprintMutation,
   useGetCardsBySprintQuery,
   useGetMembersQuery,
   useGetProjectQuery,
   useGetSprintsQuery,
 } from "../store/api";
 import { ProjectRole, SprintStatus, type CardDto, type SprintDto } from "../types";
+import { canEditProject } from "../permissions";
+import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import CardEditorDialog from "../components/CardEditorDialog";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
-import EditSprintDialog, { todayIso, twoWeeksIso } from "../components/EditSprintDialog";
+import EditSprintDialog from "../components/EditSprintDialog";
+import UserAvatar from "../components/UserAvatar";
 
 /**
- * Sprint management: create (admins only), activate, complete, and review sprints.
- * Sorting tasks into sprints stays on the project planning page.
+ * Sprint overview: dates, progress, contents, and lifecycle actions (activate, complete,
+ * edit, report). Creating sprints and planning tasks into them happens on the Planning page.
  */
 export default function SprintsPage() {
   const projectId = Number(useParams().projectId);
@@ -42,42 +48,18 @@ export default function SprintsPage() {
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
   const { data: members = [] } = useGetMembersQuery(projectId);
 
-  const [createSprint, { isLoading: creating }] = useCreateSprintMutation();
   const [activateSprint] = useActivateSprintMutation();
   const [completeSprint, { isLoading: completingBusy }] = useCompleteSprintMutation();
 
   const isAdmin = project?.myRole === ProjectRole.Admin;
-  const canAct = project != null && project.myRole !== ProjectRole.Observer;
+  const canAct = canEditProject(project);
 
-  const [name, setName] = useState("");
-  const [goal, setGoal] = useState("");
-  const [start, setStart] = useState(todayIso());
-  const [end, setEnd] = useState(twoWeeksIso());
   const [completing, setCompleting] = useState<SprintDto | null>(null);
   const [editing, setEditing] = useState<{ sprint: SprintDto; forActivation: boolean } | null>(null);
   const [selected, setSelected] = useState<CardDto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
-
-  const addSprint = () => {
-    if (!name.trim()) return;
-    createSprint({
-      projectId,
-      name: name.trim(),
-      goal: goal.trim() || null,
-      startDate: start ? new Date(start).toISOString() : null,
-      endDate: end ? new Date(end).toISOString() : null,
-    })
-      .unwrap()
-      .then(() => {
-        setName("");
-        setGoal("");
-        setStart(todayIso());
-        setEnd(twoWeeksIso());
-      })
-      .catch(fail);
-  };
 
   // Activation requires dates; when missing, open the editor (prefilled with defaults) instead.
   const requestActivate = (sprint: SprintDto) => {
@@ -109,13 +91,17 @@ export default function SprintsPage() {
   if (!project) return <Typography color="text.secondary">Loading…</Typography>;
 
   return (
-    <Box sx={{ maxWidth: 760 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2} flexWrap="wrap" gap={1}>
+    <Box sx={{ maxWidth: 860 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
         <Typography variant="h4">Sprints</Typography>
         <Button startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${projectId}`}>
-          Back to planning
+          Plan work
         </Button>
       </Stack>
+      <Typography variant="body2" color="text.secondary" mb={2}>
+        Dates, progress, and contents of each sprint. Create sprints and plan tasks into them on the
+        planning page.
+      </Typography>
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
@@ -123,69 +109,12 @@ export default function SprintsPage() {
         </Alert>
       )}
 
-      {isAdmin ? (
-        <Card sx={{ mb: 3 }}>
-          <CardContent>
-            <Typography variant="h6" gutterBottom>
-              New sprint
-            </Typography>
-            <Stack spacing={2}>
-              <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} fullWidth required />
-              <TextField
-                label="Goal (optional)"
-                value={goal}
-                onChange={(e) => setGoal(e.target.value)}
-                fullWidth
-                multiline
-              />
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                <TextField
-                  label="Start date"
-                  type="date"
-                  InputLabelProps={{ shrink: true }}
-                  value={start}
-                  onChange={(e) => setStart(e.target.value)}
-                  sx={{ flex: 1 }}
-                />
-                <TextField
-                  label="End date"
-                  type="date"
-                  InputLabelProps={{ shrink: true }}
-                  value={end}
-                  onChange={(e) => setEnd(e.target.value)}
-                  sx={{ flex: 1 }}
-                />
-              </Stack>
-              <Box>
-                <Button
-                  variant="contained"
-                  startIcon={<AddIcon />}
-                  onClick={addSprint}
-                  disabled={creating || !name.trim()}
-                >
-                  Create sprint
-                </Button>
-                <Typography variant="caption" color="text.secondary" sx={{ ml: 2 }}>
-                  Dates are required to activate a sprint and drive burndown charts.
-                </Typography>
-              </Box>
-            </Stack>
-          </CardContent>
-        </Card>
-      ) : (
-        <Alert severity="info" sx={{ mb: 3 }}>
-          {canAct
-            ? "Only project admins can create sprints. You can still plan tasks into existing sprints from the planning page."
-            : "You are an Observer on this project — sprints are read-only for you."}
-        </Alert>
-      )}
-
       {ordered.length === 0 ? (
-        <Typography color="text.secondary">No sprints yet.</Typography>
+        <Typography color="text.secondary">No sprints yet — create one on the planning page.</Typography>
       ) : (
-        <Stack spacing={1.5}>
+        <Stack spacing={2}>
           {ordered.map((s) => (
-            <SprintRow
+            <SprintOverview
               key={s.id}
               sprint={s}
               projectId={projectId}
@@ -194,6 +123,7 @@ export default function SprintsPage() {
               onEdit={() => setEditing({ sprint: s, forActivation: false })}
               onActivate={() => requestActivate(s)}
               onComplete={() => setCompleting(s)}
+              onOpenCard={setSelected}
             />
           ))}
         </Stack>
@@ -231,7 +161,16 @@ export default function SprintsPage() {
   );
 }
 
-interface SprintRowProps {
+function daysLeftLabel(endDate?: string | null): string | null {
+  if (!endDate) return null;
+  const days = Math.ceil((new Date(endDate).getTime() - Date.now()) / 86_400_000);
+  if (days > 1) return `${days} days left`;
+  if (days === 1) return "1 day left";
+  if (days === 0) return "ends today";
+  return `${-days} day${days === -1 ? "" : "s"} overdue`;
+}
+
+interface SprintOverviewProps {
   sprint: SprintDto;
   projectId: number;
   canEdit: boolean;
@@ -239,12 +178,21 @@ interface SprintRowProps {
   onEdit: () => void;
   onActivate: () => void;
   onComplete: () => void;
+  onOpenCard: (c: CardDto) => void;
 }
 
-function SprintRow({ sprint, projectId, canEdit, canAct, onEdit, onActivate, onComplete }: SprintRowProps) {
+function SprintOverview({ sprint, projectId, canEdit, canAct, onEdit, onActivate, onComplete, onOpenCard }: SprintOverviewProps) {
   const { data: cards = [] } = useGetCardsBySprintQuery(sprint.id);
+  const [expanded, setExpanded] = useState(false);
+
   const total = cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
   const done = cards.reduce((s, c) => s + (c.completedAt ? c.storyPoints ?? 0 : 0), 0);
+
+  const byState = new Map<string, number>();
+  for (const c of cards) byState.set(c.state, (byState.get(c.state) ?? 0) + 1);
+  const assignees = [
+    ...new Map(cards.filter((c) => c.assignedUserName != null).map((c) => [c.assignedUserName as string, c])).values(),
+  ];
 
   const dates =
     sprint.startDate || sprint.endDate
@@ -254,6 +202,7 @@ function SprintRow({ sprint, projectId, canEdit, canAct, onEdit, onActivate, onC
       : "No dates";
 
   const isCompleted = sprint.status === SprintStatus.Completed;
+  const daysLeft = sprint.isActive ? daysLeftLabel(sprint.endDate) : null;
 
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
@@ -266,6 +215,11 @@ function SprintRow({ sprint, projectId, canEdit, canAct, onEdit, onActivate, onC
             {sprint.isActive && <Chip size="small" color="warning" label="Active" />}
             {isCompleted && <Chip size="small" label="Completed" />}
             {!sprint.isActive && !isCompleted && <Chip size="small" variant="outlined" label="Planned" />}
+            {daysLeft && (
+              <Typography variant="caption" color="text.secondary">
+                {daysLeft}
+              </Typography>
+            )}
           </Stack>
           <Typography variant="caption" color="text.secondary" display="block">
             {dates} · {cards.length} item{cards.length === 1 ? "" : "s"} · {done}/{total} pts done
@@ -276,7 +230,7 @@ function SprintRow({ sprint, projectId, canEdit, canAct, onEdit, onActivate, onC
             </Typography>
           )}
         </Box>
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" spacing={1} alignItems="center">
           {canEdit && !isCompleted && (
             <Button size="small" startIcon={<EditIcon />} onClick={onEdit}>
               Edit
@@ -297,8 +251,61 @@ function SprintRow({ sprint, projectId, canEdit, canAct, onEdit, onActivate, onC
               Report
             </Button>
           )}
+          <IconButton size="small" onClick={() => setExpanded(!expanded)} aria-label={expanded ? "Collapse" : "Expand"}>
+            {expanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+          </IconButton>
         </Stack>
       </Stack>
+
+      {cards.length > 0 && (
+        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
+          {[...byState].map(([state, count]) => (
+            <Chip key={state} size="small" variant="outlined" label={`${count} ${state}`} />
+          ))}
+          <Box sx={{ flexGrow: 1 }} />
+          {assignees.map((c) => (
+            <UserAvatar key={c.assignedUserName} name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={26} />
+          ))}
+        </Stack>
+      )}
+
+      <Collapse in={expanded} timeout="auto" unmountOnExit>
+        {cards.length === 0 ? (
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+            Nothing planned into this sprint yet.
+          </Typography>
+        ) : (
+          <List dense disablePadding sx={{ mt: 1 }}>
+            {cards.map((c) => (
+              <ListItem key={c.id} disablePadding disableGutters>
+                <ListItemButton onClick={() => onOpenCard(c)} sx={{ borderRadius: 1 }}>
+                  <Chip
+                    size="small"
+                    color={cardTypeColor(c.type)}
+                    label={cardTypeLabel(c.type)}
+                    sx={{ mr: 1, minWidth: 64 }}
+                  />
+                  <ListItemText
+                    primary={c.title}
+                    secondary={cardRef(c)}
+                    primaryTypographyProps={{ variant: "body2", noWrap: true }}
+                    secondaryTypographyProps={{ variant: "caption" }}
+                  />
+                  <Chip size="small" variant="outlined" label={c.state} sx={{ ml: 1 }} />
+                  {c.storyPoints != null && (
+                    <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 0.5 }} />
+                  )}
+                  {c.assignedUserName && (
+                    <Box sx={{ ml: 1 }}>
+                      <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
+                    </Box>
+                  )}
+                </ListItemButton>
+              </ListItem>
+            ))}
+          </List>
+        )}
+      </Collapse>
     </Paper>
   );
 }

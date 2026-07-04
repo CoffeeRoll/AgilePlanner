@@ -29,6 +29,12 @@ public class UserService(UserRepository _userRepository, IMapper _mapper)
         return users.Select(_mapper.Map<UserDto>).ToList();
     }
 
+    public async Task<IReadOnlyList<UserDto>> SearchAsync(string term, int limit)
+    {
+        var users = await _userRepository.SearchAsync(term, Math.Clamp(limit, 1, 50));
+        return users.Select(_mapper.Map<UserDto>).ToList();
+    }
+
     public async Task<UserDto> AddAsync(CreateUserDto dto)
     {
         var user = _mapper.Map<User>(dto);
