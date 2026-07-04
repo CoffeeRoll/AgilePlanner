@@ -34,6 +34,8 @@ import { ProjectRole, SprintStatus, type CardDto, type SprintDto } from "../type
 import { canEditProject } from "../permissions";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import CardEditorDialog from "../components/CardEditorDialog";
+import CardMarkers from "../components/CardMarkers";
+import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
 import EditSprintDialog from "../components/EditSprintDialog";
 import UserAvatar from "../components/UserAvatar";
@@ -60,6 +62,8 @@ export default function SprintsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
+
+  const { openMenu, menu } = useCardFlagMenu({ canEdit: canAct, onOpen: setSelected, onError: fail });
 
   // Activation requires dates; when missing, open the editor (prefilled with defaults) instead.
   const requestActivate = (sprint: SprintDto) => {
@@ -124,10 +128,13 @@ export default function SprintsPage() {
               onActivate={() => requestActivate(s)}
               onComplete={() => setCompleting(s)}
               onOpenCard={setSelected}
+              onCardContextMenu={openMenu}
             />
           ))}
         </Stack>
       )}
+
+      {menu}
 
       {completing && (
         <CompleteSprintDialog
@@ -179,9 +186,10 @@ interface SprintOverviewProps {
   onActivate: () => void;
   onComplete: () => void;
   onOpenCard: (c: CardDto) => void;
+  onCardContextMenu: (e: React.MouseEvent, c: CardDto) => void;
 }
 
-function SprintOverview({ sprint, projectId, canEdit, canAct, onEdit, onActivate, onComplete, onOpenCard }: SprintOverviewProps) {
+function SprintOverview({ sprint, projectId, canEdit, canAct, onEdit, onActivate, onComplete, onOpenCard, onCardContextMenu }: SprintOverviewProps) {
   const { data: cards = [] } = useGetCardsBySprintQuery(sprint.id);
   const [expanded, setExpanded] = useState(false);
 
@@ -278,7 +286,16 @@ function SprintOverview({ sprint, projectId, canEdit, canAct, onEdit, onActivate
           <List dense disablePadding sx={{ mt: 1 }}>
             {cards.map((c) => (
               <ListItem key={c.id} disablePadding disableGutters>
-                <ListItemButton onClick={() => onOpenCard(c)} sx={{ borderRadius: 1 }}>
+                <ListItemButton
+                  onClick={() => onOpenCard(c)}
+                  onContextMenu={(e) => onCardContextMenu(e, c)}
+                  {...cardMenuData(c)}
+                  sx={{
+                    borderRadius: 1,
+                    bgcolor: c.isFlagged ? "#fff8e1" : undefined,
+                    borderLeft: c.isBlocked ? "3px solid #d32f2f" : undefined,
+                  }}
+                >
                   <Chip
                     size="small"
                     color={cardTypeColor(c.type)}
@@ -291,6 +308,9 @@ function SprintOverview({ sprint, projectId, canEdit, canAct, onEdit, onActivate
                     primaryTypographyProps={{ variant: "body2", noWrap: true }}
                     secondaryTypographyProps={{ variant: "caption" }}
                   />
+                  <Stack direction="row" spacing={0.5} alignItems="center" sx={{ ml: 1 }}>
+                    <CardMarkers card={c} />
+                  </Stack>
                   <Chip size="small" variant="outlined" label={c.state} sx={{ ml: 1 }} />
                   {c.storyPoints != null && (
                     <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 0.5 }} />

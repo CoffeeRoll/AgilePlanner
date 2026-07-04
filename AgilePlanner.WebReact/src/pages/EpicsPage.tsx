@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -29,6 +30,8 @@ import { CardType, SprintStatus, type CardDto } from "../types";
 import { canEditProject } from "../permissions";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import CardEditorDialog from "../components/CardEditorDialog";
+import CardMarkers from "../components/CardMarkers";
+import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
 import UserAvatar from "../components/UserAvatar";
 
 /**
@@ -48,6 +51,13 @@ export default function EpicsPage() {
   const childrenOf = (epicId: number) => cards.filter((c) => c.epicId === epicId);
 
   const [selected, setSelected] = useState<CardDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const { openMenu, menu } = useCardFlagMenu({
+    canEdit,
+    onOpen: setSelected,
+    onError: (e) => setError(e instanceof Error ? e.message : "Something went wrong."),
+  });
 
   if (!project) return <Typography color="text.secondary">Loading…</Typography>;
 
@@ -63,15 +73,29 @@ export default function EpicsPage() {
         Progress overview of each epic. Create epics and assign tasks to them on the planning page.
       </Typography>
 
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+
       {epics.length === 0 ? (
         <Typography color="text.secondary">No epics yet — create one on the planning page.</Typography>
       ) : (
         <Stack spacing={2}>
           {epics.map((epic) => (
-            <EpicOverview key={epic.id} epic={epic} cards={childrenOf(epic.id)} onOpen={setSelected} />
+            <EpicOverview
+              key={epic.id}
+              epic={epic}
+              cards={childrenOf(epic.id)}
+              onOpen={setSelected}
+              onCardContextMenu={openMenu}
+            />
           ))}
         </Stack>
       )}
+
+      {menu}
 
       <CardEditorDialog
         card={selected}
@@ -84,7 +108,17 @@ export default function EpicsPage() {
   );
 }
 
-function EpicOverview({ epic, cards, onOpen }: { epic: CardDto; cards: CardDto[]; onOpen: (c: CardDto) => void }) {
+function EpicOverview({
+  epic,
+  cards,
+  onOpen,
+  onCardContextMenu,
+}: {
+  epic: CardDto;
+  cards: CardDto[];
+  onOpen: (c: CardDto) => void;
+  onCardContextMenu: (e: React.MouseEvent, c: CardDto) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
 
   const totalPoints = cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
@@ -153,7 +187,16 @@ function EpicOverview({ epic, cards, onOpen }: { epic: CardDto; cards: CardDto[]
           <List dense disablePadding sx={{ mt: 1 }}>
             {cards.map((c) => (
               <ListItem key={c.id} disablePadding disableGutters>
-                <ListItemButton onClick={() => onOpen(c)} sx={{ borderRadius: 1 }}>
+                <ListItemButton
+                  onClick={() => onOpen(c)}
+                  onContextMenu={(e) => onCardContextMenu(e, c)}
+                  {...cardMenuData(c)}
+                  sx={{
+                    borderRadius: 1,
+                    bgcolor: c.isFlagged ? "#fff8e1" : undefined,
+                    borderLeft: c.isBlocked ? "3px solid #d32f2f" : undefined,
+                  }}
+                >
                   <Chip
                     size="small"
                     color={cardTypeColor(c.type)}
@@ -166,6 +209,9 @@ function EpicOverview({ epic, cards, onOpen }: { epic: CardDto; cards: CardDto[]
                     primaryTypographyProps={{ variant: "body2", noWrap: true }}
                     secondaryTypographyProps={{ variant: "caption" }}
                   />
+                  <Stack direction="row" spacing={0.5} alignItems="center" sx={{ ml: 1 }}>
+                    <CardMarkers card={c} />
+                  </Stack>
                   <Chip size="small" variant="outlined" label={c.state} sx={{ ml: 1 }} />
                   {c.storyPoints != null && (
                     <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 0.5 }} />
