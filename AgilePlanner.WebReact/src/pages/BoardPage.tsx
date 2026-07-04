@@ -12,28 +12,20 @@ import {
   DialogTitle,
   IconButton,
 
-  ListItemIcon,
-  Menu,
-  MenuItem,
   Paper,
   Stack,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import BlockIcon from "@mui/icons-material/Block";
-import FlagIcon from "@mui/icons-material/Flag";
-import LaunchIcon from "@mui/icons-material/Launch";
 import CloseIcon from "@mui/icons-material/Close";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import ViewWeekIcon from "@mui/icons-material/ViewWeek";
 import {
   useAssignCardUserMutation,
   useCreateCardMutation,
-  useFlagCardMutation,
   useCreateColumnMutation,
   useCreateSwimlaneMutation,
   useDeleteColumnMutation,
@@ -53,6 +45,8 @@ import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import CardEditorDialog from "../components/CardEditorDialog";
+import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
+import CardMarkers from "../components/CardMarkers";
 import DropSlot from "../components/DropSlot";
 import UserAvatar from "../components/UserAvatar";
 
@@ -96,7 +90,6 @@ export default function BoardPage() {
   const [createCard] = useCreateCardMutation();
   const [moveCard] = useMoveCardMutation();
   const [assignCardUser] = useAssignCardUserMutation();
-  const [flagCard] = useFlagCardMutation();
 
   const isAdmin = project?.myRole === ProjectRole.Admin;
   const canEdit = canEditProject(project);
@@ -118,9 +111,6 @@ export default function BoardPage() {
     localStorage.setItem(`agileplanner.board.lanes.${boardId}`, v);
   };
   const [selected, setSelected] = useState<CardDto | null>(null);
-  // Right-click context menu on a card, and the "mark blocked" reason prompt.
-  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; card: CardDto } | null>(null);
-  const [blocking, setBlocking] = useState<{ card: CardDto; reason: string } | null>(null);
   const [addCell, setAddCell] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [colDialog, setColDialog] = useState(false);
@@ -255,38 +245,11 @@ export default function BoardPage() {
     });
   };
 
-  const openCardMenu = (e: React.MouseEvent, card: CardDto) => {
-    e.preventDefault();
-    if (!canEdit) return;
-    setCtxMenu({ x: e.clientX, y: e.clientY, card });
-  };
-
-  const toggleFlag = () => {
-    const c = ctxMenu?.card;
-    setCtxMenu(null);
-    if (!c) return;
-    void run(() => flagCard({ id: c.id, body: { isFlagged: !c.isFlagged } }).unwrap());
-  };
-
-  const toggleBlocked = () => {
-    const c = ctxMenu?.card;
-    setCtxMenu(null);
-    if (!c) return;
-    if (c.isBlocked) {
-      void run(() => flagCard({ id: c.id, body: { isBlocked: false } }).unwrap());
-    } else {
-      setBlocking({ card: c, reason: "" });
-    }
-  };
-
-  const confirmBlock = () => {
-    const b = blocking;
-    setBlocking(null);
-    if (!b) return;
-    void run(() =>
-      flagCard({ id: b.card.id, body: { isBlocked: true, blockedReason: b.reason.trim() || null } }).unwrap(),
-    );
-  };
+  const { openMenu: openCardMenu, menu: cardMenu } = useCardFlagMenu({
+    canEdit,
+    onOpen: setSelected,
+    onError: (e) => setError(e instanceof Error ? e.message : "Something went wrong."),
+  });
 
   const addCard = (columnId: number, lane: Lane) => {
     if (!newTitle.trim() || !board) return;
@@ -523,6 +486,7 @@ export default function BoardPage() {
                             }}
                             onClick={() => setSelected(card)}
                             onContextMenu={(e) => openCardMenu(e, card)}
+                            {...cardMenuData(card)}
                             sx={{
                               px: 1,
                               py: 0.75,
@@ -545,16 +509,7 @@ export default function BoardPage() {
                               <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
                                 {cardRef(card)}
                               </Typography>
-                              {card.isFlagged && (
-                                <Tooltip title="Flagged">
-                                  <FlagIcon color="warning" sx={{ fontSize: 16 }} />
-                                </Tooltip>
-                              )}
-                              {card.isBlocked && (
-                                <Tooltip title={card.blockedReason ? `Blocked: ${card.blockedReason}` : "Blocked"}>
-                                  <BlockIcon color="error" sx={{ fontSize: 16 }} />
-                                </Tooltip>
-                              )}
+                              <CardMarkers card={card} />
                               <Box sx={{ flexGrow: 1 }} />
                               {card.assignedUserName && (
                                 <UserAvatar name={card.assignedUserName} imageUrl={card.assignedUserImageUrl} size={22} />
@@ -687,6 +642,7 @@ export default function BoardPage() {
                   onDragEnd={() => setDragged(null)}
                   onClick={() => setSelected(card)}
                   onContextMenu={(e) => openCardMenu(e, card)}
+                  {...cardMenuData(card)}
                   sx={{
                     p: 1,
                     cursor: "pointer",
@@ -720,63 +676,8 @@ export default function BoardPage() {
         readOnly={!canEdit}
       />
 
-      {/* Card context menu (right-click) */}
-      <Menu
-        open={ctxMenu != null}
-        onClose={() => setCtxMenu(null)}
-        anchorReference="anchorPosition"
-        anchorPosition={ctxMenu ? { top: ctxMenu.y, left: ctxMenu.x } : undefined}
-      >
-        <MenuItem
-          onClick={() => {
-            const c = ctxMenu?.card;
-            setCtxMenu(null);
-            if (c) setSelected(c);
-          }}
-        >
-          <ListItemIcon>
-            <LaunchIcon fontSize="small" />
-          </ListItemIcon>
-          Open
-        </MenuItem>
-        <MenuItem onClick={toggleFlag}>
-          <ListItemIcon>
-            <FlagIcon fontSize="small" color="warning" />
-          </ListItemIcon>
-          {ctxMenu?.card.isFlagged ? "Remove flag" : "Add flag"}
-        </MenuItem>
-        <MenuItem onClick={toggleBlocked}>
-          <ListItemIcon>
-            <BlockIcon fontSize="small" color="error" />
-          </ListItemIcon>
-          {ctxMenu?.card.isBlocked ? "Mark as unblocked" : "Mark as blocked…"}
-        </MenuItem>
-      </Menu>
-
-      {/* Blocked-reason prompt */}
-      {blocking && (
-        <Dialog open onClose={() => setBlocking(null)} fullWidth maxWidth="xs">
-          <DialogTitle>Mark "{blocking.card.title}" as blocked</DialogTitle>
-          <DialogContent>
-            <TextField
-              autoFocus
-              fullWidth
-              multiline
-              label="Reason (optional)"
-              placeholder="What is it waiting on?"
-              value={blocking.reason}
-              onChange={(e) => setBlocking({ ...blocking, reason: e.target.value })}
-              sx={{ mt: 1 }}
-            />
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setBlocking(null)}>Cancel</Button>
-            <Button variant="contained" color="error" startIcon={<BlockIcon />} onClick={confirmBlock}>
-              Mark blocked
-            </Button>
-          </DialogActions>
-        </Dialog>
-      )}
+      {/* Right-click flag/blocked menu for board cards */}
+      {cardMenu}
 
       {/* Add column dialog */}
       <Dialog open={colDialog} onClose={() => setColDialog(false)} fullWidth maxWidth="xs">

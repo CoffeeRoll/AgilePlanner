@@ -40,6 +40,8 @@ import EditIcon from "@mui/icons-material/Edit";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CardEditorDialog from "../components/CardEditorDialog";
+import CardMarkers from "../components/CardMarkers";
+import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
 import DropSlot from "../components/DropSlot";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
 import { todayIso, twoWeeksIso } from "../components/EditSprintDialog";
@@ -119,6 +121,12 @@ export default function ProjectDetailPage() {
   const [error, setError] = useState<string | null>(null);
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
+
+  const { openMenu: openCardMenu, menu: cardMenu } = useCardFlagMenu({
+    canEdit,
+    onOpen: setSelected,
+    onError: fail,
+  });
 
   const addSprint = () => {
     if (!sprintName.trim()) return;
@@ -246,6 +254,7 @@ export default function ProjectDetailPage() {
             setDragged={setDragged}
             onDrop={() => assignTo(null)}
             onCardClick={setSelected}
+            onCardContextMenu={openCardMenu}
             onError={fail}
           />
         )}
@@ -292,6 +301,7 @@ export default function ProjectDetailPage() {
                     setDragged={setDragged}
                     onDrop={() => assignTo(s.id)}
                     onCardClick={setSelected}
+                    onCardContextMenu={openCardMenu}
                     onActivate={() => activateSprint(s.id).unwrap().catch(fail)}
                     onComplete={() => setCompleting(s)}
                   />
@@ -346,6 +356,7 @@ export default function ProjectDetailPage() {
                   onDrop={() => assignToEpic(epic.id)}
                   onDropOnCard={dropOnCardInEpic(epic.id)}
                   onCardClick={setSelected}
+                  onCardContextMenu={openCardMenu}
                   canEdit={canEdit}
                   onEditEpic={() => setSelected(epic)}
                   onAddTask={(title) =>
@@ -363,6 +374,8 @@ export default function ProjectDetailPage() {
           </Box>
         )}
       </Box>
+
+      {cardMenu}
 
       <CardEditorDialog
         card={selected}
@@ -407,9 +420,11 @@ interface BucketShellProps {
   /** Drop landed on a specific card. Return true when handled (e.g. a reorder) to stop the
    * drop from also triggering the bucket-level onDrop; return false to let it bubble. */
   onDropOnCard?: (target: CardDto) => boolean;
+  /** Right-click on a card row (flag/blocked menu). */
+  onCardContextMenu?: (e: React.MouseEvent, c: CardDto) => void;
 }
 
-function BucketShell({ title, subtitle, headerAction, cards, canEdit, dragged, setDragged, onDrop, onCardClick, footer, maxHeight, onDropOnCard }: BucketShellProps) {
+function BucketShell({ title, subtitle, headerAction, cards, canEdit, dragged, setDragged, onDrop, onCardClick, footer, maxHeight, onDropOnCard, onCardContextMenu }: BucketShellProps) {
   const [over, setOver] = useState(false);
   // Insertion slot: card id to land before, or "end". Only meaningful for reorders within
   // this bucket — cross-bucket drops keep their rank, so previewing a position would lie.
@@ -509,6 +524,8 @@ function BucketShell({ title, subtitle, headerAction, cards, canEdit, dragged, s
               onDragStart={() => canEdit && setDragged(c)}
               onDragEnd={() => setDragged(null)}
               onClick={() => onCardClick(c)}
+              onContextMenu={(e) => onCardContextMenu?.(e, c)}
+              {...cardMenuData(c)}
               sx={{
                 p: 1,
                 display: "flex",
@@ -517,6 +534,9 @@ function BucketShell({ title, subtitle, headerAction, cards, canEdit, dragged, s
                 flexWrap: "wrap",
                 cursor: "pointer",
                 opacity: dragged?.id === c.id ? 0.4 : 1,
+                // Match the board's marker styling: flagged → amber, blocked → red left stripe.
+                bgcolor: c.isFlagged ? "#fff8e1" : undefined,
+                borderLeft: c.isBlocked ? "3px solid #d32f2f" : undefined,
                 "&:hover": { boxShadow: 2 },
               }}
             >
@@ -525,6 +545,7 @@ function BucketShell({ title, subtitle, headerAction, cards, canEdit, dragged, s
               <Typography variant="caption" color="text.secondary">
                 {cardRef(c)}
               </Typography>
+              <CardMarkers card={c} />
               <Typography variant="body2" fontWeight={500} sx={{ flexGrow: 1, minWidth: 200, overflowWrap: "anywhere" }}>
                 {c.title}
               </Typography>
@@ -583,6 +604,7 @@ interface BucketProps {
   setDragged: (c: CardDto | null) => void;
   onDrop: () => void;
   onCardClick: (c: CardDto) => void;
+  onCardContextMenu?: (e: React.MouseEvent, c: CardDto) => void;
 }
 
 function BacklogBucket({
@@ -756,12 +778,13 @@ interface EpicBucketProps {
   /** Drop landed on a card. Return true when handled (reorder) to stop the bucket drop. */
   onDropOnCard?: (target: CardDto) => boolean;
   onCardClick: (c: CardDto) => void;
+  onCardContextMenu?: (e: React.MouseEvent, c: CardDto) => void;
   canEdit: boolean;
   onEditEpic?: () => void;
   onAddTask?: (title: string) => void;
 }
 
-function EpicBucket({ epic, cards, dragged, setDragged, onDrop, onDropOnCard, onCardClick, canEdit, onEditEpic, onAddTask }: EpicBucketProps) {
+function EpicBucket({ epic, cards, dragged, setDragged, onDrop, onDropOnCard, onCardClick, onCardContextMenu, canEdit, onEditEpic, onAddTask }: EpicBucketProps) {
   const [over, setOver] = useState(false);
   // Insertion slot for reorders within this bucket; cross-bucket drops keep their rank.
   const [slot, setSlot] = useState<number | "end" | null>(null);
@@ -883,6 +906,8 @@ function EpicBucket({ epic, cards, dragged, setDragged, onDrop, onDropOnCard, on
             onDragStart={() => setDragged(c)}
             onDragEnd={() => setDragged(null)}
             onClick={() => onCardClick(c)}
+            onContextMenu={(e) => onCardContextMenu?.(e, c)}
+            {...cardMenuData(c)}
             sx={{
               p: 1,
               display: "flex",
@@ -891,6 +916,9 @@ function EpicBucket({ epic, cards, dragged, setDragged, onDrop, onDropOnCard, on
               flexWrap: "wrap",
               cursor: "pointer",
               opacity: dragged?.id === c.id ? 0.4 : 1,
+              // Match the board's marker styling: flagged → amber, blocked → red left stripe.
+              bgcolor: c.isFlagged ? "#fff8e1" : undefined,
+              borderLeft: c.isBlocked ? "3px solid #d32f2f" : undefined,
               "&:hover": { boxShadow: 2 },
             }}
           >
@@ -898,6 +926,7 @@ function EpicBucket({ epic, cards, dragged, setDragged, onDrop, onDropOnCard, on
             <Typography variant="caption" color="text.secondary">
               {cardRef(c)}
             </Typography>
+            <CardMarkers card={c} />
             <Typography variant="body2" fontWeight={500} sx={{ flexGrow: 1, minWidth: 120, overflowWrap: "anywhere" }}>
               {c.title}
             </Typography>
