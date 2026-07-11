@@ -1,4 +1,5 @@
-using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.Extensions.Logging;
@@ -9,7 +10,7 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Services;
 
 /// <summary>Application-level card-link relations: undeletable built-ins + custom types.</summary>
-public class LinkTypeService(LinkTypeRepository _linkTypes, ILogger<LinkTypeService> _logger)
+public class LinkTypeService(ILinkTypeRepository _linkTypes, ILogger<LinkTypeService> _logger) : ILinkTypeService
 {
     public async Task<LinkTypeDto?> GetDtoAsync(long id)
     {

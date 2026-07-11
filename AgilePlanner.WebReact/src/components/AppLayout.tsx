@@ -18,12 +18,17 @@ import {
   Typography,
 } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
+import DarkModeIcon from "@mui/icons-material/DarkMode";
+import LightModeIcon from "@mui/icons-material/LightMode";
 import SpaceDashboardIcon from "@mui/icons-material/SpaceDashboard";
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
 import BarChartIcon from "@mui/icons-material/BarChart";
+import FactCheckIcon from "@mui/icons-material/FactCheck";
+import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import InventoryIcon from "@mui/icons-material/Inventory2";
 import SettingsIcon from "@mui/icons-material/Settings";
 import StyleIcon from "@mui/icons-material/Style";
@@ -34,12 +39,14 @@ import { logout } from "../auth";
 import { useGetBoardQuery, useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectsQuery } from "../store/api";
 import { ProjectRole, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
+import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
+import { prefKeys } from "../prefs";
 
 const DRAWER_WIDTH = 240;
 
 /** The last project shown in the sidebar, restored on the next visit. */
-const LAST_PROJECT_KEY = "agileplanner.sidebar.project";
+const LAST_PROJECT_KEY = prefKeys.sidebarProject;
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -95,6 +102,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { mode: themeMode, toggle: toggleTheme } = useThemeMode();
   const { data: me } = useGetMeQuery();
   const displayName = me ? `${me.firstName ?? ""} ${me.lastName ?? ""}`.trim() || me.username : "";
   const { data: projects = [] } = useGetProjectsQuery();
@@ -145,6 +153,15 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
       to: "/projects",
       selected: location.pathname === "/projects",
     },
+    // System administration — realm admins only (the server enforces it too).
+    ...(me?.isSystemAdmin
+      ? [{
+          label: "System",
+          icon: <AdminPanelSettingsIcon />,
+          to: "/system",
+          selected: location.pathname === "/system",
+        }]
+      : []),
   ];
 
   return (
@@ -227,6 +244,14 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
           </ListItemButton>
         </ListItem>
         <ListItem disablePadding>
+          <ListItemButton onClick={toggleTheme}>
+            <ListItemIcon sx={{ minWidth: 40 }}>
+              {themeMode === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
+            </ListItemIcon>
+            <ListItemText primary={themeMode === "dark" ? "Light mode" : "Dark mode"} />
+          </ListItemButton>
+        </ListItem>
+        <ListItem disablePadding>
           <ListItemButton onClick={logout}>
             <ListItemIcon sx={{ minWidth: 40 }}>
               <LogoutIcon />
@@ -242,7 +267,8 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
 /** Navigation for the sidebar's current project, filtered by the project type's feature set. */
 function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pathname: string; onNavigate: () => void }) {
   const { data: boards = [] } = useGetBoardsByProjectQuery(project.id);
-  const primaryBoard = boards[0];
+  // The project-level board (sprint boards also appear in this list).
+  const primaryBoard = boards.find((b) => b.sprintId == null) ?? boards[0];
   const isAdmin = project.myRole === ProjectRole.Admin;
   const features = projectFeatures(project);
   const base = `/projects/${project.id}`;
@@ -256,6 +282,8 @@ function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pa
     ...(features.epics
       ? [{ label: "Epics", icon: <AccountTreeIcon fontSize="small" />, to: `${base}/epics`, selected: pathname === `${base}/epics` }]
       : []),
+    { label: "Requirements", icon: <FactCheckIcon fontSize="small" />, to: `${base}/requirements`, selected: pathname === `${base}/requirements` },
+    { label: "Pipelines", icon: <RocketLaunchIcon fontSize="small" />, to: `${base}/pipelines`, selected: pathname === `${base}/pipelines` },
     ...(features.sprints
       ? [{ label: "Sprints", icon: <DirectionsRunIcon fontSize="small" />, to: `${base}/sprints`, selected: pathname === `${base}/sprints` }]
       : []),

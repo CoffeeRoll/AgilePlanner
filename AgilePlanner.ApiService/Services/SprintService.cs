@@ -1,4 +1,5 @@
-using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
@@ -11,10 +12,10 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Services;
 
 public class SprintService(
-    SprintRepository _sprintRepository,
-    CardRepository _cardRepository,
+    ISprintRepository _sprintRepository,
+    ICardRepository _cardRepository,
     IMapper _mapper,
-    ILogger<SprintService> _logger)
+    ILogger<SprintService> _logger) : ISprintService
 {
     /// <summary>
     /// Completes a sprint: records its committed scope (for reports), marks it completed/inactive,
@@ -103,7 +104,8 @@ public class SprintService(
         return _mapper.Map<SprintDto>(sprint);
     }
 
-    /// <summary>Make this sprint the project's active sprint (only one can be active).</summary>
+    /// <summary>Mark this sprint active. Multiple sprints can be active at once; the project
+    /// board unifies all of them.</summary>
     public async Task<SprintDto?> ActivateAsync(long id)
     {
         var sprint = await _sprintRepository.GetByIdAsync(id);
@@ -112,10 +114,7 @@ public class SprintService(
             return null;
         }
 
-        await _sprintRepository.DeactivateAllAsync(sprint.ProjectId);
-
-        sprint = await _sprintRepository.GetByIdAsync(id);
-        sprint!.IsActive = true;
+        sprint.IsActive = true;
         sprint.Status = SprintStatus.Active;
         sprint.UpdatedAt = DateTime.UtcNow;
         sprint = await _sprintRepository.UpdateAsync(sprint);

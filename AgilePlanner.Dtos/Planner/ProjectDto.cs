@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
 {
@@ -47,5 +48,9 @@ namespace AgilePlanner.Dtos.Planner
 
         /// <summary>Setting resolved through the parent chain (default: archive).</summary>
         public bool EffectiveArchiveDeletedCards { get; set; } = true;
+
+        /// <summary>Names of plugins turned off for this project (system-disabled plugins
+        /// are off everywhere and are not listed here).</summary>
+        public List<string> DisabledPlugins { get; set; } = new();
     }
 }

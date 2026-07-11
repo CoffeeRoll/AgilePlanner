@@ -1,37 +1,58 @@
+import { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Box, CircularProgress } from "@mui/material";
 import AppLayout from "./components/AppLayout";
-import DashboardPage from "./pages/DashboardPage";
-import ProjectsPage from "./pages/ProjectsPage";
-import ProjectDetailPage from "./pages/ProjectDetailPage";
-import ProjectSettingsPage from "./pages/ProjectSettingsPage";
-import BoardPage from "./pages/BoardPage";
-import ArchivePage from "./pages/ArchivePage";
-import ReportsPage from "./pages/ReportsPage";
-import SprintsPage from "./pages/SprintsPage";
-import EpicsPage from "./pages/EpicsPage";
-import PokerPage from "./pages/PokerPage";
-import GanttPage from "./pages/GanttPage";
-import ProfilePage from "./pages/ProfilePage";
+
+// Every page is its own chunk: the initial load ships only the shell + the visited page,
+// instead of one bundle with every feature (charts, gantt, pipelines…) up front.
+const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const ProjectsPage = lazy(() => import("./pages/ProjectsPage"));
+const ProjectDetailPage = lazy(() => import("./pages/ProjectDetailPage"));
+const ProjectSettingsPage = lazy(() => import("./pages/ProjectSettingsPage"));
+const BoardPage = lazy(() => import("./pages/BoardPage"));
+const ArchivePage = lazy(() => import("./pages/ArchivePage"));
+const ReportsPage = lazy(() => import("./pages/ReportsPage"));
+const SprintsPage = lazy(() => import("./pages/SprintsPage"));
+const EpicsPage = lazy(() => import("./pages/EpicsPage"));
+const PokerPage = lazy(() => import("./pages/PokerPage"));
+const RequirementsPage = lazy(() => import("./pages/RequirementsPage"));
+const PipelinesPage = lazy(() => import("./pages/PipelinesPage"));
+const GanttPage = lazy(() => import("./pages/GanttPage"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const SystemSettingsPage = lazy(() => import("./pages/SystemSettingsPage"));
+
+function PageLoading() {
+  return (
+    <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
+      <CircularProgress />
+    </Box>
+  );
+}
 
 export default function App() {
   return (
     <BrowserRouter>
       <AppLayout>
-        <Routes>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/projects" element={<ProjectsPage />} />
-          <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
-          <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />
-          <Route path="/projects/:projectId/sprints" element={<SprintsPage />} />
-          <Route path="/projects/:projectId/epics" element={<EpicsPage />} />
-          <Route path="/projects/:projectId/poker" element={<PokerPage />} />
-          <Route path="/projects/:projectId/gantt" element={<GanttPage />} />
-          <Route path="/projects/:projectId/archive" element={<ArchivePage />} />
-          <Route path="/projects/:projectId/reports" element={<ReportsPage />} />
-          <Route path="/boards/:boardId" element={<BoardPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<PageLoading />}>
+          <Routes>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
+            <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />
+            <Route path="/projects/:projectId/sprints" element={<SprintsPage />} />
+            <Route path="/projects/:projectId/epics" element={<EpicsPage />} />
+            <Route path="/projects/:projectId/requirements" element={<RequirementsPage />} />
+            <Route path="/projects/:projectId/pipelines" element={<PipelinesPage />} />
+            <Route path="/projects/:projectId/poker" element={<PokerPage />} />
+            <Route path="/projects/:projectId/gantt" element={<GanttPage />} />
+            <Route path="/projects/:projectId/archive" element={<ArchivePage />} />
+            <Route path="/projects/:projectId/reports" element={<ReportsPage />} />
+            <Route path="/boards/:boardId" element={<BoardPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/system" element={<SystemSettingsPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </AppLayout>
     </BrowserRouter>
   );

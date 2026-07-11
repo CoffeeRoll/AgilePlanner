@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
@@ -13,7 +13,9 @@ namespace AgilePlanner.ApiService.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/projects/{projectId:long}/workflow")]
-public class WorkflowController(WorkflowService svc, ProjectMemberService members) : ControllerBase
+public class WorkflowController(
+    IWorkflowService svc,
+    IProjectMemberService members) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(long projectId, [FromQuery] int cardType)

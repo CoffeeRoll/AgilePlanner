@@ -37,6 +37,15 @@ public sealed class ProvisionerWorker(
             await keycloak.EnsureWebClientAsync(
                 options.Realm, options.SpaClientId, scopeId, options.WebScope, options.ApiAudience, stoppingToken);
 
+            // Confidential clients for the companion services. They share the realm, so every
+            // realm user can sign in to Gitea and Wiki.js through Keycloak.
+            await keycloak.EnsureConfidentialClientAsync(
+                options.Realm, options.GiteaClientId, options.GiteaClientSecret, stoppingToken);
+            await keycloak.EnsureConfidentialClientAsync(
+                options.Realm, options.WikiClientId, options.WikiClientSecret, stoppingToken);
+            await keycloak.EnsureConfidentialClientAsync(
+                options.Realm, options.JenkinsClientId, options.JenkinsClientSecret, stoppingToken);
+
             var adminRole = await keycloak.EnsureRealmRoleAsync(options.Realm, "admin", stoppingToken);
 
             // Admin user (gets the realm "admin" role).

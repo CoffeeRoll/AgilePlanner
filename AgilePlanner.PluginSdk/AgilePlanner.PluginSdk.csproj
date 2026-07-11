@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Description>The AgilePlanner plugin contract: implement IAgilePlannerPlugin (and typically IResourceProvider) in your own assembly, drop it in the API's plugins directory, and it is loaded at startup. See PLUGINS.md.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Gives plugins the shared hosting abstractions (DI, configuration, options, logging,
+         HttpClientFactory) from the host's framework, keeping plugin folders dependency-free. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+</Project>

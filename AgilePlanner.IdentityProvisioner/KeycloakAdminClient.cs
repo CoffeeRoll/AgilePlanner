@@ -191,6 +191,60 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         }
     }
 
+    /// <summary>
+    /// Ensures a confidential OIDC client (authorization-code flow with a client secret) exists
+    /// for a server-side app such as Gitea or Wiki.js. Redirect URIs are left open ("*") to match
+    /// the existing web clients, so the app's callback URL does not need to be known ahead of time.
+    /// If the client already exists its secret is reset to the supplied value so it stays in sync.
+    /// </summary>
+    public async Task EnsureConfidentialClientAsync(
+        string realm, string clientId, string clientSecret, CancellationToken ct)
+    {
+        var clients = await _http.GetFromJsonAsync<JsonArray>(
+            $"/admin/realms/{realm}/clients?clientId={Uri.EscapeDataString(clientId)}", ct) ?? new JsonArray();
+
+        if (clients.Count > 0)
+        {
+            // Keep the stored secret aligned with the value handed to the container. The client
+            // PUT is a full replace, so update a copy of the existing representation (preserving
+            // redirect URIs, flags, etc.) rather than posting a partial body.
+            var uuid = clients[0]!["id"]!.GetValue<string>();
+            var rep = (JsonObject)clients[0]!.DeepClone();
+            rep["secret"] = clientSecret;
+            using var reset = await _http.PutAsJsonAsync(
+                $"/admin/realms/{realm}/clients/{uuid}", rep, ct);
+            if (!reset.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Could not update secret for client '{ClientId}' (status {Status}).",
+                    clientId, reset.StatusCode);
+            }
+            _logger.LogInformation("Confidential client '{ClientId}' already exists.", clientId);
+            return;
+        }
+
+        var body = new JsonObject
+        {
+            ["clientId"] = clientId,
+            ["enabled"] = true,
+            ["protocol"] = "openid-connect",
+            ["publicClient"] = false,
+            ["clientAuthenticatorType"] = "client-secret",
+            ["secret"] = clientSecret,
+            ["standardFlowEnabled"] = true,
+            ["directAccessGrantsEnabled"] = false,
+            ["redirectUris"] = new JsonArray("*"),
+            ["webOrigins"] = new JsonArray("*"),
+            ["attributes"] = new JsonObject
+            {
+                ["post.logout.redirect.uris"] = "*"
+            }
+        };
+
+        using var response = await _http.PostAsJsonAsync($"/admin/realms/{realm}/clients", body, ct);
+        await EnsureCreatedAsync(response, $"confidential client '{clientId}'");
+        _logger.LogInformation("Created confidential client '{ClientId}'.", clientId);
+    }
+
     /// <summary>Ensures a realm role exists; returns its representation.</summary>
     public async Task<JsonObject> EnsureRealmRoleAsync(string realm, string roleName, CancellationToken ct)
     {

@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,23 +12,18 @@ namespace AgilePlanner.ApiService.Controllers;
 [Authorize]
 [Route("api/v1/cards")]
 public class CardsController(
-    CardService svc,
-    BoardService boards,
-    SprintService sprints,
-    ProjectMemberService members) : ControllerBase
+    ICardService svc,
+    IBoardService boards,
+    ISprintService sprints,
+    IProjectMemberService members) : PlannerControllerBase
 {
-    private string CurrentUser =>
-        User?.Identity?.Name
-        ?? User?.FindFirst("preferred_username")?.Value
-        ?? "system";
-
 
     private Task<bool> CanAccessProject(long projectId) => members.CanAccessAsync(projectId, User);
 
     private async Task<bool> CanAccessCard(long cardId)
     {
-        var card = await svc.GetDtoAsync(cardId);
-        return card is not null && await CanAccessProject(card.ProjectId);
+        var projectId = await svc.GetProjectIdAsync(cardId);
+        return projectId is not null && await CanAccessProject(projectId.Value);
     }
 
     // Mutations require edit rights (Observers are read-only).
@@ -36,8 +31,8 @@ public class CardsController(
 
     private async Task<bool> CanEditCard(long cardId)
     {
-        var card = await svc.GetDtoAsync(cardId);
-        return card is not null && await CanEditProject(card.ProjectId);
+        var projectId = await svc.GetProjectIdAsync(cardId);
+        return projectId is not null && await CanEditProject(projectId.Value);
     }
 
     [HttpGet]
@@ -53,7 +48,10 @@ public class CardsController(
     {
         if (projectId.HasValue)
         {
-            if (!await CanAccessProject(projectId.Value)) return Forbid();
+            if (!await CanAccessProject(projectId.Value))
+            {
+                return Forbid();
+            }
             // Typeahead for dropdowns: filtered and capped server-side instead of shipping
             // the project's entire card set to the client.
             if (search is not null)
@@ -65,6 +63,22 @@ public class CardsController(
                     limit ?? 20));
             }
             return Ok(await svc.GetByProjectAsync(projectId.Value));
+        }
+        // No projectId + search = cross-project typeahead (for dependency links between
+        // projects): searches only the projects the caller can access.
+        if (search is not null)
+        {
+            var searcherId = await members.ResolveUserIdAsync(User);
+            if (searcherId is null)
+            {
+                return Ok(Array.Empty<CardDto>());
+            }
+            var accessibleIds = await members.AccessibleProjectIdsAsync(searcherId.Value);
+            return Ok(await svc.SearchAcrossAsync(
+                accessibleIds.ToList(),
+                search,
+                type is null ? null : (DataAccess.PlannerContext.Entities.Planner.CardType)type,
+                limit ?? 20));
         }
         if (assignedToMe)
         {
@@ -79,36 +93,62 @@ public class CardsController(
         if (sprintId.HasValue)
         {
             var sprint = await sprints.GetDtoAsync(sprintId.Value);
-            if (sprint is null || !await CanAccessProject(sprint.ProjectId)) return Forbid();
+            if (sprint is null || !await CanAccessProject(sprint.ProjectId))
+            {
+                return Forbid();
+            }
+
             return Ok(await svc.GetBySprintAsync(sprintId.Value));
         }
         if (backlogProjectId.HasValue)
         {
-            if (!await CanAccessProject(backlogProjectId.Value)) return Forbid();
+            if (!await CanAccessProject(backlogProjectId.Value))
+            {
+                return Forbid();
+            }
+
             return Ok(await svc.GetBacklogAsync(backlogProjectId.Value));
         }
         if (boardId.HasValue)
         {
             var board = await boards.GetDtoAsync(boardId.Value);
-            if (board is null || !await CanAccessProject(board.ProjectId)) return Forbid();
+            if (board is null || !await CanAccessProject(board.ProjectId))
+            {
+                return Forbid();
+            }
+
             return Ok(await svc.GetByBoardAsync(boardId.Value));
         }
-        return Ok(await svc.GetAllAsync());
+        // Never the whole table: an unscoped listing would expose members-only projects'
+        // cards to any signed-in user (visibility is enforced per scope above).
+        return BadRequest("A scope is required: projectId, boardId, sprintId, backlogProjectId, search, or assignedToMe.");
     }
 
     [HttpGet("{id:long}")]
     public async Task<IActionResult> Get(long id)
     {
         var dto = await svc.GetDtoAsync(id);
-        if (dto is null) return NotFound();
-        if (!await CanAccessProject(dto.ProjectId)) return Forbid();
+        if (dto is null)
+        {
+            return NotFound();
+        }
+
+        if (!await CanAccessProject(dto.ProjectId))
+        {
+            return Forbid();
+        }
+
         return Ok(dto);
     }
 
     [HttpPost]
     public async Task<IActionResult> Create(CreateCardDto c)
     {
-        if (!await CanEditProject(c.ProjectId)) return Forbid();
+        if (!await CanEditProject(c.ProjectId))
+        {
+            return Forbid();
+        }
+
         var created = await svc.AddAsync(c, CurrentUser);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
@@ -116,7 +156,11 @@ public class CardsController(
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Update(long id, UpdateCardDto dto)
     {
-        if (!await CanEditCard(id)) return Forbid();
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+
         var updated = await svc.UpdateAsync(id, dto);
         return updated is null ? NotFound() : Ok(updated);
     }
@@ -124,7 +168,11 @@ public class CardsController(
     [HttpPut("{id:long}/move")]
     public async Task<IActionResult> Move(long id, MoveCardDto move)
     {
-        if (!await CanEditCard(id)) return Forbid();
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+
         var moved = await svc.MoveAsync(id, move);
         return moved is null ? NotFound() : Ok(moved);
     }
@@ -133,7 +181,11 @@ public class CardsController(
     [HttpPut("{id:long}/reorder")]
     public async Task<IActionResult> Reorder(long id, ReorderCardDto dto)
     {
-        if (!await CanEditCard(id)) return Forbid();
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+
         var updated = await svc.ReorderAsync(id, dto);
         return updated is null ? NotFound() : Ok(updated);
     }
@@ -142,7 +194,11 @@ public class CardsController(
     [HttpPut("{id:long}/sprint")]
     public async Task<IActionResult> AssignSprint(long id, AssignCardSprintDto dto)
     {
-        if (!await CanEditCard(id)) return Forbid();
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+
         var updated = await svc.AssignToSprintAsync(id, dto.SprintId);
         return updated is null ? NotFound() : Ok(updated);
     }
@@ -151,7 +207,11 @@ public class CardsController(
     [HttpPut("{id:long}/flags")]
     public async Task<IActionResult> SetFlags(long id, FlagCardDto dto)
     {
-        if (!await CanEditCard(id)) return Forbid();
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+
         var updated = await svc.SetFlagsAsync(id, dto);
         return updated is null ? NotFound() : Ok(updated);
     }
@@ -160,7 +220,11 @@ public class CardsController(
     [HttpPut("{id:long}/schedule")]
     public async Task<IActionResult> Schedule(long id, ScheduleCardDto dto)
     {
-        if (!await CanEditCard(id)) return Forbid();
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+
         var updated = await svc.ScheduleAsync(id, dto);
         return updated is null ? NotFound() : Ok(updated);
     }
@@ -169,7 +233,11 @@ public class CardsController(
     [HttpPut("{id:long}/assignee")]
     public async Task<IActionResult> AssignUser(long id, AssignCardUserDto dto)
     {
-        if (!await CanEditCard(id)) return Forbid();
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+
         var updated = await svc.AssignToUserAsync(id, dto.UserId);
         return updated is null ? NotFound() : Ok(updated);
     }
@@ -178,7 +246,11 @@ public class CardsController(
     [HttpPut("{id:long}/epic")]
     public async Task<IActionResult> AssignEpic(long id, AssignCardEpicDto dto)
     {
-        if (!await CanEditCard(id)) return Forbid();
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+
         var updated = await svc.AssignToEpicAsync(id, dto.EpicId);
         return updated is null ? NotFound() : Ok(updated);
     }
@@ -186,7 +258,11 @@ public class CardsController(
     [HttpDelete("{id:long}")]
     public async Task<IActionResult> Delete(long id)
     {
-        if (!await CanEditCard(id)) return Forbid();
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+
         var deleted = await svc.DeleteAsync(id);
         return deleted ? NoContent() : NotFound();
     }

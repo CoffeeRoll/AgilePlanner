@@ -10,7 +10,8 @@ import {
 } from "@mui/material";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import ReplayIcon from "@mui/icons-material/Replay";
-import { useGetCardsBySprintQuery } from "../store/api";
+import { useGetCardsBySprintQuery, useGetProjectQuery } from "../store/api";
+import { projectFeatures } from "../features";
 import type { CardDto, SprintDto } from "../types";
 
 interface Props {
@@ -25,6 +26,9 @@ interface Props {
 /** Confirmation dialog for completing a sprint, previewing exactly what will happen. */
 export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose, onOpenCard }: Props) {
   const { data: cards = [] } = useGetCardsBySprintQuery(sprint.id);
+  const { data: project } = useGetProjectQuery(sprint.projectId, { skip: !sprint.projectId });
+  // A "board" on a non-sprint project is just a dateless sprint; relabel the noun to match.
+  const noun = projectFeatures(project).sprints ? "sprint" : "board";
   const done = cards.filter((c) => c.completedAt);
   const open = cards.filter((c) => !c.completedAt);
   const pts = (list: CardDto[]) => list.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
@@ -40,7 +44,7 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
               <b>
                 {done.length} completed item{done.length === 1 ? "" : "s"} ({pts(done)} pts)
               </b>{" "}
-              will be archived with this sprint.
+              will be archived with this {noun}.
             </Typography>
           </Stack>
 
@@ -70,7 +74,7 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
           )}
 
           <Typography variant="caption" color="text.secondary">
-            The sprint's committed scope ({pts(cards)} pts) is recorded for reports. This can't be undone.
+            The {noun}'s committed scope ({pts(cards)} pts) is recorded for reports. This can't be undone.
           </Typography>
         </Stack>
       </DialogContent>
@@ -79,7 +83,7 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
           Cancel
         </Button>
         <Button variant="contained" color="success" onClick={onConfirm} disabled={busy}>
-          {busy ? "Completing…" : "Complete sprint"}
+          {busy ? "Completing…" : `Complete ${noun}`}
         </Button>
       </DialogActions>
     </Dialog>

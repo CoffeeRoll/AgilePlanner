@@ -26,7 +26,6 @@ import {
   useActivateSprintMutation,
   useCompleteSprintMutation,
   useGetCardsBySprintQuery,
-  useGetMembersQuery,
   useGetProjectQuery,
   useGetSprintsQuery,
 } from "../store/api";
@@ -48,7 +47,6 @@ export default function SprintsPage() {
   const projectId = Number(useParams().projectId);
   const { data: project } = useGetProjectQuery(projectId);
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
-  const { data: members = [] } = useGetMembersQuery(projectId);
 
   const [activateSprint] = useActivateSprintMutation();
   const [completeSprint, { isLoading: completingBusy }] = useCompleteSprintMutation();
@@ -159,8 +157,6 @@ export default function SprintsPage() {
 
       <CardEditorDialog
         card={selected}
-        members={members}
-        sprints={sprints.filter((s) => s.status !== SprintStatus.Completed)}
         onClose={() => setSelected(null)}
         readOnly={!canAct}
       />
@@ -292,8 +288,8 @@ function SprintOverview({ sprint, projectId, canEdit, canAct, onEdit, onActivate
                   {...cardMenuData(c)}
                   sx={{
                     borderRadius: 1,
-                    bgcolor: c.isFlagged ? "#fff8e1" : undefined,
-                    borderLeft: c.isBlocked ? "3px solid #d32f2f" : undefined,
+                    bgcolor: c.isFlagged ? "board.flagged" : undefined,
+                    borderLeft: (t) => (c.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
                   }}
                 >
                   <Chip

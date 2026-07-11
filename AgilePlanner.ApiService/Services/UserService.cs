@@ -1,4 +1,5 @@
-using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using AgilePlanner.Dtos.Account;
 using AutoMapper;
@@ -9,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services;
 
-public class UserService(UserRepository _userRepository, IMapper _mapper)
+public class UserService(IUserRepository _userRepository, IMapper _mapper) : IUserService
 {
     public async Task<UserDto?> GetDtoAsync(Guid id)
     {

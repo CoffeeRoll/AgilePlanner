@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories
 {
-    public class ProjectRepository(ApplicationDbContext context) : RepositoryBase<Project>(context)
+    public class ProjectRepository(ApplicationDbContext context) : RepositoryBase<Project>(context), IProjectRepository
     {
         public async Task<IReadOnlyList<Project>> GetByIdsAsync(IReadOnlyCollection<long> ids)
         {

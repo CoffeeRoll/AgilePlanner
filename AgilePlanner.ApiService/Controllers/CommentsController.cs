@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,15 +9,13 @@ namespace AgilePlanner.ApiService.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/comments")]
-public class CommentsController(CommentService svc, CardService cards, ProjectMemberService members) : ControllerBase
+public class CommentsController(
+    ICommentService svc,
+    ICardService cards,
+    IProjectMemberService members) : PlannerControllerBase
 {
-    private string CurrentUser =>
-        User?.Identity?.Name
-        ?? User?.FindFirst("preferred_username")?.Value
-        ?? "system";
-
     private async Task<long?> ProjectIdForCardAsync(long cardId)
-        => (await cards.GetDtoAsync(cardId))?.ProjectId;
+        => await cards.GetProjectIdAsync(cardId);
 
     [HttpGet]
     public async Task<IActionResult> GetByCard([FromQuery] long cardId)

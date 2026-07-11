@@ -27,8 +27,8 @@ export default function DropSlot({ height = 44, onDropHere }: Props) {
         height,
         mb: 0.75,
         borderRadius: 1,
-        border: "2px dashed #1b6ec2",
-        bgcolor: "#e7f1ff",
+        border: (t) => `2px dashed ${t.palette.primary.main}`,
+        bgcolor: "board.highlight",
       }}
     />
   );

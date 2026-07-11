@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories
 {
-    public class UserRepository(ApplicationDbContext context)
+    public class UserRepository(ApplicationDbContext context) : IUserRepository
     {
         private readonly ApplicationDbContext _context = context;
         private readonly DbSet<User> _dbSet = context.Set<User>();
@@ -20,11 +21,31 @@ namespace AgilePlanner.ApiService.Repositories
                 .FirstOrDefaultAsync(u => u.Id == id);
         }
 
+        /// <summary>Batch lookup for display enrichment (no navigation loads).</summary>
+        public async Task<IReadOnlyList<User>> GetByIdsAsync(IReadOnlyCollection<Guid> ids)
+        {
+            if (ids.Count == 0)
+            {
+                return [];
+            }
+            return await _dbSet.AsNoTracking().Where(u => ids.Contains(u.Id)).ToListAsync();
+        }
+
         public async Task<User?> GetByIdentityProviderIdAsync(string identityProviderId)
         {
             return await _dbSet
                 .Include(u => u.Projects)
                 .FirstOrDefaultAsync(u => u.IdentityProviderId == identityProviderId);
+        }
+
+        /// <summary>Targeted principal-resolution lookup (case-insensitive), replacing the
+        /// old full-table scan fallback.</summary>
+        public async Task<User?> GetByUsernameOrEmailAsync(string usernameOrEmail)
+        {
+            var t = usernameOrEmail.Trim().ToLower();
+            return await _dbSet
+                .Include(u => u.Projects)
+                .FirstOrDefaultAsync(u => u.Username.ToLower() == t || u.Email.ToLower() == t);
         }
 
         public async Task<IReadOnlyList<User>> GetAllAsync()

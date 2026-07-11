@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace AgilePlanner.Dtos.Planner
 {
     public class UpdateProjectDto
@@ -28,5 +30,8 @@ namespace AgilePlanner.Dtos.Planner
 
         /// <summary>Type for newly created cards; null leaves it unchanged.</summary>
         public int? DefaultCardType { get; set; }
+
+        /// <summary>Plugin names to turn off for this project; null leaves it unchanged.</summary>
+        public List<string>? DisabledPlugins { get; set; }
     }
 }

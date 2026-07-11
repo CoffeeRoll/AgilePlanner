@@ -1,4 +1,5 @@
-using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.Extensions.Logging;
@@ -16,10 +17,10 @@ namespace AgilePlanner.ApiService.Services;
 /// project admins can manage members or configure boards.
 /// </summary>
 public class ProjectMemberService(
-    MembershipRepository _members,
-    UserRepository _users,
-    ProjectRepository _projects,
-    ILogger<ProjectMemberService> _logger)
+    IMembershipRepository _members,
+    IUserRepository _users,
+    IProjectRepository _projects,
+    ILogger<ProjectMemberService> _logger) : IProjectMemberService
 {
     /// <summary>
     /// Resolves the application user id for the signed-in principal. Tries the Keycloak
@@ -48,10 +49,7 @@ public class ProjectMemberService(
                        ?? principal.Identity?.Name;
         if (!string.IsNullOrEmpty(username))
         {
-            var all = await _users.GetAllAsync();
-            var match = all.FirstOrDefault(u =>
-                string.Equals(u.Username, username, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(u.Email, username, StringComparison.OrdinalIgnoreCase));
+            var match = await _users.GetByUsernameOrEmailAsync(username);
             if (match is not null)
             {
                 return match.Id;
@@ -200,7 +198,11 @@ public class ProjectMemberService(
 
     private static string DisplayName(DataAccess.PlannerContext.Entities.Account.User? u)
     {
-        if (u is null) return "";
+        if (u is null)
+        {
+            return "";
+        }
+
         var full = $"{u.FirstName} {u.LastName}".Trim();
         return string.IsNullOrWhiteSpace(full) ? u.Username : full;
     }

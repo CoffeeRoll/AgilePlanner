@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Account;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +10,9 @@ namespace AgilePlanner.ApiService.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/users")]
-public class UsersController(UserService svc, ProjectMemberService members) : ControllerBase
+public class UsersController(
+    IUserService svc,
+    IProjectMemberService members) : ControllerBase
 {
     // With search/limit this is a capped typeahead query; without them it returns everything
     // (kept for legacy callers — the SPA always passes a limit).
@@ -44,7 +46,13 @@ public class UsersController(UserService svc, ProjectMemberService members) : Co
         }
 
         var dto = await svc.GetDtoAsync(userId.Value);
-        return dto is null ? NotFound() : Ok(dto);
+        if (dto is null)
+        {
+            return NotFound();
+        }
+        // Describes the requesting principal: gates the System settings page.
+        dto.IsSystemAdmin = Services.SystemAdmin.IsSystemAdmin(User);
+        return Ok(dto);
     }
 
     [HttpPut("me")]

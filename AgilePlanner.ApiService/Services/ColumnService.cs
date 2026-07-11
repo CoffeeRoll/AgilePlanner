@@ -1,4 +1,5 @@
-using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
@@ -8,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services;
 
-public class ColumnService(ColumnRepository _columnRepository, IMapper _mapper)
+public class ColumnService(IColumnRepository _columnRepository, IMapper _mapper) : IColumnService
 {
     public async Task<BoardColumnDto?> GetDtoAsync(long id)
     {

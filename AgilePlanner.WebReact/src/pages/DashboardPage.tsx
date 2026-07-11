@@ -168,7 +168,7 @@ function ProjectOverviewRow({ project }: { project: ProjectDto }) {
   const { data: boards = [] } = useGetBoardsByProjectQuery(project.id);
   const { data: sprints = [] } = useGetSprintsQuery(project.id);
   const activeSprint = sprints.find((s) => s.isActive);
-  const board = boards[0];
+  const board = boards.find((b) => b.sprintId == null) ?? boards[0];
 
   return (
     <Paper variant="outlined" sx={{ px: 1.5, py: 1 }}>

@@ -4,21 +4,27 @@ import {
   Autocomplete,
   Box,
   Button,
+  Checkbox,
   Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   Divider,
+  FormControlLabel,
   IconButton,
   Link as MuiLink,
   MenuItem,
+  Paper,
   Stack,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CloseIcon from "@mui/icons-material/Close";
+import CloneCardButton from "./CloneCardButton";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 import {
@@ -32,13 +38,19 @@ import {
   useGetLinkTypesQuery,
   useGetWorkflowQuery,
   useLazyGetCardQuery,
+  useGetMembersQuery,
+  useGetSprintsQuery,
   useSearchCardsQuery,
   useUpdateCardMutation,
 } from "../store/api";
-import { CardType, type CardDto, type CardLinkDto, type ProjectMemberDto, type SprintDto } from "../types";
+import { CardType, SprintStatus, type CardDto, type CardLinkDto } from "../types";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
+import { canEditProject } from "../permissions";
+import { cardActions } from "../plugins";
 import { useDebounced } from "../hooks/useDebounced";
+import MarkdownView from "./MarkdownView";
+import ReferencesPanel from "./ReferencesPanel";
 import PriorityIcon, { PRIORITIES } from "./PriorityIcon";
 import UserAvatar from "./UserAvatar";
 
@@ -52,16 +64,15 @@ const toCardOption = (c: CardDto): CardOption => ({ id: c.id, label: `${cardRef(
 
 interface Props {
   card: CardDto | null;
-  members: ProjectMemberDto[];
-  sprints: SprintDto[];
   onClose: () => void;
-  /** Read-only mode (Observer or non-member viewer): the card can be viewed but not changed. */
+  /** Forced read-only (host page context); the dialog ALSO derives read-only from the active
+   * card's own project role, which matters when viewing cross-project linked cards. */
   readOnly?: boolean;
 }
 
 const EPIC_COLORS = ["#7E57C2", "#1B6EC2", "#00838F", "#2E7D32", "#F9A825", "#EF6C00", "#C62828", "#546E7A"];
 
-export default function CardEditorDialog({ card, members, sprints, onClose, readOnly = false }: Props) {
+export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp = false }: Props) {
   const [updateCard, { isLoading: saving }] = useUpdateCardMutation();
   const [deleteCard] = useDeleteCardMutation();
   const [addComment] = useAddCommentMutation();
@@ -81,10 +92,20 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
   const { data: linkTypes = [] } = useGetLinkTypesQuery(undefined, { skip: !active });
   const { data: cardProject } = useGetProjectQuery(active?.projectId ?? 0, { skip: !active });
   const features = projectFeatures(cardProject);
+
+  // Members/sprints belong to the ACTIVE card's project (which changes when opening a
+  // cross-project linked card), so the dialog fetches its own instead of taking props.
+  const { data: members = [] } = useGetMembersQuery(active?.projectId ?? 0, { skip: !active });
+  const { data: allSprints = [] } = useGetSprintsQuery(active?.projectId ?? 0, { skip: !active });
+  const sprints = allSprints.filter((s) => s.status !== SprintStatus.Completed);
+
+  // Read-only when the host says so OR the caller can't edit the active card's project.
+  const readOnly = readOnlyProp || (cardProject != null && !canEditProject(cardProject));
   const [fetchCard] = useLazyGetCardQuery();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [descMode, setDescMode] = useState<"write" | "preview">("write");
   const [type, setType] = useState<CardType>(CardType.Task);
   const [state, setState] = useState("New");
   const [assignee, setAssignee] = useState("");
@@ -101,16 +122,24 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
   const [relation, setRelation] = useState(""); // "{linkTypeId}:out" | "{linkTypeId}:in"
   const [linkSel, setLinkSel] = useState<CardOption | null>(null);
   const [linkSearch, setLinkSearch] = useState("");
+  const [linkAllProjects, setLinkAllProjects] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
 
   // Unsaved-changes guard: a navigation (linked card, back, close) that would lose edits is
   // parked here until the user confirms discarding.
   const [pendingNav, setPendingNav] = useState<(() => void) | null>(null);
 
+  // Deleting a task always asks first.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+
   useEffect(() => {
     if (active) {
       setTitle(active.title);
       setDescription(active.description ?? "");
+      // Descriptions with content open rendered (like requirement docs); empty ones open
+      // ready to write.
+      setDescMode((active.description ?? "").trim() && !readOnly ? "preview" : readOnly ? "preview" : "write");
       setType(active.type);
       setState(active.state);
       setAssignee(active.assignedUserId ?? "");
@@ -125,6 +154,7 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
       setCreator(active.createdByName ?? "");
       setNewComment("");
       setRelation("");
+      setConfirmingDelete(false);
       setLinkSel(null);
       setLinkSearch("");
       setLinkError(null);
@@ -147,8 +177,10 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
     { skip: !active || type === CardType.Epic },
   );
   const linkTerm = useDebounced(linkSel && linkSearch === linkSel.label ? "" : linkSearch);
+  // Dependencies may cross projects: "all projects" searches every project the caller can
+  // access (the server enforces visibility); refs like "AGP-42" disambiguate the results.
   const { data: linkResults = [], isFetching: linkSearching } = useSearchCardsQuery(
-    { projectId: active?.projectId ?? 0, search: linkTerm },
+    { projectId: linkAllProjects ? undefined : active?.projectId ?? 0, search: linkTerm },
     { skip: !active },
   );
 
@@ -340,9 +372,11 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
                 </MenuItem>
               ))}
             </TextField>
+            {/* A "board" on a non-sprint project is just a dateless sprint, so this is the same
+                field relabeled. */}
             <TextField
               select
-              label="Sprint"
+              label={features.sprints ? "Sprint" : "Board"}
               value={sprint}
               onChange={(e) => setSprint(e.target.value)}
               sx={{ flex: 1 }}
@@ -472,14 +506,49 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
             </Box>
           )}
 
-          <TextField
-            label="Description"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            multiline
-            minRows={4}
-            placeholder="Add a detailed description, acceptance criteria, links…"
-          />
+          <Box>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.75}>
+              <Typography variant="subtitle2" color="text.secondary">
+                Description
+              </Typography>
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={descMode}
+                onChange={(_, v: "write" | "preview" | null) => {
+                  if (v) setDescMode(v);
+                }}
+                aria-label="Description view mode"
+              >
+                <ToggleButton value="write" disabled={readOnly} sx={{ px: 1.5, py: 0.25, textTransform: "none" }}>
+                  Write
+                </ToggleButton>
+                <ToggleButton value="preview" sx={{ px: 1.5, py: 0.25, textTransform: "none" }}>
+                  Preview
+                </ToggleButton>
+              </ToggleButtonGroup>
+            </Stack>
+            {descMode === "write" && !readOnly ? (
+              <TextField
+                fullWidth
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                multiline
+                minRows={4}
+                placeholder={"Add a detailed description, acceptance criteria, links…\nMarkdown, ```mermaid diagrams, and $LaTeX$ supported."}
+              />
+            ) : (
+              <Paper variant="outlined" sx={{ p: 1.5, minHeight: 96, bgcolor: "board.bucket" }}>
+                {description.trim() ? (
+                  <MarkdownView>{description}</MarkdownView>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    No description yet.
+                  </Typography>
+                )}
+              </Paper>
+            )}
+          </Box>
 
           <Divider />
           <Typography variant="subtitle1">Linked work</Typography>
@@ -546,10 +615,26 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
               isOptionEqualToValue={(o, v) => o.id === v.id}
               renderInput={(params) => <TextField {...params} placeholder="Search items by title or ref…" />}
             />
+            <FormControlLabel
+              sx={{ whiteSpace: "nowrap", mr: 0 }}
+              control={
+                <Checkbox
+                  size="small"
+                  checked={linkAllProjects}
+                  onChange={(e) => setLinkAllProjects(e.target.checked)}
+                />
+              }
+              label={<Typography variant="body2">All projects</Typography>}
+            />
             <Button size="small" variant="outlined" disabled={!linkSel || readOnly} onClick={createLink}>
               Link
             </Button>
           </Stack>
+
+          <Divider />
+          {/* The reference graph: external resources (Gitea, Wiki.js, URLs) and cross-item refs. */}
+          <Typography variant="subtitle1">References</Typography>
+          <ReferencesPanel subject="cards" subjectId={active.id} projectId={active.projectId} readOnly={readOnly} />
 
           <Divider />
           <Typography variant="subtitle1">Comments</Typography>
@@ -590,16 +675,49 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
         </Stack>
       </DialogContent>
       <DialogActions sx={{ justifyContent: "space-between" }}>
-        <Button color="error" startIcon={<DeleteOutlineIcon />} onClick={remove} disabled={readOnly}>
-          Delete
-        </Button>
+        <Box>
+          <Button color="error" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmingDelete(true)} disabled={readOnly}>
+            Delete
+          </Button>
+          <CloneCardButton card={active} />
+          {/* Plugin-contributed actions (e.g. gitea's "Create branch"); each decides its own
+              visibility from the active card's project. */}
+          {cardActions.map(({ key, Action }) => (
+            <Action key={key} card={active} canEdit={!readOnly} />
+          ))}
+        </Box>
         <Box>
           <Button onClick={requestClose}>Cancel</Button>
-          <Button variant="contained" onClick={save} disabled={saving || readOnly}>
-            Save
+          <Button variant="contained" onClick={save} disabled={!dirty || saving || readOnly}>
+            {saving ? "Saving…" : "Save"}
           </Button>
         </Box>
       </DialogActions>
+
+      {/* Delete confirmation */}
+      <Dialog open={confirmingDelete} onClose={() => setConfirmingDelete(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Delete {cardRef(active)}?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">
+            “{active.title}” will be deleted — depending on the project's settings it is archived
+            (recoverable from the Archive page) or removed permanently along with its comments and
+            links.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmingDelete(false)}>Cancel</Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => {
+              setConfirmingDelete(false);
+              void remove();
+            }}
+          >
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Discard-unsaved-changes confirmation */}
       <Dialog open={pendingNav != null} onClose={() => setPendingNav(null)} maxWidth="xs" fullWidth>
@@ -624,6 +742,7 @@ export default function CardEditorDialog({ card, members, sprints, onClose, read
           </Button>
         </DialogActions>
       </Dialog>
+
     </Dialog>
   );
 }

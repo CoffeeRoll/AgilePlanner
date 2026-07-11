@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories
 {
-    public class WorkflowStateRepository(ApplicationDbContext context)
+    public class WorkflowStateRepository(ApplicationDbContext context) : IWorkflowStateRepository
     {
         private readonly ApplicationDbContext _context = context;
         private readonly DbSet<WorkflowState> _dbSet = context.Set<WorkflowState>();

@@ -1,13 +1,14 @@
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
-using System.Linq;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories
 {
-    public class ColumnRepository(ApplicationDbContext context)
+    public class ColumnRepository(ApplicationDbContext context) : IColumnRepository
     {
         private readonly ApplicationDbContext _context = context;
         private readonly DbSet<BoardColumn> _dbSet = context.Set<BoardColumn>();

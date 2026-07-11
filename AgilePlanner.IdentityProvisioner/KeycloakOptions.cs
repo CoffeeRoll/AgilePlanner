@@ -14,6 +14,17 @@ public class KeycloakOptions
 
     public string WebScope { get; set; } = "store:all";
     public string ApiAudience { get; set; } = "account";
+
+    // Confidential OIDC clients for the companion services (Gitea + Wiki.js). They live in the
+    // same realm, so every realm user can sign in to them via Keycloak. The secrets are supplied
+    // by the AppHost as shared parameters so the provisioner and the containers agree on them.
+    public string GiteaClientId { get; set; } = "gitea";
+    public string GiteaClientSecret { get; set; } = "gitea-dev-secret";
+    public string WikiClientId { get; set; } = "wikijs";
+    public string WikiClientSecret { get; set; } = "wikijs-dev-secret";
+    public string JenkinsClientId { get; set; } = "jenkins";
+    public string JenkinsClientSecret { get; set; } = "jenkins-dev-secret";
+
     public DefaultUserOptions DefaultUser { get; set; } = new();
 
     /// <summary>

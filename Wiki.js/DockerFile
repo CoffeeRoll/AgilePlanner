@@ -1,0 +1,8 @@
+# Use the official Wiki.js base image
+FROM requarks/wiki:2
+
+# Expose the default Wiki.js port
+EXPOSE 3000
+
+# Start Wiki.js
+CMD ["node", "server"]

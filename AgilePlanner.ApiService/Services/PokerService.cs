@@ -1,8 +1,8 @@
-using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.Extensions.Logging;
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services;
@@ -12,10 +12,10 @@ namespace AgilePlanner.ApiService.Services;
 /// together, then apply an agreed value to the card's story points.
 /// </summary>
 public class PokerService(
-    PokerVoteRepository _votes,
-    CardRepository _cards,
-    UserRepository _users,
-    ILogger<PokerService> _logger)
+    IPokerVoteRepository _votes,
+    ICardRepository _cards,
+    IUserRepository _users,
+    ILogger<PokerService> _logger) : IPokerService
 {
     /// <summary>Votes for a card; values are masked unless revealed or the viewer's own.</summary>
     public async Task<PokerStateDto?> GetStateAsync(long cardId, Guid? viewerId)

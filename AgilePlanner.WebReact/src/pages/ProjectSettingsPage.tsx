@@ -27,11 +27,9 @@ import {
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import {
   useAddMemberMutation,
-  useCreateBoardMutation,
-  useDeleteBoardMutation,
   useDeleteProjectMutation,
-  useGetBoardsByProjectQuery,
   useGetMembersQuery,
+  useGetProjectPluginsQuery,
   useGetProjectQuery,
   useGetProjectsQuery,
   useGetUsersQuery,
@@ -55,12 +53,9 @@ export default function ProjectSettingsPage() {
   const { data: project, isLoading } = useGetProjectQuery(projectId);
   const isAdmin = project?.myRole === ProjectRole.Admin;
 
-  const { data: boards = [] } = useGetBoardsByProjectQuery(projectId, { skip: !isAdmin });
   const { data: members = [] } = useGetMembersQuery(projectId, { skip: !isAdmin });
   const { data: allProjects = [] } = useGetProjectsQuery(undefined, { skip: !isAdmin });
 
-  const [createBoard] = useCreateBoardMutation();
-  const [deleteBoard] = useDeleteBoardMutation();
   const [addMember] = useAddMemberMutation();
   const [updateRole] = useUpdateMemberRoleMutation();
   const [removeMember] = useRemoveMemberMutation();
@@ -69,7 +64,6 @@ export default function ProjectSettingsPage() {
   const navigate = useNavigate();
 
   const [tab, setTab] = useState(0);
-  const [boardName, setBoardName] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [addUser, setAddUser] = useState<UserDto | null>(null);
   const [userSearch, setUserSearch] = useState("");
@@ -92,6 +86,9 @@ export default function ProjectSettingsPage() {
     gantt: true,
     defaultCardType: CardType.Task as CardType,
   });
+  // Plugin names this project turned off (a subset of the system-enabled plugins).
+  const [pluginsOff, setPluginsOff] = useState<string[]>([]);
+  const { data: projectPlugins = [] } = useGetProjectPluginsQuery(projectId, { skip: !isAdmin });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -111,8 +108,30 @@ export default function ProjectSettingsPage() {
         gantt: project.enableGantt,
         defaultCardType: project.defaultCardType,
       });
+      setPluginsOff(project.disabledPlugins ?? []);
     }
   }, [project]);
+
+  // Save buttons enable only when something actually changed; after a save the refetched
+  // project resets the form, so the button disabling again doubles as the "saved" signal.
+  const generalDirty =
+    project != null &&
+    (parent !== (project.parentProjectId != null ? String(project.parentProjectId) : "") ||
+      visibility !== (project.isPublic ? "public" : "members") ||
+      deleteBehavior !==
+        (project.archiveDeletedCards == null ? "inherit" : project.archiveDeletedCards ? "archive" : "delete"));
+  const featuresDirty =
+    project != null &&
+    (feat.sprints !== project.enableSprints ||
+      feat.epics !== project.enableEpics ||
+      feat.storyPoints !== project.enableStoryPoints ||
+      feat.poker !== project.enablePoker ||
+      feat.reports !== project.enableReports ||
+      feat.hardWip !== project.enforceWipLimits ||
+      feat.gantt !== project.enableGantt ||
+      feat.defaultCardType !== project.defaultCardType ||
+      pluginsOff.length !== (project.disabledPlugins ?? []).length ||
+      pluginsOff.some((n) => !(project.disabledPlugins ?? []).includes(n)));
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -146,6 +165,7 @@ export default function ProjectSettingsPage() {
           enforceWipLimits: feat.hardWip,
           enableGantt: feat.gantt,
           defaultCardType: feat.defaultCardType,
+          disabledPlugins: pluginsOff,
         },
       }).unwrap();
     });
@@ -195,7 +215,6 @@ export default function ProjectSettingsPage() {
         <Tab label="General" />
         <Tab label="Features" />
         <Tab label="Members" />
-        <Tab label="Boards" />
         <Tab label="Workflows" />
         <Tab label="Danger zone" />
       </Tabs>
@@ -250,7 +269,7 @@ export default function ProjectSettingsPage() {
           </TextField>
 
           <Box>
-            <Button variant="contained" onClick={saveBehavior} disabled={savingBehavior}>
+            <Button variant="contained" onClick={saveBehavior} disabled={!generalDirty || savingBehavior}>
               {savingBehavior ? "Saving…" : "Save"}
             </Button>
           </Box>
@@ -304,8 +323,36 @@ export default function ProjectSettingsPage() {
             ))}
           </TextField>
 
+          {projectPlugins.length > 0 && (
+            <Box mt={3}>
+              <Typography variant="subtitle1">Integrations</Typography>
+              <Typography variant="body2" color="text.secondary" mb={0.5}>
+                Plugins enabled on this server. Turning one off here hides its references,
+                search results, and actions in this project only.
+              </Typography>
+              <Stack spacing={0.5}>
+                {projectPlugins.map((p) => (
+                  <FormControlLabel
+                    key={p.name}
+                    control={
+                      <Switch
+                        checked={!pluginsOff.includes(p.name)}
+                        onChange={(_, on) =>
+                          setPluginsOff((prev) =>
+                            on ? prev.filter((n) => n !== p.name) : [...prev, p.name],
+                          )
+                        }
+                      />
+                    }
+                    label={p.name}
+                  />
+                ))}
+              </Stack>
+            </Box>
+          )}
+
           <Box mt={3}>
-            <Button variant="contained" onClick={saveFeatures} disabled={savingBehavior}>
+            <Button variant="contained" onClick={saveFeatures} disabled={!featuresDirty || savingBehavior}>
               {savingBehavior ? "Saving…" : "Save"}
             </Button>
           </Box>
@@ -425,57 +472,11 @@ export default function ProjectSettingsPage() {
         </Box>
       )}
 
-      {/* Boards */}
-      {tab === 3 && (
-        <Box sx={{ maxWidth: 520 }}>
-          <List dense disablePadding>
-            {boards.map((b) => (
-              <ListItem
-                key={b.id}
-                disableGutters
-                secondaryAction={
-                  boards.length > 1 ? (
-                    <IconButton edge="end" onClick={() => run(() => deleteBoard(b.id).unwrap())}>
-                      <DeleteOutlineIcon />
-                    </IconButton>
-                  ) : undefined
-                }
-              >
-                <ListItemText primary={<Link component={RouterLink} to={`/boards/${b.id}`}>{b.name}</Link>} />
-              </ListItem>
-            ))}
-          </List>
-          <Stack direction="row" spacing={1} mt={2}>
-            <TextField
-              size="small"
-              fullWidth
-              placeholder="New board name (optional)"
-              value={boardName}
-              onChange={(e) => setBoardName(e.target.value)}
-            />
-            <Button
-              variant="contained"
-              onClick={() =>
-                run(async () => {
-                  await createBoard({ projectId, name: boardName.trim() || null }).unwrap();
-                  setBoardName("");
-                })
-              }
-            >
-              Add
-            </Button>
-          </Stack>
-          <Typography variant="caption" color="text.secondary" display="block" mt={1}>
-            New boards start with the column template for this project's type.
-          </Typography>
-        </Box>
-      )}
-
       {/* Workflows */}
-      {tab === 4 && <WorkflowSettings projectId={projectId} onError={(m) => setError(m)} />}
+      {tab === 3 && <WorkflowSettings projectId={projectId} onError={(m) => setError(m)} />}
 
       {/* Danger zone */}
-      {tab === 5 && (
+      {tab === 4 && (
         <Box sx={{ maxWidth: 520, border: 1, borderColor: "error.light", borderRadius: 1, p: 2 }}>
           <Typography variant="body2" color="text.secondary" mb={1.5}>
             Deleting a project permanently removes its boards, tasks, sprints, and history.

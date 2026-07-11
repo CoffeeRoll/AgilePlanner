@@ -55,11 +55,15 @@ export interface ProjectDto {
   /** Timeline (Gantt) planning of epics and tasks. */
   enableGantt: boolean;
   defaultCardType: CardType;
+  /** Names of plugins turned off for this project (system-disabled ones aren't listed). */
+  disabledPlugins: string[];
 }
 
 export interface BoardDto {
   id: number;
   projectId: number;
+  /** Set for a sprint's board; null for the project-level board. */
+  sprintId?: number | null;
   name: string;
   createdAt: string;
   updatedAt: string;
@@ -138,6 +142,150 @@ export interface CreateCardLinkDto {
   linkTypeId: number;
 }
 
+/** A node of the reference graph: any addressable resource, internal or external. */
+export interface ResourceRefDto {
+  id: number;
+  projectId: number;
+  /** Provider plugin key: "card" | "gitea" | "wikijs" | "link" | future plugins. */
+  provider: string;
+  /** Provider-defined kind: "card" | "pull-request" | "issue" | "commit" | "repository" | "page" | "link". */
+  kind: string;
+  uri: string;
+  url?: string | null;
+  externalId?: string | null;
+  title: string;
+  status?: string | null;
+  metadataJson?: string | null;
+  lastSyncedAt?: string | null;
+}
+
+/** A graph edge from the queried entity's perspective. */
+export interface ResourceLinkDto {
+  id: number;
+  relation: string;
+  direction: "outgoing" | "incoming";
+  resource: ResourceRefDto;
+}
+
+export interface AttachResourceDto {
+  input: string;
+  relation?: string | null;
+}
+
+export interface ResourceProviderDto {
+  key: string;
+  displayName: string;
+  kinds: string[];
+  inputHint: string;
+  /** Browser-facing base URL of the provider's backing service (e.g. the Wiki.js site),
+   * for provider-specific UI actions like "Edit on Wiki.js". */
+  publicBaseUrl?: string | null;
+}
+
+/** A reference-search hit: previewable resource + the exact input string that attaches it. */
+export interface ResourceSearchResultDto {
+  input: string;
+  resource: ResourceRefDto;
+}
+
+/** A resource's renderable body, served live by its provider plugin. */
+export interface ResourceContentDto {
+  format: string;
+  body: string;
+  title?: string | null;
+  updatedAt?: string | null;
+}
+
+/** View/edit links for an entity's wiki page. */
+export interface WikiPageLinkDto {
+  url: string;
+  editUrl: string;
+}
+
+/** Entities that own a references panel (route segment of the resources API). */
+export type ResourceSubjectType = "cards" | "requirements" | "pipelines";
+
+/** A requirement document: WHAT must be built, linked via the reference graph to the wiki
+ * pages that elaborate it and the work items / PRs that implement it. */
+export interface RequirementDto {
+  id: number;
+  projectId: number;
+  number: number;
+  /** Display ref, e.g. "REQ-7". */
+  refCode: string;
+  title: string;
+  body: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  createdByName: string;
+}
+
+export interface CreateRequirementDto {
+  projectId: number;
+  title: string;
+  body?: string | null;
+  status?: string | null;
+}
+
+export interface UpdateRequirementDto {
+  title: string;
+  body: string;
+  status: string;
+}
+
+/** A CI/CD pipeline definition (Jenkinsfile), linked via the reference graph to the Jenkins
+ * job that runs it and the repo/work it builds. */
+export interface PipelineDto {
+  id: number;
+  projectId: number;
+  number: number;
+  /** Display ref, e.g. "PL-3". */
+  refCode: string;
+  name: string;
+  definition: string;
+  createdAt: string;
+  updatedAt: string;
+  createdByName: string;
+}
+
+export interface CreatePipelineDto {
+  projectId: number;
+  name: string;
+  definition?: string | null;
+}
+
+export interface UpdatePipelineDto {
+  name: string;
+  definition: string;
+}
+
+/** A reusable pipeline stage from the project's stage library. */
+export interface StageTemplateDto {
+  id: number;
+  projectId: number;
+  number: number;
+  /** Display ref, e.g. "ST-2" — also the link marker used in Jenkinsfiles. */
+  refCode: string;
+  name: string;
+  /** Steps as JSON ([{"type":"sh","text":"…"}, …]). */
+  stepsJson: string;
+  createdAt: string;
+  updatedAt: string;
+  createdByName: string;
+}
+
+export interface CreateStageTemplateDto {
+  projectId: number;
+  name: string;
+  stepsJson: string;
+}
+
+export interface UpdateStageTemplateDto {
+  name: string;
+  stepsJson: string;
+}
+
 export interface LinkTypeDto {
   id: number;
   forwardLabel: string;
@@ -191,7 +339,17 @@ export interface UserDto {
   firstName?: string | null;
   lastName?: string | null;
   profileImageUrl?: string | null;
+  /** True when the caller holds the Keycloak realm role "admin" (only meaningful on /users/me). */
+  isSystemAdmin?: boolean;
   assignedProjectIds: number[];
+}
+
+/** A dynamically loaded backend plugin and its enablement (System settings page). */
+export interface PluginStateDto {
+  name: string;
+  assemblyName: string;
+  enabled: boolean;
+  providerKeys: string[];
 }
 
 // ---- request payloads ----
@@ -214,6 +372,14 @@ export interface CreateBoardColumnDto {
   position: number;
   wipLimit?: number | null;
   /** The workflow state this column displays; defaults to the column name. */
+  mappedState?: string | null;
+}
+
+export interface UpdateBoardColumnDto {
+  name: string;
+  position: number;
+  wipLimit?: number | null;
+  /** Null leaves the mapped state unchanged. */
   mappedState?: string | null;
 }
 
@@ -306,6 +472,36 @@ export interface UpdateProjectDto {
   enforceWipLimits?: boolean | null;
   enableGantt?: boolean | null;
   defaultCardType?: CardType | null;
+  /** Plugin names to turn off for this project; omitted = unchanged. */
+  disabledPlugins?: string[] | null;
+}
+
+/** A repository from a source-control provider plugin (e.g. Gitea). */
+export interface RepositoryDto {
+  provider: string;
+  fullName: string;
+  defaultBranch?: string | null;
+  htmlUrl?: string | null;
+  /** URL a CI agent would clone (used by the pipeline clone step). */
+  cloneUrl?: string | null;
+}
+
+export interface CreatedBranchDto {
+  name: string;
+  url?: string | null;
+}
+
+/** Outcome of triggering a pipeline's linked CI job. */
+export interface PipelineRunResultDto {
+  started: boolean;
+  message?: string | null;
+  url?: string | null;
+}
+
+/** One system-enabled plugin's availability for a specific project. */
+export interface ProjectPluginDto {
+  name: string;
+  enabled: boolean;
 }
 
 export interface UpdateSprintDto {

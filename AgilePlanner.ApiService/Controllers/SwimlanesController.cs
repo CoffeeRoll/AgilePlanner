@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +9,10 @@ namespace AgilePlanner.ApiService.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/swimlanes")]
-public class SwimlanesController(SwimlaneService svc, BoardService boards, ProjectMemberService members) : ControllerBase
+public class SwimlanesController(
+    ISwimlaneService svc,
+    IBoardService boards,
+    IProjectMemberService members) : ControllerBase
 {
     private async Task<long?> ProjectIdForBoardAsync(long boardId)
         => (await boards.GetDtoAsync(boardId))?.ProjectId;

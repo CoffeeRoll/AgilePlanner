@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories
 {
-    public class LinkTypeRepository(ApplicationDbContext context)
+    public class LinkTypeRepository(ApplicationDbContext context) : ILinkTypeRepository
     {
         private readonly ApplicationDbContext _context = context;
         private readonly DbSet<LinkType> _dbSet = context.Set<LinkType>();

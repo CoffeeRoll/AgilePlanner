@@ -1,14 +1,15 @@
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
 using System;
-using System.Linq;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories
 {
-    public class CardRepository(ApplicationDbContext context) : RepositoryBase<Card>(context)
+    public class CardRepository(ApplicationDbContext context) : RepositoryBase<Card>(context), ICardRepository
     {
         public async Task<IReadOnlyList<Card>> GetByBoardAsync(long boardId)
         {
@@ -47,6 +48,16 @@ namespace AgilePlanner.ApiService.Repositories
                 return 0;
             }
             return await query.MaxAsync(c => c.Number);
+        }
+
+        /// <summary>Scalar lookup for permission gates — one indexed query, no enrichment.</summary>
+        public async Task<long?> GetProjectIdAsync(long cardId)
+        {
+            var ids = await _dbSet.AsNoTracking()
+                .Where(c => c.Id == cardId)
+                .Select(c => (long?)c.ProjectId)
+                .ToListAsync();
+            return ids.Count > 0 ? ids[0] : null;
         }
 
         public async Task<IReadOnlyList<Card>> GetByIdsAsync(IReadOnlyCollection<long> ids)
@@ -107,6 +118,33 @@ namespace AgilePlanner.ApiService.Repositories
 
             return await query
                 .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
+                .Take(limit)
+                .ToListAsync();
+        }
+
+        /// <summary>Typeahead search across several projects (cross-project linking): same
+        /// matching as <see cref="SearchAsync"/> but over every given project.</summary>
+        public async Task<IReadOnlyList<Card>> SearchAcrossAsync(
+            IReadOnlyCollection<long> projectIds, string term, CardType? type, int limit)
+        {
+            var query = _dbSet.Where(c => !c.IsDeleted && projectIds.Contains(c.ProjectId));
+            if (type is not null)
+            {
+                query = query.Where(c => c.Type == type);
+            }
+
+            var t = term.Trim().ToLower();
+            if (t.Length > 0)
+            {
+                var dash = t.LastIndexOf('-');
+                int? number = int.TryParse(dash >= 0 ? t[(dash + 1)..] : t, out var parsed) ? parsed : null;
+                query = query.Where(c => c.Title.ToLower().Contains(t) || (number != null && c.Number == number));
+            }
+
+            return await query
+                .OrderBy(c => c.ProjectId)
+                .ThenBy(c => c.SortOrder)
                 .ThenBy(c => c.Id)
                 .Take(limit)
                 .ToListAsync();

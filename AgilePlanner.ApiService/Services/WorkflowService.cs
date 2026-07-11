@@ -1,6 +1,8 @@
-using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
+using AutoMapper;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -16,10 +18,11 @@ namespace AgilePlanner.ApiService.Services;
 /// columns so existing boards keep working unchanged.
 /// </summary>
 public class WorkflowService(
-    WorkflowStateRepository _states,
-    BoardRepository _boards,
-    ColumnRepository _columns,
-    ILogger<WorkflowService> _logger)
+    IWorkflowStateRepository _states,
+    IBoardRepository _boards,
+    IColumnRepository _columns,
+    IMapper _mapper,
+    ILogger<WorkflowService> _logger) : IWorkflowService
 {
     public async Task<IReadOnlyList<WorkflowStateDto>> ListAsync(long projectId, CardType cardType)
     {
@@ -28,7 +31,7 @@ public class WorkflowService(
         {
             states = await SeedAsync(projectId, cardType);
         }
-        return states.Select(ToDto).ToList();
+        return _mapper.Map<IReadOnlyList<WorkflowStateDto>>(states);
     }
 
     public async Task<WorkflowStateDto?> AddAsync(long projectId, CreateWorkflowStateDto dto)
@@ -59,7 +62,7 @@ public class WorkflowService(
             Position = maxIntermediate + 1,
             IsFixed = false,
         });
-        return ToDto(state);
+        return _mapper.Map<WorkflowStateDto>(state);
     }
 
     /// <summary>Deletes an intermediate state. Cards in it keep the state name and surface
@@ -113,14 +116,4 @@ public class WorkflowService(
             projectId, cardType, seeded.Count);
         return seeded.OrderBy(s => s.Position).ToList();
     }
-
-    private static WorkflowStateDto ToDto(WorkflowState s) => new()
-    {
-        Id = s.Id,
-        ProjectId = s.ProjectId,
-        CardType = (int)s.CardType,
-        Name = s.Name,
-        Position = s.Position,
-        IsFixed = s.IsFixed,
-    };
 }
