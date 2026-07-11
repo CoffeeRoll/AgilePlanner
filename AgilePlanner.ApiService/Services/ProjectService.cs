@@ -1,4 +1,5 @@
-using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
@@ -11,11 +12,12 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Services;
 
 public class ProjectService(
-    ProjectRepository _projectRepository,
-    BoardRepository _boardRepository,
-    ColumnRepository _columnRepository,
+    IProjectRepository _projectRepository,
+    ProjectGraphCache _projectGraph,
+    IBoardRepository _boardRepository,
+    IColumnRepository _columnRepository,
     IMapper _mapper,
-    ILogger<ProjectService> _logger)
+    ILogger<ProjectService> _logger) : IProjectService
 {
     public async Task<ProjectDto?> GetDtoAsync(long id)
     {
@@ -25,7 +27,7 @@ public class ProjectService(
             return null;
         }
         var dto = _mapper.Map<ProjectDto>(project);
-        var all = (await _projectRepository.GetAllAsync()).ToDictionary(p => p.Id);
+        var all = await _projectGraph.GetAsync();
         dto.EffectiveArchiveDeletedCards = ProjectHierarchy.ResolveArchiveDeletedCards(id, all);
         return dto;
     }
@@ -33,7 +35,7 @@ public class ProjectService(
     public async Task<IReadOnlyList<ProjectDto>> GetByIdsAsync(IReadOnlyCollection<long> ids)
     {
         var projects = await _projectRepository.GetByIdsAsync(ids);
-        var all = (await _projectRepository.GetAllAsync()).ToDictionary(p => p.Id);
+        var all = await _projectGraph.GetAsync();
         var dtos = projects.Select(_mapper.Map<ProjectDto>).ToList();
         foreach (var dto in dtos)
         {
@@ -96,7 +98,7 @@ public class ProjectService(
                 project.EnableGantt = false;
                 project.DefaultCardType = CardType.Bug;
                 break;
-            // Generic keeps everything enabled (the entity defaults).
+                // Generic keeps everything enabled (the entity defaults).
         }
     }
 
@@ -173,7 +175,7 @@ public class ProjectService(
 
         if (dto.ParentProjectId is long parentId)
         {
-            var all = (await _projectRepository.GetAllAsync()).ToDictionary(p => p.Id);
+            var all = await _projectGraph.GetAsync();
             if (parentId == id || !all.ContainsKey(parentId) || ProjectHierarchy.WouldCreateCycle(id, parentId, all))
             {
                 throw new InvalidOperationException("Invalid parent project: it would create a cycle in the hierarchy.");
@@ -189,14 +191,52 @@ public class ProjectService(
         {
             project.IsPublic = isPublic;
         }
-        if (dto.EnableSprints is bool sprints) project.EnableSprints = sprints;
-        if (dto.EnableEpics is bool epics) project.EnableEpics = epics;
-        if (dto.EnableStoryPoints is bool points) project.EnableStoryPoints = points;
-        if (dto.EnablePoker is bool poker) project.EnablePoker = poker;
-        if (dto.EnableReports is bool reports) project.EnableReports = reports;
-        if (dto.EnforceWipLimits is bool wip) project.EnforceWipLimits = wip;
-        if (dto.EnableGantt is bool gantt) project.EnableGantt = gantt;
-        if (dto.DefaultCardType is int defaultType) project.DefaultCardType = (CardType)defaultType;
+        if (dto.EnableSprints is bool sprints)
+        {
+            project.EnableSprints = sprints;
+        }
+
+        if (dto.EnableEpics is bool epics)
+        {
+            project.EnableEpics = epics;
+        }
+
+        if (dto.EnableStoryPoints is bool points)
+        {
+            project.EnableStoryPoints = points;
+        }
+
+        if (dto.EnablePoker is bool poker)
+        {
+            project.EnablePoker = poker;
+        }
+
+        if (dto.EnableReports is bool reports)
+        {
+            project.EnableReports = reports;
+        }
+
+        if (dto.EnforceWipLimits is bool wip)
+        {
+            project.EnforceWipLimits = wip;
+        }
+
+        if (dto.EnableGantt is bool gantt)
+        {
+            project.EnableGantt = gantt;
+        }
+
+        if (dto.DefaultCardType is int defaultType)
+        {
+            project.DefaultCardType = (CardType)defaultType;
+        }
+
+        if (dto.DisabledPlugins is not null)
+        {
+            project.DisabledPlugins = string.Join(",",
+                dto.DisabledPlugins.Select(p => p.Trim()).Where(p => p.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase));
+        }
+
         project.UpdatedAt = DateTime.UtcNow;
 
         project = await _projectRepository.UpdateAsync(project);

@@ -1,0 +1,102 @@
+import { useState } from "react";
+import { Button, Chip, LinearProgress, Stack, TextField, Typography } from "@mui/material";
+import EditIcon from "@mui/icons-material/Edit";
+import type { CardDto } from "../../types";
+import { cardRef } from "../../labels";
+import BucketShell, { type BucketProps } from "./BucketShell";
+
+export interface EpicBucketProps extends BucketProps {
+  epic: CardDto;
+  cards: CardDto[];
+  /** Drop landed on a card. Return true when handled (reorder) to stop the bucket drop. */
+  onDropOnCard?: (target: CardDto) => boolean;
+  onEditEpic?: () => void;
+  onAddTask?: (title: string) => void;
+  /** Controlled collapse (see BucketShell); omit both for the internal-state fallback. */
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+}
+
+/**
+ * One epic's bucket: header with the epic chip + progress bar, the standard card rows (epic
+ * variant), and an add-task footer. A thin wrapper over BucketShell — the drag/reorder
+ * machinery lives there.
+ */
+export default function EpicBucket({
+  epic, cards, onDropOnCard, onEditEpic, onAddTask, collapsed, onToggleCollapse, ...rest
+}: EpicBucketProps) {
+  const [newTitle, setNewTitle] = useState("");
+
+  // Full list drives the progress bar; BucketShell filters what's shown.
+  const totalPoints = cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
+  const donePoints = cards.reduce((s, c) => s + (c.completedAt ? c.storyPoints ?? 0 : 0), 0);
+  const pct = totalPoints > 0 ? (donePoints / totalPoints) * 100 : 0;
+
+  const add = () => {
+    if (!newTitle.trim() || !onAddTask) return;
+    onAddTask(newTitle.trim());
+    setNewTitle("");
+  };
+
+  return (
+    <BucketShell
+      cards={cards}
+      collapsible
+      collapsed={collapsed}
+      onToggleCollapse={onToggleCollapse}
+      onDropOnCard={onDropOnCard}
+      rowVariant="epic"
+      emptyNoun="tasks"
+      // Dragging an epic member shows the "remove from epic" strip above the buckets, which
+      // shifts layout — the deferred drag start keeps the browser from cancelling the drag.
+      deferDragStart
+      hideFooterWhenCollapsed
+      {...rest}
+      title={
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+          <Chip
+            size="small"
+            color={epic.color ? undefined : "primary"}
+            label={cardRef(epic)}
+            sx={epic.color ? { bgcolor: epic.color, color: "#fff" } : undefined}
+          />
+          <Typography fontWeight={600} sx={{ overflowWrap: "anywhere" }}>
+            {epic.title}
+          </Typography>
+          {onEditEpic && (
+            <Button size="small" startIcon={<EditIcon />} onClick={onEditEpic}>
+              Edit
+            </Button>
+          )}
+        </Stack>
+      }
+      subtitle={
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ maxWidth: 420 }}>
+          <LinearProgress variant="determinate" value={pct} sx={{ flexGrow: 1, height: 6, borderRadius: 3 }} />
+          <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+            {donePoints}/{totalPoints} pts · {cards.length} item{cards.length === 1 ? "" : "s"}
+          </Typography>
+        </Stack>
+      }
+      footer={
+        rest.canEdit && onAddTask ? (
+          <Stack direction="row" spacing={1} mt={1.5}>
+            <TextField
+              size="small"
+              fullWidth
+              placeholder="Add a task to this epic"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") add();
+              }}
+            />
+            <Button variant="outlined" disabled={!newTitle.trim()} onClick={add}>
+              Add
+            </Button>
+          </Stack>
+        ) : undefined
+      }
+    />
+  );
+}

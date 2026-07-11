@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,11 +6,13 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Controllers;
 
-/// <summary>Application-level link relations, shared by all projects.</summary>
+/// <summary>Application-level link relations — one shared pool for every project. Reading is
+/// open to all users (editors need the labels); managing the pool is a system-admin concern
+/// (the System settings page).</summary>
 [ApiController]
 [Authorize]
 [Route("api/v1/linktypes")]
-public class LinkTypesController(LinkTypeService svc) : ControllerBase
+public class LinkTypesController(ILinkTypeService svc) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll() => Ok(await svc.GetAllAsync());
@@ -18,6 +20,10 @@ public class LinkTypesController(LinkTypeService svc) : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create(CreateLinkTypeDto dto)
     {
+        if (!Services.SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
         if (string.IsNullOrWhiteSpace(dto.ForwardLabel))
         {
             return BadRequest("A forward label is required.");
@@ -28,6 +34,10 @@ public class LinkTypesController(LinkTypeService svc) : ControllerBase
     [HttpDelete("{id:long}")]
     public async Task<IActionResult> Delete(long id)
     {
+        if (!Services.SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
         var type = await svc.GetDtoAsync(id);
         if (type is null)
         {

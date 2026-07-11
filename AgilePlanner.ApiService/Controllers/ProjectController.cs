@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,13 +11,10 @@ namespace AgilePlanner.ApiService.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/projects")]
-public class ProjectController(ProjectService svc, ProjectMemberService members) : ControllerBase
+public class ProjectController(
+    IProjectService svc,
+    IProjectMemberService members) : PlannerControllerBase
 {
-    private string CurrentUser =>
-        User?.Identity?.Name
-        ?? User?.FindFirst("preferred_username")?.Value
-        ?? "system";
-
     // Projects the caller is a member of, plus public projects (viewable read-only:
     // MyRole is null on those).
     [HttpGet]
@@ -103,6 +100,27 @@ public class ProjectController(ProjectService svc, ProjectMemberService members)
         }
         var deleted = await svc.DeleteAsync(id);
         return deleted ? NoContent() : NotFound();
+    }
+
+    // ---- Plugins ----
+    // The system-enabled plugins and whether this project has them on. Project admins use
+    // this in settings; saving goes through UpdateProjectDto.DisabledPlugins.
+    [HttpGet("{id:long}/plugins")]
+    public async Task<IActionResult> GetPlugins(long id, [FromServices] Resources.PluginGate gate)
+    {
+        if (!await members.IsAdminAsync(id, User))
+        {
+            return Forbid();
+        }
+        var result = Resources.PluginCatalog.Plugins
+            .Where(p => gate.IsPluginEnabled(p.Name))
+            .Select(p => new ProjectPluginDto
+            {
+                Name = p.Name,
+                Enabled = gate.IsPluginEnabledForProject(p.Name, id),
+            })
+            .ToList();
+        return Ok(result);
     }
 
     // ---- Members ----

@@ -19,6 +19,10 @@ namespace AgilePlanner.Dtos.Account
 
         public string? ProfileImageUrl { get; set; }
 
+        /// <summary>True when the caller holds the Keycloak realm role "admin" (set only on
+        /// the /users/me response — it describes the requesting principal, not the row).</summary>
+        public bool IsSystemAdmin { get; set; }
+
         public List<long> AssignedProjectIds { get; set; } = [];
     }
 }

@@ -21,12 +21,10 @@ import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import {
-  useGetMembersQuery,
   useGetProjectCardsQuery,
   useGetProjectQuery,
-  useGetSprintsQuery,
 } from "../store/api";
-import { CardType, SprintStatus, type CardDto } from "../types";
+import { CardType, type CardDto } from "../types";
 import { canEditProject } from "../permissions";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import CardEditorDialog from "../components/CardEditorDialog";
@@ -42,11 +40,8 @@ export default function EpicsPage() {
   const projectId = Number(useParams().projectId);
   const { data: project } = useGetProjectQuery(projectId);
   const { data: cards = [] } = useGetProjectCardsQuery(projectId);
-  const { data: members = [] } = useGetMembersQuery(projectId);
-  const { data: sprints = [] } = useGetSprintsQuery(projectId);
 
   const canEdit = canEditProject(project);
-  const planningSprints = sprints.filter((s) => s.status !== SprintStatus.Completed);
   const epics = cards.filter((c) => c.type === CardType.Epic);
   const childrenOf = (epicId: number) => cards.filter((c) => c.epicId === epicId);
 
@@ -99,8 +94,6 @@ export default function EpicsPage() {
 
       <CardEditorDialog
         card={selected}
-        members={members}
-        sprints={planningSprints}
         readOnly={!canEdit}
         onClose={() => setSelected(null)}
       />
@@ -193,8 +186,8 @@ function EpicOverview({
                   {...cardMenuData(c)}
                   sx={{
                     borderRadius: 1,
-                    bgcolor: c.isFlagged ? "#fff8e1" : undefined,
-                    borderLeft: c.isBlocked ? "3px solid #d32f2f" : undefined,
+                    bgcolor: c.isFlagged ? "board.flagged" : undefined,
+                    borderLeft: (t) => (c.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
                   }}
                 >
                   <Chip

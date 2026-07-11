@@ -4,6 +4,7 @@ import { clearSession, getAccessToken } from "../auth";
 import { config } from "../config";
 import type {
   AddProjectMemberDto,
+  AttachResourceDto,
   BoardColumnDto,
   BoardDto,
   CardCommentDto,
@@ -14,9 +15,31 @@ import type {
   CreateLinkTypeDto,
   LinkTypeDto,
   PokerStateDto,
+  RequirementDto,
+  CreateRequirementDto,
+  UpdateRequirementDto,
+  PipelineDto,
+  CreatePipelineDto,
+  UpdatePipelineDto,
+  PluginStateDto,
+  StageTemplateDto,
+  CreateStageTemplateDto,
+  UpdateStageTemplateDto,
+  ResourceContentDto,
+  ResourceLinkDto,
+  CreatedBranchDto,
+  PipelineRunResultDto,
+  ProjectPluginDto,
+  RepositoryDto,
+  ResourceProviderDto,
+  ResourceRefDto,
+  ResourceSearchResultDto,
+  ResourceSubjectType,
+  WikiPageLinkDto,
   UpdateProjectDto,
   UpdateSprintDto,
   CreateBoardColumnDto,
+  UpdateBoardColumnDto,
   CreateBoardDto,
   CreateCardDto,
   CreateCommentDto,
@@ -61,7 +84,7 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
 export const api = createApi({
   reducerPath: "api",
   baseQuery,
-  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow"],
+  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins"],
   endpoints: (build) => ({
     // ---- Projects ----
     getProjects: build.query<ProjectDto[], void>({
@@ -78,7 +101,13 @@ export const api = createApi({
     }),
     updateProject: build.mutation<ProjectDto, { id: number; body: UpdateProjectDto }>({
       query: ({ id, body }) => ({ url: `projects/${id}`, method: "PUT", body }),
-      invalidatesTags: ["Projects", "LinkTypes"],
+      // Plugin toggles change which providers a project sees.
+      invalidatesTags: ["Projects", "LinkTypes", "ProjectPlugins", "Providers"],
+    }),
+    // System-enabled plugins and whether this project has them on (project admins only).
+    getProjectPlugins: build.query<ProjectPluginDto[], number>({
+      query: (id) => `projects/${id}/plugins`,
+      providesTags: ["ProjectPlugins"],
     }),
     deleteProject: build.mutation<void, number>({
       query: (id) => ({ url: `projects/${id}`, method: "DELETE" }),
@@ -92,6 +121,11 @@ export const api = createApi({
     }),
     getBoard: build.query<BoardDto, number>({
       query: (id) => `boards/${id}`,
+      providesTags: ["Boards"],
+    }),
+    // A sprint's own board (its own columns), auto-provisioned on first view.
+    getSprintBoard: build.query<BoardDto, number>({
+      query: (sprintId) => `boards/for-sprint/${sprintId}`,
       providesTags: ["Boards"],
     }),
     createBoard: build.mutation<BoardDto, CreateBoardDto>({
@@ -110,6 +144,10 @@ export const api = createApi({
     }),
     createColumn: build.mutation<BoardColumnDto, CreateBoardColumnDto>({
       query: (body) => ({ url: "columns", method: "POST", body }),
+      invalidatesTags: ["Columns"],
+    }),
+    updateColumn: build.mutation<BoardColumnDto, { id: number; body: UpdateBoardColumnDto }>({
+      query: ({ id, body }) => ({ url: `columns/${id}`, method: "PUT", body }),
       invalidatesTags: ["Columns"],
     }),
     deleteColumn: build.mutation<void, number>({
@@ -153,9 +191,11 @@ export const api = createApi({
       providesTags: ["Cards"],
     }),
     // Typeahead: filtered and capped server-side so dropdowns never pull every card.
-    searchCards: build.query<CardDto[], { projectId: number; search: string; type?: CardType; limit?: number }>({
+    // Omitting projectId searches ACROSS every project the caller can access (used for
+    // cross-project dependency links).
+    searchCards: build.query<CardDto[], { projectId?: number; search: string; type?: CardType; limit?: number }>({
       query: ({ projectId, search, type, limit }) =>
-        `cards?projectId=${projectId}&search=${encodeURIComponent(search)}${type != null ? `&type=${type}` : ""}&limit=${limit ?? 20}`,
+        `cards?search=${encodeURIComponent(search)}${projectId != null ? `&projectId=${projectId}` : ""}${type != null ? `&type=${type}` : ""}&limit=${limit ?? 20}`,
       providesTags: ["Cards"],
     }),
     // Board context menu: changes only the flag/blocked markers.
@@ -191,6 +231,143 @@ export const api = createApi({
     deleteCardLink: build.mutation<void, number>({
       query: (id) => ({ url: `cardlinks/${id}`, method: "DELETE" }),
       invalidatesTags: ["Links"],
+    }),
+
+    // ---- Reference graph (resources) ----
+    // Cards AND requirements reference anything a provider plugin resolves: Gitea PRs/issues,
+    // Wiki.js pages, other work items, plain URLs. The subject is just a route segment, so
+    // future entity types slot in without new endpoints. Providers are listed dynamically so
+    // new backend plugins appear here with zero frontend changes.
+    getResourceProviders: build.query<ResourceProviderDto[], number | undefined>({
+      // With a projectId the server drops plugins that project turned off, so plugin UI
+      // (chips, wiki tabs, search hints) hides per project.
+      query: (projectId) => (projectId != null ? `resources/providers?projectId=${projectId}` : "resources/providers"),
+      providesTags: ["Providers"],
+    }),
+    // Typeahead: confirm a reference exists (with live title/status) before attaching it.
+    searchResources: build.query<ResourceSearchResultDto[], { projectId: number; q: string }>({
+      query: ({ projectId, q }) => `resources/search?projectId=${projectId}&q=${encodeURIComponent(q)}`,
+    }),
+    // ---- Source control (IRepositoryProvider plugins, e.g. Gitea) ----
+    getRepos: build.query<RepositoryDto[], number>({
+      query: (projectId) => `repos?projectId=${projectId}`,
+    }),
+    getRepoBranches: build.query<string[], { projectId: number; provider: string; repo: string }>({
+      query: ({ projectId, provider, repo }) =>
+        `repos/branches?projectId=${projectId}&provider=${encodeURIComponent(provider)}&repo=${encodeURIComponent(repo)}`,
+    }),
+    createBranch: build.mutation<
+      CreatedBranchDto,
+      { projectId: number; provider: string; repository: string; name: string; fromBranch: string; cardId?: number }
+    >({
+      query: (body) => ({ url: "repos/branches", method: "POST", body }),
+      // The new branch is attached to the card as a reference.
+      invalidatesTags: ["Resources"],
+    }),
+    // Triggers the pipeline's linked CI job (e.g. its Jenkins job reference).
+    runPipeline: build.mutation<PipelineRunResultDto, number>({
+      query: (id) => ({ url: `pipelines/${id}/run`, method: "POST" }),
+      invalidatesTags: ["Resources"],
+    }),
+    getEntityResources: build.query<ResourceLinkDto[], { subject: ResourceSubjectType; id: number }>({
+      query: ({ subject, id }) => `resources/${subject}/${id}`,
+      providesTags: ["Resources"],
+    }),
+    attachEntityResource: build.mutation<
+      ResourceLinkDto,
+      { subject: ResourceSubjectType; id: number; body: AttachResourceDto }
+    >({
+      query: ({ subject, id, body }) => ({ url: `resources/${subject}/${id}`, method: "POST", body }),
+      invalidatesTags: ["Resources"],
+    }),
+    detachResource: build.mutation<void, number>({
+      query: (linkId) => ({ url: `resources/links/${linkId}`, method: "DELETE" }),
+      invalidatesTags: ["Resources"],
+    }),
+    refreshResource: build.mutation<ResourceRefDto, number>({
+      query: (refId) => ({ url: `resources/${refId}/refresh`, method: "POST" }),
+      invalidatesTags: ["Resources"],
+    }),
+    // A resource's live body via its provider plugin (e.g. wiki page markdown).
+    getResourceContent: build.query<ResourceContentDto, number>({
+      query: (refId) => `resources/${refId}/content`,
+      providesTags: ["Resources"],
+    }),
+    // Ensure + link the requirement's wiki page (seeded with its markdown, under the
+    // project's root node); returns view/edit URLs.
+    publishRequirementWiki: build.mutation<WikiPageLinkDto, number>({
+      query: (requirementId) => ({ url: `resources/requirements/${requirementId}/wiki-page`, method: "POST" }),
+      invalidatesTags: ["Resources"],
+    }),
+
+    // ---- Requirements ----
+    getRequirements: build.query<RequirementDto[], number>({
+      query: (projectId) => `requirements?projectId=${projectId}`,
+      providesTags: ["Requirements"],
+    }),
+    createRequirement: build.mutation<RequirementDto, CreateRequirementDto>({
+      query: (body) => ({ url: "requirements", method: "POST", body }),
+      invalidatesTags: ["Requirements"],
+    }),
+    updateRequirement: build.mutation<RequirementDto, { id: number; body: UpdateRequirementDto }>({
+      query: ({ id, body }) => ({ url: `requirements/${id}`, method: "PUT", body }),
+      // Requirement refs cache their title/status in the graph, so refresh those rows too.
+      invalidatesTags: ["Requirements", "Resources"],
+    }),
+    deleteRequirement: build.mutation<void, number>({
+      query: (id) => ({ url: `requirements/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Requirements", "Resources"],
+    }),
+
+    // ---- Pipelines ----
+    getPipelines: build.query<PipelineDto[], number>({
+      query: (projectId) => `pipelines?projectId=${projectId}`,
+      providesTags: ["Pipelines"],
+    }),
+    createPipeline: build.mutation<PipelineDto, CreatePipelineDto>({
+      query: (body) => ({ url: "pipelines", method: "POST", body }),
+      invalidatesTags: ["Pipelines"],
+    }),
+    updatePipeline: build.mutation<PipelineDto, { id: number; body: UpdatePipelineDto }>({
+      query: ({ id, body }) => ({ url: `pipelines/${id}`, method: "PUT", body }),
+      // Pipeline refs cache their title in the graph, so refresh those rows too.
+      invalidatesTags: ["Pipelines", "Resources"],
+    }),
+    deletePipeline: build.mutation<void, number>({
+      query: (id) => ({ url: `pipelines/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Pipelines", "Resources"],
+    }),
+    // The project's stage library: reusable stages shared across pipelines.
+    getStageTemplates: build.query<StageTemplateDto[], number>({
+      query: (projectId) => `stagetemplates?projectId=${projectId}`,
+      providesTags: ["StageTemplates"],
+    }),
+    createStageTemplate: build.mutation<StageTemplateDto, CreateStageTemplateDto>({
+      query: (body) => ({ url: "stagetemplates", method: "POST", body }),
+      invalidatesTags: ["StageTemplates"],
+    }),
+    updateStageTemplate: build.mutation<StageTemplateDto, { id: number; body: UpdateStageTemplateDto }>({
+      query: ({ id, body }) => ({ url: `stagetemplates/${id}`, method: "PUT", body }),
+      invalidatesTags: ["StageTemplates"],
+    }),
+    deleteStageTemplate: build.mutation<void, number>({
+      query: (id) => ({ url: `stagetemplates/${id}`, method: "DELETE" }),
+      invalidatesTags: ["StageTemplates"],
+    }),
+
+    // ---- System administration (realm-admin only) ----
+    getSystemPlugins: build.query<PluginStateDto[], void>({
+      query: () => "system/plugins",
+      providesTags: ["SystemPlugins"],
+    }),
+    setPluginEnabled: build.mutation<PluginStateDto, { name: string; enabled: boolean }>({
+      query: ({ name, enabled }) => ({
+        url: `system/plugins/${encodeURIComponent(name)}`,
+        method: "PUT",
+        body: { enabled },
+      }),
+      // Toggling changes which providers exist and how references resolve/search.
+      invalidatesTags: ["SystemPlugins", "Providers", "Resources"],
     }),
 
     // ---- Workflows (per project, per card type; New/Closed are fixed) ----
@@ -348,10 +525,12 @@ export const {
   useDeleteProjectMutation,
   useGetBoardsByProjectQuery,
   useGetBoardQuery,
+  useGetSprintBoardQuery,
   useCreateBoardMutation,
   useDeleteBoardMutation,
   useGetColumnsQuery,
   useCreateColumnMutation,
+  useUpdateColumnMutation,
   useDeleteColumnMutation,
   useGetSwimlanesQuery,
   useCreateSwimlaneMutation,
@@ -370,6 +549,33 @@ export const {
   useGetCardLinksQuery,
   useAddCardLinkMutation,
   useDeleteCardLinkMutation,
+  useGetResourceProvidersQuery,
+  useGetProjectPluginsQuery,
+  useGetReposQuery,
+  useGetRepoBranchesQuery,
+  useCreateBranchMutation,
+  useRunPipelineMutation,
+  useSearchResourcesQuery,
+  useGetEntityResourcesQuery,
+  useAttachEntityResourceMutation,
+  useDetachResourceMutation,
+  useRefreshResourceMutation,
+  useGetResourceContentQuery,
+  usePublishRequirementWikiMutation,
+  useGetRequirementsQuery,
+  useCreateRequirementMutation,
+  useUpdateRequirementMutation,
+  useDeleteRequirementMutation,
+  useGetPipelinesQuery,
+  useCreatePipelineMutation,
+  useUpdatePipelineMutation,
+  useDeletePipelineMutation,
+  useGetStageTemplatesQuery,
+  useCreateStageTemplateMutation,
+  useUpdateStageTemplateMutation,
+  useDeleteStageTemplateMutation,
+  useGetSystemPluginsQuery,
+  useSetPluginEnabledMutation,
   useGetLinkTypesQuery,
   useAddLinkTypeMutation,
   useDeleteLinkTypeMutation,

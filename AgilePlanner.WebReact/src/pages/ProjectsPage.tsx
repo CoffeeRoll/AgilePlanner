@@ -137,7 +137,7 @@ export default function ProjectsPage() {
                     cursor: "pointer",
                     borderColor: type === info.type ? "primary.main" : undefined,
                     borderWidth: type === info.type ? 2 : 1,
-                    bgcolor: type === info.type ? "#e7f1ff" : undefined,
+                    bgcolor: type === info.type ? "board.highlight" : undefined,
                   }}
                 >
                   <Stack direction="row" spacing={1} alignItems="center">
@@ -203,7 +203,7 @@ function ProjectSummary({ project }: { project: ProjectDto }) {
   const isAdmin = project.myRole === ProjectRole.Admin;
   const features = projectFeatures(project);
   const activeSprint = sprints.find((s) => s.isActive);
-  const board = boards[0];
+  const board = boards.find((b) => b.sprintId == null) ?? boards[0];
 
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>

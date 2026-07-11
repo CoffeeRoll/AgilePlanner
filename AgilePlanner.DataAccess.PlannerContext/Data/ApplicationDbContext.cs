@@ -32,6 +32,18 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<WorkflowState> WorkflowStates { get; set; }
 
+        public DbSet<ResourceRef> ResourceRefs { get; set; }
+
+        public DbSet<ResourceLink> ResourceLinks { get; set; }
+
+        public DbSet<Requirement> Requirements { get; set; }
+
+        public DbSet<Pipeline> Pipelines { get; set; }
+
+        public DbSet<PipelineStageTemplate> PipelineStageTemplates { get; set; }
+
+        public DbSet<SystemSetting> SystemSettings { get; set; }
+
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
         {
@@ -51,6 +63,37 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                     j => j.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId),
                     j => j.HasOne(m => m.Project).WithMany().HasForeignKey(m => m.ProjectId),
                     j => j.HasKey(m => new { m.ProjectId, m.UserId }));
+
+            // Reference graph: nodes are deduplicated per project by canonical URI, and edges
+            // are unique per (source, target, relation) so re-attaching is idempotent.
+            modelBuilder.Entity<ResourceRef>()
+                .HasIndex(r => new { r.ProjectId, r.Uri })
+                .IsUnique();
+
+            modelBuilder.Entity<ResourceLink>()
+                .HasIndex(l => new { l.SourceRefId, l.TargetRefId, l.Relation })
+                .IsUnique();
+            modelBuilder.Entity<ResourceLink>()
+                .HasIndex(l => l.TargetRefId);
+
+            // Requirement numbers are a per-project sequence ("REQ-7").
+            modelBuilder.Entity<Requirement>()
+                .HasIndex(r => new { r.ProjectId, r.Number })
+                .IsUnique();
+
+            // Pipeline numbers are a per-project sequence ("PL-3").
+            modelBuilder.Entity<Pipeline>()
+                .HasIndex(p => new { p.ProjectId, p.Number })
+                .IsUnique();
+
+            // Stage-library numbers are a per-project sequence ("ST-2").
+            modelBuilder.Entity<PipelineStageTemplate>()
+                .HasIndex(t => new { t.ProjectId, t.Number })
+                .IsUnique();
+
+            modelBuilder.Entity<SystemSetting>()
+                .HasIndex(s => s.Key)
+                .IsUnique();
         }
     }
 }

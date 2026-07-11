@@ -1,4 +1,5 @@
-using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
@@ -10,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services;
 
-public class CommentService(CommentRepository _commentRepository, IMapper _mapper, ILogger<CommentService> _logger)
+public class CommentService(ICommentRepository _commentRepository, IMapper _mapper, ILogger<CommentService> _logger) : ICommentService
 {
     public async Task<IReadOnlyList<CardCommentDto>> GetByCardAsync(long cardId)
     {

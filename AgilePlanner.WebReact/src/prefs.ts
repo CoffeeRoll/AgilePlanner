@@ -1,0 +1,17 @@
+/**
+ * Central registry of persisted UI preferences. Every localStorage key lives here so names
+ * never drift between readers and writers (auth token storage stays in auth.ts — it's a
+ * session, not a preference).
+ */
+export const prefKeys = {
+  /** "light" | "dark" */
+  theme: "agileplanner.theme",
+  /** Last project shown in the sidebar's project section. */
+  sidebarProject: "agileplanner.sidebar.project",
+  /** JSON array of visible planning panels for a project. */
+  planningPanels: (projectId: number) => `agileplanner.planning.panels.${projectId}`,
+  /** "1" | "0" — hide completed tasks on the planning page. */
+  planningHideCompleted: (projectId: number) => `agileplanner.planning.hideCompleted.${projectId}`,
+  /** "configured" | "assignee" — board lane mode, per board. */
+  boardLanes: (boardId: number) => `agileplanner.board.lanes.${boardId}`,
+};

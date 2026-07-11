@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories
 {
-    public class CardLinkRepository(ApplicationDbContext context)
+    public class CardLinkRepository(ApplicationDbContext context) : ICardLinkRepository
     {
         private readonly ApplicationDbContext _context = context;
         private readonly DbSet<CardLink> _dbSet = context.Set<CardLink>();

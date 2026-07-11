@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,13 +9,28 @@ namespace AgilePlanner.ApiService.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/boards")]
-public class BoardsController(BoardService svc, ProjectMemberService members) : ControllerBase
+public class BoardsController(
+    IBoardService svc,
+    ISprintService sprints,
+    IProjectMemberService members) : PlannerControllerBase
 {
-    private string CurrentUser =>
-        User?.Identity?.Name
-        ?? User?.FindFirst("preferred_username")?.Value
-        ?? "system";
 
+    // A sprint's own board (its own columns), auto-provisioned on first view.
+    [HttpGet("for-sprint/{sprintId:long}")]
+    public async Task<IActionResult> ForSprint(long sprintId)
+    {
+        var sprint = await sprints.GetDtoAsync(sprintId);
+        if (sprint is null)
+        {
+            return NotFound();
+        }
+        if (!await members.CanAccessAsync(sprint.ProjectId, User))
+        {
+            return Forbid();
+        }
+        var board = await svc.GetOrCreateForSprintAsync(sprintId, CurrentUser);
+        return board is null ? NotFound() : Ok(board);
+    }
 
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] long? projectId)
@@ -28,7 +43,9 @@ public class BoardsController(BoardService svc, ProjectMemberService members) : 
             }
             return Ok(await svc.GetByProjectAsync(projectId.Value));
         }
-        return Ok(await svc.GetAllAsync());
+        // Never the whole table: an unscoped listing would expose members-only projects'
+        // boards to any signed-in user.
+        return BadRequest("A projectId is required.");
     }
 
     [HttpGet("{id:long}")]

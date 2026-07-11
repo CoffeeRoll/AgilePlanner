@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,13 +9,11 @@ namespace AgilePlanner.ApiService.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/sprints")]
-public class SprintsController(SprintService svc, ProjectMemberService members) : ControllerBase
+public class SprintsController(
+    ISprintService svc,
+    IProjectService projects,
+    IProjectMemberService members) : PlannerControllerBase
 {
-    private string CurrentUser =>
-        User?.Identity?.Name
-        ?? User?.FindFirst("preferred_username")?.Value
-        ?? "system";
-
 
     private async Task<bool> CanAccessSprint(long sprintId)
     {
@@ -56,7 +54,11 @@ public class SprintsController(SprintService svc, ProjectMemberService members) 
     [HttpPost]
     public async Task<IActionResult> Create(CreateSprintDto dto)
     {
-        if (!await members.IsAdminAsync(dto.ProjectId, User)) return Forbid();
+        if (!await members.IsAdminAsync(dto.ProjectId, User))
+        {
+            return Forbid();
+        }
+
         var created = await svc.AddAsync(dto, CurrentUser);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
@@ -64,7 +66,11 @@ public class SprintsController(SprintService svc, ProjectMemberService members) 
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Update(long id, UpdateSprintDto dto)
     {
-        if (!await IsSprintAdmin(id)) return Forbid();
+        if (!await IsSprintAdmin(id))
+        {
+            return Forbid();
+        }
+
         var updated = await svc.UpdateAsync(id, dto);
         return updated is null ? NotFound() : Ok(updated);
     }
@@ -73,9 +79,18 @@ public class SprintsController(SprintService svc, ProjectMemberService members) 
     public async Task<IActionResult> Activate(long id)
     {
         var sprint = await svc.GetDtoAsync(id);
-        if (sprint is null) return NotFound();
-        if (!await members.CanEditAsync(sprint.ProjectId, User)) return Forbid();
-        if (sprint.StartDate is null || sprint.EndDate is null)
+        if (sprint is null)
+        {
+            return NotFound();
+        }
+
+        if (!await members.CanEditAsync(sprint.ProjectId, User))
+        {
+            return Forbid();
+        }
+        // Dates gate activation only for true sprints; "boards" (sprints disabled) are dateless.
+        var project = await projects.GetDtoAsync(sprint.ProjectId);
+        if (project?.EnableSprints == true && (sprint.StartDate is null || sprint.EndDate is null))
         {
             return BadRequest("Start and end dates are required before a sprint can be activated.");
         }
@@ -87,8 +102,16 @@ public class SprintsController(SprintService svc, ProjectMemberService members) 
     public async Task<IActionResult> Complete(long id)
     {
         var sprint = await svc.GetDtoAsync(id);
-        if (sprint is null) return NotFound();
-        if (!await members.CanEditAsync(sprint.ProjectId, User)) return Forbid();
+        if (sprint is null)
+        {
+            return NotFound();
+        }
+
+        if (!await members.CanEditAsync(sprint.ProjectId, User))
+        {
+            return Forbid();
+        }
+
         var completed = await svc.CompleteAsync(id);
         return completed is null ? NotFound() : Ok(completed);
     }
@@ -96,7 +119,11 @@ public class SprintsController(SprintService svc, ProjectMemberService members) 
     [HttpDelete("{id:long}")]
     public async Task<IActionResult> Delete(long id)
     {
-        if (!await IsSprintAdmin(id)) return Forbid();
+        if (!await IsSprintAdmin(id))
+        {
+            return Forbid();
+        }
+
         var deleted = await svc.DeleteAsync(id);
         return deleted ? NoContent() : NotFound();
     }

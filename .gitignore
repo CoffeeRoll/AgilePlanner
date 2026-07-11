@@ -437,3 +437,5 @@ FodyWeavers.xsd
 
 # LocalPilot
 .localpilot/
+# Runtime-loaded plugin drops (built from AgilePlanner.Plugins.*)
+AgilePlanner.ApiService/plugins/

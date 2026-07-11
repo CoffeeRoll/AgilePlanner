@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,10 +9,13 @@ namespace AgilePlanner.ApiService.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/cards/{cardId:long}/votes")]
-public class PokerController(PokerService svc, CardService cards, ProjectMemberService members) : ControllerBase
+public class PokerController(
+    IPokerService svc,
+    ICardService cards,
+    IProjectMemberService members) : ControllerBase
 {
     private async Task<long?> ProjectIdAsync(long cardId)
-        => (await cards.GetDtoAsync(cardId))?.ProjectId;
+        => await cards.GetProjectIdAsync(cardId);
 
     [HttpGet]
     public async Task<IActionResult> Get(long cardId)

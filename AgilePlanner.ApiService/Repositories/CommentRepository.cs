@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories
 {
-    public class CommentRepository(ApplicationDbContext context) : RepositoryBase<CardComment>(context)
+    public class CommentRepository(ApplicationDbContext context) : RepositoryBase<CardComment>(context), ICommentRepository
     {
         public async Task<IReadOnlyList<CardComment>> GetByCardAsync(long cardId)
         {

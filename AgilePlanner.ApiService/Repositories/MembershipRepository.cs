@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories
 {
-    public class MembershipRepository(ApplicationDbContext context)
+    public class MembershipRepository(ApplicationDbContext context) : IMembershipRepository
     {
         private readonly ApplicationDbContext _context = context;
         private readonly DbSet<ProjectMember> _dbSet = context.Set<ProjectMember>();

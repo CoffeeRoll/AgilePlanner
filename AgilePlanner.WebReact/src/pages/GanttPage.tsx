@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
-import { Alert, Box, Button, Chip, Link, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, IconButton, Link, Paper, Stack, Typography } from "@mui/material";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import {
-  useGetMembersQuery,
   useGetProjectCardsQuery,
   useGetProjectQuery,
-  useGetSprintsQuery,
   useScheduleCardMutation,
 } from "../store/api";
-import { CardType, ProjectRole, SprintStatus, type CardDto } from "../types";
+import { CardType, ProjectRole, type CardDto } from "../types";
 import { cardRef } from "../labels";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
@@ -29,7 +29,17 @@ const daysBetween = (a: Date, b: Date): number => Math.round((startOfDay(b).getT
 /** Serialize a calendar day as UTC midnight so it round-trips identically everywhere. */
 const toIso = (d: Date): string => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString();
 
-type Row = { kind: "card"; card: CardDto; depth: number } | { kind: "header"; label: string };
+type Row =
+  | {
+      kind: "card";
+      card: CardDto;
+      depth: number;
+      collapsible?: boolean;
+      collapsed?: boolean;
+      /** For epics: completed vs total child tasks, drives the bar's progress fill. */
+      progress?: { done: number; total: number };
+    }
+  | { kind: "header"; label: string };
 
 interface DragState {
   id: number;
@@ -50,29 +60,46 @@ export default function GanttPage() {
   const projectId = Number(useParams().projectId);
   const { data: project } = useGetProjectQuery(projectId);
   const { data: cards = [] } = useGetProjectCardsQuery(projectId);
-  const { data: members = [] } = useGetMembersQuery(projectId);
-  const { data: sprints = [] } = useGetSprintsQuery(projectId);
   const [scheduleCard] = useScheduleCardMutation();
 
   const canEdit = canEditProject(project);
   const features = projectFeatures(project);
-  const planningSprints = sprints.filter((s) => s.status !== SprintStatus.Completed);
 
   const [selected, setSelected] = useState<CardDto | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [collapsedEpics, setCollapsedEpics] = useState<Set<number>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
 
-  // Epics with their tasks beneath them, then tasks outside any epic.
+  const toggleEpic = (id: number) =>
+    setCollapsedEpics((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  // Epics with their tasks beneath them (hidden when the epic is collapsed), then tasks
+  // outside any epic.
   const rows = useMemo<Row[]>(() => {
     const epics = cards.filter((c) => c.type === CardType.Epic);
     const tasks = cards.filter((c) => c.type !== CardType.Epic);
     const result: Row[] = [];
     for (const epic of epics) {
-      result.push({ kind: "card", card: epic, depth: 0 });
-      for (const t of tasks.filter((t) => t.epicId === epic.id)) {
-        result.push({ kind: "card", card: t, depth: 1 });
+      const children = tasks.filter((t) => t.epicId === epic.id);
+      const collapsed = collapsedEpics.has(epic.id);
+      const done = children.filter((t) => t.completedAt != null).length;
+      result.push({
+        kind: "card",
+        card: epic,
+        depth: 0,
+        collapsible: children.length > 0,
+        collapsed,
+        progress: { done, total: children.length },
+      });
+      if (!collapsed) {
+        for (const t of children) result.push({ kind: "card", card: t, depth: 1 });
       }
     }
     const loose = tasks.filter((t) => t.epicId == null);
@@ -81,7 +108,7 @@ export default function GanttPage() {
       for (const t of loose) result.push({ kind: "card", card: t, depth: 0 });
     }
     return result;
-  }, [cards]);
+  }, [cards, collapsedEpics]);
 
   // The bar for a card: missing one date → single-day bar on the other; the in-flight drag
   // is applied live so the bar follows the cursor in whole-day steps.
@@ -262,12 +289,12 @@ export default function GanttPage() {
             {rows.map((row, ri) =>
               row.kind === "header" ? (
                 <Box key={`h-${ri}`} sx={{ display: "flex", height: 28, borderTop: 1, borderColor: "divider" }}>
-                  <Box sx={{ width: LABEL_W, flexShrink: 0, position: "sticky", left: 0, zIndex: 2, bgcolor: "grey.100", px: 1.5, display: "flex", alignItems: "center", borderRight: 1, borderColor: "divider" }}>
+                  <Box sx={{ width: LABEL_W, flexShrink: 0, position: "sticky", left: 0, zIndex: 2, bgcolor: "board.cell", px: 1.5, display: "flex", alignItems: "center", borderRight: 1, borderColor: "divider" }}>
                     <Typography variant="caption" fontWeight={600} color="text.secondary">
                       {row.label}
                     </Typography>
                   </Box>
-                  <Box sx={{ width: chartW, flexShrink: 0, bgcolor: "grey.100" }} />
+                  <Box sx={{ width: chartW, flexShrink: 0, bgcolor: "board.cell" }} />
                 </Box>
               ) : (
                 <GanttRow
@@ -281,6 +308,10 @@ export default function GanttPage() {
                   todayX={todayX}
                   canEdit={canEdit}
                   dragging={drag?.id === row.card.id}
+                  collapsible={row.collapsible}
+                  collapsed={row.collapsed}
+                  progress={row.progress}
+                  onToggleCollapse={() => toggleEpic(row.card.id)}
                   onBeginDrag={beginDrag}
                   onOpen={() => setSelected(row.card)}
                   onScheduleDefault={() => scheduleDefault(row.card)}
@@ -293,8 +324,6 @@ export default function GanttPage() {
 
       <CardEditorDialog
         card={selected}
-        members={members}
-        sprints={planningSprints}
         readOnly={!canEdit}
         onClose={() => setSelected(null)}
       />
@@ -312,15 +341,20 @@ interface GanttRowProps {
   todayX: number;
   canEdit: boolean;
   dragging: boolean;
+  collapsible?: boolean;
+  collapsed?: boolean;
+  progress?: { done: number; total: number };
+  onToggleCollapse?: () => void;
   onBeginDrag: (e: React.PointerEvent, c: CardDto, mode: "move" | "start" | "due") => void;
   onOpen: () => void;
   onScheduleDefault: () => void;
 }
 
-function GanttRow({ card, depth, bar, chartStart, chartW, weekends, todayX, canEdit, dragging, onBeginDrag, onOpen, onScheduleDefault }: GanttRowProps) {
+function GanttRow({ card, depth, bar, chartStart, chartW, weekends, todayX, canEdit, dragging, collapsible, collapsed, progress, onToggleCollapse, onBeginDrag, onOpen, onScheduleDefault }: GanttRowProps) {
   const isEpic = card.type === CardType.Epic;
   const closed = card.state === "Closed";
   const barColor = closed ? "#66996b" : isEpic ? card.color ?? "#7E57C2" : "#1b6ec2";
+  const progressPct = progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : null;
 
   const x = bar ? daysBetween(chartStart, bar.start) * DAY_W : 0;
   const w = bar ? (daysBetween(bar.start, bar.due) + 1) * DAY_W - 4 : 0;
@@ -348,10 +382,23 @@ function GanttRow({ card, depth, bar, chartStart, chartW, weekends, todayX, canE
           pl: 1.5 + depth * 2.5,
           pr: 1,
           cursor: "pointer",
-          "&:hover": { bgcolor: "grey.50" },
+          "&:hover": { bgcolor: "board.bucket" },
         }}
         onClick={onOpen}
       >
+        {isEpic && (
+          <IconButton
+            size="small"
+            sx={{ p: 0, flexShrink: 0, visibility: collapsible ? "visible" : "hidden" }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleCollapse?.();
+            }}
+            aria-label={collapsed ? "Expand epic" : "Collapse epic"}
+          >
+            {collapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
+          </IconButton>
+        )}
         {isEpic && (
           <Chip
             size="small"
@@ -365,6 +412,7 @@ function GanttRow({ card, depth, bar, chartStart, chartW, weekends, todayX, canE
           </Typography>
           <Typography variant="caption" color="text.secondary" noWrap display="block" sx={{ lineHeight: 1 }}>
             {dateLabel}
+            {isEpic && progress && progress.total > 0 ? ` · ${progress.done}/${progress.total} done` : ""}
           </Typography>
         </Box>
       </Box>
@@ -372,9 +420,9 @@ function GanttRow({ card, depth, bar, chartStart, chartW, weekends, todayX, canE
       {/* Timeline cell */}
       <Box sx={{ width: chartW, flexShrink: 0, position: "relative" }}>
         {weekends.map((i) => (
-          <Box key={i} sx={{ position: "absolute", left: i * DAY_W, width: DAY_W, top: 0, bottom: 0, bgcolor: "grey.50" }} />
+          <Box key={i} sx={{ position: "absolute", left: i * DAY_W, width: DAY_W, top: 0, bottom: 0, bgcolor: "board.bucket" }} />
         ))}
-        <Box sx={{ position: "absolute", left: todayX, width: 0, top: 0, bottom: 0, borderLeft: "2px solid #d32f2f", opacity: 0.6 }} />
+        <Box sx={{ position: "absolute", left: todayX, width: 0, top: 0, bottom: 0, borderLeft: (t) => `2px solid ${t.palette.error.main}`, opacity: 0.6 }} />
 
         {bar ? (
           <Box
@@ -402,7 +450,27 @@ function GanttRow({ card, depth, bar, chartStart, chartW, weekends, todayX, canE
               zIndex: 1,
             }}
           >
-            {card.title}
+            {/* Progress fill: how much of the epic's child tasks are complete. */}
+            {isEpic && progressPct != null && (
+              <Box
+                sx={{
+                  position: "absolute",
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: `${progressPct}%`,
+                  bgcolor: "rgba(0, 0, 0, 0.28)",
+                  pointerEvents: "none",
+                }}
+              />
+            )}
+            <Box
+              component="span"
+              sx={{ position: "relative", zIndex: 1, overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}
+            >
+              {card.title}
+              {isEpic && progressPct != null ? ` · ${progressPct}%` : ""}
+            </Box>
             {canEdit && (
               <>
                 <Box

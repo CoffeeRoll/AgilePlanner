@@ -30,6 +30,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AgilePlanner.AppHost\AgilePlanner.AppHost.csproj" />
+    <ProjectReference Include="..\AgilePlanner.ApiService\AgilePlanner.ApiService.csproj" />
+    <ProjectReference Include="..\AgilePlanner.Plugins.Jenkins\AgilePlanner.Plugins.Jenkins.csproj" />
+    <ProjectReference Include="..\AgilePlanner.Plugins.Gitea\AgilePlanner.Plugins.Gitea.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,277 @@
+import { Fragment, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { Box, Chip, IconButton, Paper, Stack, Typography } from "@mui/material";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import type { CardDto } from "../../types";
+import { cardRef, cardTypeColor, cardTypeLabel } from "../../labels";
+import { cardMenuData } from "../useCardFlagMenu";
+import CardMarkers from "../CardMarkers";
+import DropSlot from "../DropSlot";
+import PriorityIcon from "../PriorityIcon";
+import UserAvatar from "../UserAvatar";
+
+/** Callbacks shared by every planning bucket (backlog, sprint, epic). */
+export interface BucketProps {
+  canEdit: boolean;
+  dragged: CardDto | null;
+  setDragged: (c: CardDto | null) => void;
+  onDrop: () => void;
+  onCardClick: (c: CardDto) => void;
+  onCardContextMenu?: (e: React.MouseEvent, c: CardDto) => void;
+  hideCompleted?: boolean;
+}
+
+export interface BucketShellProps extends BucketProps {
+  /** Header title — a string, or a custom node (e.g. the epic chip + title + edit button). */
+  title: ReactNode;
+  subtitle?: ReactNode;
+  headerAction?: ReactNode;
+  cards: CardDto[];
+  footer?: ReactNode;
+  /** Caps the bucket's height; the card list scrolls inside the bordered Paper while the
+   * header and footer stay pinned, so scrolled content never clips against the page background. */
+  maxHeight?: string | Record<string, string>;
+  /** Drop landed on a specific card. Return true when handled (e.g. a reorder) to stop the
+   * drop from also triggering the bucket-level onDrop; return false to let it bubble. */
+  onDropOnCard?: (target: CardDto) => boolean;
+  /** Show a collapse toggle in the header; the bucket still accepts drops when collapsed. */
+  collapsible?: boolean;
+  /** Controlled collapse: when provided (with onToggleCollapse) the parent owns the state,
+   * enabling page-level expand/collapse-all. Omit both for the internal-state fallback. */
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+  /** Omit the in-card title row (the column renders its own header instead). */
+  hideTitle?: boolean;
+  /** Row preset: "default" shows priority/epic-chip/comment-count; "epic" drops those (the
+   * bucket IS the epic) and adds a Done chip on completed rows. */
+  rowVariant?: "default" | "epic";
+  /** Defer marking the drag via setTimeout: setting `dragged` synchronously can insert
+   * drag-conditional UI (the "remove from epic" strip) that shifts this card out from under
+   * the cursor and cancels the native drag. Deferring lets the browser lock on first. */
+  deferDragStart?: boolean;
+  /** Hide the footer while collapsed (e.g. the epic add-task field). */
+  hideFooterWhenCollapsed?: boolean;
+  /** Noun used in the empty-state copy ("Drop items here" / "Drop tasks here"). */
+  emptyNoun?: string;
+}
+
+/**
+ * The shared planning bucket: a drop target with drag-reorder slots, optional header
+ * (title/subtitle/actions/collapse), the standard card rows, and a footer. Backlog, sprint,
+ * and epic buckets are thin wrappers over this so the drag/reorder machinery exists once.
+ */
+export default function BucketShell({
+  title, subtitle, headerAction, cards, canEdit, dragged, setDragged, onDrop, onCardClick,
+  footer, maxHeight, onDropOnCard, onCardContextMenu, hideCompleted, collapsible,
+  collapsed: collapsedProp, onToggleCollapse, hideTitle,
+  rowVariant = "default", deferDragStart, hideFooterWhenCollapsed, emptyNoun = "items",
+}: BucketShellProps) {
+  const [over, setOver] = useState(false);
+  const [internalCollapsed, setInternalCollapsed] = useState(false);
+  const collapsed = collapsedProp ?? internalCollapsed;
+  const toggleCollapse = onToggleCollapse ?? (() => setInternalCollapsed((v) => !v));
+  // Insertion slot: card id to land before, or "end". Only meaningful for reorders within
+  // this bucket — cross-bucket drops keep their rank, so previewing a position would lie.
+  const [slot, setSlot] = useState<number | "end" | null>(null);
+  const shown = hideCompleted ? cards.filter((c) => !c.completedAt) : cards;
+  const isReorder =
+    canEdit && onDropOnCard != null && dragged != null && shown.some((c) => c.id === dragged.id);
+  const navigate = useNavigate();
+  const epicRow = rowVariant === "epic";
+  return (
+    <Paper
+      variant="outlined"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => {
+        // dragleave fires when crossing into children too — only clear on real exits,
+        // otherwise the open gap flickers shut while moving inside the bucket.
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setOver(false);
+          setSlot(null);
+        }
+      }}
+      onDrop={() => {
+        const landing = slot;
+        setOver(false);
+        setSlot(null);
+        if (isReorder) {
+          // The drop always lands where the gap was shown — regardless of which element
+          // the cursor was physically over.
+          if (landing === "end") {
+            onDrop();
+            return;
+          }
+          const target = landing != null ? cards.find((c) => c.id === landing) : undefined;
+          if (target) {
+            onDropOnCard?.(target);
+            return;
+          }
+          setDragged(null); // no gap shown (e.g. over the card's own spot) → no-op
+          return;
+        }
+        onDrop();
+      }}
+      sx={{
+        p: 1.5,
+        bgcolor: over ? "board.highlight" : "board.bucket",
+        border: (t) => (over ? `2px solid ${t.palette.primary.main}` : undefined),
+        display: "flex",
+        flexDirection: "column",
+        minHeight: 0,
+        maxHeight,
+      }}
+    >
+      {!hideTitle && (
+        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1} mb={1} sx={{ flexShrink: 0 }}>
+          <Stack direction="row" alignItems="flex-start" spacing={0.5} sx={{ minWidth: 0, flexGrow: 1 }}>
+            {collapsible && (
+              <IconButton
+                size="small"
+                sx={{ ml: -0.75, mt: -0.5 }}
+                onClick={toggleCollapse}
+                aria-label={collapsed ? "Expand" : "Collapse"}
+              >
+                {collapsed ? <ExpandMoreIcon fontSize="small" /> : <ExpandLessIcon fontSize="small" />}
+              </IconButton>
+            )}
+            <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+              {typeof title === "string" ? <Typography fontWeight={600}>{title}</Typography> : title}
+              {subtitle}
+            </Box>
+          </Stack>
+          {headerAction}
+        </Stack>
+      )}
+
+      {!collapsed && (
+      <Box
+        onDragOver={(e) => {
+          if (!isReorder) return; // cross-bucket drags keep the plain bucket highlight
+          e.preventDefault();
+          e.stopPropagation();
+          setOver(true);
+          // Resolve the insertion point from the cursor position against card midpoints,
+          // so hovering gaps or background never bounces the slot around.
+          const els = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-card-id]"));
+          let next: number | "end" = "end";
+          for (const el of els) {
+            const r = el.getBoundingClientRect();
+            if (e.clientY < r.top + r.height / 2) {
+              next = Number(el.dataset.cardId);
+              break;
+            }
+          }
+          setSlot(next === dragged?.id ? null : next);
+        }}
+        sx={{ overflowY: "auto", minHeight: 0, pr: 0.5, mr: -0.5 }}
+      >
+        <Stack spacing={0.75}>
+          {shown.map((c) => (
+            <Fragment key={c.id}>
+            {isReorder && slot === c.id && (
+              <DropSlot
+                onDropHere={() => {
+                  setSlot(null);
+                  setOver(false);
+                  onDropOnCard?.(c);
+                }}
+              />
+            )}
+            <Paper
+              data-card-id={c.id}
+              draggable={canEdit}
+              onDragStart={() => {
+                if (!canEdit) return;
+                if (deferDragStart) setTimeout(() => setDragged(c), 0);
+                else setDragged(c);
+              }}
+              onDragEnd={() => setDragged(null)}
+              onClick={() => onCardClick(c)}
+              onContextMenu={(e) => onCardContextMenu?.(e, c)}
+              {...cardMenuData(c)}
+              sx={{
+                p: 1,
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                flexWrap: "wrap",
+                cursor: "pointer",
+                opacity: dragged?.id === c.id ? 0.4 : 1,
+                // Match the board's marker styling: flagged → amber, blocked → red left stripe.
+                bgcolor: c.isFlagged ? "board.flagged" : undefined,
+                borderLeft: (t) => (c.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
+                "&:hover": { boxShadow: 2 },
+              }}
+            >
+              {!epicRow && <PriorityIcon value={c.priority} />}
+              <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} />
+              <Typography variant="caption" color="text.secondary">
+                {cardRef(c)}
+              </Typography>
+              <CardMarkers card={c} />
+              <Typography
+                variant="body2"
+                fontWeight={500}
+                sx={{
+                  flexGrow: 1,
+                  minWidth: epicRow ? 120 : 200,
+                  overflowWrap: "anywhere",
+                  ...(c.completedAt ? { textDecoration: "line-through", color: "text.secondary" } : {}),
+                }}
+              >
+                {c.title}
+              </Typography>
+              {!epicRow && c.epicTitle && (
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  color={c.epicColor ? undefined : "primary"}
+                  label={c.epicTitle}
+                  sx={{ maxWidth: 180, ...(c.epicColor ? { borderColor: c.epicColor, color: c.epicColor } : {}) }}
+                  clickable
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/projects/${c.projectId}/epics`);
+                  }}
+                />
+              )}
+              {epicRow && c.completedAt && <Chip size="small" color="success" variant="outlined" label="Done" />}
+              {!epicRow && c.commentCount > 0 && (
+                <Typography variant="caption" color="text.secondary">
+                  💬 {c.commentCount}
+                </Typography>
+              )}
+              {c.storyPoints != null && <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} />}
+              {c.assignedUserName && (
+                <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
+              )}
+            </Paper>
+            </Fragment>
+          ))}
+          {isReorder && slot === "end" && (
+            <DropSlot
+              onDropHere={() => {
+                setSlot(null);
+                setOver(false);
+                onDrop();
+              }}
+            />
+          )}
+        </Stack>
+
+        {shown.length === 0 && (
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 0.5, py: 1.5 }}>
+            {hideCompleted && cards.length > 0 ? `All ${emptyNoun} here are complete.` : `Drop ${emptyNoun} here`}
+          </Typography>
+        )}
+      </Box>
+      )}
+
+      {footer && (!collapsed || !hideFooterWhenCollapsed) && <Box sx={{ flexShrink: 0 }}>{footer}</Box>}
+    </Paper>
+  );
+}

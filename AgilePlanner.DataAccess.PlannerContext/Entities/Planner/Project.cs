@@ -39,6 +39,11 @@ public class Project : AuditableEntity
     /// when false it is visible to project members only.</summary>
     public bool IsPublic { get; set; } = true;
 
+    /// <summary>Comma-separated names of plugins turned off for this project. Empty (the
+    /// default) leaves every system-enabled plugin available; a system-disabled plugin is
+    /// off everywhere regardless.</summary>
+    public string DisabledPlugins { get; set; } = string.Empty;
+
     public long? ParentProjectId { get; set; }
     public JsonDocument? Settings { get; set; }
     public JsonDocument? PluginConfig { get; set; }

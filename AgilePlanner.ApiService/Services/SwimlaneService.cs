@@ -1,4 +1,5 @@
-using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
@@ -8,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services;
 
-public class SwimlaneService(SwimlaneRepository _swimlaneRepository, IMapper _mapper)
+public class SwimlaneService(ISwimlaneRepository _swimlaneRepository, IMapper _mapper) : ISwimlaneService
 {
     public async Task<SwimlaneDto?> GetDtoAsync(long id)
     {

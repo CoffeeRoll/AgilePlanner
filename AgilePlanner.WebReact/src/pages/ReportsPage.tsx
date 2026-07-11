@@ -12,11 +12,13 @@ import {
   Paper,
   Snackbar,
   Stack,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  Tabs,
   TextField,
   Typography,
 } from "@mui/material";
@@ -46,6 +48,9 @@ export default function ReportsPage() {
 
   const sprint = sprints.find((s) => s.id === sprintId);
   const { data: cards = [] } = useGetCardsBySprintQuery(sprintId === "" ? 0 : sprintId, { skip: sprintId === "" });
+
+  // One chart at a time keeps the page compact; the tabs pick which.
+  const [report, setReport] = useState<"burndown" | "burnup" | "velocity">("burndown");
 
   const burn = sprint ? buildBurn(sprint, cards) : null;
   const total = sprint ? sprintTotalPoints(sprint, cards) : 0;
@@ -106,128 +111,138 @@ export default function ReportsPage() {
             <Stat label="Progress" value={`${pct}%`} />
           </Box>
 
-          {/* What was completed, and when */}
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Completed items
-              </Typography>
-              {completedCards.length === 0 ? (
-                <Typography variant="body2" color="text.secondary">
-                  No items have been completed in this sprint.
-                </Typography>
-              ) : (
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Ref</TableCell>
-                      <TableCell>Item</TableCell>
-                      <TableCell>Type</TableCell>
-                      <TableCell>Assignee</TableCell>
-                      <TableCell align="right">Points</TableCell>
-                      <TableCell align="right">Completed</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {completedCards.map((c) => (
-                      <TableRow key={c.id} hover onClick={() => setSelected(c)} sx={{ cursor: "pointer" }}>
-                        <TableCell sx={{ whiteSpace: "nowrap" }}>{cardRef(c)}</TableCell>
-                        <TableCell>{c.title}</TableCell>
-                        <TableCell>
-                          <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} />
-                        </TableCell>
-                        <TableCell>{c.assignedUserName ?? "—"}</TableCell>
-                        <TableCell align="right">{c.storyPoints ?? "—"}</TableCell>
-                        <TableCell align="right">{new Date(c.completedAt!).toLocaleString()}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
+          {/* Charts beside the completed-items list; stacked on narrow screens */}
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "1fr 1fr" }, gap: 2, alignItems: "start" }}>
+            {/* One chart at a time, picked by tab */}
+            <Card>
+              <CardContent>
+                <Tabs value={report} onChange={(_, v) => setReport(v)} sx={{ mb: 1.5 }}>
+                  <Tab value="burndown" label="Burndown" />
+                  <Tab value="burnup" label="Burnup" />
+                  <Tab value="velocity" label="Velocity" />
+                </Tabs>
 
-              {openCards.length > 0 && (
-                <>
-                  <Typography variant="subtitle2" sx={{ mt: 2 }}>
-                    Not completed ({openCards.length})
-                  </Typography>
-                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap mt={0.5}>
-                    {openCards.map((c) => (
-                      <Chip
-                        key={c.id}
-                        size="small"
-                        variant="outlined"
-                        clickable
-                        onClick={() => setSelected(c)}
-                        label={`${cardRef(c)} · ${c.title}${c.storyPoints != null ? ` (${c.storyPoints} pt)` : ""}`}
+                {report === "burndown" &&
+                  (burn ? (
+                    <LineChart
+                      height={300}
+                      xAxis={[{ data: burn.labels, scaleType: "point" }]}
+                      series={[
+                        { data: burn.ideal, label: "Ideal", color: "#bdbdbd", showMark: false, curve: "linear" },
+                        { data: burn.remaining, label: "Remaining", color: "#1b6ec2", curve: "linear" },
+                      ]}
+                    />
+                  ) : (
+                    <Alert severity="info">Set the sprint's start and end dates to see the burndown chart.</Alert>
+                  ))}
+
+                {report === "burnup" &&
+                  (burn ? (
+                    <LineChart
+                      height={300}
+                      xAxis={[{ data: burn.labels, scaleType: "point" }]}
+                      series={[
+                        { data: burn.completed, label: "Completed", color: "#2e7d32", curve: "linear" },
+                        {
+                          data: burn.labels.map(() => burn.total),
+                          label: "Scope",
+                          color: "#bdbdbd",
+                          showMark: false,
+                          curve: "linear",
+                        },
+                      ]}
+                    />
+                  ) : (
+                    <Alert severity="info">Set the sprint's start and end dates to see the burnup chart.</Alert>
+                  ))}
+
+                {report === "velocity" &&
+                  (completedSprints.length > 0 ? (
+                    <>
+                      <Typography variant="body2" color="text.secondary">
+                        Committed points by completed sprint
+                      </Typography>
+                      <BarChart
+                        height={280}
+                        xAxis={[{ data: completedSprints.map((s) => s.name), scaleType: "band" }]}
+                        series={[
+                          {
+                            data: completedSprints.map((s) => s.committedPoints ?? 0),
+                            label: "Committed",
+                            color: "#1b6ec2",
+                          },
+                        ]}
                       />
-                    ))}
-                  </Stack>
-                </>
-              )}
-            </CardContent>
-          </Card>
+                    </>
+                  ) : (
+                    <Alert severity="info">Velocity appears once at least one sprint has been completed.</Alert>
+                  ))}
+              </CardContent>
+            </Card>
 
-          {/* Burndown + burnup */}
-          {burn ? (
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "1fr 1fr" }, gap: 2 }}>
-              <Card>
-                <CardContent>
-                  <Typography variant="h6" gutterBottom>
-                    Burndown
-                  </Typography>
-                  <LineChart
-                    height={300}
-                    xAxis={[{ data: burn.labels, scaleType: "point" }]}
-                    series={[
-                      { data: burn.ideal, label: "Ideal", color: "#bdbdbd", showMark: false, curve: "linear" },
-                      { data: burn.remaining, label: "Remaining", color: "#1b6ec2", curve: "linear" },
-                    ]}
-                  />
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent>
-                  <Typography variant="h6" gutterBottom>
-                    Burnup
-                  </Typography>
-                  <LineChart
-                    height={300}
-                    xAxis={[{ data: burn.labels, scaleType: "point" }]}
-                    series={[
-                      { data: burn.completed, label: "Completed", color: "#2e7d32", curve: "linear" },
-                      {
-                        data: burn.labels.map(() => burn.total),
-                        label: "Scope",
-                        color: "#bdbdbd",
-                        showMark: false,
-                        curve: "linear",
-                      },
-                    ]}
-                  />
-                </CardContent>
-              </Card>
-            </Box>
-          ) : (
-            <Alert severity="info">Set the sprint's start and end dates to see burndown / burnup charts.</Alert>
-          )}
-
-          {/* Velocity across completed sprints */}
-          {completedSprints.length > 0 && (
+            {/* What was completed, and when */}
             <Card>
               <CardContent>
                 <Typography variant="h6" gutterBottom>
-                  Committed points by completed sprint
+                  Completed items
                 </Typography>
-                <BarChart
-                  height={280}
-                  xAxis={[{ data: completedSprints.map((s) => s.name), scaleType: "band" }]}
-                  series={[
-                    { data: completedSprints.map((s) => s.committedPoints ?? 0), label: "Committed", color: "#1b6ec2" },
-                  ]}
-                />
+                {completedCards.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    No items have been completed in this sprint.
+                  </Typography>
+                ) : (
+                  <Box sx={{ overflowX: "auto" }}>
+                    <Table size="small">
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>Ref</TableCell>
+                          <TableCell>Item</TableCell>
+                          <TableCell>Type</TableCell>
+                          <TableCell>Assignee</TableCell>
+                          <TableCell align="right">Points</TableCell>
+                          <TableCell align="right">Completed</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {completedCards.map((c) => (
+                          <TableRow key={c.id} hover onClick={() => setSelected(c)} sx={{ cursor: "pointer" }}>
+                            <TableCell sx={{ whiteSpace: "nowrap" }}>{cardRef(c)}</TableCell>
+                            <TableCell>{c.title}</TableCell>
+                            <TableCell>
+                              <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} />
+                            </TableCell>
+                            <TableCell>{c.assignedUserName ?? "—"}</TableCell>
+                            <TableCell align="right">{c.storyPoints ?? "—"}</TableCell>
+                            <TableCell align="right">{new Date(c.completedAt!).toLocaleString()}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </Box>
+                )}
+
+                {openCards.length > 0 && (
+                  <>
+                    <Typography variant="subtitle2" sx={{ mt: 2 }}>
+                      Not completed ({openCards.length})
+                    </Typography>
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap mt={0.5}>
+                      {openCards.map((c) => (
+                        <Chip
+                          key={c.id}
+                          size="small"
+                          variant="outlined"
+                          clickable
+                          onClick={() => setSelected(c)}
+                          label={`${cardRef(c)} · ${c.title}${c.storyPoints != null ? ` (${c.storyPoints} pt)` : ""}`}
+                        />
+                      ))}
+                    </Stack>
+                  </>
+                )}
               </CardContent>
             </Card>
-          )}
+          </Box>
         </Stack>
       )}
 

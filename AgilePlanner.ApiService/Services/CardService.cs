@@ -1,4 +1,5 @@
-using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
@@ -11,15 +12,16 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Services;
 
 public class CardService(
-    CardRepository _cardRepository,
-    CommentRepository _commentRepository,
-    ColumnRepository _columnRepository,
-    UserRepository _userRepository,
-    MembershipRepository _membershipRepository,
-    ProjectRepository _projectRepository,
-    CardLinkRepository _cardLinkRepository,
+    ICardRepository _cardRepository,
+    ICommentRepository _commentRepository,
+    IColumnRepository _columnRepository,
+    IUserRepository _userRepository,
+    IMembershipRepository _membershipRepository,
+    IProjectRepository _projectRepository,
+    ProjectGraphCache _projectGraph,
+    ICardLinkRepository _cardLinkRepository,
     IMapper _mapper,
-    ILogger<CardService> _logger)
+    ILogger<CardService> _logger) : ICardService
 {
     /// <summary>A card's epic must be an Epic-type card in the same project; otherwise dropped.
     /// Epics themselves can't be nested inside other epics.</summary>
@@ -86,14 +88,15 @@ public class CardService(
         return assignedUserId;
     }
 
+    /// <summary>The card's project id only — for permission gates, which don't need the
+    /// enriched DTO (that costs several queries per call).</summary>
+    public Task<long?> GetProjectIdAsync(long cardId) => _cardRepository.GetProjectIdAsync(cardId);
+
     public async Task<CardDto?> GetDtoAsync(long id)
     {
         var card = await _cardRepository.GetByIdAsync(id);
         return card is null ? null : (await EnrichAsync([card]))[0];
     }
-
-    public async Task<IReadOnlyList<CardDto>> GetAllAsync()
-        => await EnrichAsync(await _cardRepository.GetAllAsync());
 
     public async Task<IReadOnlyList<CardDto>> GetByBoardAsync(long boardId)
         => await EnrichAsync(await _cardRepository.GetByBoardAsync(boardId));
@@ -113,6 +116,10 @@ public class CardService(
     public async Task<IReadOnlyList<CardDto>> SearchAsync(long projectId, string term, CardType? type, int limit)
         => await EnrichAsync(await _cardRepository.SearchAsync(projectId, term, type, Math.Clamp(limit, 1, 50)));
 
+    public async Task<IReadOnlyList<CardDto>> SearchAcrossAsync(
+        IReadOnlyCollection<long> projectIds, string term, CardType? type, int limit)
+        => await EnrichAsync(await _cardRepository.SearchAcrossAsync(projectIds, term, type, Math.Clamp(limit, 1, 50)));
+
     public async Task<CardDto> AddAsync(CreateCardDto cardDto, string createdBy)
     {
         var newCard = _mapper.Map<Card>(cardDto);
@@ -128,7 +135,11 @@ public class CardService(
 
         // A card added straight to a column starts in that column's state; otherwise "New".
         var (mappedState, boardId) = await ResolveColumnAsync(newCard.ColumnId);
-        if (boardId is not null) newCard.BoardId = boardId;
+        if (boardId is not null)
+        {
+            newCard.BoardId = boardId;
+        }
+
         newCard.State = mappedState ?? WorkflowState.NewName;
         ApplyCompletion(newCard);
 
@@ -213,7 +224,10 @@ public class CardService(
         var (mappedState, boardId) = await ResolveColumnAsync(move.ColumnId);
         card.ColumnId = move.ColumnId;
         card.SwimlaneId = move.SwimlaneId;
-        if (boardId is not null) card.BoardId = boardId;
+        if (boardId is not null)
+        {
+            card.BoardId = boardId;
+        }
         // Dropping a card into a column moves it to that column's state.
         if (mappedState is not null)
         {
@@ -423,7 +437,7 @@ public class CardService(
             return false;
         }
 
-        var all = (await _projectRepository.GetAllAsync()).ToDictionary(p => p.Id);
+        var all = await _projectGraph.GetAsync();
         if (ProjectHierarchy.ResolveArchiveDeletedCards(card.ProjectId, all))
         {
             return await _cardRepository.DeleteAsync(id);
@@ -459,14 +473,10 @@ public class CardService(
                                .ToList();
         var names = new Dictionary<Guid, string>();
         var images = new Dictionary<Guid, string?>();
-        foreach (var uid in assigneeIds)
+        foreach (var user in await _userRepository.GetByIdsAsync(assigneeIds))
         {
-            var user = await _userRepository.GetByIdAsync(uid);
-            if (user is not null)
-            {
-                names[uid] = DisplayName(user.FirstName, user.LastName, user.Username);
-                images[uid] = user.ProfileImageUrl;
-            }
+            names[user.Id] = DisplayName(user.FirstName, user.LastName, user.Username);
+            images[user.Id] = user.ProfileImageUrl;
         }
 
         foreach (var dto in dtos)

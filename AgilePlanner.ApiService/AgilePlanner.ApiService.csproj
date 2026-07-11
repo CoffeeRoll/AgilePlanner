@@ -9,8 +9,18 @@
   <ItemGroup>
     <ProjectReference Include="..\AgilePlanner.DataAccess.PlannerContext\AgilePlanner.DataAccess.PlannerContext.csproj" />
     <ProjectReference Include="..\AgilePlanner.Dtos\AgilePlanner.Dtos.csproj" />
+    <ProjectReference Include="..\AgilePlanner.PluginSdk\AgilePlanner.PluginSdk.csproj" />
     <ProjectReference Include="..\AgilePlanner.Profiles\AgilePlanner.Profiles.csproj" />
     <ProjectReference Include="..\AgilePlanner.ServiceDefaults\AgilePlanner.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- BUILD-ORDER ONLY: no assembly reference — the plugins are discovered at runtime from
+         the plugins directory (their post-build step drops them there). These entries just
+         keep the dev inner loop building them alongside the host. -->
+    <ProjectReference Include="..\AgilePlanner.Plugins.Gitea\AgilePlanner.Plugins.Gitea.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\AgilePlanner.Plugins.WikiJs\AgilePlanner.Plugins.WikiJs.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\AgilePlanner.Plugins.Jenkins\AgilePlanner.Plugins.Jenkins.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -20,6 +30,7 @@
     <PackageReference Include="MagicMapper" Version="14.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.9" />
     <PackageReference Include="Microsoft.CodeAnalysis" Version="5.3.0" />
+    <PackageReference Include="Microsoft.OpenApi" Version="2.10.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
   </ItemGroup>

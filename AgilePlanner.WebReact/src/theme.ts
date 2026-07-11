@@ -1,15 +1,33 @@
-import { createTheme } from "@mui/material/styles";
+import { createTheme, type Theme } from "@mui/material/styles";
 
-const theme = createTheme({
-  palette: {
-    mode: "light",
-    primary: { main: "#1b6ec2" },
-    background: { default: "#f4f6f8" },
-  },
-  shape: { borderRadius: 8 },
-  typography: {
-    fontFamily: `"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`,
-  },
-});
+export type ThemeMode = "light" | "dark";
 
-export default theme;
+// App-specific surface colors that must flip with the theme (MUI's grey.* tokens are static,
+// which is why hardcoded grey backgrounds stayed white in dark mode).
+declare module "@mui/material/styles" {
+  interface Palette {
+    board: { cell: string; bucket: string; highlight: string; flagged: string };
+  }
+  interface PaletteOptions {
+    board?: { cell: string; bucket: string; highlight: string; flagged: string };
+  }
+}
+
+/** Builds the app theme for the given mode (the user preference lives in ThemeModeProvider). */
+export function makeTheme(mode: ThemeMode): Theme {
+  return createTheme({
+    palette: {
+      mode,
+      primary: { main: mode === "light" ? "#1b6ec2" : "#5ba0e0" },
+      ...(mode === "light" ? { background: { default: "#f4f6f8" } } : {}),
+      board:
+        mode === "light"
+          ? { cell: "#f5f5f5", bucket: "#fafafa", highlight: "#e7f1ff", flagged: "#fff8e1" }
+          : { cell: "#22262b", bucket: "#1d2125", highlight: "#12395e", flagged: "rgba(255, 193, 7, 0.15)" },
+    },
+    shape: { borderRadius: 8 },
+    typography: {
+      fontFamily: `"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`,
+    },
+  });
+}

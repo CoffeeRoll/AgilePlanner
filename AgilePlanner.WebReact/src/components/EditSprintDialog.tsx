@@ -33,6 +33,14 @@ export default function EditSprintDialog({ sprint, activationNote, onClose, onSa
   const [end, setEnd] = useState(sprint.endDate ? sprint.endDate.slice(0, 10) : twoWeeksIso());
   const [error, setError] = useState<string | null>(null);
 
+  // Save enables only when a field differs from the sprint. A dateless sprint pre-fills
+  // default dates, so it counts as changed immediately — exactly the activation flow.
+  const dirty =
+    name.trim() !== sprint.name ||
+    (goal.trim() || null) !== (sprint.goal ?? null) ||
+    start !== (sprint.startDate ? sprint.startDate.slice(0, 10) : "") ||
+    end !== (sprint.endDate ? sprint.endDate.slice(0, 10) : "");
+
   const save = async () => {
     if (!name.trim() || !start || !end) return;
     if (new Date(end) < new Date(start)) {
@@ -93,7 +101,7 @@ export default function EditSprintDialog({ sprint, activationNote, onClose, onSa
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={save} disabled={saving || !name.trim() || !start || !end}>
+        <Button variant="contained" onClick={save} disabled={!dirty || saving || !name.trim() || !start || !end}>
           {saving ? "Saving…" : "Save"}
         </Button>
       </DialogActions>

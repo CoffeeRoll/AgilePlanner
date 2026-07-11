@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -11,17 +11,20 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
-
+  MenuItem,
   Paper,
   Stack,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import AltRouteIcon from "@mui/icons-material/AltRoute";
 import CloseIcon from "@mui/icons-material/Close";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
+import TuneIcon from "@mui/icons-material/Tune";
 import ViewWeekIcon from "@mui/icons-material/ViewWeek";
 import {
   useAssignCardUserMutation,
@@ -31,8 +34,8 @@ import {
   useDeleteColumnMutation,
   useDeleteSwimlaneMutation,
   useGetBoardQuery,
-  useGetCardsBySprintQuery,
-  useGetBacklogQuery,
+  useGetSprintBoardQuery,
+  useGetProjectCardsQuery,
   useGetColumnsQuery,
   useGetMembersQuery,
   useGetProjectQuery,
@@ -40,11 +43,13 @@ import {
   useGetSwimlanesQuery,
   useMoveCardMutation,
 } from "../store/api";
-import { ProjectRole, type BoardColumnDto, type CardDto } from "../types";
+import { CardType, ProjectRole, type BoardColumnDto, type CardDto, type SprintDto } from "../types";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
+import { prefKeys } from "../prefs";
 import CardEditorDialog from "../components/CardEditorDialog";
+import WipLimitDialog from "../components/board/WipLimitDialog";
 import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
 import CardMarkers from "../components/CardMarkers";
 import DropSlot from "../components/DropSlot";
@@ -64,24 +69,85 @@ interface Lane {
   imageUrl?: string | null;
 }
 
+/** Invisible fetcher: loads one active sprint's board columns and reports them up, so the project
+ * board can union columns across every active sprint (each has its own board). Rendered only on
+ * the project board. */
+function SprintColumns({
+  sprintId,
+  onLoaded,
+}: {
+  sprintId: number;
+  onLoaded: (sprintId: number, columns: BoardColumnDto[]) => void;
+}) {
+  const { data: board } = useGetSprintBoardQuery(sprintId);
+  const { data: columns } = useGetColumnsQuery(board?.id ?? 0, { skip: !board?.id });
+  useEffect(() => {
+    if (columns) onLoaded(sprintId, columns);
+  }, [sprintId, columns, onLoaded]);
+  return null;
+}
+
+/** Sub-label describing which cards the current board scope shows. A non-sprint project plans
+ * dateless "boards" (really sprints), so the noun flips accordingly. */
+function scopeLabel(scopeSprint: SprintDto | null, activeSprints: SprintDto[], usesSprints: boolean): string {
+  const noun = usesSprints ? "sprint" : "board";
+  if (scopeSprint) return scopeSprint.isActive ? `Active ${noun}` : usesSprints ? "Sprint board" : "Board";
+  if (activeSprints.length === 0) return `Backlog — no active ${noun}s`;
+  return activeSprints.length === 1
+    ? `Active ${noun}: ${activeSprints[0].name}`
+    : `${activeSprints.length} active ${noun}s`;
+}
+
 export default function BoardPage() {
   const boardId = Number(useParams().boardId);
   const navigate = useNavigate();
   const { data: board } = useGetBoardQuery(boardId);
   const projectId = board?.projectId ?? 0;
   const { data: project } = useGetProjectQuery(projectId, { skip: !projectId });
-  const { data: columns = [] } = useGetColumnsQuery(boardId);
-  const { data: swimlanes = [] } = useGetSwimlanesQuery(boardId);
   const { data: sprints = [] } = useGetSprintsQuery(projectId, { skip: !projectId });
   const { data: members = [] } = useGetMembersQuery(projectId, { skip: !projectId });
+  const features = projectFeatures(project);
+  // A "board" on a non-sprint project is a dateless sprint, so the scoping is identical either
+  // way; only the labels differ.
+  const usesSprints = features.sprints;
 
-  const activeSprint = sprints.find((s) => s.isActive) ?? null;
+  // The board is a scoped view of the project's cards. The ?sprint= param selects one group's
+  // board (a sprint, or a dateless "board"); without it the project board unifies every active
+  // group (or the backlog when none are active). Each group has its own columns.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const scopeSprintId = searchParams.get("sprint") ? Number(searchParams.get("sprint")) : null;
 
-  // The board shows the working set: the active sprint's cards, or the backlog when no sprint is
-  // active. Cards are fetched by that set (not by board), so items pulled from the backlog show up.
-  const { data: sprintCards = [] } = useGetCardsBySprintQuery(activeSprint?.id ?? 0, { skip: !activeSprint });
-  const { data: backlogCards = [] } = useGetBacklogQuery(projectId, { skip: !projectId || !!activeSprint });
-  const cards = activeSprint ? sprintCards : backlogCards;
+  const activeSprints = useMemo(() => sprints.filter((s) => s.isActive), [sprints]);
+  const activeSprintIds = useMemo(() => new Set(activeSprints.map((s) => s.id)), [activeSprints]);
+  const scopeSprint = scopeSprintId != null ? sprints.find((s) => s.id === scopeSprintId) ?? null : null;
+  // Active groups first for the switcher; every group gets its own board.
+  const boardSprints = useMemo(
+    () => [...sprints].sort((a, b) => Number(b.isActive) - Number(a.isActive)),
+    [sprints],
+  );
+
+  // Columns/swimlanes come from the group's own board (auto-created on first view) in group
+  // scope, else the project board (the route board).
+  const { data: sprintBoard } = useGetSprintBoardQuery(scopeSprintId ?? 0, { skip: scopeSprintId == null });
+  const activeBoardId = scopeSprintId != null ? sprintBoard?.id ?? 0 : boardId;
+  const { data: columns = [] } = useGetColumnsQuery(activeBoardId, { skip: !activeBoardId });
+  const { data: swimlanes = [] } = useGetSwimlanesQuery(activeBoardId, { skip: !activeBoardId });
+
+  const { data: allCards = [] } = useGetProjectCardsQuery(projectId, { skip: !projectId });
+  const cards = useMemo(
+    () =>
+      allCards.filter((c) => {
+        if (c.type === CardType.Epic) return false;
+        if (scopeSprintId != null) return c.sprintId === scopeSprintId;
+        return activeSprints.length > 0 ? c.sprintId != null && activeSprintIds.has(c.sprintId) : c.sprintId == null;
+      }),
+    [allCards, scopeSprintId, activeSprints, activeSprintIds],
+  );
+
+  const selectScope = (value: string) => {
+    if (value === "project") setSearchParams({});
+    else setSearchParams({ sprint: value });
+  };
 
   const [createColumn] = useCreateColumnMutation();
   const [deleteColumn] = useDeleteColumnMutation();
@@ -93,7 +159,6 @@ export default function BoardPage() {
 
   const isAdmin = project?.myRole === ProjectRole.Admin;
   const canEdit = canEditProject(project);
-  const features = projectFeatures(project);
 
   const [dragged, setDragged] = useState<number | null>(null);
   // Where the dragged card would land: opens a gap in that cell (before a card, or at the end).
@@ -103,20 +168,26 @@ export default function BoardPage() {
   // Rows are either the configured swimlanes or one lane per assignee; remembered per board.
   const [laneMode, setLaneMode] = useState<"configured" | "assignee">("configured");
   useEffect(() => {
-    setLaneMode(localStorage.getItem(`agileplanner.board.lanes.${boardId}`) === "assignee" ? "assignee" : "configured");
-  }, [boardId]);
+    if (!activeBoardId) return;
+    setLaneMode(
+      localStorage.getItem(prefKeys.boardLanes(activeBoardId)) === "assignee" ? "assignee" : "configured",
+    );
+  }, [activeBoardId]);
   const changeLaneMode = (_e: unknown, v: "configured" | "assignee" | null) => {
     if (!v) return;
     setLaneMode(v);
-    localStorage.setItem(`agileplanner.board.lanes.${boardId}`, v);
+    localStorage.setItem(prefKeys.boardLanes(activeBoardId), v);
   };
   const [selected, setSelected] = useState<CardDto | null>(null);
   const [addCell, setAddCell] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [colDialog, setColDialog] = useState(false);
   const [laneDialog, setLaneDialog] = useState(false);
+  // WIP-limit editor: the column being edited (the dialog owns the input state).
+  const [wipCol, setWipCol] = useState<BoardColumnDto | null>(null);
   const [newName, setNewName] = useState("");
   const [newColState, setNewColState] = useState("");
+  const [newColWip, setNewColWip] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const laneIds = useMemo(() => new Set(swimlanes.map((s) => s.id)), [swimlanes]);
@@ -155,7 +226,60 @@ export default function BoardPage() {
     ];
   }, [laneMode, members, cards, swimlanes]);
 
-  const orderedColumns = useMemo(() => [...columns].sort((a, b) => a.position - b.position), [columns]);
+  // On the project board (no scope sprint), show a UNION of columns: the project board's own,
+  // then any extra columns from each active sprint's board (deduped by workflow state), so a card
+  // whose state only exists as a custom column on some active sprint still lands in a column
+  // instead of the orphan panel. The <SprintColumns> fetchers below feed sprintColumnsMap.
+  const [sprintColumnsMap, setSprintColumnsMap] = useState<Record<number, BoardColumnDto[]>>({});
+  const reportSprintColumns = useCallback((sprintId: number, cols: BoardColumnDto[]) => {
+    setSprintColumnsMap((prev) => (prev[sprintId] === cols ? prev : { ...prev, [sprintId]: cols }));
+  }, []);
+  const { orderedColumns, columnScopes, borrowedIds } = useMemo(() => {
+    const state = (c: BoardColumnDto) => c.mappedState ?? c.name;
+    const base = [...columns].sort((a, b) => a.position - b.position);
+    const none = { orderedColumns: base, columnScopes: {} as Record<number, string[]>, borrowedIds: new Set<number>() };
+    if (scopeSprintId != null || activeSprints.length === 0) {
+      return none;
+    }
+
+    const seen = new Set(base.map(state));
+    const extras: BoardColumnDto[] = [];
+    for (const s of activeSprints) {
+      for (const c of [...(sprintColumnsMap[s.id] ?? [])].sort((a, b) => a.position - b.position)) {
+        if (!seen.has(state(c))) {
+          seen.add(state(c));
+          extras.push(c);
+        }
+      }
+    }
+    const merged = extras.length ? [...base, ...extras] : base;
+    const borrowed = new Set(extras.map((c) => c.id));
+
+    // Scope designators: EVERY column that isn't on every board of this combined view gets
+    // marked with the boards that define it — borrowed sprint columns AND columns that exist
+    // only on the project board. Skipped until every active sprint's columns have loaded, so
+    // half-loaded data can't mislabel columns.
+    const scopes: Record<number, string[]> = {};
+    if (activeSprints.every((s) => sprintColumnsMap[s.id] != null)) {
+      const boards = [
+        { name: "Project board", cols: base },
+        ...activeSprints.map((s) => ({ name: s.name, cols: sprintColumnsMap[s.id]! })),
+      ];
+      for (const c of merged) {
+        const definedOn = boards.filter((b) => b.cols.some((col) => state(col) === state(c))).map((b) => b.name);
+        if (definedOn.length < boards.length) {
+          scopes[c.id] = definedOn;
+        }
+      }
+    } else {
+      for (const c of extras) {
+        scopes[c.id] = activeSprints
+          .filter((s) => (sprintColumnsMap[s.id] ?? []).some((col) => state(col) === state(c)))
+          .map((s) => s.name);
+      }
+    }
+    return { orderedColumns: merged, columnScopes: scopes, borrowedIds: borrowed };
+  }, [columns, scopeSprintId, activeSprints, sprintColumnsMap]);
 
   // The board places cards by workflow STATE: a card shows in the column whose mapped state
   // matches its state. Cards whose state no column maps to go to the orphan panel instead
@@ -256,30 +380,51 @@ export default function BoardPage() {
     void run(async () => {
       await createCard({
         projectId: board.projectId,
-        boardId,
+        boardId: activeBoardId,
         columnId,
         swimlaneId: laneMode === "configured" ? lane.laneId : null,
         // Adding into an assignee lane creates the card already assigned to that person.
         assignedUserId: laneMode === "assignee" ? lane.userId : null,
         title: newTitle.trim(),
         type: features.defaultCardType,
-        // Join the current working set so the new card shows up where it was added.
-        sprintId: activeSprint ? activeSprint.id : null,
+        // Add into the current scope so the card shows where it was added: the selected sprint,
+        // else (project board) the first active sprint, else the backlog.
+        sprintId: scopeSprintId ?? activeSprints[0]?.id ?? null,
       }).unwrap();
       setNewTitle("");
       setAddCell(null);
     });
   };
 
-  if (!board) return <Typography color="text.secondary">Loading board…</Typography>;
+  // In sprint scope the columns come from the sprint's own board, provisioned on first view.
+  if (!board || (scopeSprintId != null && !activeBoardId))
+    return <Typography color="text.secondary">Loading board…</Typography>;
 
   return (
     <Box>
+      {/* Project board only: pull each active sprint's columns so the display can union them. */}
+      {scopeSprintId == null &&
+        activeSprints.map((s) => <SprintColumns key={s.id} sprintId={s.id} onLoaded={reportSprintColumns} />)}
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
         <Box>
-          <Typography variant="h5">{board.name}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {activeSprint ? `Active sprint: ${activeSprint.name}` : "Backlog (no active sprint)"}
+          <TextField
+            select
+            size="small"
+            value={scopeSprint ? String(scopeSprint.id) : "project"}
+            onChange={(e) => selectScope(e.target.value)}
+            sx={{ minWidth: 240, "& .MuiSelect-select": { fontWeight: 600 } }}
+            aria-label="Select board"
+          >
+            <MenuItem value="project">Project board</MenuItem>
+            {boardSprints.map((s) => (
+              <MenuItem key={s.id} value={String(s.id)}>
+                {s.name}
+                {s.isActive ? " · active" : ""}
+              </MenuItem>
+            ))}
+          </TextField>
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+            {scopeLabel(scopeSprint, activeSprints, usesSprints)}
           </Typography>
         </Box>
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
@@ -292,7 +437,7 @@ export default function BoardPage() {
             </ToggleButton>
           </ToggleButtonGroup>
           <Button size="small" component={RouterLink} to={`/projects/${board.projectId}`}>
-            Backlog &amp; sprints
+            {usesSprints ? "Backlog & sprints" : "Backlog & boards"}
           </Button>
           {isAdmin && (
             <>
@@ -332,34 +477,80 @@ export default function BoardPage() {
               {orderedColumns.map((col) => {
                 const count = cards.filter((c) => cardColumn(c) === col.id).length;
                 const over = col.wipLimit != null && count > col.wipLimit;
+                // `from` marks any column not defined on every board of the combined view
+                // (including project-board-only ones); `borrowed` = the column belongs to a
+                // sprint's board, so it can't be deleted or edited from here.
+                const from = columnScopes[col.id];
+                const borrowed = borrowedIds.has(col.id);
                 return (
                   <Stack
                     key={col.id}
                     direction="row"
                     justifyContent="space-between"
                     alignItems="center"
-                    sx={{ width: COL_WIDTH, flexShrink: 0, px: 1, py: 0.5, borderBottom: 2, borderColor: "divider" }}
+                    sx={{
+                      width: COL_WIDTH,
+                      flexShrink: 0,
+                      px: 1,
+                      py: 0.5,
+                      borderBottom: 2,
+                      borderColor: "divider",
+                      ...(from ? { borderTop: 3, borderTopColor: "secondary.main", bgcolor: "action.hover" } : {}),
+                    }}
                   >
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography fontWeight={600} noWrap>
-                        {col.name}
-                      </Typography>
-                      {columnState(col) !== col.name && (
-                        <Typography variant="caption" color="text.secondary" noWrap display="block">
-                          State: {columnState(col)}
+                      <Stack direction="row" alignItems="center" spacing={0.5} sx={{ minWidth: 0 }}>
+                        {from && (
+                          <Tooltip title={`Not on every board in this combined view — only defined on: ${from.join(", ")}`}>
+                            <AltRouteIcon fontSize="inherit" color="secondary" />
+                          </Tooltip>
+                        )}
+                        <Typography fontWeight={600} noWrap>
+                          {col.name}
                         </Typography>
+                      </Stack>
+                      {from ? (
+                        <Tooltip title={from.join(", ")}>
+                          <Typography variant="caption" color="secondary" noWrap display="block">
+                            Only on: {from.join(", ")}
+                          </Typography>
+                        </Tooltip>
+                      ) : (
+                        columnState(col) !== col.name && (
+                          <Typography variant="caption" color="text.secondary" noWrap display="block">
+                            State: {columnState(col)}
+                          </Typography>
+                        )
                       )}
                     </Box>
                     <Stack direction="row" alignItems="center" spacing={0.5}>
-                      <Chip
-                        size="small"
-                        color={over ? "error" : "default"}
-                        label={col.wipLimit != null ? `${count} / ${col.wipLimit}` : count}
-                      />
-                      {isAdmin && (
-                        <IconButton size="small" onClick={() => run(() => deleteColumn(col.id).unwrap())}>
-                          <CloseIcon fontSize="inherit" />
-                        </IconButton>
+                      <Tooltip
+                        title={
+                          col.wipLimit != null
+                            ? `${count} of ${col.wipLimit} WIP limit${features.hardWip ? " (enforced)" : " (advisory)"}`
+                            : `${count} item${count === 1 ? "" : "s"}`
+                        }
+                      >
+                        <Chip
+                          size="small"
+                          color={over ? "error" : "default"}
+                          label={col.wipLimit != null ? `${count} / ${col.wipLimit}` : count}
+                        />
+                      </Tooltip>
+                      {isAdmin && !borrowed && (
+                        <>
+                          <Tooltip title="Set WIP limit">
+                            <IconButton
+                              size="small"
+                              onClick={() => setWipCol(col)}
+                            >
+                              <TuneIcon fontSize="inherit" />
+                            </IconButton>
+                          </Tooltip>
+                          <IconButton size="small" title="Delete column" onClick={() => run(() => deleteColumn(col.id).unwrap())}>
+                            <CloseIcon fontSize="inherit" />
+                          </IconButton>
+                        </>
                       )}
                     </Stack>
                   </Stack>
@@ -462,9 +653,9 @@ export default function BoardPage() {
                           flexShrink: 0,
                           p: 1,
                           mb: 1.5,
-                          bgcolor: hoverCell === key ? "#e7f1ff" : "grey.100",
+                          bgcolor: hoverCell === key ? "board.highlight" : "board.cell",
                           // Outline (not border) so the highlight doesn't shift the layout.
-                          outline: hoverCell === key ? "2px solid #1b6ec2" : "none",
+                          outline: (t) => (hoverCell === key ? `2px solid ${t.palette.primary.main}` : "none"),
                           outlineOffset: "-2px",
                           // Room for at least one full card (or its drop slot) even when empty.
                           minHeight: CARD_HEIGHT + 16,
@@ -497,8 +688,8 @@ export default function BoardPage() {
                               flexDirection: "column",
                               overflow: "hidden",
                               opacity: dragged === card.id ? 0.4 : 1,
-                              bgcolor: card.isFlagged ? "#fff8e1" : undefined,
-                              borderLeft: card.isBlocked ? "3px solid #d32f2f" : undefined,
+                              bgcolor: card.isFlagged ? "board.flagged" : undefined,
+                              borderLeft: (t) => (card.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
                               "&:hover": { boxShadow: 3 },
                             }}
                           >
@@ -624,7 +815,7 @@ export default function BoardPage() {
               width: 260,
               flexShrink: 0,
               p: 1.5,
-              bgcolor: "grey.50",
+              bgcolor: "board.bucket",
               maxHeight: { md: "calc(100vh - 180px)" },
               overflowY: "auto",
             }}
@@ -670,8 +861,6 @@ export default function BoardPage() {
 
       <CardEditorDialog
         card={selected}
-        members={members}
-        sprints={sprints}
         onClose={() => setSelected(null)}
         readOnly={!canEdit}
       />
@@ -700,6 +889,17 @@ export default function BoardPage() {
             helperText={`Which state this column shows. Tasks dragged here enter that state; "Closed" means complete.`}
             sx={{ mt: 2 }}
           />
+          <TextField
+            fullWidth
+            type="number"
+            label="WIP limit (optional)"
+            value={newColWip}
+            onChange={(e) => setNewColWip(e.target.value)}
+            placeholder="No limit"
+            inputProps={{ min: 1 }}
+            helperText="Maximum items in the column; editable later by clicking the column's count chip."
+            sx={{ mt: 2 }}
+          />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setColDialog(false)}>Cancel</Button>
@@ -709,13 +909,15 @@ export default function BoardPage() {
             onClick={() =>
               run(async () => {
                 await createColumn({
-                  boardId,
+                  boardId: activeBoardId,
                   name: newName.trim(),
                   position: columns.length === 0 ? 0 : Math.max(...columns.map((c) => c.position)) + 1,
                   mappedState: newColState.trim() || null,
+                  wipLimit: newColWip !== "" && Number(newColWip) >= 1 ? Number(newColWip) : null,
                 }).unwrap();
                 setNewName("");
                 setNewColState("");
+                setNewColWip("");
                 setColDialog(false);
               })
             }
@@ -724,6 +926,11 @@ export default function BoardPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* WIP-limit dialog: view/set/clear a column's limit. */}
+      {wipCol && (
+        <WipLimitDialog key={wipCol.id} column={wipCol} hardWip={features.hardWip} onClose={() => setWipCol(null)} onError={(e) => setError(e instanceof Error ? e.message : "Something went wrong.")} />
+      )}
 
       {/* Add swimlane dialog */}
       <Dialog open={laneDialog} onClose={() => setLaneDialog(false)} fullWidth maxWidth="xs">
@@ -746,7 +953,7 @@ export default function BoardPage() {
             onClick={() =>
               run(async () => {
                 await createSwimlane({
-                  boardId,
+                  boardId: activeBoardId,
                   name: newName.trim(),
                   position: swimlanes.length === 0 ? 0 : Math.max(...swimlanes.map((s) => s.position)) + 1,
                 }).unwrap();

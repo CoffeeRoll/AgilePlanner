@@ -13,7 +13,6 @@ import {
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import { useGetMeQuery, useUpdateMeMutation } from "../store/api";
 import UserAvatar from "../components/UserAvatar";
-import LinkTypesSettings from "../components/LinkTypesSettings";
 
 // Resize/crop an uploaded image to a small square JPEG data URL so avatars stay tiny.
 function toResizedDataUrl(file: File, size = 128): Promise<string> {
@@ -59,6 +58,11 @@ export default function ProfilePage() {
       setImage(me.profileImageUrl ?? null);
     }
   }, [me]);
+
+  // Save enables only on real changes; it disabling again after a save signals success.
+  const dirty =
+    me != null &&
+    (firstName !== (me.firstName ?? "") || lastName !== (me.lastName ?? "") || image !== (me.profileImageUrl ?? null));
 
   const pickFile = async (file?: File) => {
     if (!file) return;
@@ -139,7 +143,7 @@ export default function ProfilePage() {
             <TextField label="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
             <TextField label="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
             <Box>
-              <Button variant="contained" onClick={save} disabled={saving}>
+              <Button variant="contained" onClick={save} disabled={!dirty || saving}>
                 {saving ? "Saving…" : "Save changes"}
               </Button>
             </Box>
@@ -147,10 +151,6 @@ export default function ProfilePage() {
         </CardContent>
       </Card>
 
-      {/* Application-level configuration */}
-      <Box mt={3}>
-        <LinkTypesSettings />
-      </Box>
     </Box>
   );
 }
