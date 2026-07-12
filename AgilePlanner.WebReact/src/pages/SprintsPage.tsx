@@ -301,8 +301,7 @@ function SprintOverview({ sprint, projectId, canEdit, canAct, onEdit, onActivate
                   <ListItemText
                     primary={c.title}
                     secondary={cardRef(c)}
-                    primaryTypographyProps={{ variant: "body2", noWrap: true }}
-                    secondaryTypographyProps={{ variant: "caption" }}
+                    slotProps={{ primary: { variant: "body2", noWrap: true }, secondary: { variant: "caption" } }}
                   />
                   <Stack direction="row" spacing={0.5} alignItems="center" sx={{ ml: 1 }}>
                     <CardMarkers card={c} />

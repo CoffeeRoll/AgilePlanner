@@ -84,6 +84,7 @@ export default function ProjectSettingsPage() {
     reports: true,
     hardWip: false,
     gantt: true,
+    testPlans: true,
     defaultCardType: CardType.Task as CardType,
   });
   // Plugin names this project turned off (a subset of the system-enabled plugins).
@@ -106,6 +107,7 @@ export default function ProjectSettingsPage() {
         reports: project.enableReports,
         hardWip: project.enforceWipLimits,
         gantt: project.enableGantt,
+        testPlans: project.enableTestPlans,
         defaultCardType: project.defaultCardType,
       });
       setPluginsOff(project.disabledPlugins ?? []);
@@ -129,6 +131,7 @@ export default function ProjectSettingsPage() {
       feat.reports !== project.enableReports ||
       feat.hardWip !== project.enforceWipLimits ||
       feat.gantt !== project.enableGantt ||
+      feat.testPlans !== project.enableTestPlans ||
       feat.defaultCardType !== project.defaultCardType ||
       pluginsOff.length !== (project.disabledPlugins ?? []).length ||
       pluginsOff.some((n) => !(project.disabledPlugins ?? []).includes(n)));
@@ -164,6 +167,7 @@ export default function ProjectSettingsPage() {
           enableReports: feat.reports,
           enforceWipLimits: feat.hardWip,
           enableGantt: feat.gantt,
+          enableTestPlans: feat.testPlans,
           defaultCardType: feat.defaultCardType,
           disabledPlugins: pluginsOff,
         },
@@ -293,8 +297,9 @@ export default function ProjectSettingsPage() {
                 { key: "poker", label: "Planning poker", hint: "Team estimation sessions — works best with story points." },
                 { key: "reports", label: "Reports", hint: "Burndown, burnup, and velocity charts — needs sprints." },
                 { key: "gantt", label: "Timeline (Gantt)", hint: "Plan epics and tasks on a drag-and-drop timeline with start and due dates." },
+                { key: "testPlans", label: "Test plans", hint: "Record test procedures and link them to the requirements and work they verify." },
                 { key: "hardWip", label: "Enforce WIP limits", hint: "Block dropping tasks into board columns that are at their limit." },
-              ] as { key: "sprints" | "epics" | "storyPoints" | "poker" | "reports" | "gantt" | "hardWip"; label: string; hint: string }[]
+              ] as { key: "sprints" | "epics" | "storyPoints" | "poker" | "reports" | "gantt" | "testPlans" | "hardWip"; label: string; hint: string }[]
             ).map((f) => (
               <Box key={f.key}>
                 <FormControlLabel

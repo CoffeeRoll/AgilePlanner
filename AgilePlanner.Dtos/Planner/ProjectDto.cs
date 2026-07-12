@@ -28,6 +28,9 @@ namespace AgilePlanner.Dtos.Planner
         /// <summary>Timeline (Gantt) planning of epics and tasks by start/due dates.</summary>
         public bool EnableGantt { get; set; }
 
+        /// <summary>Test plan documents (test procedures).</summary>
+        public bool EnableTestPlans { get; set; }
+
         /// <summary>Type for newly created cards: 0=Task, 1=Bug, 2=Story, 3=Epic, 4=Feature.</summary>
         public int DefaultCardType { get; set; }
 

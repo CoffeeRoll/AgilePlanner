@@ -168,7 +168,7 @@ export default function ProjectsPage() {
                 onChange={(e) => setKey(e.target.value.toUpperCase())}
                 placeholder="Auto-generated from the name"
                 helperText="Short code used in task references, e.g. AGP → AGP-42"
-                inputProps={{ maxLength: 6 }}
+                slotProps={{ htmlInput: { maxLength: 6 } }}
               />
               <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} multiline />
               <Typography variant="caption" color="text.secondary">

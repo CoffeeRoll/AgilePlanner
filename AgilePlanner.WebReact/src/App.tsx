@@ -16,6 +16,8 @@ const SprintsPage = lazy(() => import("./pages/SprintsPage"));
 const EpicsPage = lazy(() => import("./pages/EpicsPage"));
 const PokerPage = lazy(() => import("./pages/PokerPage"));
 const RequirementsPage = lazy(() => import("./pages/RequirementsPage"));
+const TestPlansPage = lazy(() => import("./pages/TestPlansPage"));
+const TestRunPage = lazy(() => import("./pages/TestRunPage"));
 const PipelinesPage = lazy(() => import("./pages/PipelinesPage"));
 const GanttPage = lazy(() => import("./pages/GanttPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
@@ -42,6 +44,8 @@ export default function App() {
             <Route path="/projects/:projectId/sprints" element={<SprintsPage />} />
             <Route path="/projects/:projectId/epics" element={<EpicsPage />} />
             <Route path="/projects/:projectId/requirements" element={<RequirementsPage />} />
+            <Route path="/projects/:projectId/testplans" element={<TestPlansPage />} />
+            <Route path="/projects/:projectId/testruns/:runId" element={<TestRunPage />} />
             <Route path="/projects/:projectId/pipelines" element={<PipelinesPage />} />
             <Route path="/projects/:projectId/poker" element={<PokerPage />} />
             <Route path="/projects/:projectId/gantt" element={<GanttPage />} />

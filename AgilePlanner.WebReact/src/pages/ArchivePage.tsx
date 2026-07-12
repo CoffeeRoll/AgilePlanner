@@ -28,7 +28,7 @@ import { canEditProject } from "../permissions";
 import { useCloneCard } from "../hooks/useCloneCard";
 import { SprintStatus, type CardDto, type SprintDto } from "../types";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
-import { completedPoints, sprintTotalPoints } from "../reports";
+import { completedAmount, sprintTotal } from "../reports";
 import ArchivedCardDialog from "../components/ArchivedCardDialog";
 
 export default function ArchivePage() {
@@ -118,8 +118,8 @@ interface ArchivedSprintProps {
 
 function ArchivedSprint({ sprint, projectId, onView, onClone }: ArchivedSprintProps) {
   const { data: cards = [] } = useGetCardsBySprintQuery(sprint.id);
-  const total = sprintTotalPoints(sprint, cards);
-  const done = completedPoints(cards);
+  const total = sprintTotal(sprint, cards, "points");
+  const done = completedAmount(cards, "points");
 
   const range =
     sprint.startDate || sprint.endDate

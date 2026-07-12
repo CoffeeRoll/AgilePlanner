@@ -42,6 +42,18 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<PipelineStageTemplate> PipelineStageTemplates { get; set; }
 
+        public DbSet<PokerSession> PokerSessions { get; set; }
+
+        public DbSet<TestPlan> TestPlans { get; set; }
+
+        public DbSet<TestPlanStep> TestPlanSteps { get; set; }
+
+        public DbSet<TestRun> TestRuns { get; set; }
+
+        public DbSet<TestRunStep> TestRunSteps { get; set; }
+
+        public DbSet<TestStepTemplate> TestStepTemplates { get; set; }
+
         public DbSet<SystemSetting> SystemSettings { get; set; }
 
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)

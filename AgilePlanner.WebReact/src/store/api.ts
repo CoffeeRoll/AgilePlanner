@@ -14,8 +14,20 @@ import type {
   CreateCardLinkDto,
   CreateLinkTypeDto,
   LinkTypeDto,
-  PokerStateDto,
+  PokerSessionDto,
+  PokerSessionSummaryDto,
   RequirementDto,
+  TestPlanDto,
+  TestPlanStepDto,
+  SaveTestPlanStepDto,
+  TestStepTemplateDto,
+  CreateTestStepTemplateDto,
+  TestRunDto,
+  TestRunStepDto,
+  UpdateTestRunDto,
+  UpdateTestRunStepDto,
+  CreateTestPlanDto,
+  UpdateTestPlanDto,
   CreateRequirementDto,
   UpdateRequirementDto,
   PipelineDto,
@@ -84,7 +96,7 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
 export const api = createApi({
   reducerPath: "api",
   baseQuery,
-  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins"],
+  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins"],
   endpoints: (build) => ({
     // ---- Projects ----
     getProjects: build.query<ProjectDto[], void>({
@@ -319,6 +331,78 @@ export const api = createApi({
       invalidatesTags: ["Requirements", "Resources"],
     }),
 
+    // ---- Test plans ----
+    getTestPlans: build.query<TestPlanDto[], number>({
+      query: (projectId) => `testplans?projectId=${projectId}`,
+      providesTags: ["TestPlans"],
+    }),
+    // Single plan WITH its steps (the list omits them — steps carry images).
+    getTestPlan: build.query<TestPlanDto, number>({
+      query: (id) => `testplans/${id}`,
+      providesTags: ["TestPlans"],
+    }),
+    createTestPlan: build.mutation<TestPlanDto, CreateTestPlanDto>({
+      query: (body) => ({ url: "testplans", method: "POST", body }),
+      invalidatesTags: ["TestPlans"],
+    }),
+    updateTestPlan: build.mutation<TestPlanDto, { id: number; body: UpdateTestPlanDto }>({
+      query: ({ id, body }) => ({ url: `testplans/${id}`, method: "PUT", body }),
+      // Test plan refs cache their title/status in the graph, so refresh those rows too.
+      invalidatesTags: ["TestPlans", "Resources"],
+    }),
+    // Replaces the plan's ordered step list (the editor saves it whole).
+    saveTestPlanSteps: build.mutation<TestPlanStepDto[], { id: number; steps: SaveTestPlanStepDto[] }>({
+      query: ({ id, steps }) => ({ url: `testplans/${id}/steps`, method: "PUT", body: { steps } }),
+      invalidatesTags: ["TestPlans"],
+    }),
+
+    // ---- Test step library (reusable step sets) ----
+    getTestStepTemplates: build.query<TestStepTemplateDto[], number>({
+      query: (projectId) => `teststeptemplates?projectId=${projectId}`,
+      providesTags: ["TestStepTemplates"],
+    }),
+    createTestStepTemplate: build.mutation<TestStepTemplateDto, CreateTestStepTemplateDto>({
+      query: (body) => ({ url: "teststeptemplates", method: "POST", body }),
+      invalidatesTags: ["TestStepTemplates"],
+    }),
+    deleteTestStepTemplate: build.mutation<void, number>({
+      query: (id) => ({ url: `teststeptemplates/${id}`, method: "DELETE" }),
+      invalidatesTags: ["TestStepTemplates"],
+    }),
+
+    // ---- Test runs (manual executions; steps snapshotted at start) ----
+    getTestRuns: build.query<TestRunDto[], { testPlanId?: number; projectId?: number }>({
+      query: ({ testPlanId, projectId }) =>
+        testPlanId != null ? `testruns?testPlanId=${testPlanId}` : `testruns?projectId=${projectId}`,
+      providesTags: ["TestRuns"],
+    }),
+    getTestRun: build.query<TestRunDto, number>({
+      query: (id) => `testruns/${id}`,
+      providesTags: ["TestRuns"],
+    }),
+    startTestRun: build.mutation<TestRunDto, { testPlanId: number }>({
+      query: (body) => ({ url: "testruns", method: "POST", body }),
+      invalidatesTags: ["TestRuns", "Resources"],
+    }),
+    updateTestRun: build.mutation<TestRunDto, { id: number; body: UpdateTestRunDto }>({
+      query: ({ id, body }) => ({ url: `testruns/${id}`, method: "PUT", body }),
+      // Run refs cache their status in the graph, so refresh those rows too.
+      invalidatesTags: ["TestRuns", "Resources"],
+    }),
+    updateTestRunStep: build.mutation<TestRunStepDto, { stepId: number; body: UpdateTestRunStepDto }>({
+      query: ({ stepId, body }) => ({ url: `testruns/steps/${stepId}`, method: "PUT", body }),
+      invalidatesTags: ["TestRuns"],
+    }),
+    deleteTestRun: build.mutation<void, number>({
+      query: (id) => ({ url: `testruns/${id}`, method: "DELETE" }),
+      invalidatesTags: ["TestRuns", "Resources"],
+    }),
+
+    deleteTestPlan: build.mutation<void, number>({
+      query: (id) => ({ url: `testplans/${id}`, method: "DELETE" }),
+      invalidatesTags: ["TestPlans", "Resources"],
+    }),
+
     // ---- Pipelines ----
     getPipelines: build.query<PipelineDto[], number>({
       query: (projectId) => `pipelines?projectId=${projectId}`,
@@ -384,21 +468,42 @@ export const api = createApi({
       invalidatesTags: ["Workflow"],
     }),
 
-    // ---- Planning poker ----
-    getPokerState: build.query<PokerStateDto, number>({
-      query: (cardId) => `cards/${cardId}/votes`,
+    // ---- Planning poker (rooms) ----
+    getPokerSessions: build.query<PokerSessionSummaryDto[], number>({
+      query: (projectId) => `poker/sessions?projectId=${projectId}`,
       providesTags: ["Poker"],
     }),
-    castPokerVote: build.mutation<void, { cardId: number; points: number }>({
-      query: ({ cardId, points }) => ({ url: `cards/${cardId}/votes`, method: "PUT", body: { points } }),
+    getPokerSession: build.query<PokerSessionDto, number>({
+      query: (id) => `poker/sessions/${id}`,
+      providesTags: ["Poker"],
+    }),
+    createPokerSession: build.mutation<PokerSessionDto, { projectId: number }>({
+      query: (body) => ({ url: "poker/sessions", method: "POST", body }),
+      invalidatesTags: ["Poker"],
+    }),
+    selectPokerCard: build.mutation<void, { sessionId: number; cardId: number }>({
+      query: ({ sessionId, cardId }) => ({ url: `poker/sessions/${sessionId}/card`, method: "PUT", body: { cardId } }),
+      invalidatesTags: ["Poker"],
+    }),
+    castPokerVote: build.mutation<void, { sessionId: number; value: string }>({
+      query: ({ sessionId, value }) => ({ url: `poker/sessions/${sessionId}/vote`, method: "PUT", body: { value } }),
       invalidatesTags: ["Poker"],
     }),
     revealPokerVotes: build.mutation<void, number>({
-      query: (cardId) => ({ url: `cards/${cardId}/votes/reveal`, method: "POST" }),
+      query: (sessionId) => ({ url: `poker/sessions/${sessionId}/reveal`, method: "POST" }),
       invalidatesTags: ["Poker"],
     }),
     clearPokerVotes: build.mutation<void, number>({
-      query: (cardId) => ({ url: `cards/${cardId}/votes`, method: "DELETE" }),
+      query: (sessionId) => ({ url: `poker/sessions/${sessionId}/clear`, method: "POST" }),
+      invalidatesTags: ["Poker"],
+    }),
+    applyPokerPoints: build.mutation<void, { sessionId: number; points: number }>({
+      query: ({ sessionId, points }) => ({ url: `poker/sessions/${sessionId}/apply`, method: "POST", body: { points } }),
+      // The task's story points change, so refresh card views too.
+      invalidatesTags: ["Poker", "Cards"],
+    }),
+    endPokerSession: build.mutation<void, number>({
+      query: (sessionId) => ({ url: `poker/sessions/${sessionId}`, method: "DELETE" }),
       invalidatesTags: ["Poker"],
     }),
 
@@ -563,6 +668,21 @@ export const {
   useGetResourceContentQuery,
   usePublishRequirementWikiMutation,
   useGetRequirementsQuery,
+  useGetTestPlansQuery,
+  useGetTestPlanQuery,
+  useSaveTestPlanStepsMutation,
+  useGetTestStepTemplatesQuery,
+  useCreateTestStepTemplateMutation,
+  useDeleteTestStepTemplateMutation,
+  useGetTestRunsQuery,
+  useGetTestRunQuery,
+  useStartTestRunMutation,
+  useUpdateTestRunMutation,
+  useUpdateTestRunStepMutation,
+  useDeleteTestRunMutation,
+  useCreateTestPlanMutation,
+  useUpdateTestPlanMutation,
+  useDeleteTestPlanMutation,
   useCreateRequirementMutation,
   useUpdateRequirementMutation,
   useDeleteRequirementMutation,
@@ -579,8 +699,13 @@ export const {
   useGetLinkTypesQuery,
   useAddLinkTypeMutation,
   useDeleteLinkTypeMutation,
-  useGetPokerStateQuery,
+  useGetPokerSessionsQuery,
+  useGetPokerSessionQuery,
+  useCreatePokerSessionMutation,
+  useSelectPokerCardMutation,
   useCastPokerVoteMutation,
+  useApplyPokerPointsMutation,
+  useEndPokerSessionMutation,
   useRevealPokerVotesMutation,
   useClearPokerVotesMutation,
   useCreateCardMutation,

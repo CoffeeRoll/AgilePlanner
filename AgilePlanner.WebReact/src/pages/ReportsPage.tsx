@@ -20,13 +20,15 @@ import {
   TableRow,
   Tabs,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import { LineChart } from "@mui/x-charts/LineChart";
 import { BarChart } from "@mui/x-charts/BarChart";
 import { useGetCardsBySprintQuery, useGetProjectQuery, useGetSprintsQuery } from "../store/api";
 import { SprintStatus, type CardDto } from "../types";
-import { buildBurn, completedPoints, sprintTotalPoints } from "../reports";
+import { buildBurn, completedAmount, sprintTotal, type Measure } from "../reports";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import { useCloneCard } from "../hooks/useCloneCard";
 import ArchivedCardDialog from "../components/ArchivedCardDialog";
@@ -52,9 +54,15 @@ export default function ReportsPage() {
   // One chart at a time keeps the page compact; the tabs pick which.
   const [report, setReport] = useState<"burndown" | "burnup" | "velocity">("burndown");
 
-  const burn = sprint ? buildBurn(sprint, cards) : null;
-  const total = sprint ? sprintTotalPoints(sprint, cards) : 0;
-  const done = completedPoints(cards);
+  // Charts can measure story points or the number of tasks.
+  const [measure, setMeasure] = useState<Measure>("points");
+  const unit = measure === "points" ? "pts" : "tasks";
+  // Chart axes/tooltips: whole numbers only (no "0.000000").
+  const intFmt = (v: number | null) => (v == null ? "" : Math.round(v).toString());
+
+  const burn = sprint ? buildBurn(sprint, cards, measure) : null;
+  const total = sprint ? sprintTotal(sprint, cards, measure) : 0;
+  const done = completedAmount(cards, measure);
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
 
   const completedCards = cards
@@ -81,22 +89,38 @@ export default function ReportsPage() {
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
         <Typography variant="h4">Reports</Typography>
-        <TextField
-          select
-          size="small"
-          label="Sprint"
-          value={sprintId}
-          onChange={(e) => setSprintId(Number(e.target.value))}
-          sx={{ minWidth: 220 }}
-        >
-          {sprints.length === 0 && <MenuItem value="">No sprints</MenuItem>}
-          {sprints.map((s) => (
-            <MenuItem key={s.id} value={s.id}>
-              {s.name}
-              {s.isActive ? " (active)" : s.status === SprintStatus.Completed ? " (completed)" : ""}
-            </MenuItem>
-          ))}
-        </TextField>
+        <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={measure}
+            onChange={(_, v: Measure | null) => v && setMeasure(v)}
+            aria-label="Chart measure"
+          >
+            <ToggleButton value="points" sx={{ px: 1.5, textTransform: "none" }}>
+              Points
+            </ToggleButton>
+            <ToggleButton value="tasks" sx={{ px: 1.5, textTransform: "none" }}>
+              Tasks
+            </ToggleButton>
+          </ToggleButtonGroup>
+          <TextField
+            select
+            size="small"
+            label="Sprint"
+            value={sprintId}
+            onChange={(e) => setSprintId(Number(e.target.value))}
+            sx={{ minWidth: 220 }}
+          >
+            {sprints.length === 0 && <MenuItem value="">No sprints</MenuItem>}
+            {sprints.map((s) => (
+              <MenuItem key={s.id} value={s.id}>
+                {s.name}
+                {s.isActive ? " (active)" : s.status === SprintStatus.Completed ? " (completed)" : ""}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Stack>
       </Stack>
 
       {!sprint ? (
@@ -105,9 +129,9 @@ export default function ReportsPage() {
         <Stack spacing={3}>
           {/* Summary */}
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, 1fr)" }, gap: 2 }}>
-            <Stat label="Committed" value={`${total} pts`} />
-            <Stat label="Completed" value={`${done} pts`} />
-            <Stat label="Remaining" value={`${Math.max(total - done, 0)} pts`} />
+            <Stat label="Committed" value={`${total} ${unit}`} />
+            <Stat label="Completed" value={`${done} ${unit}`} />
+            <Stat label="Remaining" value={`${Math.max(total - done, 0)} ${unit}`} />
             <Stat label="Progress" value={`${pct}%`} />
           </Box>
 
@@ -127,9 +151,10 @@ export default function ReportsPage() {
                     <LineChart
                       height={300}
                       xAxis={[{ data: burn.labels, scaleType: "point" }]}
+                      yAxis={[{ valueFormatter: intFmt }]}
                       series={[
-                        { data: burn.ideal, label: "Ideal", color: "#bdbdbd", showMark: false, curve: "linear" },
-                        { data: burn.remaining, label: "Remaining", color: "#1b6ec2", curve: "linear" },
+                        { data: burn.ideal, label: "Ideal", color: "#bdbdbd", showMark: false, curve: "linear", valueFormatter: intFmt },
+                        { data: burn.remaining, label: `Remaining (${unit})`, color: "#1b6ec2", curve: "linear", valueFormatter: intFmt },
                       ]}
                     />
                   ) : (
@@ -141,14 +166,17 @@ export default function ReportsPage() {
                     <LineChart
                       height={300}
                       xAxis={[{ data: burn.labels, scaleType: "point" }]}
+                      yAxis={[{ valueFormatter: intFmt }]}
                       series={[
-                        { data: burn.completed, label: "Completed", color: "#2e7d32", curve: "linear" },
+                        { data: burn.completed, label: `Completed (${unit})`, color: "#2e7d32", curve: "linear", valueFormatter: intFmt },
                         {
-                          data: burn.labels.map(() => burn.total),
+                          // Rises as work is added to the sprint over time (scope creep).
+                          data: burn.scope,
                           label: "Scope",
                           color: "#bdbdbd",
                           showMark: false,
-                          curve: "linear",
+                          curve: "stepAfter",
+                          valueFormatter: intFmt,
                         },
                       ]}
                     />
@@ -165,11 +193,13 @@ export default function ReportsPage() {
                       <BarChart
                         height={280}
                         xAxis={[{ data: completedSprints.map((s) => s.name), scaleType: "band" }]}
+                        yAxis={[{ valueFormatter: intFmt }]}
                         series={[
                           {
                             data: completedSprints.map((s) => s.committedPoints ?? 0),
-                            label: "Committed",
+                            label: "Committed points",
                             color: "#1b6ec2",
+                            valueFormatter: intFmt,
                           },
                         ]}
                       />

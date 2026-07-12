@@ -27,6 +27,7 @@ namespace AgilePlanner.Dtos.Planner
         public bool? EnableReports { get; set; }
         public bool? EnforceWipLimits { get; set; }
         public bool? EnableGantt { get; set; }
+        public bool? EnableTestPlans { get; set; }
 
         /// <summary>Type for newly created cards; null leaves it unchanged.</summary>
         public int? DefaultCardType { get; set; }

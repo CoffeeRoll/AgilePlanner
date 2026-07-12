@@ -24,6 +24,7 @@ public class ResourceService(
     ICardRepository _cards,
     IProjectRepository _projects,
     IRequirementRepository _requirements,
+    ITestPlanRepository _testPlans,
     IPipelineRepository _pipelines,
     ResourceProviderRegistry _registry,
     IEnumerable<IWikiPageProvisioner> _wikiProvisioners,
@@ -35,6 +36,9 @@ public class ResourceService(
 
     public async Task<long?> GetProjectIdForRequirementAsync(long requirementId)
         => (await _requirements.GetByIdAsync(requirementId))?.ProjectId;
+
+    public async Task<long?> GetProjectIdForTestPlanAsync(long testPlanId)
+        => (await _testPlans.GetByIdAsync(testPlanId))?.ProjectId;
 
     public async Task<long?> GetProjectIdForPipelineAsync(long pipelineId)
         => (await _pipelines.GetByIdAsync(pipelineId))?.ProjectId;
@@ -87,6 +91,25 @@ public class ResourceService(
         var sourceRef = await UpsertRefAsync(
             requirement.ProjectId, RequirementResourceProvider.Describe(requirement), createdBy);
         return await AttachAsync(requirement.ProjectId, sourceRef, dto, createdBy, ct);
+    }
+
+    public async Task<IReadOnlyList<ResourceLinkDto>> GetForTestPlanAsync(long testPlanId, CancellationToken ct)
+    {
+        var plan = await _testPlans.GetByIdAsync(testPlanId);
+        return plan is null ? [] : await GetForSubjectAsync(plan.ProjectId, $"agileplanner://testplan/{testPlanId}");
+    }
+
+    public async Task<ResourceLinkDto?> AttachToTestPlanAsync(
+        long testPlanId, AttachResourceDto dto, string createdBy, CancellationToken ct)
+    {
+        var plan = await _testPlans.GetByIdAsync(testPlanId);
+        if (plan is null)
+        {
+            return null;
+        }
+        var sourceRef = await UpsertRefAsync(
+            plan.ProjectId, Resources.Providers.TestPlanResourceProvider.Describe(plan), createdBy);
+        return await AttachAsync(plan.ProjectId, sourceRef, dto, createdBy, ct);
     }
 
     public async Task<IReadOnlyList<ResourceLinkDto>> GetForPipelineAsync(long pipelineId, CancellationToken ct)

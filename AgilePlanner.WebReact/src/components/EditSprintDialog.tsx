@@ -81,7 +81,7 @@ export default function EditSprintDialog({ sprint, activationNote, onClose, onSa
             <TextField
               label="Start date"
               type="date"
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
               value={start}
               onChange={(e) => setStart(e.target.value)}
               required
@@ -90,7 +90,7 @@ export default function EditSprintDialog({ sprint, activationNote, onClose, onSa
             <TextField
               label="End date"
               type="date"
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
               value={end}
               onChange={(e) => setEnd(e.target.value)}
               required

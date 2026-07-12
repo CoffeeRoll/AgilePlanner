@@ -29,6 +29,8 @@ import type { ProviderChipColor } from "../plugins/types";
 const CORE_PROVIDER_COLORS: Record<string, ProviderChipColor> = {
   card: "primary",
   requirement: "secondary",
+  testplan: "info",
+  testrun: "success",
   pipeline: "warning",
   link: "default",
 };

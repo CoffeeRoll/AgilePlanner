@@ -297,7 +297,7 @@ function PipelineEditor({
             value={definition}
             onChange={(e) => setDefinition(e.target.value)}
             disabled={!canEdit}
-            InputProps={{ sx: { fontFamily: "monospace", fontSize: "0.85rem" } }}
+            slotProps={{ input: { sx: { fontFamily: "monospace", fontSize: "0.85rem" } } }}
           />
         )}
 
@@ -541,7 +541,7 @@ function VisualPipelineEditor({
                         })
                       }
                       disabled={!canEdit || step.type === "checkout"}
-                      InputProps={{ sx: { fontFamily: "monospace", fontSize: "0.85rem" } }}
+                      slotProps={{ input: { sx: { fontFamily: "monospace", fontSize: "0.85rem" } } }}
                     />
                     {canEdit && (
                       <>
