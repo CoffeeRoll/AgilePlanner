@@ -188,7 +188,7 @@ function CreateBranchAction({ card, canEdit }: CardSlotContext) {
               label="Branch name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              InputProps={{ sx: { fontFamily: "monospace", fontSize: "0.85rem" } }}
+              slotProps={{ input: { sx: { fontFamily: "monospace", fontSize: "0.85rem" } } }}
             />
           </Stack>
         </DialogContent>

@@ -260,9 +260,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<JsonDocument>("PluginState")
                         .HasColumnType("jsonb");
 
-                    b.Property<bool>("PokerRevealed")
-                        .HasColumnType("boolean");
-
                     b.Property<long?>("Priority")
                         .HasColumnType("bigint");
 
@@ -480,6 +477,49 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.ToTable("PipelineStageTemplates");
                 });
 
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PokerSession", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("CreatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("CurrentCardId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("FacilitatorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("ProjectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("Revealed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("PokerSessions");
+                });
+
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PokerVote", b =>
                 {
                     b.Property<long>("Id")
@@ -488,11 +528,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<long>("CardId")
+                    b.Property<long>("PokerSessionId")
                         .HasColumnType("bigint");
-
-                    b.Property<int>("Points")
-                        .HasColumnType("integer");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -500,7 +537,13 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("PokerSessionId");
 
                     b.ToTable("PokerVotes");
                 });
@@ -552,6 +595,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("EnableStoryPoints")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EnableTestPlans")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("EnforceWipLimits")
@@ -834,6 +880,227 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.ToTable("Swimlanes");
                 });
 
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestPlan", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("CreatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("ProjectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("TestPlans");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestPlanStep", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ExpectedResult")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ImageDataUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("TestPlanId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("TestStepTemplateId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TestPlanId");
+
+                    b.ToTable("TestPlanSteps");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestRun", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("CreatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("ProjectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("TestPlanId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TestPlanId");
+
+                    b.ToTable("TestRuns");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestRunStep", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ExpectedResult")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ImageDataUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("TestRunId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TestRunId");
+
+                    b.ToTable("TestRunSteps");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestStepTemplate", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("CreatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("ProjectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StepsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("TestStepTemplates");
+                });
+
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.WorkflowState", b =>
                 {
                     b.Property<long>("Id")
@@ -896,6 +1163,28 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PokerSession", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PokerVote", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PokerSession", "PokerSession")
+                        .WithMany()
+                        .HasForeignKey("PokerSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PokerSession");
+                });
+
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectMember", b =>
                 {
                     b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", "Project")
@@ -926,9 +1215,69 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestPlan", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestPlanStep", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestPlan", "TestPlan")
+                        .WithMany()
+                        .HasForeignKey("TestPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TestPlan");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestRun", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestPlan", "TestPlan")
+                        .WithMany()
+                        .HasForeignKey("TestPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TestPlan");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestRunStep", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestRun", "TestRun")
+                        .WithMany("Steps")
+                        .HasForeignKey("TestRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TestRun");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestStepTemplate", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+                });
+
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", b =>
                 {
                     b.Navigation("Boards");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestRun", b =>
+                {
+                    b.Navigation("Steps");
                 });
 #pragma warning restore 612, 618
         }

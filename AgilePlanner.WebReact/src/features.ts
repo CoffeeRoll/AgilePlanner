@@ -20,6 +20,8 @@ export interface ProjectFeatures {
   hardWip: boolean;
   /** Timeline (Gantt) planning of epics and tasks by start/due dates. */
   gantt: boolean;
+  /** Test plan documents (test procedures). */
+  testPlans: boolean;
   /** Default type for newly created cards. */
   defaultCardType: CardType;
 }
@@ -33,6 +35,7 @@ const ALL_ENABLED: ProjectFeatures = {
   reports: true,
   hardWip: false,
   gantt: true,
+  testPlans: true,
   defaultCardType: CardType.Task,
 };
 
@@ -46,6 +49,7 @@ export function projectFeatures(project?: ProjectDto | null): ProjectFeatures {
     reports: project.enableReports,
     hardWip: project.enforceWipLimits,
     gantt: project.enableGantt,
+    testPlans: project.enableTestPlans,
     defaultCardType: project.defaultCardType,
   };
 }

@@ -226,6 +226,11 @@ public class ProjectService(
             project.EnableGantt = gantt;
         }
 
+        if (dto.EnableTestPlans is bool testPlans)
+        {
+            project.EnableTestPlans = testPlans;
+        }
+
         if (dto.DefaultCardType is int defaultType)
         {
             project.DefaultCardType = (CardType)defaultType;

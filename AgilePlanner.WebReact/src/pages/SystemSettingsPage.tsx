@@ -59,7 +59,7 @@ export default function SystemSettingsPage() {
                     checked={p.enabled}
                     disabled={saving}
                     onChange={(_, checked) => void setEnabled({ name: p.name, enabled: checked })}
-                    inputProps={{ "aria-label": `Enable ${p.name}` }}
+                    slotProps={{ input: { "aria-label": `Enable ${p.name}` } }}
                   />
                   <Box sx={{ minWidth: 0, flexGrow: 1 }}>
                     <Typography fontWeight={600}>{p.name}</Typography>

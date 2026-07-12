@@ -136,7 +136,7 @@ export default function RequirementsPage() {
                         sx={{ mt: 0.5 }}
                       />
                     }
-                    secondaryTypographyProps={{ component: "span" }}
+                    slotProps={{ secondary: { component: "span" } }}
                   />
                 </ListItemButton>
               ))}

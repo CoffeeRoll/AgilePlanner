@@ -32,6 +32,9 @@ public class Project : AuditableEntity
     /// <summary>Timeline (Gantt) planning of epics and tasks by start/due dates.</summary>
     public bool EnableGantt { get; set; } = true;
 
+    /// <summary>Test plan documents (test procedures) under /projects/{id}/testplans.</summary>
+    public bool EnableTestPlans { get; set; } = true;
+
     /// <summary>Type given to newly created cards (e.g. Bug for issue trackers).</summary>
     public CardType DefaultCardType { get; set; } = CardType.Task;
 

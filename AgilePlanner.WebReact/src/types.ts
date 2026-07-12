@@ -54,6 +54,8 @@ export interface ProjectDto {
   enforceWipLimits: boolean;
   /** Timeline (Gantt) planning of epics and tasks. */
   enableGantt: boolean;
+  /** Test plan documents (test procedures). */
+  enableTestPlans: boolean;
   defaultCardType: CardType;
   /** Names of plugins turned off for this project (system-disabled ones aren't listed). */
   disabledPlugins: string[];
@@ -203,7 +205,7 @@ export interface WikiPageLinkDto {
 }
 
 /** Entities that own a references panel (route segment of the resources API). */
-export type ResourceSubjectType = "cards" | "requirements" | "pipelines";
+export type ResourceSubjectType = "cards" | "requirements" | "pipelines" | "testplans";
 
 /** A requirement document: WHAT must be built, linked via the reference graph to the wiki
  * pages that elaborate it and the work items / PRs that implement it. */
@@ -219,6 +221,119 @@ export interface RequirementDto {
   createdAt: string;
   updatedAt: string;
   createdByName: string;
+}
+
+export interface TestPlanStepDto {
+  id: number;
+  position: number;
+  description: string;
+  expectedResult: string;
+  notes?: string | null;
+  imageDataUrl?: string | null;
+  /** When set, this entry references a reusable set (content empty; resolve from the library). */
+  testStepTemplateId?: number | null;
+}
+
+export interface TestPlanDto {
+  id: number;
+  projectId: number;
+  number: number;
+  /** Display ref, e.g. "TST-3". */
+  refCode: string;
+  title: string;
+  /** Markdown preamble: purpose, preconditions, environment. */
+  body: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  createdByName: string;
+  /** Ordered steps; null on list responses (populated on single-plan GETs). */
+  steps?: TestPlanStepDto[] | null;
+}
+
+/** One step in a bulk steps save; id null = new step. Order = array order. */
+export interface SaveTestPlanStepDto {
+  id?: number | null;
+  description: string;
+  expectedResult: string;
+  notes?: string | null;
+  imageDataUrl?: string | null;
+  /** Set to save a reference to a reusable set (content fields ignored). */
+  testStepTemplateId?: number | null;
+}
+
+/** A reusable set of test steps from the project's library. */
+export interface TestStepTemplateDto {
+  id: number;
+  projectId: number;
+  number: number;
+  /** Display ref, e.g. "SET-2". */
+  refCode: string;
+  name: string;
+  /** Steps as JSON (the SaveTestPlanStepDto shape without ids). */
+  stepsJson: string;
+  createdAt: string;
+  updatedAt: string;
+  createdByName: string;
+}
+
+export interface CreateTestStepTemplateDto {
+  projectId: number;
+  name: string;
+  stepsJson: string;
+}
+
+export interface TestRunStepDto {
+  id: number;
+  position: number;
+  description: string;
+  expectedResult: string;
+  imageDataUrl?: string | null;
+  /** "pending" | "passed" | "failed" | "partial" | "skipped" (freeform). */
+  status: string;
+  notes?: string | null;
+}
+
+export interface TestRunDto {
+  id: number;
+  testPlanId: number;
+  projectId: number;
+  number: number;
+  /** Display ref, e.g. "RUN-4". */
+  refCode: string;
+  planRefCode: string;
+  planTitle: string;
+  /** "in-progress" | "passed" | "failed" | "partial" | "aborted" (freeform). */
+  status: string;
+  startedAt: string;
+  completedAt?: string | null;
+  notes?: string | null;
+  createdByName: string;
+  /** Null on list responses; populated on single-run GETs. */
+  steps?: TestRunStepDto[] | null;
+}
+
+export interface UpdateTestRunDto {
+  status: string;
+  notes?: string | null;
+}
+
+export interface UpdateTestRunStepDto {
+  status: string;
+  notes?: string | null;
+}
+
+export interface CreateTestPlanDto {
+  projectId: number;
+  title: string;
+  body?: string | null;
+  status?: string | null;
+}
+
+export interface UpdateTestPlanDto {
+  title: string;
+  body: string;
+  status: string;
 }
 
 export interface CreateRequirementDto {
@@ -446,12 +561,34 @@ export interface PokerVoterDto {
   userId: string;
   displayName: string;
   profileImageUrl?: string | null;
-  /** Null while hidden (only revealed votes and your own vote carry a value). */
-  points?: number | null;
+  /** Null while hidden; "0".."21", "coffee", or "?" once revealed / for your own vote. */
+  value?: string | null;
 }
 
-export interface PokerStateDto {
+/** A room in the project's poker lobby (one per user per project). */
+export interface PokerSessionSummaryDto {
+  id: number;
+  projectId: number;
+  facilitatorName: string;
+  createdAt: string;
+  currentCardRef?: string | null;
+  currentCardTitle?: string | null;
+  voterCount: number;
+}
+
+export interface PokerSessionDto {
+  id: number;
+  projectId: number;
+  facilitatorUserId: string;
+  facilitatorName: string;
+  createdAt: string;
   revealed: boolean;
+  /** Whether the caller initiated the session (steering rights). */
+  isFacilitator: boolean;
+  /** The caller's own vote in the current round. */
+  myVote?: string | null;
+  /** The task being pointed — full details for every participant. */
+  currentCard?: CardDto | null;
   votes: PokerVoterDto[];
 }
 
@@ -471,6 +608,7 @@ export interface UpdateProjectDto {
   enableReports?: boolean | null;
   enforceWipLimits?: boolean | null;
   enableGantt?: boolean | null;
+  enableTestPlans?: boolean | null;
   defaultCardType?: CardType | null;
   /** Plugin names to turn off for this project; omitted = unchanged. */
   disabledPlugins?: string[] | null;

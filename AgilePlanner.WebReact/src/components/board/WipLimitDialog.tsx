@@ -45,7 +45,7 @@ export default function WipLimitDialog({
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder="No limit"
-          inputProps={{ min: 1 }}
+          slotProps={{ htmlInput: { min: 1 } }}
           sx={{ mt: 1 }}
           helperText={
             hardWip

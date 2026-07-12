@@ -108,9 +108,8 @@ export default function DashboardPage() {
                         </Typography>
                         <ListItemText
                           primary={c.title}
-                          primaryTypographyProps={{ variant: "body2", noWrap: true }}
                           secondary={c.epicTitle ?? undefined}
-                          secondaryTypographyProps={{ variant: "caption", noWrap: true }}
+                          slotProps={{ primary: { variant: "body2", noWrap: true }, secondary: { variant: "caption", noWrap: true } }}
                         />
                         {c.storyPoints != null && (
                           <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 1 }} />

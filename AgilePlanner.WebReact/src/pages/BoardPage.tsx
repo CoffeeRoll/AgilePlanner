@@ -896,7 +896,7 @@ export default function BoardPage() {
             value={newColWip}
             onChange={(e) => setNewColWip(e.target.value)}
             placeholder="No limit"
-            inputProps={{ min: 1 }}
+            slotProps={{ htmlInput: { min: 1 } }}
             helperText="Maximum items in the column; editable later by clicking the column's count chip."
             sx={{ mt: 2 }}
           />

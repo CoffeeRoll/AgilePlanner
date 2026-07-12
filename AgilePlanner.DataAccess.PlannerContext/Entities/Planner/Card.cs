@@ -21,8 +21,6 @@ public class Card : AuditableEntity
     /// <summary>Display color (hex, e.g. "#7E57C2"). Used by Epic cards to tint their chip.</summary>
     public string? Color { get; set; }
 
-    /// <summary>Whether the card's planning-poker votes are revealed to everyone.</summary>
-    public bool PokerRevealed { get; set; }
 
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }

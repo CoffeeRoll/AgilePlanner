@@ -85,19 +85,19 @@ public class ReposController(
             return NotFound("No such repository provider is enabled for this project.");
         }
 
-        var created = await match.CreateBranchAsync(dto.Repository, dto.Name.Trim(), dto.FromBranch, ct);
-        if (created is null)
+        var result = await match.CreateBranchAsync(dto.Repository, dto.Name.Trim(), dto.FromBranch, ct);
+        if (result.Branch is null)
         {
-            return BadRequest("The branch couldn't be created — it may already exist, or the service is unreachable.");
+            return BadRequest(result.Error ?? "The branch couldn't be created.");
         }
 
         // Link the branch to the task so it shows up in the card's references.
-        if (dto.CardId is long cardId && created.Url is not null)
+        if (dto.CardId is long cardId && result.Branch.Url is not null)
         {
             await resources.AttachToCardAsync(cardId,
-                new AttachResourceDto { Input = created.Url, Relation = "has branch" }, CurrentUser, ct);
+                new AttachResourceDto { Input = result.Branch.Url, Relation = "has branch" }, CurrentUser, ct);
         }
 
-        return Ok(new CreatedBranchDto { Name = created.Name, Url = created.Url });
+        return Ok(new CreatedBranchDto { Name = result.Branch.Name, Url = result.Branch.Url });
     }
 }

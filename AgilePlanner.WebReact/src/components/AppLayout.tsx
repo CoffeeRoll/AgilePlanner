@@ -28,6 +28,7 @@ import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
+import ChecklistIcon from "@mui/icons-material/Checklist";
 import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import InventoryIcon from "@mui/icons-material/Inventory2";
 import SettingsIcon from "@mui/icons-material/Settings";
@@ -284,6 +285,9 @@ function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pa
       : []),
     { label: "Requirements", icon: <FactCheckIcon fontSize="small" />, to: `${base}/requirements`, selected: pathname === `${base}/requirements` },
     { label: "Pipelines", icon: <RocketLaunchIcon fontSize="small" />, to: `${base}/pipelines`, selected: pathname === `${base}/pipelines` },
+    ...(features.testPlans
+      ? [{ label: "Test plans", icon: <ChecklistIcon fontSize="small" />, to: `${base}/testplans`, selected: pathname === `${base}/testplans` }]
+      : []),
     ...(features.sprints
       ? [{ label: "Sprints", icon: <DirectionsRunIcon fontSize="small" />, to: `${base}/sprints`, selected: pathname === `${base}/sprints` }]
       : []),
@@ -316,7 +320,7 @@ function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pa
             sx={{ pl: 3 }}
           >
             <ListItemIcon sx={{ minWidth: 32 }}>{item.icon}</ListItemIcon>
-            <ListItemText primary={item.label} primaryTypographyProps={{ variant: "body2" }} />
+            <ListItemText primary={item.label} slotProps={{ primary: { variant: "body2" } }} />
           </ListItemButton>
         </ListItem>
       ))}

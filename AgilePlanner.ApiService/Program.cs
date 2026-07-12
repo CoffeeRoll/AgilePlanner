@@ -69,7 +69,8 @@ public partial class Program
         builder.Services.AddScoped<IMembershipRepository, MembershipRepository>();
         builder.Services.AddScoped<ICardLinkRepository, CardLinkRepository>();
         builder.Services.AddScoped<ILinkTypeRepository, LinkTypeRepository>();
-        builder.Services.AddScoped<IPokerVoteRepository, PokerVoteRepository>();
+        builder.Services.AddScoped<IPlanningPokerVoteRepository, PokerVoteRepository>();
+        builder.Services.AddScoped<IPlanningPokerSessionRepository, PlanningPokerSessionRepository>();
         builder.Services.AddScoped<IWorkflowStateRepository, WorkflowStateRepository>();
 
         // Register services with the dependency injection container.
@@ -85,7 +86,7 @@ public partial class Program
         builder.Services.AddScoped<IProjectMemberService, ProjectMemberService>();
         builder.Services.AddScoped<ICardLinkService, CardLinkService>();
         builder.Services.AddScoped<ILinkTypeService, LinkTypeService>();
-        builder.Services.AddScoped<IPokerService, PokerService>();
+        builder.Services.AddScoped<IPlanningPokerService, PlanningPokerService>();
         builder.Services.AddScoped<IWorkflowService, WorkflowService>();
 
         // ---- Reference graph + resource provider plugins ----
@@ -94,6 +95,8 @@ public partial class Program
         // the plugins directory below. See PLUGINS.md.
         builder.Services.AddScoped<IResourceProvider, CardResourceProvider>();
         builder.Services.AddScoped<IResourceProvider, RequirementResourceProvider>();
+        builder.Services.AddScoped<IResourceProvider, TestPlanResourceProvider>();
+        builder.Services.AddScoped<IResourceProvider, TestRunResourceProvider>();
         builder.Services.AddScoped<IResourceProvider, PipelineResourceProvider>();
         builder.Services.AddScoped<IResourceProvider, WebLinkResourceProvider>();
         builder.Services.AddScoped<ResourceProviderRegistry>();
@@ -107,6 +110,13 @@ public partial class Program
         // Requirements editor (requirement documents are reference-graph nodes).
         builder.Services.AddScoped<IRequirementRepository, RequirementRepository>();
         builder.Services.AddScoped<IRequirementService, RequirementService>();
+        // Test plan editor (test plan documents are reference-graph nodes too).
+        builder.Services.AddScoped<ITestPlanRepository, TestPlanRepository>();
+        builder.Services.AddScoped<ITestPlanService, TestPlanService>();
+        builder.Services.AddScoped<ITestRunRepository, TestRunRepository>();
+        builder.Services.AddScoped<ITestRunService, TestRunService>();
+        builder.Services.AddScoped<ITestStepTemplateRepository, TestStepTemplateRepository>();
+        builder.Services.AddScoped<ITestStepTemplateService, TestStepTemplateService>();
 
         // Pipeline editor (Jenkinsfile definitions are reference-graph nodes).
         builder.Services.AddScoped<IPipelineRepository, PipelineRepository>();

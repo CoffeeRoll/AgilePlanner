@@ -23,6 +23,7 @@
     <Copy SourceFiles="@(_PluginOutput)"
           DestinationFiles="@(_PluginOutput->'$(MSBuildProjectDirectory)\..\AgilePlanner.ApiService\plugins\$(MSBuildProjectName)\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true"
+          Retries="0"
           ContinueOnError="WarnAndContinue" />
     <!-- WarnAndContinue: a RUNNING ApiService locks the previously copied DLLs; the running
          process couldn't load the new bits anyway, so a locked copy is a warning, not a

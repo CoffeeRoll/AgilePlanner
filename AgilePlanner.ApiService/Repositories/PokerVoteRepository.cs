@@ -9,41 +9,44 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories
 {
-    public class PokerVoteRepository(ApplicationDbContext context) : IPokerVoteRepository
+    public class PokerVoteRepository(ApplicationDbContext context) : IPlanningPokerVoteRepository
     {
         private readonly ApplicationDbContext _context = context;
         private readonly DbSet<PokerVote> _dbSet = context.Set<PokerVote>();
 
-        public async Task<IReadOnlyList<PokerVote>> GetForCardAsync(long cardId)
-            => await _dbSet.Where(v => v.CardId == cardId).OrderBy(v => v.UpdatedAt).ToListAsync();
+        public async Task<IReadOnlyList<PokerVote>> GetForSessionAsync(long sessionId)
+            => await _dbSet.Where(v => v.PokerSessionId == sessionId).OrderBy(v => v.UpdatedAt).ToListAsync();
 
-        /// <summary>One vote per user per card: update if it exists, otherwise insert.</summary>
-        public async Task UpsertAsync(long cardId, Guid userId, int points)
+        /// <summary>One vote per user per session: update if it exists, otherwise insert.</summary>
+        public async Task UpsertAsync(long sessionId, Guid userId, string value)
         {
-            var existing = await _dbSet.FirstOrDefaultAsync(v => v.CardId == cardId && v.UserId == userId);
+            var existing = await _dbSet.FirstOrDefaultAsync(v => v.PokerSessionId == sessionId && v.UserId == userId);
             if (existing is null)
             {
                 await _dbSet.AddAsync(new PokerVote
                 {
-                    CardId = cardId,
+                    PokerSessionId = sessionId,
                     UserId = userId,
-                    Points = points,
+                    Value = value,
                     UpdatedAt = DateTime.UtcNow,
                 });
             }
             else
             {
-                existing.Points = points;
+                existing.Value = value;
                 existing.UpdatedAt = DateTime.UtcNow;
             }
             await _context.SaveChangesAsync();
         }
 
-        public async Task ClearForCardAsync(long cardId)
+        public async Task ClearForSessionAsync(long sessionId)
         {
-            var votes = await _dbSet.Where(v => v.CardId == cardId).ToListAsync();
+            var votes = await _dbSet.Where(v => v.PokerSessionId == sessionId).ToListAsync();
             _dbSet.RemoveRange(votes);
             await _context.SaveChangesAsync();
         }
+
+        public Task<int> CountForSessionAsync(long sessionId)
+            => _dbSet.CountAsync(v => v.PokerSessionId == sessionId);
     }
 }

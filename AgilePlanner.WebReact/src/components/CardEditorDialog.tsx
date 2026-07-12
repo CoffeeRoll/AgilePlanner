@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Alert,
   Autocomplete,
@@ -68,11 +68,31 @@ interface Props {
   /** Forced read-only (host page context); the dialog ALSO derives read-only from the active
    * card's own project role, which matters when viewing cross-project linked cards. */
   readOnly?: boolean;
+  /** Render inline (a bordered panel) instead of a modal — for placing the full task view in
+   * a column, e.g. the planning-poker room. The close X and the save/delete footer are
+   * dropped; in-card navigation (linked items) still works. */
+  embedded?: boolean;
 }
 
 const EPIC_COLORS = ["#7E57C2", "#1B6EC2", "#00838F", "#2E7D32", "#F9A825", "#EF6C00", "#C62828", "#546E7A"];
 
-export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp = false }: Props) {
+/** Modal by default; an inline bordered panel when embedded. */
+function Shell({ embedded, onClose, children }: { embedded: boolean; onClose: () => void; children: ReactNode }) {
+  return embedded ? (
+    <Paper
+      variant="outlined"
+      sx={{ display: "flex", flexDirection: "column", minHeight: 0, maxHeight: { md: "calc(100vh - 190px)" } }}
+    >
+      {children}
+    </Paper>
+  ) : (
+    <Dialog open onClose={onClose} fullWidth maxWidth="md">
+      {children}
+    </Dialog>
+  );
+}
+
+export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp = false, embedded = false }: Props) {
   const [updateCard, { isLoading: saving }] = useUpdateCardMutation();
   const [deleteCard] = useDeleteCardMutation();
   const [addComment] = useAddCommentMutation();
@@ -213,7 +233,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
 
   const requestClose = () => guard(onClose);
 
-  const epicOptions = epicResults.filter((c) => c.id !== active.id).map(toCardOption);
+  // Epics only (also guard client-side: the picker must never offer a non-epic parent).
+  const epicOptions = epicResults.filter((c) => c.id !== active.id && c.type === CardType.Epic).map(toCardOption);
   const linkOptions = linkResults
     .filter((c) => c.id !== active.id && !links.some((l) => l.sourceCardId === c.id || l.targetCardId === c.id))
     .map(toCardOption);
@@ -304,7 +325,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   };
 
   return (
-    <Dialog open onClose={requestClose} fullWidth maxWidth="md">
+    <Shell embedded={embedded} onClose={requestClose}>
       <DialogTitle>
         <Stack direction="row" alignItems="center" spacing={1}>
           {override && (
@@ -316,14 +337,16 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             {cardRef(active)}
           </Typography>
-          <IconButton onClick={requestClose} size="small">
-            <CloseIcon />
-          </IconButton>
+          {!embedded && (
+            <IconButton onClick={requestClose} size="small">
+              <CloseIcon />
+            </IconButton>
+          )}
         </Stack>
       </DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
-          {readOnly && <Alert severity="info">Read-only — only project members can make changes here.</Alert>}
+          {readOnly && !embedded && <Alert severity="info">Read-only — only project members can make changes here.</Alert>}
           <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} fullWidth />
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField
@@ -395,7 +418,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 type="number"
                 value={storyPoints}
                 onChange={(e) => setStoryPoints(e.target.value)}
-                inputProps={{ min: 0, step: 1 }}
+                slotProps={{ htmlInput: { min: 0, step: 1 } }}
                 sx={{ width: { xs: "100%", sm: 130 } }}
               />
             )}
@@ -405,7 +428,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             <TextField
               label="Start date"
               type="date"
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
               sx={{ flex: 1 }}
@@ -413,7 +436,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             <TextField
               label="Due date"
               type="date"
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
               sx={{ flex: 1 }}
@@ -674,25 +697,27 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           </Stack>
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ justifyContent: "space-between" }}>
-        <Box>
-          <Button color="error" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmingDelete(true)} disabled={readOnly}>
-            Delete
-          </Button>
-          <CloneCardButton card={active} />
-          {/* Plugin-contributed actions (e.g. gitea's "Create branch"); each decides its own
-              visibility from the active card's project. */}
-          {cardActions.map(({ key, Action }) => (
-            <Action key={key} card={active} canEdit={!readOnly} />
-          ))}
-        </Box>
-        <Box>
-          <Button onClick={requestClose}>Cancel</Button>
-          <Button variant="contained" onClick={save} disabled={!dirty || saving || readOnly}>
-            {saving ? "Saving…" : "Save"}
-          </Button>
-        </Box>
-      </DialogActions>
+      {!embedded && (
+        <DialogActions sx={{ justifyContent: "space-between" }}>
+          <Box>
+            <Button color="error" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmingDelete(true)} disabled={readOnly}>
+              Delete
+            </Button>
+            <CloneCardButton card={active} />
+            {/* Plugin-contributed actions (e.g. gitea's "Create branch"); each decides its own
+                visibility from the active card's project. */}
+            {cardActions.map(({ key, Action }) => (
+              <Action key={key} card={active} canEdit={!readOnly} />
+            ))}
+          </Box>
+          <Box>
+            <Button onClick={requestClose}>Cancel</Button>
+            <Button variant="contained" onClick={save} disabled={!dirty || saving || readOnly}>
+              {saving ? "Saving…" : "Save"}
+            </Button>
+          </Box>
+        </DialogActions>
+      )}
 
       {/* Delete confirmation */}
       <Dialog open={confirmingDelete} onClose={() => setConfirmingDelete(false)} maxWidth="xs" fullWidth>
@@ -743,6 +768,6 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         </DialogActions>
       </Dialog>
 
-    </Dialog>
+    </Shell>
   );
 }

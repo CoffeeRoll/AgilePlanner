@@ -67,12 +67,16 @@ public class GiteaRepositoryProvider(
             .ToList();
     }
 
-    public async Task<CreatedBranch?> CreateBranchAsync(string repoFullName, string newBranch, string fromBranch, CancellationToken ct)
+    public async Task<BranchCreationResult> CreateBranchAsync(string repoFullName, string newBranch, string fromBranch, CancellationToken ct)
     {
         var (owner, repo) = Split(repoFullName);
-        if (owner is null || string.IsNullOrWhiteSpace(Config.BaseUrl))
+        if (owner is null)
         {
-            return null;
+            return BranchCreationResult.Fail("The repository name must look like owner/repo.");
+        }
+        if (string.IsNullOrWhiteSpace(Config.BaseUrl))
+        {
+            return BranchCreationResult.Fail("The Gitea integration is not configured.");
         }
         try
         {
@@ -81,10 +85,7 @@ public class GiteaRepositoryProvider(
                 HttpMethod.Post,
                 new Uri(new Uri(Config.BaseUrl.TrimEnd('/') + "/"),
                     $"api/v1/repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repo!)}/branches"));
-            if (!string.IsNullOrWhiteSpace(Config.Token))
-            {
-                request.Headers.TryAddWithoutValidation("Authorization", $"token {Config.Token}");
-            }
+            Authorize(request);
             request.Content = JsonContent.Create(new Dictionary<string, string>
             {
                 // old_branch_name is the widely supported field (old_ref_name is newer).
@@ -95,22 +96,44 @@ public class GiteaRepositoryProvider(
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogInformation("Gitea branch create failed ({Status}) for {Repo}", response.StatusCode, repoFullName);
-                return null;
+                return BranchCreationResult.Fail((int)response.StatusCode switch
+                {
+                    401 or 403 =>
+                        "Gitea rejected the request: branch creation needs credentials — configure ResourceProviders__Gitea__Token or __Username/__Password.",
+                    404 => $"Gitea couldn't find {repoFullName} (or the configured credentials can't see it).",
+                    409 => $"A branch named \"{newBranch}\" already exists in {repoFullName}.",
+                    var code => $"Gitea answered {code}.",
+                });
             }
             var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct));
             var name = json?["name"]?.GetValue<string>() ?? newBranch;
-            return new CreatedBranch
+            return BranchCreationResult.Ok(new CreatedBranch
             {
                 Name = name,
                 Url = PublicBase is null
                     ? null
                     : $"{PublicBase}/{owner}/{repo}/src/branch/{Uri.EscapeDataString(name).Replace("%2F", "/")}",
-            };
+            });
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             _logger.LogInformation("Gitea branch create unavailable: {Message}", ex.Message);
-            return null;
+            return BranchCreationResult.Fail("Gitea is unreachable.");
+        }
+    }
+
+    /// <summary>Token wins; else basic auth from Username/Password (the companion stack wires
+    /// the Gitea admin's) — Gitea's API accepts either, and writes always need one.</summary>
+    private void Authorize(HttpRequestMessage request)
+    {
+        if (!string.IsNullOrWhiteSpace(Config.Token))
+        {
+            request.Headers.TryAddWithoutValidation("Authorization", $"token {Config.Token}");
+        }
+        else if (!string.IsNullOrWhiteSpace(Config.Username) && !string.IsNullOrWhiteSpace(Config.Password))
+        {
+            var basic = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{Config.Username}:{Config.Password}"));
+            request.Headers.TryAddWithoutValidation("Authorization", $"Basic {basic}");
         }
     }
 
@@ -145,10 +168,7 @@ public class GiteaRepositoryProvider(
             var client = _httpFactory.CreateClient("resource-provider");
             using var request = new HttpRequestMessage(
                 HttpMethod.Get, new Uri(new Uri(Config.BaseUrl.TrimEnd('/') + "/"), apiPath));
-            if (!string.IsNullOrWhiteSpace(Config.Token))
-            {
-                request.Headers.TryAddWithoutValidation("Authorization", $"token {Config.Token}");
-            }
+            Authorize(request);
             using var response = await client.SendAsync(request, ct);
             return response.IsSuccessStatusCode
                 ? JsonNode.Parse(await response.Content.ReadAsStringAsync(ct))

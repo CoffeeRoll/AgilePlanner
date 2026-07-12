@@ -106,6 +106,11 @@ public partial class Program
             // the browser — Gitea advertises them on its ROOT_URL (localhost:3000), which is
             // Jenkins itself inside a container. Same address the JCasC Gitea server uses.
             .WithEnvironment("ResourceProviders__Gitea__CloneUrlBase", "http://gitea.dev.internal:3000")
+            // Branch creation (and private-repo listing) needs credentials — Gitea's API
+            // refuses anonymous writes. The siteadmin account is provisioned by the
+            // gitea-oidc-setup sidecar with this same password.
+            .WithEnvironment("ResourceProviders__Gitea__Username", "siteadmin")
+            .WithEnvironment("ResourceProviders__Gitea__Password", keycloakAdminPassword)
             .WithEnvironment("ResourceProviders__WikiJs__BaseUrl", wikijsPublicUrl)
             // The wiki admin's credentials let the wikijs provider log itself in for the deeper
             // integration: page search/enrichment, inline page content, and page provisioning

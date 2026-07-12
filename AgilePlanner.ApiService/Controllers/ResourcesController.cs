@@ -110,6 +110,31 @@ public class ResourcesController(
             : Ok(created);
     }
 
+    [HttpGet("testplans/{testPlanId:long}")]
+    public async Task<IActionResult> GetForTestPlan(long testPlanId, CancellationToken ct)
+    {
+        var projectId = await svc.GetProjectIdForTestPlanAsync(testPlanId);
+        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        {
+            return Forbid();
+        }
+        return Ok(await svc.GetForTestPlanAsync(testPlanId, ct));
+    }
+
+    [HttpPost("testplans/{testPlanId:long}")]
+    public async Task<IActionResult> AttachToTestPlan(long testPlanId, AttachResourceDto dto, CancellationToken ct)
+    {
+        var projectId = await svc.GetProjectIdForTestPlanAsync(testPlanId);
+        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
+        {
+            return Forbid();
+        }
+        var created = await svc.AttachToTestPlanAsync(testPlanId, dto, CurrentUser, ct);
+        return created is null
+            ? BadRequest("Nothing could resolve that input. Try a Gitea/Wiki.js URL, a ref like AGP-42 / REQ-7 / TST-3, or any http(s) link.")
+            : Ok(created);
+    }
+
     [HttpGet("pipelines/{pipelineId:long}")]
     public async Task<IActionResult> GetForPipeline(long pipelineId, CancellationToken ct)
     {
