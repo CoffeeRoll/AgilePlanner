@@ -149,4 +149,4 @@ Frontend tests run from `AgilePlanner.WebReact` with `npm test`.
 
 ## License and cost
 
-AgilePlanner is free and open source. You are welcome to run it, self-host it, modify it, and distribute it, for any number of users and for any purpose, including commercial use, at no cost. A `LICENSE` file with the full terms of an OSI-approved open source license should accompany any distribution.
+AgilePlanner is free and open source under the Apache License 2.0. You are welcome to run it, self-host it, modify it, and distribute it, for any number of users and for any purpose, including commercial use, at no cost. See the [`LICENSE`](LICENSE) file for the full terms.
