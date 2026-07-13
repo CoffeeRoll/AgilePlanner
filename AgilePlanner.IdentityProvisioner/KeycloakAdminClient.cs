@@ -245,6 +245,207 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         _logger.LogInformation("Created confidential client '{ClientId}'.", clientId);
     }
 
+    /// <summary>
+    /// Ensures the confidential client Mattermost uses for GitLab-style OAuth SSO. Mattermost
+    /// Team Edition's only SSO reads the OAuth user API expecting id (numeric), username, login,
+    /// email, and name. Keycloak's userinfo already carries email and name; the extra mappers
+    /// here add username, login, and a numeric id sourced from the per-user "mattermost_id"
+    /// attribute (set by <see cref="EnsureUserAttributeAsync"/>).
+    /// <para>
+    /// The tricky part: Mattermost only registers the "gitlab" OAuth provider, and it routes to a
+    /// (non-existent) "openid" provider whenever the configured scope CONTAINS the substring
+    /// "openid" (see getSSOProvider in Mattermost). So Mattermost must be configured with a scope
+    /// that has no "openid" in it (we use "profile email"). But Keycloak's userinfo endpoint
+    /// REJECTS any token that wasn't granted the openid scope ("insufficient_scope: Missing openid
+    /// scope"). We bridge the two by attaching an "openid" client scope to this client as a
+    /// DEFAULT scope: Keycloak then always adds openid to the issued token (so userinfo works)
+    /// even though Mattermost never asks for it (so it keeps the gitlab provider).
+    /// </para>
+    /// If the client already exists its secret is refreshed. The mappers and the default openid
+    /// scope are (re)ensured on every run.
+    /// </summary>
+    public async Task EnsureMattermostClientAsync(
+        string realm, string clientId, string clientSecret, CancellationToken ct)
+    {
+        // The username/login claims come from the "mattermost_username" attribute (not the
+        // realm username): "admin" is a reserved route name in Mattermost that would get a
+        // random fallback username, so the provisioner points the attribute at "sysadmin"
+        // for that one user (see ProvisionerWorker.MattermostUsername).
+        static JsonObject Mapper(string name, string mapperType, string userAttribute, string claim, string jsonType) => new()
+        {
+            ["name"] = name,
+            ["protocol"] = "openid-connect",
+            ["protocolMapper"] = mapperType,
+            ["config"] = new JsonObject
+            {
+                ["user.attribute"] = userAttribute,
+                ["claim.name"] = claim,
+                ["jsonType.label"] = jsonType,
+                ["id.token.claim"] = "true",
+                ["access.token.claim"] = "true",
+                ["userinfo.token.claim"] = "true",
+            },
+        };
+
+        var desiredMappers = new JsonObject[]
+        {
+            Mapper("mattermost-username", "oidc-usermodel-attribute-mapper", "mattermost_username", "username", "String"),
+            Mapper("mattermost-login", "oidc-usermodel-attribute-mapper", "mattermost_username", "login", "String"),
+            Mapper("mattermost-id", "oidc-usermodel-attribute-mapper", "mattermost_id", "id", "long"),
+        };
+
+        var clients = await _http.GetFromJsonAsync<JsonArray>(
+            $"/admin/realms/{realm}/clients?clientId={Uri.EscapeDataString(clientId)}", ct) ?? new JsonArray();
+
+        string clientUuid;
+        if (clients.Count > 0)
+        {
+            clientUuid = clients[0]!["id"]!.GetValue<string>();
+            var existingRep = (JsonObject)clients[0]!.DeepClone();
+            existingRep["secret"] = clientSecret;
+            using var reset = await _http.PutAsJsonAsync($"/admin/realms/{realm}/clients/{clientUuid}", existingRep, ct);
+            if (!reset.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Could not update secret for client '{ClientId}' (status {Status}).",
+                    clientId, reset.StatusCode);
+            }
+
+            // Reconcile the mappers so config changes (like the property→attribute switch)
+            // reach realms provisioned by an older run.
+            var existingMappers = existingRep["protocolMappers"] as JsonArray ?? new JsonArray();
+            foreach (var desired in desiredMappers)
+            {
+                var name = desired["name"]!.GetValue<string>();
+                var current = FindByProperty(existingMappers, "name", name);
+                if (current is null)
+                {
+                    using var create = await _http.PostAsJsonAsync(
+                        $"/admin/realms/{realm}/clients/{clientUuid}/protocol-mappers/models", desired, ct);
+                    if (!create.IsSuccessStatusCode)
+                    {
+                        _logger.LogWarning("Could not add mapper '{Mapper}' to client '{ClientId}' (status {Status}).",
+                            name, clientId, create.StatusCode);
+                    }
+                }
+                else
+                {
+                    var update = (JsonObject)desired.DeepClone();
+                    update["id"] = current["id"]!.GetValue<string>();
+                    using var put = await _http.PutAsJsonAsync(
+                        $"/admin/realms/{realm}/clients/{clientUuid}/protocol-mappers/models/{current["id"]!.GetValue<string>()}",
+                        update, ct);
+                    if (!put.IsSuccessStatusCode)
+                    {
+                        _logger.LogWarning("Could not update mapper '{Mapper}' on client '{ClientId}' (status {Status}).",
+                            name, clientId, put.StatusCode);
+                    }
+                }
+            }
+            _logger.LogInformation("Mattermost client '{ClientId}' already exists (mappers reconciled).", clientId);
+        }
+        else
+        {
+            var body = new JsonObject
+            {
+                ["clientId"] = clientId,
+                ["enabled"] = true,
+                ["protocol"] = "openid-connect",
+                ["publicClient"] = false,
+                ["clientAuthenticatorType"] = "client-secret",
+                ["secret"] = clientSecret,
+                ["standardFlowEnabled"] = true,
+                ["directAccessGrantsEnabled"] = false,
+                ["redirectUris"] = new JsonArray("*"),
+                ["webOrigins"] = new JsonArray("*"),
+                ["attributes"] = new JsonObject { ["post.logout.redirect.uris"] = "*" },
+                ["protocolMappers"] = new JsonArray(desiredMappers.Select(m => (JsonNode)m.DeepClone()).ToArray()),
+            };
+
+            using var response = await _http.PostAsJsonAsync($"/admin/realms/{realm}/clients", body, ct);
+            await EnsureCreatedAsync(response, $"mattermost client '{clientId}'");
+            clients = await _http.GetFromJsonAsync<JsonArray>(
+                $"/admin/realms/{realm}/clients?clientId={Uri.EscapeDataString(clientId)}", ct) ?? new JsonArray();
+            clientUuid = clients[0]!["id"]!.GetValue<string>();
+            _logger.LogInformation("Created Mattermost client '{ClientId}'.", clientId);
+        }
+
+        // Attach an "openid" client scope as a DEFAULT scope so every token issued to Mattermost
+        // carries the openid scope Keycloak's userinfo requires, without Mattermost having to
+        // request it (which would flip it onto the unregistered openid provider). See remarks.
+        var openIdScopeId = await EnsureClientScopeAsync(realm, "openid", ct);
+        using var assign = await _http.PutAsync(
+            $"/admin/realms/{realm}/clients/{clientUuid}/default-client-scopes/{openIdScopeId}",
+            content: null, ct);
+        if (!assign.IsSuccessStatusCode && assign.StatusCode != HttpStatusCode.Conflict)
+        {
+            _logger.LogWarning("Could not assign 'openid' default scope to client '{ClientId}' (status {Status}).",
+                clientId, assign.StatusCode);
+        }
+    }
+
+    /// <summary>
+    /// Allows custom (unmanaged) user attributes on the realm. Keycloak 24+ enables the
+    /// declarative user profile by default, and attributes not declared in it (like our
+    /// "mattermost_id") are silently dropped when set via the admin API unless the realm's
+    /// unmanaged-attribute policy permits them. Idempotent.
+    /// </summary>
+    public async Task EnsureUnmanagedUserAttributesAsync(string realm, CancellationToken ct)
+    {
+        using var get = await _http.GetAsync($"/admin/realms/{realm}/users/profile", ct);
+        if (!get.IsSuccessStatusCode)
+        {
+            _logger.LogWarning("Could not read user profile for realm '{Realm}' (status {Status}).", realm, get.StatusCode);
+            return;
+        }
+        var profile = await get.Content.ReadFromJsonAsync<JsonObject>(cancellationToken: ct) ?? new JsonObject();
+        if (profile["unmanagedAttributePolicy"]?.GetValue<string>() == "ENABLED")
+        {
+            return;
+        }
+        profile["unmanagedAttributePolicy"] = "ENABLED";
+
+        using var put = await _http.PutAsJsonAsync($"/admin/realms/{realm}/users/profile", profile, ct);
+        if (!put.IsSuccessStatusCode)
+        {
+            _logger.LogWarning("Could not enable unmanaged user attributes on realm '{Realm}' (status {Status}).",
+                realm, put.StatusCode);
+        }
+        else
+        {
+            _logger.LogInformation("Enabled unmanaged user attributes on realm '{Realm}'.", realm);
+        }
+    }
+
+    /// <summary>Sets a single-valued user attribute if it is not already present (kept stable
+    /// once assigned). Used to give each user the numeric "mattermost_id" the Mattermost SSO
+    /// needs.</summary>
+    public async Task EnsureUserAttributeAsync(string realm, string userId, string key, string value, CancellationToken ct)
+    {
+        using var get = await _http.GetAsync($"/admin/realms/{realm}/users/{userId}", ct);
+        if (!get.IsSuccessStatusCode)
+        {
+            return;
+        }
+        var rep = await get.Content.ReadFromJsonAsync<JsonObject>(cancellationToken: ct);
+        if (rep is null)
+        {
+            return;
+        }
+        var attributes = rep["attributes"] as JsonObject ?? new JsonObject();
+        if (attributes[key] is JsonArray existing && existing.Count > 0)
+        {
+            return; // already assigned — leave it stable
+        }
+        attributes[key] = new JsonArray(value);
+        rep["attributes"] = attributes;
+
+        using var put = await _http.PutAsJsonAsync($"/admin/realms/{realm}/users/{userId}", rep, ct);
+        if (!put.IsSuccessStatusCode)
+        {
+            _logger.LogWarning("Could not set attribute '{Key}' on user (status {Status}).", key, put.StatusCode);
+        }
+    }
+
     /// <summary>Ensures a realm role exists; returns its representation.</summary>
     public async Task<JsonObject> EnsureRealmRoleAsync(string realm, string roleName, CancellationToken ct)
     {

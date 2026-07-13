@@ -8,6 +8,7 @@
   <Project Path="AgilePlanner.PluginSdk/AgilePlanner.PluginSdk.csproj" />
   <Project Path="AgilePlanner.Plugins.Gitea/AgilePlanner.Plugins.Gitea.csproj" />
   <Project Path="AgilePlanner.Plugins.Jenkins/AgilePlanner.Plugins.Jenkins.csproj" />
+  <Project Path="AgilePlanner.Plugins.Mattermost/AgilePlanner.Plugins.Mattermost.csproj" />
   <Project Path="AgilePlanner.Plugins.WikiJs/AgilePlanner.Plugins.WikiJs.csproj" />
   <Project Path="AgilePlanner.Profiles/AgilePlanner.Profiles.csproj" Id="193a60d4-1bfb-4548-b412-c6bb52c36a9c" />
   <Project Path="AgilePlanner.ServiceDefaults/AgilePlanner.ServiceDefaults.csproj" />

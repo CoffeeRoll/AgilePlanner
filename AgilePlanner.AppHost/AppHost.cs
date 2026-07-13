@@ -14,6 +14,11 @@ public partial class Program
         var giteaOidcSecret = builder.AddParameter("gitea-oidc-secret", "GiteaOidc123!", secret: true);
         var wikijsOidcSecret = builder.AddParameter("wikijs-oidc-secret", "WikijsOidc123!", secret: true);
         var jenkinsOidcSecret = builder.AddParameter("jenkins-oidc-secret", "JenkinsOidc123!", secret: true);
+        var mattermostOidcSecret = builder.AddParameter("mattermost-oidc-secret", "MattermostOidc123!", secret: true);
+
+        // Local Mattermost service account for the API's member-contact lookups: the container's
+        // bootstrap script creates it with this password, and the Mattermost plugin logs in with it.
+        var mattermostSvcPassword = builder.AddParameter("mattermost-svc-password", "MattermostSvc123!", secret: true);
 
         // Wiki.js's initial local admin — matches the seeded default admin (admin@agileplanner.local
         // / Admin123!). Used to auto-finalize Wiki.js's first-run setup below.
@@ -59,6 +64,7 @@ public partial class Program
         // Dedicated databases on the same Postgres server for the companion services.
         var giteaDb = postgres.AddDatabase("giteadb");
         var wikijsDb = postgres.AddDatabase("wikijsdb");
+        var mattermostDb = postgres.AddDatabase("mattermostdb");
 
         var migrator = builder.AddProject<Projects.AgilePlanner_ApiMigrationService>
                         ("databasemigrator")
@@ -78,6 +84,7 @@ public partial class Program
             .WithEnvironment("Keycloak__GiteaClientSecret", giteaOidcSecret)
             .WithEnvironment("Keycloak__WikiClientSecret", wikijsOidcSecret)
             .WithEnvironment("Keycloak__JenkinsClientSecret", jenkinsOidcSecret)
+            .WithEnvironment("Keycloak__MattermostClientSecret", mattermostOidcSecret)
             .WaitFor(keycloak)
             .WaitForCompletion(migrator);
 
@@ -90,6 +97,8 @@ public partial class Program
         // Jenkins' public address is its SSO gateway (oauth2-proxy) — native 8080 collides
         // with Keycloak on the host, and Jenkins itself stays unpublished behind the proxy.
         var jenkinsPublicUrl = "http://localhost:8090";
+        // Mattermost (team chat) on its native port.
+        var mattermostPublicUrl = "http://localhost:8065";
 
         // Add the API service project and configure a health check endpoint and a reference to the Postgres database.
         var apiService = builder.AddProject<Projects.AgilePlanner_ApiService>("apiservice")
@@ -122,6 +131,13 @@ public partial class Program
             // build triggers forward the clicking user's bearer token, which the gateway
             // validates against the realm — so runs are attributed to the actual person.
             .WithEnvironment("ResourceProviders__Jenkins__BaseUrl", jenkinsPublicUrl)
+            // Mattermost plugin: live member-contact lookups for the Team page. The service
+            // account is created by the Mattermost container's bootstrap script with this same
+            // password; the team name shapes the DM deep links.
+            .WithEnvironment("ResourceProviders__Mattermost__BaseUrl", mattermostPublicUrl)
+            .WithEnvironment("ResourceProviders__Mattermost__ServiceUsername", "agileplanner-svc")
+            .WithEnvironment("ResourceProviders__Mattermost__ServicePassword", mattermostSvcPassword)
+            .WithEnvironment("ResourceProviders__Mattermost__TeamName", "agileplanner")
             .WaitFor(keycloak)
             .WaitForCompletion(migrator)
             .WaitForCompletion(identityProvisioner);
@@ -182,7 +198,7 @@ public partial class Program
             vars[$"{prefix}{passwordSuffix}"] = pg.Resource.PasswordParameter;
         }
 
-        var gitea = builder.AddDockerfile("gitea", "../Gitea", "DockerFile")
+        var gitea = builder.AddDockerfile("gitea", "../AgilePlanner.Plugins.Gitea", "DockerFile")
             .WithHttpEndpoint(port: 3000, targetPort: 3000, name: "http")
             .WithExternalHttpEndpoints()
             .WithVolume("gitea-data", "/data")
@@ -212,7 +228,7 @@ public partial class Program
             .WaitFor(keycloak)
             .WaitForCompletion(identityProvisioner);
 
-        var wikijs = builder.AddDockerfile("wikijs", "../Wiki.js", "DockerFile")
+        var wikijs = builder.AddDockerfile("wikijs", "../AgilePlanner.Plugins.WikiJs", "DockerFile")
             .WithHttpEndpoint(port: 3001, targetPort: 3000, name: "http")
             .WithExternalHttpEndpoints()
             // Postgres (Wiki.js wants discrete DB_HOST / DB_PORT).
@@ -226,13 +242,92 @@ public partial class Program
             .WaitFor(keycloak)
             .WaitForCompletion(identityProvisioner);
 
+        // Mattermost (team chat), sharing the Postgres server and the Keycloak realm like the
+        // other companions. The free Team Edition's only SSO is GitLab-style OAuth 2.0, so
+        // Keycloak is wired in as the "GitLab" provider (its OAuth endpoints are generic). The
+        // Keycloak client `mattermost`, provisioned above, carries the extra mappers Mattermost's
+        // user API needs (username, login, and a numeric id). Server config is via MM_* env;
+        // first-run provisioning (the AgilePlanner team, the contact-lookup service account,
+        // login-button branding) is done by bootstrap.sh baked into the image — see
+        // AgilePlanner.Plugins.Mattermost. The first SSO user to sign in becomes system admin.
+        builder.AddDockerfile("mattermost", "../AgilePlanner.Plugins.Mattermost", "DockerFile")
+            .WithHttpEndpoint(port: 8065, targetPort: 8065, name: "http")
+            .WithExternalHttpEndpoints()
+            .WithVolume("mattermost-data", "/mattermost/data")
+            .WithVolume("mattermost-config", "/mattermost/config")
+            .WithVolume("mattermost-logs", "/mattermost/logs")
+            .WithVolume("mattermost-plugins", "/mattermost/plugins")
+            .WithVolume("mattermost-client-plugins", "/mattermost/client/plugins")
+            // Postgres. Mattermost only accepts a single URL datasource, so the parts are
+            // assembled here (the other companions use discrete host/port/user/pass vars).
+            // Mattermost parses this with Go's net/url, which REJECTS the URL-reserved
+            // characters (e.g. ) } !) that Aspire's generated Postgres password can contain,
+            // so the userinfo is resolved here and percent-encoded. We can't just pin a simpler
+            // password: the shared Postgres volume already initialized with the generated one,
+            // and changing it would break auth for every database on the server. The host/port
+            // MUST stay reference expressions so Aspire resolves them in the CONTAINER's network
+            // context (postgres.dev.internal:5432), not the host's proxy (localhost:<random>).
+            .WithEnvironment(async ctx =>
+            {
+                var ep = postgres.GetEndpoint("tcp");
+                var host = ep.Property(EndpointProperty.Host);
+                var port = ep.Property(EndpointProperty.Port);
+                var pw = postgres.Resource.PasswordParameter is { } pwParam
+                    ? await ((Aspire.Hosting.ApplicationModel.IValueProvider)pwParam).GetValueAsync(ctx.CancellationToken) ?? ""
+                    : "";
+                var user = postgres.Resource.UserNameParameter is { } userParam
+                    ? await ((Aspire.Hosting.ApplicationModel.IValueProvider)userParam).GetValueAsync(ctx.CancellationToken) ?? "postgres"
+                    : "postgres";
+                var userInfo = $"{Uri.EscapeDataString(user)}:{Uri.EscapeDataString(pw)}";
+                ctx.EnvironmentVariables["MM_SQLSETTINGS_DATASOURCE"] =
+                    ReferenceExpression.Create($"postgres://{userInfo}@{host}:{port}/mattermostdb?sslmode=disable&connect_timeout=10");
+            })
+            .WithEnvironment("MM_SQLSETTINGS_DRIVERNAME", "postgres")
+            .WithEnvironment("MM_SERVICESETTINGS_SITEURL", mattermostPublicUrl)
+            // Local-mode socket for the bootstrap script's mmctl provisioning (team + service
+            // account — see AgilePlanner.Plugins.Mattermost/bootstrap.sh).
+            .WithEnvironment("MM_SERVICESETTINGS_ENABLELOCALMODE", "true")
+            // No "What's the name of your organization?" wizard for the first admin — the
+            // AgilePlanner team is provisioned by the bootstrap script instead.
+            .WithEnvironment("MM_SERVICESETTINGS_ENABLEONBOARDINGFLOW", "false")
+            // Every user is auto-joined to the AgilePlanner team on login and can't leave it,
+            // so nobody ever sees the "join a team" picker.
+            .WithEnvironment("MM_TEAMSETTINGS_EXPERIMENTALPRIMARYTEAM", "agileplanner")
+            // Credentials the bootstrap script creates the contact-lookup service account with
+            // (the API's Mattermost plugin logs in with the same values below).
+            .WithEnvironment("AP_SVC_USERNAME", "agileplanner-svc")
+            .WithEnvironment("AP_SVC_EMAIL", "svc-mattermost@agileplanner.local")
+            .WithEnvironment("AP_SVC_PASSWORD", mattermostSvcPassword)
+            // GitLab OAuth 2.0 pointed at Keycloak. Split horizon (same as the other services):
+            // the BROWSER is redirected to AUTHENDPOINT (public Keycloak), while the Mattermost
+            // SERVER exchanges the code and reads the profile at TOKEN/USERAPI (internal Keycloak).
+            // SCOPE deliberately OMITS "openid": Mattermost only registers the "gitlab" provider
+            // and reroutes to a non-existent "openid" provider if the scope contains that word.
+            // Keycloak's userinfo still needs the openid scope, so the provisioner instead attaches
+            // an "openid" DEFAULT client scope to the mattermost client (see EnsureMattermostClientAsync)
+            // so tokens carry it without Mattermost asking. The gitlab provider reads the numeric id /
+            // username / login / email / name that the client's mappers add to userinfo.
+            .WithEnvironment("MM_GITLABSETTINGS_ENABLE", "true")
+            .WithEnvironment("MM_GITLABSETTINGS_ID", "mattermost")
+            .WithEnvironment("MM_GITLABSETTINGS_BUTTONTEXT", "Login with Keycloak")
+            .WithEnvironment("MM_GITLABSETTINGS_SECRET", mattermostOidcSecret)
+            .WithEnvironment("MM_GITLABSETTINGS_SCOPE", "profile email")
+            .WithEnvironment("MM_GITLABSETTINGS_AUTHENDPOINT", "https://localhost:8080/realms/agileplanner/protocol/openid-connect/auth")
+            .WithEnvironment("MM_GITLABSETTINGS_TOKENENDPOINT",
+                ReferenceExpression.Create($"{keycloak.GetEndpoint("http-internal")}/realms/agileplanner/protocol/openid-connect/token"))
+            .WithEnvironment("MM_GITLABSETTINGS_USERAPIENDPOINT",
+                ReferenceExpression.Create($"{keycloak.GetEndpoint("http-internal")}/realms/agileplanner/protocol/openid-connect/userinfo"))
+            .WaitFor(mattermostDb)
+            .WaitFor(keycloak)
+            .WaitForCompletion(identityProvisioner);
+
         // Jenkins CI: file-based (volume), configured entirely by configuration-as-code baked
         // into the image (Jenkins/casc.yaml) — no setup wizard, pipeline+git+gitea plugins
         // preinstalled, and a seeded "demo-pipeline" job. Jobs reach Gitea container-to-
         // container at http://gitea.dev.internal:3000. Jenkins' own port is NOT published on
         // the host: its reverse-proxy security realm trusts X-Forwarded-* identity headers,
         // so every request must come through the SSO gateway below.
-        var jenkins = builder.AddDockerfile("jenkins", "../Jenkins", "DockerFile")
+        var jenkins = builder.AddDockerfile("jenkins", "../AgilePlanner.Plugins.Jenkins", "DockerFile")
             .WithHttpEndpoint(targetPort: 8080, name: "http")
             .WithVolume("jenkins-data", "/var/jenkins_home")
             .WithEnvironment("JENKINS_PUBLIC_URL", jenkinsPublicUrl + "/")
@@ -300,7 +395,7 @@ public partial class Program
         // WIKIJS_URL, not a raw hostname), then finalizes it with the default admin account so the
         // wiki comes up ready to use (login is by email). On a re-run where the wiki is already
         // configured there is no setup server, so the /finalize POST 404s harmlessly.
-        var wikijsSetupScript = LoadScript(builder, "../Wiki.js/setup.sh");
+        var wikijsSetupScript = LoadScript(builder, "../AgilePlanner.Plugins.WikiJs/setup.sh");
 
         builder.AddContainer("wikijs-setup", "curlimages/curl", "latest")
             .WithEntrypoint("/bin/sh")
@@ -321,7 +416,7 @@ public partial class Program
         // NOTE: the image's entrypoint runs this as root, but the gitea CLI refuses to run as
         // root — every call goes through `su-exec git`. Scopes must be repeated flags (a single
         // space-separated string would be stored as one bogus scope).
-        var giteaOidcScript = LoadScript(builder, "../Gitea/oidc-setup.sh");
+        var giteaOidcScript = LoadScript(builder, "../AgilePlanner.Plugins.Gitea/oidc-setup.sh");
 
         builder.AddContainer("gitea-oidc-setup", "gitea/gitea", "1.22")
             // Same data volume as Gitea → same app.ini (DB config + SECRET_KEY used to encrypt the
@@ -350,7 +445,7 @@ public partial class Program
         // the BROWSER follows authorizationURL/logoutURL (public Keycloak), while the Wiki.js
         // CONTAINER calls tokenURL/userInfoURL (internal Keycloak). KC_HOSTNAME pins the token
         // issuer to the public URL, so `issuer` uses the public realm URL.
-        var wikijsOidcScript = LoadScript(builder, "../Wiki.js/oidc-setup.sh");
+        var wikijsOidcScript = LoadScript(builder, "../AgilePlanner.Plugins.WikiJs/oidc-setup.sh");
 
         builder.AddContainer("wikijs-oidc-setup", "alpine", "3.20")
             .WithEntrypoint("/bin/sh")
