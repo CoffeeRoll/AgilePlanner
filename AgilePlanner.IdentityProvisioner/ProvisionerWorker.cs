@@ -1,3 +1,4 @@
+using System.Globalization;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,8 @@ public sealed class ProvisionerWorker(
 
             await keycloak.AuthenticateAsync(options.AdminUsername, options.AdminPassword, stoppingToken);
             await keycloak.EnsureRealmAsync(options.Realm, stoppingToken);
+            // Permit custom user attributes (needed for Mattermost's per-user "mattermost_id").
+            await keycloak.EnsureUnmanagedUserAttributesAsync(options.Realm, stoppingToken);
 
             var scopeId = await keycloak.EnsureClientScopeAsync(options.Realm, options.WebScope, stoppingToken);
             await keycloak.EnsureWebClientAsync(
@@ -45,12 +48,19 @@ public sealed class ProvisionerWorker(
                 options.Realm, options.WikiClientId, options.WikiClientSecret, stoppingToken);
             await keycloak.EnsureConfidentialClientAsync(
                 options.Realm, options.JenkinsClientId, options.JenkinsClientSecret, stoppingToken);
+            // Mattermost's SSO client carries extra user-API mappers (see the method).
+            await keycloak.EnsureMattermostClientAsync(
+                options.Realm, options.MattermostClientId, options.MattermostClientSecret, stoppingToken);
 
             var adminRole = await keycloak.EnsureRealmRoleAsync(options.Realm, "admin", stoppingToken);
 
             // Admin user (gets the realm "admin" role).
             var adminId = await keycloak.EnsureUserAsync(options.DefaultUser, options.Realm, stoppingToken);
             await keycloak.AssignRealmRoleAsync(options.Realm, adminId, adminRole, stoppingToken);
+            await keycloak.EnsureUserAttributeAsync(
+                options.Realm, adminId, "mattermost_id", MattermostId(options.DefaultUser.Username), stoppingToken);
+            await keycloak.EnsureUserAttributeAsync(
+                options.Realm, adminId, "mattermost_username", MattermostUsername(options.DefaultUser.Username), stoppingToken);
             await SeedApplicationUserAsync(scope.ServiceProvider, adminId, options.DefaultUser, stoppingToken);
 
             // Non-admin member users for testing the normal and multi-user workflows. No admin
@@ -59,6 +69,10 @@ public sealed class ProvisionerWorker(
             foreach (var memberUser in options.MemberUsers)
             {
                 var memberId = await keycloak.EnsureUserAsync(memberUser, options.Realm, stoppingToken);
+                await keycloak.EnsureUserAttributeAsync(
+                    options.Realm, memberId, "mattermost_id", MattermostId(memberUser.Username), stoppingToken);
+                await keycloak.EnsureUserAttributeAsync(
+                    options.Realm, memberId, "mattermost_username", MattermostUsername(memberUser.Username), stoppingToken);
                 await SeedApplicationUserAsync(scope.ServiceProvider, memberId, memberUser, stoppingToken);
             }
 
@@ -103,4 +117,30 @@ public sealed class ProvisionerWorker(
         await dbContext.SaveChangesAsync(ct);
         _logger.LogInformation("Seeded application user for '{Username}'.", user.Username);
     }
+
+    /// <summary>
+    /// Derives a stable positive numeric id from a username via a 32-bit FNV-1a hash.
+    /// Mattermost's OAuth user API requires an integer id; Keycloak's subject is a UUID,
+    /// so we expose this deterministic value as the per-user "mattermost_id" attribute.
+    /// </summary>
+    private static string MattermostId(string username)
+    {
+        uint hash = 2166136261;
+        foreach (var c in username)
+        {
+            hash ^= c;
+            hash *= 16777619;
+        }
+        return ((long)hash).ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// The username Mattermost should show for a realm user (exposed as the
+    /// "mattermost_username" attribute and mapped into the SSO client's username/login
+    /// claims). Identical to the realm username except for "admin": that's a reserved route
+    /// name in Mattermost, whose signup would fall back to a random string, so the seeded
+    /// admin surfaces as "sysadmin" instead.
+    /// </summary>
+    private static string MattermostUsername(string username) =>
+        string.Equals(username, "admin", StringComparison.OrdinalIgnoreCase) ? "sysadmin" : username;
 }

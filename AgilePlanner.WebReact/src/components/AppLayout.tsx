@@ -27,6 +27,7 @@ import ListAltIcon from "@mui/icons-material/ListAlt";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
 import BarChartIcon from "@mui/icons-material/BarChart";
+import GroupsIcon from "@mui/icons-material/Groups";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
 import ChecklistIcon from "@mui/icons-material/Checklist";
 import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
@@ -303,6 +304,7 @@ function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pa
     ...(features.sprints
       ? [{ label: "Archive", icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive` }]
       : []),
+    { label: "Team", icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
     ...(isAdmin
       ? [{ label: "Settings", icon: <SettingsIcon fontSize="small" />, to: `${base}/settings`, selected: pathname === `${base}/settings` }]
       : []),

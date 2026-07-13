@@ -24,6 +24,8 @@ public class KeycloakOptions
     public string WikiClientSecret { get; set; } = "wikijs-dev-secret";
     public string JenkinsClientId { get; set; } = "jenkins";
     public string JenkinsClientSecret { get; set; } = "jenkins-dev-secret";
+    public string MattermostClientId { get; set; } = "mattermost";
+    public string MattermostClientSecret { get; set; } = "mattermost-dev-secret";
 
     public DefaultUserOptions DefaultUser { get; set; } = new();
 

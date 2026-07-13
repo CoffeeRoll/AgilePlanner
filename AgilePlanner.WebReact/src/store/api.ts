@@ -64,6 +64,7 @@ import type {
   ProjectDto,
   ReorderCardDto,
   ScheduleCardDto,
+  MemberContactDto,
   ProjectMemberDto,
   ProjectRole,
   SprintDto,
@@ -588,6 +589,12 @@ export const api = createApi({
       query: (projectId) => `projects/${projectId}/members`,
       providesTags: ["Members"],
     }),
+    // Live external-service handles (Mattermost ...) keyed by member email. Deliberately
+    // short-lived cache: a rename on the service should show on the next page visit.
+    getMemberContacts: build.query<MemberContactDto[], number>({
+      query: (projectId) => `projects/${projectId}/members/contacts`,
+      keepUnusedDataFor: 15,
+    }),
     addMember: build.mutation<ProjectMemberDto, { projectId: number; body: AddProjectMemberDto }>({
       query: ({ projectId, body }) => ({ url: `projects/${projectId}/members`, method: "POST", body }),
       invalidatesTags: ["Members"],
@@ -725,6 +732,7 @@ export const {
   useGetCommentsQuery,
   useAddCommentMutation,
   useGetMembersQuery,
+  useGetMemberContactsQuery,
   useAddMemberMutation,
   useUpdateMemberRoleMutation,
   useRemoveMemberMutation,

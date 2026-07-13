@@ -446,6 +446,16 @@ export interface ProjectMemberDto {
   role: ProjectRole;
 }
 
+/** A member's handle on an external communication service (Mattermost …), resolved live by
+ * email — never persisted, so renames on the service show up on the next fetch. */
+export interface MemberContactDto {
+  provider: string;
+  providerName: string;
+  email: string;
+  handle: string;
+  url?: string | null;
+}
+
 export interface UserDto {
   id: string;
   identityProviderId: string;
