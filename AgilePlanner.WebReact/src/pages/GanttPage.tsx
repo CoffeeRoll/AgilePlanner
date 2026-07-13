@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
-import { Alert, Box, Button, Chip, IconButton, Link, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, IconButton, Link, Paper, Stack, Tooltip, Typography } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ListAltIcon from "@mui/icons-material/ListAlt";
+import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
+import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import {
   useGetProjectCardsQuery,
   useGetProjectQuery,
@@ -36,6 +38,8 @@ type Row =
       depth: number;
       collapsible?: boolean;
       collapsed?: boolean;
+      /** For tasks under an epic: the parent epic's color, shown as a left stripe. */
+      epicColor?: string;
       /** For epics: completed vs total child tasks, drives the bar's progress fill. */
       progress?: { done: number; total: number };
     }
@@ -80,6 +84,16 @@ export default function GanttPage() {
       return next;
     });
 
+  // Epics that actually have tasks under them (the only ones the collapse toggle affects).
+  const collapsibleEpicIds = useMemo(() => {
+    const withTasks = new Set(
+      cards.filter((c) => c.type !== CardType.Epic && c.epicId != null).map((c) => c.epicId as number),
+    );
+    return cards.filter((c) => c.type === CardType.Epic && withTasks.has(c.id)).map((c) => c.id);
+  }, [cards]);
+  const allCollapsed =
+    collapsibleEpicIds.length > 0 && collapsibleEpicIds.every((id) => collapsedEpics.has(id));
+
   // Epics with their tasks beneath them (hidden when the epic is collapsed), then tasks
   // outside any epic.
   const rows = useMemo<Row[]>(() => {
@@ -99,7 +113,9 @@ export default function GanttPage() {
         progress: { done, total: children.length },
       });
       if (!collapsed) {
-        for (const t of children) result.push({ kind: "card", card: t, depth: 1 });
+        // Match the epic bar's color resolution so the stripe reads as "this epic".
+        const stripe = epic.color ?? "#7E57C2";
+        for (const t of children) result.push({ kind: "card", card: t, depth: 1, epicColor: stripe });
       }
     }
     const loose = tasks.filter((t) => t.epicId == null);
@@ -244,9 +260,22 @@ export default function GanttPage() {
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
         <Typography variant="h4">Timeline</Typography>
-        <Button startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${projectId}`}>
-          Plan work
-        </Button>
+        <Stack direction="row" spacing={1} alignItems="center">
+          {collapsibleEpicIds.length > 0 && (
+            <Tooltip title={allCollapsed ? "Expand all epics" : "Collapse all epics"}>
+              <IconButton
+                size="small"
+                onClick={() => setCollapsedEpics(allCollapsed ? new Set() : new Set(collapsibleEpicIds))}
+                aria-label={allCollapsed ? "Expand all epics" : "Collapse all epics"}
+              >
+                {allCollapsed ? <UnfoldMoreIcon fontSize="small" /> : <UnfoldLessIcon fontSize="small" />}
+              </IconButton>
+            </Tooltip>
+          )}
+          <Button startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${projectId}`}>
+            Plan work
+          </Button>
+        </Stack>
       </Stack>
       <Typography variant="body2" color="text.secondary" mb={2}>
         Gantt-style planning: drag a bar to move it, drag its edges to change the start or due date,
@@ -310,6 +339,7 @@ export default function GanttPage() {
                   dragging={drag?.id === row.card.id}
                   collapsible={row.collapsible}
                   collapsed={row.collapsed}
+                  epicColor={row.epicColor}
                   progress={row.progress}
                   onToggleCollapse={() => toggleEpic(row.card.id)}
                   onBeginDrag={beginDrag}
@@ -343,6 +373,7 @@ interface GanttRowProps {
   dragging: boolean;
   collapsible?: boolean;
   collapsed?: boolean;
+  epicColor?: string;
   progress?: { done: number; total: number };
   onToggleCollapse?: () => void;
   onBeginDrag: (e: React.PointerEvent, c: CardDto, mode: "move" | "start" | "due") => void;
@@ -350,7 +381,7 @@ interface GanttRowProps {
   onScheduleDefault: () => void;
 }
 
-function GanttRow({ card, depth, bar, chartStart, chartW, weekends, todayX, canEdit, dragging, collapsible, collapsed, progress, onToggleCollapse, onBeginDrag, onOpen, onScheduleDefault }: GanttRowProps) {
+function GanttRow({ card, depth, bar, chartStart, chartW, weekends, todayX, canEdit, dragging, collapsible, collapsed, epicColor, progress, onToggleCollapse, onBeginDrag, onOpen, onScheduleDefault }: GanttRowProps) {
   const isEpic = card.type === CardType.Epic;
   const closed = card.state === "Closed";
   const barColor = closed ? "#66996b" : isEpic ? card.color ?? "#7E57C2" : "#1b6ec2";
@@ -386,6 +417,10 @@ function GanttRow({ card, depth, bar, chartStart, chartW, weekends, todayX, canE
         }}
         onClick={onOpen}
       >
+        {/* Left stripe grouping a task under its epic (matches the epic's color). */}
+        {depth > 0 && epicColor && (
+          <Box sx={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, bgcolor: epicColor }} />
+        )}
         {isEpic && (
           <IconButton
             size="small"

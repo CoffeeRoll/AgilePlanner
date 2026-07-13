@@ -16,14 +16,17 @@ import {
   Link as MuiLink,
   MenuItem,
   Paper,
+  Popover,
   Stack,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CloseIcon from "@mui/icons-material/Close";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import CloneCardButton from "./CloneCardButton";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
@@ -74,7 +77,28 @@ interface Props {
   embedded?: boolean;
 }
 
-const EPIC_COLORS = ["#7E57C2", "#1B6EC2", "#00838F", "#2E7D32", "#F9A825", "#EF6C00", "#C62828", "#546E7A"];
+// Curated epic swatches, ordered around the hue wheel. All mid-tone so the white epic-chip
+// text stays legible; a custom picker below covers anything not here.
+const EPIC_COLORS = [
+  "#C62828", // red
+  "#AD1457", // pink
+  "#6A1B9A", // purple
+  "#7E57C2", // deep purple
+  "#3949AB", // indigo
+  "#1B6EC2", // blue
+  "#0277BD", // light blue
+  "#00838F", // cyan
+  "#00695C", // teal
+  "#2E7D32", // green
+  "#558B2F", // light green
+  "#9E9D24", // lime
+  "#F9A825", // amber
+  "#EF6C00", // orange
+  "#D84315", // deep orange
+  "#6D4C41", // brown
+  "#546E7A", // blue grey
+  "#757575", // grey
+];
 
 /** Modal by default; an inline bordered panel when embedded. */
 function Shell({ embedded, onClose, children }: { embedded: boolean; onClose: () => void; children: ReactNode }) {
@@ -136,6 +160,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [startDate, setStartDate] = useState(""); // yyyy-MM-dd
   const [dueDate, setDueDate] = useState("");
   const [color, setColor] = useState("");
+  const [colorAnchor, setColorAnchor] = useState<HTMLElement | null>(null);
   const [priority, setPriority] = useState("");
   const [creator, setCreator] = useState("");
   const [newComment, setNewComment] = useState("");
@@ -507,25 +532,125 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
                 Epic color
               </Typography>
-              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                {EPIC_COLORS.map((c) => (
+              {/* Collapsed: just the current color. Click to open the full palette. */}
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Tooltip title="Choose epic color">
                   <Box
-                    key={c}
-                    onClick={() => setColor(color === c ? "" : c)}
+                    role="button"
+                    aria-label="Choose epic color"
+                    onClick={(e) => setColorAnchor(e.currentTarget)}
                     sx={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: "50%",
-                      bgcolor: c,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1,
+                      px: 1,
+                      py: 0.5,
+                      borderRadius: 1,
                       cursor: "pointer",
-                      border: color === c ? "3px solid #212121" : "3px solid transparent",
+                      border: (t) => `1px solid ${t.palette.divider}`,
+                      "&:hover": { bgcolor: "action.hover" },
                     }}
-                  />
-                ))}
-                <Button size="small" disabled={!color} onClick={() => setColor("")}>
-                  Clear
-                </Button>
+                  >
+                    <Box
+                      sx={{
+                        width: 22,
+                        height: 22,
+                        borderRadius: "50%",
+                        flexShrink: 0,
+                        bgcolor: color || "transparent",
+                        border: (t) => (color ? "none" : `2px dashed ${t.palette.text.disabled}`),
+                      }}
+                    />
+                    <Typography variant="body2" color={color ? "text.primary" : "text.secondary"}>
+                      {color ? color.toUpperCase() : "No color"}
+                    </Typography>
+                    <ExpandMoreIcon fontSize="small" sx={{ color: "text.secondary" }} />
+                  </Box>
+                </Tooltip>
               </Stack>
+
+              <Popover
+                open={Boolean(colorAnchor)}
+                anchorEl={colorAnchor}
+                onClose={() => setColorAnchor(null)}
+                anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+              >
+                <Box sx={{ p: 1.5, width: 232 }}>
+                  <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                    {EPIC_COLORS.map((c) => (
+                      <Box
+                        key={c}
+                        onClick={() => {
+                          setColor(color === c ? "" : c);
+                          setColorAnchor(null);
+                        }}
+                        sx={{
+                          width: 28,
+                          height: 28,
+                          borderRadius: "50%",
+                          bgcolor: c,
+                          cursor: "pointer",
+                          border: color === c ? "3px solid #212121" : "3px solid transparent",
+                        }}
+                      />
+                    ))}
+                    {/* Custom color: any hex via the native picker. When a non-preset color is
+                        chosen the swatch shows it (and reads as selected); otherwise it shows a
+                        rainbow hint. */}
+                    {(() => {
+                      const isCustom = !!color && !EPIC_COLORS.includes(color);
+                      return (
+                        <Tooltip title="Custom color">
+                          <Box
+                            component="label"
+                            sx={{
+                              position: "relative",
+                              width: 28,
+                              height: 28,
+                              borderRadius: "50%",
+                              cursor: "pointer",
+                              display: "block",
+                              background: isCustom
+                                ? color
+                                : "conic-gradient(#f44336,#ff9800,#ffeb3b,#4caf50,#00bcd4,#3f51b5,#9c27b0,#f44336)",
+                              border: isCustom ? "3px solid #212121" : "3px solid transparent",
+                            }}
+                          >
+                            <input
+                              type="color"
+                              aria-label="Custom epic color"
+                              value={color || "#7E57C2"}
+                              onChange={(e) => setColor(e.target.value)}
+                              style={{
+                                position: "absolute",
+                                inset: 0,
+                                width: "100%",
+                                height: "100%",
+                                opacity: 0,
+                                cursor: "pointer",
+                                border: 0,
+                                padding: 0,
+                              }}
+                            />
+                          </Box>
+                        </Tooltip>
+                      );
+                    })()}
+                  </Stack>
+                  <Divider sx={{ my: 1 }} />
+                  <Button
+                    size="small"
+                    fullWidth
+                    disabled={!color}
+                    onClick={() => {
+                      setColor("");
+                      setColorAnchor(null);
+                    }}
+                  >
+                    Clear color
+                  </Button>
+                </Box>
+              </Popover>
             </Box>
           )}
 
@@ -561,7 +686,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 placeholder={"Add a detailed description, acceptance criteria, links…\nMarkdown, ```mermaid diagrams, and $LaTeX$ supported."}
               />
             ) : (
-              <Paper variant="outlined" sx={{ p: 1.5, minHeight: 96, bgcolor: "board.bucket" }}>
+              <Paper variant="outlined" sx={{ p: 1.5, minHeight: 96, bgcolor: "action.hover" }}>
                 {description.trim() ? (
                   <MarkdownView>{description}</MarkdownView>
                 ) : (

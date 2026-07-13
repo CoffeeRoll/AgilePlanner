@@ -15,6 +15,7 @@ import {
   Stack,
   TextField,
   Toolbar,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -201,14 +202,14 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
                 </ListSubheader>
               }
             >
-              <Box sx={{ px: 2, pb: 1 }}>
+              <Stack direction="row" spacing={0.5} alignItems="center" sx={{ px: 2, pb: 1 }}>
                 <TextField
                   select
                   size="small"
-                  fullWidth
                   value={current ? String(current.id) : ""}
                   onChange={(e) => switchProject(Number(e.target.value))}
                   aria-label="Switch project"
+                  sx={{ flex: 1, minWidth: 0 }}
                 >
                   {/* A public project reached from the Projects page is shown while viewed,
                       but only assigned projects are offered as switch targets. */}
@@ -223,7 +224,23 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
                     </MenuItem>
                   ))}
                 </TextField>
-              </Box>
+                {/* Project settings sits beside the picker (admin only) instead of taking a
+                    nav row, keeping the menu short enough to avoid a scrollbar. */}
+                {current && current.myRole === ProjectRole.Admin && (
+                  <Tooltip title="Project settings">
+                    <IconButton
+                      component={RouterLink}
+                      to={`/projects/${current.id}/settings`}
+                      onClick={onNavigate}
+                      color={location.pathname === `/projects/${current.id}/settings` ? "primary" : "default"}
+                      size="small"
+                      aria-label="Project settings"
+                    >
+                      <SettingsIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                )}
+              </Stack>
               {current && <ProjectNav project={current} pathname={location.pathname} onNavigate={onNavigate} />}
             </List>
           </>
@@ -232,7 +249,18 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
 
       <Divider />
       <List>
-        <ListItem disablePadding>
+        {/* Profile row with the light/dark toggle beside it, so the theme switch doesn't
+            take its own row. */}
+        <ListItem
+          disablePadding
+          secondaryAction={
+            <Tooltip title={themeMode === "dark" ? "Light mode" : "Dark mode"}>
+              <IconButton edge="end" onClick={toggleTheme} aria-label="Toggle light/dark mode">
+                {themeMode === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
+              </IconButton>
+            </Tooltip>
+          }
+        >
           <ListItemButton
             component={RouterLink}
             to="/profile"
@@ -243,14 +271,6 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
               <UserAvatar name={displayName} imageUrl={me?.profileImageUrl} size={28} tooltip={false} />
             </ListItemIcon>
             <ListItemText primary={displayName || "Profile"} secondary="Settings" />
-          </ListItemButton>
-        </ListItem>
-        <ListItem disablePadding>
-          <ListItemButton onClick={toggleTheme}>
-            <ListItemIcon sx={{ minWidth: 40 }}>
-              {themeMode === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
-            </ListItemIcon>
-            <ListItemText primary={themeMode === "dark" ? "Light mode" : "Dark mode"} />
           </ListItemButton>
         </ListItem>
         <ListItem disablePadding>
@@ -271,43 +291,41 @@ function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pa
   const { data: boards = [] } = useGetBoardsByProjectQuery(project.id);
   // The project-level board (sprint boards also appear in this list).
   const primaryBoard = boards.find((b) => b.sprintId == null) ?? boards[0];
-  const isAdmin = project.myRole === ProjectRole.Admin;
   const features = projectFeatures(project);
   const base = `/projects/${project.id}`;
   const onBoardOfProject = primaryBoard != null && pathname === `/boards/${primaryBoard.id}`;
 
+  // Ordered most-used first. Feature-gated entries drop out when the feature is off.
   const subItems = [
-    { label: "Planning", icon: <ListAltIcon fontSize="small" />, to: base, selected: pathname === base },
     ...(primaryBoard
       ? [{ label: "Board", icon: <ViewKanbanIcon fontSize="small" />, to: `/boards/${primaryBoard.id}`, selected: onBoardOfProject }]
+      : []),
+    { label: "Planning", icon: <ListAltIcon fontSize="small" />, to: base, selected: pathname === base },
+    ...(features.sprints
+      ? [{ label: "Sprints", icon: <DirectionsRunIcon fontSize="small" />, to: `${base}/sprints`, selected: pathname === `${base}/sprints` }]
       : []),
     ...(features.epics
       ? [{ label: "Epics", icon: <AccountTreeIcon fontSize="small" />, to: `${base}/epics`, selected: pathname === `${base}/epics` }]
       : []),
-    { label: "Requirements", icon: <FactCheckIcon fontSize="small" />, to: `${base}/requirements`, selected: pathname === `${base}/requirements` },
-    { label: "Pipelines", icon: <RocketLaunchIcon fontSize="small" />, to: `${base}/pipelines`, selected: pathname === `${base}/pipelines` },
-    ...(features.testPlans
-      ? [{ label: "Test plans", icon: <ChecklistIcon fontSize="small" />, to: `${base}/testplans`, selected: pathname === `${base}/testplans` }]
-      : []),
-    ...(features.sprints
-      ? [{ label: "Sprints", icon: <DirectionsRunIcon fontSize="small" />, to: `${base}/sprints`, selected: pathname === `${base}/sprints` }]
-      : []),
     ...(features.gantt
       ? [{ label: "Timeline", icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/gantt`, selected: pathname === `${base}/gantt` }]
+      : []),
+    { label: "Requirements", icon: <FactCheckIcon fontSize="small" />, to: `${base}/requirements`, selected: pathname === `${base}/requirements` },
+    ...(features.reports
+      ? [{ label: "Reports", icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` }]
       : []),
     ...(features.poker
       ? [{ label: "Poker", icon: <StyleIcon fontSize="small" />, to: `${base}/poker`, selected: pathname === `${base}/poker` }]
       : []),
-    ...(features.reports
-      ? [{ label: "Reports", icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` }]
+    ...(features.testPlans
+      ? [{ label: "Test plans", icon: <ChecklistIcon fontSize="small" />, to: `${base}/testplans`, selected: pathname === `${base}/testplans` }]
       : []),
+    { label: "Pipelines", icon: <RocketLaunchIcon fontSize="small" />, to: `${base}/pipelines`, selected: pathname === `${base}/pipelines` },
     ...(features.sprints
       ? [{ label: "Archive", icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive` }]
       : []),
     { label: "Team", icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
-    ...(isAdmin
-      ? [{ label: "Settings", icon: <SettingsIcon fontSize="small" />, to: `${base}/settings`, selected: pathname === `${base}/settings` }]
-      : []),
+    // Settings lives beside the project picker (see SidebarContent), not as a nav row.
   ];
 
   return (
