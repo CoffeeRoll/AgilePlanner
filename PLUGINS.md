@@ -32,9 +32,9 @@ the API has no compile-time reference to them. The pieces:
 - **`AgilePlanner.PluginSdk`** — the contract: `IAgilePlannerPlugin` (the entry point),
   `IResourceProvider`, `ResourceDescriptor`/`ResourceRefSnapshot`, `ProviderEndpointOptions`,
   and optional capabilities like `IWikiPageProvisioner`. Plugins reference ONLY this.
-- **A plugin project** (`AgilePlanner.Plugins.Gitea` / `.WikiJs` / `.Jenkins` are the shipped
-  examples): implements `IAgilePlannerPlugin.ConfigureServices(services, configuration)` and
-  registers its providers, options bindings, and HTTP clients there.
+- **A plugin project** (`AgilePlanner.Plugins.Gitea` / `.WikiJs` / `.Jenkins` / `.Mattermost`
+  are the shipped examples): implements `IAgilePlannerPlugin.ConfigureServices(services,
+  configuration)` and registers its providers, options bindings, and HTTP clients there.
 - **The loader** (`PluginLoader` in the API): at startup it scans `plugins/<Name>/` folders
   (probing the content root and the binary directory), loads each plugin in its own
   `AssemblyLoadContext` — so plugins can carry private dependencies without clashing — and
@@ -203,9 +203,9 @@ it). The link is a `// shared: ST-{n}` marker inside the generated Jenkinsfile's
 survives code-view edits and round-trips. Build-status webhooks and pushing the Jenkinsfile
 into the repo are natural next steps on this foundation.
 
-## Source control & CI capabilities (optional plugin interfaces)
+## Source control, CI & contact capabilities (optional plugin interfaces)
 
-Beyond `IResourceProvider`, the SDK defines two optional capabilities a plugin can register
+Beyond `IResourceProvider`, the SDK defines optional capabilities a plugin can register
 in `ConfigureServices`; the host fans out to every registered implementation, filtered per
 project through the plugin gate, so controllers and UIs stay provider-agnostic:
 
@@ -238,6 +238,15 @@ project through the plugin gate, so controllers and UIs stay provider-agnostic:
   back to `buildWithParameters`. The result message says which identity started the build.
   The stack seeds a `demo-pipeline` job — paste `http://localhost:8090/job/demo-pipeline/`
   into a pipeline's references to verify the whole path.
+- **`IMemberContactProvider`** (implemented by the Mattermost plugin) — `GetContactsAsync(emails)`
+  → each project member's current handle on an external communication service plus a DM deep
+  link. Powers the **contact chips on the project Team page** (`GET api/v1/projects/{id}/members/contacts`,
+  member-gated). Lookups are **live and never persisted** — the Mattermost provider logs in as a
+  service account and resolves each member email to its Mattermost username on every call, so a
+  username change on the service shows up on the next Team-page fetch. Members with no account on
+  the service simply have no chip; a down service degrades to no chips (never throws). The
+  companion Mattermost container (`AgilePlanner.Plugins.Mattermost/DockerFile`) bootstraps the
+  `AgilePlanner` team every SSO user auto-joins, plus the lookup service account.
 
 ## Frontend plugins
 
