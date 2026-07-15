@@ -1,12 +1,17 @@
 using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
+using AgilePlanner.PluginSdk;
 using AutoMapper;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services;
@@ -20,6 +25,9 @@ public class CardService(
     IProjectRepository _projectRepository,
     ProjectGraphCache _projectGraph,
     ICardLinkRepository _cardLinkRepository,
+    IEnumerable<ICardLifecycleHook> _lifecycleHooks,
+    IEnumerable<ICardFieldContributor> _fieldContributors,
+    PluginGate _pluginGate,
     IMapper _mapper,
     ILogger<CardService> _logger) : ICardService
 {
@@ -71,6 +79,116 @@ public class CardService(
         card.CompletedAt = card.State == WorkflowState.ClosedName
             ? card.CompletedAt ?? DateTime.UtcNow
             : null;
+    }
+
+    private static CardSnapshot Snapshot(Card card) => new()
+    {
+        Id = card.Id,
+        ProjectId = card.ProjectId,
+        Number = card.Number,
+        Title = card.Title,
+        Type = (int)card.Type,
+        State = card.State,
+        AssignedUserId = card.AssignedUserId,
+        CompletedAt = card.CompletedAt,
+    };
+
+    /// <summary>Merges values into the card's PluginState under the given plugin key. Null
+    /// values remove the entry; other plugins' sections are untouched.</summary>
+    private static void MergePluginState(Card card, string pluginKey, IReadOnlyDictionary<string, object?> values)
+    {
+        var root = card.PluginState is null
+            ? new JsonObject()
+            : JsonNode.Parse(card.PluginState.RootElement.GetRawText()) as JsonObject ?? new JsonObject();
+
+        JsonObject section;
+        if (root[pluginKey] is JsonObject existing)
+        {
+            root.Remove(pluginKey); // detach so it can be re-added below
+            section = existing;
+        }
+        else
+        {
+            section = new JsonObject();
+        }
+
+        foreach (var pair in values)
+        {
+            if (pair.Value is null)
+            {
+                section.Remove(pair.Key);
+            }
+            else
+            {
+                section[pair.Key] = JsonSerializer.SerializeToNode(pair.Value);
+            }
+        }
+
+        root[pluginKey] = section;
+        card.PluginState = JsonDocument.Parse(root.ToJsonString());
+    }
+
+    /// <summary>
+    /// Fans a lifecycle event out to plugin hooks (filtered per project through the plugin
+    /// gate) AFTER the core operation succeeded. A failing hook is logged and skipped —
+    /// plugins never break card operations. Returns true when a hook wrote data into the
+    /// card's plugin state (the caller persists it; ignored for deletes).
+    /// </summary>
+    private async Task<bool> RunLifecycleHooksAsync(CardLifecycleEvent lifecycleEvent, Card card)
+    {
+        var wroteData = false;
+        foreach (var hook in _lifecycleHooks)
+        {
+            if (!_pluginGate.IsEnabledForProject(hook, card.ProjectId))
+            {
+                continue;
+            }
+            try
+            {
+                var data = await hook.OnCardEventAsync(lifecycleEvent, Snapshot(card), CancellationToken.None);
+                if (data is { Count: > 0 } && lifecycleEvent != CardLifecycleEvent.Deleted)
+                {
+                    MergePluginState(card, hook.Key, data);
+                    wroteData = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Card lifecycle hook {Hook} failed for card {CardId} ({Event})",
+                    hook.Key, card.Id, lifecycleEvent);
+            }
+        }
+        return wroteData;
+    }
+
+    /// <summary>Applies plugin-contributed field values from the editor into the card's
+    /// plugin state. Only fields advertised by a contributor that is enabled for the card's
+    /// project are accepted; empty values clear the stored field.</summary>
+    private void ApplyPluginFields(Card card, Dictionary<string, Dictionary<string, string?>>? fields)
+    {
+        if (fields is null || fields.Count == 0)
+        {
+            return;
+        }
+        foreach (var pair in fields)
+        {
+            var contributor = _fieldContributors.FirstOrDefault(c =>
+                string.Equals(c.Key, pair.Key, StringComparison.OrdinalIgnoreCase) &&
+                _pluginGate.IsEnabledForProject(c, card.ProjectId));
+            if (contributor is null)
+            {
+                _logger.LogWarning("Ignored plugin fields for '{Key}': no enabled contributor", pair.Key);
+                continue;
+            }
+            var known = contributor.Fields.Select(f => f.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var accepted = pair.Value
+                .Where(kv => known.Contains(kv.Key))
+                .ToDictionary(kv => kv.Key, kv => (object?)(string.IsNullOrWhiteSpace(kv.Value) ? null : kv.Value.Trim()));
+            if (accepted.Count > 0)
+            {
+                MergePluginState(card, contributor.Key, accepted);
+            }
+        }
     }
 
     /// <summary>A card may only be assigned to a member of its project; otherwise the assignment is dropped.</summary>
@@ -149,6 +267,13 @@ public class CardService(
         newCard = await _cardRepository.AddAsync(newCard);
         _logger.LogInformation("Created card {CardId} in project {ProjectId}", newCard.Id, newCard.ProjectId);
 
+        // Plugin hooks run after the card exists (they get its id/number); any data they
+        // return lands in the card's plugin state.
+        if (await RunLifecycleHooksAsync(CardLifecycleEvent.Created, newCard))
+        {
+            newCard = await _cardRepository.UpdateAsync(newCard);
+        }
+
         return (await EnrichAsync([newCard]))[0];
     }
 
@@ -169,6 +294,8 @@ public class CardService(
         card.SprintId = dto.SprintId;
         card.Priority = dto.Priority;
         card.StoryPoints = dto.StoryPoints;
+        card.AllocatedMinutes = dto.AllocatedMinutes;
+        card.SpentMinutes = dto.SpentMinutes;
         card.StartDate = ToUtc(dto.StartDate);
         card.DueDate = ToUtc(dto.DueDate);
         card.Color = dto.Color;
@@ -189,6 +316,11 @@ public class CardService(
 
         ApplyCompletion(card);
         card.UpdatedAt = DateTime.UtcNow;
+
+        // Plugin-contributed editor fields, then update hooks — both write into the card's
+        // plugin state and are persisted by the single save below.
+        ApplyPluginFields(card, dto.PluginFields);
+        await RunLifecycleHooksAsync(CardLifecycleEvent.Updated, card);
 
         card = await _cardRepository.UpdateAsync(card);
         return (await EnrichAsync([card]))[0];
@@ -440,13 +572,19 @@ public class CardService(
         var all = await _projectGraph.GetAsync();
         if (ProjectHierarchy.ResolveArchiveDeletedCards(card.ProjectId, all))
         {
-            return await _cardRepository.DeleteAsync(id);
+            var archived = await _cardRepository.DeleteAsync(id);
+            if (archived)
+            {
+                await RunLifecycleHooksAsync(CardLifecycleEvent.Deleted, card);
+            }
+            return archived;
         }
 
         await _cardLinkRepository.DeleteForCardAsync(id);
         await _commentRepository.HardDeleteForCardAsync(id);
         await _cardRepository.HardDeleteAsync(card);
         _logger.LogInformation("Permanently deleted card {CardId} (project opts out of archiving)", id);
+        await RunLifecycleHooksAsync(CardLifecycleEvent.Deleted, card);
         return true;
     }
 

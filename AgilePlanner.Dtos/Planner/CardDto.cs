@@ -41,6 +41,11 @@ namespace AgilePlanner.Dtos.Planner
         public long? Priority { get; set; }
         public long? SortOrder { get; set; }
         public int? StoryPoints { get; set; }
+
+        /// <summary>Optional time tracking, in minutes.</summary>
+        public int? AllocatedMinutes { get; set; }
+        public int? SpentMinutes { get; set; }
+
         public DateTime? CompletedAt { get; set; }
 
         /// <summary>Optional planned start/due dates (timeline planning).</summary>
@@ -61,5 +66,9 @@ namespace AgilePlanner.Dtos.Planner
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public string CreatedByName { get; set; } = string.Empty;
+
+        /// <summary>The card's plugin state as raw JSON, keyed at the top level by plugin key
+        /// (plugin-contributed field values and lifecycle-hook data). Null when empty.</summary>
+        public string? PluginState { get; set; }
     }
 }

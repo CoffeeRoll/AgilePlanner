@@ -238,6 +238,11 @@ public partial class Program
             .WithEnvironment("OIDC_ISSUER_URL", "https://localhost:8080/realms/agileplanner")
             .WithEnvironment("OIDC_CLIENT_ID", "wikijs")
             .WithEnvironment("OIDC_CLIENT_SECRET", wikijsOidcSecret)
+            // Only these origins may FRAME the wiki (the app embeds requirement pages).
+            // Emitted as a frame-ancestors CSP by the patched security middleware — see the
+            // DockerFile. localhost:* covers the app's Aspire-assigned dev port; replace with
+            // the app's real origin in a production deployment.
+            .WithEnvironment("FRAME_ANCESTORS", "'self' https://localhost:* http://localhost:*")
             .WaitFor(wikijsDb)
             .WaitFor(keycloak)
             .WaitForCompletion(identityProvisioner);

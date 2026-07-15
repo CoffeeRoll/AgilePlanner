@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
 {
@@ -32,6 +33,10 @@ namespace AgilePlanner.Dtos.Planner
 
         public int? StoryPoints { get; set; }
 
+        /// <summary>Optional time tracking, in minutes. Full-replace (null clears).</summary>
+        public int? AllocatedMinutes { get; set; }
+        public int? SpentMinutes { get; set; }
+
         /// <summary>Optional planned start/due dates (timeline planning). Full-replace like
         /// most fields here — clients must round-trip current values.</summary>
         public DateTime? StartDate { get; set; }
@@ -41,5 +46,10 @@ namespace AgilePlanner.Dtos.Planner
 
         /// <summary>Reported-by/creator display name; null leaves it unchanged.</summary>
         public string? CreatedByName { get; set; }
+
+        /// <summary>Plugin-contributed field values, keyed by contributor key then field key
+        /// (see ICardFieldContributor). Null leaves plugin state unchanged; only keys of
+        /// contributors enabled for the project are accepted. A null value clears the field.</summary>
+        public Dictionary<string, Dictionary<string, string?>>? PluginFields { get; set; }
     }
 }

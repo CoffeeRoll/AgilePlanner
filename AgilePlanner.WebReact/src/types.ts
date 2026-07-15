@@ -110,6 +110,9 @@ export interface CardDto {
   priority?: number | null;
   sortOrder?: number | null;
   storyPoints?: number | null;
+  /** Optional time tracking, in minutes. */
+  allocatedMinutes?: number | null;
+  spentMinutes?: number | null;
   completedAt?: string | null;
   /** Optional planned start/due dates (timeline planning). */
   startDate?: string | null;
@@ -125,6 +128,8 @@ export interface CardDto {
   createdAt: string;
   updatedAt: string;
   createdByName: string;
+  /** Plugin state as raw JSON keyed by plugin key (contributed field values, hook data). */
+  pluginState?: string | null;
 }
 
 export interface CardLinkDto {
@@ -545,12 +550,34 @@ export interface UpdateCardDto {
   priority?: number | null;
   sortOrder?: number | null;
   storyPoints?: number | null;
+  /** Optional time tracking, in minutes. Full-replace (null clears). */
+  allocatedMinutes?: number | null;
+  spentMinutes?: number | null;
   /** Planned start/due dates — full-replace like most fields here; round-trip current values. */
   startDate?: string | null;
   dueDate?: string | null;
   assignedUserId?: string | null;
   /** Reported-by/creator display name; null/omitted leaves it unchanged. */
   createdByName?: string | null;
+  /** Plugin-contributed field values: contributor key -> field key -> value. Omitted leaves
+   * plugin state unchanged; empty values clear the stored field. */
+  pluginFields?: Record<string, Record<string, string | null>> | null;
+}
+
+/** One plugin's contributed card fields (rendered generically by the card editor). */
+export interface CardFieldContributorDto {
+  provider: string;
+  providerName: string;
+  fields: CardFieldDefinitionDto[];
+}
+
+export interface CardFieldDefinitionDto {
+  key: string;
+  label: string;
+  /** "text" | "number" | "date" | "select" */
+  type: string;
+  options?: string[] | null;
+  placeholder?: string | null;
 }
 
 /** Context-menu markers: each field applies only when non-null. */

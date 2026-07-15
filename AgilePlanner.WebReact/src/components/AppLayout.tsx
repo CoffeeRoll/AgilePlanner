@@ -31,7 +31,6 @@ import BarChartIcon from "@mui/icons-material/BarChart";
 import GroupsIcon from "@mui/icons-material/Groups";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
 import ChecklistIcon from "@mui/icons-material/Checklist";
-import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import InventoryIcon from "@mui/icons-material/Inventory2";
 import SettingsIcon from "@mui/icons-material/Settings";
 import StyleIcon from "@mui/icons-material/Style";
@@ -42,6 +41,7 @@ import { logout } from "../auth";
 import { useGetBoardQuery, useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectsQuery } from "../store/api";
 import { ProjectRole, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
+import { pluginNavItems } from "../plugins";
 import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
 import { prefKeys } from "../prefs";
@@ -295,38 +295,51 @@ function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pa
   const base = `/projects/${project.id}`;
   const onBoardOfProject = primaryBoard != null && pathname === `/boards/${primaryBoard.id}`;
 
-  // Ordered most-used first. Feature-gated entries drop out when the feature is off.
-  const subItems = [
+  // Ordered most-used first (orders 10..120 leave room for plugin items to slot between).
+  // Feature-gated entries drop out when the feature is off. Plugin-contributed items
+  // (e.g. the pipelines plugin's "Pipelines") are merged in by their declared order.
+  const coreItems = [
     ...(primaryBoard
-      ? [{ label: "Board", icon: <ViewKanbanIcon fontSize="small" />, to: `/boards/${primaryBoard.id}`, selected: onBoardOfProject }]
+      ? [{ order: 10, label: "Board", icon: <ViewKanbanIcon fontSize="small" />, to: `/boards/${primaryBoard.id}`, selected: onBoardOfProject }]
       : []),
-    { label: "Planning", icon: <ListAltIcon fontSize="small" />, to: base, selected: pathname === base },
+    { order: 20, label: "Planning", icon: <ListAltIcon fontSize="small" />, to: base, selected: pathname === base },
     ...(features.sprints
-      ? [{ label: "Sprints", icon: <DirectionsRunIcon fontSize="small" />, to: `${base}/sprints`, selected: pathname === `${base}/sprints` }]
+      ? [{ order: 30, label: "Sprints", icon: <DirectionsRunIcon fontSize="small" />, to: `${base}/sprints`, selected: pathname === `${base}/sprints` }]
       : []),
     ...(features.epics
-      ? [{ label: "Epics", icon: <AccountTreeIcon fontSize="small" />, to: `${base}/epics`, selected: pathname === `${base}/epics` }]
+      ? [{ order: 40, label: "Epics", icon: <AccountTreeIcon fontSize="small" />, to: `${base}/epics`, selected: pathname === `${base}/epics` }]
       : []),
     ...(features.gantt
-      ? [{ label: "Timeline", icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/gantt`, selected: pathname === `${base}/gantt` }]
+      ? [{ order: 50, label: "Timeline", icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/gantt`, selected: pathname === `${base}/gantt` }]
       : []),
-    { label: "Requirements", icon: <FactCheckIcon fontSize="small" />, to: `${base}/requirements`, selected: pathname === `${base}/requirements` },
+    { order: 60, label: "Requirements", icon: <FactCheckIcon fontSize="small" />, to: `${base}/requirements`, selected: pathname === `${base}/requirements` },
     ...(features.reports
-      ? [{ label: "Reports", icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` }]
+      ? [{ order: 70, label: "Reports", icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` }]
       : []),
     ...(features.poker
-      ? [{ label: "Poker", icon: <StyleIcon fontSize="small" />, to: `${base}/poker`, selected: pathname === `${base}/poker` }]
+      ? [{ order: 80, label: "Poker", icon: <StyleIcon fontSize="small" />, to: `${base}/poker`, selected: pathname === `${base}/poker` }]
       : []),
     ...(features.testPlans
-      ? [{ label: "Test plans", icon: <ChecklistIcon fontSize="small" />, to: `${base}/testplans`, selected: pathname === `${base}/testplans` }]
+      ? [{ order: 90, label: "Test plans", icon: <ChecklistIcon fontSize="small" />, to: `${base}/testplans`, selected: pathname === `${base}/testplans` }]
       : []),
-    { label: "Pipelines", icon: <RocketLaunchIcon fontSize="small" />, to: `${base}/pipelines`, selected: pathname === `${base}/pipelines` },
     ...(features.sprints
-      ? [{ label: "Archive", icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive` }]
+      ? [{ order: 110, label: "Archive", icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive` }]
       : []),
-    { label: "Team", icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
+    { order: 120, label: "Team", icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
     // Settings lives beside the project picker (see SidebarContent), not as a nav row.
   ];
+  const subItems = [
+    ...coreItems,
+    ...pluginNavItems
+      .filter((item) => item.isVisible?.(project) ?? true)
+      .map((item) => ({
+        order: item.order,
+        label: item.label,
+        icon: item.icon,
+        to: `${base}${item.path}`,
+        selected: pathname === `${base}${item.path}`,
+      })),
+  ].sort((a, b) => a.order - b.order);
 
   return (
     <>

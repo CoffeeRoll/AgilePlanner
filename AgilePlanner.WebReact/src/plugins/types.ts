@@ -1,5 +1,5 @@
-import type { ComponentType } from "react";
-import type { CardDto, PipelineDto, RequirementDto } from "../types";
+import type { ComponentType, ReactElement } from "react";
+import type { CardDto, PipelineDto, ProjectDto, RequirementDto } from "../types";
 import type { PipelineStep } from "../pipelines/jenkinsfile";
 
 export type ProviderChipColor = "primary" | "secondary" | "success" | "info" | "warning" | "error" | "default";
@@ -27,6 +27,22 @@ export interface PipelineSlotContext {
 export interface PipelineStepPickerContext {
   projectId: number;
   onInsert: (steps: PipelineStep[]) => void;
+}
+
+/**
+ * A project-scoped navigation menu item contributed by a plugin. Core items carry orders
+ * 10, 20, 30 … so a plugin can slot anywhere between them; items render sorted by order.
+ */
+export interface ProjectNavItem {
+  label: string;
+  /** Instantiated icon element (e.g. <RocketLaunchIcon fontSize="small" />). */
+  icon: ReactElement;
+  /** Path relative to the project base, e.g. "/pipelines" → /projects/{id}/pipelines. */
+  path: string;
+  /** Sort position among nav items (core items use 10, 20, … 120). */
+  order: number;
+  /** Optional visibility check (e.g. behind a project feature flag). Defaults to visible. */
+  isVisible?: (project: ProjectDto) => boolean;
 }
 
 /** An extra body view for the requirements editor (rendered as a toggle next to
@@ -71,4 +87,7 @@ export interface FrontendPlugin {
 
   /** Extra "add step" control per stage in the visual pipeline editor. */
   PipelineStepPicker?: ComponentType<PipelineStepPickerContext>;
+
+  /** Project-nav menu items owned by this plugin (e.g. the pipelines plugin's "Pipelines"). */
+  navItems?: ProjectNavItem[];
 }

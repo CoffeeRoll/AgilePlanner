@@ -60,6 +60,7 @@ import type {
   CreateProjectDto,
   CreateSprintDto,
   CreateSwimlaneDto,
+  CardFieldContributorDto,
   MoveCardDto,
   ProjectDto,
   ReorderCardDto,
@@ -183,6 +184,10 @@ export const api = createApi({
     }),
 
     // ---- Cards ----
+    // Plugin-contributed card fields for a project (rendered generically by the editor).
+    getCardFields: build.query<CardFieldContributorDto[], number>({
+      query: (projectId) => `cards/fields?projectId=${projectId}`,
+    }),
     getCardsByBoard: build.query<CardDto[], number>({
       query: (boardId) => `cards?boardId=${boardId}`,
       providesTags: ["Cards"],
@@ -731,6 +736,7 @@ export const {
   useCompleteSprintMutation,
   useGetCommentsQuery,
   useAddCommentMutation,
+  useGetCardFieldsQuery,
   useGetMembersQuery,
   useGetMemberContactsQuery,
   useAddMemberMutation,

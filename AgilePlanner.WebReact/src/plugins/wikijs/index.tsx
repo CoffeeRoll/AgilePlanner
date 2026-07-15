@@ -1,5 +1,16 @@
 import { useState } from "react";
-import { Button, IconButton, Link as MuiLink, Paper, Stack, Tooltip, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  IconButton,
+  Link as MuiLink,
+  Paper,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import MenuBookIcon from "@mui/icons-material/MenuBook";
 import SyncIcon from "@mui/icons-material/Sync";
 import {
@@ -72,22 +83,47 @@ function EditOnWikiAction({ requirement }: RequirementSlotContext) {
   );
 }
 
-/** The linked wiki page's live markdown, rendered inline. */
+/**
+ * The linked wiki page, either as our re-rendered markdown ("Rendered") or the actual Wiki.js
+ * page in an iframe ("Page"). Rendered mode re-renders the markdown with our own renderer, which
+ * supports fewer features than Wiki.js — so its content can be very wide (big tables, diagrams);
+ * it's kept inside a horizontal-scroll box so it never pushes past the window. Page mode embeds
+ * the real page, so nothing is re-rendered.
+ */
 function WikiPageView({ requirement }: RequirementSlotContext) {
   const wikiRef = useWikiRef(requirement.id);
   const [refresh] = useRefreshResourceMutation();
+  const [view, setView] = useState<"rendered" | "embed">("rendered");
+  const pageUrl = wikiRef?.resource.url ?? null;
+  // Only fetch the markdown when we're actually rendering it ourselves.
   const { data: content, isFetching } = useGetResourceContentQuery(wikiRef?.resource.id ?? 0, {
-    skip: !wikiRef,
+    skip: !wikiRef || view !== "rendered",
   });
 
   return (
-    <Paper variant="outlined" sx={{ p: 2, minHeight: 160, bgcolor: "board.bucket" }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
+    <Paper variant="outlined" sx={{ p: 2, minHeight: 160, bgcolor: "action.hover", maxWidth: "100%", overflow: "hidden" }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
         <Typography variant="caption" color="text.secondary">
           Live from Wiki.js
-          {content?.updatedAt ? ` · updated ${new Date(content.updatedAt).toLocaleString()}` : ""}
+          {view === "rendered" && content?.updatedAt ? ` · updated ${new Date(content.updatedAt).toLocaleString()}` : ""}
         </Typography>
         <Stack direction="row" spacing={1} alignItems="center">
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={view}
+            onChange={(_, v: "rendered" | "embed" | null) => {
+              if (v) setView(v);
+            }}
+            aria-label="Wiki view mode"
+          >
+            <ToggleButton value="rendered" sx={{ px: 1.25, py: 0.25, textTransform: "none" }}>
+              Rendered
+            </ToggleButton>
+            <ToggleButton value="embed" disabled={!pageUrl} sx={{ px: 1.25, py: 0.25, textTransform: "none" }}>
+              Page
+            </ToggleButton>
+          </ToggleButtonGroup>
           {wikiRef && (
             <Tooltip title="Re-sync the cached page title">
               <IconButton size="small" onClick={() => void refresh(wikiRef.resource.id)}>
@@ -95,19 +131,36 @@ function WikiPageView({ requirement }: RequirementSlotContext) {
               </IconButton>
             </Tooltip>
           )}
-          {wikiRef?.resource.url && (
-            <MuiLink href={wikiRef.resource.url} target="_blank" rel="noopener noreferrer" variant="caption">
+          {pageUrl && (
+            <MuiLink href={pageUrl} target="_blank" rel="noopener noreferrer" variant="caption">
               Open on wiki
             </MuiLink>
           )}
         </Stack>
       </Stack>
-      {isFetching ? (
+
+      {view === "embed" ? (
+        pageUrl ? (
+          <Box
+            component="iframe"
+            src={pageUrl}
+            title="Wiki.js page"
+            sx={{ width: "100%", height: "70vh", minHeight: 360, border: 0, borderRadius: 1, bgcolor: "background.paper" }}
+          />
+        ) : (
+          <Typography variant="body2" color="text.secondary">
+            This page has no wiki URL to embed.
+          </Typography>
+        )
+      ) : isFetching ? (
         <Typography variant="body2" color="text.secondary">
           Loading wiki page…
         </Typography>
       ) : content ? (
-        <MarkdownView>{content.body}</MarkdownView>
+        // Wide wiki content (tables, diagrams) scrolls inside this box instead of widening the page.
+        <Box sx={{ overflowX: "auto", maxWidth: "100%" }}>
+          <MarkdownView>{content.body}</MarkdownView>
+        </Box>
       ) : (
         <Typography variant="body2" color="text.secondary">
           The wiki page couldn't be loaded — is the wiki running?

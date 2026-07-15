@@ -13,6 +13,7 @@ import {
   Divider,
   FormControlLabel,
   IconButton,
+  LinearProgress,
   Link as MuiLink,
   MenuItem,
   Paper,
@@ -41,6 +42,7 @@ import {
   useGetLinkTypesQuery,
   useGetWorkflowQuery,
   useLazyGetCardQuery,
+  useGetCardFieldsQuery,
   useGetMembersQuery,
   useGetSprintsQuery,
   useSearchCardsQuery,
@@ -56,6 +58,7 @@ import MarkdownView from "./MarkdownView";
 import ReferencesPanel from "./ReferencesPanel";
 import PriorityIcon, { PRIORITIES } from "./PriorityIcon";
 import UserAvatar from "./UserAvatar";
+import { formatMinutes, parseDuration } from "../time";
 
 /** Option shape for the searchable card pickers (epic, link target). */
 interface CardOption {
@@ -75,6 +78,29 @@ interface Props {
    * a column, e.g. the planning-poker room. The close X and the save/delete footer are
    * dropped; in-card navigation (linked items) still works. */
   embedded?: boolean;
+}
+
+/** Flattens a card's plugin-state JSON into editable string values per plugin key. Complex
+ * (object/array) hook data is skipped — only scalar field values are editor-managed. */
+function parsePluginState(json?: string | null): Record<string, Record<string, string>> {
+  if (!json) return {};
+  try {
+    const root = JSON.parse(json) as Record<string, unknown>;
+    const out: Record<string, Record<string, string>> = {};
+    for (const [provider, section] of Object.entries(root)) {
+      if (section && typeof section === "object" && !Array.isArray(section)) {
+        out[provider] = {};
+        for (const [key, value] of Object.entries(section as Record<string, unknown>)) {
+          if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+            out[provider][key] = String(value);
+          }
+        }
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 // Curated epic swatches, ordered around the hue wheel. All mid-tone so the white epic-chip
@@ -142,6 +168,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const { data: members = [] } = useGetMembersQuery(active?.projectId ?? 0, { skip: !active });
   const { data: allSprints = [] } = useGetSprintsQuery(active?.projectId ?? 0, { skip: !active });
   const sprints = allSprints.filter((s) => s.status !== SprintStatus.Completed);
+  // Plugin-contributed fields for this project, rendered generically below.
+  const { data: cardFields = [] } = useGetCardFieldsQuery(active?.projectId ?? 0, { skip: !active });
 
   // Read-only when the host says so OR the caller can't edit the active card's project.
   const readOnly = readOnlyProp || (cardProject != null && !canEditProject(cardProject));
@@ -157,6 +185,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [epicSel, setEpicSel] = useState<CardOption | null>(null);
   const [epicSearch, setEpicSearch] = useState("");
   const [storyPoints, setStoryPoints] = useState("");
+  const [allocated, setAllocated] = useState(""); // human duration, e.g. "2h 30m"
+  const [spent, setSpent] = useState("");
+  const [pluginFieldValues, setPluginFieldValues] = useState<Record<string, Record<string, string>>>({});
   const [startDate, setStartDate] = useState(""); // yyyy-MM-dd
   const [dueDate, setDueDate] = useState("");
   const [color, setColor] = useState("");
@@ -192,6 +223,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       setEpicSel(active.epicId != null ? { id: active.epicId, label: active.epicTitle ?? `#${active.epicId}` } : null);
       setEpicSearch("");
       setStoryPoints(active.storyPoints != null ? String(active.storyPoints) : "");
+      setAllocated(formatMinutes(active.allocatedMinutes));
+      setSpent(formatMinutes(active.spentMinutes));
+      setPluginFieldValues(parsePluginState(active.pluginState));
       setStartDate(active.startDate ? active.startDate.slice(0, 10) : "");
       setDueDate(active.dueDate ? active.dueDate.slice(0, 10) : "");
       setColor(active.color ?? "");
@@ -241,6 +275,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     sprint !== (active.sprintId != null ? String(active.sprintId) : "") ||
     (type !== CardType.Epic && (epicSel?.id ?? null) !== (active.epicId ?? null)) ||
     storyPoints !== (active.storyPoints != null ? String(active.storyPoints) : "") ||
+    (parseDuration(allocated) ?? null) !== (active.allocatedMinutes ?? null) ||
+    (parseDuration(spent) ?? null) !== (active.spentMinutes ?? null) ||
+    JSON.stringify(pluginFieldValues) !== JSON.stringify(parsePluginState(active.pluginState)) ||
     startDate !== (active.startDate ? active.startDate.slice(0, 10) : "") ||
     dueDate !== (active.dueDate ? active.dueDate.slice(0, 10) : "") ||
     color !== (active.color ?? "") ||
@@ -281,6 +318,18 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         priority: priority === "" ? null : Number(priority),
         sortOrder: active.sortOrder,
         storyPoints: storyPoints === "" ? null : Number(storyPoints),
+        // An unparseable duration falls back to the stored value rather than clearing it.
+        allocatedMinutes: parseDuration(allocated) === undefined ? active.allocatedMinutes ?? null : parseDuration(allocated),
+        spentMinutes: parseDuration(spent) === undefined ? active.spentMinutes ?? null : parseDuration(spent),
+        pluginFields:
+          cardFields.length === 0
+            ? undefined
+            : Object.fromEntries(
+                cardFields.map((c) => [
+                  c.provider,
+                  Object.fromEntries(c.fields.map((f) => [f.key, pluginFieldValues[c.provider]?.[f.key] || null])),
+                ]),
+              ),
         startDate: startDate ? `${startDate}T00:00:00Z` : null,
         dueDate: dueDate ? `${dueDate}T00:00:00Z` : null,
         assignedUserId: assignee || null,
@@ -472,6 +521,55 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             />
           </Stack>
 
+          {/* Optional time tracking: allocation vs. time spent, with a budget bar. */}
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+            <TextField
+              label="Time allocated"
+              value={allocated}
+              onChange={(e) => setAllocated(e.target.value)}
+              placeholder="e.g. 2h 30m"
+              error={parseDuration(allocated) === undefined}
+              helperText={parseDuration(allocated) === undefined ? "Use hours/minutes, e.g. 2h 30m" : undefined}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label="Time spent"
+              value={spent}
+              onChange={(e) => setSpent(e.target.value)}
+              placeholder="e.g. 45m"
+              error={parseDuration(spent) === undefined}
+              helperText={parseDuration(spent) === undefined ? "Use hours/minutes, e.g. 45m" : undefined}
+              sx={{ flex: 1 }}
+            />
+          </Stack>
+          {(() => {
+            const alloc = parseDuration(allocated);
+            const used = parseDuration(spent);
+            if (alloc == null || alloc <= 0) return null;
+            const pct = Math.round(((used ?? 0) / alloc) * 100);
+            const over = (used ?? 0) > alloc;
+            return (
+              <Box>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <LinearProgress
+                    variant="determinate"
+                    value={Math.min(pct, 100)}
+                    color={over ? "error" : "primary"}
+                    sx={{ flexGrow: 1, height: 8, borderRadius: 4 }}
+                  />
+                  <Typography variant="caption" color={over ? "error" : "text.secondary"} sx={{ whiteSpace: "nowrap" }}>
+                    {formatMinutes(used ?? 0)} / {formatMinutes(alloc)} ({pct}%)
+                  </Typography>
+                </Stack>
+                {over && (
+                  <Typography variant="caption" color="error">
+                    Over allocation by {formatMinutes((used ?? 0) - alloc)}.
+                  </Typography>
+                )}
+              </Box>
+            );
+          })()}
+
           {type !== CardType.Epic && (
             <Autocomplete
               options={epicOptions}
@@ -653,6 +751,58 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               </Popover>
             </Box>
           )}
+
+          {/* Plugin-contributed fields (ICardFieldContributor), rendered generically and
+              stored in the card's plugin state namespaced by contributor. */}
+          {cardFields.map((contributor) => (
+            <Box key={contributor.provider}>
+              <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+                {contributor.providerName}
+              </Typography>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2} flexWrap="wrap" useFlexGap>
+                {contributor.fields.map((f) =>
+                  f.type === "select" ? (
+                    <TextField
+                      key={f.key}
+                      select
+                      label={f.label}
+                      value={pluginFieldValues[contributor.provider]?.[f.key] ?? ""}
+                      onChange={(e) =>
+                        setPluginFieldValues((prev) => ({
+                          ...prev,
+                          [contributor.provider]: { ...prev[contributor.provider], [f.key]: e.target.value },
+                        }))
+                      }
+                      sx={{ minWidth: 200, flex: 1 }}
+                    >
+                      <MenuItem value="">None</MenuItem>
+                      {(f.options ?? []).map((o) => (
+                        <MenuItem key={o} value={o}>
+                          {o}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  ) : (
+                    <TextField
+                      key={f.key}
+                      type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
+                      label={f.label}
+                      placeholder={f.placeholder ?? undefined}
+                      slotProps={f.type === "date" ? { inputLabel: { shrink: true } } : undefined}
+                      value={pluginFieldValues[contributor.provider]?.[f.key] ?? ""}
+                      onChange={(e) =>
+                        setPluginFieldValues((prev) => ({
+                          ...prev,
+                          [contributor.provider]: { ...prev[contributor.provider], [f.key]: e.target.value },
+                        }))
+                      }
+                      sx={{ minWidth: 200, flex: 1 }}
+                    />
+                  ),
+                )}
+              </Stack>
+            </Box>
+          ))}
 
           <Box>
             <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.75}>

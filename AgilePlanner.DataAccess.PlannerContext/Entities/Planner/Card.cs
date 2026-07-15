@@ -40,6 +40,12 @@ public class Card : AuditableEntity
     /// <summary>Estimation in story points.</summary>
     public int? StoryPoints { get; set; }
 
+    /// <summary>Optional time tracking: minutes allocated to the item.</summary>
+    public int? AllocatedMinutes { get; set; }
+
+    /// <summary>Optional time tracking: minutes spent so far.</summary>
+    public int? SpentMinutes { get; set; }
+
     /// <summary>Set when the card enters the "Closed" state; cleared when it leaves it.
     /// Drives sprint burndown/burnup reports.</summary>
     public DateTime? CompletedAt { get; set; }

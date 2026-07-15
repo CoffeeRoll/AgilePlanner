@@ -205,6 +205,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<int?>("AllocatedMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("AssignedUserId")
                         .HasColumnType("uuid");
 
@@ -268,6 +271,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.Property<long?>("SortOrder")
                         .HasColumnType("bigint");
+
+                    b.Property<int?>("SpentMinutes")
+                        .HasColumnType("integer");
 
                     b.Property<long?>("SprintId")
                         .HasColumnType("bigint");

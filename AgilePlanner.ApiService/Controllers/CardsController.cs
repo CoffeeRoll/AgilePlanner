@@ -1,8 +1,10 @@
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
+using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -33,6 +35,38 @@ public class CardsController(
     {
         var projectId = await svc.GetProjectIdAsync(cardId);
         return projectId is not null && await CanEditProject(projectId.Value);
+    }
+
+    // Plugin-contributed card fields for this project (see ICardFieldContributor). The card
+    // editor renders these generically; values round-trip via UpdateCardDto.PluginFields.
+    [HttpGet("fields")]
+    public async Task<IActionResult> GetFields(
+        [FromQuery] long projectId,
+        [FromServices] IEnumerable<ICardFieldContributor> contributors,
+        [FromServices] Resources.PluginGate gate)
+    {
+        if (!await CanAccessProject(projectId))
+        {
+            return Forbid();
+        }
+        var result = contributors
+            .Where(c => gate.IsEnabledForProject(c, projectId))
+            .Select(c => new CardFieldContributorDto
+            {
+                Provider = c.Key,
+                ProviderName = c.DisplayName,
+                Fields = c.Fields.Select(f => new CardFieldDefinitionDto
+                {
+                    Key = f.Key,
+                    Label = f.Label,
+                    Type = f.Type,
+                    Options = f.Options?.ToList(),
+                    Placeholder = f.Placeholder,
+                }).ToList(),
+            })
+            .Where(c => c.Fields.Count > 0)
+            .ToList();
+        return Ok(result);
     }
 
     [HttpGet]
