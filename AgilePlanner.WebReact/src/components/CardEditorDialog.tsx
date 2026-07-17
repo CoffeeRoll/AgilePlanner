@@ -261,7 +261,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const epicTerm = useDebounced(epicSel && epicSearch === epicSel.label ? "" : epicSearch);
   const { data: epicResults = [], isFetching: epicSearching } = useSearchCardsQuery(
     { projectId: active?.projectId ?? 0, search: epicTerm, type: CardType.Epic },
-    { skip: !active || type === CardType.Epic },
+    { skip: !active || type === CardType.Epic || !features.epics },
   );
   const linkTerm = useDebounced(linkSel && linkSearch === linkSel.label ? "" : linkSearch);
   // Dependencies may cross projects: "all projects" searches every project the caller can
@@ -586,7 +586,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             );
           })()}
 
-          {type !== CardType.Epic && (
+          {/* Hidden when the project has epics off (programs always do — a program milestone
+              has no epics to link to). */}
+          {features.epics && type !== CardType.Epic && (
             <Autocomplete
               options={epicOptions}
               value={epicSel}

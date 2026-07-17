@@ -19,9 +19,9 @@ import {
 } from "@mui/material";
 import { useAssignCardProgramEpicMutation } from "../store/api";
 import type { ProgramTimelineItemDto } from "../types";
+import { fmtDay, parseDay } from "./timeline/dates";
 
-const dayLabel = (d?: string | null) =>
-  d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : null;
+const dayLabel = (d?: string | null) => (d ? fmtDay(parseDay(d)) : null);
 
 /**
  * Bulk assignment of child epics to a Program Epic: every epic on the program timeline is
@@ -113,7 +113,11 @@ export default function AssignEpicsDialog({
                         : "unscheduled";
                     return (
                       <ListItem key={c.cardId} disablePadding>
-                        <ListItemButton onClick={() => toggle(c.cardId)} disabled={saving}>
+                        <ListItemButton
+                          onClick={() => toggle(c.cardId)}
+                          disabled={saving}
+                          aria-label={`${checked.has(c.cardId) ? "Unassign" : "Assign"} ${c.projectKey}-${c.number} ${c.title}`}
+                        >
                           <ListItemIcon sx={{ minWidth: 36 }}>
                             <Checkbox edge="start" size="small" checked={checked.has(c.cardId)} tabIndex={-1} disableRipple />
                           </ListItemIcon>

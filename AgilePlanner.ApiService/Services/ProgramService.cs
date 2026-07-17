@@ -88,23 +88,13 @@ public class ProgramService(
             return null;
         }
 
-        var childrenOf = all.Values
-            .Where(p => p.ParentProjectId.HasValue)
-            .ToLookup(p => p.ParentProjectId!.Value);
-        var directChildren = childrenOf[programId].OrderBy(p => p.Name).ToList();
+        var directChildren = all.Values
+            .Where(p => p.ParentProjectId == programId)
+            .OrderBy(p => p.Name)
+            .ToList();
 
         // Every descendant project (for the recursive task rollup), then all their cards.
-        var descendantIds = new List<long>();
-        var queue = new Queue<long>([programId]);
-        while (queue.Count > 0)
-        {
-            foreach (var child in childrenOf[queue.Dequeue()])
-            {
-                descendantIds.Add(child.Id);
-                queue.Enqueue(child.Id);
-            }
-        }
-        var cards = await _cardRepository.GetByProjectsAsync([programId, .. descendantIds]);
+        var cards = await _cardRepository.GetByProjectsAsync(ProjectHierarchy.SubtreeIds(programId, all));
 
         // Task counts per project-level epic: tasks are everything that isn't an epic-like type.
         var taskCounts = new Dictionary<long, (int Done, int Total)>();
@@ -202,25 +192,19 @@ public class ProgramService(
             return null;
         }
 
-        var childrenOf = all.Values
-            .Where(p => p.ParentProjectId.HasValue)
-            .ToLookup(p => p.ParentProjectId!.Value);
-        var directChildren = childrenOf[programId].OrderBy(p => p.Name).ToList();
+        var directChildren = all.Values
+            .Where(p => p.ParentProjectId == programId)
+            .OrderBy(p => p.Name)
+            .ToList();
 
         // Every descendant, remembering which DIRECT child's subtree it belongs to, so one
         // card query serves every row.
         var topOf = new Dictionary<long, long>();
         foreach (var child in directChildren)
         {
-            var queue = new Queue<long>([child.Id]);
-            while (queue.Count > 0)
+            foreach (var id in ProjectHierarchy.SubtreeIds(child.Id, all))
             {
-                var id = queue.Dequeue();
                 topOf[id] = child.Id;
-                foreach (var sub in childrenOf[id])
-                {
-                    queue.Enqueue(sub.Id);
-                }
             }
         }
         var cards = await _cardRepository.GetByProjectsAsync([programId, .. topOf.Keys]);
@@ -246,34 +230,7 @@ public class ProgramService(
             var row = c.ProjectId == programId
                 ? own
                 : rowByTop[topOf[c.ProjectId]];
-            var completed = c.CompletedAt != null;
-            var overdue = !completed && c.DueDate is DateTime due && due < today;
-            switch (c.Type)
-            {
-                case CardType.Epic:
-                case CardType.ProgramEpic:
-                    row.TotalEpics++;
-                    if (completed) { row.CompletedEpics++; }
-                    if (overdue) { row.OverdueEpics++; }
-                    break;
-                case CardType.Milestone:
-                    row.TotalMilestones++;
-                    if (completed) { row.CompletedMilestones++; }
-                    if (overdue) { row.OverdueMilestones++; }
-                    // Earliest incomplete dated milestone = the next one to watch.
-                    if (!completed && c.DueDate is DateTime d &&
-                        (row.NextMilestoneDate is null || d < row.NextMilestoneDate))
-                    {
-                        row.NextMilestoneTitle = c.Title;
-                        row.NextMilestoneDate = d;
-                        row.NextMilestoneOverdue = d < today;
-                    }
-                    break;
-                default:
-                    row.TotalTasks++;
-                    if (completed) { row.DoneTasks++; }
-                    break;
-            }
+            ProgramPlanning.Apply(row, c, today);
         }
 
         return new ProgramReportDto

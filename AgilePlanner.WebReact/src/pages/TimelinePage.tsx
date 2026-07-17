@@ -19,7 +19,8 @@ import { canEditProject } from "../permissions";
 import CardEditorDialog from "../components/CardEditorDialog";
 import TimelineItemDialog from "../components/TimelineItemDialog";
 import AssignEpicsDialog from "../components/AssignEpicsDialog";
-import TimelineChart, { type MilestoneSubLane, type TimelineGroup, type TimelineItem } from "../components/timeline/TimelineChart";
+import TimelineChart, { type TimelineGroup, type TimelineItem } from "../components/timeline/TimelineChart";
+import { buildProgramTimeline } from "../components/timeline/model";
 
 /**
  * The timeline editor for BOTH kinds of project. Regular projects plan epics/tasks/milestones
@@ -157,48 +158,10 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
   const items = useMemo(() => timeline?.items ?? [], [timeline]);
   const rawById = useMemo(() => new Map(items.map((it) => [it.cardId, it])), [items]);
 
-  const toItem = (it: ProgramTimelineItemDto): TimelineItem => ({
-    id: it.cardId,
-    refLabel: `${it.projectKey}-${it.number}`,
-    title: it.title,
-    type: it.type,
-    color: it.color,
-    startDate: it.startDate,
-    dueDate: it.dueDate,
-    progress: it.type === CardType.Milestone ? undefined : { done: it.doneTasks, total: it.totalTasks },
-    closed: it.completed,
-  });
-
-  // Own Program Epics group the child items parented to them; every other child item —
-  // including epics that predate the parenting and keep a null parent — stays visible in
-  // the "Not in a Program Epic" section. The program's OWN milestones sit on the main
-  // lane; each child project's milestones fill that project's expandable sub-lane.
-  const { groups, loose, milestones, milestoneSubLanes, candidates } = useMemo(() => {
-    const byStart = (a: ProgramTimelineItemDto, b: ProgramTimelineItemDto) =>
-      (a.startDate ?? "9999").localeCompare(b.startDate ?? "9999");
-    const ownEpics = items.filter((it) => it.type === CardType.ProgramEpic && it.projectId === programId).sort(byStart);
-    const ownEpicIds = new Set(ownEpics.map((it) => it.cardId));
-    const children = items.filter((it) => it.type !== CardType.Milestone && !ownEpicIds.has(it.cardId));
-    const allMilestones = items.filter((it) => it.type === CardType.Milestone);
-    return {
-      groups: ownEpics.map((pe) => ({
-        item: toItem(pe),
-        children: children.filter((c) => c.programEpicId === pe.cardId).sort(byStart).map(toItem),
-      })),
-      loose: children
-        .filter((c) => c.programEpicId == null || !ownEpicIds.has(c.programEpicId))
-        .sort(byStart)
-        .map(toItem),
-      milestones: allMilestones.filter((it) => it.projectId === programId).map(toItem),
-      milestoneSubLanes: (timeline?.children ?? []).map<MilestoneSubLane>((child) => ({
-        key: String(child.projectId),
-        label: `${child.key} · ${child.name}`,
-        items: allMilestones.filter((it) => it.projectId === child.projectId).map(toItem),
-      })),
-      candidates: children,
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, timeline?.children, programId]);
+  const { groups, loose, milestones, milestoneSubLanes, candidates } = useMemo(
+    () => buildProgramTimeline(items, timeline?.children ?? [], programId),
+    [items, timeline?.children, programId],
+  );
 
   // Program items open the light dialog (read-only for a child program's items); child
   // project epics open the full card editor, which turns read-only by itself when the user

@@ -161,19 +161,11 @@ public class ProjectMemberService(
         var result = new HashSet<long>(direct);
 
         // Membership in a PROGRAM extends read access to its whole subtree.
-        var childrenOf = all.Values
-            .Where(p => p.ParentProjectId.HasValue)
-            .ToLookup(p => p.ParentProjectId!.Value);
-        var queue = new Queue<long>(direct.Where(id =>
-            all.TryGetValue(id, out var p) && p.Type == ProjectType.Program));
-        while (queue.Count > 0)
+        foreach (var id in direct)
         {
-            foreach (var child in childrenOf[queue.Dequeue()])
+            if (all.TryGetValue(id, out var p) && p.Type == ProjectType.Program)
             {
-                if (result.Add(child.Id))
-                {
-                    queue.Enqueue(child.Id);
-                }
+                result.UnionWith(ProjectHierarchy.SubtreeIds(id, all));
             }
         }
         return result.ToList();

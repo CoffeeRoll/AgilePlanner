@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { CardType, type ProgramChildDto, type ProgramTimelineItemDto } from "../../types";
+import { buildProgramTimeline, isOverdue, toTimelineItem } from "./model";
+
+const PROGRAM_ID = 8;
+
+let nextId = 1;
+function item(overrides: Partial<ProgramTimelineItemDto>): ProgramTimelineItemDto {
+  return {
+    cardId: nextId++,
+    projectId: PROGRAM_ID,
+    projectKey: "APOL",
+    number: nextId,
+    title: "item",
+    type: CardType.ProgramEpic,
+    doneTasks: 0,
+    totalTasks: 0,
+    completed: false,
+    ...overrides,
+  };
+}
+
+const child: ProgramChildDto = { projectId: 9, name: "Lander", key: "LAND", isProgram: false };
+
+describe("buildProgramTimeline", () => {
+  it("groups own Program Epics with their parented child epics, sorted by start", () => {
+    const pe1 = item({ cardId: 100, startDate: "2026-09-01T00:00:00Z" });
+    const pe2 = item({ cardId: 101, startDate: "2026-08-01T00:00:00Z" });
+    const epicA = item({ cardId: 200, projectId: 9, projectKey: "LAND", type: CardType.Epic, programEpicId: 100 });
+    const epicB = item({ cardId: 201, projectId: 9, projectKey: "LAND", type: CardType.Epic, programEpicId: 101 });
+
+    const m = buildProgramTimeline([pe1, pe2, epicA, epicB], [child], PROGRAM_ID);
+
+    // pe2 starts earlier → first group; each child lands under its parent.
+    expect(m.groups.map((g) => g.item.id)).toEqual([101, 100]);
+    expect(m.groups[0].children.map((c) => c.id)).toEqual([201]);
+    expect(m.groups[1].children.map((c) => c.id)).toEqual([200]);
+    expect(m.loose).toEqual([]);
+  });
+
+  it("keeps unparented and dangling child epics visible in the loose section", () => {
+    const pe = item({ cardId: 100 });
+    const unparented = item({ cardId: 200, projectId: 9, type: CardType.Epic, programEpicId: null });
+    const dangling = item({ cardId: 201, projectId: 9, type: CardType.Epic, programEpicId: 999 });
+
+    const m = buildProgramTimeline([pe, unparented, dangling], [child], PROGRAM_ID);
+
+    expect(m.groups[0].children).toEqual([]);
+    expect(m.loose.map((c) => c.id).sort()).toEqual([200, 201]);
+  });
+
+  it("splits milestones: own on the main lane, each child's on its own sub-lane", () => {
+    const own = item({ cardId: 300, type: CardType.Milestone });
+    const childMs = item({ cardId: 301, projectId: 9, projectKey: "LAND", type: CardType.Milestone });
+
+    const m = buildProgramTimeline([own, childMs], [child], PROGRAM_ID);
+
+    expect(m.milestones.map((x) => x.id)).toEqual([300]);
+    expect(m.milestoneSubLanes).toHaveLength(1);
+    expect(m.milestoneSubLanes[0].label).toBe("LAND · Lander");
+    expect(m.milestoneSubLanes[0].items.map((x) => x.id)).toEqual([301]);
+  });
+
+  it("gives every direct child a sub-lane even with no milestones", () => {
+    const m = buildProgramTimeline([], [child], PROGRAM_ID);
+    expect(m.milestoneSubLanes).toHaveLength(1);
+    expect(m.milestoneSubLanes[0].items).toEqual([]);
+  });
+
+  it("offers epic-level child items as assign candidates, never milestones or own epics", () => {
+    const pe = item({ cardId: 100 });
+    const epic = item({ cardId: 200, projectId: 9, type: CardType.Epic });
+    const childProgramEpic = item({ cardId: 201, projectId: 9, type: CardType.ProgramEpic });
+    const milestone = item({ cardId: 300, projectId: 9, type: CardType.Milestone });
+
+    const m = buildProgramTimeline([pe, epic, childProgramEpic, milestone], [child], PROGRAM_ID);
+
+    expect(m.candidates.map((c) => c.cardId).sort()).toEqual([200, 201]);
+  });
+});
+
+describe("toTimelineItem", () => {
+  it("carries progress for epic-level items but not milestones", () => {
+    const epic = toTimelineItem(item({ type: CardType.Epic, doneTasks: 1, totalTasks: 3 }));
+    expect(epic.progress).toEqual({ done: 1, total: 3 });
+
+    const milestone = toTimelineItem(item({ type: CardType.Milestone, doneTasks: 1, totalTasks: 3 }));
+    expect(milestone.progress).toBeUndefined();
+  });
+});
+
+describe("isOverdue", () => {
+  const today = new Date(2026, 6, 17); // Jul 17 local
+
+  const at = (due: string, extra: Partial<ProgramTimelineItemDto> = {}) =>
+    toTimelineItem(item({ type: CardType.Epic, dueDate: due, ...extra }));
+
+  it("is past due and incomplete", () => {
+    expect(isOverdue(at("2026-07-16T00:00:00Z"), today)).toBe(true);
+    expect(isOverdue(at("2026-07-17T00:00:00Z"), today)).toBe(false); // due today
+    expect(isOverdue(at("2026-07-18T00:00:00Z"), today)).toBe(false);
+  });
+
+  it("never fires for closed or fully-done items", () => {
+    expect(isOverdue(at("2026-07-01T00:00:00Z", { completed: true }), today)).toBe(false);
+    expect(isOverdue(at("2026-07-01T00:00:00Z", { doneTasks: 2, totalTasks: 2 }), today)).toBe(false);
+    // Partially done stays overdue.
+    expect(isOverdue(at("2026-07-01T00:00:00Z", { doneTasks: 1, totalTasks: 2 }), today)).toBe(true);
+  });
+
+  it("undated items are never overdue", () => {
+    expect(isOverdue(toTimelineItem(item({ type: CardType.Epic })), today)).toBe(false);
+  });
+});

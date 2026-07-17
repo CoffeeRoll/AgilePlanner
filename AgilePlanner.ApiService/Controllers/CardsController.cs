@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using CardType = AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardType;
 
 namespace AgilePlanner.ApiService.Controllers;
 
@@ -42,9 +43,7 @@ public class CardsController(
     private async Task<bool> CanPlanCardViaProgram(long cardId)
     {
         var card = await svc.GetProjectAndTypeAsync(cardId);
-        var epicLike = card is { Type: DataAccess.PlannerContext.Entities.Planner.CardType.Epic
-            or DataAccess.PlannerContext.Entities.Planner.CardType.ProgramEpic
-            or DataAccess.PlannerContext.Entities.Planner.CardType.Milestone };
+        var epicLike = card is { Type: CardType.Epic or CardType.ProgramEpic or CardType.Milestone };
         return epicLike && await members.CanPlanViaProgramAsync(card!.Value.ProjectId, User);
     }
 

@@ -439,3 +439,6 @@ FodyWeavers.xsd
 .localpilot/
 # Runtime-loaded plugin drops (built from AgilePlanner.Plugins.*)
 AgilePlanner.ApiService/plugins/
+
+# Windows reserved-name artifact from accidental '> NUL' redirects
+NUL

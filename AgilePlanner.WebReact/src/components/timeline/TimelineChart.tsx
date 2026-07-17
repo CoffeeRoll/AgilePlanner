@@ -7,24 +7,15 @@ import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import { useScheduleCardMutation } from "../../store/api";
 import { CardType } from "../../types";
 import Expandable from "../Expandable";
+import { addDays, daysBetween, fmtDay, parseDay, startOfDay, toIso } from "./dates";
+import { isOverdue as isItemOverdue } from "./model";
 
 const DAY_W = 24; // px per day
 const ROW_H = 40;
 const LANE_H = 36; // milestone lane (and each per-project sub-lane)
 const LABEL_W = 280;
 const HEADER_H = 44;
-const MS_DAY = 86_400_000;
 const DIAMOND = 16;
-
-/** Local midnight of an ISO date's calendar day (ignores the time/zone part). */
-const parseDay = (iso: string): Date => new Date(`${iso.slice(0, 10)}T00:00:00`);
-const startOfDay = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const addDays = (d: Date, n: number): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const daysBetween = (a: Date, b: Date): number => Math.round((startOfDay(b).getTime() - startOfDay(a).getTime()) / MS_DAY);
-/** Serialize a calendar day as UTC midnight so it round-trips identically everywhere. */
-const toIso = (d: Date): string => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString();
-
-const fmtDay = (d: Date): string => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 /** One plannable item on the timeline, normalized across project and program modes. */
 export interface TimelineItem {
@@ -159,13 +150,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
   };
 
   const today = startOfDay(new Date());
-
-  /** Behind schedule: past due and neither closed nor 100% done. */
-  const isOverdue = (it: TimelineItem): boolean => {
-    if (it.closed) return false;
-    if (it.progress && it.progress.total > 0 && it.progress.done === it.progress.total) return false;
-    return it.dueDate != null && parseDay(it.dueDate) < today;
-  };
+  const isOverdue = (it: TimelineItem): boolean => isItemOverdue(it, today);
 
   // Chart range: a window around today, stretched to include every scheduled item.
   const { chartStart, totalDays } = useMemo(() => {

@@ -14,11 +14,7 @@ import ViewTimelineIcon from "@mui/icons-material/ViewTimeline";
 import FlagIcon from "@mui/icons-material/Flag";
 import { useGetProgramTimelineQuery, useGetProjectQuery } from "../store/api";
 import { CardType, ProjectType, type ProgramTimelineItemDto } from "../types";
-
-// Dates are calendar days stored at UTC midnight — parse date-only so negative-offset
-// timezones don't render the previous day.
-const fmtDate = (d?: string | null) =>
-  d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—";
+import { fmtCalendarDay } from "../components/timeline/dates";
 
 /**
  * The program dashboard: a comprehensive rollup of child progress. Each Program Epic's bar
@@ -129,7 +125,7 @@ export default function ProgramDashboardPage() {
                         {m.title}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {fmtDate(m.dueDate)}
+                        {fmtCalendarDay(m.dueDate)}
                       </Typography>
                     </Stack>
                   ))}
@@ -152,7 +148,7 @@ function EpicRow({ item }: { item: ProgramTimelineItemDto }) {
           {item.title}
         </Typography>
         <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
-          {fmtDate(item.startDate)} – {fmtDate(item.dueDate)}
+          {fmtCalendarDay(item.startDate)} – {fmtCalendarDay(item.dueDate)}
         </Typography>
       </Stack>
       <Stack direction="row" spacing={1} alignItems="center">

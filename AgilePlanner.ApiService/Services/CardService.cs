@@ -116,8 +116,7 @@ public class CardService(
         // Dates: default from the parent Program Epic, then containment within its range.
         card.StartDate ??= programEpic.StartDate;
         card.DueDate ??= programEpic.DueDate;
-        if ((programEpic.StartDate is DateTime ps && card.StartDate is DateTime cs && cs < ps) ||
-            (programEpic.DueDate is DateTime pd && card.DueDate is DateTime cd && cd > pd))
+        if (ProgramPlanning.OutsideRange(programEpic.StartDate, programEpic.DueDate, card.StartDate, card.DueDate))
         {
             throw new InvalidOperationException(
                 $"Dates must fall within the parent Program Epic's range ({Day(programEpic.StartDate)} – {Day(programEpic.DueDate)}).");
@@ -136,8 +135,7 @@ public class CardService(
         }
         var children = await _cardRepository.GetByProgramEpicAsync(card.Id);
         var stranded = children
-            .Where(c => (card.StartDate is DateTime ps && c.StartDate is DateTime cs && cs < ps)
-                     || (card.DueDate is DateTime pd && c.DueDate is DateTime cd && cd > pd))
+            .Where(c => ProgramPlanning.OutsideRange(card.StartDate, card.DueDate, c.StartDate, c.DueDate))
             .ToList();
         if (stranded.Count > 0)
         {

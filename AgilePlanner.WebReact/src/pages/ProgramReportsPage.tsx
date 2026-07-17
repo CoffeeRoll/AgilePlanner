@@ -21,9 +21,7 @@ import ViewTimelineIcon from "@mui/icons-material/ViewTimeline";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { useGetProgramReportQuery, useGetProjectQuery } from "../store/api";
 import { type ProgramReportRowDto } from "../types";
-
-const fmtDate = (d?: string | null) =>
-  d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—";
+import { fmtCalendarDay } from "../components/timeline/dates";
 
 const pct = (done: number, total: number) => (total > 0 ? Math.round((done / total) * 100) : 0);
 
@@ -211,7 +209,7 @@ function NextMilestone({ title, date, overdue }: { title: string; date?: string 
         {title}
       </Typography>
       <Typography variant="caption" color={overdue ? "error.main" : "text.secondary"} sx={{ whiteSpace: "nowrap" }}>
-        {fmtDate(date)}
+        {fmtCalendarDay(date)}
       </Typography>
     </Stack>
   );
