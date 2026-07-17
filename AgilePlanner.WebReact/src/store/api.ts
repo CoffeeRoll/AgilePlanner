@@ -61,6 +61,9 @@ import type {
   CreateSprintDto,
   CreateSwimlaneDto,
   CardFieldContributorDto,
+  ProgramTimelineDto,
+  ProgramReportDto,
+  SetUserPermissionsDto,
   MoveCardDto,
   ProjectDto,
   ReorderCardDto,
@@ -98,7 +101,7 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
 export const api = createApi({
   reducerPath: "api",
   baseQuery,
-  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins"],
+  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "Programs", "SystemUsers"],
   endpoints: (build) => ({
     // ---- Projects ----
     getProjects: build.query<ProjectDto[], void>({
@@ -224,7 +227,7 @@ export const api = createApi({
     // Timeline drag: changes only the planned start/due dates.
     scheduleCard: build.mutation<CardDto, { id: number; body: ScheduleCardDto }>({
       query: ({ id, body }) => ({ url: `cards/${id}/schedule`, method: "PUT", body }),
-      invalidatesTags: ["Cards"],
+      invalidatesTags: ["Cards", "Programs"],
     }),
     // Assignee-lane drag: changes only the assignee; every other field is preserved.
     assignCardUser: build.mutation<CardDto, { id: number; userId: string | null }>({
@@ -232,9 +235,15 @@ export const api = createApi({
       invalidatesTags: ["Cards"],
     }),
     // Epic-board drag: changes only the epic membership; every other field is preserved.
+    // Epic membership feeds the program rollups, so "Programs" refetches too.
     assignCardEpic: build.mutation<CardDto, { id: number; epicId: number | null }>({
       query: ({ id, epicId }) => ({ url: `cards/${id}/epic`, method: "PUT", body: { epicId } }),
-      invalidatesTags: ["Cards"],
+      invalidatesTags: ["Cards", "Programs"],
+    }),
+    // Program timeline: changes only the Program Epic parent (the bulk-assign workflow).
+    assignCardProgramEpic: build.mutation<CardDto, { id: number; programEpicId: number | null }>({
+      query: ({ id, programEpicId }) => ({ url: `cards/${id}/program-epic`, method: "PUT", body: { programEpicId } }),
+      invalidatesTags: ["Cards", "Programs"],
     }),
 
     // ---- Card links ----
@@ -530,17 +539,20 @@ export const api = createApi({
       query: (id) => `cards/${id}`,
       providesTags: ["Cards"],
     }),
+    // Card create/update/delete/move also invalidate "Programs": program timelines and
+    // dashboards show the cards themselves plus task-completion rollups, and moving a card
+    // into a Closed column changes those counts.
     createCard: build.mutation<CardDto, CreateCardDto>({
       query: (body) => ({ url: "cards", method: "POST", body }),
-      invalidatesTags: ["Cards"],
+      invalidatesTags: ["Cards", "Programs"],
     }),
     updateCard: build.mutation<CardDto, { id: number; body: UpdateCardDto }>({
       query: ({ id, body }) => ({ url: `cards/${id}`, method: "PUT", body }),
-      invalidatesTags: ["Cards"],
+      invalidatesTags: ["Cards", "Programs"],
     }),
     moveCard: build.mutation<CardDto, { id: number; body: MoveCardDto }>({
       query: ({ id, body }) => ({ url: `cards/${id}/move`, method: "PUT", body }),
-      invalidatesTags: ["Cards"],
+      invalidatesTags: ["Cards", "Programs"],
     }),
     // List drag on the backlog/epics pages: repositions the card in the project ordering.
     reorderCard: build.mutation<CardDto, { id: number; body: ReorderCardDto }>({
@@ -554,7 +566,7 @@ export const api = createApi({
     }),
     deleteCard: build.mutation<void, number>({
       query: (id) => ({ url: `cards/${id}`, method: "DELETE" }),
-      invalidatesTags: ["Cards"],
+      invalidatesTags: ["Cards", "Programs"],
     }),
 
     // ---- Sprints ----
@@ -619,6 +631,45 @@ export const api = createApi({
 
     // ---- Users ----
     // Typeahead: filtered and capped server-side so dropdowns never pull the whole user table.
+    // ---- Programs ----
+    getProgramTimeline: build.query<ProgramTimelineDto, number>({
+      query: (programId) => `programs/${programId}/timeline`,
+      providesTags: (_r, _e, id) => [{ type: "Programs", id }],
+    }),
+    getProgramChildren: build.query<ProjectDto[], number>({
+      query: (programId) => `programs/${programId}/children`,
+      providesTags: (_r, _e, id) => [{ type: "Programs", id }],
+    }),
+    getProgramReport: build.query<ProgramReportDto, number>({
+      query: (programId) => `programs/${programId}/report`,
+      providesTags: (_r, _e, id) => [{ type: "Programs", id }],
+    }),
+    attachProgramChild: build.mutation<void, { programId: number; childProjectId: number }>({
+      query: ({ programId, childProjectId }) => ({
+        url: `programs/${programId}/children`,
+        method: "POST",
+        body: { childProjectId },
+      }),
+      invalidatesTags: (_r, _e, a) => [{ type: "Programs", id: a.programId }, "Projects"],
+    }),
+    detachProgramChild: build.mutation<void, { programId: number; childProjectId: number }>({
+      query: ({ programId, childProjectId }) => ({
+        url: `programs/${programId}/children/${childProjectId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_r, _e, a) => [{ type: "Programs", id: a.programId }, "Projects"],
+    }),
+
+    // ---- System users (creator permissions) ----
+    getSystemUsers: build.query<UserDto[], void>({
+      query: () => "system/users",
+      providesTags: ["SystemUsers"],
+    }),
+    setUserPermissions: build.mutation<UserDto, { id: string; body: SetUserPermissionsDto }>({
+      query: ({ id, body }) => ({ url: `system/users/${id}/permissions`, method: "PUT", body }),
+      invalidatesTags: ["SystemUsers"],
+    }),
+
     getUsers: build.query<UserDto[], string | void>({
       query: (search) => `users?search=${encodeURIComponent(search ?? "")}&limit=20`,
       providesTags: ["Users"],
@@ -742,6 +793,14 @@ export const {
   useAddMemberMutation,
   useUpdateMemberRoleMutation,
   useRemoveMemberMutation,
+  useGetProgramTimelineQuery,
+  useGetProgramChildrenQuery,
+  useGetProgramReportQuery,
+  useAttachProgramChildMutation,
+  useDetachProgramChildMutation,
+  useAssignCardProgramEpicMutation,
+  useGetSystemUsersQuery,
+  useSetUserPermissionsMutation,
   useGetUsersQuery,
   useGetMeQuery,
   useUpdateMeMutation,

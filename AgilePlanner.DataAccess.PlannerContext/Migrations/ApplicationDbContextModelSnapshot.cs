@@ -71,6 +71,12 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("IsProgramCreator")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsProjectCreator")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("LastName")
                         .HasColumnType("text");
 
@@ -264,6 +270,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .HasColumnType("jsonb");
 
                     b.Property<long?>("Priority")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("ProgramEpicId")
                         .HasColumnType("bigint");
 
                     b.Property<long>("ProjectId")

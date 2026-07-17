@@ -18,6 +18,14 @@ public class Card : AuditableEntity
     /// <summary>Parent epic (a card of type Epic in the same project).</summary>
     public long? EpicId { get; set; }
 
+    /// <summary>
+    /// For Epic cards in a project under a Program (and ProgramEpic cards in a program under
+    /// another Program): the parent ProgramEpic card, which lives in the PARENT program's
+    /// project. Cross-project by design — validated up the program chain, never rendered by
+    /// the same-project epic queries.
+    /// </summary>
+    public long? ProgramEpicId { get; set; }
+
     /// <summary>Display color (hex, e.g. "#7E57C2"). Used by Epic cards to tint their chip.</summary>
     public string? Color { get; set; }
 
@@ -79,4 +87,12 @@ public enum CardType
     Story = 2,
     Epic = 3,
     Feature = 4,
+
+    /// <summary>Program-level epic; creatable only inside Program-type projects. Parents
+    /// child-project Epics (and child-program ProgramEpics) via <see cref="Card.ProgramEpicId"/>.</summary>
+    ProgramEpic = 5,
+
+    /// <summary>A single-date marker on the program timeline (StartDate == DueDate).
+    /// Creatable only inside Program-type projects.</summary>
+    Milestone = 6,
 }

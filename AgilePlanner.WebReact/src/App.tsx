@@ -20,7 +20,8 @@ const RequirementsPage = lazy(() => import("./pages/RequirementsPage"));
 const TestPlansPage = lazy(() => import("./pages/TestPlansPage"));
 const TestRunPage = lazy(() => import("./pages/TestRunPage"));
 const PipelinesPage = lazy(() => import("./pages/PipelinesPage"));
-const GanttPage = lazy(() => import("./pages/GanttPage"));
+const TimelinePage = lazy(() => import("./pages/TimelinePage"));
+const ProgramDashboardPage = lazy(() => import("./pages/ProgramDashboardPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const SystemSettingsPage = lazy(() => import("./pages/SystemSettingsPage"));
 
@@ -50,7 +51,10 @@ export default function App() {
             <Route path="/projects/:projectId/testruns/:runId" element={<TestRunPage />} />
             <Route path="/projects/:projectId/pipelines" element={<PipelinesPage />} />
             <Route path="/projects/:projectId/poker" element={<PokerPage />} />
-            <Route path="/projects/:projectId/gantt" element={<GanttPage />} />
+            {/* One timeline editor for both kinds of project; /gantt is the legacy alias. */}
+            <Route path="/projects/:projectId/gantt" element={<TimelinePage />} />
+            <Route path="/projects/:projectId/timeline" element={<TimelinePage />} />
+            <Route path="/projects/:projectId/dashboard" element={<ProgramDashboardPage />} />
             <Route path="/projects/:projectId/archive" element={<ArchivePage />} />
             <Route path="/projects/:projectId/reports" element={<ReportsPage />} />
             <Route path="/boards/:boardId" element={<BoardPage />} />

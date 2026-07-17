@@ -62,6 +62,21 @@ public class UserService(IUserRepository _userRepository, IMapper _mapper) : IUs
         return _mapper.Map<UserDto>(user);
     }
 
+    public async Task<UserDto?> SetCreatorPermissionsAsync(Guid id, SetUserPermissionsDto dto)
+    {
+        var user = await _userRepository.GetByIdAsync(id);
+        if (user is null)
+        {
+            return null;
+        }
+
+        user.IsProjectCreator = dto.IsProjectCreator;
+        user.IsProgramCreator = dto.IsProgramCreator;
+
+        user = await _userRepository.UpdateAsync(user);
+        return _mapper.Map<UserDto>(user);
+    }
+
     public async Task<UserDto?> UpdateProfileAsync(Guid id, UpdateProfileDto dto)
     {
         var user = await _userRepository.GetByIdAsync(id);

@@ -29,6 +29,10 @@ public class ProjectService(
         var dto = _mapper.Map<ProjectDto>(project);
         var all = await _projectGraph.GetAsync();
         dto.EffectiveArchiveDeletedCards = ProjectHierarchy.ResolveArchiveDeletedCards(id, all);
+        if (project.ParentProjectId is long parentId && all.TryGetValue(parentId, out var parent))
+        {
+            dto.ParentProjectName = parent.Name;
+        }
         return dto;
     }
 
@@ -40,6 +44,10 @@ public class ProjectService(
         foreach (var dto in dtos)
         {
             dto.EffectiveArchiveDeletedCards = ProjectHierarchy.ResolveArchiveDeletedCards(dto.Id, all);
+            if (dto.ParentProjectId is long parentId && all.TryGetValue(parentId, out var parent))
+            {
+                dto.ParentProjectName = parent.Name;
+            }
         }
         return dtos;
     }
@@ -60,9 +68,13 @@ public class ProjectService(
         project = await _projectRepository.AddAsync(project);
         _logger.LogInformation("Created project {ProjectId} ({Key})", project.Id, project.Key);
 
-        // Every project gets a ready-to-use default board with template columns,
-        // so the user lands on a working board without any extra setup.
-        await CreateDefaultBoardAsync(project, createdBy);
+        // Every project gets a ready-to-use default board with template columns, so the user
+        // lands on a working board without any extra setup. Programs are the exception:
+        // they're planning-only environments with no board at all.
+        if (project.Type != ProjectType.Program)
+        {
+            await CreateDefaultBoardAsync(project, createdBy);
+        }
 
         return _mapper.Map<ProjectDto>(project);
     }
@@ -97,6 +109,17 @@ public class ProjectService(
                 project.EnableReports = false;
                 project.EnableGantt = false;
                 project.DefaultCardType = CardType.Bug;
+                break;
+            case ProjectType.Program:
+                // Pure planning/visibility environment: the timeline is the only tool.
+                project.EnableSprints = false;
+                project.EnableEpics = false;
+                project.EnableStoryPoints = false;
+                project.EnablePoker = false;
+                project.EnableReports = false;
+                project.EnableTestPlans = false;
+                project.EnableGantt = true;
+                project.DefaultCardType = CardType.ProgramEpic;
                 break;
                 // Generic keeps everything enabled (the entity defaults).
         }
@@ -173,19 +196,19 @@ public class ProjectService(
             return null;
         }
 
-        if (dto.ParentProjectId is long parentId)
+        // Parenting is managed exclusively through the program child endpoints (admin of both
+        // sides required) — a project can no longer choose its own parent here. And a project
+        // can't morph into/out of a Program after creation (boards, cards, and children all
+        // assume the kind is stable).
+        var newType = (ProjectType)dto.Type;
+        if ((project.Type == ProjectType.Program) != (newType == ProjectType.Program))
         {
-            var all = await _projectGraph.GetAsync();
-            if (parentId == id || !all.ContainsKey(parentId) || ProjectHierarchy.WouldCreateCycle(id, parentId, all))
-            {
-                throw new InvalidOperationException("Invalid parent project: it would create a cycle in the hierarchy.");
-            }
+            throw new InvalidOperationException("A project can't be converted to or from a program.");
         }
 
         project.Name = dto.Name;
         project.Description = dto.Description;
-        project.Type = (ProjectType)dto.Type;
-        project.ParentProjectId = dto.ParentProjectId;
+        project.Type = newType;
         project.ArchiveDeletedCards = dto.ArchiveDeletedCards;
         if (dto.IsPublic is bool isPublic)
         {

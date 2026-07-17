@@ -43,6 +43,7 @@ import {
   useGetWorkflowQuery,
   useLazyGetCardQuery,
   useGetCardFieldsQuery,
+  useGetProjectCardsQuery,
   useGetMembersQuery,
   useGetSprintsQuery,
   useSearchCardsQuery,
@@ -170,6 +171,11 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const sprints = allSprints.filter((s) => s.status !== SprintStatus.Completed);
   // Plugin-contributed fields for this project, rendered generically below.
   const { data: cardFields = [] } = useGetCardFieldsQuery(active?.projectId ?? 0, { skip: !active });
+  // A project under a program: its epics must be parented to one of the parent program's
+  // Program Epics (cardProject fetched above carries the parent link).
+  const programParentId = cardProject?.parentProjectId ?? 0;
+  const { data: parentProgramCards = [] } = useGetProjectCardsQuery(programParentId, { skip: !programParentId });
+  const programEpicOptions = parentProgramCards.filter((c) => c.type === CardType.ProgramEpic);
 
   // Read-only when the host says so OR the caller can't edit the active card's project.
   const readOnly = readOnlyProp || (cardProject != null && !canEditProject(cardProject));
@@ -185,6 +191,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [epicSel, setEpicSel] = useState<CardOption | null>(null);
   const [epicSearch, setEpicSearch] = useState("");
   const [storyPoints, setStoryPoints] = useState("");
+  const [programEpicId, setProgramEpicId] = useState("");
   const [allocated, setAllocated] = useState(""); // human duration, e.g. "2h 30m"
   const [spent, setSpent] = useState("");
   const [pluginFieldValues, setPluginFieldValues] = useState<Record<string, Record<string, string>>>({});
@@ -223,6 +230,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       setEpicSel(active.epicId != null ? { id: active.epicId, label: active.epicTitle ?? `#${active.epicId}` } : null);
       setEpicSearch("");
       setStoryPoints(active.storyPoints != null ? String(active.storyPoints) : "");
+      setProgramEpicId(active.programEpicId != null ? String(active.programEpicId) : "");
       setAllocated(formatMinutes(active.allocatedMinutes));
       setSpent(formatMinutes(active.spentMinutes));
       setPluginFieldValues(parsePluginState(active.pluginState));
@@ -265,6 +273,10 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
 
   if (!card || !active) return null;
 
+  // Epics in a project under a program MAY carry a Program Epic parent; when set, the
+  // epic's dates are constrained to the parent's range (enforced server-side).
+  const showProgramEpic = type === CardType.Epic && programParentId > 0;
+
   // Comments and links save immediately, so only the form fields count as unsaved edits.
   const dirty =
     title !== active.title ||
@@ -275,6 +287,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     sprint !== (active.sprintId != null ? String(active.sprintId) : "") ||
     (type !== CardType.Epic && (epicSel?.id ?? null) !== (active.epicId ?? null)) ||
     storyPoints !== (active.storyPoints != null ? String(active.storyPoints) : "") ||
+    programEpicId !== (active.programEpicId != null ? String(active.programEpicId) : "") ||
     (parseDuration(allocated) ?? null) !== (active.allocatedMinutes ?? null) ||
     (parseDuration(spent) ?? null) !== (active.spentMinutes ?? null) ||
     JSON.stringify(pluginFieldValues) !== JSON.stringify(parsePluginState(active.pluginState)) ||
@@ -318,6 +331,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         priority: priority === "" ? null : Number(priority),
         sortOrder: active.sortOrder,
         storyPoints: storyPoints === "" ? null : Number(storyPoints),
+        programEpicId: showProgramEpic && programEpicId ? Number(programEpicId) : null,
         // An unparseable duration falls back to the stored value rather than clearing it.
         allocatedMinutes: parseDuration(allocated) === undefined ? active.allocatedMinutes ?? null : parseDuration(allocated),
         spentMinutes: parseDuration(spent) === undefined ? active.spentMinutes ?? null : parseDuration(spent),
@@ -430,7 +444,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               onChange={(e) => setType(Number(e.target.value))}
               sx={{ flex: 1 }}
             >
-              {[CardType.Task, CardType.Bug, CardType.Story, CardType.Epic, CardType.Feature].map((t) => (
+              {[CardType.Task, CardType.Bug, CardType.Story, CardType.Epic, CardType.Feature, CardType.Milestone].map((t) => (
                 <MenuItem key={t} value={t}>
                   {cardTypeLabel(t)}
                 </MenuItem>
@@ -470,23 +484,25 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               ))}
             </TextField>
             {/* A "board" on a non-sprint project is just a dateless sprint, so this is the same
-                field relabeled. */}
-            <TextField
-              select
-              label={features.sprints ? "Sprint" : "Board"}
-              value={sprint}
-              onChange={(e) => setSprint(e.target.value)}
-              sx={{ flex: 1 }}
-            >
-              <MenuItem value="">Backlog</MenuItem>
-              {sprints.map((s) => (
-                <MenuItem key={s.id} value={String(s.id)}>
-                  {s.name}
-                  {s.isActive ? " (active)" : ""}
-                </MenuItem>
-              ))}
-            </TextField>
-            {features.storyPoints && (
+                field relabeled. Milestones are timeline markers — no sprint, no points. */}
+            {type !== CardType.Milestone && (
+              <TextField
+                select
+                label={features.sprints ? "Sprint" : "Board"}
+                value={sprint}
+                onChange={(e) => setSprint(e.target.value)}
+                sx={{ flex: 1 }}
+              >
+                <MenuItem value="">Backlog</MenuItem>
+                {sprints.map((s) => (
+                  <MenuItem key={s.id} value={String(s.id)}>
+                    {s.name}
+                    {s.isActive ? " (active)" : ""}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
+            {features.storyPoints && type !== CardType.Milestone && (
               <TextField
                 label="Story points"
                 type="number"
@@ -584,6 +600,26 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             />
           )}
 
+          {/* This project is under a program: its epics may roll up to a Program Epic.
+              When one is set, dates are constrained to its range (enforced server-side). */}
+          {showProgramEpic && (
+            <TextField
+              select
+              label="Program Epic"
+              value={programEpicId}
+              onChange={(e) => setProgramEpicId(e.target.value)}
+              disabled={readOnly}
+              helperText="Optional — when set, this epic rolls up to the program and its dates must fall within the Program Epic's range."
+            >
+              <MenuItem value="">None</MenuItem>
+              {programEpicOptions.map((pe) => (
+                <MenuItem key={pe.id} value={String(pe.id)}>
+                  {pe.projectKey}-{pe.number} · {pe.title}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField
               select
@@ -625,17 +661,17 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             </TextField>
           </Stack>
 
-          {type === CardType.Epic && (
+          {(type === CardType.Epic || type === CardType.Milestone) && (
             <Box>
               <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
-                Epic color
+                {type === CardType.Epic ? "Epic color" : "Milestone color"}
               </Typography>
               {/* Collapsed: just the current color. Click to open the full palette. */}
               <Stack direction="row" spacing={1} alignItems="center">
-                <Tooltip title="Choose epic color">
+                <Tooltip title="Choose color">
                   <Box
                     role="button"
-                    aria-label="Choose epic color"
+                    aria-label="Choose color"
                     onClick={(e) => setColorAnchor(e.currentTarget)}
                     sx={{
                       display: "flex",

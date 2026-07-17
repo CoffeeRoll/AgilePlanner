@@ -26,9 +26,11 @@ import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import StyleIcon from "@mui/icons-material/Style";
 import ViewTimelineIcon from "@mui/icons-material/ViewTimeline";
+import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import {
   useCreateProjectMutation,
   useGetBoardsByProjectQuery,
+  useGetMeQuery,
   useGetMembersQuery,
   useGetProjectsQuery,
   useGetSprintsQuery,
@@ -42,47 +44,70 @@ import UserAvatar from "../components/UserAvatar";
 /** Master/detail: assigned projects on the left, summary of the selected one on the right. */
 export default function ProjectsPage() {
   const { data: projects = [], isLoading } = useGetProjectsQuery();
+  const { data: me } = useGetMeQuery();
   const [createProject, { isLoading: creating }] = useCreateProjectMutation();
+
+  // System admins hold both creator permissions implicitly.
+  const canCreateProject = me?.isSystemAdmin || me?.isProjectCreator;
+  const canCreateProgram = me?.isSystemAdmin || me?.isProgramCreator;
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const selected = projects.find((p) => p.id === selectedId) ?? projects[0] ?? null;
 
   const [open, setOpen] = useState(false);
+  const [creatingProgram, setCreatingProgram] = useState(false);
   const [step, setStep] = useState<"type" | "details">("type");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [key, setKey] = useState("");
   // Generic is the default: every feature stays available as optional.
   const [type, setType] = useState<ProjectType>(ProjectType.Generic);
+  const [error, setError] = useState<string | null>(null);
 
-  const openDialog = () => {
-    setStep("type");
-    setType(ProjectType.Generic);
+  // Programs skip the type-template picker (there's only one kind); projects start at it.
+  const openDialog = (asProgram: boolean) => {
+    setError(null);
+    setCreatingProgram(asProgram);
+    setType(asProgram ? ProjectType.Program : ProjectType.Generic);
+    setStep(asProgram ? "details" : "type");
     setOpen(true);
   };
 
   const submit = async () => {
     if (!name.trim()) return;
-    const created = await createProject({
-      name: name.trim(),
-      description: description || null,
-      key: key.trim() || null,
-      type,
-    }).unwrap();
-    setSelectedId(created.id);
-    setName("");
-    setDescription("");
-    setKey("");
-    setOpen(false);
+    try {
+      const created = await createProject({
+        name: name.trim(),
+        description: description || null,
+        key: key.trim() || null,
+        type,
+      }).unwrap();
+      setSelectedId(created.id);
+      setName("");
+      setDescription("");
+      setKey("");
+      setOpen(false);
+    } catch (e) {
+      setError((e as { data?: string })?.data || "Couldn't create it.");
+    }
   };
 
   return (
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
         <Typography variant="h4">Projects</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={openDialog}>
-          New project
-        </Button>
+        <Stack direction="row" spacing={1}>
+          {canCreateProgram && (
+            <Button variant="outlined" startIcon={<AccountBalanceIcon />} onClick={() => openDialog(true)}>
+              New program
+            </Button>
+          )}
+          {canCreateProject && (
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => openDialog(false)}>
+              New project
+            </Button>
+          )}
+        </Stack>
       </Stack>
 
       {isLoading ? (
@@ -123,8 +148,17 @@ export default function ProjectsPage() {
       )}
 
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{step === "type" ? "What kind of project is this?" : "New project"}</DialogTitle>
+        <DialogTitle>
+          {creatingProgram ? "New program" : step === "type" ? "What kind of project is this?" : "New project"}
+        </DialogTitle>
         <DialogContent>
+          {creatingProgram && (
+            <Typography variant="body2" color="text.secondary" mb={1.5} mt={1}>
+              A program is a planning and visibility environment. It parents projects and other
+              programs, plans Program Epics and Milestones on a master timeline, and rolls up child
+              progress on its dashboard.
+            </Typography>
+          )}
           {step === "type" ? (
             <Stack spacing={1} mt={1}>
               {PROJECT_TYPE_INFO.map((info) => (
@@ -155,12 +189,14 @@ export default function ProjectsPage() {
             </Stack>
           ) : (
             <Stack spacing={2} mt={1}>
-              <Stack direction="row" spacing={1} alignItems="center">
-                <Chip size="small" label={projectTypeLabel(type)} />
-                <Button size="small" onClick={() => setStep("type")}>
-                  Change type
-                </Button>
-              </Stack>
+              {!creatingProgram && (
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Chip size="small" label={projectTypeLabel(type)} />
+                  <Button size="small" onClick={() => setStep("type")}>
+                    Change type
+                  </Button>
+                </Stack>
+              )}
               <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
               <TextField
                 label="Key"
@@ -172,9 +208,15 @@ export default function ProjectsPage() {
               />
               <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} multiline />
               <Typography variant="caption" color="text.secondary">
-                A board with starter columns for this type is created automatically. The type is a
-                starting template — every feature can be toggled later in Settings.
+                {creatingProgram
+                  ? "You'll add child projects and plan the timeline once it's created."
+                  : "A board with starter columns for this type is created automatically. The type is a starting template — every feature can be toggled later in Settings."}
               </Typography>
+              {error && (
+                <Typography variant="caption" color="error">
+                  {error}
+                </Typography>
+              )}
             </Stack>
           )}
         </DialogContent>
@@ -201,6 +243,7 @@ function ProjectSummary({ project }: { project: ProjectDto }) {
   const { data: members = [] } = useGetMembersQuery(project.id);
 
   const isAdmin = project.myRole === ProjectRole.Admin;
+  const isProgram = project.type === ProjectType.Program;
   const features = projectFeatures(project);
   const activeSprint = sprints.find((s) => s.isActive);
   const board = boards.find((b) => b.sprintId == null) ?? boards[0];
@@ -231,16 +274,28 @@ function ProjectSummary({ project }: { project: ProjectDto }) {
       </Stack>
 
       <Stack direction="row" spacing={1} mt={2} flexWrap="wrap" useFlexGap>
-        <Button
-          variant="contained"
-          size="small"
-          startIcon={<ListAltIcon />}
-          component={RouterLink}
-          to={`/projects/${project.id}`}
-        >
-          Planning
-        </Button>
-        {board && (
+        {isProgram ? (
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={<ViewTimelineIcon />}
+            component={RouterLink}
+            to={`/projects/${project.id}/timeline`}
+          >
+            Timeline
+          </Button>
+        ) : (
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={<ListAltIcon />}
+            component={RouterLink}
+            to={`/projects/${project.id}`}
+          >
+            Planning
+          </Button>
+        )}
+        {!isProgram && board && (
           <Button size="small" variant="outlined" startIcon={<ViewKanbanIcon />} component={RouterLink} to={`/boards/${board.id}`}>
             Board
           </Button>

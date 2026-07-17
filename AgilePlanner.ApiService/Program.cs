@@ -77,6 +77,7 @@ public partial class Program
         builder.Services.AddScoped<ProjectGraphCache>();
         builder.Services.AddScoped<ICardService, CardService>();
         builder.Services.AddScoped<IProjectService, ProjectService>();
+        builder.Services.AddScoped<IProgramService, ProgramService>();
         builder.Services.AddScoped<IBoardService, BoardService>();
         builder.Services.AddScoped<IColumnService, ColumnService>();
         builder.Services.AddScoped<ISwimlaneService, SwimlaneService>();

@@ -16,6 +16,7 @@ namespace AgilePlanner.Profiles
                 .ForMember(d => d.ProjectKey, o => o.Ignore())
                 .ForMember(d => d.EpicTitle, o => o.Ignore())
                 .ForMember(d => d.EpicColor, o => o.Ignore())
+                .ForMember(d => d.ProgramEpicTitle, o => o.Ignore())
                 // JsonDocument → raw JSON string for the wire.
                 .ForMember(d => d.PluginState, o => o.MapFrom(
                     c => c.PluginState != null ? c.PluginState.RootElement.GetRawText() : null));

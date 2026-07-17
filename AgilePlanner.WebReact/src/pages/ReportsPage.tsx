@@ -27,13 +27,22 @@ import {
 import { LineChart } from "@mui/x-charts/LineChart";
 import { BarChart } from "@mui/x-charts/BarChart";
 import { useGetCardsBySprintQuery, useGetProjectQuery, useGetSprintsQuery } from "../store/api";
-import { SprintStatus, type CardDto } from "../types";
+import { ProjectType, SprintStatus, type CardDto } from "../types";
 import { buildBurn, completedAmount, sprintTotal, type Measure } from "../reports";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import { useCloneCard } from "../hooks/useCloneCard";
 import ArchivedCardDialog from "../components/ArchivedCardDialog";
+import ProgramReportsPage from "./ProgramReportsPage";
 
+/** Programs get the per-project health report; everything else gets the sprint charts. */
 export default function ReportsPage() {
+  const projectId = Number(useParams().projectId);
+  const { data: project } = useGetProjectQuery(projectId);
+  if (project?.type === ProjectType.Program) return <ProgramReportsPage />;
+  return <SprintReportsPage />;
+}
+
+function SprintReportsPage() {
   const projectId = Number(useParams().projectId);
   const { data: project } = useGetProjectQuery(projectId);
   const { data: sprints = [] } = useGetSprintsQuery(projectId);

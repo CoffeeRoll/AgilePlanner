@@ -20,6 +20,7 @@ public class ProjectMemberService(
     IMembershipRepository _members,
     IUserRepository _users,
     IProjectRepository _projects,
+    ProjectGraphCache _projectGraph,
     ILogger<ProjectMemberService> _logger) : IProjectMemberService
 {
     /// <summary>
@@ -65,7 +66,11 @@ public class ProjectMemberService(
         return member?.Role;
     }
 
-    /// <summary>Read access: any member, or any signed-in user when the project is public.</summary>
+    /// <summary>Read access: any member, any signed-in user when the project is public, or
+    /// any member of an ancestor PROGRAM (program membership sees the whole subtree). A
+    /// PROGRAM is additionally readable by members of every project in its subtree — they
+    /// must see its plan to parent their epics to its Program Epics. Neither hierarchy
+    /// grant ever conveys edit rights.</summary>
     public async Task<bool> CanAccessAsync(long projectId, ClaimsPrincipal? principal)
     {
         var userId = await ResolveUserIdAsync(principal);
@@ -78,7 +83,52 @@ public class ProjectMemberService(
             return true;
         }
         var project = await _projects.GetByIdAsync(projectId);
-        return project?.IsPublic == true;
+        if (project?.IsPublic == true)
+        {
+            return true;
+        }
+        return await IsMemberOfAncestorProgramAsync(projectId, userId.Value, requireEdit: false)
+            || await IsMemberUnderProgramAsync(projectId, userId.Value);
+    }
+
+    /// <summary>True when the target is a Program and the user belongs to any project in
+    /// its subtree (their project's ancestor chain passes through it).</summary>
+    private async Task<bool> IsMemberUnderProgramAsync(long programId, Guid userId)
+    {
+        var all = await _projectGraph.GetAsync();
+        if (!all.TryGetValue(programId, out var program) || program.Type != ProjectType.Program)
+        {
+            return false;
+        }
+        var memberOf = await _members.GetProjectIdsForUserAsync(userId);
+        return memberOf.Any(id => ProjectHierarchy.AncestorChain(id, all).Contains(programId));
+    }
+
+    /// <summary>Walks the ancestor chain looking for a Program the user belongs to.
+    /// requireEdit demands a non-Observer role there (the program-timeline write path).</summary>
+    private async Task<bool> IsMemberOfAncestorProgramAsync(long projectId, Guid userId, bool requireEdit)
+    {
+        var all = await _projectGraph.GetAsync();
+        foreach (var ancestorId in ProjectHierarchy.AncestorChain(projectId, all))
+        {
+            if (ancestorId == projectId || !all.TryGetValue(ancestorId, out var ancestor) ||
+                ancestor.Type != ProjectType.Program)
+            {
+                continue;
+            }
+            var member = await _members.GetAsync(ancestorId, userId);
+            if (member is not null && (!requireEdit || member.Role != ProjectRole.Observer))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public async Task<bool> CanPlanViaProgramAsync(long projectId, ClaimsPrincipal? principal)
+    {
+        var userId = await ResolveUserIdAsync(principal);
+        return userId is not null && await IsMemberOfAncestorProgramAsync(projectId, userId.Value, requireEdit: true);
     }
 
     public async Task<bool> IsAdminAsync(long projectId, ClaimsPrincipal? principal)
@@ -105,7 +155,29 @@ public class ProjectMemberService(
     }
 
     public async Task<IReadOnlyList<long>> AccessibleProjectIdsAsync(Guid userId)
-        => await _members.GetProjectIdsForUserAsync(userId);
+    {
+        var direct = await _members.GetProjectIdsForUserAsync(userId);
+        var all = await _projectGraph.GetAsync();
+        var result = new HashSet<long>(direct);
+
+        // Membership in a PROGRAM extends read access to its whole subtree.
+        var childrenOf = all.Values
+            .Where(p => p.ParentProjectId.HasValue)
+            .ToLookup(p => p.ParentProjectId!.Value);
+        var queue = new Queue<long>(direct.Where(id =>
+            all.TryGetValue(id, out var p) && p.Type == ProjectType.Program));
+        while (queue.Count > 0)
+        {
+            foreach (var child in childrenOf[queue.Dequeue()])
+            {
+                if (result.Add(child.Id))
+                {
+                    queue.Enqueue(child.Id);
+                }
+            }
+        }
+        return result.ToList();
+    }
 
     /// <summary>Adds the project creator as its first admin.</summary>
     public async Task EnsureCreatorAdminAsync(long projectId, Guid userId)

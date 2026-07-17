@@ -8,6 +8,7 @@ import { cardRef, cardTypeColor, cardTypeLabel } from "../../labels";
 import { cardMenuData } from "../useCardFlagMenu";
 import CardMarkers from "../CardMarkers";
 import DropSlot from "../DropSlot";
+import Expandable from "../Expandable";
 import PriorityIcon from "../PriorityIcon";
 import UserAvatar from "../UserAvatar";
 
@@ -147,7 +148,7 @@ export default function BucketShell({
         </Stack>
       )}
 
-      {!collapsed && (
+      <Expandable open={!collapsed}>
       <Box
         onDragOver={(e) => {
           if (!isReorder) return; // cross-bucket drags keep the plain bucket highlight
@@ -269,7 +270,7 @@ export default function BucketShell({
           </Typography>
         )}
       </Box>
-      )}
+      </Expandable>
 
       {footer && (!collapsed || !hideFooterWhenCollapsed) && <Box sx={{ flexShrink: 0 }}>{footer}</Box>}
     </Paper>

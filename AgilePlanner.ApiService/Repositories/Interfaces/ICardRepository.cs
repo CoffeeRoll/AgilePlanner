@@ -14,6 +14,9 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<List<Card>> GetByCellOrderedAsync(long? columnId, long? swimlaneId);
         Task<IReadOnlyList<Card>> GetByIdsAsync(IReadOnlyCollection<long> ids);
         Task<IReadOnlyList<Card>> GetByProjectAsync(long projectId);
+        Task<IReadOnlyList<Card>> GetByProjectsAsync(IReadOnlyCollection<long> projectIds);
+        /// <summary>Cards (any project) whose ProgramEpicId points at the given ProgramEpic.</summary>
+        Task<IReadOnlyList<Card>> GetByProgramEpicAsync(long programEpicId);
         Task<IReadOnlyList<Card>> GetBySprintAsync(long sprintId);
         Task<int> GetMaxNumberAsync(long projectId);
         Task<long> GetMaxSortOrderAsync(long? columnId);

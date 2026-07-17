@@ -13,8 +13,9 @@ namespace AgilePlanner.ApiService.Repositories
     {
         public async Task<IReadOnlyList<Card>> GetByBoardAsync(long boardId)
         {
+            // Milestones are timeline markers — they never render as board cards.
             return await _dbSet
-                .Where(c => !c.IsDeleted && c.BoardId == boardId)
+                .Where(c => !c.IsDeleted && c.BoardId == boardId && c.Type != CardType.Milestone)
                 .OrderBy(c => c.SortOrder)
                 .ThenBy(c => c.Id)
                 .ToListAsync();
@@ -60,6 +61,26 @@ namespace AgilePlanner.ApiService.Repositories
             return ids.Count > 0 ? ids[0] : null;
         }
 
+        public async Task<IReadOnlyList<Card>> GetByProjectsAsync(IReadOnlyCollection<long> projectIds)
+        {
+            if (projectIds.Count == 0)
+            {
+                return [];
+            }
+            return await _dbSet
+                .Where(c => !c.IsDeleted && projectIds.Contains(c.ProjectId))
+                .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<Card>> GetByProgramEpicAsync(long programEpicId)
+        {
+            return await _dbSet
+                .Where(c => !c.IsDeleted && c.ProgramEpicId == programEpicId)
+                .ToListAsync();
+        }
+
         public async Task<IReadOnlyList<Card>> GetByIdsAsync(IReadOnlyCollection<long> ids)
         {
             if (ids.Count == 0)
@@ -86,11 +107,13 @@ namespace AgilePlanner.ApiService.Repositories
         }
 
         /// <summary>Backlog = cards in a project not committed to any sprint. Epics are excluded —
-        /// they are containers managed on the epics page, not plannable rows.</summary>
+        /// they are containers managed on the epics page, not plannable rows — and so are
+        /// Milestones, which live on the timeline only.</summary>
         public async Task<IReadOnlyList<Card>> GetBacklogByProjectAsync(long projectId)
         {
             return await _dbSet
-                .Where(c => !c.IsDeleted && c.ProjectId == projectId && c.SprintId == null && c.Type != CardType.Epic)
+                .Where(c => !c.IsDeleted && c.ProjectId == projectId && c.SprintId == null
+                    && c.Type != CardType.Epic && c.Type != CardType.Milestone)
                 .OrderBy(c => c.SortOrder)
                 .ThenBy(c => c.Id)
                 .ToListAsync();

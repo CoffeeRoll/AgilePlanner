@@ -1,0 +1,154 @@
+import { useMemo, useState } from "react";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  ListSubheader,
+  Stack,
+  Typography,
+} from "@mui/material";
+import { useAssignCardProgramEpicMutation } from "../store/api";
+import type { ProgramTimelineItemDto } from "../types";
+
+const dayLabel = (d?: string | null) =>
+  d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : null;
+
+/**
+ * Bulk assignment of child epics to a Program Epic: every epic on the program timeline is
+ * listed (grouped by project) with a checkbox; saving applies the difference — checked
+ * epics move under this Program Epic, unchecked ones that were under it are detached.
+ * Assignment never moves dates: undated epics inherit the parent's window server-side,
+ * out-of-range ones stay put and stand out on the timeline.
+ */
+export default function AssignEpicsDialog({
+  programEpic,
+  candidates,
+  onClose,
+}: {
+  programEpic: ProgramTimelineItemDto;
+  /** Every child-project epic (and child-program Program Epic) on this program's timeline. */
+  candidates: ProgramTimelineItemDto[];
+  onClose: () => void;
+}) {
+  const [assign, { isLoading: saving }] = useAssignCardProgramEpicMutation();
+  const [checked, setChecked] = useState<Set<number>>(
+    () => new Set(candidates.filter((c) => c.programEpicId === programEpic.cardId).map((c) => c.cardId)),
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  const byProject = useMemo(() => {
+    const groups = new Map<string, ProgramTimelineItemDto[]>();
+    for (const c of candidates) {
+      const list = groups.get(c.projectKey) ?? [];
+      list.push(c);
+      groups.set(c.projectKey, list);
+    }
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [candidates]);
+
+  const toggle = (id: number) =>
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const changed = candidates.filter((c) => checked.has(c.cardId) !== (c.programEpicId === programEpic.cardId));
+
+  const save = async () => {
+    setError(null);
+    const results = await Promise.allSettled(
+      changed.map((c) =>
+        assign({ id: c.cardId, programEpicId: checked.has(c.cardId) ? programEpic.cardId : null }).unwrap(),
+      ),
+    );
+    const failed = results.filter((r) => r.status === "rejected");
+    if (failed.length > 0) {
+      const first = failed[0] as PromiseRejectedResult;
+      setError(
+        `${failed.length} of ${changed.length} assignment(s) failed: ${
+          (first.reason as { data?: string })?.data || "unknown error"
+        }`,
+      );
+      return;
+    }
+    onClose();
+  };
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+      <DialogTitle>
+        Assign epics to {programEpic.projectKey}-{programEpic.number}
+        <Typography variant="caption" color="text.secondary" display="block">
+          {programEpic.title}
+        </Typography>
+      </DialogTitle>
+      <DialogContent dividers sx={{ p: 0 }}>
+        {candidates.length === 0 ? (
+          <Typography variant="body2" color="text.secondary" sx={{ p: 2.5 }}>
+            No epics in this program's child projects yet.
+          </Typography>
+        ) : (
+          <List dense disablePadding sx={{ maxHeight: 420, overflow: "auto" }}>
+            {byProject.map(([projectKey, epics]) => (
+              <li key={projectKey}>
+                <ul style={{ padding: 0 }}>
+                  <ListSubheader sx={{ lineHeight: "32px" }}>{projectKey}</ListSubheader>
+                  {epics.map((c) => {
+                    const elsewhere = c.programEpicId != null && c.programEpicId !== programEpic.cardId;
+                    const range =
+                      c.startDate || c.dueDate
+                        ? `${dayLabel(c.startDate) ?? "…"} – ${dayLabel(c.dueDate) ?? "…"}`
+                        : "unscheduled";
+                    return (
+                      <ListItem key={c.cardId} disablePadding>
+                        <ListItemButton onClick={() => toggle(c.cardId)} disabled={saving}>
+                          <ListItemIcon sx={{ minWidth: 36 }}>
+                            <Checkbox edge="start" size="small" checked={checked.has(c.cardId)} tabIndex={-1} disableRipple />
+                          </ListItemIcon>
+                          <ListItemText
+                            primary={
+                              <Stack direction="row" spacing={1} alignItems="center">
+                                <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
+                                  {c.projectKey}-{c.number} · {c.title}
+                                </Typography>
+                                {elsewhere && <Chip size="small" variant="outlined" label="under another Program Epic" />}
+                              </Stack>
+                            }
+                            secondary={range}
+                          />
+                        </ListItemButton>
+                      </ListItem>
+                    );
+                  })}
+                </ul>
+              </li>
+            ))}
+          </List>
+        )}
+        {error && (
+          <Alert severity="error" sx={{ m: 2 }}>
+            {error}
+          </Alert>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="contained" onClick={save} disabled={saving || changed.length === 0}>
+          {saving ? "Assigning…" : changed.length > 0 ? `Apply ${changed.length} change${changed.length === 1 ? "" : "s"}` : "Apply"}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}

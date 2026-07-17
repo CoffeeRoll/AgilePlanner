@@ -39,7 +39,7 @@ import LogoutIcon from "@mui/icons-material/Logout";
 import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
 import { logout } from "../auth";
 import { useGetBoardQuery, useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectsQuery } from "../store/api";
-import { ProjectRole, type ProjectDto } from "../types";
+import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
 import { pluginNavItems } from "../plugins";
 import { useThemeMode } from "./ThemeModeProvider";
@@ -288,12 +288,35 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
 
 /** Navigation for the sidebar's current project, filtered by the project type's feature set. */
 function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pathname: string; onNavigate: () => void }) {
-  const { data: boards = [] } = useGetBoardsByProjectQuery(project.id);
+  const isProgram = project.type === ProjectType.Program;
+  const { data: boards = [] } = useGetBoardsByProjectQuery(project.id, { skip: isProgram });
   // The project-level board (sprint boards also appear in this list).
   const primaryBoard = boards.find((b) => b.sprintId == null) ?? boards[0];
   const features = projectFeatures(project);
   const base = `/projects/${project.id}`;
   const onBoardOfProject = primaryBoard != null && pathname === `/boards/${primaryBoard.id}`;
+
+  // Programs are planning/visibility only: Timeline, Dashboard, Reports, Team.
+  if (isProgram) {
+    const programItems = [
+      { label: "Timeline", icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/timeline`, selected: pathname === `${base}/timeline` },
+      { label: "Dashboard", icon: <SpaceDashboardIcon fontSize="small" />, to: `${base}/dashboard`, selected: pathname === `${base}/dashboard` },
+      { label: "Reports", icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` },
+      { label: "Team", icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
+    ];
+    return (
+      <>
+        {programItems.map((item) => (
+          <ListItem key={item.label} disablePadding>
+            <ListItemButton component={RouterLink} to={item.to} selected={item.selected} onClick={onNavigate} sx={{ pl: 3 }}>
+              <ListItemIcon sx={{ minWidth: 32 }}>{item.icon}</ListItemIcon>
+              <ListItemText primary={item.label} slotProps={{ primary: { variant: "body2" } }} />
+            </ListItemButton>
+          </ListItem>
+        ))}
+      </>
+    );
+  }
 
   // Ordered most-used first (orders 10..120 leave room for plugin items to slot between).
   // Feature-gated entries drop out when the feature is off. Plugin-contributed items

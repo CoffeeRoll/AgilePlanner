@@ -26,6 +26,12 @@ namespace AgilePlanner.Dtos.Planner
         /// <summary>Parent epic color (enriched).</summary>
         public string? EpicColor { get; set; }
 
+        /// <summary>Parent Program Epic card id (lives in the parent program), if any.</summary>
+        public long? ProgramEpicId { get; set; }
+
+        /// <summary>Parent Program Epic title (enriched).</summary>
+        public string? ProgramEpicTitle { get; set; }
+
         /// <summary>Display color (hex); used by Epic cards.</summary>
         public string? Color { get; set; }
 

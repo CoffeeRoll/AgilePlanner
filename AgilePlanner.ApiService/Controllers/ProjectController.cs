@@ -61,12 +61,27 @@ public class ProjectController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create(CreateProjectDto dto)
+    public async Task<IActionResult> Create(CreateProjectDto dto, [FromServices] IUserService users)
     {
+        var userId = await members.ResolveUserIdAsync(User);
+
+        // Creation is permission-gated: PROJECT_CREATOR for projects, PROGRAM_CREATOR for
+        // programs (assigned by system admins on the System page). System admins hold both
+        // implicitly.
+        if (!Services.SystemAdmin.IsSystemAdmin(User))
+        {
+            var me = userId is null ? null : await users.GetDtoAsync(userId.Value);
+            var wantsProgram = dto.Type == (int)DataAccess.PlannerContext.Entities.Planner.ProjectType.Program;
+            var allowed = wantsProgram ? me?.IsProgramCreator == true : me?.IsProjectCreator == true;
+            if (!allowed)
+            {
+                return Forbid();
+            }
+        }
+
         var created = await svc.AddAsync(dto, CurrentUser);
 
         // The creator becomes the project's first admin.
-        var userId = await members.ResolveUserIdAsync(User);
         if (userId is not null)
         {
             await members.EnsureCreatorAdminAsync(created.Id, userId.Value);

@@ -32,10 +32,11 @@ public class CardService(
     ILogger<CardService> _logger) : ICardService
 {
     /// <summary>A card's epic must be an Epic-type card in the same project; otherwise dropped.
-    /// Epics themselves can't be nested inside other epics.</summary>
+    /// Epics themselves can't be nested inside other epics, and ProgramEpics never belong to
+    /// project epics. Milestones MAY link to an epic (a marker for that epic's work).</summary>
     private async Task<long?> ValidateEpicAsync(long projectId, CardType cardType, long? epicId)
     {
-        if (epicId is null || cardType == CardType.Epic)
+        if (epicId is null || cardType is CardType.Epic or CardType.ProgramEpic)
         {
             return null;
         }
@@ -47,6 +48,108 @@ public class CardService(
         }
         return epicId;
     }
+
+    /// <summary>
+    /// Program planning rules (see Specs/Programs.md), enforced FORWARD-ONLY: they apply to
+    /// the card being created/edited, never retroactively to untouched cards. Mutates the
+    /// card (date defaulting, milestone date mirroring, clearing inapplicable ProgramEpicId)
+    /// and throws <see cref="InvalidOperationException"/> with a user-presentable message on
+    /// violations (controllers surface it as 400).
+    /// Parenting to a Program Epic is OPTIONAL — the schedule constraints (date defaulting
+    /// and containment) apply only when a parent is set.
+    /// </summary>
+    private async Task ValidateProgramRulesAsync(Card card)
+    {
+        var all = await _projectGraph.GetAsync();
+        if (!all.TryGetValue(card.ProjectId, out var project))
+        {
+            return;
+        }
+        var isProgram = project.Type == ProjectType.Program;
+        var parent = project.ParentProjectId is long pid && all.TryGetValue(pid, out var p) ? p : null;
+        var parentIsProgram = parent?.Type == ProjectType.Program;
+
+        // Type gating: programs plan ONLY program-level types; ProgramEpics exist only in
+        // programs. Milestones are timeline markers available everywhere.
+        if (isProgram && card.Type is not (CardType.ProgramEpic or CardType.Milestone))
+        {
+            throw new InvalidOperationException("Programs only plan Program Epics and Milestones.");
+        }
+        if (!isProgram && card.Type == CardType.ProgramEpic)
+        {
+            throw new InvalidOperationException("Program Epics can only be created inside a program.");
+        }
+
+        // Milestones are a single date: mirror whichever bound was provided onto both.
+        if (card.Type == CardType.Milestone)
+        {
+            var date = card.StartDate ?? card.DueDate;
+            card.StartDate = date;
+            card.DueDate = date;
+            card.ProgramEpicId = null;
+            return;
+        }
+
+        // Who MAY parent to a ProgramEpic in the PARENT program: Epics of a parented project,
+        // and ProgramEpics of a parented program. Parenting is optional; everything else
+        // never carries one.
+        var mayHaveProgramParent = parentIsProgram &&
+            ((card.Type == CardType.Epic && !isProgram) || (card.Type == CardType.ProgramEpic && isProgram));
+
+        if (!mayHaveProgramParent)
+        {
+            card.ProgramEpicId = null;
+            return;
+        }
+        if (card.ProgramEpicId is not long programEpicId)
+        {
+            return;
+        }
+
+        var programEpic = await _cardRepository.GetByIdAsync(programEpicId);
+        if (programEpic is null || programEpic.Type != CardType.ProgramEpic || programEpic.ProjectId != parent!.Id)
+        {
+            throw new InvalidOperationException(
+                $"The parent Program Epic must belong to the parent program \"{parent!.Name}\".");
+        }
+
+        // Dates: default from the parent Program Epic, then containment within its range.
+        card.StartDate ??= programEpic.StartDate;
+        card.DueDate ??= programEpic.DueDate;
+        if ((programEpic.StartDate is DateTime ps && card.StartDate is DateTime cs && cs < ps) ||
+            (programEpic.DueDate is DateTime pd && card.DueDate is DateTime cd && cd > pd))
+        {
+            throw new InvalidOperationException(
+                $"Dates must fall within the parent Program Epic's range ({Day(programEpic.StartDate)} – {Day(programEpic.DueDate)}).");
+        }
+    }
+
+    /// <summary>
+    /// Blocks date changes on a ProgramEpic that would strand child items (epics of child
+    /// projects / Program Epics of child programs) outside its new range.
+    /// </summary>
+    private async Task ValidateNoStrandedChildrenAsync(Card card)
+    {
+        if (card.Type != CardType.ProgramEpic || card.Id == 0)
+        {
+            return;
+        }
+        var children = await _cardRepository.GetByProgramEpicAsync(card.Id);
+        var stranded = children
+            .Where(c => (card.StartDate is DateTime ps && c.StartDate is DateTime cs && cs < ps)
+                     || (card.DueDate is DateTime pd && c.DueDate is DateTime cd && cd > pd))
+            .ToList();
+        if (stranded.Count > 0)
+        {
+            var all = await _projectGraph.GetAsync();
+            var refs = string.Join(", ", stranded.Take(5).Select(c =>
+                $"{(all.TryGetValue(c.ProjectId, out var p) ? p.Key : "?")}-{c.Number}"));
+            throw new InvalidOperationException(
+                $"This date range would strand {stranded.Count} child item(s) outside it: {refs}{(stranded.Count > 5 ? ", …" : "")}. Adjust the children first.");
+        }
+    }
+
+    private static string Day(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "open";
 
     /// <summary>Resolves the workflow state a column maps to (defaulting to the column's name),
     /// plus the board it belongs to. Completion is driven purely by the "Closed" state — never
@@ -210,6 +313,13 @@ public class CardService(
     /// enriched DTO (that costs several queries per call).</summary>
     public Task<long?> GetProjectIdAsync(long cardId) => _cardRepository.GetProjectIdAsync(cardId);
 
+    /// <summary>The card's project id and type only — same scalar-lookup rule as above.</summary>
+    public async Task<(long ProjectId, CardType Type)?> GetProjectAndTypeAsync(long cardId)
+    {
+        var card = await _cardRepository.GetByIdAsync(cardId);
+        return card is null ? null : (card.ProjectId, card.Type);
+    }
+
     public async Task<CardDto?> GetDtoAsync(long id)
     {
         var card = await _cardRepository.GetByIdAsync(id);
@@ -247,6 +357,9 @@ public class CardService(
         newCard.CreatedByName = createdBy;
         newCard.AssignedUserId = await ValidateAssigneeAsync(newCard.ProjectId, newCard.AssignedUserId);
         newCard.EpicId = await ValidateEpicAsync(newCard.ProjectId, newCard.Type, newCard.EpicId);
+        newCard.StartDate = ToUtc(newCard.StartDate);
+        newCard.DueDate = ToUtc(newCard.DueDate);
+        await ValidateProgramRulesAsync(newCard);
 
         // Jira-style per-project sequence, never reused (max includes soft-deleted cards).
         newCard.Number = await _cardRepository.GetMaxNumberAsync(newCard.ProjectId) + 1;
@@ -300,6 +413,9 @@ public class CardService(
         card.DueDate = ToUtc(dto.DueDate);
         card.Color = dto.Color;
         card.EpicId = await ValidateEpicAsync(card.ProjectId, (CardType)dto.Type, dto.EpicId);
+        card.ProgramEpicId = dto.ProgramEpicId;
+        await ValidateProgramRulesAsync(card);
+        await ValidateNoStrandedChildrenAsync(card);
         card.AssignedUserId = await ValidateAssigneeAsync(card.ProjectId, dto.AssignedUserId);
         if (!string.IsNullOrWhiteSpace(dto.CreatedByName))
         {
@@ -483,6 +599,11 @@ public class CardService(
 
         card.StartDate = ToUtc(dto.StartDate);
         card.DueDate = ToUtc(dto.DueDate);
+        // Timeline drags obey the program date rules: milestones stay single-date, parented
+        // epics stay inside their Program Epic, and a Program Epic can't shrink below its
+        // children.
+        await ValidateProgramRulesAsync(card);
+        await ValidateNoStrandedChildrenAsync(card);
         card.UpdatedAt = DateTime.UtcNow;
 
         card = await _cardRepository.UpdateAsync(card);
@@ -558,6 +679,47 @@ public class CardService(
     }
 
     /// <summary>
+    /// Program-timeline assignment: change ONLY the card's Program Epic parent (bulk-assign
+    /// workflow). The target must be a Program Epic of the card's project's parent program.
+    /// Undated epics inherit the parent's window; existing dates are left alone even when
+    /// outside it (forward-only — the next reschedule must land inside the range, and the
+    /// outlier is obvious on the timeline).
+    /// </summary>
+    public async Task<CardDto?> AssignToProgramEpicAsync(long id, long? programEpicId)
+    {
+        var card = await _cardRepository.GetByIdAsync(id);
+        if (card is null)
+        {
+            return null;
+        }
+        if (card.Type is not (CardType.Epic or CardType.ProgramEpic))
+        {
+            throw new InvalidOperationException("Only epics can be assigned to a Program Epic.");
+        }
+
+        if (programEpicId is long peId)
+        {
+            var all = await _projectGraph.GetAsync();
+            var parent = all.TryGetValue(card.ProjectId, out var project) &&
+                project.ParentProjectId is long pid && all.TryGetValue(pid, out var p) &&
+                p.Type == ProjectType.Program ? p : null;
+            var programEpic = parent is null ? null : await _cardRepository.GetByIdAsync(peId);
+            if (programEpic is null || programEpic.Type != CardType.ProgramEpic || programEpic.ProjectId != parent!.Id)
+            {
+                throw new InvalidOperationException("The Program Epic must belong to the project's parent program.");
+            }
+            card.StartDate ??= programEpic.StartDate;
+            card.DueDate ??= programEpic.DueDate;
+        }
+
+        card.ProgramEpicId = programEpicId;
+        card.UpdatedAt = DateTime.UtcNow;
+
+        card = await _cardRepository.UpdateAsync(card);
+        return (await EnrichAsync([card]))[0];
+    }
+
+    /// <summary>
     /// Deletes per the project's setting (inherited through the parent chain): archive
     /// (soft-delete, the default) or permanent removal including comments and links.
     /// </summary>
@@ -602,7 +764,9 @@ public class CardService(
         // Project keys (for "AGP-42"-style refs) and epic titles.
         var projectIds = cards.Select(c => c.ProjectId).Distinct().ToList();
         var keyByProject = (await _projectRepository.GetByIdsAsync(projectIds)).ToDictionary(p => p.Id, p => p.Key);
-        var epicIds = cards.Where(c => c.EpicId.HasValue).Select(c => c.EpicId!.Value).Distinct().ToList();
+        var epicIds = cards.Where(c => c.EpicId.HasValue).Select(c => c.EpicId!.Value)
+            .Concat(cards.Where(c => c.ProgramEpicId.HasValue).Select(c => c.ProgramEpicId!.Value))
+            .Distinct().ToList();
         var epicsById = (await _cardRepository.GetByIdsAsync(epicIds)).ToDictionary(e => e.Id);
 
         var assigneeIds = cards.Where(c => c.AssignedUserId.HasValue)
@@ -625,6 +789,10 @@ public class CardService(
             {
                 dto.EpicTitle = epic.Title;
                 dto.EpicColor = epic.Color;
+            }
+            if (dto.ProgramEpicId.HasValue && epicsById.TryGetValue(dto.ProgramEpicId.Value, out var programEpic))
+            {
+                dto.ProgramEpicTitle = programEpic.Title;
             }
             if (dto.AssignedUserId.HasValue && names.TryGetValue(dto.AssignedUserId.Value, out var name))
             {

@@ -10,6 +10,7 @@ namespace AgilePlanner.ApiService.Services.Interfaces
     {
         Task<CardDto> AddAsync(CreateCardDto cardDto, string createdBy);
         Task<CardDto?> AssignToEpicAsync(long id, long? epicId);
+        Task<CardDto?> AssignToProgramEpicAsync(long id, long? programEpicId);
         Task<CardDto?> AssignToSprintAsync(long id, long? sprintId);
         Task<CardDto?> AssignToUserAsync(long id, Guid? userId);
         Task<bool> DeleteAsync(long id);
@@ -19,6 +20,9 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<IReadOnlyList<CardDto>> GetByProjectAsync(long projectId);
         Task<IReadOnlyList<CardDto>> GetBySprintAsync(long sprintId);
         Task<long?> GetProjectIdAsync(long cardId);
+        /// <summary>The card's project id and type only — for permission gates, which don't
+        /// need the enriched DTO.</summary>
+        Task<(long ProjectId, CardType Type)?> GetProjectAndTypeAsync(long cardId);
         Task<CardDto?> GetDtoAsync(long id);
         Task<CardDto?> MoveAsync(long id, MoveCardDto move);
         Task<CardDto?> ReorderAsync(long id, ReorderCardDto dto);

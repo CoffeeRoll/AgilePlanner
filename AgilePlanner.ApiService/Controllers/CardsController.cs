@@ -37,6 +37,17 @@ public class CardsController(
         return projectId is not null && await CanEditProject(projectId.Value);
     }
 
+    /// <summary>Program-level planning rights on someone else's card: editors of an ANCESTOR
+    /// PROGRAM may schedule epic-level items and assign Program Epic parents — nothing else.</summary>
+    private async Task<bool> CanPlanCardViaProgram(long cardId)
+    {
+        var card = await svc.GetProjectAndTypeAsync(cardId);
+        var epicLike = card is { Type: DataAccess.PlannerContext.Entities.Planner.CardType.Epic
+            or DataAccess.PlannerContext.Entities.Planner.CardType.ProgramEpic
+            or DataAccess.PlannerContext.Entities.Planner.CardType.Milestone };
+        return epicLike && await members.CanPlanViaProgramAsync(card!.Value.ProjectId, User);
+    }
+
     // Plugin-contributed card fields for this project (see ICardFieldContributor). The card
     // editor renders these generically; values round-trip via UpdateCardDto.PluginFields.
     [HttpGet("fields")]
@@ -183,8 +194,15 @@ public class CardsController(
             return Forbid();
         }
 
-        var created = await svc.AddAsync(c, CurrentUser);
-        return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+        try
+        {
+            var created = await svc.AddAsync(c, CurrentUser);
+            return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message); // program planning rules
+        }
     }
 
     [HttpPut("{id:long}")]
@@ -195,8 +213,15 @@ public class CardsController(
             return Forbid();
         }
 
-        var updated = await svc.UpdateAsync(id, dto);
-        return updated is null ? NotFound() : Ok(updated);
+        try
+        {
+            var updated = await svc.UpdateAsync(id, dto);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message); // program planning rules
+        }
     }
 
     [HttpPut("{id:long}/move")]
@@ -254,13 +279,20 @@ public class CardsController(
     [HttpPut("{id:long}/schedule")]
     public async Task<IActionResult> Schedule(long id, ScheduleCardDto dto)
     {
-        if (!await CanEditCard(id))
+        if (!await CanEditCard(id) && !await CanPlanCardViaProgram(id))
         {
             return Forbid();
         }
 
-        var updated = await svc.ScheduleAsync(id, dto);
-        return updated is null ? NotFound() : Ok(updated);
+        try
+        {
+            var updated = await svc.ScheduleAsync(id, dto);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     // Assignee-lane drag: changes only the card's assignee.
@@ -287,6 +319,26 @@ public class CardsController(
 
         var updated = await svc.AssignToEpicAsync(id, dto.EpicId);
         return updated is null ? NotFound() : Ok(updated);
+    }
+
+    // Program timeline: changes only the card's Program Epic parent (bulk-assign workflow).
+    [HttpPut("{id:long}/program-epic")]
+    public async Task<IActionResult> AssignProgramEpic(long id, AssignCardProgramEpicDto dto)
+    {
+        if (!await CanEditCard(id) && !await CanPlanCardViaProgram(id))
+        {
+            return Forbid();
+        }
+
+        try
+        {
+            var updated = await svc.AssignToProgramEpicAsync(id, dto.ProgramEpicId);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     [HttpDelete("{id:long}")]

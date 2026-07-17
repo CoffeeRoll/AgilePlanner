@@ -10,6 +10,8 @@ export function projectTypeLabel(t: ProjectType): string {
       return "Issue tracker";
     case ProjectType.Generic:
       return "Generic";
+    case ProjectType.Program:
+      return "Program";
     default:
       return "Kanban";
   }
@@ -25,6 +27,10 @@ export function cardTypeLabel(t: CardType): string {
       return "Epic";
     case CardType.Feature:
       return "Feature";
+    case CardType.ProgramEpic:
+      return "Program Epic";
+    case CardType.Milestone:
+      return "Milestone";
     default:
       return "Task";
   }

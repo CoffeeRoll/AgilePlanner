@@ -15,6 +15,10 @@ namespace AgilePlanner.Dtos.Planner
 
         public long? EpicId { get; set; }
 
+        /// <summary>Parent Program Epic (a ProgramEpic card in the project's parent program).
+        /// Required for Epics in projects under a program (forward-only enforcement).</summary>
+        public long? ProgramEpicId { get; set; }
+
         public string? Color { get; set; }
 
         public required string Title { get; set; }
