@@ -40,7 +40,14 @@ export default function SprintBucket({
 
   return (
     <BucketShell
-      title={sprint.name}
+      title={
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+          {sprint.isActive && <Chip size="small" color="warning" label="Active" />}
+          <Typography fontWeight={600} sx={{ overflowWrap: "anywhere" }}>
+            {sprint.name}
+          </Typography>
+        </Stack>
+      }
       cards={cards}
       collapsible
       collapsed={collapsed}
@@ -48,7 +55,6 @@ export default function SprintBucket({
       {...rest}
       subtitle={
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          {sprint.isActive && <Chip size="small" color="warning" label="Active" />}
           <Typography variant="caption" color="text.secondary">
             {dates ? `${dates} · ` : ""}
             {donePoints}/{totalPoints} pts done

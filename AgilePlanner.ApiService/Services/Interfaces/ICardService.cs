@@ -10,6 +10,7 @@ namespace AgilePlanner.ApiService.Services.Interfaces
     {
         Task<CardDto> AddAsync(CreateCardDto cardDto, string createdBy);
         Task<CardDto?> AssignToEpicAsync(long id, long? epicId);
+        Task<CardDto?> AssignToProgramEpicAsync(long id, long? programEpicId);
         Task<CardDto?> AssignToSprintAsync(long id, long? sprintId);
         Task<CardDto?> AssignToUserAsync(long id, Guid? userId);
         Task<bool> DeleteAsync(long id);
@@ -19,12 +20,19 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<IReadOnlyList<CardDto>> GetByProjectAsync(long projectId);
         Task<IReadOnlyList<CardDto>> GetBySprintAsync(long sprintId);
         Task<long?> GetProjectIdAsync(long cardId);
+        /// <summary>The card's project id and type only — for permission gates, which don't
+        /// need the enriched DTO.</summary>
+        Task<(long ProjectId, CardType Type)?> GetProjectAndTypeAsync(long cardId);
         Task<CardDto?> GetDtoAsync(long id);
+        /// <summary>Ref lookup ("LAND-1"): project key (case-insensitive) + number.</summary>
+        Task<CardDto?> GetDtoByRefAsync(string projectKey, int number);
         Task<CardDto?> MoveAsync(long id, MoveCardDto move);
         Task<CardDto?> ReorderAsync(long id, ReorderCardDto dto);
         Task<CardDto?> ScheduleAsync(long id, ScheduleCardDto dto);
         Task<IReadOnlyList<CardDto>> SearchAsync(long projectId, string term, CardType? type, int limit);
         Task<IReadOnlyList<CardDto>> SearchAcrossAsync(IReadOnlyCollection<long> projectIds, string term, CardType? type, int limit);
+        /// <summary>Advanced search (filters + sort + paging) over a pre-resolved project scope.</summary>
+        Task<QueryCardsResultDto> QueryAsync(Repositories.Interfaces.CardQuery query);
         Task<CardDto?> SetFlagsAsync(long id, FlagCardDto dto);
         Task<CardDto?> UpdateAsync(long id, UpdateCardDto dto);
     }

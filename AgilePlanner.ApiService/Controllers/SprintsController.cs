@@ -49,6 +49,18 @@ public class SprintsController(
         return dto is null ? NotFound() : Ok(dto);
     }
 
+    // Scope changes recorded while the sprint was active (cards added/removed mid-flight),
+    // for the sprint report's scope-change tracking.
+    [HttpGet("{id:long}/scope-events")]
+    public async Task<IActionResult> GetScopeEvents(long id)
+    {
+        if (!await CanAccessSprint(id))
+        {
+            return Forbid();
+        }
+        return Ok(await svc.GetScopeEventsAsync(id));
+    }
+
     // Creating (and reshaping/deleting) sprints is restricted to project admins; members
     // still plan into them and can activate/complete.
     [HttpPost]

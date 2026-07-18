@@ -45,5 +45,7 @@ public class SwimlaneService(ISwimlaneRepository _swimlaneRepository, IMapper _m
         return _mapper.Map<SwimlaneDto>(swimlane);
     }
 
+    // No minimum here: the implicit General lane always exists, so a board keeps at least
+    // one swimlane no matter how many configured lanes are deleted.
     public Task<bool> DeleteAsync(long id) => _swimlaneRepository.DeleteAsync(id);
 }

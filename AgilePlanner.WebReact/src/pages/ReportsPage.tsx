@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import {
   Alert,
   Box,
-
+  Button,
   Card,
   CardContent,
   Chip,
@@ -26,14 +26,25 @@ import {
 } from "@mui/material";
 import { LineChart } from "@mui/x-charts/LineChart";
 import { BarChart } from "@mui/x-charts/BarChart";
-import { useGetCardsBySprintQuery, useGetProjectQuery, useGetSprintsQuery } from "../store/api";
-import { SprintStatus, type CardDto } from "../types";
+import FileDownloadIcon from "@mui/icons-material/FileDownload";
+import { useGetCardsBySprintQuery, useGetProjectQuery, useGetSprintScopeEventsQuery, useGetSprintsQuery } from "../store/api";
+import { ProjectType, SprintStatus, type CardDto } from "../types";
 import { buildBurn, completedAmount, sprintTotal, type Measure } from "../reports";
+import { downloadCsv, type CsvValue } from "../csv";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import { useCloneCard } from "../hooks/useCloneCard";
 import ArchivedCardDialog from "../components/ArchivedCardDialog";
+import ProgramReportsPage from "./ProgramReportsPage";
 
+/** Programs get the per-project health report; everything else gets the sprint charts. */
 export default function ReportsPage() {
+  const projectId = Number(useParams().projectId);
+  const { data: project } = useGetProjectQuery(projectId);
+  if (project?.type === ProjectType.Program) return <ProgramReportsPage />;
+  return <SprintReportsPage />;
+}
+
+function SprintReportsPage() {
   const projectId = Number(useParams().projectId);
   const { data: project } = useGetProjectQuery(projectId);
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
@@ -50,6 +61,10 @@ export default function ReportsPage() {
 
   const sprint = sprints.find((s) => s.id === sprintId);
   const { data: cards = [] } = useGetCardsBySprintQuery(sprintId === "" ? 0 : sprintId, { skip: sprintId === "" });
+  // Scope changes recorded while the sprint was active (cards added/removed mid-flight).
+  const { data: scopeEvents = [] } = useGetSprintScopeEventsQuery(sprintId === "" ? 0 : sprintId, {
+    skip: sprintId === "",
+  });
 
   // One chart at a time keeps the page compact; the tabs pick which.
   const [report, setReport] = useState<"burndown" | "burnup" | "velocity">("burndown");
@@ -60,7 +75,7 @@ export default function ReportsPage() {
   // Chart axes/tooltips: whole numbers only (no "0.000000").
   const intFmt = (v: number | null) => (v == null ? "" : Math.round(v).toString());
 
-  const burn = sprint ? buildBurn(sprint, cards, measure) : null;
+  const burn = sprint ? buildBurn(sprint, cards, measure, scopeEvents) : null;
   const total = sprint ? sprintTotal(sprint, cards, measure) : 0;
   const done = completedAmount(cards, measure);
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
@@ -83,6 +98,44 @@ export default function ReportsPage() {
     }
   };
 
+  // Everything on the page in one file: summary, per-day burn series, scope changes, items.
+  const exportCsv = () => {
+    if (!sprint) return;
+    const rows: CsvValue[][] = [
+      ["Sprint report", sprint.name],
+      ["Project", project?.name ?? ""],
+      ["Measure", measure],
+      ["Committed", total],
+      ["Completed", done],
+      ["Remaining", Math.max(total - done, 0)],
+      [],
+    ];
+    if (burn) {
+      rows.push(["Day", "Ideal", `Remaining (${unit})`, `Completed (${unit})`, "Scope"]);
+      burn.labels.forEach((label, i) =>
+        rows.push([label, Math.round(burn.ideal[i]), burn.remaining[i], burn.completed[i], burn.scope[i]]),
+      );
+      rows.push([]);
+    }
+    rows.push(["Scope changes"], ["When", "Change", "Card", "Points"]);
+    for (const e of scopeEvents) {
+      rows.push([new Date(e.occurredAt).toLocaleString(), e.added ? "Added" : "Removed", e.cardTitle, e.storyPoints ?? ""]);
+    }
+    rows.push([], ["Sprint items"], ["Ref", "Title", "Type", "State", "Assignee", "Points", "Completed at"]);
+    for (const c of cards) {
+      rows.push([
+        cardRef(c),
+        c.title,
+        cardTypeLabel(c.type),
+        c.state,
+        c.assignedUserName ?? "",
+        c.storyPoints ?? "",
+        c.completedAt ? new Date(c.completedAt).toLocaleString() : "",
+      ]);
+    }
+    downloadCsv(`${sprint.name.replace(/[^\w-]+/g, "_")}-report.csv`, rows);
+  };
+
   if (!project) return <Typography color="text.secondary">Loading…</Typography>;
 
   return (
@@ -90,6 +143,9 @@ export default function ReportsPage() {
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
         <Typography variant="h4">Reports</Typography>
         <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
+          <Button size="small" startIcon={<FileDownloadIcon />} onClick={exportCsv} disabled={!sprint}>
+            Export CSV
+          </Button>
           <ToggleButtonGroup
             size="small"
             exclusive
@@ -273,6 +329,65 @@ export default function ReportsPage() {
               </CardContent>
             </Card>
           </Box>
+
+          {/* Scope changes: cards added to / removed from the sprint while it was ACTIVE —
+              the raw record behind the burnup's scope line. */}
+          <Card>
+            <CardContent>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+                <Typography variant="h6" gutterBottom>
+                  Scope changes
+                </Typography>
+                {scopeEvents.length > 0 && (
+                  <Stack direction="row" spacing={1}>
+                    <Chip
+                      size="small"
+                      color="success"
+                      variant="outlined"
+                      label={`+${scopeEvents.filter((e) => e.added).length} added (${scopeEvents.filter((e) => e.added).reduce((s, e) => s + (e.storyPoints ?? 0), 0)} pts)`}
+                    />
+                    <Chip
+                      size="small"
+                      color="error"
+                      variant="outlined"
+                      label={`−${scopeEvents.filter((e) => !e.added).length} removed (${scopeEvents.filter((e) => !e.added).reduce((s, e) => s + (e.storyPoints ?? 0), 0)} pts)`}
+                    />
+                  </Stack>
+                )}
+              </Stack>
+              {scopeEvents.length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  No scope changes recorded — nothing was added to or removed from this sprint
+                  while it was active.
+                </Typography>
+              ) : (
+                <Box sx={{ overflowX: "auto" }}>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>When</TableCell>
+                        <TableCell>Change</TableCell>
+                        <TableCell>Card</TableCell>
+                        <TableCell align="right">Points</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {scopeEvents.map((e) => (
+                        <TableRow key={e.id}>
+                          <TableCell sx={{ whiteSpace: "nowrap" }}>{new Date(e.occurredAt).toLocaleString()}</TableCell>
+                          <TableCell>
+                            <Chip size="small" color={e.added ? "success" : "error"} variant="outlined" label={e.added ? "Added" : "Removed"} />
+                          </TableCell>
+                          <TableCell>{e.cardTitle}</TableCell>
+                          <TableCell align="right">{e.storyPoints ?? "—"}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </Box>
+              )}
+            </CardContent>
+          </Card>
         </Stack>
       )}
 

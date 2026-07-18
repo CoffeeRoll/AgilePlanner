@@ -21,6 +21,12 @@ namespace AgilePlanner.DataAccess.PlannerContext.Entities.Account
 
         public string? ProfileImageUrl { get; set; }
 
+        /// <summary>Creator permissions (assigned by system admins on the System page).
+        /// System admins implicitly hold both regardless of these flags; everyone else
+        /// starts with neither.</summary>
+        public bool IsProjectCreator { get; set; }
+        public bool IsProgramCreator { get; set; }
+
         public ICollection<Project> Projects { get; set; } = [];
     }
 }

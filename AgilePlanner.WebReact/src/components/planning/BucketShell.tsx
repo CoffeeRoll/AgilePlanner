@@ -8,6 +8,7 @@ import { cardRef, cardTypeColor, cardTypeLabel } from "../../labels";
 import { cardMenuData } from "../useCardFlagMenu";
 import CardMarkers from "../CardMarkers";
 import DropSlot from "../DropSlot";
+import Expandable from "../Expandable";
 import PriorityIcon from "../PriorityIcon";
 import UserAvatar from "../UserAvatar";
 
@@ -147,129 +148,137 @@ export default function BucketShell({
         </Stack>
       )}
 
-      {!collapsed && (
-      <Box
-        onDragOver={(e) => {
-          if (!isReorder) return; // cross-bucket drags keep the plain bucket highlight
-          e.preventDefault();
-          e.stopPropagation();
-          setOver(true);
-          // Resolve the insertion point from the cursor position against card midpoints,
-          // so hovering gaps or background never bounces the slot around.
-          const els = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-card-id]"));
-          let next: number | "end" = "end";
-          for (const el of els) {
-            const r = el.getBoundingClientRect();
-            if (e.clientY < r.top + r.height / 2) {
-              next = Number(el.dataset.cardId);
-              break;
+      <Expandable open={!collapsed}>
+        <Box
+          onDragOver={(e) => {
+            if (!isReorder) return; // cross-bucket drags keep the plain bucket highlight
+            e.preventDefault();
+            e.stopPropagation();
+            setOver(true);
+            // Resolve the insertion point from the cursor position against card midpoints,
+            // so hovering gaps or background never bounces the slot around.
+            const els = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-card-id]"));
+            let next: number | "end" = "end";
+            for (const el of els) {
+              const r = el.getBoundingClientRect();
+              if (e.clientY < r.top + r.height / 2) {
+                next = Number(el.dataset.cardId);
+                break;
+              }
             }
-          }
-          setSlot(next === dragged?.id ? null : next);
-        }}
-        sx={{ overflowY: "auto", minHeight: 0, pr: 0.5, mr: -0.5 }}
-      >
-        <Stack spacing={0.75}>
-          {shown.map((c) => (
-            <Fragment key={c.id}>
-            {isReorder && slot === c.id && (
+            setSlot(next === dragged?.id ? null : next);
+          }}
+          sx={{ overflowY: "auto", minHeight: 0, pr: 0.5, mr: -0.5 }}
+        >
+          <Stack spacing={0.75}>
+            {shown.map((c) => (
+              <Fragment key={c.id}>
+              {isReorder && slot === c.id && (
+                <DropSlot
+                  onDropHere={() => {
+                    setSlot(null);
+                    setOver(false);
+                    onDropOnCard?.(c);
+                  }}
+                />
+              )}
+              <Paper
+                data-card-id={c.id}
+                draggable={canEdit}
+                onDragStart={() => {
+                  if (!canEdit) return;
+                  if (deferDragStart) setTimeout(() => setDragged(c), 0);
+                  else setDragged(c);
+                }}
+                onDragEnd={() => setDragged(null)}
+                onClick={() => onCardClick(c)}
+                onContextMenu={(e) => onCardContextMenu?.(e, c)}
+                {...cardMenuData(c)}
+                sx={{
+                  p: 1,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                  flexWrap: "wrap",
+                  cursor: "pointer",
+                  opacity: dragged?.id === c.id ? 0.4 : 1,
+                  // Match the board's marker styling: flagged → amber, blocked → red left stripe.
+                  bgcolor: c.isFlagged ? "board.flagged" : undefined,
+                  borderLeft: (t) => (c.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
+                  "&:hover": { boxShadow: 2 },
+                }}
+              >
+                {!epicRow && <PriorityIcon value={c.priority} />}
+                <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} />
+                <Typography variant="caption" color="text.secondary">
+                  {cardRef(c)}
+                </Typography>
+                <CardMarkers card={c} />
+                <Typography
+                  variant="body2"
+                  fontWeight={500}
+                  sx={{
+                    flexGrow: 1,
+                    minWidth: epicRow ? 120 : 200,
+                    overflowWrap: "anywhere",
+                    ...(c.completedAt ? { textDecoration: "line-through", color: "text.secondary" } : {}),
+                  }}
+                >
+                  {c.title}
+                </Typography>
+                {(c.tags ?? []).slice(0, 3).map((t) => (
+                  <Chip key={t} size="small" variant="outlined" label={t} sx={{ height: 18, fontSize: 11 }} />
+                ))}
+                {(c.tags ?? []).length > 3 && (
+                  <Typography variant="caption" color="text.secondary">
+                    +{(c.tags ?? []).length - 3}
+                  </Typography>
+                )}
+                {!epicRow && c.epicTitle && (
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    color={c.epicColor ? undefined : "primary"}
+                    label={c.epicTitle}
+                    sx={{ maxWidth: 180, ...(c.epicColor ? { borderColor: c.epicColor, color: c.epicColor } : {}) }}
+                    clickable
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(`/projects/${c.projectId}/epics`);
+                    }}
+                  />
+                )}
+                {epicRow && c.completedAt && <Chip size="small" color="success" variant="outlined" label="Done" />}
+                {!epicRow && c.commentCount > 0 && (
+                  <Typography variant="caption" color="text.secondary">
+                    💬 {c.commentCount}
+                  </Typography>
+                )}
+                {c.storyPoints != null && <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} />}
+                {c.assignedUserName && (
+                  <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
+                )}
+              </Paper>
+              </Fragment>
+            ))}
+            {isReorder && slot === "end" && (
               <DropSlot
                 onDropHere={() => {
                   setSlot(null);
                   setOver(false);
-                  onDropOnCard?.(c);
+                  onDrop();
                 }}
               />
             )}
-            <Paper
-              data-card-id={c.id}
-              draggable={canEdit}
-              onDragStart={() => {
-                if (!canEdit) return;
-                if (deferDragStart) setTimeout(() => setDragged(c), 0);
-                else setDragged(c);
-              }}
-              onDragEnd={() => setDragged(null)}
-              onClick={() => onCardClick(c)}
-              onContextMenu={(e) => onCardContextMenu?.(e, c)}
-              {...cardMenuData(c)}
-              sx={{
-                p: 1,
-                display: "flex",
-                alignItems: "center",
-                gap: 1,
-                flexWrap: "wrap",
-                cursor: "pointer",
-                opacity: dragged?.id === c.id ? 0.4 : 1,
-                // Match the board's marker styling: flagged → amber, blocked → red left stripe.
-                bgcolor: c.isFlagged ? "board.flagged" : undefined,
-                borderLeft: (t) => (c.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
-                "&:hover": { boxShadow: 2 },
-              }}
-            >
-              {!epicRow && <PriorityIcon value={c.priority} />}
-              <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} />
-              <Typography variant="caption" color="text.secondary">
-                {cardRef(c)}
-              </Typography>
-              <CardMarkers card={c} />
-              <Typography
-                variant="body2"
-                fontWeight={500}
-                sx={{
-                  flexGrow: 1,
-                  minWidth: epicRow ? 120 : 200,
-                  overflowWrap: "anywhere",
-                  ...(c.completedAt ? { textDecoration: "line-through", color: "text.secondary" } : {}),
-                }}
-              >
-                {c.title}
-              </Typography>
-              {!epicRow && c.epicTitle && (
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  color={c.epicColor ? undefined : "primary"}
-                  label={c.epicTitle}
-                  sx={{ maxWidth: 180, ...(c.epicColor ? { borderColor: c.epicColor, color: c.epicColor } : {}) }}
-                  clickable
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    navigate(`/projects/${c.projectId}/epics`);
-                  }}
-                />
-              )}
-              {epicRow && c.completedAt && <Chip size="small" color="success" variant="outlined" label="Done" />}
-              {!epicRow && c.commentCount > 0 && (
-                <Typography variant="caption" color="text.secondary">
-                  💬 {c.commentCount}
-                </Typography>
-              )}
-              {c.storyPoints != null && <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} />}
-              {c.assignedUserName && (
-                <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
-              )}
-            </Paper>
-            </Fragment>
-          ))}
-          {isReorder && slot === "end" && (
-            <DropSlot
-              onDropHere={() => {
-                setSlot(null);
-                setOver(false);
-                onDrop();
-              }}
-            />
+          </Stack>
+  
+          {shown.length === 0 && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 0.5, py: 1.5 }}>
+              {hideCompleted && cards.length > 0 ? `All ${emptyNoun} here are complete.` : `Drop ${emptyNoun} here`}
+            </Typography>
           )}
-        </Stack>
-
-        {shown.length === 0 && (
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 0.5, py: 1.5 }}>
-            {hideCompleted && cards.length > 0 ? `All ${emptyNoun} here are complete.` : `Drop ${emptyNoun} here`}
-          </Typography>
-        )}
-      </Box>
-      )}
+        </Box>
+      </Expandable>
 
       {footer && (!collapsed || !hideFooterWhenCollapsed) && <Box sx={{ flexShrink: 0 }}>{footer}</Box>}
     </Paper>

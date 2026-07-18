@@ -35,6 +35,9 @@ namespace AgilePlanner.Dtos.Planner
         public int DefaultCardType { get; set; }
 
         public long? ParentProjectId { get; set; }
+
+        /// <summary>Name of the parent program (enriched), for "this project is parented" notices.</summary>
+        public string? ParentProjectName { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public string CreatedByName { get; set; } = string.Empty;

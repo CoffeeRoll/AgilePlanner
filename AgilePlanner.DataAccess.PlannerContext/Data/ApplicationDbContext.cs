@@ -22,6 +22,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<Sprint> Sprints { get; set; }
 
+        public DbSet<SprintScopeEvent> SprintScopeEvents { get; set; }
+
         public DbSet<CardComment> CardComments { get; set; }
 
         public DbSet<CardLink> CardLinks { get; set; }

@@ -71,4 +71,31 @@ public class ProjectHierarchyTests
         // Re-parenting deeper under an unrelated line is fine.
         Assert.False(ProjectHierarchy.WouldCreateCycle(3, 1, all));
     }
+
+    [Fact]
+    public void SubtreeIds_returns_root_and_every_descendant()
+    {
+        // 1 ── 2 ── 4
+        //  └── 3         5 is an unrelated root and must not appear.
+        var all = Graph((1, null, null), (2, 1, null), (3, 1, null), (4, 2, null), (5, null, null));
+
+        var subtree = ProjectHierarchy.SubtreeIds(1, all);
+
+        Assert.Equal(new long[] { 1, 2, 3, 4 }, subtree.OrderBy(id => id));
+        Assert.Equal(new long[] { 2, 4 }, ProjectHierarchy.SubtreeIds(2, all).OrderBy(id => id));
+    }
+
+    [Fact]
+    public void SubtreeIds_of_a_leaf_is_just_the_leaf()
+    {
+        var all = Graph((1, null, null), (2, 1, null));
+        Assert.Equal(new long[] { 2 }, ProjectHierarchy.SubtreeIds(2, all));
+    }
+
+    [Fact]
+    public void SubtreeIds_survives_a_cycle_in_stored_data()
+    {
+        var cyclic = Graph((1, 2, null), (2, 1, null));
+        Assert.Equal(new long[] { 1, 2 }, ProjectHierarchy.SubtreeIds(1, cyclic).OrderBy(id => id));
+    }
 }

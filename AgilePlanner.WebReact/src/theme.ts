@@ -29,5 +29,31 @@ export function makeTheme(mode: ThemeMode): Theme {
     typography: {
       fontFamily: `"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`,
     },
+    components: {
+      // Theme-aware scrollbars. `color-scheme` makes native scrollbars (and form controls)
+      // follow the mode; the explicit rules give a consistent thin, translucent thumb that
+      // reads on any surface in both light and dark. Translucent so it works over the varied
+      // board/paper backgrounds without hardcoding per-surface colors.
+      MuiCssBaseline: {
+        styleOverrides: {
+          ":root": { colorScheme: mode },
+          "*": {
+            scrollbarWidth: "thin",
+            scrollbarColor: `${mode === "dark" ? "rgba(255,255,255,0.28)" : "rgba(0,0,0,0.28)"} transparent`,
+          },
+          "*::-webkit-scrollbar": { width: 12, height: 12 },
+          "*::-webkit-scrollbar-track": { backgroundColor: "transparent" },
+          "*::-webkit-scrollbar-thumb": {
+            borderRadius: 8,
+            border: "3px solid transparent",
+            backgroundClip: "content-box",
+            backgroundColor: mode === "dark" ? "rgba(255,255,255,0.28)" : "rgba(0,0,0,0.28)",
+          },
+          "*::-webkit-scrollbar-thumb:hover": {
+            backgroundColor: mode === "dark" ? "rgba(255,255,255,0.42)" : "rgba(0,0,0,0.42)",
+          },
+        },
+      },
+    },
   });
 }

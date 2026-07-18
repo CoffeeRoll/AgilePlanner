@@ -3,6 +3,7 @@ using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -53,5 +54,20 @@ public class ColumnService(IColumnRepository _columnRepository, IMapper _mapper)
         return _mapper.Map<BoardColumnDto>(column);
     }
 
-    public Task<bool> DeleteAsync(long id) => _columnRepository.DeleteAsync(id);
+    /// <summary>Deletes a column, refusing to shrink the board below two — a one-column
+    /// board can't express any flow. Throws with a user-presentable message (400).</summary>
+    public async Task<bool> DeleteAsync(long id)
+    {
+        var column = await _columnRepository.GetByIdAsync(id);
+        if (column is null)
+        {
+            return false;
+        }
+        var siblings = await _columnRepository.GetByBoardAsync(column.BoardId);
+        if (siblings.Count <= 2)
+        {
+            throw new InvalidOperationException("A board needs at least two columns.");
+        }
+        return await _columnRepository.DeleteAsync(id);
+    }
 }

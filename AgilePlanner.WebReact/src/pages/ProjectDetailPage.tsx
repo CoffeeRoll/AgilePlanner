@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link as RouterLink, useParams } from "react-router-dom";
+import { Link as RouterLink, Navigate, useParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -30,7 +30,7 @@ import {
   useGetProjectQuery,
   useGetSprintsQuery,
 } from "../store/api";
-import { CardType, ProjectRole, SprintStatus, type CardDto, type SprintDto } from "../types";
+import { CardType, ProjectRole, ProjectType, SprintStatus, type CardDto, type SprintDto } from "../types";
 import { projectTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
@@ -245,6 +245,13 @@ export default function ProjectDetailPage() {
   };
 
   if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+
+  // Programs have no backlog, sprints, or boards — their main editor is the program
+  // timeline, so every "open the project" entry point (sidebar switcher, dashboard links)
+  // lands there instead of this planning page.
+  if (project.type === ProjectType.Program) {
+    return <Navigate to={`/projects/${projectId}/timeline`} replace />;
+  }
 
   return (
     <Box>

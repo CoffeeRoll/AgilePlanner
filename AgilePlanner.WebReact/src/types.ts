@@ -6,6 +6,8 @@ export enum ProjectType {
   Waterfall = 2,
   IssueTracker = 3,
   Generic = 4,
+  /** A planning/visibility environment that parents other projects and programs. */
+  Program = 5,
 }
 
 export enum CardType {
@@ -14,6 +16,10 @@ export enum CardType {
   Story = 2,
   Epic = 3,
   Feature = 4,
+  /** Program-level epic (Program projects only). */
+  ProgramEpic = 5,
+  /** Single-date marker on the program timeline (Program projects only). */
+  Milestone = 6,
 }
 
 export enum ProjectRole {
@@ -38,6 +44,8 @@ export interface ProjectDto {
   effectiveArchiveDeletedCards: boolean;
   type: ProjectType;
   parentProjectId?: number | null;
+  /** Name of the parent program (enriched), for "this project is parented" notices. */
+  parentProjectName?: string | null;
   createdAt: string;
   updatedAt: string;
   createdByName: string;
@@ -101,7 +109,11 @@ export interface CardDto {
   epicId?: number | null;
   epicTitle?: string | null;
   epicColor?: string | null;
+  programEpicId?: number | null;
+  programEpicTitle?: string | null;
   color?: string | null;
+  /** Free-form labels (normalized server-side). */
+  tags: string[];
   title: string;
   description?: string | null;
   type: CardType;
@@ -110,6 +122,9 @@ export interface CardDto {
   priority?: number | null;
   sortOrder?: number | null;
   storyPoints?: number | null;
+  /** Optional time tracking, in minutes. */
+  allocatedMinutes?: number | null;
+  spentMinutes?: number | null;
   completedAt?: string | null;
   /** Optional planned start/due dates (timeline planning). */
   startDate?: string | null;
@@ -125,6 +140,8 @@ export interface CardDto {
   createdAt: string;
   updatedAt: string;
   createdByName: string;
+  /** Plugin state as raw JSON keyed by plugin key (contributed field values, hook data). */
+  pluginState?: string | null;
 }
 
 export interface CardLinkDto {
@@ -466,7 +483,78 @@ export interface UserDto {
   profileImageUrl?: string | null;
   /** True when the caller holds the Keycloak realm role "admin" (only meaningful on /users/me). */
   isSystemAdmin?: boolean;
+  /** Creator permissions (assigned on the System page; system admins hold both implicitly). */
+  isProjectCreator?: boolean;
+  isProgramCreator?: boolean;
   assignedProjectIds: number[];
+}
+
+/** The program master timeline (GET programs/{id}/timeline). */
+export interface ProgramTimelineDto {
+  programId: number;
+  programName: string;
+  programKey: string;
+  children: ProgramChildDto[];
+  items: ProgramTimelineItemDto[];
+}
+
+export interface ProgramChildDto {
+  projectId: number;
+  name: string;
+  key: string;
+  isProgram: boolean;
+}
+
+export interface ProgramTimelineItemDto {
+  cardId: number;
+  projectId: number;
+  projectKey: string;
+  number: number;
+  title: string;
+  /** 3=Epic (child project), 5=ProgramEpic, 6=Milestone. */
+  type: CardType;
+  color?: string | null;
+  startDate?: string | null;
+  dueDate?: string | null;
+  programEpicId?: number | null;
+  doneTasks: number;
+  totalTasks: number;
+  /** The card's workflow state is Closed — drives check-off and overdue detection. */
+  completed: boolean;
+}
+
+/** Per-child-project health rollup (GET programs/{id}/report). */
+export interface ProgramReportDto {
+  programId: number;
+  programName: string;
+  programKey: string;
+  /** The program's own items (Program Epics count as the epics). */
+  own: ProgramReportRowDto;
+  /** One row per direct child, aggregated over that child's whole subtree. */
+  rows: ProgramReportRowDto[];
+}
+
+export interface ProgramReportRowDto {
+  projectId: number;
+  key: string;
+  name: string;
+  isProgram: boolean;
+  doneTasks: number;
+  totalTasks: number;
+  completedEpics: number;
+  totalEpics: number;
+  overdueEpics: number;
+  completedMilestones: number;
+  totalMilestones: number;
+  overdueMilestones: number;
+  nextMilestoneTitle?: string | null;
+  nextMilestoneDate?: string | null;
+  nextMilestoneOverdue: boolean;
+}
+
+export interface SetUserPermissionsDto {
+  isProjectCreator: boolean;
+  isProgramCreator: boolean;
 }
 
 /** A dynamically loaded backend plugin and its enablement (System settings page). */
@@ -521,13 +609,20 @@ export interface CreateCardDto {
   swimlaneId?: number | null;
   sprintId?: number | null;
   epicId?: number | null;
+  /** Parent Program Epic (required for epics in a project under a program). */
+  programEpicId?: number | null;
   color?: string | null;
+  /** Free-form labels (normalized server-side). */
+  tags?: string[] | null;
   title: string;
   description?: string | null;
   type: CardType;
   priority?: number | null;
   storyPoints?: number | null;
   assignedUserId?: string | null;
+  /** Optional planned start/due dates (program items created on the timeline). */
+  startDate?: string | null;
+  dueDate?: string | null;
 }
 
 export interface UpdateCardDto {
@@ -536,7 +631,11 @@ export interface UpdateCardDto {
   swimlaneId?: number | null;
   sprintId?: number | null;
   epicId?: number | null;
+  /** Parent Program Epic (required for epics in a project under a program). */
+  programEpicId?: number | null;
   color?: string | null;
+  /** Free-form labels. Full-replace; null or omitted clears them. */
+  tags?: string[] | null;
   title: string;
   description?: string | null;
   type: CardType;
@@ -545,12 +644,54 @@ export interface UpdateCardDto {
   priority?: number | null;
   sortOrder?: number | null;
   storyPoints?: number | null;
+  /** Optional time tracking, in minutes. Full-replace (null clears). */
+  allocatedMinutes?: number | null;
+  spentMinutes?: number | null;
   /** Planned start/due dates — full-replace like most fields here; round-trip current values. */
   startDate?: string | null;
   dueDate?: string | null;
   assignedUserId?: string | null;
   /** Reported-by/creator display name; null/omitted leaves it unchanged. */
   createdByName?: string | null;
+  /** Plugin-contributed field values: contributor key -> field key -> value. Omitted leaves
+   * plugin state unchanged; empty values clear the stored field. */
+  pluginFields?: Record<string, Record<string, string | null>> | null;
+}
+
+/** One scope change on an active sprint (card added/removed mid-flight); title and points
+ * are snapshots from the moment of the change. */
+export interface SprintScopeEventDto {
+  id: number;
+  sprintId: number;
+  cardId: number;
+  cardTitle: string;
+  storyPoints?: number | null;
+  /** True when the card entered the sprint; false when it left. */
+  added: boolean;
+  occurredAt: string;
+}
+
+/** One page of advanced-search results (GET cards/query). */
+export interface QueryCardsResultDto {
+  /** Total matches before paging. */
+  total: number;
+  items: CardDto[];
+}
+
+/** One plugin's contributed card fields (rendered generically by the card editor). */
+export interface CardFieldContributorDto {
+  provider: string;
+  providerName: string;
+  fields: CardFieldDefinitionDto[];
+}
+
+export interface CardFieldDefinitionDto {
+  key: string;
+  label: string;
+  /** "text" | "number" | "date" | "select" */
+  type: string;
+  options?: string[] | null;
+  placeholder?: string | null;
 }
 
 /** Context-menu markers: each field applies only when non-null. */

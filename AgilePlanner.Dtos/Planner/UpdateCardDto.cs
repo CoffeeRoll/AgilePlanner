@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
 {
@@ -14,7 +15,14 @@ namespace AgilePlanner.Dtos.Planner
 
         public long? EpicId { get; set; }
 
+        /// <summary>Parent Program Epic (a ProgramEpic card in the project's parent program).
+        /// Required for Epics in projects under a program (forward-only enforcement).</summary>
+        public long? ProgramEpicId { get; set; }
+
         public string? Color { get; set; }
+
+        /// <summary>Free-form labels. Full-replace; null or omitted clears them.</summary>
+        public List<string>? Tags { get; set; }
 
         public required string Title { get; set; }
 
@@ -32,6 +40,10 @@ namespace AgilePlanner.Dtos.Planner
 
         public int? StoryPoints { get; set; }
 
+        /// <summary>Optional time tracking, in minutes. Full-replace (null clears).</summary>
+        public int? AllocatedMinutes { get; set; }
+        public int? SpentMinutes { get; set; }
+
         /// <summary>Optional planned start/due dates (timeline planning). Full-replace like
         /// most fields here — clients must round-trip current values.</summary>
         public DateTime? StartDate { get; set; }
@@ -41,5 +53,10 @@ namespace AgilePlanner.Dtos.Planner
 
         /// <summary>Reported-by/creator display name; null leaves it unchanged.</summary>
         public string? CreatedByName { get; set; }
+
+        /// <summary>Plugin-contributed field values, keyed by contributor key then field key
+        /// (see ICardFieldContributor). Null leaves plugin state unchanged; only keys of
+        /// contributors enabled for the project are accepted. A null value clears the field.</summary>
+        public Dictionary<string, Dictionary<string, string?>>? PluginFields { get; set; }
     }
 }

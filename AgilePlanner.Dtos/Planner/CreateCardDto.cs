@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
 {
@@ -16,7 +17,13 @@ namespace AgilePlanner.Dtos.Planner
 
         public long? EpicId { get; set; }
 
+        /// <summary>Parent Program Epic (a ProgramEpic card in the project's parent program).</summary>
+        public long? ProgramEpicId { get; set; }
+
         public string? Color { get; set; }
+
+        /// <summary>Free-form labels (normalized server-side).</summary>
+        public List<string>? Tags { get; set; }
 
         public required string Title { get; set; }
 
@@ -28,6 +35,10 @@ namespace AgilePlanner.Dtos.Planner
         public long? Priority { get; set; }
 
         public int? StoryPoints { get; set; }
+
+        /// <summary>Optional planned start/due dates (used by program items created on the timeline).</summary>
+        public System.DateTime? StartDate { get; set; }
+        public System.DateTime? DueDate { get; set; }
 
         public Guid? AssignedUserId { get; set; }
     }

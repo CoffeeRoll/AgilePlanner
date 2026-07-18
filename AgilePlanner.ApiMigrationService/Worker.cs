@@ -7,21 +7,32 @@ public sealed class Worker(IServiceProvider _serviceProvider, ILogger<Worker> _l
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("Starting database migration");
+        try
+        {
+            _logger.LogInformation("Starting database migration");
 
-        using var scope = _serviceProvider.CreateScope();
+            using var scope = _serviceProvider.CreateScope();
 
-        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        await WaitForDatabaseAsync(dbContext, _logger, stoppingToken);
+            await WaitForDatabaseAsync(dbContext, _logger, stoppingToken);
 
-        await dbContext.Database.MigrateAsync(stoppingToken);
+            await dbContext.Database.MigrateAsync(stoppingToken);
 
-        await HealOrphanedProjectsAsync(dbContext, stoppingToken);
+            await HealOrphanedProjectsAsync(dbContext, stoppingToken);
 
-        _logger.LogInformation("Database migration completed");
+            _logger.LogInformation("Database migration completed");
 
-        Environment.Exit(0);
+            Environment.Exit(0);
+        }
+        catch (Exception e)
+        {
+            // A faulted BackgroundService stops the host with EXIT CODE 0, which would let
+            // WaitForCompletion dependents (the API) start against a stale schema and 500 on
+            // every query. Fail loudly so the dependency chain actually blocks.
+            _logger.LogCritical(e, "Database migration failed");
+            Environment.Exit(1);
+        }
     }
 
     /// <summary>

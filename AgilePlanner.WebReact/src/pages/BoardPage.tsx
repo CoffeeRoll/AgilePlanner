@@ -22,9 +22,14 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AltRouteIcon from "@mui/icons-material/AltRoute";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import TuneIcon from "@mui/icons-material/Tune";
+import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
+import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import ViewWeekIcon from "@mui/icons-material/ViewWeek";
 import {
   useAssignCardUserMutation,
@@ -42,6 +47,7 @@ import {
   useGetSprintsQuery,
   useGetSwimlanesQuery,
   useMoveCardMutation,
+  useUpdateColumnMutation,
 } from "../store/api";
 import { CardType, ProjectRole, type BoardColumnDto, type CardDto, type SprintDto } from "../types";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
@@ -49,6 +55,7 @@ import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
 import CardEditorDialog from "../components/CardEditorDialog";
+import Expandable from "../components/Expandable";
 import WipLimitDialog from "../components/board/WipLimitDialog";
 import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
 import CardMarkers from "../components/CardMarkers";
@@ -150,6 +157,7 @@ export default function BoardPage() {
   };
 
   const [createColumn] = useCreateColumnMutation();
+  const [updateColumn] = useUpdateColumnMutation();
   const [deleteColumn] = useDeleteColumnMutation();
   const [createSwimlane] = useCreateSwimlaneMutation();
   const [deleteSwimlane] = useDeleteSwimlaneMutation();
@@ -194,17 +202,23 @@ export default function BoardPage() {
 
   const lanes = useMemo<Lane[]>(() => {
     if (laneMode === "assignee") {
-      const result: Lane[] = [{ key: "unassigned", name: "Unassigned", laneId: null, userId: null }];
+      // Only people with cards in the current board scope get a lane — a big team on a
+      // small board would otherwise be mostly empty rows. (Assign someone new via the
+      // card editor; their lane appears with the card.)
+      const assignedIds = new Set(cards.map((c) => c.assignedUserId).filter((id): id is string => id != null));
+      const userLanes: Lane[] = [];
       const known = new Set<string>();
       for (const m of members) {
         known.add(m.userId);
-        result.push({ key: m.userId, name: m.displayName, laneId: null, userId: m.userId, imageUrl: m.profileImageUrl });
+        if (assignedIds.has(m.userId)) {
+          userLanes.push({ key: m.userId, name: m.displayName, laneId: null, userId: m.userId, imageUrl: m.profileImageUrl });
+        }
       }
       // Assignees who are no longer members still get a lane so their cards stay visible.
       for (const c of cards) {
         if (c.assignedUserId && !known.has(c.assignedUserId)) {
           known.add(c.assignedUserId);
-          result.push({
+          userLanes.push({
             key: c.assignedUserId,
             name: c.assignedUserName ?? "Former member",
             laneId: null,
@@ -213,7 +227,9 @@ export default function BoardPage() {
           });
         }
       }
-      return result;
+      // People alphabetically; the catch-all Unassigned lane pinned to the bottom.
+      userLanes.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", undefined, { sensitivity: "base" }));
+      return [...userLanes, { key: "unassigned", name: "Unassigned", laneId: null, userId: null }];
     }
     if (swimlanes.length === 0) {
       return [{ key: "general", name: null, laneId: null, userId: null }];
@@ -319,9 +335,51 @@ export default function BoardPage() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      // Server rule violations (board minimums, WIP, program rules) come back as a plain
+      // string body — show that instead of a generic message.
+      const data = (e as { data?: unknown })?.data;
+      setError(typeof data === "string" ? data : e instanceof Error ? e.message : "Something went wrong.");
     }
   };
+
+  // Reordering applies to the board's OWN columns (borrowed sprint columns render after
+  // them and are managed on their sprint's board).
+  const baseOrder = useMemo(() => [...columns].sort((a, b) => a.position - b.position), [columns]);
+  const moveColumn = (colId: number, dir: -1 | 1) => {
+    const idx = baseOrder.findIndex((c) => c.id === colId);
+    const target = idx + dir;
+    if (idx < 0 || target < 0 || target >= baseOrder.length) return;
+    const next = [...baseOrder];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    // Normalize every position to its index while swapping — legacy boards can carry
+    // duplicate positions that would otherwise make the swap a no-op.
+    void run(async () => {
+      await Promise.all(
+        next.map((c, i) =>
+          c.position === i
+            ? Promise.resolve()
+            : updateColumn({
+                id: c.id,
+                body: { name: c.name, position: i, wipLimit: c.wipLimit ?? null, mappedState: c.mappedState ?? null },
+              }).unwrap(),
+        ),
+      );
+    });
+  };
+
+  // Collapsible swimlanes (per board view; resets when switching boards or lane modes).
+  const [collapsedLanes, setCollapsedLanes] = useState<Set<string>>(new Set());
+  useEffect(() => setCollapsedLanes(new Set()), [activeBoardId, laneMode]);
+  const toggleLane = (key: string) =>
+    setCollapsedLanes((prev) => {
+      const nextSet = new Set(prev);
+      if (nextSet.has(key)) nextSet.delete(key);
+      else nextSet.add(key);
+      return nextSet;
+    });
+  const collapsibleLaneKeys = useMemo(() => lanes.filter((l) => l.name).map((l) => l.key), [lanes]);
+  const allLanesCollapsed =
+    collapsibleLaneKeys.length > 0 && collapsibleLaneKeys.every((k) => collapsedLanes.has(k));
 
   const onDropInCell = (columnId: number, lane: Lane, beforeCardId?: number) => {
     setDropHint(null);
@@ -436,6 +494,17 @@ export default function BoardPage() {
               By assignee
             </ToggleButton>
           </ToggleButtonGroup>
+          {collapsibleLaneKeys.length > 1 && (
+            <Tooltip title={allLanesCollapsed ? "Expand all swimlanes" : "Collapse all swimlanes"}>
+              <IconButton
+                size="small"
+                onClick={() => setCollapsedLanes(allLanesCollapsed ? new Set() : new Set(collapsibleLaneKeys))}
+                aria-label={allLanesCollapsed ? "Expand all swimlanes" : "Collapse all swimlanes"}
+              >
+                {allLanesCollapsed ? <UnfoldMoreIcon fontSize="small" /> : <UnfoldLessIcon fontSize="small" />}
+              </IconButton>
+            </Tooltip>
+          )}
           <Button size="small" component={RouterLink} to={`/projects/${board.projectId}`}>
             {usesSprints ? "Backlog & sprints" : "Backlog & boards"}
           </Button>
@@ -537,37 +606,77 @@ export default function BoardPage() {
                           label={col.wipLimit != null ? `${count} / ${col.wipLimit}` : count}
                         />
                       </Tooltip>
-                      {isAdmin && !borrowed && (
-                        <>
-                          <Tooltip title="Set WIP limit">
+                      {isAdmin && !borrowed && (() => {
+                        const baseIndex = baseOrder.findIndex((c) => c.id === col.id);
+                        const atMinimum = baseOrder.length <= 2;
+                        return (
+                          <>
                             <IconButton
                               size="small"
-                              onClick={() => setWipCol(col)}
+                              title="Move left"
+                              disabled={baseIndex <= 0}
+                              onClick={() => moveColumn(col.id, -1)}
                             >
-                              <TuneIcon fontSize="inherit" />
+                              <ChevronLeftIcon fontSize="inherit" />
                             </IconButton>
-                          </Tooltip>
-                          <IconButton size="small" title="Delete column" onClick={() => run(() => deleteColumn(col.id).unwrap())}>
-                            <CloseIcon fontSize="inherit" />
-                          </IconButton>
-                        </>
-                      )}
+                            <IconButton
+                              size="small"
+                              title="Move right"
+                              disabled={baseIndex < 0 || baseIndex >= baseOrder.length - 1}
+                              onClick={() => moveColumn(col.id, 1)}
+                            >
+                              <ChevronRightIcon fontSize="inherit" />
+                            </IconButton>
+                            <Tooltip title="Set WIP limit">
+                              <IconButton
+                                size="small"
+                                onClick={() => setWipCol(col)}
+                              >
+                                <TuneIcon fontSize="inherit" />
+                              </IconButton>
+                            </Tooltip>
+                            <IconButton
+                              size="small"
+                              title={atMinimum ? "Boards need at least two columns" : "Delete column"}
+                              disabled={atMinimum}
+                              onClick={() => run(() => deleteColumn(col.id).unwrap())}
+                            >
+                              <CloseIcon fontSize="inherit" />
+                            </IconButton>
+                          </>
+                        );
+                      })()}
                     </Stack>
                   </Stack>
                 );
               })}
             </Stack>
 
-            {/* Lane rows: configured swimlanes, or one row per assignee */}
-            {lanes.map((lane) => (
+            {/* Lane rows: configured swimlanes, or one row per assignee. Named lanes collapse
+                (click the header or the chevron); the unnamed single-lane view stays open. */}
+            {lanes.map((lane) => {
+              const laneCollapsed = lane.name != null && collapsedLanes.has(lane.key);
+              const laneCount = laneCollapsed ? cards.filter((c) => inLane(c, lane)).length : 0;
+              return (
               <Box key={lane.key}>
                 {lane.name && (
                   <Stack
                     direction="row"
                     alignItems="center"
                     spacing={1}
-                    sx={{ mt: 1, py: 0.5, borderTop: 1, borderColor: "divider" }}
+                    onClick={() => toggleLane(lane.key)}
+                    sx={{
+                      mt: 1,
+                      py: 0.5,
+                      borderTop: 1,
+                      borderColor: "divider",
+                      cursor: "pointer",
+                      "&:hover": { bgcolor: "action.hover" },
+                    }}
                   >
+                    <IconButton size="small" sx={{ p: 0 }} aria-label={laneCollapsed ? "Expand swimlane" : "Collapse swimlane"}>
+                      {laneCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
+                    </IconButton>
                     {laneMode === "assignee" ? (
                       lane.userId ? (
                         <UserAvatar name={lane.name} imageUrl={lane.imageUrl} size={22} tooltip={false} />
@@ -580,13 +689,26 @@ export default function BoardPage() {
                     <Typography fontWeight={600} color="text.secondary">
                       {lane.name}
                     </Typography>
+                    {laneCollapsed && (
+                      <Chip size="small" label={`${laneCount} item${laneCount === 1 ? "" : "s"}`} />
+                    )}
+                    {/* Always deletable — the implicit General lane keeps the board from
+                        ever going laneless. */}
                     {laneMode === "configured" && isAdmin && lane.laneId != null && (
-                      <IconButton size="small" onClick={() => run(() => deleteSwimlane(lane.laneId!).unwrap())}>
+                      <IconButton
+                        size="small"
+                        title="Delete swimlane"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void run(() => deleteSwimlane(lane.laneId!).unwrap());
+                        }}
+                      >
                         <CloseIcon fontSize="inherit" />
                       </IconButton>
                     )}
                   </Stack>
                 )}
+                <Expandable open={!laneCollapsed}>
                 {/* Cells stretch to the tallest column in the row so every column is an
                     equally tall drop target, not just the fullest one. */}
                 <Stack direction="row" spacing={2} alignItems="stretch">
@@ -801,8 +923,10 @@ export default function BoardPage() {
                     );
                   })}
                 </Stack>
+                </Expandable>
               </Box>
-            ))}
+              );
+            })}
           </Box>
         </Box>
 

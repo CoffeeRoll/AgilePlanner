@@ -238,6 +238,20 @@ project through the plugin gate, so controllers and UIs stay provider-agnostic:
   back to `buildWithParameters`. The result message says which identity started the build.
   The stack seeds a `demo-pipeline` job — paste `http://localhost:8090/job/demo-pipeline/`
   into a pipeline's references to verify the whole path.
+- **`ICardFieldContributor`** — contribute **custom fields to work items**. Declare
+  `CardFieldDefinition`s (key, label, type: text/number/date/select, options, placeholder);
+  the host advertises them per project (`GET api/v1/cards/fields?projectId=`, plugin-gated)
+  and the card editor renders them **generically** — no frontend plugin code needed. Values
+  round-trip through `UpdateCardDto.PluginFields` and are stored in the card's `PluginState`
+  jsonb, namespaced by contributor key, so the core Card schema is never touched. Only fields
+  advertised by an enabled contributor are accepted on save; disabling a plugin hides its
+  fields but keeps stored values.
+- **`ICardLifecycleHook`** — react to work items being **created, updated, or deleted**. The
+  host fans out after the core operation succeeds (per-project plugin gating), passing a
+  `CardSnapshot` (id, ref number, title, type, state, assignee, completion). A hook may
+  return a dictionary that the host merges into the card's `PluginState` under the hook's
+  key (ignored for deletes). Hook failures are logged and swallowed — a plugin can never
+  break card operations.
 - **`IMemberContactProvider`** (implemented by the Mattermost plugin) — `GetContactsAsync(emails)`
   → each project member's current handle on an external communication service plus a DM deep
   link. Powers the **contact chips on the project Team page** (`GET api/v1/projects/{id}/members/contacts`,
@@ -262,7 +276,10 @@ exposes **pipeline actions** (`PipelineAction` — jenkins' "Run") and per-stage
 pickers** (`PipelineStepPicker` — gitea's "Clone from Gitea", which inserts a
 `git url: …, branch: …` step). Slot components decide their own visibility, typically by
 checking the project-scoped `GET resources/providers?projectId=` list, so a plugin disabled
-for a project hides its UI there. Discovery is at build
+for a project hides its UI there. A frontend plugin can also contribute **project navigation
+items** (`navItems` — label, icon, project-relative path, and an order slotted between the
+core items' 10/20/…/120): the `pipelines` plugin owns the "Pipelines" menu entry this way
+rather than the app shell hardcoding it. Discovery is at build
 time — loading remote plugin bundles at runtime is a deliberate non-goal for now (security +
 complexity) and would slot into the same registry if ever needed.
 

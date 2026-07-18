@@ -20,4 +20,12 @@ public enum ProjectType
 
     /// <summary>A blank to-do / in-progress / done board for any other kind of work.</summary>
     Generic = 4,
+
+    /// <summary>
+    /// An enterprise program: a pure planning/visibility environment that parents other
+    /// projects and programs. No boards, sprints, or backlog — its work items are Program
+    /// Epics and Milestones planned on the program timeline, and its dashboard rolls up
+    /// child project progress (by tasks completed).
+    /// </summary>
+    Program = 5,
 }

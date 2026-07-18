@@ -13,8 +13,9 @@ namespace AgilePlanner.ApiService.Repositories
     {
         public async Task<IReadOnlyList<Card>> GetByBoardAsync(long boardId)
         {
+            // Milestones are timeline markers — they never render as board cards.
             return await _dbSet
-                .Where(c => !c.IsDeleted && c.BoardId == boardId)
+                .Where(c => !c.IsDeleted && c.BoardId == boardId && c.Type != CardType.Milestone)
                 .OrderBy(c => c.SortOrder)
                 .ThenBy(c => c.Id)
                 .ToListAsync();
@@ -50,6 +51,13 @@ namespace AgilePlanner.ApiService.Repositories
             return await query.MaxAsync(c => c.Number);
         }
 
+        /// <summary>Ref lookup ("LAND-1" URLs): the card by project + per-project number.</summary>
+        public async Task<Card?> GetByProjectAndNumberAsync(long projectId, int number)
+        {
+            return await _dbSet
+                .FirstOrDefaultAsync(c => !c.IsDeleted && c.ProjectId == projectId && c.Number == number);
+        }
+
         /// <summary>Scalar lookup for permission gates — one indexed query, no enrichment.</summary>
         public async Task<long?> GetProjectIdAsync(long cardId)
         {
@@ -58,6 +66,26 @@ namespace AgilePlanner.ApiService.Repositories
                 .Select(c => (long?)c.ProjectId)
                 .ToListAsync();
             return ids.Count > 0 ? ids[0] : null;
+        }
+
+        public async Task<IReadOnlyList<Card>> GetByProjectsAsync(IReadOnlyCollection<long> projectIds)
+        {
+            if (projectIds.Count == 0)
+            {
+                return [];
+            }
+            return await _dbSet
+                .Where(c => !c.IsDeleted && projectIds.Contains(c.ProjectId))
+                .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<Card>> GetByProgramEpicAsync(long programEpicId)
+        {
+            return await _dbSet
+                .Where(c => !c.IsDeleted && c.ProgramEpicId == programEpicId)
+                .ToListAsync();
         }
 
         public async Task<IReadOnlyList<Card>> GetByIdsAsync(IReadOnlyCollection<long> ids)
@@ -86,11 +114,13 @@ namespace AgilePlanner.ApiService.Repositories
         }
 
         /// <summary>Backlog = cards in a project not committed to any sprint. Epics are excluded —
-        /// they are containers managed on the epics page, not plannable rows.</summary>
+        /// they are containers managed on the epics page, not plannable rows — and so are
+        /// Milestones, which live on the timeline only.</summary>
         public async Task<IReadOnlyList<Card>> GetBacklogByProjectAsync(long projectId)
         {
             return await _dbSet
-                .Where(c => !c.IsDeleted && c.ProjectId == projectId && c.SprintId == null && c.Type != CardType.Epic)
+                .Where(c => !c.IsDeleted && c.ProjectId == projectId && c.SprintId == null
+                    && c.Type != CardType.Epic && c.Type != CardType.Milestone)
                 .OrderBy(c => c.SortOrder)
                 .ThenBy(c => c.Id)
                 .ToListAsync();
@@ -121,6 +151,66 @@ namespace AgilePlanner.ApiService.Repositories
                 .ThenBy(c => c.Id)
                 .Take(limit)
                 .ToListAsync();
+        }
+
+        /// <summary>Advanced search (the /search page): every filter optional, term matching
+        /// like <see cref="SearchAsync"/>, stable sort, and offset/limit paging with a
+        /// pre-paging total for "N results".</summary>
+        public async Task<(int Total, IReadOnlyList<Card> Items)> QueryAsync(CardQuery q)
+        {
+            if (q.ProjectIds.Count == 0)
+            {
+                return (0, new List<Card>());
+            }
+            var query = _dbSet.Where(c => !c.IsDeleted && q.ProjectIds.Contains(c.ProjectId));
+            if (q.Type is not null)
+            {
+                query = query.Where(c => c.Type == q.Type);
+            }
+            if (!string.IsNullOrWhiteSpace(q.State))
+            {
+                var state = q.State.Trim().ToLower();
+                query = query.Where(c => c.State.ToLower() == state);
+            }
+            if (q.AssignedUserId is not null)
+            {
+                query = query.Where(c => c.AssignedUserId == q.AssignedUserId);
+            }
+            if (!string.IsNullOrWhiteSpace(q.Tag))
+            {
+                var tag = q.Tag.Trim();
+                query = query.Where(c => c.Tags.Contains(tag));
+            }
+            var t = (q.Term ?? string.Empty).Trim().ToLower();
+            if (t.Length > 0)
+            {
+                var dash = t.LastIndexOf('-');
+                int? number = int.TryParse(dash >= 0 ? t[(dash + 1)..] : t, out var parsed) ? parsed : null;
+                query = query.Where(c => c.Title.ToLower().Contains(t) || (number != null && c.Number == number));
+            }
+
+            var total = await query.CountAsync();
+
+            // Nullable sort keys put the undated/unprioritized rows last in either direction.
+            query = (q.Sort, q.Descending) switch
+            {
+                ("created", false) => query.OrderBy(c => c.CreatedAt),
+                ("created", true) => query.OrderByDescending(c => c.CreatedAt),
+                ("due", false) => query.OrderBy(c => c.DueDate == null).ThenBy(c => c.DueDate),
+                ("due", true) => query.OrderBy(c => c.DueDate == null).ThenByDescending(c => c.DueDate),
+                ("priority", false) => query.OrderBy(c => c.Priority == null).ThenBy(c => c.Priority),
+                ("priority", true) => query.OrderBy(c => c.Priority == null).ThenByDescending(c => c.Priority),
+                ("title", false) => query.OrderBy(c => c.Title),
+                ("title", true) => query.OrderByDescending(c => c.Title),
+                (_, false) => query.OrderBy(c => c.UpdatedAt),
+                _ => query.OrderByDescending(c => c.UpdatedAt),
+            };
+
+            var items = await ((IOrderedQueryable<Card>)query).ThenBy(c => c.Id)
+                .Skip(q.Offset)
+                .Take(q.Limit)
+                .ToListAsync();
+            return (total, items);
         }
 
         /// <summary>Typeahead search across several projects (cross-project linking): same

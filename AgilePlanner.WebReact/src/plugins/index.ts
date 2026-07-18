@@ -1,4 +1,4 @@
-import type { FrontendPlugin, ProviderChipColor, RequirementTabExtension } from "./types";
+import type { FrontendPlugin, ProjectNavItem, ProviderChipColor, RequirementTabExtension } from "./types";
 
 /**
  * The frontend plugin registry. Every `./<plugin>/index.tsx` default export is discovered at
@@ -41,3 +41,8 @@ export const pipelineActions = frontendPlugins
 export const pipelineStepPickers = frontendPlugins
   .filter((p) => p.PipelineStepPicker)
   .map((p) => ({ key: p.key, Picker: p.PipelineStepPicker as NonNullable<FrontendPlugin["PipelineStepPicker"]> }));
+
+/** Project-nav menu items contributed by plugins, sorted by their declared order. */
+export const pluginNavItems: ProjectNavItem[] = frontendPlugins
+  .flatMap((p) => p.navItems ?? [])
+  .sort((a, b) => a.order - b.order);

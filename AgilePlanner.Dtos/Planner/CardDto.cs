@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
 {
@@ -26,8 +27,17 @@ namespace AgilePlanner.Dtos.Planner
         /// <summary>Parent epic color (enriched).</summary>
         public string? EpicColor { get; set; }
 
+        /// <summary>Parent Program Epic card id (lives in the parent program), if any.</summary>
+        public long? ProgramEpicId { get; set; }
+
+        /// <summary>Parent Program Epic title (enriched).</summary>
+        public string? ProgramEpicTitle { get; set; }
+
         /// <summary>Display color (hex); used by Epic cards.</summary>
         public string? Color { get; set; }
+
+        /// <summary>Free-form labels (normalized server-side).</summary>
+        public List<string> Tags { get; set; } = new();
 
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
@@ -41,6 +51,11 @@ namespace AgilePlanner.Dtos.Planner
         public long? Priority { get; set; }
         public long? SortOrder { get; set; }
         public int? StoryPoints { get; set; }
+
+        /// <summary>Optional time tracking, in minutes.</summary>
+        public int? AllocatedMinutes { get; set; }
+        public int? SpentMinutes { get; set; }
+
         public DateTime? CompletedAt { get; set; }
 
         /// <summary>Optional planned start/due dates (timeline planning).</summary>
@@ -61,5 +76,9 @@ namespace AgilePlanner.Dtos.Planner
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public string CreatedByName { get; set; } = string.Empty;
+
+        /// <summary>The card's plugin state as raw JSON, keyed at the top level by plugin key
+        /// (plugin-contributed field values and lifecycle-hook data). Null when empty.</summary>
+        public string? PluginState { get; set; }
     }
 }

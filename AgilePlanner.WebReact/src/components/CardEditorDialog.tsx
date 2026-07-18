@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Alert,
   Autocomplete,
@@ -13,17 +14,22 @@ import {
   Divider,
   FormControlLabel,
   IconButton,
+  LinearProgress,
   Link as MuiLink,
   MenuItem,
   Paper,
+  Popover,
   Stack,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CloseIcon from "@mui/icons-material/Close";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloneCardButton from "./CloneCardButton";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
@@ -38,13 +44,15 @@ import {
   useGetLinkTypesQuery,
   useGetWorkflowQuery,
   useLazyGetCardQuery,
+  useGetCardFieldsQuery,
+  useGetProjectCardsQuery,
   useGetMembersQuery,
   useGetSprintsQuery,
   useSearchCardsQuery,
   useUpdateCardMutation,
 } from "../store/api";
 import { CardType, SprintStatus, type CardDto, type CardLinkDto } from "../types";
-import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
+import { cardPath, cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { cardActions } from "../plugins";
@@ -53,6 +61,7 @@ import MarkdownView from "./MarkdownView";
 import ReferencesPanel from "./ReferencesPanel";
 import PriorityIcon, { PRIORITIES } from "./PriorityIcon";
 import UserAvatar from "./UserAvatar";
+import { formatMinutes, parseDuration } from "../time";
 
 /** Option shape for the searchable card pickers (epic, link target). */
 interface CardOption {
@@ -68,13 +77,61 @@ interface Props {
   /** Forced read-only (host page context); the dialog ALSO derives read-only from the active
    * card's own project role, which matters when viewing cross-project linked cards. */
   readOnly?: boolean;
-  /** Render inline (a bordered panel) instead of a modal — for placing the full task view in
-   * a column, e.g. the planning-poker room. The close X and the save/delete footer are
-   * dropped; in-card navigation (linked items) still works. */
+  /** Render inline (a bordered panel) instead of a modal — for placing the task view in a
+   * column (the poker room) or on the card detail page. The close X is dropped; in-card
+   * navigation (linked items) still works. */
   embedded?: boolean;
+  /** "compact" (default) shows only the everyday fields plus an "Open full editor" jump;
+   * "full" adds time tracking, priority, color, plugin fields, linked work, and references
+   * (the /cards/:id page). Hidden fields still round-trip untouched on save. */
+  variant?: "compact" | "full";
 }
 
-const EPIC_COLORS = ["#7E57C2", "#1B6EC2", "#00838F", "#2E7D32", "#F9A825", "#EF6C00", "#C62828", "#546E7A"];
+/** Flattens a card's plugin-state JSON into editable string values per plugin key. Complex
+ * (object/array) hook data is skipped — only scalar field values are editor-managed. */
+function parsePluginState(json?: string | null): Record<string, Record<string, string>> {
+  if (!json) return {};
+  try {
+    const root = JSON.parse(json) as Record<string, unknown>;
+    const out: Record<string, Record<string, string>> = {};
+    for (const [provider, section] of Object.entries(root)) {
+      if (section && typeof section === "object" && !Array.isArray(section)) {
+        out[provider] = {};
+        for (const [key, value] of Object.entries(section as Record<string, unknown>)) {
+          if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+            out[provider][key] = String(value);
+          }
+        }
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+// Curated epic swatches, ordered around the hue wheel. All mid-tone so the white epic-chip
+// text stays legible; a custom picker below covers anything not here.
+const EPIC_COLORS = [
+  "#C62828", // red
+  "#AD1457", // pink
+  "#6A1B9A", // purple
+  "#7E57C2", // deep purple
+  "#3949AB", // indigo
+  "#1B6EC2", // blue
+  "#0277BD", // light blue
+  "#00838F", // cyan
+  "#00695C", // teal
+  "#2E7D32", // green
+  "#558B2F", // light green
+  "#9E9D24", // lime
+  "#F9A825", // amber
+  "#EF6C00", // orange
+  "#D84315", // deep orange
+  "#6D4C41", // brown
+  "#546E7A", // blue grey
+  "#757575", // grey
+];
 
 /** Modal by default; an inline bordered panel when embedded. */
 function Shell({ embedded, onClose, children }: { embedded: boolean; onClose: () => void; children: ReactNode }) {
@@ -92,7 +149,9 @@ function Shell({ embedded, onClose, children }: { embedded: boolean; onClose: ()
   );
 }
 
-export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp = false, embedded = false }: Props) {
+export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp = false, embedded = false, variant = "compact" }: Props) {
+  const full = variant === "full";
+  const navigate = useNavigate();
   const [updateCard, { isLoading: saving }] = useUpdateCardMutation();
   const [deleteCard] = useDeleteCardMutation();
   const [addComment] = useAddCommentMutation();
@@ -108,8 +167,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const active = override ?? card;
 
   const { data: comments = [] } = useGetCommentsQuery(active?.id ?? 0, { skip: !active });
-  const { data: links = [] } = useGetCardLinksQuery(active?.id ?? 0, { skip: !active });
-  const { data: linkTypes = [] } = useGetLinkTypesQuery(undefined, { skip: !active });
+  // Links, link types, and plugin fields only render in the full editor.
+  const { data: links = [] } = useGetCardLinksQuery(active?.id ?? 0, { skip: !active || !full });
+  const { data: linkTypes = [] } = useGetLinkTypesQuery(undefined, { skip: !active || !full });
   const { data: cardProject } = useGetProjectQuery(active?.projectId ?? 0, { skip: !active });
   const features = projectFeatures(cardProject);
 
@@ -118,6 +178,13 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const { data: members = [] } = useGetMembersQuery(active?.projectId ?? 0, { skip: !active });
   const { data: allSprints = [] } = useGetSprintsQuery(active?.projectId ?? 0, { skip: !active });
   const sprints = allSprints.filter((s) => s.status !== SprintStatus.Completed);
+  // Plugin-contributed fields for this project, rendered generically below.
+  const { data: cardFields = [] } = useGetCardFieldsQuery(active?.projectId ?? 0, { skip: !active || !full });
+  // A project under a program: its epics must be parented to one of the parent program's
+  // Program Epics (cardProject fetched above carries the parent link).
+  const programParentId = cardProject?.parentProjectId ?? 0;
+  const { data: parentProgramCards = [] } = useGetProjectCardsQuery(programParentId, { skip: !programParentId });
+  const programEpicOptions = parentProgramCards.filter((c) => c.type === CardType.ProgramEpic);
 
   // Read-only when the host says so OR the caller can't edit the active card's project.
   const readOnly = readOnlyProp || (cardProject != null && !canEditProject(cardProject));
@@ -133,9 +200,15 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [epicSel, setEpicSel] = useState<CardOption | null>(null);
   const [epicSearch, setEpicSearch] = useState("");
   const [storyPoints, setStoryPoints] = useState("");
+  const [programEpicId, setProgramEpicId] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [allocated, setAllocated] = useState(""); // human duration, e.g. "2h 30m"
+  const [spent, setSpent] = useState("");
+  const [pluginFieldValues, setPluginFieldValues] = useState<Record<string, Record<string, string>>>({});
   const [startDate, setStartDate] = useState(""); // yyyy-MM-dd
   const [dueDate, setDueDate] = useState("");
   const [color, setColor] = useState("");
+  const [colorAnchor, setColorAnchor] = useState<HTMLElement | null>(null);
   const [priority, setPriority] = useState("");
   const [creator, setCreator] = useState("");
   const [newComment, setNewComment] = useState("");
@@ -167,6 +240,11 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       setEpicSel(active.epicId != null ? { id: active.epicId, label: active.epicTitle ?? `#${active.epicId}` } : null);
       setEpicSearch("");
       setStoryPoints(active.storyPoints != null ? String(active.storyPoints) : "");
+      setProgramEpicId(active.programEpicId != null ? String(active.programEpicId) : "");
+      setTags(active.tags ?? []);
+      setAllocated(formatMinutes(active.allocatedMinutes));
+      setSpent(formatMinutes(active.spentMinutes));
+      setPluginFieldValues(parsePluginState(active.pluginState));
       setStartDate(active.startDate ? active.startDate.slice(0, 10) : "");
       setDueDate(active.dueDate ? active.dueDate.slice(0, 10) : "");
       setColor(active.color ?? "");
@@ -194,7 +272,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const epicTerm = useDebounced(epicSel && epicSearch === epicSel.label ? "" : epicSearch);
   const { data: epicResults = [], isFetching: epicSearching } = useSearchCardsQuery(
     { projectId: active?.projectId ?? 0, search: epicTerm, type: CardType.Epic },
-    { skip: !active || type === CardType.Epic },
+    { skip: !active || type === CardType.Epic || !features.epics },
   );
   const linkTerm = useDebounced(linkSel && linkSearch === linkSel.label ? "" : linkSearch);
   // Dependencies may cross projects: "all projects" searches every project the caller can
@@ -206,6 +284,10 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
 
   if (!card || !active) return null;
 
+  // Epics in a project under a program MAY carry a Program Epic parent; when set, the
+  // epic's dates are constrained to the parent's range (enforced server-side).
+  const showProgramEpic = type === CardType.Epic && programParentId > 0;
+
   // Comments and links save immediately, so only the form fields count as unsaved edits.
   const dirty =
     title !== active.title ||
@@ -216,6 +298,11 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     sprint !== (active.sprintId != null ? String(active.sprintId) : "") ||
     (type !== CardType.Epic && (epicSel?.id ?? null) !== (active.epicId ?? null)) ||
     storyPoints !== (active.storyPoints != null ? String(active.storyPoints) : "") ||
+    programEpicId !== (active.programEpicId != null ? String(active.programEpicId) : "") ||
+    JSON.stringify(tags) !== JSON.stringify(active.tags ?? []) ||
+    (parseDuration(allocated) ?? null) !== (active.allocatedMinutes ?? null) ||
+    (parseDuration(spent) ?? null) !== (active.spentMinutes ?? null) ||
+    JSON.stringify(pluginFieldValues) !== JSON.stringify(parsePluginState(active.pluginState)) ||
     startDate !== (active.startDate ? active.startDate.slice(0, 10) : "") ||
     dueDate !== (active.dueDate ? active.dueDate.slice(0, 10) : "") ||
     color !== (active.color ?? "") ||
@@ -256,6 +343,20 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         priority: priority === "" ? null : Number(priority),
         sortOrder: active.sortOrder,
         storyPoints: storyPoints === "" ? null : Number(storyPoints),
+        programEpicId: showProgramEpic && programEpicId ? Number(programEpicId) : null,
+        tags,
+        // An unparseable duration falls back to the stored value rather than clearing it.
+        allocatedMinutes: parseDuration(allocated) === undefined ? active.allocatedMinutes ?? null : parseDuration(allocated),
+        spentMinutes: parseDuration(spent) === undefined ? active.spentMinutes ?? null : parseDuration(spent),
+        pluginFields:
+          cardFields.length === 0
+            ? undefined
+            : Object.fromEntries(
+                cardFields.map((c) => [
+                  c.provider,
+                  Object.fromEntries(c.fields.map((f) => [f.key, pluginFieldValues[c.provider]?.[f.key] || null])),
+                ]),
+              ),
         startDate: startDate ? `${startDate}T00:00:00Z` : null,
         dueDate: dueDate ? `${dueDate}T00:00:00Z` : null,
         assignedUserId: assignee || null,
@@ -337,6 +438,17 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             {cardRef(active)}
           </Typography>
+          {!embedded && !full && (
+            <Tooltip title="Open full editor">
+              <IconButton
+                size="small"
+                aria-label="Open full editor"
+                onClick={() => guard(() => { onClose(); navigate(cardPath(active)); })}
+              >
+                <OpenInFullIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
           {!embedded && (
             <IconButton onClick={requestClose} size="small">
               <CloseIcon />
@@ -356,7 +468,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               onChange={(e) => setType(Number(e.target.value))}
               sx={{ flex: 1 }}
             >
-              {[CardType.Task, CardType.Bug, CardType.Story, CardType.Epic, CardType.Feature].map((t) => (
+              {[CardType.Task, CardType.Bug, CardType.Story, CardType.Epic, CardType.Feature, CardType.Milestone].map((t) => (
                 <MenuItem key={t} value={t}>
                   {cardTypeLabel(t)}
                 </MenuItem>
@@ -396,23 +508,25 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               ))}
             </TextField>
             {/* A "board" on a non-sprint project is just a dateless sprint, so this is the same
-                field relabeled. */}
-            <TextField
-              select
-              label={features.sprints ? "Sprint" : "Board"}
-              value={sprint}
-              onChange={(e) => setSprint(e.target.value)}
-              sx={{ flex: 1 }}
-            >
-              <MenuItem value="">Backlog</MenuItem>
-              {sprints.map((s) => (
-                <MenuItem key={s.id} value={String(s.id)}>
-                  {s.name}
-                  {s.isActive ? " (active)" : ""}
-                </MenuItem>
-              ))}
-            </TextField>
-            {features.storyPoints && (
+                field relabeled. Milestones are timeline markers — no sprint, no points. */}
+            {type !== CardType.Milestone && (
+              <TextField
+                select
+                label={features.sprints ? "Sprint" : "Board"}
+                value={sprint}
+                onChange={(e) => setSprint(e.target.value)}
+                sx={{ flex: 1 }}
+              >
+                <MenuItem value="">Backlog</MenuItem>
+                {sprints.map((s) => (
+                  <MenuItem key={s.id} value={String(s.id)}>
+                    {s.name}
+                    {s.isActive ? " (active)" : ""}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
+            {features.storyPoints && type !== CardType.Milestone && (
               <TextField
                 label="Story points"
                 type="number"
@@ -447,7 +561,60 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             />
           </Stack>
 
-          {type !== CardType.Epic && (
+          {/* Optional time tracking: allocation vs. time spent, with a budget bar. */}
+          {full && (
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+            <TextField
+              label="Time allocated"
+              value={allocated}
+              onChange={(e) => setAllocated(e.target.value)}
+              placeholder="e.g. 2h 30m"
+              error={parseDuration(allocated) === undefined}
+              helperText={parseDuration(allocated) === undefined ? "Use hours/minutes, e.g. 2h 30m" : undefined}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label="Time spent"
+              value={spent}
+              onChange={(e) => setSpent(e.target.value)}
+              placeholder="e.g. 45m"
+              error={parseDuration(spent) === undefined}
+              helperText={parseDuration(spent) === undefined ? "Use hours/minutes, e.g. 45m" : undefined}
+              sx={{ flex: 1 }}
+            />
+          </Stack>
+          )}
+          {full && (() => {
+            const alloc = parseDuration(allocated);
+            const used = parseDuration(spent);
+            if (alloc == null || alloc <= 0) return null;
+            const pct = Math.round(((used ?? 0) / alloc) * 100);
+            const over = (used ?? 0) > alloc;
+            return (
+              <Box>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <LinearProgress
+                    variant="determinate"
+                    value={Math.min(pct, 100)}
+                    color={over ? "error" : "primary"}
+                    sx={{ flexGrow: 1, height: 8, borderRadius: 4 }}
+                  />
+                  <Typography variant="caption" color={over ? "error" : "text.secondary"} sx={{ whiteSpace: "nowrap" }}>
+                    {formatMinutes(used ?? 0)} / {formatMinutes(alloc)} ({pct}%)
+                  </Typography>
+                </Stack>
+                {over && (
+                  <Typography variant="caption" color="error">
+                    Over allocation by {formatMinutes((used ?? 0) - alloc)}.
+                  </Typography>
+                )}
+              </Box>
+            );
+          })()}
+
+          {/* Hidden when the project has epics off (programs always do — a program milestone
+              has no epics to link to). */}
+          {features.epics && type !== CardType.Epic && (
             <Autocomplete
               options={epicOptions}
               value={epicSel}
@@ -461,6 +628,42 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             />
           )}
 
+          {/* This project is under a program: its epics may roll up to a Program Epic.
+              When one is set, dates are constrained to its range (enforced server-side). */}
+          {showProgramEpic && (
+            <TextField
+              select
+              label="Program Epic"
+              value={programEpicId}
+              onChange={(e) => setProgramEpicId(e.target.value)}
+              disabled={readOnly}
+              helperText="Optional — when set, this epic rolls up to the program and its dates must fall within the Program Epic's range."
+            >
+              <MenuItem value="">None</MenuItem>
+              {programEpicOptions.map((pe) => (
+                <MenuItem key={pe.id} value={String(pe.id)}>
+                  {pe.projectKey}-{pe.number} · {pe.title}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+
+          <Autocomplete
+            multiple
+            freeSolo
+            options={[]}
+            value={tags}
+            onChange={(_, v) => setTags(v as string[])}
+            disabled={readOnly}
+            renderTags={(value, getTagProps) =>
+              value.map((tag, index) => <Chip size="small" label={tag} {...getTagProps({ index })} />)
+            }
+            renderInput={(params) => (
+              <TextField {...params} label="Tags" placeholder={readOnly ? undefined : "Type a tag and press Enter"} />
+            )}
+          />
+
+          {full && (
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField
               select
@@ -501,33 +704,186 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               ))}
             </TextField>
           </Stack>
+          )}
 
-          {type === CardType.Epic && (
+          {full && (type === CardType.Epic || type === CardType.Milestone) && (
             <Box>
               <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
-                Epic color
+                {type === CardType.Epic ? "Epic color" : "Milestone color"}
               </Typography>
-              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                {EPIC_COLORS.map((c) => (
+              {/* Collapsed: just the current color. Click to open the full palette. */}
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Tooltip title="Choose color">
                   <Box
-                    key={c}
-                    onClick={() => setColor(color === c ? "" : c)}
+                    role="button"
+                    aria-label="Choose color"
+                    onClick={(e) => setColorAnchor(e.currentTarget)}
                     sx={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: "50%",
-                      bgcolor: c,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1,
+                      px: 1,
+                      py: 0.5,
+                      borderRadius: 1,
                       cursor: "pointer",
-                      border: color === c ? "3px solid #212121" : "3px solid transparent",
+                      border: (t) => `1px solid ${t.palette.divider}`,
+                      "&:hover": { bgcolor: "action.hover" },
                     }}
-                  />
-                ))}
-                <Button size="small" disabled={!color} onClick={() => setColor("")}>
-                  Clear
-                </Button>
+                  >
+                    <Box
+                      sx={{
+                        width: 22,
+                        height: 22,
+                        borderRadius: "50%",
+                        flexShrink: 0,
+                        bgcolor: color || "transparent",
+                        border: (t) => (color ? "none" : `2px dashed ${t.palette.text.disabled}`),
+                      }}
+                    />
+                    <Typography variant="body2" color={color ? "text.primary" : "text.secondary"}>
+                      {color ? color.toUpperCase() : "No color"}
+                    </Typography>
+                    <ExpandMoreIcon fontSize="small" sx={{ color: "text.secondary" }} />
+                  </Box>
+                </Tooltip>
               </Stack>
+
+              <Popover
+                open={Boolean(colorAnchor)}
+                anchorEl={colorAnchor}
+                onClose={() => setColorAnchor(null)}
+                anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+              >
+                <Box sx={{ p: 1.5, width: 232 }}>
+                  <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                    {EPIC_COLORS.map((c) => (
+                      <Box
+                        key={c}
+                        onClick={() => {
+                          setColor(color === c ? "" : c);
+                          setColorAnchor(null);
+                        }}
+                        sx={{
+                          width: 28,
+                          height: 28,
+                          borderRadius: "50%",
+                          bgcolor: c,
+                          cursor: "pointer",
+                          border: color === c ? "3px solid #212121" : "3px solid transparent",
+                        }}
+                      />
+                    ))}
+                    {/* Custom color: any hex via the native picker. When a non-preset color is
+                        chosen the swatch shows it (and reads as selected); otherwise it shows a
+                        rainbow hint. */}
+                    {(() => {
+                      const isCustom = !!color && !EPIC_COLORS.includes(color);
+                      return (
+                        <Tooltip title="Custom color">
+                          <Box
+                            component="label"
+                            sx={{
+                              position: "relative",
+                              width: 28,
+                              height: 28,
+                              borderRadius: "50%",
+                              cursor: "pointer",
+                              display: "block",
+                              background: isCustom
+                                ? color
+                                : "conic-gradient(#f44336,#ff9800,#ffeb3b,#4caf50,#00bcd4,#3f51b5,#9c27b0,#f44336)",
+                              border: isCustom ? "3px solid #212121" : "3px solid transparent",
+                            }}
+                          >
+                            <input
+                              type="color"
+                              aria-label="Custom epic color"
+                              value={color || "#7E57C2"}
+                              onChange={(e) => setColor(e.target.value)}
+                              style={{
+                                position: "absolute",
+                                inset: 0,
+                                width: "100%",
+                                height: "100%",
+                                opacity: 0,
+                                cursor: "pointer",
+                                border: 0,
+                                padding: 0,
+                              }}
+                            />
+                          </Box>
+                        </Tooltip>
+                      );
+                    })()}
+                  </Stack>
+                  <Divider sx={{ my: 1 }} />
+                  <Button
+                    size="small"
+                    fullWidth
+                    disabled={!color}
+                    onClick={() => {
+                      setColor("");
+                      setColorAnchor(null);
+                    }}
+                  >
+                    Clear color
+                  </Button>
+                </Box>
+              </Popover>
             </Box>
           )}
+
+          {/* Plugin-contributed fields (ICardFieldContributor), rendered generically and
+              stored in the card's plugin state namespaced by contributor. */}
+          {cardFields.map((contributor) => (
+            <Box key={contributor.provider}>
+              <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+                {contributor.providerName}
+              </Typography>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2} flexWrap="wrap" useFlexGap>
+                {contributor.fields.map((f) =>
+                  f.type === "select" ? (
+                    <TextField
+                      key={f.key}
+                      select
+                      label={f.label}
+                      value={pluginFieldValues[contributor.provider]?.[f.key] ?? ""}
+                      onChange={(e) =>
+                        setPluginFieldValues((prev) => ({
+                          ...prev,
+                          [contributor.provider]: { ...prev[contributor.provider], [f.key]: e.target.value },
+                        }))
+                      }
+                      sx={{ minWidth: 200, flex: 1 }}
+                    >
+                      <MenuItem value="">None</MenuItem>
+                      {(f.options ?? []).map((o) => (
+                        <MenuItem key={o} value={o}>
+                          {o}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  ) : (
+                    <TextField
+                      key={f.key}
+                      type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
+                      label={f.label}
+                      placeholder={f.placeholder ?? undefined}
+                      slotProps={f.type === "date" ? { inputLabel: { shrink: true } } : undefined}
+                      value={pluginFieldValues[contributor.provider]?.[f.key] ?? ""}
+                      onChange={(e) =>
+                        setPluginFieldValues((prev) => ({
+                          ...prev,
+                          [contributor.provider]: { ...prev[contributor.provider], [f.key]: e.target.value },
+                        }))
+                      }
+                      sx={{ minWidth: 200, flex: 1 }}
+                    />
+                  ),
+                )}
+              </Stack>
+            </Box>
+          ))}
 
           <Box>
             <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.75}>
@@ -561,7 +917,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 placeholder={"Add a detailed description, acceptance criteria, links…\nMarkdown, ```mermaid diagrams, and $LaTeX$ supported."}
               />
             ) : (
-              <Paper variant="outlined" sx={{ p: 1.5, minHeight: 96, bgcolor: "board.bucket" }}>
+              <Paper variant="outlined" sx={{ p: 1.5, minHeight: 96, bgcolor: "action.hover" }}>
                 {description.trim() ? (
                   <MarkdownView>{description}</MarkdownView>
                 ) : (
@@ -573,6 +929,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             )}
           </Box>
 
+          {full && (
+          <>
           <Divider />
           <Typography variant="subtitle1">Linked work</Typography>
           {links.length === 0 ? (
@@ -658,6 +1016,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           {/* The reference graph: external resources (Gitea, Wiki.js, URLs) and cross-item refs. */}
           <Typography variant="subtitle1">References</Typography>
           <ReferencesPanel subject="cards" subjectId={active.id} projectId={active.projectId} readOnly={readOnly} />
+          </>
+          )}
 
           <Divider />
           <Typography variant="subtitle1">Comments</Typography>
@@ -697,18 +1057,27 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           </Stack>
         </Stack>
       </DialogContent>
-      {!embedded && (
+      {(!embedded || full) && (
         <DialogActions sx={{ justifyContent: "space-between" }}>
           <Box>
             <Button color="error" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmingDelete(true)} disabled={readOnly}>
               Delete
             </Button>
-            <CloneCardButton card={active} />
+            {full && <CloneCardButton card={active} />}
             {/* Plugin-contributed actions (e.g. gitea's "Create branch"); each decides its own
                 visibility from the active card's project. */}
-            {cardActions.map(({ key, Action }) => (
-              <Action key={key} card={active} canEdit={!readOnly} />
-            ))}
+            {full &&
+              cardActions.map(({ key, Action }) => (
+                <Action key={key} card={active} canEdit={!readOnly} />
+              ))}
+            {!full && (
+              <Button
+                startIcon={<OpenInFullIcon />}
+                onClick={() => guard(() => { onClose(); navigate(cardPath(active)); })}
+              >
+                Full editor
+              </Button>
+            )}
           </Box>
           <Box>
             <Button onClick={requestClose}>Cancel</Button>

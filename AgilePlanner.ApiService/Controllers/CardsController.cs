@@ -1,10 +1,13 @@
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
+using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using CardType = AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardType;
 
 namespace AgilePlanner.ApiService.Controllers;
 
@@ -20,12 +23,6 @@ public class CardsController(
 
     private Task<bool> CanAccessProject(long projectId) => members.CanAccessAsync(projectId, User);
 
-    private async Task<bool> CanAccessCard(long cardId)
-    {
-        var projectId = await svc.GetProjectIdAsync(cardId);
-        return projectId is not null && await CanAccessProject(projectId.Value);
-    }
-
     // Mutations require edit rights (Observers are read-only).
     private Task<bool> CanEditProject(long projectId) => members.CanEditAsync(projectId, User);
 
@@ -33,6 +30,47 @@ public class CardsController(
     {
         var projectId = await svc.GetProjectIdAsync(cardId);
         return projectId is not null && await CanEditProject(projectId.Value);
+    }
+
+    /// <summary>Program-level planning rights on someone else's card: editors of an ANCESTOR
+    /// PROGRAM may schedule epic-level items and assign Program Epic parents — nothing else.</summary>
+    private async Task<bool> CanPlanCardViaProgram(long cardId)
+    {
+        var card = await svc.GetProjectAndTypeAsync(cardId);
+        var epicLike = card is { Type: CardType.Epic or CardType.ProgramEpic or CardType.Milestone };
+        return epicLike && await members.CanPlanViaProgramAsync(card!.Value.ProjectId, User);
+    }
+
+    // Plugin-contributed card fields for this project (see ICardFieldContributor). The card
+    // editor renders these generically; values round-trip via UpdateCardDto.PluginFields.
+    [HttpGet("fields")]
+    public async Task<IActionResult> GetFields(
+        [FromQuery] long projectId,
+        [FromServices] IEnumerable<ICardFieldContributor> contributors,
+        [FromServices] Resources.PluginGate gate)
+    {
+        if (!await CanAccessProject(projectId))
+        {
+            return Forbid();
+        }
+        var result = contributors
+            .Where(c => gate.IsEnabledForProject(c, projectId))
+            .Select(c => new CardFieldContributorDto
+            {
+                Provider = c.Key,
+                ProviderName = c.DisplayName,
+                Fields = c.Fields.Select(f => new CardFieldDefinitionDto
+                {
+                    Key = f.Key,
+                    Label = f.Label,
+                    Type = f.Type,
+                    Options = f.Options?.ToList(),
+                    Placeholder = f.Placeholder,
+                }).ToList(),
+            })
+            .Where(c => c.Fields.Count > 0)
+            .ToList();
+        return Ok(result);
     }
 
     [HttpGet]
@@ -124,10 +162,84 @@ public class CardsController(
         return BadRequest("A scope is required: projectId, boardId, sprintId, backlogProjectId, search, or assignedToMe.");
     }
 
+    // Advanced search (the /search page): filters + sort + paging, scoped to one accessible
+    // project or to everything the caller can access.
+    [HttpGet("query")]
+    public async Task<IActionResult> Query(
+        [FromQuery] long? projectId,
+        [FromQuery] string? search,
+        [FromQuery] int? type,
+        [FromQuery] string? state,
+        [FromQuery] Guid? assignedUserId,
+        [FromQuery] string? tag,
+        [FromQuery] string? sort,
+        [FromQuery] string? order,
+        [FromQuery] int? offset,
+        [FromQuery] int? limit)
+    {
+        IReadOnlyCollection<long> projectIds;
+        if (projectId.HasValue)
+        {
+            if (!await CanAccessProject(projectId.Value))
+            {
+                return Forbid();
+            }
+            projectIds = [projectId.Value];
+        }
+        else
+        {
+            var userId = await members.ResolveUserIdAsync(User);
+            if (userId is null)
+            {
+                return Ok(new QueryCardsResultDto());
+            }
+            projectIds = await members.AccessibleProjectIdsAsync(userId.Value);
+        }
+
+        var result = await svc.QueryAsync(new Repositories.Interfaces.CardQuery
+        {
+            ProjectIds = projectIds,
+            Term = search,
+            Type = type is null ? null : (CardType)type,
+            State = state,
+            AssignedUserId = assignedUserId,
+            Tag = tag,
+            Sort = sort,
+            Descending = !string.Equals(order, "asc", StringComparison.OrdinalIgnoreCase),
+            Offset = Math.Max(offset ?? 0, 0),
+            Limit = Math.Clamp(limit ?? 50, 1, 100),
+        });
+        return Ok(result);
+    }
+
     [HttpGet("{id:long}")]
     public async Task<IActionResult> Get(long id)
     {
         var dto = await svc.GetDtoAsync(id);
+        if (dto is null)
+        {
+            return NotFound();
+        }
+
+        if (!await CanAccessProject(dto.ProjectId))
+        {
+            return Forbid();
+        }
+
+        return Ok(dto);
+    }
+
+    // Human-readable ref lookup backing the /cards/LAND-1 URLs; same gate as Get.
+    [HttpGet("by-ref/{cardRef}")]
+    public async Task<IActionResult> GetByRef(string cardRef)
+    {
+        var dash = cardRef.LastIndexOf('-');
+        if (dash <= 0 || !int.TryParse(cardRef[(dash + 1)..], out var number))
+        {
+            return NotFound();
+        }
+
+        var dto = await svc.GetDtoByRefAsync(cardRef[..dash], number);
         if (dto is null)
         {
             return NotFound();
@@ -149,8 +261,15 @@ public class CardsController(
             return Forbid();
         }
 
-        var created = await svc.AddAsync(c, CurrentUser);
-        return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+        try
+        {
+            var created = await svc.AddAsync(c, CurrentUser);
+            return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message); // program planning rules
+        }
     }
 
     [HttpPut("{id:long}")]
@@ -161,8 +280,15 @@ public class CardsController(
             return Forbid();
         }
 
-        var updated = await svc.UpdateAsync(id, dto);
-        return updated is null ? NotFound() : Ok(updated);
+        try
+        {
+            var updated = await svc.UpdateAsync(id, dto);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message); // program planning rules
+        }
     }
 
     [HttpPut("{id:long}/move")]
@@ -220,13 +346,20 @@ public class CardsController(
     [HttpPut("{id:long}/schedule")]
     public async Task<IActionResult> Schedule(long id, ScheduleCardDto dto)
     {
-        if (!await CanEditCard(id))
+        if (!await CanEditCard(id) && !await CanPlanCardViaProgram(id))
         {
             return Forbid();
         }
 
-        var updated = await svc.ScheduleAsync(id, dto);
-        return updated is null ? NotFound() : Ok(updated);
+        try
+        {
+            var updated = await svc.ScheduleAsync(id, dto);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     // Assignee-lane drag: changes only the card's assignee.
@@ -253,6 +386,26 @@ public class CardsController(
 
         var updated = await svc.AssignToEpicAsync(id, dto.EpicId);
         return updated is null ? NotFound() : Ok(updated);
+    }
+
+    // Program timeline: changes only the card's Program Epic parent (bulk-assign workflow).
+    [HttpPut("{id:long}/program-epic")]
+    public async Task<IActionResult> AssignProgramEpic(long id, AssignCardProgramEpicDto dto)
+    {
+        if (!await CanEditCard(id) && !await CanPlanCardViaProgram(id))
+        {
+            return Forbid();
+        }
+
+        try
+        {
+            var updated = await svc.AssignToProgramEpicAsync(id, dto.ProgramEpicId);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     [HttpDelete("{id:long}")]

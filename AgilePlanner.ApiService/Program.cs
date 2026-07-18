@@ -65,6 +65,7 @@ public partial class Program
         builder.Services.AddScoped<ISwimlaneRepository, SwimlaneRepository>();
         builder.Services.AddScoped<IUserRepository, UserRepository>();
         builder.Services.AddScoped<ISprintRepository, SprintRepository>();
+        builder.Services.AddScoped<ISprintScopeEventRepository, SprintScopeEventRepository>();
         builder.Services.AddScoped<ICommentRepository, CommentRepository>();
         builder.Services.AddScoped<IMembershipRepository, MembershipRepository>();
         builder.Services.AddScoped<ICardLinkRepository, CardLinkRepository>();
@@ -77,6 +78,7 @@ public partial class Program
         builder.Services.AddScoped<ProjectGraphCache>();
         builder.Services.AddScoped<ICardService, CardService>();
         builder.Services.AddScoped<IProjectService, ProjectService>();
+        builder.Services.AddScoped<IProgramService, ProgramService>();
         builder.Services.AddScoped<IBoardService, BoardService>();
         builder.Services.AddScoped<IColumnService, ColumnService>();
         builder.Services.AddScoped<ISwimlaneService, SwimlaneService>();

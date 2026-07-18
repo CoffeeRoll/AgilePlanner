@@ -25,13 +25,13 @@ import {
   Typography,
 } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import {
   useAddMemberMutation,
   useDeleteProjectMutation,
   useGetMembersQuery,
   useGetProjectPluginsQuery,
   useGetProjectQuery,
-  useGetProjectsQuery,
   useGetUsersQuery,
   useGetWorkflowQuery,
   useAddWorkflowStateMutation,
@@ -40,10 +40,11 @@ import {
   useUpdateMemberRoleMutation,
   useUpdateProjectMutation,
 } from "../store/api";
-import { CardType, ProjectRole, type UserDto } from "../types";
+import { CardType, ProjectRole, ProjectType, type UserDto } from "../types";
 import { cardTypeLabel, projectTypeLabel } from "../labels";
 import { useDebounced } from "../hooks/useDebounced";
 import UserAvatar from "../components/UserAvatar";
+import ProgramChildrenManager from "../components/ProgramChildrenManager";
 
 const userLabel = (u: UserDto) =>
   u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username;
@@ -52,9 +53,9 @@ export default function ProjectSettingsPage() {
   const projectId = Number(useParams().projectId);
   const { data: project, isLoading } = useGetProjectQuery(projectId);
   const isAdmin = project?.myRole === ProjectRole.Admin;
+  const isProgram = project?.type === ProjectType.Program;
 
   const { data: members = [] } = useGetMembersQuery(projectId, { skip: !isAdmin });
-  const { data: allProjects = [] } = useGetProjectsQuery(undefined, { skip: !isAdmin });
 
   const [addMember] = useAddMemberMutation();
   const [updateRole] = useUpdateMemberRoleMutation();
@@ -73,7 +74,6 @@ export default function ProjectSettingsPage() {
   // still shows the picked user's label, search with "" so reopening lists the first matches.
   const userTerm = useDebounced(addUser && userSearch === userLabel(addUser) ? "" : userSearch);
   const { data: users = [] } = useGetUsersQuery(userTerm, { skip: !isAdmin });
-  const [parent, setParent] = useState("");
   const [deleteBehavior, setDeleteBehavior] = useState("inherit"); // inherit | archive | delete
   const [visibility, setVisibility] = useState("public"); // public | members
   const [feat, setFeat] = useState({
@@ -94,7 +94,6 @@ export default function ProjectSettingsPage() {
 
   useEffect(() => {
     if (project) {
-      setParent(project.parentProjectId != null ? String(project.parentProjectId) : "");
       setDeleteBehavior(
         project.archiveDeletedCards == null ? "inherit" : project.archiveDeletedCards ? "archive" : "delete",
       );
@@ -118,8 +117,7 @@ export default function ProjectSettingsPage() {
   // project resets the form, so the button disabling again doubles as the "saved" signal.
   const generalDirty =
     project != null &&
-    (parent !== (project.parentProjectId != null ? String(project.parentProjectId) : "") ||
-      visibility !== (project.isPublic ? "public" : "members") ||
+    (visibility !== (project.isPublic ? "public" : "members") ||
       deleteBehavior !==
         (project.archiveDeletedCards == null ? "inherit" : project.archiveDeletedCards ? "archive" : "delete"));
   const featuresDirty =
@@ -147,7 +145,6 @@ export default function ProjectSettingsPage() {
 
   const memberIds = new Set(members.map((m) => m.userId));
   const addableUsers = users.filter((u) => !memberIds.has(u.id));
-  const parentOptions = allProjects.filter((p) => p.id !== projectId);
 
   const saveFeatures = () =>
     run(async () => {
@@ -158,7 +155,6 @@ export default function ProjectSettingsPage() {
           name: project.name,
           description: project.description,
           type: project.type,
-          parentProjectId: project.parentProjectId ?? null,
           archiveDeletedCards: project.archiveDeletedCards ?? null,
           enableSprints: feat.sprints,
           enableEpics: feat.epics,
@@ -183,7 +179,6 @@ export default function ProjectSettingsPage() {
           name: project.name,
           description: project.description,
           type: project.type,
-          parentProjectId: parent ? Number(parent) : null,
           archiveDeletedCards: deleteBehavior === "inherit" ? null : deleteBehavior === "archive",
           isPublic: visibility === "public",
         },
@@ -232,20 +227,28 @@ export default function ProjectSettingsPage() {
       {/* General: hierarchy, visibility, delete behavior */}
       {tab === 0 && (
         <Stack spacing={2} sx={{ maxWidth: 520 }}>
-          <TextField
-            select
-            label="Parent project"
-            value={parent}
-            onChange={(e) => setParent(e.target.value)}
-            helperText="Child projects inherit settings and custom link types from their parent."
-          >
-            <MenuItem value="">None</MenuItem>
-            {parentOptions.map((p) => (
-              <MenuItem key={p.id} value={String(p.id)}>
-                {p.key} · {p.name}
-              </MenuItem>
-            ))}
-          </TextField>
+          {/* Parenting is managed by programs (a project can only be parented to a program,
+              from the program side) — so this is a read-only notice, not a selector. */}
+          {project.parentProjectId != null ? (
+            <Alert severity="info" icon={<AccountBalanceIcon />}>
+              This {isProgram ? "program" : "project"} is part of the{" "}
+              <strong>{project.parentProjectName ?? "program"}</strong> program. It inherits program
+              planning constraints; remove it from the parent program's settings to detach.
+            </Alert>
+          ) : !isProgram ? (
+            <Alert severity="info" variant="outlined">
+              This project has no parent program. A program admin can add it to a program from the
+              program's settings.
+            </Alert>
+          ) : null}
+
+          {isProgram && (
+            <>
+              <Box sx={{ borderTop: 1, borderColor: "divider", pt: 2 }} />
+              <ProgramChildrenManager programId={projectId} />
+              <Box sx={{ borderTop: 1, borderColor: "divider", pt: 2 }} />
+            </>
+          )}
 
           <TextField
             select
@@ -267,7 +270,7 @@ export default function ProjectSettingsPage() {
               project.effectiveArchiveDeletedCards ? "archive" : "delete permanently"
             }.`}
           >
-            <MenuItem value="inherit">Inherit{parent ? " from parent" : " (default: archive)"}</MenuItem>
+            <MenuItem value="inherit">Inherit{project.parentProjectId != null ? " from parent" : " (default: archive)"}</MenuItem>
             <MenuItem value="archive">Archive (recoverable)</MenuItem>
             <MenuItem value="delete">Delete permanently</MenuItem>
           </TextField>

@@ -10,6 +10,8 @@ export function projectTypeLabel(t: ProjectType): string {
       return "Issue tracker";
     case ProjectType.Generic:
       return "Generic";
+    case ProjectType.Program:
+      return "Program";
     default:
       return "Kanban";
   }
@@ -25,6 +27,10 @@ export function cardTypeLabel(t: CardType): string {
       return "Epic";
     case CardType.Feature:
       return "Feature";
+    case CardType.ProgramEpic:
+      return "Program Epic";
+    case CardType.Milestone:
+      return "Milestone";
     default:
       return "Task";
   }
@@ -50,6 +56,12 @@ export function cardTypeColor(t: CardType): ChipColor {
 /** Jira-style card reference like "AGP-42" (falls back to the raw id for legacy data). */
 export function cardRef(c: { projectKey?: string | null; number?: number | null; id: number }): string {
   return c.projectKey && c.number ? `${c.projectKey}-${c.number}` : `#${c.id}`;
+}
+
+/** The card's full-editor URL — ref-based ("/cards/AGP-42") when the ref exists, raw id
+ * otherwise. The page accepts both forms. */
+export function cardPath(c: { projectKey?: string | null; number?: number | null; id: number }): string {
+  return `/cards/${c.projectKey && c.number ? `${c.projectKey}-${c.number}` : c.id}`;
 }
 
 export function initials(name?: string | null): string {

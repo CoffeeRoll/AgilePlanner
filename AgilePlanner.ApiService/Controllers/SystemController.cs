@@ -86,6 +86,31 @@ public class SystemController(
         });
     }
 
+    // ---- Users (creator permissions) ----
+    // System admins assign PROJECT_CREATOR / PROGRAM_CREATOR here; system admins themselves
+    // hold both implicitly (enforced at the create endpoints, not stored on the row).
+    [HttpGet("users")]
+    public async Task<IActionResult> GetUsers([FromServices] Services.Interfaces.IUserService users)
+    {
+        if (!SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
+        return Ok(await users.GetAllAsync());
+    }
+
+    [HttpPut("users/{id:guid}/permissions")]
+    public async Task<IActionResult> SetUserPermissions(
+        Guid id, SetUserPermissionsDto dto, [FromServices] Services.Interfaces.IUserService users)
+    {
+        if (!SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
+        var updated = await users.SetCreatorPermissionsAsync(id, dto);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
     private async Task<HashSet<string>> DisabledPluginNamesAsync()
     {
         var keys = await db.SystemSettings

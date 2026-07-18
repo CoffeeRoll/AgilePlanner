@@ -1,6 +1,28 @@
-import { Alert, Box, Chip, Paper, Stack, Switch, Typography } from "@mui/material";
-import { useGetMeQuery, useGetSystemPluginsQuery, useSetPluginEnabledMutation } from "../store/api";
+import {
+  Alert,
+  Box,
+  Chip,
+  FormControlLabel,
+  Paper,
+  Stack,
+  Switch,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Typography,
+} from "@mui/material";
+import {
+  useGetMeQuery,
+  useGetSystemPluginsQuery,
+  useGetSystemUsersQuery,
+  useSetPluginEnabledMutation,
+  useSetUserPermissionsMutation,
+} from "../store/api";
+import type { UserDto } from "../types";
 import LinkTypesSettings from "../components/LinkTypesSettings";
+import UserAvatar from "../components/UserAvatar";
 
 /**
  * System-level administration, visible only to system admins (the Keycloak realm role
@@ -80,10 +102,115 @@ export default function SystemSettingsPage() {
         )}
       </Paper>
 
+      {/* Users: creator permissions. */}
+      <Box mt={3}>
+        <UserPermissions enabled={isSystemAdmin} />
+      </Box>
+
       {/* Link relations are one application-wide pool shared by every project. */}
       <Box mt={3} maxWidth={720}>
         <LinkTypesSettings />
       </Box>
     </Box>
+  );
+}
+
+/** Assign PROJECT_CREATOR / PROGRAM_CREATOR. System admins hold both implicitly, shown as
+ * fixed "Admin" chips rather than editable switches. */
+function UserPermissions({ enabled }: { enabled: boolean }) {
+  const { data: users = [], isLoading, isError } = useGetSystemUsersQuery(undefined, { skip: !enabled });
+  const [setPermissions, { isLoading: saving }] = useSetUserPermissionsMutation();
+
+  const displayName = (u: UserDto) =>
+    u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username;
+
+  const toggle = (u: UserDto, field: "isProjectCreator" | "isProgramCreator", value: boolean) =>
+    void setPermissions({
+      id: u.id,
+      body: {
+        isProjectCreator: field === "isProjectCreator" ? value : Boolean(u.isProjectCreator),
+        isProgramCreator: field === "isProgramCreator" ? value : Boolean(u.isProgramCreator),
+      },
+    });
+
+  return (
+    <Paper variant="outlined" sx={{ p: 2.5, maxWidth: 720 }}>
+      <Typography variant="h6" gutterBottom>
+        Users
+      </Typography>
+      <Typography variant="body2" color="text.secondary" mb={1.5}>
+        Who can create projects and programs. System admins can always create both.
+      </Typography>
+      {isLoading ? (
+        <Typography color="text.secondary">Loading…</Typography>
+      ) : isError ? (
+        <Alert severity="error">The user list couldn't be loaded.</Alert>
+      ) : (
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell>User</TableCell>
+              <TableCell align="center">Create projects</TableCell>
+              <TableCell align="center">Create programs</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {users.map((u) => (
+              <TableRow key={u.id}>
+                <TableCell>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <UserAvatar name={displayName(u)} imageUrl={u.profileImageUrl} size={28} tooltip={false} />
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="body2" noWrap>
+                        {displayName(u)}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" noWrap>
+                        {u.email}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                </TableCell>
+                <TableCell align="center">
+                  {u.isSystemAdmin ? (
+                    <Chip size="small" label="Admin" />
+                  ) : (
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          size="small"
+                          checked={Boolean(u.isProjectCreator)}
+                          disabled={saving}
+                          onChange={(_, c) => toggle(u, "isProjectCreator", c)}
+                        />
+                      }
+                      label=""
+                      sx={{ m: 0 }}
+                    />
+                  )}
+                </TableCell>
+                <TableCell align="center">
+                  {u.isSystemAdmin ? (
+                    <Chip size="small" label="Admin" />
+                  ) : (
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          size="small"
+                          checked={Boolean(u.isProgramCreator)}
+                          disabled={saving}
+                          onChange={(_, c) => toggle(u, "isProgramCreator", c)}
+                        />
+                      }
+                      label=""
+                      sx={{ m: 0 }}
+                    />
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </Paper>
   );
 }

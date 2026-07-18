@@ -23,6 +23,11 @@ namespace AgilePlanner.Dtos.Account
         /// the /users/me response — it describes the requesting principal, not the row).</summary>
         public bool IsSystemAdmin { get; set; }
 
+        /// <summary>Creator permissions, assigned by system admins on the System page.
+        /// System admins implicitly hold both.</summary>
+        public bool IsProjectCreator { get; set; }
+        public bool IsProgramCreator { get; set; }
+
         public List<long> AssignedProjectIds { get; set; } = [];
     }
 }
