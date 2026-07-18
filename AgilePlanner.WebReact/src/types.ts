@@ -658,6 +658,19 @@ export interface UpdateCardDto {
   pluginFields?: Record<string, Record<string, string | null>> | null;
 }
 
+/** One scope change on an active sprint (card added/removed mid-flight); title and points
+ * are snapshots from the moment of the change. */
+export interface SprintScopeEventDto {
+  id: number;
+  sprintId: number;
+  cardId: number;
+  cardTitle: string;
+  storyPoints?: number | null;
+  /** True when the card entered the sprint; false when it left. */
+  added: boolean;
+  occurredAt: string;
+}
+
 /** One page of advanced-search results (GET cards/query). */
 export interface QueryCardsResultDto {
   /** Total matches before paging. */

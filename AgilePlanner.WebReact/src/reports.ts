@@ -1,4 +1,4 @@
-import type { CardDto, SprintDto } from "./types";
+import type { CardDto, SprintDto, SprintScopeEventDto } from "./types";
 
 /** What the charts measure: story points, or the number of tasks. */
 export type Measure = "points" | "tasks";
@@ -44,8 +44,15 @@ export function completedAmount(cards: CardDto[], measure: Measure): number {
 /**
  * Builds burndown/burnup series over the sprint's date range from each card's completion time.
  * Returns null if the sprint has no start/end dates (nothing to plot against a timeline).
+ * When scope events exist they drive the scope line exactly; otherwise it falls back to
+ * approximating from card creation dates.
  */
-export function buildBurn(sprint: SprintDto, cards: CardDto[], measure: Measure): BurnSeries | null {
+export function buildBurn(
+  sprint: SprintDto,
+  cards: CardDto[],
+  measure: Measure,
+  scopeEvents: SprintScopeEventDto[] = [],
+): BurnSeries | null {
   if (!sprint.startDate || !sprint.endDate) return null;
   const start = new Date(sprint.startDate);
   const end = new Date(sprint.endDate);
@@ -64,12 +71,26 @@ export function buildBurn(sprint: SprintDto, cards: CardDto[], measure: Measure)
     );
   });
 
-  // Scope as of each day: a card counts once its creation day has arrived (so work added
-  // mid-sprint raises the line). Cards created before the sprint count from day one; anything
-  // created after the window is folded into the last day so the line always ends at full scope.
+  // Scope as of each day. With a recorded event log (cards added/removed while the sprint
+  // was ACTIVE) the line is exact: the baseline is today's scope minus the net of every
+  // event (so work planned in before activation is included), and each day applies the
+  // events up to that day — snapshots, so later edits/deletes can't rewrite history. The
+  // last day folds in any out-of-window events so the line always ends at today's truth.
+  // Without events (pre-tracking sprints), approximate from card creation dates: a card
+  // counts once its creation day has arrived.
+  const eventDelta = (e: SprintScopeEventDto) =>
+    (e.added ? 1 : -1) * (measure === "points" ? e.storyPoints ?? 0 : 1);
+  const currentScope = cards.reduce((s, c) => s + weight(c, measure), 0);
+  const baseline = currentScope - scopeEvents.reduce((s, e) => s + eventDelta(e), 0);
   const scope = days.map((day, i) => {
     const endOfDay = new Date(day);
     endOfDay.setHours(23, 59, 59, 999);
+    if (scopeEvents.length > 0) {
+      return (
+        baseline +
+        scopeEvents.reduce((s, e) => s + (new Date(e.occurredAt) <= endOfDay || i === n - 1 ? eventDelta(e) : 0), 0)
+      );
+    }
     return cards.reduce(
       (s, c) => s + (new Date(c.createdAt) <= endOfDay || i === n - 1 ? weight(c, measure) : 0),
       0,

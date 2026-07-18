@@ -16,11 +16,13 @@ import {
   Typography,
 } from "@mui/material";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
+import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import SpaceDashboardIcon from "@mui/icons-material/SpaceDashboard";
 import ViewTimelineIcon from "@mui/icons-material/ViewTimeline";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { useGetProgramReportQuery, useGetProjectQuery } from "../store/api";
 import { type ProgramReportRowDto } from "../types";
+import { downloadCsv, type CsvValue } from "../csv";
 import { fmtCalendarDay } from "../components/timeline/dates";
 
 const pct = (done: number, total: number) => (total > 0 ? Math.round((done / total) * 100) : 0);
@@ -42,11 +44,39 @@ export default function ProgramReportsPage() {
   const totalOverdue = (own?.overdueEpics ?? 0) + (own?.overdueMilestones ?? 0) +
     rows.reduce((s, r) => s + r.overdueEpics + r.overdueMilestones, 0);
 
+  const exportCsv = () => {
+    if (!report) return;
+    const rowOf = (r: ProgramReportRowDto, label?: string): CsvValue[] => [
+      label ?? r.key,
+      r.name,
+      r.doneTasks,
+      r.totalTasks,
+      r.completedEpics,
+      r.totalEpics,
+      r.overdueEpics,
+      r.completedMilestones,
+      r.totalMilestones,
+      r.overdueMilestones,
+      r.nextMilestoneTitle ?? "",
+      r.nextMilestoneDate ? fmtCalendarDay(r.nextMilestoneDate) : "",
+    ];
+    downloadCsv(`${report.programKey}-report.csv`, [
+      ["Program report", report.programName],
+      [],
+      ["Key", "Name", "Tasks done", "Tasks total", "Epics done", "Epics total", "Epics overdue", "Milestones done", "Milestones total", "Milestones overdue", "Next milestone", "Next milestone date"],
+      rowOf(report.own, `${report.programKey} (program)`),
+      ...report.rows.map((r) => rowOf(r)),
+    ]);
+  };
+
   return (
     <Box sx={{ maxWidth: 1100 }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
         <Typography variant="h4">{project.name} reports</Typography>
         <Stack direction="row" spacing={1}>
+          <Button size="small" startIcon={<FileDownloadIcon />} onClick={exportCsv} disabled={!report}>
+            Export CSV
+          </Button>
           <Button size="small" startIcon={<ViewTimelineIcon />} component={RouterLink} to={`/projects/${programId}/timeline`}>
             Timeline
           </Button>

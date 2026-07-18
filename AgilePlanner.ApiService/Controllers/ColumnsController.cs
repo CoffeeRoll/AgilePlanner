@@ -2,6 +2,7 @@ using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Controllers;
@@ -67,8 +68,15 @@ public class ColumnsController(
         {
             return Forbid();
         }
-        var deleted = await svc.DeleteAsync(id);
-        return deleted ? NoContent() : NotFound();
+        try
+        {
+            var deleted = await svc.DeleteAsync(id);
+            return deleted ? NoContent() : NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message); // board minimums
+        }
     }
 
     private async Task<bool> IsColumnAdminAsync(long columnId)

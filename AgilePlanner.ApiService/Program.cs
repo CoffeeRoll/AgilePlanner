@@ -65,6 +65,7 @@ public partial class Program
         builder.Services.AddScoped<ISwimlaneRepository, SwimlaneRepository>();
         builder.Services.AddScoped<IUserRepository, UserRepository>();
         builder.Services.AddScoped<ISprintRepository, SprintRepository>();
+        builder.Services.AddScoped<ISprintScopeEventRepository, SprintScopeEventRepository>();
         builder.Services.AddScoped<ICommentRepository, CommentRepository>();
         builder.Services.AddScoped<IMembershipRepository, MembershipRepository>();
         builder.Services.AddScoped<ICardLinkRepository, CardLinkRepository>();

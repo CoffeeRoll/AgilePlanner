@@ -23,6 +23,8 @@ public class CardService(
     IUserRepository _userRepository,
     IMembershipRepository _membershipRepository,
     IProjectRepository _projectRepository,
+    ISprintRepository _sprintRepository,
+    ISprintScopeEventRepository _scopeEvents,
     ProjectGraphCache _projectGraph,
     ICardLinkRepository _cardLinkRepository,
     IEnumerable<ICardLifecycleHook> _lifecycleHooks,
@@ -148,6 +150,47 @@ public class CardService(
     }
 
     private static string Day(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "open";
+
+    /// <summary>
+    /// Records scope changes for ACTIVE sprints — a card entering or leaving one mid-flight
+    /// is exactly what "scope change" means on the sprint report. Inactive sprints record
+    /// nothing (planning a future sprint isn't a scope change), and sprint COMPLETION
+    /// carryover bypasses this path entirely (it edits cards via the repository). Title and
+    /// points are snapshotted so the log survives later edits and deletes.
+    /// </summary>
+    private async Task RecordSprintScopeAsync(Card card, long? fromSprintId, long? toSprintId)
+    {
+        if (fromSprintId == toSprintId)
+        {
+            return;
+        }
+        if (fromSprintId is long from)
+        {
+            await AddEventAsync(from, added: false);
+        }
+        if (toSprintId is long to)
+        {
+            await AddEventAsync(to, added: true);
+        }
+
+        async Task AddEventAsync(long sprintId, bool added)
+        {
+            var sprint = await _sprintRepository.GetByIdAsync(sprintId);
+            if (sprint is null || !sprint.IsActive)
+            {
+                return;
+            }
+            await _scopeEvents.AddAsync(new SprintScopeEvent
+            {
+                SprintId = sprintId,
+                CardId = card.Id,
+                CardTitle = card.Title,
+                StoryPoints = card.StoryPoints,
+                Added = added,
+                OccurredAt = DateTime.UtcNow,
+            });
+        }
+    }
 
     /// <summary>Resolves the workflow state a column maps to (defaulting to the column's name),
     /// plus the board it belongs to. Completion is driven purely by the "Closed" state — never
@@ -400,6 +443,9 @@ public class CardService(
         newCard = await _cardRepository.AddAsync(newCard);
         _logger.LogInformation("Created card {CardId} in project {ProjectId}", newCard.Id, newCard.ProjectId);
 
+        // A card born straight into an active sprint is added scope.
+        await RecordSprintScopeAsync(newCard, fromSprintId: null, toSprintId: newCard.SprintId);
+
         // Plugin hooks run after the card exists (they get its id/number); any data they
         // return lands in the card's plugin state.
         if (await RunLifecycleHooksAsync(CardLifecycleEvent.Created, newCard))
@@ -418,6 +464,7 @@ public class CardService(
             return null;
         }
 
+        var previousSprintId = card.SprintId;
         card.Title = dto.Title;
         card.Description = dto.Description;
         card.Type = (CardType)dto.Type;
@@ -460,6 +507,7 @@ public class CardService(
         await RunLifecycleHooksAsync(CardLifecycleEvent.Updated, card);
 
         card = await _cardRepository.UpdateAsync(card);
+        await RecordSprintScopeAsync(card, previousSprintId, card.SprintId);
         return (await EnrichAsync([card]))[0];
     }
 
@@ -663,6 +711,7 @@ public class CardService(
             return null;
         }
 
+        var previousSprintId = card.SprintId;
         card.SprintId = sprintId;
         if (sprintId is null)
         {
@@ -678,6 +727,7 @@ public class CardService(
         card.UpdatedAt = DateTime.UtcNow;
 
         card = await _cardRepository.UpdateAsync(card);
+        await RecordSprintScopeAsync(card, previousSprintId, card.SprintId);
         return (await EnrichAsync([card]))[0];
     }
 
@@ -751,6 +801,9 @@ public class CardService(
         {
             return false;
         }
+
+        // Deleting a card out of an active sprint is removed scope.
+        await RecordSprintScopeAsync(card, card.SprintId, toSprintId: null);
 
         var all = await _projectGraph.GetAsync();
         if (ProjectHierarchy.ResolveArchiveDeletedCards(card.ProjectId, all))

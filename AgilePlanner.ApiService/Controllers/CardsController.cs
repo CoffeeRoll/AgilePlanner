@@ -23,12 +23,6 @@ public class CardsController(
 
     private Task<bool> CanAccessProject(long projectId) => members.CanAccessAsync(projectId, User);
 
-    private async Task<bool> CanAccessCard(long cardId)
-    {
-        var projectId = await svc.GetProjectIdAsync(cardId);
-        return projectId is not null && await CanAccessProject(projectId.Value);
-    }
-
     // Mutations require edit rights (Observers are read-only).
     private Task<bool> CanEditProject(long projectId) => members.CanEditAsync(projectId, User);
 

@@ -11,6 +11,7 @@ namespace AgilePlanner.Profiles
             CreateMap<Sprint, SprintDto>();
             CreateMap<CreateSprintDto, Sprint>();
             CreateMap<UpdateSprintDto, Sprint>();
+            CreateMap<SprintScopeEvent, SprintScopeEventDto>();
         }
     }
 }

@@ -14,9 +14,16 @@ namespace AgilePlanner.ApiService.Services;
 public class SprintService(
     ISprintRepository _sprintRepository,
     ICardRepository _cardRepository,
+    ISprintScopeEventRepository _scopeEvents,
     IMapper _mapper,
     ILogger<SprintService> _logger) : ISprintService
 {
+    public async Task<IReadOnlyList<SprintScopeEventDto>> GetScopeEventsAsync(long sprintId)
+    {
+        var events = await _scopeEvents.GetBySprintAsync(sprintId);
+        return events.Select(_mapper.Map<SprintScopeEventDto>).ToList();
+    }
+
     /// <summary>
     /// Completes a sprint: records its committed scope (for reports), marks it completed/inactive,
     /// and carries unfinished items back to the backlog so they can be re-planned. Finished cards

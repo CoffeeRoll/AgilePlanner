@@ -13,6 +13,8 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<SprintDto?> GetActiveAsync(long projectId);
         Task<IReadOnlyList<SprintDto>> GetByProjectAsync(long projectId);
         Task<SprintDto?> GetDtoAsync(long id);
+        /// <summary>Scope changes recorded while the sprint was active, oldest first.</summary>
+        Task<IReadOnlyList<SprintScopeEventDto>> GetScopeEventsAsync(long sprintId);
         Task<SprintDto?> UpdateAsync(long id, UpdateSprintDto dto);
     }
 }

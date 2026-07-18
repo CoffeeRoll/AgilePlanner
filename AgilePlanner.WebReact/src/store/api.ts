@@ -52,7 +52,6 @@ import type {
   UpdateSprintDto,
   CreateBoardColumnDto,
   UpdateBoardColumnDto,
-  CreateBoardDto,
   CreateCardDto,
   CreateCommentDto,
   FlagCardDto,
@@ -65,6 +64,7 @@ import type {
   ProgramReportDto,
   QueryCardsResultDto,
   SetUserPermissionsDto,
+  SprintScopeEventDto,
   MoveCardDto,
   ProjectDto,
   ReorderCardDto,
@@ -146,14 +146,8 @@ export const api = createApi({
       query: (sprintId) => `boards/for-sprint/${sprintId}`,
       providesTags: ["Boards"],
     }),
-    createBoard: build.mutation<BoardDto, CreateBoardDto>({
-      query: (body) => ({ url: "boards", method: "POST", body }),
-      invalidatesTags: ["Boards"],
-    }),
-    deleteBoard: build.mutation<void, number>({
-      query: (id) => ({ url: `boards/${id}`, method: "DELETE" }),
-      invalidatesTags: ["Boards"],
-    }),
+    // (Boards are created/removed server-side: the default project board at project
+    // creation and each sprint's board on first view — the client never does either.)
 
     // ---- Columns ----
     getColumns: build.query<BoardColumnDto[], number>({
@@ -192,16 +186,18 @@ export const api = createApi({
     getCardFields: build.query<CardFieldContributorDto[], number>({
       query: (projectId) => `cards/fields?projectId=${projectId}`,
     }),
-    getCardsByBoard: build.query<CardDto[], number>({
-      query: (boardId) => `cards?boardId=${boardId}`,
-      providesTags: ["Cards"],
-    }),
     getBacklog: build.query<CardDto[], number>({
       query: (projectId) => `cards?backlogProjectId=${projectId}`,
       providesTags: ["Cards"],
     }),
     getCardsBySprint: build.query<CardDto[], number>({
       query: (sprintId) => `cards?sprintId=${sprintId}`,
+      providesTags: ["Cards"],
+    }),
+    // Scope changes recorded while the sprint was active. Card mutations append events, so
+    // this rides the Cards tag to refetch alongside them.
+    getSprintScopeEvents: build.query<SprintScopeEventDto[], number>({
+      query: (sprintId) => `sprints/${sprintId}/scope-events`,
       providesTags: ["Cards"],
     }),
     getMyCards: build.query<CardDto[], void>({
@@ -430,10 +426,7 @@ export const api = createApi({
       query: ({ stepId, body }) => ({ url: `testruns/steps/${stepId}`, method: "PUT", body }),
       invalidatesTags: ["TestRuns"],
     }),
-    deleteTestRun: build.mutation<void, number>({
-      query: (id) => ({ url: `testruns/${id}`, method: "DELETE" }),
-      invalidatesTags: ["TestRuns", "Resources"],
-    }),
+    // (Test runs are deliberately never deleted from the UI — they're historical records.)
 
     deleteTestPlan: build.mutation<void, number>({
       query: (id) => ({ url: `testplans/${id}`, method: "DELETE" }),
@@ -721,8 +714,6 @@ export const {
   useGetBoardsByProjectQuery,
   useGetBoardQuery,
   useGetSprintBoardQuery,
-  useCreateBoardMutation,
-  useDeleteBoardMutation,
   useGetColumnsQuery,
   useCreateColumnMutation,
   useUpdateColumnMutation,
@@ -730,9 +721,9 @@ export const {
   useGetSwimlanesQuery,
   useCreateSwimlaneMutation,
   useDeleteSwimlaneMutation,
-  useGetCardsByBoardQuery,
   useGetBacklogQuery,
   useGetCardsBySprintQuery,
+  useGetSprintScopeEventsQuery,
   useGetMyCardsQuery,
   useGetProjectCardsQuery,
   useSearchCardsQuery,
@@ -772,7 +763,6 @@ export const {
   useStartTestRunMutation,
   useUpdateTestRunMutation,
   useUpdateTestRunStepMutation,
-  useDeleteTestRunMutation,
   useCreateTestPlanMutation,
   useUpdateTestPlanMutation,
   useDeleteTestPlanMutation,
