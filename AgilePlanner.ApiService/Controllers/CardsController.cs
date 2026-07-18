@@ -168,10 +168,84 @@ public class CardsController(
         return BadRequest("A scope is required: projectId, boardId, sprintId, backlogProjectId, search, or assignedToMe.");
     }
 
+    // Advanced search (the /search page): filters + sort + paging, scoped to one accessible
+    // project or to everything the caller can access.
+    [HttpGet("query")]
+    public async Task<IActionResult> Query(
+        [FromQuery] long? projectId,
+        [FromQuery] string? search,
+        [FromQuery] int? type,
+        [FromQuery] string? state,
+        [FromQuery] Guid? assignedUserId,
+        [FromQuery] string? tag,
+        [FromQuery] string? sort,
+        [FromQuery] string? order,
+        [FromQuery] int? offset,
+        [FromQuery] int? limit)
+    {
+        IReadOnlyCollection<long> projectIds;
+        if (projectId.HasValue)
+        {
+            if (!await CanAccessProject(projectId.Value))
+            {
+                return Forbid();
+            }
+            projectIds = [projectId.Value];
+        }
+        else
+        {
+            var userId = await members.ResolveUserIdAsync(User);
+            if (userId is null)
+            {
+                return Ok(new QueryCardsResultDto());
+            }
+            projectIds = await members.AccessibleProjectIdsAsync(userId.Value);
+        }
+
+        var result = await svc.QueryAsync(new Repositories.Interfaces.CardQuery
+        {
+            ProjectIds = projectIds,
+            Term = search,
+            Type = type is null ? null : (CardType)type,
+            State = state,
+            AssignedUserId = assignedUserId,
+            Tag = tag,
+            Sort = sort,
+            Descending = !string.Equals(order, "asc", StringComparison.OrdinalIgnoreCase),
+            Offset = Math.Max(offset ?? 0, 0),
+            Limit = Math.Clamp(limit ?? 50, 1, 100),
+        });
+        return Ok(result);
+    }
+
     [HttpGet("{id:long}")]
     public async Task<IActionResult> Get(long id)
     {
         var dto = await svc.GetDtoAsync(id);
+        if (dto is null)
+        {
+            return NotFound();
+        }
+
+        if (!await CanAccessProject(dto.ProjectId))
+        {
+            return Forbid();
+        }
+
+        return Ok(dto);
+    }
+
+    // Human-readable ref lookup backing the /cards/LAND-1 URLs; same gate as Get.
+    [HttpGet("by-ref/{cardRef}")]
+    public async Task<IActionResult> GetByRef(string cardRef)
+    {
+        var dash = cardRef.LastIndexOf('-');
+        if (dash <= 0 || !int.TryParse(cardRef[(dash + 1)..], out var number))
+        {
+            return NotFound();
+        }
+
+        var dto = await svc.GetDtoByRefAsync(cardRef[..dash], number);
         if (dto is null)
         {
             return NotFound();

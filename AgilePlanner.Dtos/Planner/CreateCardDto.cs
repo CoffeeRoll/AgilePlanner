@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
 {
@@ -20,6 +21,9 @@ namespace AgilePlanner.Dtos.Planner
         public long? ProgramEpicId { get; set; }
 
         public string? Color { get; set; }
+
+        /// <summary>Free-form labels (normalized server-side).</summary>
+        public List<string>? Tags { get; set; }
 
         public required string Title { get; set; }
 

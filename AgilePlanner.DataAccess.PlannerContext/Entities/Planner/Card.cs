@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
@@ -28,6 +29,10 @@ public class Card : AuditableEntity
 
     /// <summary>Display color (hex, e.g. "#7E57C2"). Used by Epic cards to tint their chip.</summary>
     public string? Color { get; set; }
+
+    /// <summary>Free-form labels for filtering and search (a Postgres text[] column).
+    /// Normalized on save: trimmed, deduped case-insensitively, capped.</summary>
+    public List<string> Tags { get; set; } = new();
 
 
     public string Title { get; set; } = string.Empty;

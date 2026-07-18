@@ -21,6 +21,9 @@ namespace AgilePlanner.Dtos.Planner
 
         public string? Color { get; set; }
 
+        /// <summary>Free-form labels. Full-replace; null or omitted clears them.</summary>
+        public List<string>? Tags { get; set; }
+
         public required string Title { get; set; }
 
         public string? Description { get; set; }

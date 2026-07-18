@@ -11,6 +11,7 @@ import {
   ListItemIcon,
   ListItemText,
   ListSubheader,
+  Menu,
   MenuItem,
   Stack,
   TextField,
@@ -19,6 +20,7 @@ import {
   Typography,
 } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
+import ManageSearchIcon from "@mui/icons-material/ManageSearch";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
@@ -44,6 +46,7 @@ import { projectFeatures } from "../features";
 import { pluginNavItems } from "../plugins";
 import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
+import QuickSearch from "./QuickSearch";
 import { prefKeys } from "../prefs";
 
 const DRAWER_WIDTH = 240;
@@ -58,16 +61,40 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
-      {/* Slim app bar on mobile only; desktop relies on the permanent sidebar. */}
-      <AppBar position="fixed" sx={{ display: { md: "none" } }}>
-        <Toolbar>
-          <IconButton color="inherit" edge="start" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
+      {/* Persistent top bar: navigation trigger (mobile), brand, quick search, account menu. */}
+      <AppBar position="fixed" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
+        <Toolbar sx={{ gap: 1 }}>
+          <IconButton
+            color="inherit"
+            edge="start"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open navigation"
+            sx={{ display: { md: "none" } }}
+          >
             <MenuIcon />
           </IconButton>
-          <ViewKanbanIcon sx={{ ml: 1, mr: 1 }} />
-          <Typography variant="h6" fontWeight={600}>
-            AgilePlanner
-          </Typography>
+          <Stack
+            direction="row"
+            spacing={1}
+            alignItems="center"
+            component={RouterLink}
+            to="/"
+            sx={{ color: "inherit", textDecoration: "none", flexShrink: 0, mr: 1 }}
+          >
+            <ViewKanbanIcon />
+            <Typography variant="h6" fontWeight={600} sx={{ display: { xs: "none", sm: "block" } }}>
+              AgilePlanner
+            </Typography>
+          </Stack>
+          <Box sx={{ flexGrow: 1 }} />
+          <QuickSearch />
+          <Tooltip title="Advanced search">
+            <IconButton color="inherit" component={RouterLink} to="/search" aria-label="Advanced search">
+              <ManageSearchIcon />
+            </IconButton>
+          </Tooltip>
+          <Box sx={{ flexGrow: 1 }} />
+          <UserMenu />
         </Toolbar>
       </AppBar>
 
@@ -89,25 +116,77 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             "& .MuiDrawer-paper": { width: DRAWER_WIDTH, boxSizing: "border-box", borderRight: 1, borderColor: "divider" },
           }}
         >
+          {/* Spacer so the sidebar starts below the fixed top bar. */}
+          <Toolbar />
           {drawer}
         </Drawer>
       </Box>
 
       <Box component="main" sx={{ flexGrow: 1, p: 3, width: { md: `calc(100% - ${DRAWER_WIDTH}px)` } }}>
-        {/* Spacer so content clears the fixed mobile app bar. */}
-        <Toolbar sx={{ display: { md: "none" } }} />
+        {/* Spacer so content clears the fixed top bar. */}
+        <Toolbar />
         {children}
       </Box>
     </Box>
   );
 }
 
+/** Top-right account menu: profile & settings, theme, log out. */
+function UserMenu() {
+  const { data: me } = useGetMeQuery();
+  const { mode: themeMode, toggle: toggleTheme } = useThemeMode();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const displayName = me ? `${me.firstName ?? ""} ${me.lastName ?? ""}`.trim() || me.username : "";
+
+  return (
+    <>
+      <Tooltip title={displayName || "Account"}>
+        <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)} aria-label="Account menu">
+          <UserAvatar name={displayName} imageUrl={me?.profileImageUrl} size={32} tooltip={false} />
+        </IconButton>
+      </Tooltip>
+      <Menu
+        anchorEl={anchor}
+        open={anchor != null}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+      >
+        <Box sx={{ px: 2, py: 1 }}>
+          <Typography variant="subtitle2">{displayName}</Typography>
+          <Typography variant="caption" color="text.secondary">
+            {me?.email}
+          </Typography>
+        </Box>
+        <Divider />
+        <MenuItem component={RouterLink} to="/profile" onClick={() => setAnchor(null)}>
+          <ListItemIcon>
+            <SettingsIcon fontSize="small" />
+          </ListItemIcon>
+          Profile & settings
+        </MenuItem>
+        <MenuItem onClick={toggleTheme}>
+          <ListItemIcon>
+            {themeMode === "dark" ? <LightModeIcon fontSize="small" /> : <DarkModeIcon fontSize="small" />}
+          </ListItemIcon>
+          {themeMode === "dark" ? "Light mode" : "Dark mode"}
+        </MenuItem>
+        <Divider />
+        <MenuItem onClick={logout}>
+          <ListItemIcon>
+            <LogoutIcon fontSize="small" />
+          </ListItemIcon>
+          Log out
+        </MenuItem>
+      </Menu>
+    </>
+  );
+}
+
 function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { mode: themeMode, toggle: toggleTheme } = useThemeMode();
   const { data: me } = useGetMeQuery();
-  const displayName = me ? `${me.firstName ?? ""} ${me.lastName ?? ""}`.trim() || me.username : "";
   const { data: projects = [] } = useGetProjectsQuery();
 
   // Only assigned projects are switch targets; public projects are reached via the Projects page.
@@ -169,16 +248,6 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <Toolbar>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <ViewKanbanIcon color="primary" />
-          <Typography variant="h6" fontWeight={700} color="primary">
-            AgilePlanner
-          </Typography>
-        </Stack>
-      </Toolbar>
-      <Divider />
-
       <Box sx={{ flexGrow: 1, overflowY: "auto" }}>
         <List>
           {items.map((item) => (
@@ -247,41 +316,6 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
         )}
       </Box>
 
-      <Divider />
-      <List>
-        {/* Profile row with the light/dark toggle beside it, so the theme switch doesn't
-            take its own row. */}
-        <ListItem
-          disablePadding
-          secondaryAction={
-            <Tooltip title={themeMode === "dark" ? "Light mode" : "Dark mode"}>
-              <IconButton edge="end" onClick={toggleTheme} aria-label="Toggle light/dark mode">
-                {themeMode === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
-              </IconButton>
-            </Tooltip>
-          }
-        >
-          <ListItemButton
-            component={RouterLink}
-            to="/profile"
-            selected={location.pathname === "/profile"}
-            onClick={onNavigate}
-          >
-            <ListItemIcon sx={{ minWidth: 40 }}>
-              <UserAvatar name={displayName} imageUrl={me?.profileImageUrl} size={28} tooltip={false} />
-            </ListItemIcon>
-            <ListItemText primary={displayName || "Profile"} secondary="Settings" />
-          </ListItemButton>
-        </ListItem>
-        <ListItem disablePadding>
-          <ListItemButton onClick={logout}>
-            <ListItemIcon sx={{ minWidth: 40 }}>
-              <LogoutIcon />
-            </ListItemIcon>
-            <ListItemText primary="Log out" />
-          </ListItemButton>
-        </ListItem>
-      </List>
     </Box>
   );
 }

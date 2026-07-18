@@ -226,6 +226,14 @@ export default function BucketShell({
                 >
                   {c.title}
                 </Typography>
+                {(c.tags ?? []).slice(0, 3).map((t) => (
+                  <Chip key={t} size="small" variant="outlined" label={t} sx={{ height: 18, fontSize: 11 }} />
+                ))}
+                {(c.tags ?? []).length > 3 && (
+                  <Typography variant="caption" color="text.secondary">
+                    +{(c.tags ?? []).length - 3}
+                  </Typography>
+                )}
                 {!epicRow && c.epicTitle && (
                   <Chip
                     size="small"

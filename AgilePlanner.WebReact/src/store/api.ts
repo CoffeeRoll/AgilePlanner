@@ -63,6 +63,7 @@ import type {
   CardFieldContributorDto,
   ProgramTimelineDto,
   ProgramReportDto,
+  QueryCardsResultDto,
   SetUserPermissionsDto,
   MoveCardDto,
   ProjectDto,
@@ -217,6 +218,27 @@ export const api = createApi({
     searchCards: build.query<CardDto[], { projectId?: number; search: string; type?: CardType; limit?: number }>({
       query: ({ projectId, search, type, limit }) =>
         `cards?search=${encodeURIComponent(search)}${projectId != null ? `&projectId=${projectId}` : ""}${type != null ? `&type=${type}` : ""}&limit=${limit ?? 20}`,
+      providesTags: ["Cards"],
+    }),
+    // Advanced search (the /search page): filters + sort + paging over accessible projects.
+    queryCards: build.query<
+      QueryCardsResultDto,
+      { projectId?: number; search?: string; type?: CardType; state?: string; assignedUserId?: string; tag?: string; sort?: string; order?: "asc" | "desc"; offset?: number; limit?: number }
+    >({
+      query: (p) => {
+        const qs = new URLSearchParams();
+        if (p.projectId != null) qs.set("projectId", String(p.projectId));
+        if (p.search) qs.set("search", p.search);
+        if (p.type != null) qs.set("type", String(p.type));
+        if (p.state) qs.set("state", p.state);
+        if (p.assignedUserId) qs.set("assignedUserId", p.assignedUserId);
+        if (p.tag) qs.set("tag", p.tag);
+        if (p.sort) qs.set("sort", p.sort);
+        if (p.order) qs.set("order", p.order);
+        if (p.offset) qs.set("offset", String(p.offset));
+        if (p.limit) qs.set("limit", String(p.limit));
+        return `cards/query?${qs.toString()}`;
+      },
       providesTags: ["Cards"],
     }),
     // Board context menu: changes only the flag/blocked markers.
@@ -535,6 +557,11 @@ export const api = createApi({
       query: (id) => ({ url: `linktypes/${id}`, method: "DELETE" }),
       invalidatesTags: ["LinkTypes", "Links"],
     }),
+    // Ref lookup backing the human-readable /cards/LAND-1 URLs.
+    getCardByRef: build.query<CardDto, string>({
+      query: (cardRef) => `cards/by-ref/${encodeURIComponent(cardRef)}`,
+      providesTags: ["Cards"],
+    }),
     getCard: build.query<CardDto, number>({
       query: (id) => `cards/${id}`,
       providesTags: ["Cards"],
@@ -709,6 +736,9 @@ export const {
   useGetMyCardsQuery,
   useGetProjectCardsQuery,
   useSearchCardsQuery,
+  useQueryCardsQuery,
+  useGetCardQuery,
+  useGetCardByRefQuery,
   useLazyGetCardQuery,
   useAssignCardEpicMutation,
   useAssignCardUserMutation,

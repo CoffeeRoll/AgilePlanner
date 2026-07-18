@@ -22,6 +22,8 @@ const TestRunPage = lazy(() => import("./pages/TestRunPage"));
 const PipelinesPage = lazy(() => import("./pages/PipelinesPage"));
 const TimelinePage = lazy(() => import("./pages/TimelinePage"));
 const ProgramDashboardPage = lazy(() => import("./pages/ProgramDashboardPage"));
+const SearchPage = lazy(() => import("./pages/SearchPage"));
+const CardDetailPage = lazy(() => import("./pages/CardDetailPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const SystemSettingsPage = lazy(() => import("./pages/SystemSettingsPage"));
 
@@ -58,6 +60,9 @@ export default function App() {
             <Route path="/projects/:projectId/archive" element={<ArchivePage />} />
             <Route path="/projects/:projectId/reports" element={<ReportsPage />} />
             <Route path="/boards/:boardId" element={<BoardPage />} />
+            <Route path="/search" element={<SearchPage />} />
+            {/* Accepts the readable ref (/cards/LAND-1) or the raw id (/cards/137). */}
+            <Route path="/cards/:cardRef" element={<CardDetailPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/system" element={<SystemSettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

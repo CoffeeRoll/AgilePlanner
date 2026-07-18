@@ -324,6 +324,21 @@ public class CardService(
         return card is null ? null : (await EnrichAsync([card]))[0];
     }
 
+    /// <summary>Ref lookup for the human-readable /cards/LAND-1 URLs: project key
+    /// (case-insensitive) + per-project number.</summary>
+    public async Task<CardDto?> GetDtoByRefAsync(string projectKey, int number)
+    {
+        var all = await _projectGraph.GetAsync();
+        var project = all.Values.FirstOrDefault(p =>
+            p.Key.Equals(projectKey, StringComparison.OrdinalIgnoreCase));
+        if (project is null)
+        {
+            return null;
+        }
+        var card = await _cardRepository.GetByProjectAndNumberAsync(project.Id, number);
+        return card is null ? null : (await EnrichAsync([card]))[0];
+    }
+
     public async Task<IReadOnlyList<CardDto>> GetByBoardAsync(long boardId)
         => await EnrichAsync(await _cardRepository.GetByBoardAsync(boardId));
 
@@ -342,6 +357,12 @@ public class CardService(
     public async Task<IReadOnlyList<CardDto>> SearchAsync(long projectId, string term, CardType? type, int limit)
         => await EnrichAsync(await _cardRepository.SearchAsync(projectId, term, type, Math.Clamp(limit, 1, 50)));
 
+    public async Task<QueryCardsResultDto> QueryAsync(CardQuery query)
+    {
+        var (total, items) = await _cardRepository.QueryAsync(query);
+        return new QueryCardsResultDto { Total = total, Items = [.. await EnrichAsync(items)] };
+    }
+
     public async Task<IReadOnlyList<CardDto>> SearchAcrossAsync(
         IReadOnlyCollection<long> projectIds, string term, CardType? type, int limit)
         => await EnrichAsync(await _cardRepository.SearchAcrossAsync(projectIds, term, type, Math.Clamp(limit, 1, 50)));
@@ -355,6 +376,7 @@ public class CardService(
         newCard.CreatedByName = createdBy;
         newCard.AssignedUserId = await ValidateAssigneeAsync(newCard.ProjectId, newCard.AssignedUserId);
         newCard.EpicId = await ValidateEpicAsync(newCard.ProjectId, newCard.Type, newCard.EpicId);
+        newCard.Tags = CardTags.Normalize(newCard.Tags);
         newCard.StartDate = ToUtc(newCard.StartDate);
         newCard.DueDate = ToUtc(newCard.DueDate);
         await ValidateProgramRulesAsync(newCard);
@@ -410,6 +432,7 @@ public class CardService(
         card.StartDate = ToUtc(dto.StartDate);
         card.DueDate = ToUtc(dto.DueDate);
         card.Color = dto.Color;
+        card.Tags = CardTags.Normalize(dto.Tags);
         card.EpicId = await ValidateEpicAsync(card.ProjectId, (CardType)dto.Type, dto.EpicId);
         card.ProgramEpicId = dto.ProgramEpicId;
         await ValidateProgramRulesAsync(card);

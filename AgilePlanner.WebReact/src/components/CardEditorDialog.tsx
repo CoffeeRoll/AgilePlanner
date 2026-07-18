@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Alert,
   Autocomplete,
@@ -28,6 +29,7 @@ import {
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloneCardButton from "./CloneCardButton";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
@@ -50,7 +52,7 @@ import {
   useUpdateCardMutation,
 } from "../store/api";
 import { CardType, SprintStatus, type CardDto, type CardLinkDto } from "../types";
-import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
+import { cardPath, cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { cardActions } from "../plugins";
@@ -75,10 +77,14 @@ interface Props {
   /** Forced read-only (host page context); the dialog ALSO derives read-only from the active
    * card's own project role, which matters when viewing cross-project linked cards. */
   readOnly?: boolean;
-  /** Render inline (a bordered panel) instead of a modal — for placing the full task view in
-   * a column, e.g. the planning-poker room. The close X and the save/delete footer are
-   * dropped; in-card navigation (linked items) still works. */
+  /** Render inline (a bordered panel) instead of a modal — for placing the task view in a
+   * column (the poker room) or on the card detail page. The close X is dropped; in-card
+   * navigation (linked items) still works. */
   embedded?: boolean;
+  /** "compact" (default) shows only the everyday fields plus an "Open full editor" jump;
+   * "full" adds time tracking, priority, color, plugin fields, linked work, and references
+   * (the /cards/:id page). Hidden fields still round-trip untouched on save. */
+  variant?: "compact" | "full";
 }
 
 /** Flattens a card's plugin-state JSON into editable string values per plugin key. Complex
@@ -143,7 +149,9 @@ function Shell({ embedded, onClose, children }: { embedded: boolean; onClose: ()
   );
 }
 
-export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp = false, embedded = false }: Props) {
+export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp = false, embedded = false, variant = "compact" }: Props) {
+  const full = variant === "full";
+  const navigate = useNavigate();
   const [updateCard, { isLoading: saving }] = useUpdateCardMutation();
   const [deleteCard] = useDeleteCardMutation();
   const [addComment] = useAddCommentMutation();
@@ -159,8 +167,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const active = override ?? card;
 
   const { data: comments = [] } = useGetCommentsQuery(active?.id ?? 0, { skip: !active });
-  const { data: links = [] } = useGetCardLinksQuery(active?.id ?? 0, { skip: !active });
-  const { data: linkTypes = [] } = useGetLinkTypesQuery(undefined, { skip: !active });
+  // Links, link types, and plugin fields only render in the full editor.
+  const { data: links = [] } = useGetCardLinksQuery(active?.id ?? 0, { skip: !active || !full });
+  const { data: linkTypes = [] } = useGetLinkTypesQuery(undefined, { skip: !active || !full });
   const { data: cardProject } = useGetProjectQuery(active?.projectId ?? 0, { skip: !active });
   const features = projectFeatures(cardProject);
 
@@ -170,7 +179,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const { data: allSprints = [] } = useGetSprintsQuery(active?.projectId ?? 0, { skip: !active });
   const sprints = allSprints.filter((s) => s.status !== SprintStatus.Completed);
   // Plugin-contributed fields for this project, rendered generically below.
-  const { data: cardFields = [] } = useGetCardFieldsQuery(active?.projectId ?? 0, { skip: !active });
+  const { data: cardFields = [] } = useGetCardFieldsQuery(active?.projectId ?? 0, { skip: !active || !full });
   // A project under a program: its epics must be parented to one of the parent program's
   // Program Epics (cardProject fetched above carries the parent link).
   const programParentId = cardProject?.parentProjectId ?? 0;
@@ -192,6 +201,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [epicSearch, setEpicSearch] = useState("");
   const [storyPoints, setStoryPoints] = useState("");
   const [programEpicId, setProgramEpicId] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
   const [allocated, setAllocated] = useState(""); // human duration, e.g. "2h 30m"
   const [spent, setSpent] = useState("");
   const [pluginFieldValues, setPluginFieldValues] = useState<Record<string, Record<string, string>>>({});
@@ -231,6 +241,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       setEpicSearch("");
       setStoryPoints(active.storyPoints != null ? String(active.storyPoints) : "");
       setProgramEpicId(active.programEpicId != null ? String(active.programEpicId) : "");
+      setTags(active.tags ?? []);
       setAllocated(formatMinutes(active.allocatedMinutes));
       setSpent(formatMinutes(active.spentMinutes));
       setPluginFieldValues(parsePluginState(active.pluginState));
@@ -288,6 +299,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     (type !== CardType.Epic && (epicSel?.id ?? null) !== (active.epicId ?? null)) ||
     storyPoints !== (active.storyPoints != null ? String(active.storyPoints) : "") ||
     programEpicId !== (active.programEpicId != null ? String(active.programEpicId) : "") ||
+    JSON.stringify(tags) !== JSON.stringify(active.tags ?? []) ||
     (parseDuration(allocated) ?? null) !== (active.allocatedMinutes ?? null) ||
     (parseDuration(spent) ?? null) !== (active.spentMinutes ?? null) ||
     JSON.stringify(pluginFieldValues) !== JSON.stringify(parsePluginState(active.pluginState)) ||
@@ -332,6 +344,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         sortOrder: active.sortOrder,
         storyPoints: storyPoints === "" ? null : Number(storyPoints),
         programEpicId: showProgramEpic && programEpicId ? Number(programEpicId) : null,
+        tags,
         // An unparseable duration falls back to the stored value rather than clearing it.
         allocatedMinutes: parseDuration(allocated) === undefined ? active.allocatedMinutes ?? null : parseDuration(allocated),
         spentMinutes: parseDuration(spent) === undefined ? active.spentMinutes ?? null : parseDuration(spent),
@@ -425,6 +438,17 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             {cardRef(active)}
           </Typography>
+          {!embedded && !full && (
+            <Tooltip title="Open full editor">
+              <IconButton
+                size="small"
+                aria-label="Open full editor"
+                onClick={() => guard(() => { onClose(); navigate(cardPath(active)); })}
+              >
+                <OpenInFullIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
           {!embedded && (
             <IconButton onClick={requestClose} size="small">
               <CloseIcon />
@@ -538,6 +562,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           </Stack>
 
           {/* Optional time tracking: allocation vs. time spent, with a budget bar. */}
+          {full && (
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField
               label="Time allocated"
@@ -558,7 +583,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               sx={{ flex: 1 }}
             />
           </Stack>
-          {(() => {
+          )}
+          {full && (() => {
             const alloc = parseDuration(allocated);
             const used = parseDuration(spent);
             if (alloc == null || alloc <= 0) return null;
@@ -622,6 +648,22 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             </TextField>
           )}
 
+          <Autocomplete
+            multiple
+            freeSolo
+            options={[]}
+            value={tags}
+            onChange={(_, v) => setTags(v as string[])}
+            disabled={readOnly}
+            renderTags={(value, getTagProps) =>
+              value.map((tag, index) => <Chip size="small" label={tag} {...getTagProps({ index })} />)
+            }
+            renderInput={(params) => (
+              <TextField {...params} label="Tags" placeholder={readOnly ? undefined : "Type a tag and press Enter"} />
+            )}
+          />
+
+          {full && (
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField
               select
@@ -662,8 +704,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               ))}
             </TextField>
           </Stack>
+          )}
 
-          {(type === CardType.Epic || type === CardType.Milestone) && (
+          {full && (type === CardType.Epic || type === CardType.Milestone) && (
             <Box>
               <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
                 {type === CardType.Epic ? "Epic color" : "Milestone color"}
@@ -886,6 +929,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             )}
           </Box>
 
+          {full && (
+          <>
           <Divider />
           <Typography variant="subtitle1">Linked work</Typography>
           {links.length === 0 ? (
@@ -971,6 +1016,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           {/* The reference graph: external resources (Gitea, Wiki.js, URLs) and cross-item refs. */}
           <Typography variant="subtitle1">References</Typography>
           <ReferencesPanel subject="cards" subjectId={active.id} projectId={active.projectId} readOnly={readOnly} />
+          </>
+          )}
 
           <Divider />
           <Typography variant="subtitle1">Comments</Typography>
@@ -1010,18 +1057,27 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           </Stack>
         </Stack>
       </DialogContent>
-      {!embedded && (
+      {(!embedded || full) && (
         <DialogActions sx={{ justifyContent: "space-between" }}>
           <Box>
             <Button color="error" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmingDelete(true)} disabled={readOnly}>
               Delete
             </Button>
-            <CloneCardButton card={active} />
+            {full && <CloneCardButton card={active} />}
             {/* Plugin-contributed actions (e.g. gitea's "Create branch"); each decides its own
                 visibility from the active card's project. */}
-            {cardActions.map(({ key, Action }) => (
-              <Action key={key} card={active} canEdit={!readOnly} />
-            ))}
+            {full &&
+              cardActions.map(({ key, Action }) => (
+                <Action key={key} card={active} canEdit={!readOnly} />
+              ))}
+            {!full && (
+              <Button
+                startIcon={<OpenInFullIcon />}
+                onClick={() => guard(() => { onClose(); navigate(cardPath(active)); })}
+              >
+                Full editor
+              </Button>
+            )}
           </Box>
           <Box>
             <Button onClick={requestClose}>Cancel</Button>

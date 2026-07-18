@@ -58,6 +58,12 @@ export function cardRef(c: { projectKey?: string | null; number?: number | null;
   return c.projectKey && c.number ? `${c.projectKey}-${c.number}` : `#${c.id}`;
 }
 
+/** The card's full-editor URL — ref-based ("/cards/AGP-42") when the ref exists, raw id
+ * otherwise. The page accepts both forms. */
+export function cardPath(c: { projectKey?: string | null; number?: number | null; id: number }): string {
+  return `/cards/${c.projectKey && c.number ? `${c.projectKey}-${c.number}` : c.id}`;
+}
+
 export function initials(name?: string | null): string {
   if (!name) return "?";
   const parts = name.split(" ").filter(Boolean);

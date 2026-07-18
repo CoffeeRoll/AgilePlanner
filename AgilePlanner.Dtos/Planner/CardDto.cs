@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
 {
@@ -34,6 +35,9 @@ namespace AgilePlanner.Dtos.Planner
 
         /// <summary>Display color (hex); used by Epic cards.</summary>
         public string? Color { get; set; }
+
+        /// <summary>Free-form labels (normalized server-side).</summary>
+        public List<string> Tags { get; set; } = new();
 
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }

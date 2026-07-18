@@ -24,11 +24,15 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// need the enriched DTO.</summary>
         Task<(long ProjectId, CardType Type)?> GetProjectAndTypeAsync(long cardId);
         Task<CardDto?> GetDtoAsync(long id);
+        /// <summary>Ref lookup ("LAND-1"): project key (case-insensitive) + number.</summary>
+        Task<CardDto?> GetDtoByRefAsync(string projectKey, int number);
         Task<CardDto?> MoveAsync(long id, MoveCardDto move);
         Task<CardDto?> ReorderAsync(long id, ReorderCardDto dto);
         Task<CardDto?> ScheduleAsync(long id, ScheduleCardDto dto);
         Task<IReadOnlyList<CardDto>> SearchAsync(long projectId, string term, CardType? type, int limit);
         Task<IReadOnlyList<CardDto>> SearchAcrossAsync(IReadOnlyCollection<long> projectIds, string term, CardType? type, int limit);
+        /// <summary>Advanced search (filters + sort + paging) over a pre-resolved project scope.</summary>
+        Task<QueryCardsResultDto> QueryAsync(Repositories.Interfaces.CardQuery query);
         Task<CardDto?> SetFlagsAsync(long id, FlagCardDto dto);
         Task<CardDto?> UpdateAsync(long id, UpdateCardDto dto);
     }

@@ -112,6 +112,8 @@ export interface CardDto {
   programEpicId?: number | null;
   programEpicTitle?: string | null;
   color?: string | null;
+  /** Free-form labels (normalized server-side). */
+  tags: string[];
   title: string;
   description?: string | null;
   type: CardType;
@@ -610,6 +612,8 @@ export interface CreateCardDto {
   /** Parent Program Epic (required for epics in a project under a program). */
   programEpicId?: number | null;
   color?: string | null;
+  /** Free-form labels (normalized server-side). */
+  tags?: string[] | null;
   title: string;
   description?: string | null;
   type: CardType;
@@ -630,6 +634,8 @@ export interface UpdateCardDto {
   /** Parent Program Epic (required for epics in a project under a program). */
   programEpicId?: number | null;
   color?: string | null;
+  /** Free-form labels. Full-replace; null or omitted clears them. */
+  tags?: string[] | null;
   title: string;
   description?: string | null;
   type: CardType;
@@ -650,6 +656,13 @@ export interface UpdateCardDto {
   /** Plugin-contributed field values: contributor key -> field key -> value. Omitted leaves
    * plugin state unchanged; empty values clear the stored field. */
   pluginFields?: Record<string, Record<string, string | null>> | null;
+}
+
+/** One page of advanced-search results (GET cards/query). */
+export interface QueryCardsResultDto {
+  /** Total matches before paging. */
+  total: number;
+  items: CardDto[];
 }
 
 /** One plugin's contributed card fields (rendered generically by the card editor). */
