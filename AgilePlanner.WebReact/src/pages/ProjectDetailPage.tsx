@@ -45,7 +45,7 @@ import EpicBucket from "../components/planning/EpicBucket";
 import RemoveFromEpicStrip from "../components/planning/RemoveFromEpicStrip";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
-import { todayIso, twoWeeksIso } from "../components/EditSprintDialog";
+import EditSprintDialog from "../components/EditSprintDialog";
 
 /** The planning page's configurable columns. The "sprints" column plans into sprints, or — when
  * the project has sprints disabled — into dateless "boards" (a sprint IS a board); only the label
@@ -157,6 +157,8 @@ export default function ProjectDetailPage() {
   const [dragged, setDragged] = useState<CardDto | null>(null);
   const [selected, setSelected] = useState<CardDto | null>(null);
   const [completing, setCompleting] = useState<SprintDto | null>(null);
+  // Sprint editor: `forActivation` marks the "dates are required to activate" entry point.
+  const [editingSprint, setEditingSprint] = useState<{ sprint: SprintDto; forActivation: boolean } | null>(null);
   const [sprintName, setSprintName] = useState("");
   const [epicTitle, setEpicTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -171,18 +173,23 @@ export default function ProjectDetailPage() {
 
   const addSprint = () => {
     if (!sprintName.trim()) return;
-    createSprint({
-      projectId,
-      name: sprintName.trim(),
-      goal: null,
-      // Sprints get a sensible default window (editable on the Sprints page); dateless "boards"
-      // start with no dates.
-      startDate: usesSprints ? new Date(todayIso()).toISOString() : null,
-      endDate: usesSprints ? new Date(twoWeeksIso()).toISOString() : null,
-    })
+    // New sprints start dateless — a window is only required when activating one, so
+    // planning ahead doesn't force you to guess dates up front.
+    createSprint({ projectId, name: sprintName.trim(), goal: null, startDate: null, endDate: null })
       .unwrap()
       .then(() => setSprintName(""))
       .catch(fail);
+  };
+
+  // Activating a true sprint requires a date range (the server enforces the same rule);
+  // when it's missing, open the editor prefilled with defaults and activate once saved.
+  // Dateless "boards" (sprints disabled) activate as-is.
+  const requestActivate = (sprint: SprintDto) => {
+    if (usesSprints && (!sprint.startDate || !sprint.endDate)) {
+      setEditingSprint({ sprint, forActivation: true });
+      return;
+    }
+    activateSprint(sprint.id).unwrap().catch(fail);
   };
 
   const addEpic = () => {
@@ -362,7 +369,7 @@ export default function ProjectDetailPage() {
                     </Stack>
                     <Typography variant="caption" color="text.secondary">
                       {usesSprints
-                        ? "Starts today with a two-week window — adjust dates and goal on the Sprints page."
+                        ? "New sprints default to having no start and end dates. Dates must be set before activating a sprint"
                         : "A board is its own workspace with its own columns — drag items here to group them."}
                     </Typography>
                   </Paper>
@@ -384,8 +391,9 @@ export default function ProjectDetailPage() {
                       hideCompleted={hideCompleted}
                       collapsed={!expandedSprints.has(s.id)}
                       onToggleCollapse={() => setExpandedSprints((prev) => toggleIn(prev, s.id))}
-                      onActivate={() => activateSprint(s.id).unwrap().catch(fail)}
+                      onActivate={() => requestActivate(s)}
                       onComplete={() => setCompleting(s)}
+                      onEdit={isAdmin ? () => setEditingSprint({ sprint: s, forActivation: false }) : undefined}
                     />
                   ))}
 
@@ -494,6 +502,21 @@ export default function ProjectDetailPage() {
           onOpenCard={(c) => {
             setCompleting(null);
             setSelected(c);
+          }}
+        />
+      )}
+
+      {editingSprint && (
+        <EditSprintDialog
+          sprint={editingSprint.sprint}
+          activationNote={editingSprint.forActivation}
+          requireDates={usesSprints}
+          onClose={() => setEditingSprint(null)}
+          // Opened to supply the missing dates → finish the activation once they're saved.
+          onSaved={(saved) => {
+            if (editingSprint.forActivation) {
+              activateSprint(saved.id).unwrap().catch(fail);
+            }
           }}
         />
       )}

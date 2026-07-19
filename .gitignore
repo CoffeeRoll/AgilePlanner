@@ -442,3 +442,4 @@ AgilePlanner.ApiService/plugins/
 
 # Windows reserved-name artifact from accidental '> NUL' redirects
 NUL
+AgilePlanner.WebReact/tsconfig.tsbuildinfo

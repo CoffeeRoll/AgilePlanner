@@ -8,6 +8,8 @@ export const prefKeys = {
   theme: "agileplanner.theme",
   /** Last project shown in the sidebar's project section. */
   sidebarProject: "agileplanner.sidebar.project",
+  /** "1" | "0" — desktop sidebar collapsed to an icon rail. */
+  sidebarCollapsed: "agileplanner.sidebar.collapsed",
   /** JSON array of visible planning panels for a project. */
   planningPanels: (projectId: number) => `agileplanner.planning.panels.${projectId}`,
   /** "1" | "0" — hide completed tasks on the planning page. */

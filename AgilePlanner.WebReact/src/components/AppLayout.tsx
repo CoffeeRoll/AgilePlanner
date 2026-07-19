@@ -14,12 +14,13 @@ import {
   Menu,
   MenuItem,
   Stack,
-  TextField,
   Toolbar,
   Tooltip,
   Typography,
 } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ManageSearchIcon from "@mui/icons-material/ManageSearch";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
@@ -38,7 +39,7 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import StyleIcon from "@mui/icons-material/Style";
 import ViewTimelineIcon from "@mui/icons-material/ViewTimeline";
 import LogoutIcon from "@mui/icons-material/Logout";
-import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
+import { Link as RouterLink, useLocation } from "react-router-dom";
 import { logout } from "../auth";
 import { useGetBoardQuery, useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectsQuery } from "../store/api";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
@@ -50,14 +51,22 @@ import QuickSearch from "./QuickSearch";
 import { prefKeys } from "../prefs";
 
 const DRAWER_WIDTH = 240;
+const DRAWER_WIDTH_COLLAPSED = 60;
 
 /** The last project shown in the sidebar, restored on the next visit. */
 const LAST_PROJECT_KEY = prefKeys.sidebarProject;
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  const drawer = <SidebarContent onNavigate={() => setMobileOpen(false)} />;
+  // Desktop-only icon-rail collapse (mobile always shows the full temporary drawer).
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(prefKeys.sidebarCollapsed) === "1");
+  const toggleCollapsed = () =>
+    setCollapsed((c) => {
+      const next = !c;
+      localStorage.setItem(prefKeys.sidebarCollapsed, next ? "1" : "0");
+      return next;
+    });
+  const drawerWidth = collapsed ? DRAWER_WIDTH_COLLAPSED : DRAWER_WIDTH;
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
@@ -98,7 +107,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </Toolbar>
       </AppBar>
 
-      <Box component="nav" sx={{ width: { md: DRAWER_WIDTH }, flexShrink: { md: 0 } }}>
+      <Box component="nav" sx={{ width: { md: drawerWidth }, flexShrink: { md: 0 } }}>
         <Drawer
           variant="temporary"
           open={mobileOpen}
@@ -106,28 +115,103 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           ModalProps={{ keepMounted: true }}
           sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: DRAWER_WIDTH } }}
         >
-          {drawer}
+          {/* Mobile drawer is never the icon rail — full labels always. */}
+          <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
         </Drawer>
         <Drawer
           variant="permanent"
           open
           sx={{
             display: { xs: "none", md: "block" },
-            "& .MuiDrawer-paper": { width: DRAWER_WIDTH, boxSizing: "border-box", borderRight: 1, borderColor: "divider" },
+            "& .MuiDrawer-paper": {
+              width: drawerWidth,
+              boxSizing: "border-box",
+              borderRight: 1,
+              borderColor: "divider",
+              overflowX: "hidden",
+              transition: (t) => t.transitions.create("width", { duration: t.transitions.duration.shorter }),
+            },
           }}
         >
           {/* Spacer so the sidebar starts below the fixed top bar. */}
           <Toolbar />
-          {drawer}
+          <SidebarContent collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onNavigate={() => {}} />
         </Drawer>
       </Box>
 
-      <Box component="main" sx={{ flexGrow: 1, p: 3, width: { md: `calc(100% - ${DRAWER_WIDTH}px)` } }}>
+      <Box
+        component="main"
+        sx={{
+          flexGrow: 1,
+          p: 3,
+          width: { md: `calc(100% - ${drawerWidth}px)` },
+          transition: (t) => t.transitions.create("width", { duration: t.transitions.duration.shorter }),
+        }}
+      >
         {/* Spacer so content clears the fixed top bar. */}
         <Toolbar />
         {children}
       </Box>
     </Box>
+  );
+}
+
+/** A single sidebar nav row that collapses to an icon (with a tooltip) on the icon rail. */
+function NavRow({
+  icon,
+  label,
+  to,
+  onClick,
+  selected,
+  collapsed,
+  indent,
+  onNavigate,
+}: {
+  icon: ReactNode;
+  label: string;
+  to?: string;
+  onClick?: () => void;
+  selected?: boolean;
+  collapsed: boolean;
+  indent?: boolean;
+  onNavigate: () => void;
+}) {
+  const sx = {
+    minHeight: 44,
+    justifyContent: collapsed ? "center" : "flex-start",
+    px: collapsed ? 0 : indent ? 3 : 2,
+  } as const;
+  const handle = () => {
+    onClick?.();
+    onNavigate();
+  };
+  const inner = (
+    <>
+      <ListItemIcon sx={{ minWidth: 0, mr: collapsed ? 0 : 2, justifyContent: "center" }}>{icon}</ListItemIcon>
+      {!collapsed && (
+        <ListItemText primary={label} slotProps={{ primary: { variant: indent ? "body2" : "body1" } }} />
+      )}
+    </>
+  );
+  const button = to ? (
+    <ListItemButton component={RouterLink} to={to} selected={selected} onClick={handle} sx={sx}>
+      {inner}
+    </ListItemButton>
+  ) : (
+    <ListItemButton selected={selected} onClick={handle} sx={sx}>
+      {inner}
+    </ListItemButton>
+  );
+  return (
+    <ListItem disablePadding sx={{ display: "block" }}>
+      {collapsed ? (
+        <Tooltip title={label} placement="right">
+          {button}
+        </Tooltip>
+      ) : (
+        button
+      )}
+    </ListItem>
   );
 }
 
@@ -183,13 +267,20 @@ function UserMenu() {
   );
 }
 
-function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
+function SidebarContent({
+  collapsed,
+  onToggleCollapsed,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onToggleCollapsed?: () => void;
+  onNavigate: () => void;
+}) {
   const location = useLocation();
-  const navigate = useNavigate();
   const { data: me } = useGetMeQuery();
   const { data: projects = [] } = useGetProjectsQuery();
 
-  // Only assigned projects are switch targets; public projects are reached via the Projects page.
+  // Only assigned projects appear; public projects are reached via the Projects page.
   const assigned = projects.filter((p) => p.myRole != null);
 
   // Resolve the project context from the route (boards resolve their project via the API).
@@ -199,7 +290,9 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
   const { data: routeBoard } = useGetBoardQuery(routeBoardId, { skip: !boardMatch });
   const routeProjectId = projectMatch ? Number(projectMatch[1]) : routeBoard?.projectId ?? 0;
 
-  // One project at a time: the routed one wins, else the last one used, else the first assigned.
+  // The selected project stays selected: the routed one wins, else the last one visited,
+  // else the first assigned. It only changes when the user opens another from the Projects
+  // page (no in-sidebar switcher anymore).
   const [lastId, setLastId] = useState<number>(() => Number(localStorage.getItem(LAST_PROJECT_KEY) ?? 0));
   useEffect(() => {
     if (routeProjectId) {
@@ -215,113 +308,87 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
     0;
   const current = projects.find((p) => p.id === currentId) ?? null;
 
-  const switchProject = (id: number) => {
-    localStorage.setItem(LAST_PROJECT_KEY, String(id));
-    setLastId(id);
-    navigate(`/projects/${id}`);
-    onNavigate();
-  };
-
   const items = [
-    {
-      label: "Dashboard",
-      icon: <SpaceDashboardIcon />,
-      to: "/",
-      selected: location.pathname === "/",
-    },
-    {
-      label: "Projects",
-      icon: <ViewKanbanIcon />,
-      to: "/projects",
-      selected: location.pathname === "/projects",
-    },
+    { label: "Dashboard", icon: <SpaceDashboardIcon />, to: "/", selected: location.pathname === "/" },
+    { label: "Projects", icon: <ViewKanbanIcon />, to: "/projects", selected: location.pathname === "/projects" },
     // System administration — realm admins only (the server enforces it too).
     ...(me?.isSystemAdmin
-      ? [{
-          label: "System",
-          icon: <AdminPanelSettingsIcon />,
-          to: "/system",
-          selected: location.pathname === "/system",
-        }]
+      ? [{ label: "System", icon: <AdminPanelSettingsIcon />, to: "/system", selected: location.pathname === "/system" }]
       : []),
   ];
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <Box sx={{ flexGrow: 1, overflowY: "auto" }}>
+      <Box sx={{ flexGrow: 1, overflowY: "auto", overflowX: "hidden" }}>
         <List>
           {items.map((item) => (
-            <ListItem key={item.label} disablePadding>
-              <ListItemButton component={RouterLink} to={item.to} selected={item.selected} onClick={onNavigate}>
-                <ListItemIcon sx={{ minWidth: 40 }}>{item.icon}</ListItemIcon>
-                <ListItemText primary={item.label} />
-              </ListItemButton>
-            </ListItem>
+            <NavRow key={item.label} {...item} collapsed={collapsed} onNavigate={onNavigate} />
           ))}
         </List>
 
-        {(current || assigned.length > 0) && (
+        {current && (
           <>
             <Divider />
             <List
               dense
+              disablePadding
               subheader={
-                <ListSubheader component="div" sx={{ lineHeight: "32px" }}>
-                  Project
-                </ListSubheader>
+                collapsed ? undefined : (
+                  <ListSubheader component="div" sx={{ lineHeight: "32px" }}>
+                    Project
+                  </ListSubheader>
+                )
               }
             >
-              <Stack direction="row" spacing={0.5} alignItems="center" sx={{ px: 2, pb: 1 }}>
-                <TextField
-                  select
-                  size="small"
-                  value={current ? String(current.id) : ""}
-                  onChange={(e) => switchProject(Number(e.target.value))}
-                  aria-label="Switch project"
-                  sx={{ flex: 1, minWidth: 0 }}
-                >
-                  {/* A public project reached from the Projects page is shown while viewed,
-                      but only assigned projects are offered as switch targets. */}
-                  {current && current.myRole == null && (
-                    <MenuItem value={String(current.id)} disabled>
-                      {current.key} · {current.name} (read-only)
-                    </MenuItem>
-                  )}
-                  {assigned.map((p) => (
-                    <MenuItem key={p.id} value={String(p.id)}>
-                      {p.key} · {p.name}
-                    </MenuItem>
-                  ))}
-                </TextField>
-                {/* Project settings sits beside the picker (admin only) instead of taking a
-                    nav row, keeping the menu short enough to avoid a scrollbar. */}
-                {current && current.myRole === ProjectRole.Admin && (
-                  <Tooltip title="Project settings">
-                    <IconButton
-                      component={RouterLink}
-                      to={`/projects/${current.id}/settings`}
-                      onClick={onNavigate}
-                      color={location.pathname === `/projects/${current.id}/settings` ? "primary" : "default"}
-                      size="small"
-                      aria-label="Project settings"
-                    >
-                      <SettingsIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                )}
-              </Stack>
-              {current && <ProjectNav project={current} pathname={location.pathname} onNavigate={onNavigate} />}
+              {/* The selected project — a static label now, not a switcher. */}
+              {!collapsed && (
+                <Box sx={{ px: 2, pb: 1, minWidth: 0 }}>
+                  <Typography variant="subtitle2" noWrap>
+                    {current.name}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" noWrap>
+                    {current.key}
+                    {current.myRole == null ? " · read-only" : ""}
+                  </Typography>
+                </Box>
+              )}
+              <ProjectNav project={current} pathname={location.pathname} collapsed={collapsed} onNavigate={onNavigate} />
             </List>
           </>
         )}
       </Box>
 
+      {/* Desktop-only collapse toggle (mobile never passes onToggleCollapsed). */}
+      {onToggleCollapsed && (
+        <>
+          <Divider />
+          <List>
+            <NavRow
+              icon={collapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+              label={collapsed ? "Expand menu" : "Collapse menu"}
+              onClick={onToggleCollapsed}
+              collapsed={collapsed}
+              onNavigate={() => {}}
+            />
+          </List>
+        </>
+      )}
     </Box>
   );
 }
 
 /** Navigation for the sidebar's current project, filtered by the project type's feature set. */
-function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pathname: string; onNavigate: () => void }) {
+function ProjectNav({
+  project,
+  pathname,
+  collapsed,
+  onNavigate,
+}: {
+  project: ProjectDto;
+  pathname: string;
+  collapsed: boolean;
+  onNavigate: () => void;
+}) {
   const isProgram = project.type === ProjectType.Program;
   const { data: boards = [] } = useGetBoardsByProjectQuery(project.id, { skip: isProgram });
   // The project-level board (sprint boards also appear in this list).
@@ -329,27 +396,26 @@ function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pa
   const features = projectFeatures(project);
   const base = `/projects/${project.id}`;
   const onBoardOfProject = primaryBoard != null && pathname === `/boards/${primaryBoard.id}`;
+  const isAdmin = project.myRole === ProjectRole.Admin;
+  // Settings is now its own admin-only nav row (it used to sit beside the project switcher).
+  const settingsItem = isAdmin
+    ? [{ order: 130, label: "Settings", icon: <SettingsIcon fontSize="small" />, to: `${base}/settings`, selected: pathname === `${base}/settings` }]
+    : [];
+
+  const render = (item: { label: string; icon: ReactNode; to: string; selected: boolean }) => (
+    <NavRow key={item.label} {...item} indent collapsed={collapsed} onNavigate={onNavigate} />
+  );
 
   // Programs are planning/visibility only: Timeline, Dashboard, Reports, Team.
   if (isProgram) {
     const programItems = [
-      { label: "Timeline", icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/timeline`, selected: pathname === `${base}/timeline` },
-      { label: "Dashboard", icon: <SpaceDashboardIcon fontSize="small" />, to: `${base}/dashboard`, selected: pathname === `${base}/dashboard` },
-      { label: "Reports", icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` },
-      { label: "Team", icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
+      { order: 10, label: "Timeline", icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/timeline`, selected: pathname === `${base}/timeline` },
+      { order: 20, label: "Dashboard", icon: <SpaceDashboardIcon fontSize="small" />, to: `${base}/dashboard`, selected: pathname === `${base}/dashboard` },
+      { order: 30, label: "Reports", icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` },
+      { order: 40, label: "Team", icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
+      ...settingsItem,
     ];
-    return (
-      <>
-        {programItems.map((item) => (
-          <ListItem key={item.label} disablePadding>
-            <ListItemButton component={RouterLink} to={item.to} selected={item.selected} onClick={onNavigate} sx={{ pl: 3 }}>
-              <ListItemIcon sx={{ minWidth: 32 }}>{item.icon}</ListItemIcon>
-              <ListItemText primary={item.label} slotProps={{ primary: { variant: "body2" } }} />
-            </ListItemButton>
-          </ListItem>
-        ))}
-      </>
-    );
+    return <>{programItems.map(render)}</>;
   }
 
   // Ordered most-used first (orders 10..120 leave room for plugin items to slot between).
@@ -383,7 +449,7 @@ function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pa
       ? [{ order: 110, label: "Archive", icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive` }]
       : []),
     { order: 120, label: "Team", icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
-    // Settings lives beside the project picker (see SidebarContent), not as a nav row.
+    ...settingsItem,
   ];
   const subItems = [
     ...coreItems,
@@ -398,22 +464,5 @@ function ProjectNav({ project, pathname, onNavigate }: { project: ProjectDto; pa
       })),
   ].sort((a, b) => a.order - b.order);
 
-  return (
-    <>
-      {subItems.map((item) => (
-        <ListItem key={item.label} disablePadding>
-          <ListItemButton
-            component={RouterLink}
-            to={item.to}
-            selected={item.selected}
-            onClick={onNavigate}
-            sx={{ pl: 3 }}
-          >
-            <ListItemIcon sx={{ minWidth: 32 }}>{item.icon}</ListItemIcon>
-            <ListItemText primary={item.label} slotProps={{ primary: { variant: "body2" } }} />
-          </ListItemButton>
-        </ListItem>
-      ))}
-    </>
-  );
+  return <>{subItems.map(render)}</>;
 }

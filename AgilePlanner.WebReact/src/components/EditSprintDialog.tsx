@@ -19,12 +19,15 @@ interface Props {
   sprint: SprintDto;
   /** Shown when the dialog was opened because activation requires dates. */
   activationNote?: boolean;
+  /** False for dateless "boards" (projects with sprints disabled): the date fields are
+   * hidden and the stored values are left untouched. Defaults to true. */
+  requireDates?: boolean;
   onClose: () => void;
   onSaved?: (sprint: SprintDto) => void;
 }
 
 /** Edit a sprint's name, goal, and dates. Dates default to today → two weeks out. */
-export default function EditSprintDialog({ sprint, activationNote, onClose, onSaved }: Props) {
+export default function EditSprintDialog({ sprint, activationNote, requireDates = true, onClose, onSaved }: Props) {
   const [updateSprint, { isLoading: saving }] = useUpdateSprintMutation();
 
   const [name, setName] = useState(sprint.name);
@@ -38,12 +41,13 @@ export default function EditSprintDialog({ sprint, activationNote, onClose, onSa
   const dirty =
     name.trim() !== sprint.name ||
     (goal.trim() || null) !== (sprint.goal ?? null) ||
-    start !== (sprint.startDate ? sprint.startDate.slice(0, 10) : "") ||
-    end !== (sprint.endDate ? sprint.endDate.slice(0, 10) : "");
+    (requireDates &&
+      (start !== (sprint.startDate ? sprint.startDate.slice(0, 10) : "") ||
+        end !== (sprint.endDate ? sprint.endDate.slice(0, 10) : "")));
 
   const save = async () => {
-    if (!name.trim() || !start || !end) return;
-    if (new Date(end) < new Date(start)) {
+    if (!name.trim() || (requireDates && (!start || !end))) return;
+    if (requireDates && new Date(end) < new Date(start)) {
       setError("The end date must be after the start date.");
       return;
     }
@@ -54,8 +58,9 @@ export default function EditSprintDialog({ sprint, activationNote, onClose, onSa
         body: {
           name: name.trim(),
           goal: goal.trim() || null,
-          startDate: new Date(start).toISOString(),
-          endDate: new Date(end).toISOString(),
+          // Boards keep whatever they had (nothing, normally) — they're dateless by design.
+          startDate: requireDates ? new Date(start).toISOString() : sprint.startDate ?? null,
+          endDate: requireDates ? new Date(end).toISOString() : sprint.endDate ?? null,
           status: sprint.status,
         },
       }).unwrap();
@@ -68,7 +73,7 @@ export default function EditSprintDialog({ sprint, activationNote, onClose, onSa
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Edit sprint</DialogTitle>
+      <DialogTitle>{requireDates ? "Edit sprint" : "Edit board"}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2} mt={0.5}>
           {activationNote && (
@@ -77,31 +82,38 @@ export default function EditSprintDialog({ sprint, activationNote, onClose, onSa
           {error && <Alert severity="error">{error}</Alert>}
           <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} fullWidth required />
           <TextField label="Goal (optional)" value={goal} onChange={(e) => setGoal(e.target.value)} fullWidth multiline />
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-            <TextField
-              label="Start date"
-              type="date"
-              slotProps={{ inputLabel: { shrink: true } }}
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-              required
-              sx={{ flex: 1 }}
-            />
-            <TextField
-              label="End date"
-              type="date"
-              slotProps={{ inputLabel: { shrink: true } }}
-              value={end}
-              onChange={(e) => setEnd(e.target.value)}
-              required
-              sx={{ flex: 1 }}
-            />
-          </Stack>
+          {/* Boards (sprints disabled) are dateless by design — no date fields at all. */}
+          {requireDates && (
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+              <TextField
+                label="Start date"
+                type="date"
+                slotProps={{ inputLabel: { shrink: true } }}
+                value={start}
+                onChange={(e) => setStart(e.target.value)}
+                required
+                sx={{ flex: 1 }}
+              />
+              <TextField
+                label="End date"
+                type="date"
+                slotProps={{ inputLabel: { shrink: true } }}
+                value={end}
+                onChange={(e) => setEnd(e.target.value)}
+                required
+                sx={{ flex: 1 }}
+              />
+            </Stack>
+          )}
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={save} disabled={!dirty || saving || !name.trim() || !start || !end}>
+        <Button
+          variant="contained"
+          onClick={save}
+          disabled={!dirty || saving || !name.trim() || (requireDates && (!start || !end))}
+        >
           {saving ? "Saving…" : "Save"}
         </Button>
       </DialogActions>
