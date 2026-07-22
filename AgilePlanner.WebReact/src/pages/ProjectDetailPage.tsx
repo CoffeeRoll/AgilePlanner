@@ -7,6 +7,7 @@ import {
   Chip,
   FormControlLabel,
   IconButton,
+  MenuItem,
   Paper,
   Stack,
   Switch,
@@ -35,6 +36,7 @@ import { projectTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
+import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
@@ -121,6 +123,18 @@ export default function ProjectDetailPage() {
   const setHideCompleted = (v: boolean) => {
     setHideCompletedState(v);
     localStorage.setItem(prefKeys.planningHideCompleted(projectId), v ? "1" : "0");
+  };
+
+  // Display-only ordering for every bucket in all three columns. Purely client-side: the
+  // server's manual rank is untouched, so "Default" always restores the planned order.
+  const [sort, setSortState] = useState<CardSort>("default");
+  useEffect(() => {
+    const stored = localStorage.getItem(prefKeys.planningSort(projectId));
+    setSortState(isCardSort(stored) ? stored : "default");
+  }, [projectId]);
+  const setSort = (v: CardSort) => {
+    setSortState(v);
+    localStorage.setItem(prefKeys.planningSort(projectId), v);
   };
 
   // Epics panel data: all project cards (epic children span backlog, sprints, and done work).
@@ -215,6 +229,9 @@ export default function ProjectDetailPage() {
     setDragged(null);
     if (!card || card.type === CardType.Epic) return;
     if ((card.epicId ?? null) === epicId) {
+      // Already here: send it to the end of the manual rank — but only when that rank is
+      // what's on screen, otherwise the card would jump somewhere the sort hides.
+      if (sort !== "default") return;
       const last = childrenOfEpic(epicId).filter((c) => c.id !== card.id).at(-1);
       if (last) reorderCard({ id: card.id, body: { afterCardId: last.id } }).unwrap().catch(fail);
       return;
@@ -273,6 +290,22 @@ export default function ProjectDetailPage() {
             label="Hide completed"
             sx={{ mr: 0 }}
           />
+          <TextField
+            select
+            size="small"
+            label="Sort"
+            value={sort}
+            onChange={(e) => setSort(e.target.value as CardSort)}
+            sx={{ minWidth: 130 }}
+            helperText={sort === "default" ? undefined : "Drag to reorder is paused"}
+            slotProps={{ formHelperText: { sx: { mx: 0, mt: 0.25, whiteSpace: "nowrap" } } }}
+          >
+            {CARD_SORTS.map((s) => (
+              <MenuItem key={s.value} value={s.value}>
+                {s.label}
+              </MenuItem>
+            ))}
+          </TextField>
           {available.length > 1 && (
             <ToggleButtonGroup size="small" value={visible} onChange={changePanels} aria-label="Visible planning columns">
               {available.map((p) => (
@@ -321,6 +354,7 @@ export default function ProjectDetailPage() {
               onCardClick={setSelected}
               onCardContextMenu={openCardMenu}
               hideCompleted={hideCompleted}
+              sort={sort}
               onError={fail}
             />
           </Box>
@@ -389,6 +423,7 @@ export default function ProjectDetailPage() {
                       onCardClick={setSelected}
                       onCardContextMenu={openCardMenu}
                       hideCompleted={hideCompleted}
+                      sort={sort}
                       collapsed={!expandedSprints.has(s.id)}
                       onToggleCollapse={() => setExpandedSprints((prev) => toggleIn(prev, s.id))}
                       onActivate={() => requestActivate(s)}
@@ -465,6 +500,7 @@ export default function ProjectDetailPage() {
                     onCardContextMenu={openCardMenu}
                     canEdit={canEdit}
                     hideCompleted={hideCompleted}
+                    sort={sort}
                     collapsed={!expandedEpics.has(epic.id)}
                     onToggleCollapse={() => setExpandedEpics((prev) => toggleIn(prev, epic.id))}
                     onEditEpic={() => setSelected(epic)}

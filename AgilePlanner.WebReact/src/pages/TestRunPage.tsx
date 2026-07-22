@@ -19,13 +19,14 @@ import {
   Typography,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import LockOpenIcon from "@mui/icons-material/LockOpen";
 import {
   useGetProjectQuery,
   useGetTestRunQuery,
   useUpdateTestRunMutation,
   useUpdateTestRunStepMutation,
 } from "../store/api";
-import type { TestRunStepDto } from "../types";
+import { ProjectRole, type TestRunStepDto } from "../types";
 import { canEditProject } from "../permissions";
 import { RUN_STATUSES, STEP_STATUSES, runStatusInfo, stepStatusInfo, suggestRunStatus } from "../testRunStatus";
 
@@ -44,10 +45,14 @@ export default function TestRunPage() {
   const [updateRun, { isLoading: savingRun }] = useUpdateTestRunMutation();
   const [updateStep] = useUpdateTestRunStepMutation();
 
-  const canEdit = canEditProject(project);
+  const canEditProj = canEditProject(project);
+  // Reopening rewrites a finished record, so it's an admin-only escape hatch (the API
+  // enforces the same rule).
+  const isAdmin = project?.myRole === ProjectRole.Admin;
 
   const [status, setStatus] = useState("in-progress");
   const [notes, setNotes] = useState("");
+  const [confirmReopen, setConfirmReopen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
 
@@ -59,6 +64,11 @@ export default function TestRunPage() {
   }, [run]);
 
   if (!project || !run) return <Typography color="text.secondary">Loading…</Typography>;
+
+  // A finished run is a record of what happened, not a worksheet: once it has an outcome
+  // it's locked, so results can't be rewritten after the fact.
+  const isCompleted = run.status !== "in-progress";
+  const canEdit = canEditProj && !isCompleted;
 
   const steps = run.steps ?? [];
   const summaryDirty = status !== run.status || notes !== (run.notes ?? "");
@@ -78,6 +88,13 @@ export default function TestRunPage() {
 
   const saveSummary = () =>
     updateRun({ id: run.id, body: { status, notes: notes || null } }).unwrap().catch(fail);
+
+  // Back to "in-progress" — the server clears the completion stamp, unlocking the steps.
+  const reopen = () =>
+    updateRun({ id: run.id, body: { status: "in-progress", notes: run.notes ?? null } })
+      .unwrap()
+      .then(() => setConfirmReopen(false))
+      .catch(fail);
 
   return (
     <Box>
@@ -232,11 +249,41 @@ export default function TestRunPage() {
               </Box>
             </>
           ) : (
-            run.notes && (
-              <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-                {run.notes}
-              </Typography>
-            )
+            <>
+              {run.notes && (
+                <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+                  {run.notes}
+                </Typography>
+              )}
+              {isCompleted && canEditProj && (
+                <>
+                  <Typography variant="caption" color="text.secondary">
+                    This run finished {run.completedAt ? new Date(run.completedAt).toLocaleString() : ""} and can no
+                    longer be edited. Start a new run from the test plan to test again.
+                  </Typography>
+                  {isAdmin &&
+                    (confirmReopen ? (
+                      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                        <Typography variant="body2" color="warning.main">
+                          Reopen {run.refCode} for editing? Its completion time will be cleared.
+                        </Typography>
+                        <Button size="small" variant="contained" color="warning" disabled={savingRun} onClick={() => void reopen()}>
+                          {savingRun ? "Reopening…" : "Reopen"}
+                        </Button>
+                        <Button size="small" disabled={savingRun} onClick={() => setConfirmReopen(false)}>
+                          Cancel
+                        </Button>
+                      </Stack>
+                    ) : (
+                      <Box>
+                        <Button size="small" variant="outlined" startIcon={<LockOpenIcon />} onClick={() => setConfirmReopen(true)}>
+                          Reopen run
+                        </Button>
+                      </Box>
+                    ))}
+                </>
+              )}
+            </>
           )}
         </Stack>
       </Paper>

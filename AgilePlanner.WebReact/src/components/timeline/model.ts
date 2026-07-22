@@ -16,6 +16,15 @@ export interface ProgramTimelineModel {
   candidates: ProgramTimelineItemDto[];
 }
 
+/**
+ * Chart ordering by planned start, undated items last. ISO date strings ("2026-03-01")
+ * compare correctly lexically, so no parsing is needed; the "9999" sentinel sinks anything
+ * without a start. Shared so a project timeline ordered by start reads exactly like a
+ * program's, which is always ordered this way.
+ */
+export const byStartDate = <T extends { startDate?: string | null }>(a: T, b: T): number =>
+  (a.startDate ?? "9999").localeCompare(b.startDate ?? "9999");
+
 export const toTimelineItem = (it: ProgramTimelineItemDto): TimelineItem => ({
   id: it.cardId,
   refLabel: `${it.projectKey}-${it.number}`,
@@ -41,20 +50,18 @@ export function buildProgramTimeline(
   children: ProgramChildDto[],
   programId: number,
 ): ProgramTimelineModel {
-  const byStart = (a: ProgramTimelineItemDto, b: ProgramTimelineItemDto) =>
-    (a.startDate ?? "9999").localeCompare(b.startDate ?? "9999");
-  const ownEpics = items.filter((it) => it.type === CardType.ProgramEpic && it.projectId === programId).sort(byStart);
+  const ownEpics = items.filter((it) => it.type === CardType.ProgramEpic && it.projectId === programId).sort(byStartDate);
   const ownEpicIds = new Set(ownEpics.map((it) => it.cardId));
   const childItems = items.filter((it) => it.type !== CardType.Milestone && !ownEpicIds.has(it.cardId));
   const allMilestones = items.filter((it) => it.type === CardType.Milestone);
   return {
     groups: ownEpics.map((pe) => ({
       item: toTimelineItem(pe),
-      children: childItems.filter((c) => c.programEpicId === pe.cardId).sort(byStart).map(toTimelineItem),
+      children: childItems.filter((c) => c.programEpicId === pe.cardId).sort(byStartDate).map(toTimelineItem),
     })),
     loose: childItems
       .filter((c) => c.programEpicId == null || !ownEpicIds.has(c.programEpicId))
-      .sort(byStart)
+      .sort(byStartDate)
       .map(toTimelineItem),
     milestones: allMilestones.filter((it) => it.projectId === programId).map(toTimelineItem),
     milestoneSubLanes: children.map((child) => ({

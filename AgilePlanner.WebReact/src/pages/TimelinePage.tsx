@@ -1,6 +1,17 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
-import { Alert, Box, Button, IconButton, Link, Stack, Tooltip, Typography } from "@mui/material";
+import {
+  Alert,
+  Box,
+  Button,
+  IconButton,
+  Link,
+  MenuItem,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import FlagIcon from "@mui/icons-material/Flag";
 import ListAltIcon from "@mui/icons-material/ListAlt";
@@ -16,11 +27,15 @@ import { CardType, ProjectRole, ProjectType, type CardDto, type ProjectDto, type
 import { cardRef } from "../labels";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
+import { prefKeys } from "../prefs";
 import CardEditorDialog from "../components/CardEditorDialog";
 import TimelineItemDialog from "../components/TimelineItemDialog";
 import AssignEpicsDialog from "../components/AssignEpicsDialog";
 import TimelineChart, { type TimelineGroup, type TimelineItem } from "../components/timeline/TimelineChart";
-import { buildProgramTimeline } from "../components/timeline/model";
+import { buildProgramTimeline, byStartDate } from "../components/timeline/model";
+
+/** Project timeline row order. Programs are always start-ordered, so they have no toggle. */
+type TimelineOrder = "default" | "startDate";
 
 /**
  * The timeline editor for BOTH kinds of project. Regular projects plan epics/tasks/milestones
@@ -49,6 +64,18 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
   const [selected, setSelected] = useState<CardDto | null>(null);
   const [creatingMilestone, setCreatingMilestone] = useState(false);
 
+  // Row order: the project's own card order, or by planned start like a program timeline.
+  // Display-only and remembered per project — nothing is written back to the server.
+  const [order, setOrderState] = useState<TimelineOrder>("default");
+  useEffect(() => {
+    const stored = localStorage.getItem(prefKeys.timelineOrder(project.id));
+    setOrderState(stored === "startDate" ? "startDate" : "default");
+  }, [project.id]);
+  const setOrder = (v: TimelineOrder) => {
+    setOrderState(v);
+    localStorage.setItem(prefKeys.timelineOrder(project.id), v);
+  };
+
   const toItem = (c: CardDto, progress?: { done: number; total: number }): TimelineItem => ({
     id: c.id,
     refLabel: cardRef(c),
@@ -64,18 +91,29 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
   const { groups, loose, milestones } = useMemo(() => {
     const epics = cards.filter((c) => c.type === CardType.Epic);
     const tasks = cards.filter((c) => c.type !== CardType.Epic && c.type !== CardType.Milestone);
-    const groups: TimelineGroup[] = epics.map((epic) => {
+    // Sorting the built items (not the cards) keeps the comparator identical to the program
+    // timeline's, which orders TimelineItems the same way.
+    const byOrder = (items: TimelineItem[]) =>
+      order === "startDate" ? [...items].sort(byStartDate) : items;
+
+    const built: TimelineGroup[] = epics.map((epic) => {
       const children = tasks.filter((t) => t.epicId === epic.id);
       const done = children.filter((t) => t.completedAt != null).length;
-      return { item: toItem(epic, { done, total: children.length }), children: children.map((t) => toItem(t)) };
+      return {
+        item: toItem(epic, { done, total: children.length }),
+        children: byOrder(children.map((t) => toItem(t))),
+      };
     });
+    // Groups order by their epic's own start date; their tasks are already sorted above.
+    const groups = order === "startDate" ? [...built].sort((a, b) => byStartDate(a.item, b.item)) : built;
+
     return {
       groups,
-      loose: tasks.filter((t) => t.epicId == null).map((t) => toItem(t)),
+      loose: byOrder(tasks.filter((t) => t.epicId == null).map((t) => toItem(t))),
       milestones: cards.filter((c) => c.type === CardType.Milestone).map((c) => toItem(c)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cards]);
+  }, [cards, order]);
 
   if (!features.gantt) {
     return (
@@ -101,7 +139,18 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
         <Typography variant="h4">Timeline</Typography>
-        <Stack direction="row" spacing={1} flexWrap="wrap">
+        <Stack direction="row" spacing={1} flexWrap="wrap" alignItems="center">
+          <TextField
+            select
+            size="small"
+            label="Order"
+            value={order}
+            onChange={(e) => setOrder(e.target.value as TimelineOrder)}
+            sx={{ minWidth: 140 }}
+          >
+            <MenuItem value="default">Default</MenuItem>
+            <MenuItem value="startDate">Start date</MenuItem>
+          </TextField>
           {canEdit && (
             <Button size="small" variant="outlined" startIcon={<FlagIcon />} onClick={() => setCreatingMilestone(true)}>
               Milestone

@@ -75,7 +75,8 @@ public class TestRunsController(
         return created is null ? NotFound() : CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
-    /// <summary>Overall status/notes. Leaving "in-progress" stamps the completion time.</summary>
+    /// <summary>Overall status/notes. Leaving "in-progress" stamps the completion time; a
+    /// finished run is locked, and only a project admin can reopen it.</summary>
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Update(long id, UpdateTestRunDto dto)
     {
@@ -85,6 +86,10 @@ public class TestRunsController(
             return NotFound();
         }
         if (!await members.CanEditAsync(projectId.Value, User))
+        {
+            return Forbid();
+        }
+        if (await svc.IsCompletedAsync(id) && !await members.IsAdminAsync(projectId.Value, User))
         {
             return Forbid();
         }
@@ -104,6 +109,11 @@ public class TestRunsController(
         if (!await members.CanEditAsync(projectId.Value, User))
         {
             return Forbid();
+        }
+        // Step results are part of the finished record — an admin has to reopen the run first.
+        if (await svc.IsStepRunCompletedAsync(stepId))
+        {
+            return Conflict("This test run is complete. Reopen it before changing step results.");
         }
         var updated = await svc.UpdateStepAsync(stepId, dto);
         return updated is null ? NotFound() : Ok(updated);

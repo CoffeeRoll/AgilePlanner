@@ -6,7 +6,6 @@ import AppLayout from "./components/AppLayout";
 // Every page is its own chunk: the initial load ships only the shell + the visited page,
 // instead of one bundle with every feature (charts, gantt, pipelines…) up front.
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
-const ProjectsPage = lazy(() => import("./pages/ProjectsPage"));
 const ProjectDetailPage = lazy(() => import("./pages/ProjectDetailPage"));
 const ProjectMembersPage = lazy(() => import("./pages/ProjectMembersPage"));
 const ProjectSettingsPage = lazy(() => import("./pages/ProjectSettingsPage"));
@@ -42,7 +41,8 @@ export default function App() {
         <Suspense fallback={<PageLoading />}>
           <Routes>
             <Route path="/" element={<DashboardPage />} />
-            <Route path="/projects" element={<ProjectsPage />} />
+            {/* The Projects page folded into the dashboard; keep old links working. */}
+            <Route path="/projects" element={<Navigate to="/" replace />} />
             <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
             <Route path="/projects/:projectId/team" element={<ProjectMembersPage />} />
             <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />

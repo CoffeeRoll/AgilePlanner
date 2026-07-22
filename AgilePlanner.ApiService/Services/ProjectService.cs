@@ -16,6 +16,8 @@ public class ProjectService(
     ProjectGraphCache _projectGraph,
     IBoardRepository _boardRepository,
     IColumnRepository _columnRepository,
+    IProjectFavoriteRepository _favorites,
+    IProjectMemberService _members,
     IMapper _mapper,
     ILogger<ProjectService> _logger) : IProjectService
 {
@@ -210,8 +212,10 @@ public class ProjectService(
         project.Description = dto.Description;
         project.Type = newType;
         project.ArchiveDeletedCards = dto.ArchiveDeletedCards;
+        var wentPrivate = false;
         if (dto.IsPublic is bool isPublic)
         {
+            wentPrivate = project.IsPublic && !isPublic;
             project.IsPublic = isPublic;
         }
         if (dto.EnableSprints is bool sprints)
@@ -268,8 +272,47 @@ public class ProjectService(
         project.UpdatedAt = DateTime.UtcNow;
 
         project = await _projectRepository.UpdateAsync(project);
+
+        // Save first, then prune: the access check below reads the project's new visibility.
+        if (wentPrivate)
+        {
+            await PruneFavoritesForLostAccessAsync(project.Id);
+        }
         return (await GetDtoAsync(project.Id))!;
     }
+
+    /// <summary>
+    /// A project just turned private, so anyone who starred it while it was public but can't
+    /// see it any more loses the star — a favorite should never point at something the user
+    /// can no longer open. Access, not bare membership, is the test: a user who still reaches
+    /// the project through an ancestor program keeps theirs.
+    /// </summary>
+    private async Task PruneFavoritesForLostAccessAsync(long projectId)
+    {
+        var starredBy = await _favorites.GetUserIdsForProjectAsync(projectId);
+        var lost = new List<Guid>();
+        foreach (var userId in starredBy)
+        {
+            if (!await _members.CanAccessAsync(projectId, userId))
+            {
+                lost.Add(userId);
+            }
+        }
+        if (lost.Count == 0)
+        {
+            return;
+        }
+        await _favorites.RemoveForUsersAsync(projectId, lost);
+        _logger.LogInformation(
+            "Project {ProjectId} turned private: removed {Count} favorite(s) from users who lost access",
+            projectId, lost.Count);
+    }
+
+    public Task<IReadOnlyList<long>> FavoriteProjectIdsAsync(Guid userId)
+        => _favorites.GetProjectIdsForUserAsync(userId);
+
+    public Task SetFavoriteAsync(long projectId, Guid userId, bool favorite)
+        => favorite ? _favorites.AddAsync(projectId, userId) : _favorites.RemoveAsync(projectId, userId);
 
     public Task<bool> DeleteAsync(long id) => _projectRepository.DeleteAsync(id);
 }

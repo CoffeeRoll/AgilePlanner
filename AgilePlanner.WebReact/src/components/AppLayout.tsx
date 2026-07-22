@@ -103,6 +103,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </IconButton>
           </Tooltip>
           <Box sx={{ flexGrow: 1 }} />
+          <SystemSettingsButton />
           <UserMenu />
         </Toolbar>
       </AppBar>
@@ -215,6 +216,27 @@ function NavRow({
   );
 }
 
+/** Instance administration, to the right of the account menu — realm admins only (the
+ * server enforces it too). */
+function SystemSettingsButton() {
+  const { data: me } = useGetMeQuery();
+  const location = useLocation();
+  if (!me?.isSystemAdmin) return null;
+  return (
+    <Tooltip title="System settings">
+      <IconButton
+        color="inherit"
+        component={RouterLink}
+        to="/system"
+        aria-label="System settings"
+        sx={{ opacity: location.pathname === "/system" ? 1 : 0.85 }}
+      >
+        <AdminPanelSettingsIcon />
+      </IconButton>
+    </Tooltip>
+  );
+}
+
 /** Top-right account menu: profile & settings, theme, log out. */
 function UserMenu() {
   const { data: me } = useGetMeQuery();
@@ -277,10 +299,10 @@ function SidebarContent({
   onNavigate: () => void;
 }) {
   const location = useLocation();
-  const { data: me } = useGetMeQuery();
   const { data: projects = [] } = useGetProjectsQuery();
 
-  // Only assigned projects appear; public projects are reached via the Projects page.
+  // Falls back to an assigned project when the route doesn't name one; public projects are
+  // reachable from the dashboard's project list.
   const assigned = projects.filter((p) => p.myRole != null);
 
   // Resolve the project context from the route (boards resolve their project via the API).
@@ -308,13 +330,10 @@ function SidebarContent({
     0;
   const current = projects.find((p) => p.id === currentId) ?? null;
 
+  // Projects live on the dashboard now, and System sits in the top bar beside the account
+  // menu — so this is just the one entry.
   const items = [
     { label: "Dashboard", icon: <SpaceDashboardIcon />, to: "/", selected: location.pathname === "/" },
-    { label: "Projects", icon: <ViewKanbanIcon />, to: "/projects", selected: location.pathname === "/projects" },
-    // System administration — realm admins only (the server enforces it too).
-    ...(me?.isSystemAdmin
-      ? [{ label: "System", icon: <AdminPanelSettingsIcon />, to: "/system", selected: location.pathname === "/system" }]
-      : []),
   ];
 
   return (

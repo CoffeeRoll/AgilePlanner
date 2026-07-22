@@ -131,6 +131,14 @@ export const api = createApi({
       query: (id) => ({ url: `projects/${id}`, method: "DELETE" }),
       invalidatesTags: ["Projects"],
     }),
+    // Personal star pinning a project to the top of your dashboard.
+    setProjectFavorite: build.mutation<void, { id: number; favorite: boolean }>({
+      query: ({ id, favorite }) => ({
+        url: `projects/${id}/favorite`,
+        method: favorite ? "PUT" : "DELETE",
+      }),
+      invalidatesTags: (_r, _e, { id }) => ["Projects", { type: "Projects", id }],
+    }),
 
     // ---- Boards ----
     getBoardsByProject: build.query<BoardDto[], number>({
@@ -711,6 +719,7 @@ export const {
   useCreateProjectMutation,
   useUpdateProjectMutation,
   useDeleteProjectMutation,
+  useSetProjectFavoriteMutation,
   useGetBoardsByProjectQuery,
   useGetBoardQuery,
   useGetSprintBoardQuery,

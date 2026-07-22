@@ -22,6 +22,9 @@ public class TestRunService(
     ITestPlanService _testPlanService,
     ILogger<TestRunService> _logger) : ITestRunService
 {
+    /// <summary>The one status that means "still being worked"; everything else is an outcome.</summary>
+    private const string InProgress = "in-progress";
+
     public async Task<long?> GetProjectIdAsync(long runId)
         => (await _runs.GetByIdAsync(runId))?.ProjectId;
 
@@ -73,7 +76,7 @@ public class TestRunService(
             TestPlanId = testPlanId,
             ProjectId = plan.ProjectId,
             Number = await _runs.GetMaxNumberAsync(plan.ProjectId) + 1,
-            Status = "in-progress",
+            Status = InProgress,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             CreatedByName = createdBy,
@@ -92,6 +95,15 @@ public class TestRunService(
         return await GetDtoAsync(run.Id);
     }
 
+    public async Task<bool> IsCompletedAsync(long runId)
+        => await _runs.GetByIdAsync(runId) is { } run && run.Status != InProgress;
+
+    public async Task<bool> IsStepRunCompletedAsync(long stepId)
+    {
+        var step = await _runs.GetStepByIdAsync(stepId);
+        return step is not null && await IsCompletedAsync(step.TestRunId);
+    }
+
     public async Task<TestRunDto?> UpdateAsync(long runId, UpdateTestRunDto dto)
     {
         var run = await _runs.GetByIdAsync(runId);
@@ -102,7 +114,9 @@ public class TestRunService(
 
         run.Status = string.IsNullOrWhiteSpace(dto.Status) ? run.Status : dto.Status.Trim().ToLowerInvariant();
         run.Notes = dto.Notes;
-        run.CompletedAt = run.Status == "in-progress" ? null : run.CompletedAt ?? DateTime.UtcNow;
+        // Reopening clears the completion stamp so a live run never claims a finish time;
+        // finishing again stamps it fresh.
+        run.CompletedAt = run.Status == InProgress ? null : run.CompletedAt ?? DateTime.UtcNow;
         run.UpdatedAt = DateTime.UtcNow;
 
         await _runs.UpdateAsync(run);
