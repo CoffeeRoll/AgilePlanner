@@ -1,3 +1,6 @@
+// ConfigurationBinder.GetValue — the AppHost has ImplicitUsings off.
+using Microsoft.Extensions.Configuration;
+
 public partial class Program
 {
     private static void Main(string[] args)
@@ -148,9 +151,20 @@ public partial class Program
         // straight from the browser at KEYCLOAK_URL — Keycloak is published on the host at 8080, which
         // the browser can reach, so there is no container->Keycloak hop (that host-gateway path is not
         // reliable under Podman) and the token issuer matches what the API validates.
+        //
+        // The host ports are PINNED (and configurable) rather than left to Aspire's random
+        // assignment: the SPA is an installable PWA, and a service worker's registration,
+        // caches, and install state all belong to an exact origin — a port that changes every
+        // launch orphans them each time and forces a re-install. Overridable in
+        // appsettings.json, or with WebReact__HttpPort / WebReact__HttpsPort env vars, or
+        // `--WebReact:HttpsPort=<n>` on the command line — a fixed port can collide, and the
+        // override is the escape hatch when it does.
+        var webHttpPort = builder.Configuration.GetValue<int>("WebReact:HttpPort", 5100);
+        var webHttpsPort = builder.Configuration.GetValue<int>("WebReact:HttpsPort", 5101);
+
         var webreact = builder.AddDockerfile("webreact", "../AgilePlanner.WebReact")
-            .WithHttpEndpoint(targetPort: 80)
-            .WithHttpsEndpoint(targetPort: 443)
+            .WithHttpEndpoint(port: webHttpPort, targetPort: 80)
+            .WithHttpsEndpoint(port: webHttpsPort, targetPort: 443)
             .WithExternalHttpEndpoints()
             .WithEnvironment("API_URL", apiService.GetEndpoint("https"))
             // Keycloak is served over HTTPS on the host at 8080; the browser hits it directly.
