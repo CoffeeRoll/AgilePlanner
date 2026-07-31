@@ -1,5 +1,6 @@
-import { Button, Chip, Stack, Typography } from "@mui/material";
+import { Button, Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import EditIcon from "@mui/icons-material/Edit";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { useGetCardsBySprintQuery } from "../../store/api";
 import type { SprintDto } from "../../types";
@@ -15,6 +16,7 @@ export default function SprintBucket({
   usesSprints,
   onActivate,
   onComplete,
+  onEdit,
   collapsed,
   onToggleCollapse,
   ...rest
@@ -23,6 +25,8 @@ export default function SprintBucket({
   usesSprints: boolean;
   onActivate: () => void;
   onComplete: () => void;
+  /** Opens the sprint editor (name, goal, dates) — admins only, like the epic edit button. */
+  onEdit?: () => void;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
 }) {
@@ -63,7 +67,14 @@ export default function SprintBucket({
       }
       headerAction={
         rest.canEdit ? (
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={0.5} alignItems="center">
+            {onEdit && (
+              <Tooltip title={usesSprints ? "Edit sprint" : "Edit board"}>
+                <IconButton size="small" onClick={onEdit} aria-label="Edit sprint">
+                  <EditIcon fontSize="inherit" />
+                </IconButton>
+              </Tooltip>
+            )}
             {!sprint.isActive && (
               <Button size="small" variant="outlined" startIcon={<PlayArrowIcon />} onClick={onActivate}>
                 Activate

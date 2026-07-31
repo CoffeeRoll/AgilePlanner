@@ -53,6 +53,8 @@ export interface ProjectDto {
   myRole?: ProjectRole | null;
   /** When true, any signed-in user can view the project read-only. */
   isPublic: boolean;
+  /** You starred this project — it pins to the top of your dashboard. */
+  isFavorite: boolean;
   // Feature flags — seeded from the type template at creation, toggled in settings.
   enableSprints: boolean;
   enableEpics: boolean;

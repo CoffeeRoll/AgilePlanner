@@ -1,0 +1,46 @@
+{{- if and .Values.ingress.enabled (eq .Values.ingress.kind "Ingress") }}
+{{- if and .Values.ingress.tls.enabled (not .Values.ingress.tls.secretName) }}
+{{- fail "ingress.kind=Ingress with TLS needs ingress.tls.secretName — certResolver is Traefik-CRD only. Set the secret, disable TLS, or use ingress.kind=IngressRoute." }}
+{{- end }}
+# Portable alternative to the Traefik IngressRoute CRD — same routing, fewer knobs.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "agileplanner.fullname" . }}
+  labels:
+    {{- include "agileplanner.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts:
+        - {{ .Values.host | quote }}
+      secretName: {{ .Values.ingress.tls.secretName }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.host | quote }}
+      http:
+        paths:
+          # Most specific first — Kubernetes Ingress matches the longest prefix, but
+          # ordering keeps it readable and matches the IngressRoute above.
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "agileplanner.api.fullname" . }}
+                port:
+                  number: {{ .Values.api.port }}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "agileplanner.web.fullname" . }}
+                port:
+                  number: {{ .Values.web.port }}
+{{- end }}

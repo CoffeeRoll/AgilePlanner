@@ -112,7 +112,8 @@ public class SprintService(
     }
 
     /// <summary>Mark this sprint active. Multiple sprints can be active at once; the project
-    /// board unifies all of them.</summary>
+    /// board unifies all of them. (The date-range requirement is enforced at the controller,
+    /// which knows whether the project uses true sprints or dateless "boards".)</summary>
     public async Task<SprintDto?> ActivateAsync(long id)
     {
         var sprint = await _sprintRepository.GetByIdAsync(id);

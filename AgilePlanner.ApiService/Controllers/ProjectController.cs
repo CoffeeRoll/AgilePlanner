@@ -33,9 +33,11 @@ public class ProjectController(
             .Union(await svc.PublicProjectIdsAsync())
             .ToList();
         var projects = (await svc.GetByIdsAsync(ids)).ToList();
+        var favorites = (await svc.FavoriteProjectIdsAsync(userId.Value)).ToHashSet();
         foreach (var p in projects)
         {
             p.MyRole = (int?)await members.GetRoleAsync(p.Id, userId.Value);
+            p.IsFavorite = favorites.Contains(p.Id);
         }
         return Ok(projects);
     }
@@ -57,7 +59,36 @@ public class ProjectController(
             return Forbid();
         }
         dto.MyRole = (int?)role;
+        dto.IsFavorite = userId is not null && (await svc.FavoriteProjectIdsAsync(userId.Value)).Contains(id);
         return Ok(dto);
+    }
+
+    // ---- Favorites ----
+    // A personal star that pins the project to the top of the caller's dashboard. Gated on
+    // read access, so you can only star what you can actually see — and a project that later
+    // turns private drops the stars of everyone who loses access (see ProjectService).
+
+    [HttpPut("{id:long}/favorite")]
+    public Task<IActionResult> Favorite(long id) => SetFavorite(id, true);
+
+    [HttpDelete("{id:long}/favorite")]
+    public Task<IActionResult> Unfavorite(long id) => SetFavorite(id, false);
+
+    private async Task<IActionResult> SetFavorite(long id, bool favorite)
+    {
+        var userId = await members.ResolveUserIdAsync(User);
+        if (userId is null)
+        {
+            return Forbid();
+        }
+        // Unstarring stays open regardless of access, so a star stranded by a visibility
+        // change can always be cleared by its owner.
+        if (favorite && !await members.CanAccessAsync(id, userId.Value))
+        {
+            return Forbid();
+        }
+        await svc.SetFavoriteAsync(id, userId.Value, favorite);
+        return NoContent();
     }
 
     [HttpPost]

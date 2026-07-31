@@ -1,11 +1,91 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { VitePWA } from "vite-plugin-pwa";
 
 // Aspire injects PORT; fall back to 5173 for standalone `npm run dev`.
 const port = process.env.PORT ? Number(process.env.PORT) : 5173;
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      // "prompt", not "autoUpdate": an auto-reload would discard whatever the user has
+      // half-typed in a card editor. AppLayout surfaces a "Reload" toast instead.
+      registerType: "prompt",
+      manifest: {
+        name: "AgilePlanner",
+        short_name: "AgilePlanner",
+        description: "Project planning: boards, sprints, epics, timelines, and reports.",
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        orientation: "any",
+        // Matches theme.ts palette.primary.main and the light background.
+        theme_color: "#1b6ec2",
+        background_color: "#f4f6f8",
+        icons: [
+          { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
+          { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png" },
+          { src: "/pwa-maskable-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+      },
+      workbox: {
+        // Precache the shell only — the entry bundle, styles, icons, and the woff2 faces.
+        // The 100+ lazy route chunks (mermaid, cytoscape, katex… ~4.7 MB) are deliberately
+        // left out so a first install stays near 1 MB instead of pulling the whole app;
+        // runtimeCaching below picks each one up the first time its page is opened.
+        globPatterns: ["index.html", "assets/index-*.js", "assets/*.css", "assets/*.woff2", "*.png"],
+        // config.js is rewritten by the container at startup (docker/40-render-config.sh).
+        // Precaching it would pin the Keycloak URL from build time and break sign-in.
+        globIgnores: ["**/config.js"],
+        navigateFallback: "/index.html",
+        // nginx proxies /api to the API; without this the SW would answer API requests
+        // with the SPA shell instead of letting them 404/401 honestly.
+        navigateFallbackDenylist: [/^\/api\//],
+        cleanupOutdatedCaches: true,
+        runtimeCaching: [
+          {
+            // Never cache the API: responses are per-user and authenticated, so a cached
+            // entry could outlive a sign-out or surface one user's data to the next.
+            urlPattern: ({ url }) => url.pathname.startsWith("/api/"),
+            handler: "NetworkOnly",
+          },
+          {
+            // Runtime config, re-rendered per container start — always from the network.
+            urlPattern: ({ url }) => url.pathname === "/config.js",
+            handler: "NetworkOnly",
+          },
+          {
+            // Lazy route chunks. Filenames are content-hashed, so a cache hit can never be
+            // stale — a changed chunk is a different URL. Matched by path rather than
+            // request.destination, which varies between module imports and plain fetches
+            // (destination-based matching silently missed these).
+            urlPattern: ({ url }) => url.pathname.startsWith("/assets/") && url.pathname.endsWith(".js"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "app-chunks",
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            // KaTeX ships ttf/woff alongside woff2; only woff2 is precached, so catch the
+            // legacy formats here for the rare browser that asks for them.
+            urlPattern: ({ url }) => /\.(?:woff2?|ttf|otf|eot)$/i.test(url.pathname),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "app-fonts",
+              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
+      },
+      // Leave `npm run dev` free of a service worker — stale caches during development
+      // cause more confusion than the parity is worth.
+      devOptions: { enabled: false },
+    }),
+  ],
   server: {
     port,
     strictPort: false,

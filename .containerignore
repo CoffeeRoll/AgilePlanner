@@ -1,0 +1,50 @@
+# Keep the build context small and hermetic. The API image is built from the .NET projects
+# only — no frontend, no local build output, no VCS or editor state.
+#
+# NOTE: patterns are case-sensitive on the build backend (podman's Linux VM), and trailing
+# slashes are omitted so each pattern matches the directory at any depth.
+
+**/bin
+**/obj
+**/node_modules
+**/dist
+
+.git
+.gitignore
+.vs
+.vscode
+.idea
+**/*.user
+
+# Frontend (its own Dockerfile); not part of the API image.
+AgilePlanner.WebReact
+
+# Locally-built plugin drop from the dev inner loop (hundreds of MB, and its DLLs may be
+# locked by a running host) — the image republishes plugins cleanly. Both casings, since the
+# host dir is "Plugins" but the build target writes "plugins".
+AgilePlanner.ApiService/Plugins
+AgilePlanner.ApiService/plugins
+
+# Not needed to build the API.
+charts
+Specs
+**/*.md
+LICENSE
+*.ps1
+dotnet.config
+
+# Tooling / IDE / live-state directories. `.vs` in particular holds locked, actively-written
+# files (sqlite) that break the context tar mid-stream.
+.vs
+.aspire
+.claude
+.localpilot
+TestResults
+
+# Defensive: files named after Windows reserved devices (from a stray `>NUL` redirect) read
+# as the null device through the podman/WSL bridge and abort the context tar
+# ("archive/tar: missed writing…"). They shouldn't exist; ignoring them avoids a rebuild trap.
+**/NUL
+**/CON
+**/PRN
+**/AUX

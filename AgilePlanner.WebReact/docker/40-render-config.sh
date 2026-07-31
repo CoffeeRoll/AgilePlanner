@@ -47,6 +47,22 @@ server {
     proxy_set_header X-Forwarded-Proto \$scheme;
   }
 
+  # The service worker, its manifest, and the runtime config must always be revalidated:
+  # a cached sw.js would keep serving an old precache after the container is rebuilt, and a
+  # cached config.js would pin a stale Keycloak URL.
+  location = /sw.js {
+    add_header Cache-Control "no-cache, no-store, must-revalidate";
+  }
+  location = /manifest.webmanifest {
+    # nginx's stock mime.types has no .webmanifest entry, so it would fall back to
+    # application/octet-stream; the spec type is application/manifest+json.
+    default_type application/manifest+json;
+    add_header Cache-Control "no-cache";
+  }
+  location = /config.js {
+    add_header Cache-Control "no-cache, no-store, must-revalidate";
+  }
+
   location / {
     try_files \$uri \$uri/ /index.html;
   }

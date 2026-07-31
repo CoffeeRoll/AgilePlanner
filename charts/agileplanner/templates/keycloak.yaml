@@ -1,0 +1,131 @@
+{{- if .Values.keycloak.deploy }}
+{{- $fullname := include "agileplanner.keycloak.fullname" . -}}
+{{- if .Values.keycloak.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "agileplanner.labels" . | nindent 4 }}
+    app.kubernetes.io/component: keycloak
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.keycloak.persistence.storageClass }}
+  storageClassName: {{ .Values.keycloak.persistence.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.keycloak.persistence.size | quote }}
+---
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "agileplanner.labels" . | nindent 4 }}
+    app.kubernetes.io/component: keycloak
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.keycloak.service.port }}
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "agileplanner.componentSelectorLabels" (dict "root" . "component" "keycloak") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "agileplanner.labels" . | nindent 4 }}
+    app.kubernetes.io/component: keycloak
+spec:
+  replicas: 1
+  # Dev mode uses an embedded H2 database on a single RWO volume — one pod at a time.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "agileplanner.componentSelectorLabels" (dict "root" . "component" "keycloak") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "agileplanner.componentSelectorLabels" (dict "root" . "component" "keycloak") | nindent 8 }}
+    spec:
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- range . }}
+        - name: {{ . }}
+        {{- end }}
+      {{- end }}
+      # The Keycloak image runs as UID 1000; fsGroup lets it write the persisted data dir.
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: keycloak
+          image: {{ .Values.keycloak.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # Dev mode: no TLS/hostname strictness, fine for a test instance behind an ingress.
+          args: ["start-dev"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.keycloak.service.port }}
+          env:
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "agileplanner.keycloak.adminSecretName" . }}
+                  key: admin-username
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "agileplanner.keycloak.adminSecretName" . }}
+                  key: admin-password
+            # Pin the issuer to the browser-facing URL so tokens validate no matter which path
+            # (ingress or in-cluster) reaches Keycloak; backchannel stays dynamic so the API's
+            # in-cluster metadata fetch still works. Mirrors the AppHost's dev setup.
+            - name: KC_HOSTNAME
+              value: {{ .Values.keycloak.url | quote }}
+            - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC
+              value: "true"
+            # Trust X-Forwarded-* from the ingress (TLS terminates there).
+            - name: KC_PROXY_HEADERS
+              value: xforwarded
+            - name: KC_HTTP_ENABLED
+              value: "true"
+          # No httpGet health probe: /health lives on the separate management port only when
+          # KC_HEALTH_ENABLED is set, so a TCP check keeps this simple. Dev cold start is slow.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
+          {{- with .Values.keycloak.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /opt/keycloak/data
+      volumes:
+        - name: data
+          {{- if .Values.keycloak.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ $fullname }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- end }}

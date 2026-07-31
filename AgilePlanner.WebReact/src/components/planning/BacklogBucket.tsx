@@ -44,6 +44,12 @@ export default function BacklogBucket({
   // Dropping a backlog card on the bucket's empty space sends it to the end of the list.
   const dropOnBucket = () => {
     const d = rest.dragged;
+    // Under a sort the list order isn't the manual rank, so "send to the end" would move the
+    // card somewhere invisible. Treat an in-place drop as a no-op instead.
+    if (d && inBacklog(d) && (rest.sort ?? "default") !== "default") {
+      rest.setDragged(null);
+      return;
+    }
     if (d && inBacklog(d)) {
       const last = cards.filter((c) => c.id !== d.id).at(-1);
       if (last) {

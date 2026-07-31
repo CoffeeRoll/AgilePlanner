@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CardType, type ProgramChildDto, type ProgramTimelineItemDto } from "../../types";
-import { buildProgramTimeline, isOverdue, toTimelineItem } from "./model";
+import { buildProgramTimeline, byStartDate, isOverdue, toTimelineItem } from "./model";
 
 const PROGRAM_ID = 8;
 
@@ -21,6 +21,27 @@ function item(overrides: Partial<ProgramTimelineItemDto>): ProgramTimelineItemDt
 }
 
 const child: ProgramChildDto = { projectId: 9, name: "Lander", key: "LAND", isProgram: false };
+
+describe("byStartDate", () => {
+  const sorted = (dates: (string | null | undefined)[]) =>
+    dates.map((startDate, i) => ({ id: i, startDate })).sort(byStartDate).map((x) => x.id);
+
+  it("orders earliest start first", () => {
+    expect(sorted(["2026-03-01", "2026-01-15", "2026-02-10"])).toEqual([1, 2, 0]);
+  });
+
+  it("sinks undated items to the bottom, whether null or missing", () => {
+    expect(sorted([null, "2026-05-01", undefined])).toEqual([1, 0, 2]);
+  });
+
+  it("keeps the incoming order for equal starts", () => {
+    expect(sorted(["2026-04-01", "2026-04-01", "2026-04-01"])).toEqual([0, 1, 2]);
+  });
+
+  it("compares full ISO timestamps by day as well", () => {
+    expect(sorted(["2026-09-01T00:00:00Z", "2026-08-01T00:00:00Z"])).toEqual([1, 0]);
+  });
+});
 
 describe("buildProgramTimeline", () => {
   it("groups own Program Epics with their parented child epics, sorted by start", () => {

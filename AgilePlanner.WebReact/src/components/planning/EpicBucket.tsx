@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Chip, LinearProgress, Stack, TextField, Typography } from "@mui/material";
+import { Button, Chip, IconButton, LinearProgress, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import type { CardDto } from "../../types";
 import { cardRef } from "../../labels";
@@ -63,12 +63,18 @@ export default function EpicBucket({
           <Typography fontWeight={600} sx={{ overflowWrap: "anywhere" }}>
             {epic.title}
           </Typography>
-          {onEditEpic && (
-            <Button size="small" startIcon={<EditIcon />} onClick={onEditEpic}>
-              Edit
-            </Button>
-          )}
         </Stack>
+      }
+      // Matches the sprint bucket: a compact icon action in the header, not a text button
+      // competing with the title.
+      headerAction={
+        onEditEpic ? (
+          <Tooltip title="Edit epic">
+            <IconButton size="small" onClick={onEditEpic} aria-label="Edit epic">
+              <EditIcon fontSize="inherit" />
+            </IconButton>
+          </Tooltip>
+        ) : undefined
       }
       subtitle={
         <Stack direction="row" spacing={1} alignItems="center" sx={{ maxWidth: 420 }}>
