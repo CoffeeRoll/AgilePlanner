@@ -1,0 +1,24 @@
+# Normalize line endings so a Windows checkout never introduces CRLF into files that must be
+# LF at runtime. Shell scripts in particular break in Linux containers when CRLF sneaks in
+# (the shebang becomes "#!/bin/sh\r" → "not found" at startup).
+
+# Default: let Git decide, but normalize on commit.
+* text=auto
+
+# These MUST stay LF regardless of platform.
+*.sh text eol=lf
+*.bash text eol=lf
+Dockerfile text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+
+# Binary assets — never touch.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
