@@ -12,7 +12,12 @@ interface RuntimeConfig {
   keycloakClientId?: string;
 }
 
-const rc = (window as unknown as { __APP_CONFIG__?: RuntimeConfig }).__APP_CONFIG__ ?? {};
+// Guarded so the module is importable outside a browser (unit tests run under Node, where
+// `window` is undefined) — the runtime config simply falls back to the VITE_* defaults there.
+const rc =
+  (typeof window !== "undefined"
+    ? (window as unknown as { __APP_CONFIG__?: RuntimeConfig }).__APP_CONFIG__
+    : undefined) ?? {};
 
 const strip = (s: string) => s.replace(/\/$/, "");
 

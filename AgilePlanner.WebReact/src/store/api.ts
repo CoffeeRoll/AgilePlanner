@@ -1,6 +1,6 @@
 import { createApi, fetchBaseQuery, type BaseQueryFn } from "@reduxjs/toolkit/query/react";
 import type { FetchArgs, FetchBaseQueryError } from "@reduxjs/toolkit/query";
-import { clearSession, getAccessToken } from "../auth";
+import { clearSession, forceRefresh, getAccessToken } from "../auth";
 import { config } from "../config";
 import type {
   AddProjectMemberDto,
@@ -90,11 +90,19 @@ const rawBaseQuery = fetchBaseQuery({
   },
 });
 
-// Wrap so an expired/invalid token (401) drops the session and bounces back to the login form.
+// A 401 usually just means the access token lapsed mid-request (or was rejected for clock skew).
+// Force one refresh and retry before giving up: only a SECOND 401 — i.e. the refresh itself
+// couldn't produce a usable token — drops the session and bounces back to the login form. This
+// keeps a single expired request from logging the user out.
 const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (args, apiCtx, extra) => {
-  const result = await rawBaseQuery(args, apiCtx, extra);
+  let result = await rawBaseQuery(args, apiCtx, extra);
   if (result.error && result.error.status === 401) {
-    clearSession();
+    if (await forceRefresh()) {
+      result = await rawBaseQuery(args, apiCtx, extra);
+    }
+    if (result.error && result.error.status === 401) {
+      clearSession();
+    }
   }
   return result;
 };

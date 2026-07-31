@@ -107,9 +107,16 @@ export default function ProjectDetailPage() {
   const visible = panels.length > 0 ? panels : available.slice(0, 2);
 
   const changePanels = (_e: unknown, value: PanelId[]) => {
-    // Keep at least two columns (one when the project type only offers one).
-    if (value.length < Math.min(2, available.length)) return;
-    const ordered = available.filter((p) => value.includes(p));
+    // Two-column minimum (one when the project type only offers a single column). Unpressing a
+    // shown column while only two are visible would drop below it; instead of dead-ending, swap
+    // that column for the currently-hidden one so the count holds steady and the control stays
+    // responsive.
+    let next = value;
+    if (value.length < Math.min(2, available.length)) {
+      const hidden = available.filter((p) => !visible.includes(p));
+      next = hidden.length > 0 ? [...value, ...hidden] : visible;
+    }
+    const ordered = available.filter((p) => next.includes(p));
     setPanels(ordered);
     localStorage.setItem(prefKeys.planningPanels(projectId), JSON.stringify(ordered));
   };
