@@ -28,11 +28,12 @@ import {
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CloseIcon from "@mui/icons-material/Close";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import EditIcon from "@mui/icons-material/Edit";
 import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloneCardButton from "./CloneCardButton";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
+import SendIcon from "@mui/icons-material/Send";
 import {
   useAddCardLinkMutation,
   useGetProjectQuery,
@@ -133,6 +134,134 @@ const EPIC_COLORS = [
   "#757575", // grey
 ];
 
+/** Types that carry their OWN color; everything else is colored by its type, so offering a
+ * picker there would just break that consistency. */
+const COLORABLE_TYPES: CardType[] = [CardType.Epic, CardType.ProgramEpic, CardType.Milestone];
+export const isColorable = (t: CardType) => COLORABLE_TYPES.includes(t);
+
+/** Container types whose CHANGE would strand the children hanging off them (an epic's tasks,
+ * a Program Epic's epics), so their type is fixed once created — only the color is editable.
+ * This also keeps ProgramEpic (which isn't in the type list) out of the select entirely. */
+const TYPE_LOCKED_TYPES: CardType[] = [CardType.Epic, CardType.ProgramEpic];
+const isTypeLocked = (t: CardType) => TYPE_LOCKED_TYPES.includes(t);
+
+/** Type + color pop-out anchored to the title chip — set both without the full editor.
+ * Containers (epics/Program Epics) show their type read-only; color is offered for the
+ * types that carry one. */
+function TypeColorPopover({
+  anchorEl,
+  onClose,
+  type,
+  onType,
+  color,
+  onColor,
+}: {
+  anchorEl: HTMLElement | null;
+  onClose: () => void;
+  type: CardType;
+  onType: (t: CardType) => void;
+  color: string;
+  onColor: (c: string) => void;
+}) {
+  const isCustom = !!color && !EPIC_COLORS.includes(color);
+  const colorable = isColorable(type);
+  const typeLocked = isTypeLocked(type);
+  return (
+    <Popover
+      open={Boolean(anchorEl)}
+      anchorEl={anchorEl}
+      onClose={onClose}
+      anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+    >
+      <Box sx={{ p: 1.5, width: 252 }}>
+        {typeLocked ? (
+          // A container's type is fixed: switching it would strand everything parented to it.
+          <Box sx={{ mb: 1.5 }}>
+            <Typography variant="caption" color="text.secondary" display="block">
+              Type
+            </Typography>
+            <Typography variant="body2">{cardTypeLabel(type)}</Typography>
+            <Typography variant="caption" color="text.secondary">
+              A {cardTypeLabel(type).toLowerCase()} groups other items, so its type can't be changed.
+            </Typography>
+          </Box>
+        ) : (
+          <TextField
+            select
+            fullWidth
+            size="small"
+            label="Type"
+            value={type}
+            onChange={(e) => onType(Number(e.target.value))}
+            sx={{ mb: 1.5 }}
+          >
+            {[CardType.Task, CardType.Bug, CardType.Story, CardType.Epic, CardType.Feature, CardType.Milestone].map((t) => (
+              <MenuItem key={t} value={t}>
+                {cardTypeLabel(t)}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+        {/* Only epics and milestones carry their own color — every other type is colored by
+            its type, and a picker there would break that consistency. */}
+        {colorable && (
+          <>
+            <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
+              Color
+            </Typography>
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+              {EPIC_COLORS.map((c) => (
+                <Box
+                  key={c}
+                  onClick={() => onColor(color === c ? "" : c)}
+                  sx={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: "50%",
+                    bgcolor: c,
+                    cursor: "pointer",
+                    border: color === c ? "3px solid #212121" : "3px solid transparent",
+                  }}
+                />
+              ))}
+              {/* Custom color via the native picker; shows the chosen hex when off-palette. */}
+              <Tooltip title="Custom color">
+                <Box
+                  component="label"
+                  sx={{
+                    position: "relative",
+                    width: 26,
+                    height: 26,
+                    borderRadius: "50%",
+                    cursor: "pointer",
+                    display: "block",
+                    background: isCustom
+                      ? color
+                      : "conic-gradient(#f44336,#ff9800,#ffeb3b,#4caf50,#00bcd4,#3f51b5,#9c27b0,#f44336)",
+                    border: isCustom ? "3px solid #212121" : "3px solid transparent",
+                  }}
+                >
+                  <input
+                    type="color"
+                    aria-label="Custom color"
+                    value={color || "#7E57C2"}
+                    onChange={(e) => onColor(e.target.value)}
+                    style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer", border: 0, padding: 0 }}
+                  />
+                </Box>
+              </Tooltip>
+            </Stack>
+            <Divider sx={{ my: 1 }} />
+            <Button size="small" fullWidth disabled={!color} onClick={() => onColor("")}>
+              Clear color
+            </Button>
+          </>
+        )}
+      </Box>
+    </Popover>
+  );
+}
+
 /** Modal by default; an inline bordered panel when embedded. */
 function Shell({ embedded, onClose, children }: { embedded: boolean; onClose: () => void; children: ReactNode }) {
   return embedded ? (
@@ -208,10 +337,12 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [startDate, setStartDate] = useState(""); // yyyy-MM-dd
   const [dueDate, setDueDate] = useState("");
   const [color, setColor] = useState("");
-  const [colorAnchor, setColorAnchor] = useState<HTMLElement | null>(null);
+  // The type + color pop-out anchored to the title chip.
+  const [chipAnchor, setChipAnchor] = useState<HTMLElement | null>(null);
   const [priority, setPriority] = useState("");
   const [creator, setCreator] = useState("");
   const [newComment, setNewComment] = useState("");
+  const [commentMode, setCommentMode] = useState<"write" | "preview">("write");
   const [relation, setRelation] = useState(""); // "{linkTypeId}:out" | "{linkTypeId}:in"
   const [linkSel, setLinkSel] = useState<CardOption | null>(null);
   const [linkSearch, setLinkSearch] = useState("");
@@ -339,7 +470,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         swimlaneId: active.swimlaneId,
         sprintId: sprint ? Number(sprint) : null,
         epicId: type === CardType.Epic ? null : epicSel?.id ?? null,
-        color: color || null,
+        // Only epics/milestones keep a color; converting to another type drops it so the
+        // card falls back to its type color.
+        color: (isColorable(type) && color) || null,
         priority: priority === "" ? null : Number(priority),
         sortOrder: active.sortOrder,
         storyPoints: storyPoints === "" ? null : Number(storyPoints),
@@ -375,6 +508,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     if (!newComment.trim()) return;
     await addComment({ cardId: active.id, body: newComment.trim() }).unwrap();
     setNewComment("");
+    setCommentMode("write");
   };
 
   // One dropdown option per relation direction: forward reads source→target, and the reverse
@@ -434,7 +568,29 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <ArrowBackIcon />
             </IconButton>
           )}
-          <Chip size="small" color={cardTypeColor(type)} label={cardTypeLabel(type)} />
+          {/* The type chip doubles as the entry to the type + color pop-out. Only epics and
+              milestones carry their own tint; everything else shows its type color. */}
+          <Chip
+            size="small"
+            label={cardTypeLabel(type)}
+            color={isColorable(type) && color ? undefined : cardTypeColor(type)}
+            sx={isColorable(type) && color ? { bgcolor: color, color: "#fff" } : undefined}
+          />
+          {!readOnly && (
+            <Tooltip title="Change type & color">
+              <IconButton size="small" aria-label="Change type and color" onClick={(e) => setChipAnchor(e.currentTarget)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          <TypeColorPopover
+            anchorEl={chipAnchor}
+            onClose={() => setChipAnchor(null)}
+            type={type}
+            onType={setType}
+            color={color}
+            onColor={setColor}
+          />
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             {cardRef(active)}
           </Typography>
@@ -460,20 +616,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         <Stack spacing={2}>
           {readOnly && !embedded && <Alert severity="info">Read-only — only project members can make changes here.</Alert>}
           <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} fullWidth />
+          {/* Type moved to the title-chip pop-out; this row is State / Assignee / Sprint. */}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-            <TextField
-              select
-              label="Type"
-              value={type}
-              onChange={(e) => setType(Number(e.target.value))}
-              sx={{ flex: 1 }}
-            >
-              {[CardType.Task, CardType.Bug, CardType.Story, CardType.Epic, CardType.Feature, CardType.Milestone].map((t) => (
-                <MenuItem key={t} value={t}>
-                  {cardTypeLabel(t)}
-                </MenuItem>
-              ))}
-            </TextField>
             <TextField
               select
               label="State"
@@ -538,28 +682,43 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             )}
           </Stack>
 
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+          {/* A milestone is a single point in time — one date, mirrored onto both bounds. */}
+          {type === CardType.Milestone ? (
             <TextField
-              label="Start date"
+              label="Date"
               type="date"
               slotProps={{ inputLabel: { shrink: true } }}
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              sx={{ flex: 1 }}
+              value={dueDate || startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setDueDate(e.target.value);
+              }}
+              sx={{ maxWidth: { sm: 240 } }}
             />
-            <TextField
-              label="Due date"
-              type="date"
-              slotProps={{ inputLabel: { shrink: true } }}
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              sx={{ flex: 1 }}
-              helperText={
-                startDate && dueDate && dueDate < startDate ? "Due date is before the start date." : undefined
-              }
-              error={Boolean(startDate && dueDate && dueDate < startDate)}
-            />
-          </Stack>
+          ) : (
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+              <TextField
+                label="Start date"
+                type="date"
+                slotProps={{ inputLabel: { shrink: true } }}
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                sx={{ flex: 1 }}
+              />
+              <TextField
+                label="Due date"
+                type="date"
+                slotProps={{ inputLabel: { shrink: true } }}
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                sx={{ flex: 1 }}
+                helperText={
+                  startDate && dueDate && dueDate < startDate ? "Due date is before the start date." : undefined
+                }
+                error={Boolean(startDate && dueDate && dueDate < startDate)}
+              />
+            </Stack>
+          )}
 
           {/* Optional time tracking: allocation vs. time spent, with a budget bar. */}
           {full && (
@@ -704,133 +863,6 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               ))}
             </TextField>
           </Stack>
-          )}
-
-          {full && (type === CardType.Epic || type === CardType.Milestone) && (
-            <Box>
-              <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
-                {type === CardType.Epic ? "Epic color" : "Milestone color"}
-              </Typography>
-              {/* Collapsed: just the current color. Click to open the full palette. */}
-              <Stack direction="row" spacing={1} alignItems="center">
-                <Tooltip title="Choose color">
-                  <Box
-                    role="button"
-                    aria-label="Choose color"
-                    onClick={(e) => setColorAnchor(e.currentTarget)}
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 1,
-                      px: 1,
-                      py: 0.5,
-                      borderRadius: 1,
-                      cursor: "pointer",
-                      border: (t) => `1px solid ${t.palette.divider}`,
-                      "&:hover": { bgcolor: "action.hover" },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: "50%",
-                        flexShrink: 0,
-                        bgcolor: color || "transparent",
-                        border: (t) => (color ? "none" : `2px dashed ${t.palette.text.disabled}`),
-                      }}
-                    />
-                    <Typography variant="body2" color={color ? "text.primary" : "text.secondary"}>
-                      {color ? color.toUpperCase() : "No color"}
-                    </Typography>
-                    <ExpandMoreIcon fontSize="small" sx={{ color: "text.secondary" }} />
-                  </Box>
-                </Tooltip>
-              </Stack>
-
-              <Popover
-                open={Boolean(colorAnchor)}
-                anchorEl={colorAnchor}
-                onClose={() => setColorAnchor(null)}
-                anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-              >
-                <Box sx={{ p: 1.5, width: 232 }}>
-                  <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                    {EPIC_COLORS.map((c) => (
-                      <Box
-                        key={c}
-                        onClick={() => {
-                          setColor(color === c ? "" : c);
-                          setColorAnchor(null);
-                        }}
-                        sx={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: "50%",
-                          bgcolor: c,
-                          cursor: "pointer",
-                          border: color === c ? "3px solid #212121" : "3px solid transparent",
-                        }}
-                      />
-                    ))}
-                    {/* Custom color: any hex via the native picker. When a non-preset color is
-                        chosen the swatch shows it (and reads as selected); otherwise it shows a
-                        rainbow hint. */}
-                    {(() => {
-                      const isCustom = !!color && !EPIC_COLORS.includes(color);
-                      return (
-                        <Tooltip title="Custom color">
-                          <Box
-                            component="label"
-                            sx={{
-                              position: "relative",
-                              width: 28,
-                              height: 28,
-                              borderRadius: "50%",
-                              cursor: "pointer",
-                              display: "block",
-                              background: isCustom
-                                ? color
-                                : "conic-gradient(#f44336,#ff9800,#ffeb3b,#4caf50,#00bcd4,#3f51b5,#9c27b0,#f44336)",
-                              border: isCustom ? "3px solid #212121" : "3px solid transparent",
-                            }}
-                          >
-                            <input
-                              type="color"
-                              aria-label="Custom epic color"
-                              value={color || "#7E57C2"}
-                              onChange={(e) => setColor(e.target.value)}
-                              style={{
-                                position: "absolute",
-                                inset: 0,
-                                width: "100%",
-                                height: "100%",
-                                opacity: 0,
-                                cursor: "pointer",
-                                border: 0,
-                                padding: 0,
-                              }}
-                            />
-                          </Box>
-                        </Tooltip>
-                      );
-                    })()}
-                  </Stack>
-                  <Divider sx={{ my: 1 }} />
-                  <Button
-                    size="small"
-                    fullWidth
-                    disabled={!color}
-                    onClick={() => {
-                      setColor("");
-                      setColorAnchor(null);
-                    }}
-                  >
-                    Clear color
-                  </Button>
-                </Box>
-              </Popover>
-            </Box>
           )}
 
           {/* Plugin-contributed fields (ICardFieldContributor), rendered generically and
@@ -1032,29 +1064,70 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                   <Typography variant="caption" color="text.secondary">
                     <b>{c.authorName}</b> · {new Date(c.createdAt).toLocaleString()}
                   </Typography>
-                  <Typography variant="body2">{c.body}</Typography>
+                  {/* Comments render markdown, same as descriptions. */}
+                  <MarkdownView>{c.body}</MarkdownView>
                 </Box>
               ))}
             </Stack>
           )}
-          <Stack direction="row" spacing={1}>
-            <TextField
-              size="small"
-              fullWidth
-              placeholder="Write a comment…"
-              value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void postComment();
-                }
-              }}
-            />
-            <Button onClick={postComment} disabled={!newComment.trim() || readOnly}>
-              Comment
-            </Button>
-          </Stack>
+          <Box>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.5}>
+              <Typography variant="caption" color="text.secondary">
+                Markdown supported · Ctrl+Enter to post
+              </Typography>
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={commentMode}
+                onChange={(_, v: "write" | "preview" | null) => {
+                  if (v) setCommentMode(v);
+                }}
+                aria-label="Comment view mode"
+              >
+                <ToggleButton value="write" sx={{ px: 1.5, py: 0.25, textTransform: "none" }}>
+                  Write
+                </ToggleButton>
+                <ToggleButton value="preview" disabled={!newComment.trim()} sx={{ px: 1.5, py: 0.25, textTransform: "none" }}>
+                  Preview
+                </ToggleButton>
+              </ToggleButtonGroup>
+            </Stack>
+            {commentMode === "write" || !newComment.trim() ? (
+              <TextField
+                size="small"
+                fullWidth
+                multiline
+                minRows={2}
+                placeholder="Write a comment… Markdown, ```mermaid diagrams, and $LaTeX$ supported."
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+                onKeyDown={(e) => {
+                  // Enter adds a newline (markdown needs it); Ctrl/Cmd+Enter posts.
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    void postComment();
+                  }
+                }}
+              />
+            ) : (
+              <Paper variant="outlined" sx={{ p: 1.5, minHeight: 64, bgcolor: "action.hover" }}>
+                <MarkdownView>{newComment}</MarkdownView>
+              </Paper>
+            )}
+            {/* The explicit action sits under the composer (the multiline field needs the
+                full width); Ctrl/Cmd+Enter does the same thing. */}
+            <Stack direction="row" justifyContent="flex-end" mt={1}>
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={<SendIcon />}
+                onClick={postComment}
+                disabled={!newComment.trim() || readOnly}
+              >
+                Post comment
+              </Button>
+            </Stack>
+          </Box>
         </Stack>
       </DialogContent>
       {(!embedded || full) && (

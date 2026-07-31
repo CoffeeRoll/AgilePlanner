@@ -502,7 +502,7 @@ export default function ProjectSettingsPage() {
                 onClick={() =>
                   run(async () => {
                     await deleteProject(projectId).unwrap();
-                    navigate("/projects");
+                    navigate("/");
                   })
                 }
               >

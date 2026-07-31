@@ -74,11 +74,12 @@ public class ProjectMemberService(
     public async Task<bool> CanAccessAsync(long projectId, ClaimsPrincipal? principal)
     {
         var userId = await ResolveUserIdAsync(principal);
-        if (userId is null)
-        {
-            return false;
-        }
-        if (await _members.GetAsync(projectId, userId.Value) is not null)
+        return userId is not null && await CanAccessAsync(projectId, userId.Value);
+    }
+
+    public async Task<bool> CanAccessAsync(long projectId, Guid userId)
+    {
+        if (await _members.GetAsync(projectId, userId) is not null)
         {
             return true;
         }
@@ -87,8 +88,8 @@ public class ProjectMemberService(
         {
             return true;
         }
-        return await IsMemberOfAncestorProgramAsync(projectId, userId.Value, requireEdit: false)
-            || await IsMemberUnderProgramAsync(projectId, userId.Value);
+        return await IsMemberOfAncestorProgramAsync(projectId, userId, requireEdit: false)
+            || await IsMemberUnderProgramAsync(projectId, userId);
     }
 
     /// <summary>True when the target is a Program and the user belongs to any project in

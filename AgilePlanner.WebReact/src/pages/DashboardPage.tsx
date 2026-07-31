@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 import {
   Box,
@@ -5,6 +6,7 @@ import {
   Card,
   CardContent,
   Chip,
+  IconButton,
   List,
   ListItem,
   ListItemButton,
@@ -12,19 +14,29 @@ import {
   ListSubheader,
   Paper,
   Stack,
+  Tooltip,
   Typography,
 } from "@mui/material";
-import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
+import AddIcon from "@mui/icons-material/Add";
+import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
+import LaunchIcon from "@mui/icons-material/Launch";
+import StarIcon from "@mui/icons-material/Star";
+import StarBorderIcon from "@mui/icons-material/StarBorder";
 import {
-  useGetBoardsByProjectQuery,
   useGetMeQuery,
+  useGetMembersQuery,
   useGetMyCardsQuery,
+  useGetProjectCardsQuery,
   useGetProjectsQuery,
   useGetSprintsQuery,
+  useSetProjectFavoriteMutation,
 } from "../store/api";
-import { cardRef, cardTypeColor, cardTypeLabel, projectTypeLabel } from "../labels";
-import type { CardDto, ProjectDto } from "../types";
+import { cardPath, cardRef, cardTypeColor, cardTypeLabel, projectTypeLabel } from "../labels";
+import { projectFeatures } from "../features";
+import { CardType, ProjectRole, type CardDto, type ProjectDto } from "../types";
 import ActiveSprintProgress from "../components/ActiveSprintProgress";
+import CreateProjectDialog from "../components/CreateProjectDialog";
+import UserAvatar from "../components/UserAvatar";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -33,19 +45,248 @@ function greeting(): string {
   return "Good evening";
 }
 
+/** Containers and markers aren't "work items" for the purposes of a count. */
+const isWorkItem = (c: CardDto) =>
+  c.type !== CardType.Epic && c.type !== CardType.ProgramEpic && c.type !== CardType.Milestone;
+
+/**
+ * Home: the project list on the left (starting with an "All projects" summary of your own
+ * work), and the selected project's stats on the right with one button into it. This is
+ * also where projects and programs are created — there's no separate Projects page.
+ */
 export default function DashboardPage() {
-  const navigate = useNavigate();
   const { data: me } = useGetMeQuery();
   const { data: projects = [] } = useGetProjectsQuery();
   const { data: myCards = [] } = useGetMyCardsQuery();
 
+  // System admins hold both creator permissions implicitly.
+  const canCreateProject = me?.isSystemAdmin || me?.isProjectCreator;
+  const canCreateProgram = me?.isSystemAdmin || me?.isProgramCreator;
+  const [creating, setCreating] = useState<"project" | "program" | null>(null);
+
+  // "all" is the personal summary; otherwise a specific project's detail.
+  const [selectedId, setSelectedId] = useState<number | "all">("all");
+  const selected = selectedId === "all" ? null : projects.find((p) => p.id === selectedId) ?? null;
+
   const firstName = me?.firstName || me?.username || "";
   const myOpen = myCards.filter((c) => !c.completedAt);
-  const myOpenPoints = myOpen.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
-
-  // The dashboard is personal: public projects the user isn't a member of stay off it
-  // (they're still reachable from the sidebar and the Projects page).
+  // Favorites lift out of the other groups rather than appearing twice.
+  const favorites = projects.filter((p) => p.isFavorite);
   const myProjects = projects.filter((p) => p.myRole != null);
+  const myUnstarred = myProjects.filter((p) => !p.isFavorite);
+  // Public projects you can read but aren't a member of — visible, but not "yours".
+  const otherProjects = projects.filter((p) => p.myRole == null && !p.isFavorite);
+
+  return (
+    <Box>
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1} mb={2}>
+        <Box>
+          <Typography variant="h4">
+            {greeting()}
+            {firstName ? `, ${firstName}` : ""}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+          </Typography>
+        </Box>
+        <Stack direction="row" spacing={1}>
+          {canCreateProgram && (
+            <Button variant="outlined" startIcon={<AccountBalanceIcon />} onClick={() => setCreating("program")}>
+              New program
+            </Button>
+          )}
+          {canCreateProject && (
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating("project")}>
+              New project
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "300px minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
+        {/* Project list: the personal summary, then your projects, then anything else
+            visible — so "All projects" reads as the heading for the group under it. */}
+        <Paper variant="outlined" sx={{ maxHeight: { md: "calc(100vh - 200px)" }, overflowY: "auto" }}>
+          <List dense disablePadding>
+            <ListItemButton selected={selectedId === "all"} onClick={() => setSelectedId("all")} sx={{ py: 1 }}>
+              <ListItemText
+                primary={<Typography fontWeight={600}>All projects</Typography>}
+                secondary={`Your work across ${myProjects.length} project${myProjects.length === 1 ? "" : "s"}`}
+              />
+            </ListItemButton>
+
+            <ProjectGroup
+              label="Favorited projects"
+              projects={favorites}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+            />
+            <ProjectGroup
+              label="Your projects"
+              projects={myUnstarred}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              emptyText={
+                projects.length === 0
+                  ? "No projects yet."
+                  : myProjects.length === 0
+                    ? "You're not a member of any project."
+                    : undefined
+              }
+            />
+            <ProjectGroup
+              label="Other projects"
+              projects={otherProjects}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+            />
+          </List>
+        </Paper>
+
+        {selected ? (
+          <ProjectDetail project={selected} myOpen={myOpen} />
+        ) : (
+          <AllProjectsSummary projects={projects} myProjects={myProjects} myOpen={myOpen} />
+        )}
+      </Box>
+
+      {creating && (
+        <CreateProjectDialog
+          asProgram={creating === "program"}
+          onClose={() => setCreating(null)}
+          onCreated={(id) => setSelectedId(id)}
+        />
+      )}
+    </Box>
+  );
+}
+
+/** The star that pins a project to the Favorited section. */
+function FavoriteToggle({ project }: { project: ProjectDto }) {
+  const [setFavorite, { isLoading }] = useSetProjectFavoriteMutation();
+  const label = project.isFavorite ? `Unfavorite ${project.name}` : `Favorite ${project.name}`;
+  return (
+    <Tooltip title={project.isFavorite ? "Remove from favorites" : "Add to favorites"}>
+      {/* Span keeps the tooltip working while the button is disabled mid-request. */}
+      <span>
+        <IconButton
+          size="small"
+          disabled={isLoading}
+          aria-label={label}
+          onClick={() => {
+            void setFavorite({ id: project.id, favorite: !project.isFavorite });
+          }}
+        >
+          {project.isFavorite ? (
+            <StarIcon fontSize="small" sx={{ color: "warning.main" }} />
+          ) : (
+            <StarBorderIcon fontSize="small" />
+          )}
+        </IconButton>
+      </span>
+    </Tooltip>
+  );
+}
+
+/**
+ * A labelled section of the project list. Renders nothing when empty unless `emptyText`
+ * is given, so the "Other projects" heading only appears when there are any.
+ */
+function ProjectGroup({
+  label,
+  projects,
+  selectedId,
+  onSelect,
+  emptyText,
+}: {
+  label: string;
+  projects: ProjectDto[];
+  selectedId: number | "all";
+  onSelect: (id: number) => void;
+  emptyText?: string;
+}) {
+  if (projects.length === 0 && !emptyText) return null;
+
+  return (
+    <>
+      <ListSubheader
+        component="div"
+        sx={{
+          lineHeight: "30px",
+          fontSize: 11,
+          fontWeight: 700,
+          letterSpacing: 0.8,
+          textTransform: "uppercase",
+          color: "primary.main",
+          // Opaque, not a translucent overlay: these stick while the list scrolls, and rows
+          // would otherwise show through them.
+          bgcolor: (t) => (t.palette.mode === "light" ? t.palette.grey[100] : t.palette.grey[900]),
+          borderTop: 1,
+          borderBottom: 1,
+          borderColor: "divider",
+        }}
+      >
+        {label}
+      </ListSubheader>
+      {projects.length === 0 ? (
+        <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>
+          {emptyText}
+        </Typography>
+      ) : (
+        projects.map((p) => (
+          <ListItem
+            key={p.id}
+            disablePadding
+            // Sits outside the button so starring or opening doesn't also select the row.
+            secondaryAction={
+              <Stack direction="row" spacing={0.25} alignItems="center">
+                <FavoriteToggle project={p} />
+                <Tooltip title="Open project">
+                  <IconButton
+                    edge="end"
+                    size="small"
+                    component={RouterLink}
+                    to={`/projects/${p.id}`}
+                    aria-label={`Open ${p.name}`}
+                  >
+                    <LaunchIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
+            }
+          >
+            <ListItemButton selected={selectedId === p.id} onClick={() => onSelect(p.id)} sx={{ py: 1 }}>
+              <ListItemText
+                primary={
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Chip size="small" variant="outlined" label={p.key} />
+                    <Typography fontWeight={600} noWrap>
+                      {p.name}
+                    </Typography>
+                  </Stack>
+                }
+                secondary={`${projectTypeLabel(p.type)}${p.myRole == null ? " · read-only" : ""}`}
+              />
+            </ListItemButton>
+          </ListItem>
+        ))
+      )}
+    </>
+  );
+}
+
+/** The personal view: totals across every project you're a member of, plus your open work. */
+function AllProjectsSummary({
+  projects,
+  myProjects,
+  myOpen,
+}: {
+  projects: ProjectDto[];
+  myProjects: ProjectDto[];
+  myOpen: CardDto[];
+}) {
+  const navigate = useNavigate();
+  const myOpenPoints = myOpen.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
 
   // Group assigned tasks by project so multi-project work stays readable.
   const byProject = projects
@@ -55,100 +296,168 @@ export default function DashboardPage() {
   const openCard = (c: CardDto) => navigate(c.boardId ? `/boards/${c.boardId}` : `/projects/${c.projectId}`);
 
   return (
-    <Box>
-      <Typography variant="h4">
-        {greeting()}
-        {firstName ? `, ${firstName}` : ""}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" mb={2}>
-        {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
-      </Typography>
-
-      {/* Stats */}
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3, 1fr)" }, gap: 1.5, mb: 2 }}>
+    <Stack spacing={2}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3, 1fr)" }, gap: 1.5 }}>
         <Stat label="Projects" value={String(myProjects.length)} />
         <Stat label="Your open items" value={String(myOpen.length)} />
         <Stat label="Your open points" value={String(myOpenPoints)} />
       </Box>
 
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "7fr 5fr" }, gap: 2, alignItems: "start" }}>
-        {/* Assigned tasks, grouped by project */}
-        <Card>
-          <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
-            <Typography variant="h6" gutterBottom>
-              Your Assigned Tasks
+      <Card>
+        <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
+          <Typography variant="h6" gutterBottom>
+            Your assigned tasks
+          </Typography>
+          {myOpen.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              Nothing is assigned to you right now.
             </Typography>
-            {myOpen.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                Nothing is assigned to you right now.
-              </Typography>
-            ) : (
-              byProject.map(({ project, cards }) => (
-                <List
-                  key={project.id}
-                  dense
-                  disablePadding
-                  subheader={
-                    <ListSubheader component="div" disableGutters sx={{ lineHeight: "28px", bgcolor: "transparent" }}>
-                      {project.key} · {project.name}
-                    </ListSubheader>
-                  }
-                >
-                  {cards.map((c) => (
-                    <ListItem key={c.id} disablePadding disableGutters>
-                      <ListItemButton onClick={() => openCard(c)} sx={{ py: 0.25 }}>
-                        <Chip
-                          size="small"
-                          color={cardTypeColor(c.type)}
-                          label={cardTypeLabel(c.type)}
-                          sx={{ mr: 1, minWidth: 64 }}
-                        />
-                        <Typography variant="caption" color="text.secondary" sx={{ mr: 1, whiteSpace: "nowrap" }}>
-                          {cardRef(c)}
-                        </Typography>
-                        <ListItemText
-                          primary={c.title}
-                          secondary={c.epicTitle ?? undefined}
-                          slotProps={{ primary: { variant: "body2", noWrap: true }, secondary: { variant: "caption", noWrap: true } }}
-                        />
-                        {c.storyPoints != null && (
-                          <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 1 }} />
-                        )}
-                      </ListItemButton>
-                    </ListItem>
-                  ))}
-                </List>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Projects overview: vertical, compact */}
-        <Card>
-          <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
-            <Typography variant="h6" gutterBottom>
-              Your Projects
-            </Typography>
-            {myProjects.length === 0 ? (
-              <Box sx={{ p: 2, textAlign: "center" }}>
-                <Typography color="text.secondary" mb={1}>
-                  You don't have any projects yet.
-                </Typography>
-                <Button variant="contained" component={RouterLink} to="/projects">
-                  Create your first project
-                </Button>
-              </Box>
-            ) : (
-              <Stack spacing={1}>
-                {myProjects.map((p) => (
-                  <ProjectOverviewRow key={p.id} project={p} />
+          ) : (
+            byProject.map(({ project, cards }) => (
+              <List
+                key={project.id}
+                dense
+                disablePadding
+                subheader={
+                  <ListSubheader component="div" disableGutters sx={{ lineHeight: "28px", bgcolor: "transparent" }}>
+                    {project.key} · {project.name}
+                  </ListSubheader>
+                }
+              >
+                {cards.map((c) => (
+                  <ListItem key={c.id} disablePadding disableGutters>
+                    <ListItemButton onClick={() => openCard(c)} sx={{ py: 0.25 }}>
+                      <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} sx={{ mr: 1, minWidth: 64 }} />
+                      <Typography variant="caption" color="text.secondary" sx={{ mr: 1, whiteSpace: "nowrap" }}>
+                        {cardRef(c)}
+                      </Typography>
+                      <ListItemText
+                        primary={c.title}
+                        secondary={c.epicTitle ?? undefined}
+                        slotProps={{ primary: { variant: "body2", noWrap: true }, secondary: { variant: "caption", noWrap: true } }}
+                      />
+                      {c.storyPoints != null && <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 1 }} />}
+                    </ListItemButton>
+                  </ListItem>
                 ))}
-              </Stack>
+              </List>
+            ))
+          )}
+        </CardContent>
+      </Card>
+    </Stack>
+  );
+}
+
+/** One project's stats, with a single button into it. */
+function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardDto[] }) {
+  const { data: cards = [] } = useGetProjectCardsQuery(project.id);
+  const { data: sprints = [] } = useGetSprintsQuery(project.id);
+  const { data: members = [] } = useGetMembersQuery(project.id);
+
+  const isAdmin = project.myRole === ProjectRole.Admin;
+  const features = projectFeatures(project);
+  const activeSprint = sprints.find((s) => s.isActive);
+
+  const work = cards.filter(isWorkItem);
+  const open = work.filter((c) => !c.completedAt);
+  const mine = myOpen.filter((c) => c.projectId === project.id);
+
+  return (
+    <Stack spacing={2}>
+      <Paper variant="outlined" sx={{ p: 2.5 }}>
+        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1}>
+          <Box sx={{ minWidth: 0 }}>
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+              <Typography variant="h5" sx={{ overflowWrap: "anywhere" }}>
+                {project.name}
+              </Typography>
+              <Chip size="small" variant="outlined" label={project.key} />
+              <Chip size="small" label={projectTypeLabel(project.type)} />
+              {isAdmin && <Chip size="small" color="primary" variant="outlined" label="Admin" />}
+              {project.isPublic && <Chip size="small" variant="outlined" label="Public" />}
+              {project.myRole == null && <Chip size="small" label="Read-only" />}
+            </Stack>
+            {project.description && (
+              <Typography variant="body2" color="text.secondary" mt={0.5}>
+                {project.description}
+              </Typography>
             )}
+            <Typography variant="caption" color="text.secondary">
+              Created {new Date(project.createdAt).toLocaleDateString()}
+            </Typography>
+          </Box>
+          {/* One way in: programs redirect from here to their timeline, projects land on
+              planning — so a single link is right for both. */}
+          <Button
+            variant="contained"
+            startIcon={<LaunchIcon />}
+            component={RouterLink}
+            to={`/projects/${project.id}`}
+          >
+            Open project
+          </Button>
+        </Stack>
+      </Paper>
+
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3, 1fr)" }, gap: 1.5 }}>
+        <Stat label="Open items" value={String(open.length)} />
+        <Stat label="Completed" value={String(work.length - open.length)} />
+        <Stat label="Your open items" value={String(mine.length)} />
+      </Box>
+
+      {features.sprints && (
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          {activeSprint ? (
+            <ActiveSprintProgress sprint={activeSprint} />
+          ) : (
+            <Typography variant="caption" color="text.secondary">
+              No active sprint — start one from the Sprints page.
+            </Typography>
+          )}
+        </Paper>
+      )}
+
+      {mine.length > 0 && (
+        <Card>
+          <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
+            <Typography variant="h6" gutterBottom>
+              Your tasks here
+            </Typography>
+            <List dense disablePadding>
+              {mine.map((c) => (
+                <ListItem key={c.id} disablePadding disableGutters>
+                  <ListItemButton component={RouterLink} to={cardPath(c)} sx={{ py: 0.25 }}>
+                    <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} sx={{ mr: 1, minWidth: 64 }} />
+                    <Typography variant="caption" color="text.secondary" sx={{ mr: 1, whiteSpace: "nowrap" }}>
+                      {cardRef(c)}
+                    </Typography>
+                    <ListItemText primary={c.title} slotProps={{ primary: { variant: "body2", noWrap: true } }} />
+                    {c.storyPoints != null && <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 1 }} />}
+                  </ListItemButton>
+                </ListItem>
+              ))}
+            </List>
           </CardContent>
         </Card>
-      </Box>
-    </Box>
+      )}
+
+      <Paper variant="outlined" sx={{ p: 2 }}>
+        <Typography variant="subtitle2" gutterBottom>
+          Members
+        </Typography>
+        <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+          {members.map((m) => (
+            <UserAvatar key={m.userId} name={m.displayName} imageUrl={m.profileImageUrl} size={30} />
+          ))}
+          {members.length === 0 && (
+            <Typography variant="caption" color="text.secondary">
+              No members yet.
+            </Typography>
+          )}
+        </Stack>
+      </Paper>
+    </Stack>
   );
 }
 
@@ -159,46 +468,6 @@ function Stat({ label, value }: { label: string; value: string }) {
         {label}
       </Typography>
       <Typography variant="h6">{value}</Typography>
-    </Paper>
-  );
-}
-
-function ProjectOverviewRow({ project }: { project: ProjectDto }) {
-  const { data: boards = [] } = useGetBoardsByProjectQuery(project.id);
-  const { data: sprints = [] } = useGetSprintsQuery(project.id);
-  const activeSprint = sprints.find((s) => s.isActive);
-  const board = boards.find((b) => b.sprintId == null) ?? boards[0];
-
-  return (
-    <Paper variant="outlined" sx={{ px: 1.5, py: 1 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={0.5}>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
-          <Chip size="small" variant="outlined" label={project.key} />
-          <Typography fontWeight={600} noWrap>
-            {project.name}
-          </Typography>
-          <Chip size="small" label={projectTypeLabel(project.type)} />
-        </Stack>
-        <Stack direction="row" spacing={0.5}>
-          <Button size="small" component={RouterLink} to={`/projects/${project.id}`}>
-            Planning
-          </Button>
-          {board && (
-            <Button size="small" startIcon={<ViewKanbanIcon />} component={RouterLink} to={`/boards/${board.id}`}>
-              Board
-            </Button>
-          )}
-        </Stack>
-      </Stack>
-      {activeSprint ? (
-        <Box mt={0.5}>
-          <ActiveSprintProgress sprint={activeSprint} />
-        </Box>
-      ) : (
-        <Typography variant="caption" color="text.secondary">
-          No active sprint
-        </Typography>
-      )}
     </Paper>
   );
 }

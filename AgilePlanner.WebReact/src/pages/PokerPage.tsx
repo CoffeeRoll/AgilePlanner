@@ -1,8 +1,7 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   Chip,
@@ -12,7 +11,6 @@ import {
   ListItemText,
   Paper,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -31,16 +29,15 @@ import {
   useEndPokerSessionMutation,
   useGetPokerSessionQuery,
   useGetPokerSessionsQuery,
-  useGetProjectCardsQuery,
   useGetProjectQuery,
   useRevealPokerVotesMutation,
   useSelectPokerCardMutation,
 } from "../store/api";
-import { CardType, type CardDto, type PokerSessionDto } from "../types";
+import type { PokerSessionDto } from "../types";
 import { canEditProject } from "../permissions";
-import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
 import UserAvatar from "../components/UserAvatar";
 import CardEditorDialog from "../components/CardEditorDialog";
+import PokerBacklog from "../components/poker/PokerBacklog";
 
 /** Deck cards: Fibonacci plus two special cards. Values are the server's vote strings. */
 const DECK: { value: string; label: string; title: string }[] = [
@@ -64,8 +61,8 @@ const noop = () => undefined;
  * Planning poker rooms: each member can start one room per project (creating again rejoins
  * it); others join and vote on the task the FACILITATOR selects. Only the facilitator selects
  * the task, reveals votes, applies points, and ends the room. State polls so the room stays
- * live. The room is a two-column layout: the deck/votes on the left, the full task view (the
- * same panel you get clicking a card on the planning page) on the right.
+ * live. The room shows the filterable backlog (the agenda) on the left, then the deck/votes
+ * beside the full task view — the same panel you get clicking a card on the planning page.
  */
 export default function PokerPage() {
   const projectId = Number(useParams().projectId);
@@ -183,6 +180,7 @@ function PokerRoom({
   // Poll so every participant sees selections/votes/reveals arrive without refreshing.
   const { data: session, isError } = useGetPokerSessionQuery(sessionId, { pollingInterval: 3000 });
   const [castVote] = useCastPokerVoteMutation();
+  const [selectCard] = useSelectPokerCardMutation();
   const [endSession] = useEndPokerSessionMutation();
   const [error, setError] = useState<string | null>(null);
 
@@ -251,80 +249,44 @@ function PokerRoom({
         </Alert>
       )}
 
-      {/* Facilitator picks the task; everyone else just sees it. */}
-      {isFacilitator && <CardPicker projectId={projectId} current={card} onError={setError} sessionId={sessionId} />}
+      {/* Backlog sidebar (the room's agenda) beside the estimating area. */}
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0, 300px) minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
+        <PokerBacklog
+          projectId={projectId}
+          currentCardId={card?.id ?? null}
+          canSelect={isFacilitator}
+          onSelect={(c) => run(() => selectCard({ sessionId, cardId: c.id }).unwrap())}
+        />
 
-      {!card ? (
-        <Paper variant="outlined" sx={{ p: 3 }}>
-          <Typography color="text.secondary">
-            {isFacilitator ? "Pick a task above to start estimating." : "Waiting for the facilitator to pick a task…"}
-          </Typography>
-        </Paper>
-      ) : (
-        // Two columns: the deck/votes on the left, the full task view on the right so everyone
-        // sees blockers, references, and comments while estimating.
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0, 380px) 1fr" }, gap: 2, alignItems: "start" }}>
-          <VotingColumn
-            session={session}
-            canVote={canEdit}
-            onVote={(value) => run(() => castVote({ sessionId, value }).unwrap())}
-            onError={setError}
-          />
-          <CardEditorDialog key={card.id} card={card} embedded readOnly onClose={noop} />
-        </Box>
-      )}
+        {!card ? (
+          <Paper variant="outlined" sx={{ p: 3 }}>
+            <Typography color="text.secondary">
+              {isFacilitator
+                ? "Pick a task from the backlog to start estimating."
+                : "Waiting for the facilitator to pick a task…"}
+            </Typography>
+          </Paper>
+        ) : (
+          // The deck/votes beside the full task view, so everyone sees blockers, references,
+          // and comments while estimating.
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 360px) minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
+            <VotingColumn
+              session={session}
+              canVote={canEdit}
+              onVote={(value) => run(() => castVote({ sessionId, value }).unwrap())}
+              onError={setError}
+            />
+            {/* Keyed on updatedAt as well as id: applying points (or any edit) changes the
+                card server-side, and the embedded editor only reads its fields on mount. */}
+            <CardEditorDialog key={`${card.id}-${card.updatedAt}`} card={card} embedded readOnly onClose={noop} />
+          </Box>
+        )}
+      </Box>
     </Box>
   );
 }
 
-/** Facilitator-only: choose which task the room points (searchable, unestimated first). */
-function CardPicker({
-  projectId,
-  current,
-  sessionId,
-  onError,
-}: {
-  projectId: number;
-  current: CardDto | null;
-  sessionId: number;
-  onError: (m: string) => void;
-}) {
-  const { data: cards = [] } = useGetProjectCardsQuery(projectId);
-  const [selectCard] = useSelectPokerCardMutation();
-  const options = useMemo(
-    () =>
-      cards
-        .filter((c) => c.type !== CardType.Epic && !c.completedAt)
-        // Unestimated first, then by ref.
-        .sort((a, b) => Number(a.storyPoints != null) - Number(b.storyPoints != null)),
-    [cards],
-  );
-
-  return (
-    <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-      <Autocomplete
-        size="small"
-        options={options}
-        value={current}
-        getOptionLabel={(c) => `${cardRef(c)} · ${c.title}`}
-        isOptionEqualToValue={(o, v) => o.id === v.id}
-        onChange={(_, c) => {
-          if (c) void selectCard({ sessionId, cardId: c.id }).unwrap().catch((e) => onError(String(e)));
-        }}
-        renderInput={(params) => <TextField {...params} label="Task to point" placeholder="Search tasks…" />}
-        renderOption={(props, c) => (
-          <li {...props} key={c.id}>
-            <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} sx={{ mr: 1 }} />
-            <span>
-              {cardRef(c)} · {c.title}
-              {c.storyPoints != null ? ` (${c.storyPoints} pt)` : ""}
-            </span>
-          </li>
-        )}
-      />
-    </Paper>
-  );
-}
+// (Task selection lives in the backlog sidebar — see PokerBacklog.)
 
 /** The left column: the deck, the voters, and the facilitator's round controls. */
 function VotingColumn({

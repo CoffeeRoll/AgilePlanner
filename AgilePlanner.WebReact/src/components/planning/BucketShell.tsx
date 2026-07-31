@@ -4,6 +4,7 @@ import { Box, Chip, IconButton, Paper, Stack, Typography } from "@mui/material";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import type { CardDto } from "../../types";
+import { sortCards, type CardSort } from "../../cardSort";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../../labels";
 import { cardMenuData } from "../useCardFlagMenu";
 import CardMarkers from "../CardMarkers";
@@ -21,6 +22,9 @@ export interface BucketProps {
   onCardClick: (c: CardDto) => void;
   onCardContextMenu?: (e: React.MouseEvent, c: CardDto) => void;
   hideCompleted?: boolean;
+  /** Display-only ordering. Anything but "default" suspends drag-to-reorder inside the
+   * bucket, since a manual rank can't be seen through a sorted view. */
+  sort?: CardSort;
 }
 
 export interface BucketShellProps extends BucketProps {
@@ -65,7 +69,7 @@ export interface BucketShellProps extends BucketProps {
 export default function BucketShell({
   title, subtitle, headerAction, cards, canEdit, dragged, setDragged, onDrop, onCardClick,
   footer, maxHeight, onDropOnCard, onCardContextMenu, hideCompleted, collapsible,
-  collapsed: collapsedProp, onToggleCollapse, hideTitle,
+  collapsed: collapsedProp, onToggleCollapse, hideTitle, sort = "default",
   rowVariant = "default", deferDragStart, hideFooterWhenCollapsed, emptyNoun = "items",
 }: BucketShellProps) {
   const [over, setOver] = useState(false);
@@ -75,9 +79,13 @@ export default function BucketShell({
   // Insertion slot: card id to land before, or "end". Only meaningful for reorders within
   // this bucket — cross-bucket drops keep their rank, so previewing a position would lie.
   const [slot, setSlot] = useState<number | "end" | null>(null);
-  const shown = hideCompleted ? cards.filter((c) => !c.completedAt) : cards;
+  const filtered = hideCompleted ? cards.filter((c) => !c.completedAt) : cards;
+  const shown = sortCards(filtered, sort);
+  // Reordering writes a manual rank the user can't see while a sort is applied, so the drop
+  // slots are suspended — cross-bucket drags (assigning to a sprint/epic) still work.
   const isReorder =
-    canEdit && onDropOnCard != null && dragged != null && shown.some((c) => c.id === dragged.id);
+    canEdit && sort === "default" && onDropOnCard != null && dragged != null &&
+    shown.some((c) => c.id === dragged.id);
   const navigate = useNavigate();
   const epicRow = rowVariant === "epic";
   return (
@@ -168,7 +176,9 @@ export default function BucketShell({
             }
             setSlot(next === dragged?.id ? null : next);
           }}
-          sx={{ overflowY: "auto", minHeight: 0, pr: 0.5, mr: -0.5 }}
+          // No negative right margin here: Expandable clips this box, so bleeding past its
+          // edge to reclaim the gutter would shave the outer edge off the scrollbar.
+          sx={{ overflowY: "auto", minHeight: 0, pr: 0.5 }}
         >
           <Stack spacing={0.75}>
             {shown.map((c) => (

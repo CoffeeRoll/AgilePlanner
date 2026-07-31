@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Autocomplete,
   Box,
   Button,
   Chip,
-  IconButton,
   InputAdornment,
   MenuItem,
   Paper,
@@ -15,12 +14,10 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  TableSortLabel,
   TextField,
-  Tooltip,
   Typography,
 } from "@mui/material";
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import SearchIcon from "@mui/icons-material/Search";
 import { useGetProjectsQuery, useGetUsersQuery, useQueryCardsQuery } from "../store/api";
 import { CardType, type CardDto, type UserDto } from "../types";
@@ -29,6 +26,7 @@ import { fmtCalendarDay } from "../components/timeline/dates";
 import { useDebounced } from "../hooks/useDebounced";
 import CardEditorDialog from "../components/CardEditorDialog";
 import UserAvatar from "../components/UserAvatar";
+import PriorityIcon, { priorityLabel } from "../components/PriorityIcon";
 
 const PAGE = 50;
 
@@ -42,13 +40,21 @@ const TYPE_OPTIONS = [
   CardType.Milestone,
 ];
 
-const SORT_OPTIONS = [
-  { value: "updated", label: "Last updated" },
-  { value: "created", label: "Created" },
-  { value: "due", label: "Due date" },
-  { value: "priority", label: "Priority" },
-  { value: "title", label: "Title" },
+/** Every column is sortable; these are the widths that keep them from jumping around as the
+ * data changes (the table is fixed-layout and scrolls horizontally instead of squeezing). */
+const COLUMNS: { field: string; label: string; width: number; firstClickDescending: boolean }[] = [
+  { field: "ref", label: "Ref", width: 110, firstClickDescending: false },
+  { field: "type", label: "Type", width: 120, firstClickDescending: false },
+  { field: "title", label: "Title", width: 340, firstClickDescending: false },
+  { field: "state", label: "State", width: 120, firstClickDescending: false },
+  { field: "priority", label: "Priority", width: 130, firstClickDescending: true },
+  { field: "assignee", label: "Assignee", width: 180, firstClickDescending: false },
+  { field: "due", label: "Due", width: 120, firstClickDescending: false },
+  { field: "created", label: "Created", width: 120, firstClickDescending: true },
+  { field: "updated", label: "Updated", width: 120, firstClickDescending: true },
 ];
+
+const TABLE_WIDTH = COLUMNS.reduce((sum, c) => sum + c.width, 0);
 
 const userLabel = (u: UserDto) =>
   u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username;
@@ -69,7 +75,7 @@ export default function SearchPage() {
   const [assigneeSearch, setAssigneeSearch] = useState("");
   const [sort, setSort] = useState("updated");
   const [descending, setDescending] = useState(true);
-  const [limit, setLimit] = useState(PAGE);
+  const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<CardDto | null>(null);
 
   const { data: projects = [] } = useGetProjectsQuery();
@@ -82,6 +88,8 @@ export default function SearchPage() {
   const debouncedState = useDebounced(state);
   const debouncedTag = useDebounced(tag);
 
+  // One page per request (the endpoint caps a single page), accumulated client-side so
+  // "Show more" keeps appending until every match is loaded.
   const { data, isFetching } = useQueryCardsQuery({
     projectId: projectId ? Number(projectId) : undefined,
     search: debouncedTerm.trim() || undefined,
@@ -91,11 +99,61 @@ export default function SearchPage() {
     tag: debouncedTag.trim() || undefined,
     sort,
     order: descending ? "desc" : "asc",
-    limit,
+    offset,
+    limit: PAGE,
   });
 
-  const results = data?.items ?? [];
+  // Identifies the current query; when it changes, the pages already loaded are stale.
+  const queryKey = JSON.stringify([
+    projectId,
+    debouncedTerm.trim(),
+    type,
+    debouncedState.trim(),
+    assignee?.id ?? "",
+    debouncedTag.trim(),
+    sort,
+    descending,
+  ]);
+
+  // Pages keyed BY OFFSET (not appended blindly): re-fetching a page it already holds —
+  // which RTK Query does whenever a card mutation invalidates the cache — overwrites that
+  // page instead of duplicating its rows.
+  const [loaded, setLoaded] = useState<{ key: string; pages: Record<number, CardDto[]> }>({ key: queryKey, pages: {} });
+
+  useEffect(() => {
+    setOffset(0);
+    setLoaded({ key: queryKey, pages: {} });
+  }, [queryKey]);
+
+  useEffect(() => {
+    if (!data) return;
+    setLoaded((prev) =>
+      prev.key === queryKey
+        ? { key: queryKey, pages: { ...prev.pages, [offset]: data.items } }
+        : { key: queryKey, pages: { [offset]: data.items } },
+    );
+  }, [data, offset, queryKey]);
+
+  const results = useMemo(
+    () =>
+      Object.keys(loaded.pages)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .flatMap((o) => loaded.pages[o]),
+    [loaded],
+  );
   const total = data?.total ?? 0;
+
+  // Clicking the active column flips direction; a new column starts in whichever direction
+  // is most useful for that field. (Re-sorting resets paging via the queryKey effect.)
+  const toggleSort = (field: string) => {
+    if (field === sort) {
+      setDescending((d) => !d);
+    } else {
+      setSort(field);
+      setDescending(COLUMNS.find((c) => c.field === field)?.firstClickDescending ?? true);
+    }
+  };
 
   return (
     <Box>
@@ -156,19 +214,6 @@ export default function SearchPage() {
               isOptionEqualToValue={(o, v) => o.id === v.id}
               renderInput={(p) => <TextField {...p} label="Assignee" />}
             />
-            <Box sx={{ flexGrow: 1 }} />
-            <TextField select size="small" label="Sort by" value={sort} onChange={(e) => setSort(e.target.value)} sx={{ minWidth: 150 }}>
-              {SORT_OPTIONS.map((s) => (
-                <MenuItem key={s.value} value={s.value}>
-                  {s.label}
-                </MenuItem>
-              ))}
-            </TextField>
-            <Tooltip title={descending ? "Descending" : "Ascending"}>
-              <IconButton size="small" onClick={() => setDescending((v) => !v)} aria-label={descending ? "Sort descending" : "Sort ascending"}>
-                {descending ? <ArrowDownwardIcon fontSize="small" /> : <ArrowUpwardIcon fontSize="small" />}
-              </IconButton>
-            </Tooltip>
           </Stack>
         </Stack>
       </Paper>
@@ -178,16 +223,33 @@ export default function SearchPage() {
       </Typography>
 
       <Paper variant="outlined" sx={{ overflowX: "auto" }}>
-        <Table size="small">
+        {/* Fixed layout + explicit widths: columns stay put as the data changes. */}
+        <Table size="small" sx={{ tableLayout: "fixed", minWidth: TABLE_WIDTH }}>
           <TableHead>
             <TableRow>
-              <TableCell>Ref</TableCell>
-              <TableCell>Type</TableCell>
-              <TableCell sx={{ minWidth: 260 }}>Title</TableCell>
-              <TableCell>State</TableCell>
-              <TableCell>Assignee</TableCell>
-              <TableCell>Due</TableCell>
-              <TableCell>Updated</TableCell>
+              {COLUMNS.map((col) => {
+                const active = sort === col.field;
+                const direction = active ? (descending ? "desc" : "asc") : "asc";
+                return (
+                  <TableCell
+                    key={col.field}
+                    width={col.width}
+                    sortDirection={active ? direction : false}
+                    sx={{ whiteSpace: "nowrap" }}
+                  >
+                    <TableSortLabel
+                      active={active}
+                      direction={direction}
+                      onClick={() => toggleSort(col.field)}
+                      // Every header is sortable, so show a dimmed arrow even when inactive —
+                      // otherwise the affordance is invisible until you happen to hover.
+                      sx={{ "& .MuiTableSortLabel-icon": { opacity: active ? 1 : 0.35 } }}
+                    >
+                      {col.label}
+                    </TableSortLabel>
+                  </TableCell>
+                );
+              })}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -205,10 +267,22 @@ export default function SearchPage() {
                     ))}
                   </Stack>
                 </TableCell>
-                <TableCell>{c.state}</TableCell>
+                <TableCell sx={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.state}</TableCell>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>
+                  {c.priority != null ? (
+                    <Stack direction="row" spacing={0.5} alignItems="center">
+                      <PriorityIcon value={c.priority} />
+                      <Typography variant="body2">{priorityLabel(c.priority)}</Typography>
+                    </Stack>
+                  ) : (
+                    <Typography variant="caption" color="text.secondary">
+                      —
+                    </Typography>
+                  )}
+                </TableCell>
                 <TableCell>
                   {c.assignedUserName ? (
-                    <Stack direction="row" spacing={0.75} alignItems="center">
+                    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
                       <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={22} tooltip={false} />
                       <Typography variant="body2" noWrap>
                         {c.assignedUserName}
@@ -221,12 +295,13 @@ export default function SearchPage() {
                   )}
                 </TableCell>
                 <TableCell sx={{ whiteSpace: "nowrap" }}>{fmtCalendarDay(c.dueDate)}</TableCell>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>{fmtCalendarDay(c.createdAt)}</TableCell>
                 <TableCell sx={{ whiteSpace: "nowrap" }}>{fmtCalendarDay(c.updatedAt)}</TableCell>
               </TableRow>
             ))}
             {results.length === 0 && !isFetching && (
               <TableRow>
-                <TableCell colSpan={7}>
+                <TableCell colSpan={COLUMNS.length}>
                   <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: "center" }}>
                     No matching items.
                   </Typography>
@@ -239,8 +314,9 @@ export default function SearchPage() {
 
       {results.length < total && (
         <Box sx={{ textAlign: "center", mt: 2 }}>
-          <Button onClick={() => setLimit((l) => l + PAGE)} disabled={isFetching}>
-            Show more ({results.length} of {total})
+          {/* Fetch the next page from where the loaded rows end (not a bigger single page). */}
+          <Button onClick={() => setOffset(results.length)} disabled={isFetching}>
+            {isFetching ? "Loading…" : `Show more (${results.length} of ${total})`}
           </Button>
         </Box>
       )}

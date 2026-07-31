@@ -1,0 +1,29 @@
+apiVersion: v2
+name: agileplanner
+description: AgilePlanner — project planning (boards, sprints, epics, timelines, reports)
+type: application
+
+# Chart version — bump on any chart change.
+version: 0.1.0
+# Default image tag when api.image.tag / web.image.tag are empty.
+appVersion: "0.1.0"
+
+keywords:
+  - agile
+  - project-management
+  - kanban
+
+home: https://github.com/CoffeeRoll/AgilePlanner
+sources:
+  - https://github.com/CoffeeRoll/AgilePlanner
+
+maintainers:
+  - name: CoffeeRoll
+
+# No subchart dependencies on purpose. For production, PostgreSQL and Keycloak are treated as
+# pre-existing infrastructure (see values.yaml `database` and `keycloak`) — running the
+# database as a subchart ties its lifecycle to `helm uninstall`, the wrong coupling for the
+# one component holding all the state. For evaluation, the chart can deploy its own
+# single-instance Postgres and dev-mode Keycloak (postgres.deploy / keycloak.deploy), plus an
+# identity-provisioning Job (identity.provision) — these are hand-rolled, minimal templates
+# gated off by default, not subcharts. See the README.

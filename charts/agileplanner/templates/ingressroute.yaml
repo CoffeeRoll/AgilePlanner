@@ -1,0 +1,57 @@
+{{- if and .Values.ingress.enabled (eq .Values.ingress.kind "IngressRoute") }}
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "agileplanner.fullname" . }}
+  labels:
+    {{- include "agileplanner.labels" . | nindent 4 }}
+spec:
+  {{- with .Values.ingress.entryPoints }}
+  entryPoints:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  routes:
+    # /api goes straight to the API Service. The SPA calls /api relatively, so keeping both
+    # behind one host preserves the same-origin assumption baked into config.js (apiUrl "")
+    # while skipping the extra hop through the web pod's nginx proxy.
+    # Higher priority than the catch-all below: Traefik sorts by rule length, but stating it
+    # explicitly keeps the intent from depending on that.
+    - match: "Host(`{{ .Values.host }}`) && PathPrefix(`/api`)"
+      kind: Rule
+      priority: 20
+      services:
+        - name: {{ include "agileplanner.api.fullname" . }}
+          port: {{ .Values.api.port }}
+      {{- with .Values.ingress.middlewares }}
+      middlewares:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    # Everything else is the SPA. nginx falls back to index.html for client-side routes,
+    # so deep links like /cards/LAND-1 resolve without any ingress-level rewriting.
+    - match: "Host(`{{ .Values.host }}`)"
+      kind: Rule
+      priority: 10
+      services:
+        - name: {{ include "agileplanner.web.fullname" . }}
+          port: {{ .Values.web.port }}
+      {{- with .Values.ingress.middlewares }}
+      middlewares:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if .Values.ingress.tls.enabled }}
+  {{- if or .Values.ingress.tls.secretName .Values.ingress.tls.certResolver }}
+  tls:
+    {{- with .Values.ingress.tls.secretName }}
+    secretName: {{ . }}
+    {{- end }}
+    {{- with .Values.ingress.tls.certResolver }}
+    certResolver: {{ . }}
+    {{- end }}
+  {{- else }}
+  # No secret or certResolver given: an empty object tells Traefik to terminate TLS with its
+  # default certificate. It MUST be `{}` and not bare `tls:` — the latter renders as null,
+  # which the IngressRoute CRD rejects ("spec.tls in body must be of type object").
+  tls: {}
+  {{- end }}
+  {{- end }}
+{{- end }}

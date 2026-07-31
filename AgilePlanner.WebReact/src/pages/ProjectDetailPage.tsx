@@ -7,6 +7,7 @@ import {
   Chip,
   FormControlLabel,
   IconButton,
+  MenuItem,
   Paper,
   Stack,
   Switch,
@@ -35,6 +36,7 @@ import { projectTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
+import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
@@ -45,7 +47,7 @@ import EpicBucket from "../components/planning/EpicBucket";
 import RemoveFromEpicStrip from "../components/planning/RemoveFromEpicStrip";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
-import { todayIso, twoWeeksIso } from "../components/EditSprintDialog";
+import EditSprintDialog from "../components/EditSprintDialog";
 
 /** The planning page's configurable columns. The "sprints" column plans into sprints, or — when
  * the project has sprints disabled — into dateless "boards" (a sprint IS a board); only the label
@@ -105,9 +107,16 @@ export default function ProjectDetailPage() {
   const visible = panels.length > 0 ? panels : available.slice(0, 2);
 
   const changePanels = (_e: unknown, value: PanelId[]) => {
-    // Keep at least two columns (one when the project type only offers one).
-    if (value.length < Math.min(2, available.length)) return;
-    const ordered = available.filter((p) => value.includes(p));
+    // Two-column minimum (one when the project type only offers a single column). Unpressing a
+    // shown column while only two are visible would drop below it; instead of dead-ending, swap
+    // that column for the currently-hidden one so the count holds steady and the control stays
+    // responsive.
+    let next = value;
+    if (value.length < Math.min(2, available.length)) {
+      const hidden = available.filter((p) => !visible.includes(p));
+      next = hidden.length > 0 ? [...value, ...hidden] : visible;
+    }
+    const ordered = available.filter((p) => next.includes(p));
     setPanels(ordered);
     localStorage.setItem(prefKeys.planningPanels(projectId), JSON.stringify(ordered));
   };
@@ -121,6 +130,18 @@ export default function ProjectDetailPage() {
   const setHideCompleted = (v: boolean) => {
     setHideCompletedState(v);
     localStorage.setItem(prefKeys.planningHideCompleted(projectId), v ? "1" : "0");
+  };
+
+  // Display-only ordering for every bucket in all three columns. Purely client-side: the
+  // server's manual rank is untouched, so "Default" always restores the planned order.
+  const [sort, setSortState] = useState<CardSort>("default");
+  useEffect(() => {
+    const stored = localStorage.getItem(prefKeys.planningSort(projectId));
+    setSortState(isCardSort(stored) ? stored : "default");
+  }, [projectId]);
+  const setSort = (v: CardSort) => {
+    setSortState(v);
+    localStorage.setItem(prefKeys.planningSort(projectId), v);
   };
 
   // Epics panel data: all project cards (epic children span backlog, sprints, and done work).
@@ -157,6 +178,8 @@ export default function ProjectDetailPage() {
   const [dragged, setDragged] = useState<CardDto | null>(null);
   const [selected, setSelected] = useState<CardDto | null>(null);
   const [completing, setCompleting] = useState<SprintDto | null>(null);
+  // Sprint editor: `forActivation` marks the "dates are required to activate" entry point.
+  const [editingSprint, setEditingSprint] = useState<{ sprint: SprintDto; forActivation: boolean } | null>(null);
   const [sprintName, setSprintName] = useState("");
   const [epicTitle, setEpicTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -171,18 +194,23 @@ export default function ProjectDetailPage() {
 
   const addSprint = () => {
     if (!sprintName.trim()) return;
-    createSprint({
-      projectId,
-      name: sprintName.trim(),
-      goal: null,
-      // Sprints get a sensible default window (editable on the Sprints page); dateless "boards"
-      // start with no dates.
-      startDate: usesSprints ? new Date(todayIso()).toISOString() : null,
-      endDate: usesSprints ? new Date(twoWeeksIso()).toISOString() : null,
-    })
+    // New sprints start dateless — a window is only required when activating one, so
+    // planning ahead doesn't force you to guess dates up front.
+    createSprint({ projectId, name: sprintName.trim(), goal: null, startDate: null, endDate: null })
       .unwrap()
       .then(() => setSprintName(""))
       .catch(fail);
+  };
+
+  // Activating a true sprint requires a date range (the server enforces the same rule);
+  // when it's missing, open the editor prefilled with defaults and activate once saved.
+  // Dateless "boards" (sprints disabled) activate as-is.
+  const requestActivate = (sprint: SprintDto) => {
+    if (usesSprints && (!sprint.startDate || !sprint.endDate)) {
+      setEditingSprint({ sprint, forActivation: true });
+      return;
+    }
+    activateSprint(sprint.id).unwrap().catch(fail);
   };
 
   const addEpic = () => {
@@ -208,6 +236,9 @@ export default function ProjectDetailPage() {
     setDragged(null);
     if (!card || card.type === CardType.Epic) return;
     if ((card.epicId ?? null) === epicId) {
+      // Already here: send it to the end of the manual rank — but only when that rank is
+      // what's on screen, otherwise the card would jump somewhere the sort hides.
+      if (sort !== "default") return;
       const last = childrenOfEpic(epicId).filter((c) => c.id !== card.id).at(-1);
       if (last) reorderCard({ id: card.id, body: { afterCardId: last.id } }).unwrap().catch(fail);
       return;
@@ -266,6 +297,22 @@ export default function ProjectDetailPage() {
             label="Hide completed"
             sx={{ mr: 0 }}
           />
+          <TextField
+            select
+            size="small"
+            label="Sort"
+            value={sort}
+            onChange={(e) => setSort(e.target.value as CardSort)}
+            sx={{ minWidth: 130 }}
+            helperText={sort === "default" ? undefined : "Drag to reorder is paused"}
+            slotProps={{ formHelperText: { sx: { mx: 0, mt: 0.25, whiteSpace: "nowrap" } } }}
+          >
+            {CARD_SORTS.map((s) => (
+              <MenuItem key={s.value} value={s.value}>
+                {s.label}
+              </MenuItem>
+            ))}
+          </TextField>
           {available.length > 1 && (
             <ToggleButtonGroup size="small" value={visible} onChange={changePanels} aria-label="Visible planning columns">
               {available.map((p) => (
@@ -314,6 +361,7 @@ export default function ProjectDetailPage() {
               onCardClick={setSelected}
               onCardContextMenu={openCardMenu}
               hideCompleted={hideCompleted}
+              sort={sort}
               onError={fail}
             />
           </Box>
@@ -362,7 +410,7 @@ export default function ProjectDetailPage() {
                     </Stack>
                     <Typography variant="caption" color="text.secondary">
                       {usesSprints
-                        ? "Starts today with a two-week window — adjust dates and goal on the Sprints page."
+                        ? "New sprints default to having no start and end dates. Dates must be set before activating a sprint"
                         : "A board is its own workspace with its own columns — drag items here to group them."}
                     </Typography>
                   </Paper>
@@ -382,10 +430,12 @@ export default function ProjectDetailPage() {
                       onCardClick={setSelected}
                       onCardContextMenu={openCardMenu}
                       hideCompleted={hideCompleted}
+                      sort={sort}
                       collapsed={!expandedSprints.has(s.id)}
                       onToggleCollapse={() => setExpandedSprints((prev) => toggleIn(prev, s.id))}
-                      onActivate={() => activateSprint(s.id).unwrap().catch(fail)}
+                      onActivate={() => requestActivate(s)}
                       onComplete={() => setCompleting(s)}
+                      onEdit={isAdmin ? () => setEditingSprint({ sprint: s, forActivation: false }) : undefined}
                     />
                   ))}
 
@@ -457,6 +507,7 @@ export default function ProjectDetailPage() {
                     onCardContextMenu={openCardMenu}
                     canEdit={canEdit}
                     hideCompleted={hideCompleted}
+                    sort={sort}
                     collapsed={!expandedEpics.has(epic.id)}
                     onToggleCollapse={() => setExpandedEpics((prev) => toggleIn(prev, epic.id))}
                     onEditEpic={() => setSelected(epic)}
@@ -494,6 +545,21 @@ export default function ProjectDetailPage() {
           onOpenCard={(c) => {
             setCompleting(null);
             setSelected(c);
+          }}
+        />
+      )}
+
+      {editingSprint && (
+        <EditSprintDialog
+          sprint={editingSprint.sprint}
+          activationNote={editingSprint.forActivation}
+          requireDates={usesSprints}
+          onClose={() => setEditingSprint(null)}
+          // Opened to supply the missing dates → finish the activation once they're saved.
+          onSaved={(saved) => {
+            if (editingSprint.forActivation) {
+              activateSprint(saved.id).unwrap().catch(fail);
+            }
           }}
         />
       )}

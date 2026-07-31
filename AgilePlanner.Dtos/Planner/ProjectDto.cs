@@ -49,6 +49,9 @@ namespace AgilePlanner.Dtos.Planner
         /// <summary>When true, any signed-in user can view the project read-only.</summary>
         public bool IsPublic { get; set; }
 
+        /// <summary>True when the requesting user has starred this project (dashboard pinning).</summary>
+        public bool IsFavorite { get; set; }
+
         /// <summary>Raw setting: true=archive deleted cards, false=delete permanently, null=inherit.</summary>
         public bool? ArchiveDeletedCards { get; set; }
 

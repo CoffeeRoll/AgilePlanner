@@ -1,0 +1,273 @@
+# Default values for the agileplanner chart.
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Public hostname the SPA and the API are served on. Both share one origin — the SPA calls
+# /api relatively, so a split-origin setup would need CORS and a config.js apiUrl change.
+host: agileplanner.local
+
+image:
+  # Registry prefix applied to every image, e.g. "ghcr.io/coffeeroll". Empty = Docker Hub /
+  # local daemon.
+  registry: ""
+  pullPolicy: IfNotPresent
+  # Names of pre-created image pull secrets.
+  pullSecrets: []
+
+# ---------------------------------------------------------------------------------------
+# API (AgilePlanner.ApiService)
+# ---------------------------------------------------------------------------------------
+api:
+  image:
+    repository: agileplanner-api
+    # Defaults to .Chart.AppVersion.
+    tag: ""
+  replicaCount: 2
+  # Container port. .NET listens on ASPNETCORE_HTTP_PORTS, set from this value.
+  port: 8080
+  # Production disables the /health and /alive endpoints (see probes below).
+  environment: Production
+  service:
+    type: ClusterIP
+    annotations: {}
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  # Extra environment variables, e.g. plugin configuration:
+  #   - name: ResourceProviders__Gitea__BaseUrl
+  #     value: http://gitea:3000
+  extraEnv: []
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ---------------------------------------------------------------------------------------
+# Web (AgilePlanner.WebReact — nginx serving the SPA)
+# ---------------------------------------------------------------------------------------
+web:
+  image:
+    repository: agileplanner-web
+    tag: ""
+  replicaCount: 2
+  port: 80
+  service:
+    type: ClusterIP
+    annotations: {}
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  extraEnv: []
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ---------------------------------------------------------------------------------------
+# Database migrations (AgilePlanner.ApiMigrationService)
+#
+# Runs as a Helm pre-install/pre-upgrade hook so the schema is current before any new API
+# pod serves traffic. The migrator waits for the database itself and exits 0/1, so a
+# failure fails the release instead of letting the API start on a stale schema.
+# ---------------------------------------------------------------------------------------
+migration:
+  enabled: true
+  image:
+    repository: agileplanner-migrations
+    tag: ""
+  backoffLimit: 3
+  # Give a long migration room to finish before Kubernetes kills the Job.
+  activeDeadlineSeconds: 600
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  podAnnotations: {}
+
+# ---------------------------------------------------------------------------------------
+# PostgreSQL connection — for an EXISTING database (see `postgres` below to bundle one).
+# ---------------------------------------------------------------------------------------
+database:
+  # Full Npgsql connection string. Read by the API and migrator as
+  # ConnectionStrings__postgresdb. Ignored when existingSecret is set.
+  # e.g. "Host=postgres;Port=5432;Database=agileplanner;Username=agileplanner;Password=..."
+  connectionString: ""
+  # Prefer this over connectionString so the password never sits in values/release history.
+  existingSecret: ""
+  existingSecretKey: connection-string
+
+# ---------------------------------------------------------------------------------------
+# Bundled PostgreSQL — FOR TESTING/DEMO ONLY.
+#
+# Turn this on to have the chart deploy a single-instance Postgres and wire the app to it
+# automatically (you then leave `database.*` blank). It is a plain `postgres` image with one
+# replica — no HA, no backups, no tuning. Use a managed database for anything real.
+# ---------------------------------------------------------------------------------------
+postgres:
+  deploy: false
+  image: postgres:18.3
+  auth:
+    username: agileplanner
+    database: agileplanner
+    # Password for the bundled DB. Left blank, the chart generates one on first install and
+    # reuses it on upgrades (via a lookup of its own Secret). Ignored unless deploy is true.
+    password: ""
+  persistence:
+    enabled: true
+    size: 8Gi
+    # "" uses the cluster default StorageClass.
+    storageClass: ""
+  service:
+    port: 5432
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# ---------------------------------------------------------------------------------------
+# Keycloak
+# ---------------------------------------------------------------------------------------
+keycloak:
+  # BROWSER-facing base URL. Baked into the SPA's config.js, which logs in with a direct
+  # grant straight from the browser — so this must be reachable from the user's machine,
+  # not just from inside the cluster. Even with the bundled Keycloak below, set this to
+  # however you expose it (an ingress host, or http://localhost:8080 for a port-forward).
+  url: https://keycloak.example.com
+  # URL the API uses to fetch OIDC metadata. Defaults to `url`, or to the bundled Keycloak's
+  # in-cluster Service when `deploy` is true. Set explicitly to reach an existing Keycloak at
+  # an internal address (e.g. http://keycloak.identity:8080).
+  # NOTE: the token issuer must still match what the browser used, or validation fails.
+  internalUrl: ""
+  realm: agileplanner
+  clientId: agileplanner-spa
+
+  # --- Bundled Keycloak — FOR TESTING/DEMO ONLY. ---
+  # Deploys Keycloak in dev mode (start-dev). Not hardened; do not expose it publicly as-is.
+  # Pair with identity.provision below to create the realm, SPA client, and users so login
+  # works out of the box. `url` above still has to be browser-reachable (KC_HOSTNAME is set
+  # from it so the token issuer stays stable no matter how you reach Keycloak).
+  deploy: false
+  image: quay.io/keycloak/keycloak:26.6
+  admin:
+    # Bootstrap admin for the Keycloak master realm (the admin console + the provisioner's
+    # admin API calls). NOT the account you log into AgilePlanner with — that is
+    # identity.adminUser. Blank password → generated and reused like the DB password.
+    username: admin
+    password: ""
+  persistence:
+    # Persists Keycloak's embedded H2 database so the realm survives a pod restart. Turn off
+    # for a purely ephemeral demo.
+    enabled: true
+    size: 1Gi
+    storageClass: ""
+  service:
+    port: 8080
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+# ---------------------------------------------------------------------------------------
+# Identity provisioning (AgilePlanner.IdentityProvisioner) — FOR TESTING/DEMO ONLY.
+#
+# Runs as a Helm hook Job that creates the realm, the SPA client, and seeds users BOTH in
+# Keycloak AND as application-user rows (the API resolves callers against those rows, so
+# without this you can authenticate but have no identity in the app). Needs admin access to
+# Keycloak (keycloak.admin) and the database. Ordered after migrations.
+# ---------------------------------------------------------------------------------------
+identity:
+  provision: false
+  image:
+    repository: agileplanner-identity
+    tag: ""
+  # The account you sign into AgilePlanner with. It receives the realm "admin" role, which
+  # makes it a system administrator in the app. The provisioner also seeds a few non-admin
+  # members (member / alice / bob) from its own defaults for multi-user testing.
+  adminUser:
+    username: admin
+    password: Admin123!
+    email: admin@agileplanner.local
+    firstName: Default
+    lastName: Admin
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+# ---------------------------------------------------------------------------------------
+# Ingress (Traefik)
+# ---------------------------------------------------------------------------------------
+ingress:
+  enabled: true
+  # "IngressRoute" uses Traefik's CRD (richer routing, needs the CRDs installed).
+  # "Ingress" emits a plain networking.k8s.io Ingress for portability.
+  kind: IngressRoute
+
+  # --- IngressRoute options ---
+  entryPoints:
+    - websecure
+  # Extra Traefik middlewares to attach, e.g. [{name: redirect-https}].
+  middlewares: []
+
+  # --- Ingress options ---
+  className: traefik
+  annotations: {}
+
+  tls:
+    enabled: true
+    # Existing TLS secret. Leave empty with certResolver set to let Traefik/ACME issue.
+    secretName: ""
+    # Traefik cert resolver name (IngressRoute only), e.g. "letsencrypt".
+    certResolver: ""
+
+# ---------------------------------------------------------------------------------------
+# Probes
+#
+# IMPORTANT: ServiceDefaults only maps /health and /alive when the app runs in the
+# Development environment, so an HTTP probe against them 404s on a Production image.
+# TCP is therefore the default. Switch to http only after exposing those endpoints.
+# ---------------------------------------------------------------------------------------
+probes:
+  # tcp | http
+  type: tcp
+  liveness:
+    initialDelaySeconds: 20
+    periodSeconds: 20
+    timeoutSeconds: 3
+    failureThreshold: 3
+  readiness:
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+  # Paths used when type is "http".
+  livenessPath: /alive
+  readinessPath: /health
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Pod-level security context. Left permissive by default because the web image's entrypoint
+# writes nginx config, /config.js, and a fallback TLS cert at startup — it needs a writable
+# filesystem and root to bind port 80.
+podSecurityContext: {}
+securityContext: {}

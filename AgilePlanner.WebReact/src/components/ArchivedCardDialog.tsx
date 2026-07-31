@@ -16,6 +16,7 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { useGetCommentsQuery } from "../store/api";
 import type { CardDto } from "../types";
 import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
+import MarkdownView from "./MarkdownView";
 import UserAvatar from "./UserAvatar";
 
 interface Props {
@@ -99,7 +100,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
                   <Typography variant="caption" color="text.secondary">
                     <b>{c.authorName}</b> · {new Date(c.createdAt).toLocaleString()}
                   </Typography>
-                  <Typography variant="body2">{c.body}</Typography>
+                  <MarkdownView>{c.body}</MarkdownView>
                 </Box>
               ))}
             </Stack>

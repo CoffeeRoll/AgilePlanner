@@ -1,0 +1,287 @@
+# AgilePlanner.PluginSdk
+
+The contract assembly shared by the host and every plugin. It contains **only interfaces and
+plain data types** — no host logic, no persistence types, no EF, no controllers. A plugin
+references this one package, implements the interfaces it cares about, and is discovered at
+startup; the host never references plugin assemblies back.
+
+That one-way dependency is the point of the project: it is the entire surface a plugin can
+see, so the host is free to change everything behind it.
+
+> This document describes the SDK **file by file**. For the authoring workflow — how to build,
+> deploy, and configure a plugin end to end — see [PLUGINS.md](../PLUGINS.md).
+
+## How the pieces fit
+
+There is exactly one required interface. Everything else is opt-in.
+
+```
+IAgilePlannerPlugin          ← required entry point; registers services
+└── ConfigureServices(...)
+    ├── IResourceProvider          reference graph (resolve / refresh / search / content)
+    ├── IRepositoryProvider        source control: list repos, create branches
+    ├── IPipelineRunner            CI: trigger a run of a linked job
+    ├── IMemberContactProvider     resolve members to chat handles
+    ├── IWikiPageProvisioner       provision external wiki pages
+    ├── ICardFieldContributor      extra fields in the card editor
+    └── ICardLifecycleHook         react to card created/updated/deleted
+```
+
+Two conventions run through every capability interface:
+
+- **`Key`** — a stable string (`"gitea"`, `"jenkins"`) that identifies the implementation.
+  It is persisted on resolved refs, namespaces stored plugin state, and matches a capability
+  to its resource provider. Changing it orphans existing data.
+- **Never throw for expected failures.** Unreachable services, bad credentials, and missing
+  records are normal operating conditions. Return empty, null, or a result object carrying an
+  error message. The host treats an exception as a bug, logs it, and moves on.
+
+Capabilities are filtered per project by the host's `PluginGate`, so an administrator
+disabling a plugin removes its providers, fields, and hooks from that project's requests
+without any plugin-side involvement.
+
+---
+
+## File reference
+
+### `AgilePlanner.PluginSdk.csproj`
+
+The project definition. Three decisions matter to plugin authors:
+
+- **`net10.0`**, `Nullable` enabled, `ImplicitUsings` **disabled** — matching the rest of the
+  repo, so SDK files carry explicit `using` directives.
+- **`FrameworkReference` on `Microsoft.AspNetCore.App`** rather than individual NuGet
+  packages. Plugins inherit DI, configuration, options, logging, and `IHttpClientFactory`
+  *from the host's runtime*. This is what lets a deployed plugin folder be nearly
+  dependency-free — those assemblies are already loaded, so shipping copies would risk
+  loading a second, conflicting version.
+- A `Description` that points at PLUGINS.md, surfaced if the SDK is ever packed.
+
+### `IAgilePlannerPlugin.cs`
+
+**The one required interface.** At startup the host scans its plugins directory, instantiates
+every implementation it finds, and calls `ConfigureServices(IServiceCollection, IConfiguration)`.
+
+Members:
+- `Name` — display name, used in startup logs and the system settings plugin list.
+- `ConfigureServices(services, configuration)` — register providers, bind options sections,
+  add typed `HttpClient`s.
+
+Everything a plugin does flows from what it registers here. There is no manifest file, no
+attribute scanning, and no second registration step — if a capability is in the container,
+the host finds it via `IEnumerable<TCapability>` injection.
+
+### `IResourceProvider.cs`
+
+**The primary extension point**, and the plugin seam of the reference graph. A provider owns
+one class of external resource: it recognizes raw user input, normalizes it into a
+`ResourceDescriptor`, and optionally keeps it fresh, searchable, and readable in-app.
+
+Identity and ordering:
+- `Key` — provider key stored on every ref it resolves.
+- `DisplayName` — for UI labels.
+- `Priority` — resolution order, lower first; catch-all providers sit high so specific
+  providers get first refusal.
+- `Kinds` — the resource kinds it can produce, letting UIs stay provider-agnostic.
+- `InputHint` — human text describing what input it understands.
+
+Required behavior:
+- `CanResolve(input)` — a **cheap, synchronous, no-I/O** syntactic check. The registry only
+  calls `ResolveAsync` on providers that claim the input, so this is the filter that keeps
+  resolution from fanning out network calls across every plugin.
+- `ResolveAsync(input, projectId, ct)` — produces a descriptor, or `null` to pass the input to
+  the next claiming provider. **Providers should degrade rather than fail:** if the backing
+  service is down, return a descriptor built from the input alone (with `Synced = false`)
+  instead of throwing, so a paste still creates a usable link.
+- `RefreshAsync(snapshot, ct)` — re-reads live title/status/metadata for a stored ref. `null`
+  means "nothing fetched", and the caller keeps its cached values.
+
+Optional members, all with default implementations so existing plugins keep compiling:
+- `PublicBaseUrl` — browser-facing base URL, for provider-specific UI actions.
+- `SearchAsync(query, projectId, ct)` — typeahead so users can confirm a reference exists
+  before attaching it. Defaults to no hits.
+- `GetContentAsync(snapshot, ct)` — fetches the resource's **body**, not just metadata, for
+  inline rendering (the Wiki.js provider returns page markdown so requirement docs render
+  their wiki page in-app). Defaults to `null`.
+
+Also declared in this file:
+- **`ResourceSearchHit`** — a search result pairing a `Descriptor` to preview with the exact
+  `Input` string that is *guaranteed* to resolve back to it. Carrying the input rather than an
+  id is what keeps attach-from-search working through the same path as a manual paste.
+- **`ResourceContent`** — a renderable body: `Format` (currently always `"markdown"`), `Body`,
+  optional `Title` and `UpdatedAt`.
+
+### `ResourceDescriptor.cs`
+
+The two data types that move between host and provider.
+
+**`ResourceDescriptor`** — the normalized result of resolving input; everything the reference
+graph needs to create or update a node. `Provider`, `Kind`, `Uri`, and `Title` are required;
+`Url`, `ExternalId`, `Status`, and `MetadataJson` are optional enrichment.
+
+- **`Uri` is the canonical identity and the per-project dedupe key.** Two resolutions that
+  produce the same `Uri` are the same resource, so providers must normalize aggressively —
+  trailing slashes, alternate hostnames (`BaseUrl` vs `PublicUrl`), and casing all have to
+  collapse to one value.
+- **`Synced`** distinguishes a descriptor backed by live provider data (sets `LastSyncedAt`)
+  from one assembled by parsing the input alone. This is what makes graceful degradation
+  visible to the host instead of silently caching a guess as fact.
+
+**`ResourceRefSnapshot`** — a read-only view of an already-stored node, handed to providers for
+`RefreshAsync` and `GetContentAsync`. Its purpose is isolation: **plugins never see the host's
+persistence types**, so entity and schema changes can't break them, and a provider cannot
+mutate stored state as a side effect of a refresh.
+
+### `ProviderEndpointOptions.cs`
+
+A shared configuration shape for providers backed by an external service. Plugins subclass it
+and bind their own section (e.g. `ResourceProviders:Gitea`).
+
+- `BaseUrl` — API-reachable base URL, used for enrichment calls.
+- `PublicUrl` — browser-facing URL when it differs from `BaseUrl`. Both exist because a
+  containerized deployment reaches a service at one address while users paste links from
+  another; **pasted input is matched against both**, so a link a user copied from their
+  browser still resolves.
+- `Token` — optional API token for authenticated enrichment.
+- `Username` / `Password` — service-account credentials as an alternative for services where
+  the provider logs in itself (Wiki.js uses its local admin).
+
+### `IRepositoryProvider.cs`
+
+**Optional capability: source-control hosting.** Powers the "create a branch from this task"
+flow and repository pickers. The host fans out to every registered provider (gated per
+project), so the UI never names a specific service.
+
+Interface members: `Key`, `DisplayName`, `ListRepositoriesAsync(ct)`,
+`ListBranchesAsync(repoFullName, ct)`, and
+`CreateBranchAsync(repoFullName, newBranch, fromBranch, ct)`.
+
+Supporting types:
+- **`RepositoryInfo`** — `FullName` (provider-scoped, e.g. `owner/repo`), `DefaultBranch`,
+  `HtmlUrl` for the browser, and `CloneUrl` for a CI agent. The two URLs are separate because
+  the audiences are.
+- **`CreatedBranch`** — the new branch's `Name` and, when constructible, its `Url`.
+- **`BranchCreationResult`** — either a `Branch` or a user-presentable `Error` string, built
+  through the `Ok(...)` / `Fail(...)` factories. This is the file's clearest expression of the
+  no-throw rule: branch creation fails for *ordinary* reasons (name conflict, auth, service
+  down), and each deserves a specific message rather than a generic 500. List operations
+  follow the same principle by returning empty on failure.
+
+### `IPipelineRunner.cs`
+
+**Optional capability: triggering CI runs.** The host locates a pipeline's linked CI job
+reference (a Jenkins job attached in its references panel), then hands the job URL to whichever
+runner's `Key` matches that reference's provider.
+
+Interface members: `Key`, `DisplayName`, `CanRun(jobUrl)`, and
+`TriggerAsync(jobUrl, context, ct)`.
+
+Supporting types:
+- **`PipelineRunContext`** — who is triggering and what to run.
+  - `UserName` for attribution.
+  - `UserAccessToken` — the caller's SSO access token, forwarded verbatim. Because every
+    service shares the same Keycloak realm, a runner can trigger the build **as the requesting
+    user** rather than as a service account. It may be null, and runners must fall back to
+    their own credentials.
+  - `Definition` — the pipeline text (e.g. a Jenkinsfile). When the CI service supports it,
+    runners sync this onto the job before triggering, so the stages the user edited in
+    AgilePlanner are what actually execute. Null means "trigger the job as-is".
+- **`PipelineRunResult`** — `Started`, a human-readable `Message` (`"Build queued"`,
+  `"Jenkins rejected the request…"`), and a `Url` to watch the run or queue item. As
+  elsewhere, failure is a result with `Started = false`, never an exception.
+
+### `IMemberContactProvider.cs`
+
+**Optional capability: resolving project members to their identities on an external
+communication service** (team chat, forums). Powers the contact chips on the project Team page.
+
+Interface members: `Key`, `DisplayName`, and `GetContactsAsync(emails, ct)` — a **batch**
+lookup, so rendering a team page is one call rather than one per member.
+
+**`MemberContact`** carries the `Email` it was resolved from, the user's **current** `Handle`
+on the service, and an optional deep-link `Url` that opens a conversation.
+
+The deliberate design note here: **lookups are live and handles are never persisted.** When
+someone renames themselves on the chat service, the next fetch simply reflects it — there is
+no sync job and no stale-cache class of bug. Emails with no account are absent from the
+result; an unreachable service returns empty.
+
+### `IWikiPageProvisioner.cs`
+
+**Optional capability: provisioning documentation pages in an external wiki.** The
+requirements editor uses the first registered implementation for its "Edit on Wiki.js" flow;
+with no implementation registered, the feature stays hidden rather than erroring.
+
+A single method, `EnsurePageAsync(path, title, markdown, ct)`, with carefully chosen
+semantics: it creates the page seeded with the given markdown **only when it doesn't already
+exist**, and never overwrites an existing page. That makes it safe to call repeatedly from the
+UI — the seed content is a starting point, not a template the host keeps re-imposing over
+someone's edits. Returns `null` when the wiki is unconfigured or unreachable.
+
+**`WikiPageLink`** is a record of the page's `Url` and `EditUrl`, separated because a wiki's
+view and edit routes differ.
+
+### `ICardFieldContributor.cs`
+
+**Optional capability: contributing extra fields to work items**, without touching the core
+`Card` schema and — notably — **without any frontend plugin code**. The card editor renders
+the declared fields generically.
+
+Interface members: `Key` (namespaces stored values and groups the fields), `DisplayName`
+(section heading in the editor), and `Fields`, which is static per contributor and computed
+once at startup.
+
+**`CardFieldDefinition`** declares one field: `Key`, `Label`, a `Type` of `"text"` (default),
+`"number"`, `"date"`, or `"select"`, `Options` for a select, and an optional `Placeholder`.
+
+Storage is namespaced: values live in the card's plugin state under
+`{contributor key}.{field key}`, so two plugins can both contribute a `priority` field without
+collision. Fields are advertised per project through the plugin gate, and **disabling a plugin
+hides its fields while keeping stored values** — re-enabling it restores the data rather than
+having quietly discarded it.
+
+### `ICardLifecycleHook.cs`
+
+**Optional capability: reacting to work items being created, updated, or deleted.** The host
+fans out to every registered hook (gated per project) **after the core operation has already
+succeeded**.
+
+Interface members: `Key`, and
+`OnCardEventAsync(lifecycleEvent, card, ct)` returning an optional dictionary of
+JSON-serializable values, which the host merges into the card's plugin state under `Key`
+(ignored for `Deleted`, where there is no card left to write to).
+
+Supporting types:
+- **`CardLifecycleEvent`** — `Created`, `Updated`, `Deleted`, with explicit numeric values.
+- **`CardSnapshot`** — `Id`, `ProjectId`, `Number` (the per-project sequence behind refs like
+  `AGP-42`), `Title`, `Type` (`0=Task, 1=Bug, 2=Story, 3=Epic, 4=Feature`), `State`,
+  `AssignedUserId`, and `CompletedAt`. It is a **plain snapshot rather than the tracked
+  entity**, so a hook cannot mutate core fields as a side effect.
+
+Two constraints are contractual, not advisory: hooks **must be fast**, since they run inline
+after the operation, and **must not throw for expected failures**. A throwing hook is logged
+and skipped — it never fails the user's save. Combined with running post-commit, this means a
+misbehaving plugin cannot corrupt or block core card operations.
+
+---
+
+## Implementation status in this repo
+
+The four bundled plugins cover most of the surface:
+
+| Interface | Implemented by |
+| --- | --- |
+| `IAgilePlannerPlugin` | Gitea, Wiki.js, Jenkins, Mattermost |
+| `IResourceProvider` | Gitea, Wiki.js, Jenkins |
+| `IRepositoryProvider` | Gitea |
+| `IPipelineRunner` | Jenkins |
+| `IMemberContactProvider` | Mattermost |
+| `IWikiPageProvisioner` | Wiki.js (on the same class as its resource provider) |
+| `ICardFieldContributor` | *none yet* — host side is wired up |
+| `ICardLifecycleHook` | *none yet* — host side is wired up |
+
+The last two are fully supported by the host (`CardService` injects
+`IEnumerable<ICardLifecycleHook>` and `IEnumerable<ICardFieldContributor>`; `CardsController`
+serves contributed fields per project; the React card editor renders them generically) but
+have no in-repo plugin exercising them. A new plugin can use them without host changes —
+though as untried paths they deserve closer testing than the rest.

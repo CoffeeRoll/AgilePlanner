@@ -58,6 +58,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<SystemSetting> SystemSettings { get; set; }
 
+        public DbSet<ProjectFavorite> ProjectFavorites { get; set; }
+
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
         {
@@ -77,6 +79,19 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                     j => j.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId),
                     j => j.HasOne(m => m.Project).WithMany().HasForeignKey(m => m.ProjectId),
                     j => j.HasKey(m => new { m.ProjectId, m.UserId }));
+
+            // A user stars a project at most once. Cascading from both sides keeps the table
+            // self-cleaning: deleting a project or a user takes their stars with it.
+            modelBuilder.Entity<ProjectFavorite>(b =>
+            {
+                b.HasKey(f => new { f.ProjectId, f.UserId });
+                b.HasOne(f => f.Project).WithMany().HasForeignKey(f => f.ProjectId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                b.HasOne(f => f.User).WithMany().HasForeignKey(f => f.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                // The dashboard reads one user's stars at a time.
+                b.HasIndex(f => f.UserId);
+            });
 
             // Reference graph: nodes are deduplicated per project by canonical URI, and edges
             // are unique per (source, target, relation) so re-attaching is idempotent.

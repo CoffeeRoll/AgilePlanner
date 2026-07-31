@@ -15,7 +15,9 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    // Declares the virtual:pwa-register module used by PwaUpdatePrompt.
+    "types": ["vite-plugin-pwa/client"]
   },
   "include": ["src", "vite.config.ts"]
 }

@@ -189,11 +189,28 @@ namespace AgilePlanner.ApiService.Repositories
                 query = query.Where(c => c.Title.ToLower().Contains(t) || (number != null && c.Number == number));
             }
 
-            var total = await query.CountAsync();
-
-            // Nullable sort keys put the undated/unprioritized rows last in either direction.
+            // Nullable sort keys put the undated/unprioritized/unassigned rows last in either
+            // direction. Every sortable column in the UI has a case here.
+            // The assignee key is the correlated subquery INLINE (a lambda in a local would
+            // be a delegate, which EF can't translate) and sorts on first name falling back
+            // to username — the same leading token the table displays.
+            // TODO: Implement a more robust search/sort system that can handle multiple sort keys, e.g. "sort by state then by due date".
             query = (q.Sort, q.Descending) switch
             {
+                ("ref", false) => query.OrderBy(c => c.ProjectId).ThenBy(c => c.Number),
+                ("ref", true) => query.OrderByDescending(c => c.ProjectId).ThenByDescending(c => c.Number),
+                ("type", false) => query.OrderBy(c => c.Type),
+                ("type", true) => query.OrderByDescending(c => c.Type),
+                ("state", false) => query.OrderBy(c => c.State),
+                ("state", true) => query.OrderByDescending(c => c.State),
+                ("assignee", false) => query
+                    .OrderBy(c => c.AssignedUserId == null)
+                    .ThenBy(c => _context.Users.Where(u => u.Id == c.AssignedUserId).Select(u => u.FirstName ?? u.Username).FirstOrDefault())
+                    .ThenBy(c => _context.Users.Where(u => u.Id == c.AssignedUserId).Select(u => u.LastName).FirstOrDefault()),
+                ("assignee", true) => query
+                    .OrderBy(c => c.AssignedUserId == null)
+                    .ThenByDescending(c => _context.Users.Where(u => u.Id == c.AssignedUserId).Select(u => u.FirstName ?? u.Username).FirstOrDefault())
+                    .ThenByDescending(c => _context.Users.Where(u => u.Id == c.AssignedUserId).Select(u => u.LastName).FirstOrDefault()),
                 ("created", false) => query.OrderBy(c => c.CreatedAt),
                 ("created", true) => query.OrderByDescending(c => c.CreatedAt),
                 ("due", false) => query.OrderBy(c => c.DueDate == null).ThenBy(c => c.DueDate),
@@ -205,6 +222,8 @@ namespace AgilePlanner.ApiService.Repositories
                 (_, false) => query.OrderBy(c => c.UpdatedAt),
                 _ => query.OrderByDescending(c => c.UpdatedAt),
             };
+
+            var total = await query.CountAsync();
 
             var items = await ((IOrderedQueryable<Card>)query).ThenBy(c => c.Id)
                 .Skip(q.Offset)
