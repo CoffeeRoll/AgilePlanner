@@ -390,16 +390,25 @@ export default function TestPlanEditor({
           </Stack>
         )}
 
-        {/* Runs */}
+        {/* Recent runs — the full history lives on the runs page. */}
         <Divider />
-        <Typography variant="subtitle1">Runs</Typography>
+        <Stack direction="row" alignItems="center" spacing={1}>
+          <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
+            Recent runs
+          </Typography>
+          {runs.length > 0 && (
+            <Button size="small" onClick={() => navigate(`/projects/${plan.projectId}/testplans/${plan.id}/runs`)}>
+              View all runs ({runs.length}) →
+            </Button>
+          )}
+        </Stack>
         {runs.length === 0 ? (
           <Typography variant="body2" color="text.secondary">
             Never run.{canEdit ? " Save the plan, then click Run to execute it step by step." : ""}
           </Typography>
         ) : (
           <List dense disablePadding>
-            {runs.map((r) => (
+            {runs.slice(0, 3).map((r) => (
               <ListItemButton key={r.id} onClick={() => navigate(`/projects/${plan.projectId}/testruns/${r.id}`)}>
                 <ListItemText
                   primary={

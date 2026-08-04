@@ -472,18 +472,22 @@ export const api = createApi({
     }),
     startTestRun: build.mutation<TestRunDto, { testPlanId: number }>({
       query: (body) => ({ url: "testruns", method: "POST", body }),
-      invalidatesTags: ["TestRuns", "Resources"],
+      // A new run changes the plan's last-run summary on the browse list.
+      invalidatesTags: ["TestRuns", "TestPlans", "Resources"],
     }),
     updateTestRun: build.mutation<TestRunDto, { id: number; body: UpdateTestRunDto }>({
       query: ({ id, body }) => ({ url: `testruns/${id}`, method: "PUT", body }),
-      // Run refs cache their status in the graph, so refresh those rows too.
-      invalidatesTags: ["TestRuns", "Resources"],
+      // Run refs cache their status in the graph, and the plan's last-run summary changes.
+      invalidatesTags: ["TestRuns", "TestPlans", "Resources"],
     }),
     updateTestRunStep: build.mutation<TestRunStepDto, { stepId: number; body: UpdateTestRunStepDto }>({
       query: ({ stepId, body }) => ({ url: `testruns/steps/${stepId}`, method: "PUT", body }),
       invalidatesTags: ["TestRuns"],
     }),
-    // (Test runs are deliberately never deleted from the UI — they're historical records.)
+    deleteTestRun: build.mutation<void, number>({
+      query: (id) => ({ url: `testruns/${id}`, method: "DELETE" }),
+      invalidatesTags: ["TestRuns", "TestPlans", "Resources"],
+    }),
 
     deleteTestPlan: build.mutation<void, number>({
       query: (id) => ({ url: `testplans/${id}`, method: "DELETE" }),
@@ -829,6 +833,7 @@ export const {
   useStartTestRunMutation,
   useUpdateTestRunMutation,
   useUpdateTestRunStepMutation,
+  useDeleteTestRunMutation,
   useCreateTestPlanMutation,
   useUpdateTestPlanMutation,
   useDeleteTestPlanMutation,

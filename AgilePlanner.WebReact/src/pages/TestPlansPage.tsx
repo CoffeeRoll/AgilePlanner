@@ -168,6 +168,7 @@ export default function TestPlansPage() {
   }, [testPlans, search, statusFilter, lastRunFilter, sort, descending]);
 
   const openEditor = (id: number) => navigate(`/projects/${projectId}/testplans/${id}`);
+  const viewRuns = (id: number) => navigate(`/projects/${projectId}/testplans/${id}/runs`);
 
   const create = (title: string, description: string) => {
     createTestPlan({ projectId, title: title.trim(), body: description.trim() || undefined })
@@ -347,6 +348,7 @@ export default function TestPlansPage() {
                   canEdit={canEdit}
                   onOpen={() => openEditor(plan.id)}
                   onRun={() => runPlan(plan)}
+                  onViewRuns={() => viewRuns(plan.id)}
                   onDelete={() => setConfirmDelete(plan)}
                 />
               ))}
@@ -373,6 +375,7 @@ export default function TestPlansPage() {
                       canEdit={canEdit}
                       onOpen={() => openEditor(plan.id)}
                       onRun={() => runPlan(plan)}
+                      onViewRuns={() => viewRuns(plan.id)}
                       onDelete={() => setConfirmDelete(plan)}
                     />
                   ))}
@@ -409,12 +412,14 @@ function PlanCard({
   canEdit,
   onOpen,
   onRun,
+  onViewRuns,
   onDelete,
 }: {
   plan: TestPlanDto;
   canEdit: boolean;
   onOpen: () => void;
   onRun: () => void;
+  onViewRuns: () => void;
   onDelete: () => void;
 }) {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -481,6 +486,14 @@ function PlanCard({
               <MenuItem
                 onClick={() => {
                   closeMenu();
+                  onViewRuns();
+                }}
+              >
+                View runs
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  closeMenu();
                   onDelete();
                 }}
                 sx={{ color: "error.main" }}
@@ -500,12 +513,14 @@ function PlanTableRow({
   canEdit,
   onOpen,
   onRun,
+  onViewRuns,
   onDelete,
 }: {
   plan: TestPlanDto;
   canEdit: boolean;
   onOpen: () => void;
   onRun: () => void;
+  onViewRuns: () => void;
   onDelete: () => void;
 }) {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -561,6 +576,14 @@ function PlanTableRow({
               }}
             >
               Edit
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                closeMenu();
+                onViewRuns();
+              }}
+            >
+              View runs
             </MenuItem>
             <MenuItem
               onClick={() => {
