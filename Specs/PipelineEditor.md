@@ -2,11 +2,21 @@
 
 ## Status
 
-Design draft. No code written. This mirrors the test-plans redesign (`Specs/TestPlans.md`,
-implemented Aug 2026): turn the pipeline editor's one crowded master–detail page into a
-browse-first flow, with the shared-stage library promoted to its own tab. The one big difference
-is that **pipeline runs are external** (they execute on Jenkins), which changes what "last run
-status" means and rules out an in-app run-history page — see the dedicated section.
+**Implemented (Aug 2026)** across 6 phases — see git history (`Pipeline editor Phase N`). The UI is
+now a browse-first flow: a Browse hub (cards ⇄ table, search / last-CI-run filter / sort / health
+strip) with the shared stages on a second tab, and the editor on its own route. Everything below
+reflects what was built.
+
+**Key difference kept as designed:** pipeline runs are external (they execute on Jenkins), so "last
+run status" is the last-synced status of the pipeline's linked CI `job` reference (not stored by us),
+and there is **no in-app run-history page** — the run-history equivalent is **Run** (trigger) +
+**Open in CI** (link out).
+
+**Deferred by design:** a CI-status **manual refresh** (the browse shows the last-synced status with
+its time; open question 1); a persisted pipeline **run history**; an optional pipeline **description**
+field (cards show name + stages + CI status). Also, the visual editor still holds its own inline
+step rows — the shared `PipelineStepsEditor` was extracted for the stage editor but the visual editor
+wasn't refactored onto it (kept low-risk).
 
 ## Why
 

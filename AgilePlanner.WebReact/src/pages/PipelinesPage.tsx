@@ -47,16 +47,19 @@ import {
 } from "../store/api";
 import type { PipelineDto, PipelineRunResultDto } from "../types";
 import { canEditProject } from "../permissions";
-import { ciStatusInfo, isCiBuilding, isCiFail, isCiPass } from "../ciStatus";
+import { ciStatusInfo, isCiFail } from "../ciStatus";
 import { parseJenkinsfile } from "../pipelines/jenkinsfile";
+import {
+  defaultDescending,
+  filterSortPipelines,
+  isLinked,
+  type LastRunFilter,
+  type PipelineSortKey,
+} from "../pipelineBrowse";
 import StageLibrary from "../components/StageLibrary";
 
-type LastRunFilter = "all" | "passing" | "failing" | "building" | "unlinked";
-type SortKey = "ref" | "name" | "stages" | "lastrun" | "updated";
+type SortKey = PipelineSortKey;
 type ViewMode = "cards" | "table";
-
-/** Text columns default to ascending; numeric/date columns to descending. */
-const defaultDescending = (key: SortKey) => key !== "name";
 
 /** Compact relative time ("5m ago") for the CI sync stamp. */
 function timeAgo(iso: string): string {
@@ -88,8 +91,6 @@ function stageCount(definition: string): number {
   if (model) return model.stages.length;
   return definition.match(/stage\s*\(/g)?.length ?? 0;
 }
-
-const isLinked = (p: PipelineDto) => p.lastRunStatus != null || p.lastRunUrl != null;
 
 /**
  * Browse hub for a project's pipelines: scan each pipeline's name, size, and last CI-run status;
@@ -146,34 +147,11 @@ export default function PipelinesPage() {
   const failingCount = pipelines.filter((p) => isCiFail(p.lastRunStatus)).length;
   const unlinkedCount = pipelines.filter((p) => !isLinked(p)).length;
 
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const asc = (a: PipelineDto, b: PipelineDto): number => {
-      switch (sort) {
-        case "ref":
-          return a.number - b.number;
-        case "name":
-          return a.name.localeCompare(b.name);
-        case "stages":
-          return (stagesById.get(a.id) ?? 0) - (stagesById.get(b.id) ?? 0);
-        case "lastrun":
-          return (a.lastRunSyncedAt ? Date.parse(a.lastRunSyncedAt) : 0) - (b.lastRunSyncedAt ? Date.parse(b.lastRunSyncedAt) : 0);
-        default:
-          return Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
-      }
-    };
-    const dir = descending ? -1 : 1;
-    return pipelines
-      .filter((p) => {
-        if (q && !`${p.refCode} ${p.name}`.toLowerCase().includes(q)) return false;
-        if (lastRunFilter === "passing" && !isCiPass(p.lastRunStatus)) return false;
-        if (lastRunFilter === "failing" && !isCiFail(p.lastRunStatus)) return false;
-        if (lastRunFilter === "building" && !isCiBuilding(p.lastRunStatus)) return false;
-        if (lastRunFilter === "unlinked" && isLinked(p)) return false;
-        return true;
-      })
-      .sort((a, b) => dir * (asc(a, b) || a.number - b.number));
-  }, [pipelines, search, lastRunFilter, sort, descending, stagesById]);
+  const shown = useMemo(
+    () =>
+      filterSortPipelines(pipelines, { search, lastRun: lastRunFilter, sort, descending }, (p) => stagesById.get(p.id) ?? 0),
+    [pipelines, search, lastRunFilter, sort, descending, stagesById],
+  );
 
   const sortHeader = (field: SortKey, label: string, align: "left" | "right" = "left") => {
     const active = sort === field;
