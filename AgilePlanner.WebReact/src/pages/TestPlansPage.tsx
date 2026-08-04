@@ -17,12 +17,14 @@ import {
   MenuItem,
   Paper,
   Stack,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
   TableSortLabel,
+  Tabs,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -45,6 +47,7 @@ import type { TestPlanDto } from "../types";
 import { canEditProject } from "../permissions";
 import { PLAN_STATUSES, planStatusInfo } from "../testPlanStatus";
 import { runStatusInfo } from "../testRunStatus";
+import StepSetsLibrary from "../components/StepSetsLibrary";
 
 type LastRunFilter = "all" | "passing" | "failing" | "never";
 type SortKey = "ref" | "title" | "status" | "steps" | "lastrun" | "updated";
@@ -125,6 +128,7 @@ export default function TestPlansPage() {
     else chooseSort(key);
   };
 
+  const [tab, setTab] = useState(0);
   const [creatingOpen, setCreatingOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<TestPlanDto | null>(null);
 
@@ -213,27 +217,34 @@ export default function TestPlansPage() {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
-        <Box>
-          <Typography variant="h4">Test plans</Typography>
-          <Typography variant="caption" color="text.secondary">
-            Step-by-step procedures — run them and record every step's outcome.
-          </Typography>
-        </Box>
-        {canEdit && (
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingOpen(true)}>
-            New test plan
-          </Button>
-        )}
-      </Stack>
+      <Typography variant="h4">Test plans</Typography>
+      <Typography variant="caption" color="text.secondary">
+        Step-by-step procedures — run them and record every step's outcome.
+      </Typography>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ borderBottom: 1, borderColor: "divider", mt: 1, mb: 2 }}>
+        <Tab label="Test plans" />
+        <Tab label="Step sets" />
+      </Tabs>
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
+      {tab === 1 ? (
+        <StepSetsLibrary projectId={projectId} canEdit={canEdit} />
+      ) : (
+        <>
+          {canEdit && (
+            <Stack direction="row" justifyContent="flex-end" mb={1.5}>
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingOpen(true)}>
+                New test plan
+              </Button>
+            </Stack>
+          )}
 
-      {isLoading ? (
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+              {error}
+            </Alert>
+          )}
+
+          {isLoading ? (
         <Typography color="text.secondary">Loading…</Typography>
       ) : testPlans.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
@@ -403,6 +414,8 @@ export default function TestPlansPage() {
           </Button>
         </DialogActions>
       </Dialog>
+        </>
+      )}
     </Box>
   );
 }
