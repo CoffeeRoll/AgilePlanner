@@ -6,20 +6,48 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services;
 
 /// <summary>The project's stage library: reusable pipeline stages shared across pipelines.</summary>
-public class StageTemplateService(
+public partial class StageTemplateService(
     IStageTemplateRepository _templates,
+    IPipelineRepository _pipelines,
     ILogger<StageTemplateService> _logger) : IStageTemplateService
 {
+    /// <summary>The "// shared: ST-n" marker generated into a Jenkinsfile for a linked stage.</summary>
+    [GeneratedRegex(@"//\s*shared:\s*(ST-\d+)")]
+    private static partial Regex SharedStageMarker();
+
     public async Task<long?> GetProjectIdAsync(long id)
         => (await _templates.GetByIdAsync(id))?.ProjectId;
 
     public async Task<IReadOnlyList<StageTemplateDto>> GetByProjectAsync(long projectId)
-        => (await _templates.GetByProjectAsync(projectId)).Select(ToDto).ToList();
+    {
+        var templates = await _templates.GetByProjectAsync(projectId);
+
+        // "Used by N pipelines": count DISTINCT pipelines whose Jenkinsfile references each stage's
+        // ST-n marker (a definition scan — the link is a marker, not an FK).
+        var usage = new Dictionary<string, int>();
+        foreach (var pipeline in await _pipelines.GetByProjectAsync(projectId))
+        {
+            foreach (var refCode in SharedStageMarker().Matches(pipeline.Definition)
+                         .Select(m => m.Groups[1].Value)
+                         .Distinct())
+            {
+                usage[refCode] = usage.GetValueOrDefault(refCode) + 1;
+            }
+        }
+
+        return templates.Select(t =>
+        {
+            var dto = ToDto(t);
+            dto.UsedByPipelineCount = usage.GetValueOrDefault(dto.RefCode);
+            return dto;
+        }).ToList();
+    }
 
     public async Task<StageTemplateDto> AddAsync(CreateStageTemplateDto dto, string createdBy)
     {

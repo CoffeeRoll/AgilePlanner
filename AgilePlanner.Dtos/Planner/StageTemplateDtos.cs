@@ -17,6 +17,11 @@ namespace AgilePlanner.Dtos.Planner
         /// <summary>Steps as JSON ([{"type":"sh","text":"…"}, …]); opaque to the server.</summary>
         public string StepsJson { get; set; } = "[]";
 
+        /// <summary>Number of pipelines whose Jenkinsfile references this stage (its "// shared:
+        /// ST-n" marker). Informational — the link is a copy-with-back-link, not a hard dependency.
+        /// Enriched on LIST responses.</summary>
+        public int UsedByPipelineCount { get; set; }
+
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public string CreatedByName { get; set; } = string.Empty;

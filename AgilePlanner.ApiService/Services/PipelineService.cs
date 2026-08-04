@@ -17,6 +17,7 @@ namespace AgilePlanner.ApiService.Services;
 /// </summary>
 public class PipelineService(
     IPipelineRepository _pipelines,
+    IResourceRepository _resources,
     ILogger<PipelineService> _logger) : IPipelineService
 {
     /// <summary>Starter declarative Jenkinsfile for new pipelines.</summary>
@@ -55,7 +56,29 @@ public class PipelineService(
     }
 
     public async Task<IReadOnlyList<PipelineDto>> GetByProjectAsync(long projectId)
-        => (await _pipelines.GetByProjectAsync(projectId)).Select(ToDto).ToList();
+    {
+        var pipelines = await _pipelines.GetByProjectAsync(projectId);
+        if (pipelines.Count == 0)
+        {
+            return [];
+        }
+
+        // Last-run summary comes from each pipeline's linked CI "job" reference (external runs).
+        var jobByPipeline = await _resources.GetLinkedJobRefsForPipelinesAsync(
+            projectId, pipelines.Select(p => p.Id).ToList());
+
+        return pipelines.Select(p =>
+        {
+            var dto = ToDto(p);
+            if (jobByPipeline.TryGetValue(p.Id, out var job))
+            {
+                dto.LastRunStatus = job.Status;
+                dto.LastRunUrl = job.Url;
+                dto.LastRunSyncedAt = job.LastSyncedAt;
+            }
+            return dto;
+        }).ToList();
+    }
 
     public async Task<PipelineDto> AddAsync(CreatePipelineDto dto, string createdBy)
     {

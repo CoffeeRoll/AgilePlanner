@@ -444,6 +444,14 @@ export interface PipelineDto {
   createdAt: string;
   updatedAt: string;
   createdByName: string;
+  // Linked-CI summary (enriched on list responses; from the linked "job" reference, since
+  // pipelines run externally). Null when no CI job is linked.
+  /** The linked CI job's last status ("success" | "failure" | "building" | …). */
+  lastRunStatus?: string | null;
+  /** The linked CI job's browser URL, for "Open in CI". */
+  lastRunUrl?: string | null;
+  /** When that CI status was last synced from the provider. */
+  lastRunSyncedAt?: string | null;
 }
 
 export interface CreatePipelineDto {
@@ -467,6 +475,9 @@ export interface StageTemplateDto {
   name: string;
   /** Steps as JSON ([{"type":"sh","text":"…"}, …]). */
   stepsJson: string;
+  /** How many pipelines reference this stage (its "// shared: ST-n" marker). Enriched on list
+   * responses. Informational — a stage link is a copy-with-back-link, not a hard dependency. */
+  usedByPipelineCount: number;
   createdAt: string;
   updatedAt: string;
   createdByName: string;
