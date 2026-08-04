@@ -154,6 +154,17 @@ export default function TestPlanEditor({
   const dirty = planDirty || stepsDirty;
   const busy = savingPlan || savingSteps;
 
+  // Warn before a browser refresh/close would drop unsaved edits.
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
+
   const save = async () => {
     try {
       if (planDirty) {

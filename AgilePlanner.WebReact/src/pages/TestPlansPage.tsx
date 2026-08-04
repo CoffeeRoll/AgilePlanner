@@ -47,14 +47,11 @@ import type { TestPlanDto } from "../types";
 import { canEditProject } from "../permissions";
 import { PLAN_STATUSES, planStatusInfo } from "../testPlanStatus";
 import { runStatusInfo } from "../testRunStatus";
+import { defaultDescending, filterSortPlans, type LastRunFilter, type PlanSortKey } from "../testPlanBrowse";
 import StepSetsLibrary from "../components/StepSetsLibrary";
 
-type LastRunFilter = "all" | "passing" | "failing" | "never";
-type SortKey = "ref" | "title" | "status" | "steps" | "lastrun" | "updated";
+type SortKey = PlanSortKey;
 type ViewMode = "cards" | "table";
-
-/** Text columns default to ascending; numeric/date columns to descending. */
-const defaultDescending = (key: SortKey) => key !== "title" && key !== "status";
 
 /** Compact relative time ("2d ago") for the last-run stamp. */
 function timeAgo(iso: string): string {
@@ -135,41 +132,10 @@ export default function TestPlansPage() {
   const failingCount = testPlans.filter((t) => t.lastRunStatus === "failed").length;
   const neverRunCount = testPlans.filter((t) => t.runCount === 0).length;
 
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const statusRank = (s: string) => {
-      const i = PLAN_STATUSES.findIndex((x) => x.value === s);
-      return i < 0 ? PLAN_STATUSES.length : i;
-    };
-    // Ascending comparator per column; the descending flag flips it.
-    const asc = (a: TestPlanDto, b: TestPlanDto): number => {
-      switch (sort) {
-        case "ref":
-          return a.number - b.number;
-        case "title":
-          return a.title.localeCompare(b.title);
-        case "status":
-          return statusRank(a.status) - statusRank(b.status);
-        case "steps":
-          return a.stepCount - b.stepCount;
-        case "lastrun":
-          return (a.lastRunAt ? Date.parse(a.lastRunAt) : 0) - (b.lastRunAt ? Date.parse(b.lastRunAt) : 0);
-        default:
-          return Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
-      }
-    };
-    const dir = descending ? -1 : 1;
-    return testPlans
-      .filter((t) => {
-        if (q && !`${t.refCode} ${t.title} ${t.body}`.toLowerCase().includes(q)) return false;
-        if (statusFilter && t.status !== statusFilter) return false;
-        if (lastRunFilter === "passing" && t.lastRunStatus !== "passed") return false;
-        if (lastRunFilter === "failing" && t.lastRunStatus !== "failed") return false;
-        if (lastRunFilter === "never" && t.runCount !== 0) return false;
-        return true;
-      })
-      .sort((a, b) => dir * (asc(a, b) || a.number - b.number));
-  }, [testPlans, search, statusFilter, lastRunFilter, sort, descending]);
+  const shown = useMemo(
+    () => filterSortPlans(testPlans, { search, status: statusFilter, lastRun: lastRunFilter, sort, descending }),
+    [testPlans, search, statusFilter, lastRunFilter, sort, descending],
+  );
 
   const openEditor = (id: number) => navigate(`/projects/${projectId}/testplans/${id}`);
   const viewRuns = (id: number) => navigate(`/projects/${projectId}/testplans/${id}/runs`);

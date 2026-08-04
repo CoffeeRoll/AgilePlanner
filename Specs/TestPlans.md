@@ -2,8 +2,17 @@
 
 ## Status
 
-Design draft. No code written. This proposes restructuring the test-plans UI from one crowded
-page into a browse-first flow with dedicated pages for editing and run history.
+**Implemented (Aug 2026)** across the 8 phases below — see git history (`Test plans Phase N`).
+The UI is now a browse-first flow: a Browse hub (cards ⇄ table, search / status / last-run filters,
+sort, health strip), the editor and run history on their own routes, and a Step sets library with
+its own editor. This document is the original design; everything below reflects what was built.
+
+**Deferred by design** (noted where relevant): plan **labels / suites** (the heavier organization
+primitive — search + filters + the table cover findability for now); a **markdown-rendered** card
+snippet (kept a plain-text clamp — robust and predictable); **multi-select** status filter (single
+select); an in-app unsaved-changes **route blocker** (a `beforeunload` guard covers refresh/close);
+success **toasts** (return-to-browse + list refresh give the feedback); **duplicate plan** (only
+duplicate-set shipped).
 
 ## Why
 
