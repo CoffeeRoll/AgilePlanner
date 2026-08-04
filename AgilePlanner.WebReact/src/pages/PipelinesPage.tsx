@@ -19,12 +19,14 @@ import {
   Paper,
   Snackbar,
   Stack,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
   TableSortLabel,
+  Tabs,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -47,6 +49,7 @@ import type { PipelineDto, PipelineRunResultDto } from "../types";
 import { canEditProject } from "../permissions";
 import { ciStatusInfo, isCiBuilding, isCiFail, isCiPass } from "../ciStatus";
 import { parseJenkinsfile } from "../pipelines/jenkinsfile";
+import StageLibrary from "../components/StageLibrary";
 
 type LastRunFilter = "all" | "passing" | "failing" | "building" | "unlinked";
 type SortKey = "ref" | "name" | "stages" | "lastrun" | "updated";
@@ -128,6 +131,7 @@ export default function PipelinesPage() {
     else chooseSort(key);
   };
 
+  const [tab, setTab] = useState(0);
   const [creatingOpen, setCreatingOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<PipelineDto | null>(null);
   const [runResult, setRunResult] = useState<PipelineRunResultDto | null>(null);
@@ -219,27 +223,34 @@ export default function PipelinesPage() {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
-        <Box>
-          <Typography variant="h4">Pipelines</Typography>
-          <Typography variant="caption" color="text.secondary">
-            CI/CD definitions — linked to the Jenkins jobs that run them and the work they deliver.
-          </Typography>
-        </Box>
-        {canEdit && (
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingOpen(true)}>
-            New pipeline
-          </Button>
-        )}
-      </Stack>
+      <Typography variant="h4">Pipelines</Typography>
+      <Typography variant="caption" color="text.secondary">
+        CI/CD definitions — linked to the Jenkins jobs that run them and the work they deliver.
+      </Typography>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ borderBottom: 1, borderColor: "divider", mt: 1, mb: 2 }}>
+        <Tab label="Pipelines" />
+        <Tab label="Stage library" />
+      </Tabs>
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
+      {tab === 1 ? (
+        <StageLibrary projectId={projectId} canEdit={canEdit} />
+      ) : (
+        <>
+          {canEdit && (
+            <Stack direction="row" justifyContent="flex-end" mb={1.5}>
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingOpen(true)}>
+                New pipeline
+              </Button>
+            </Stack>
+          )}
 
-      {isLoading ? (
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+              {error}
+            </Alert>
+          )}
+
+          {isLoading ? (
         <Typography color="text.secondary">Loading…</Typography>
       ) : pipelines.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
@@ -416,6 +427,8 @@ export default function PipelinesPage() {
           )
         }
       />
+        </>
+      )}
     </Box>
   );
 }
