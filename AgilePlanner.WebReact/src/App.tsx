@@ -21,6 +21,7 @@ const TestPlanEditorPage = lazy(() => import("./pages/TestPlanEditorPage"));
 const TestPlanRunsPage = lazy(() => import("./pages/TestPlanRunsPage"));
 const TestRunPage = lazy(() => import("./pages/TestRunPage"));
 const PipelinesPage = lazy(() => import("./pages/PipelinesPage"));
+const PipelineEditorPage = lazy(() => import("./pages/PipelineEditorPage"));
 const TimelinePage = lazy(() => import("./pages/TimelinePage"));
 const ProgramDashboardPage = lazy(() => import("./pages/ProgramDashboardPage"));
 const SearchPage = lazy(() => import("./pages/SearchPage"));
@@ -56,6 +57,7 @@ export default function App() {
             <Route path="/projects/:projectId/testplans/:planId/runs" element={<TestPlanRunsPage />} />
             <Route path="/projects/:projectId/testruns/:runId" element={<TestRunPage />} />
             <Route path="/projects/:projectId/pipelines" element={<PipelinesPage />} />
+            <Route path="/projects/:projectId/pipelines/:pipelineId" element={<PipelineEditorPage />} />
             <Route path="/projects/:projectId/poker" element={<PokerPage />} />
             {/* One timeline editor for both kinds of project; /gantt is the legacy alias. */}
             <Route path="/projects/:projectId/gantt" element={<TimelinePage />} />
