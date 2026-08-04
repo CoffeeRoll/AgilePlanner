@@ -19,13 +19,23 @@ import {
   Paper,
   Snackbar,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TableSortLabel,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
+import ViewModuleIcon from "@mui/icons-material/ViewModule";
+import ViewListIcon from "@mui/icons-material/ViewList";
 import {
   useCreatePipelineMutation,
   useDeletePipelineMutation,
@@ -39,7 +49,11 @@ import { ciStatusInfo, isCiBuilding, isCiFail, isCiPass } from "../ciStatus";
 import { parseJenkinsfile } from "../pipelines/jenkinsfile";
 
 type LastRunFilter = "all" | "passing" | "failing" | "building" | "unlinked";
-type SortKey = "updated" | "name" | "lastrun" | "stages";
+type SortKey = "ref" | "name" | "stages" | "lastrun" | "updated";
+type ViewMode = "cards" | "table";
+
+/** Text columns default to ascending; numeric/date columns to descending. */
+const defaultDescending = (key: SortKey) => key !== "name";
 
 /** Compact relative time ("5m ago") for the CI sync stamp. */
 function timeAgo(iso: string): string {
@@ -97,16 +111,54 @@ export default function PipelinesPage() {
   const [search, setSearch] = useState("");
   const [lastRunFilter, setLastRunFilter] = useState<LastRunFilter>("all");
   const [sort, setSort] = useState<SortKey>("updated");
+  const [descending, setDescending] = useState(true);
+  const [view, setView] = useState<ViewMode>(() =>
+    (localStorage.getItem("pipelines.view") as ViewMode) || "cards",
+  );
+  const setViewMode = (v: ViewMode) => {
+    setView(v);
+    localStorage.setItem("pipelines.view", v);
+  };
+  const chooseSort = (key: SortKey) => {
+    setSort(key);
+    setDescending(defaultDescending(key));
+  };
+  const toggleSort = (key: SortKey) => {
+    if (sort === key) setDescending((d) => !d);
+    else chooseSort(key);
+  };
 
   const [creatingOpen, setCreatingOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<PipelineDto | null>(null);
   const [runResult, setRunResult] = useState<PipelineRunResultDto | null>(null);
+
+  // Stage counts parse the Jenkinsfile, so compute them once per list rather than per sort/render.
+  const stagesById = useMemo(
+    () => new Map(pipelines.map((p) => [p.id, stageCount(p.definition)])),
+    [pipelines],
+  );
+  const stagesOf = (p: PipelineDto) => stagesById.get(p.id) ?? 0;
 
   const failingCount = pipelines.filter((p) => isCiFail(p.lastRunStatus)).length;
   const unlinkedCount = pipelines.filter((p) => !isLinked(p)).length;
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const asc = (a: PipelineDto, b: PipelineDto): number => {
+      switch (sort) {
+        case "ref":
+          return a.number - b.number;
+        case "name":
+          return a.name.localeCompare(b.name);
+        case "stages":
+          return (stagesById.get(a.id) ?? 0) - (stagesById.get(b.id) ?? 0);
+        case "lastrun":
+          return (a.lastRunSyncedAt ? Date.parse(a.lastRunSyncedAt) : 0) - (b.lastRunSyncedAt ? Date.parse(b.lastRunSyncedAt) : 0);
+        default:
+          return Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
+      }
+    };
+    const dir = descending ? -1 : 1;
     return pipelines
       .filter((p) => {
         if (q && !`${p.refCode} ${p.name}`.toLowerCase().includes(q)) return false;
@@ -116,19 +168,20 @@ export default function PipelinesPage() {
         if (lastRunFilter === "unlinked" && isLinked(p)) return false;
         return true;
       })
-      .sort((a, b) => {
-        switch (sort) {
-          case "name":
-            return a.name.localeCompare(b.name);
-          case "stages":
-            return stageCount(b.definition) - stageCount(a.definition);
-          case "lastrun":
-            return (b.lastRunSyncedAt ? Date.parse(b.lastRunSyncedAt) : 0) - (a.lastRunSyncedAt ? Date.parse(a.lastRunSyncedAt) : 0);
-          default:
-            return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
-        }
-      });
-  }, [pipelines, search, lastRunFilter, sort]);
+      .sort((a, b) => dir * (asc(a, b) || a.number - b.number));
+  }, [pipelines, search, lastRunFilter, sort, descending, stagesById]);
+
+  const sortHeader = (field: SortKey, label: string, align: "left" | "right" = "left") => {
+    const active = sort === field;
+    const direction = active ? (descending ? "desc" : "asc") : "asc";
+    return (
+      <TableCell sortDirection={active ? direction : false} align={align} sx={{ whiteSpace: "nowrap" }}>
+        <TableSortLabel active={active} direction={direction} onClick={() => toggleSort(field)}>
+          {label}
+        </TableSortLabel>
+      </TableCell>
+    );
+  };
 
   const openEditor = (id: number) => navigate(`/projects/${projectId}/pipelines/${id}`);
 
@@ -219,12 +272,25 @@ export default function PipelinesPage() {
               <MenuItem value="building">Building</MenuItem>
               <MenuItem value="unlinked">Not linked</MenuItem>
             </TextField>
-            <TextField select size="small" label="Sort" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} sx={{ minWidth: 150 }}>
+            <TextField select size="small" label="Sort" value={sort} onChange={(e) => chooseSort(e.target.value as SortKey)} sx={{ minWidth: 150 }}>
               <MenuItem value="updated">Recently updated</MenuItem>
               <MenuItem value="name">Name</MenuItem>
               <MenuItem value="lastrun">Last run</MenuItem>
               <MenuItem value="stages">Stages</MenuItem>
             </TextField>
+            <Box sx={{ flexGrow: 1 }} />
+            <ToggleButtonGroup size="small" exclusive value={view} onChange={(_, v) => v && setViewMode(v)} aria-label="View mode">
+              <ToggleButton value="table" aria-label="Table view">
+                <Tooltip title="Table view">
+                  <ViewListIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+              <ToggleButton value="cards" aria-label="Card view">
+                <Tooltip title="Card view">
+                  <ViewModuleIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+            </ToggleButtonGroup>
           </Stack>
 
           {/* Health strip — clickable quick-filters. */}
@@ -265,12 +331,13 @@ export default function PipelinesPage() {
                 Clear filters
               </Button>
             </Paper>
-          ) : (
+          ) : view === "cards" ? (
             <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 2, alignItems: "stretch" }}>
               {shown.map((pipeline) => (
                 <PipelineCard
                   key={pipeline.id}
                   pipeline={pipeline}
+                  stages={stagesOf(pipeline)}
                   canEdit={canEdit}
                   onOpen={() => openEditor(pipeline.id)}
                   onRun={() => run(pipeline)}
@@ -278,6 +345,34 @@ export default function PipelinesPage() {
                 />
               ))}
             </Box>
+          ) : (
+            <Paper variant="outlined" sx={{ overflowX: "auto" }}>
+              <Table size="small" sx={{ minWidth: 760 }}>
+                <TableHead>
+                  <TableRow>
+                    {sortHeader("ref", "Ref")}
+                    {sortHeader("name", "Name")}
+                    {sortHeader("stages", "Stages", "right")}
+                    {sortHeader("lastrun", "Last CI run")}
+                    {sortHeader("updated", "Updated")}
+                    {canEdit && <TableCell />}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {shown.map((pipeline) => (
+                    <PipelineTableRow
+                      key={pipeline.id}
+                      pipeline={pipeline}
+                      stages={stagesOf(pipeline)}
+                      canEdit={canEdit}
+                      onOpen={() => openEditor(pipeline.id)}
+                      onRun={() => run(pipeline)}
+                      onDelete={() => setConfirmDelete(pipeline)}
+                    />
+                  ))}
+                </TableBody>
+              </Table>
+            </Paper>
           )}
         </>
       )}
@@ -327,12 +422,14 @@ export default function PipelinesPage() {
 
 function PipelineCard({
   pipeline,
+  stages,
   canEdit,
   onOpen,
   onRun,
   onDelete,
 }: {
   pipeline: PipelineDto;
+  stages: number;
   canEdit: boolean;
   onOpen: () => void;
   onRun: () => void;
@@ -341,7 +438,6 @@ function PipelineCard({
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const closeMenu = () => setMenuAnchor(null);
   const linked = isLinked(pipeline);
-  const stages = stageCount(pipeline.definition);
 
   return (
     <Card variant="outlined" sx={{ display: "flex", flexDirection: "column" }}>
@@ -423,6 +519,95 @@ function PipelineCard({
         )}
       </CardActions>
     </Card>
+  );
+}
+
+function PipelineTableRow({
+  pipeline,
+  stages,
+  canEdit,
+  onOpen,
+  onRun,
+  onDelete,
+}: {
+  pipeline: PipelineDto;
+  stages: number;
+  canEdit: boolean;
+  onOpen: () => void;
+  onRun: () => void;
+  onDelete: () => void;
+}) {
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const closeMenu = () => setMenuAnchor(null);
+  const linked = isLinked(pipeline);
+
+  return (
+    <TableRow hover sx={{ cursor: "pointer" }} onClick={onOpen}>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
+        <Chip size="small" variant="outlined" label={pipeline.refCode} />
+      </TableCell>
+      <TableCell>{pipeline.name}</TableCell>
+      <TableCell align="right">{stages}</TableCell>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
+        {pipeline.lastRunStatus ? (
+          <Stack direction="row" spacing={0.75} alignItems="center">
+            <Chip size="small" color={ciStatusInfo(pipeline.lastRunStatus).color} label={ciStatusInfo(pipeline.lastRunStatus).label} />
+            {pipeline.lastRunSyncedAt && (
+              <Typography variant="caption" color="text.secondary">
+                {timeAgo(pipeline.lastRunSyncedAt)}
+              </Typography>
+            )}
+          </Stack>
+        ) : (
+          <Typography variant="caption" color="text.secondary">
+            {linked ? "Not built" : "Not linked"}
+          </Typography>
+        )}
+      </TableCell>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
+        <Typography variant="caption" color="text.secondary">
+          {timeAgo(pipeline.updatedAt)}
+        </Typography>
+      </TableCell>
+      {canEdit && (
+        <TableCell align="right" sx={{ whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
+          <Tooltip title={linked ? "Run" : "Link a Jenkins job in the editor's References first"}>
+            <span>
+              <IconButton size="small" color="success" disabled={!linked} onClick={onRun} aria-label="Run">
+                <PlayArrowIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <IconButton size="small" aria-label="More actions" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+            <MoreVertIcon fontSize="small" />
+          </IconButton>
+          <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
+            <MenuItem
+              onClick={() => {
+                closeMenu();
+                onOpen();
+              }}
+            >
+              Edit
+            </MenuItem>
+            {pipeline.lastRunUrl && (
+              <MenuItem component="a" href={pipeline.lastRunUrl} target="_blank" rel="noopener" onClick={closeMenu}>
+                Open in CI
+              </MenuItem>
+            )}
+            <MenuItem
+              onClick={() => {
+                closeMenu();
+                onDelete();
+              }}
+              sx={{ color: "error.main" }}
+            >
+              Delete
+            </MenuItem>
+          </Menu>
+        </TableCell>
+      )}
+    </TableRow>
   );
 }
 
