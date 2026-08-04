@@ -9,7 +9,6 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
-  IconButton,
   List,
   ListItem,
   ListItemButton,
@@ -32,7 +31,6 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import {
   useCreateTestStepTemplateMutation,
-  useDeleteTestStepTemplateMutation,
   useGetTestPlanQuery,
   useGetTestRunsQuery,
   useGetTestStepTemplatesQuery,
@@ -87,6 +85,7 @@ export default function TestPlanEditor({
   // Set library dialogs: picking a set to insert (at an index), and naming a new set.
   const [pickerAt, setPickerAt] = useState<number | null>(null);
   const [saving, setSaving] = useState<{ steps: DraftStep[]; name: string } | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const savedSteps: DraftStep[] = useMemo(
     () =>
@@ -381,7 +380,7 @@ export default function TestPlanEditor({
 
         {canEdit && (
           <Stack direction="row" spacing={1} justifyContent="space-between">
-            <Button color="error" size="small" startIcon={<DeleteOutlineIcon />} onClick={onDelete}>
+            <Button color="error" size="small" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmingDelete(true)}>
               Delete
             </Button>
             <Button variant="contained" disabled={busy || !dirty || !title.trim()} onClick={() => void save()}>
@@ -439,7 +438,7 @@ export default function TestPlanEditor({
         </Typography>
       </Stack>
 
-      {/* Reusable-set picker (also the library manager: delete sets here) */}
+      {/* Reusable-set picker (manage sets — edit/delete — in the Step sets tab) */}
       <SetPickerDialog
         open={pickerAt != null}
         library={library}
@@ -450,7 +449,6 @@ export default function TestPlanEditor({
           }
           setPickerAt(null);
         }}
-        onError={onError}
       />
 
       {/* Save-as-set naming dialog */}
@@ -461,6 +459,28 @@ export default function TestPlanEditor({
         onClose={() => setSaving(null)}
         onSave={(name) => saving && void saveSet(name, saving.steps)}
       />
+
+      <Dialog open={confirmingDelete} onClose={() => setConfirmingDelete(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Delete test plan?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            {full.refCode} “{title}” will be removed. Its past runs are kept as a historical record.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmingDelete(false)}>Cancel</Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => {
+              setConfirmingDelete(false);
+              onDelete();
+            }}
+          >
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Paper>
   );
 }
@@ -473,16 +493,12 @@ function SetPickerDialog({
   library,
   onClose,
   onInsert,
-  onError,
 }: {
   open: boolean;
   library: TestStepTemplateDto[];
   onClose: () => void;
   onInsert: (template: TestStepTemplateDto, mode: "copy" | "reference") => void;
-  onError: (e: unknown) => void;
 }) {
-  const [deleteTemplate] = useDeleteTestStepTemplateMutation();
-
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>Insert a reusable set</DialogTitle>
@@ -512,13 +528,6 @@ function SetPickerDialog({
                         <Button size="small" variant="outlined" onClick={() => onInsert(t, "reference")}>
                           Reference
                         </Button>
-                        <IconButton
-                          size="small"
-                          title="Delete set"
-                          onClick={() => deleteTemplate(t.id).unwrap().catch(onError)}
-                        >
-                          <DeleteOutlineIcon fontSize="small" />
-                        </IconButton>
                       </Stack>
                     }
                   >
