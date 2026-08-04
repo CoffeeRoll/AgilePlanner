@@ -3,6 +3,10 @@ import {
   Alert,
   Button,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
   IconButton,
   Menu,
@@ -75,6 +79,7 @@ export default function PipelineEditor({
   const [model, setModel] = useState<PipelineModel | null>(() => parseJenkinsfile(pipeline.definition));
   const [view, setView] = useState<"visual" | "code">(model ? "visual" : "code");
   const [viewError, setViewError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   // Server-confirmed updates (e.g. after save) re-sync the form.
   useEffect(() => {
@@ -89,6 +94,17 @@ export default function PipelineEditor({
   // the raw text in code view.
   const effectiveDefinition = view === "visual" && model ? generateJenkinsfile(model) : definition;
   const dirty = name !== pipeline.name || effectiveDefinition !== pipeline.definition;
+
+  // Warn before a browser refresh/close would drop unsaved edits.
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
 
   const switchView = (v: "visual" | "code" | null) => {
     if (!v || v === view) return;
@@ -174,7 +190,7 @@ export default function PipelineEditor({
 
         {canEdit && (
           <Stack direction="row" spacing={1} justifyContent="space-between">
-            <Button color="error" size="small" startIcon={<DeleteOutlineIcon />} onClick={onDelete}>
+            <Button color="error" size="small" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmingDelete(true)}>
               Delete
             </Button>
             <Button
@@ -204,6 +220,28 @@ export default function PipelineEditor({
           reference this as {pipeline.refCode}.
         </Typography>
       </Stack>
+
+      <Dialog open={confirmingDelete} onClose={() => setConfirmingDelete(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Delete pipeline?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            {pipeline.refCode} “{name}” will be removed. The CI job it references is not affected.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmingDelete(false)}>Cancel</Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => {
+              setConfirmingDelete(false);
+              onDelete();
+            }}
+          >
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Paper>
   );
 }
