@@ -9,6 +9,6 @@ namespace AgilePlanner.ApiService.Services.Interfaces
     {
         Task<WorkflowStateDto?> AddAsync(long projectId, CreateWorkflowStateDto dto);
         Task<bool> DeleteAsync(long projectId, long stateId);
-        Task<IReadOnlyList<WorkflowStateDto>> ListAsync(long projectId, CardType cardType);
+        Task<IReadOnlyList<WorkflowStateDto>> ListAsync(long projectId, long cardTypeId);
     }
 }

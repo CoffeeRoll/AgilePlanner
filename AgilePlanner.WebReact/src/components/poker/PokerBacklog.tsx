@@ -15,7 +15,8 @@ import {
 } from "@mui/material";
 import { useGetProjectCardsQuery, useGetProjectQuery, useGetSprintsQuery } from "../../store/api";
 import { CardType, SprintStatus, type CardDto } from "../../types";
-import { cardRef, cardTypeColor, cardTypeLabel } from "../../labels";
+import { cardRef } from "../../labels";
+import CardTypeChip from "../CardTypeChip";
 import { projectFeatures } from "../../features";
 
 /** Only work items get pointed — epics/program epics are containers and milestones are markers. */
@@ -141,7 +142,7 @@ export default function PokerBacklog({
                 <ListItemText
                   primary={
                     <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
-                      <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} />
+                      <CardTypeChip card={c} />
                       <Typography variant="caption" color="text.secondary">
                         {cardRef(c)}
                       </Typography>

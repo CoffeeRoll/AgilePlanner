@@ -101,7 +101,7 @@ public class ProgramService(
         foreach (var c in cards)
         {
             if (c.EpicId is not long epicId ||
-                c.Type is CardType.Epic or CardType.ProgramEpic or CardType.Milestone)
+                c.BuiltInType is CardType.Epic or CardType.ProgramEpic or CardType.Milestone)
             {
                 continue;
             }
@@ -111,12 +111,12 @@ public class ProgramService(
 
         // Program-epic tree: roll leaf-epic task counts up through ProgramEpicId links.
         var byProgramEpic = cards
-            .Where(c => c.ProgramEpicId.HasValue && c.Type is CardType.Epic or CardType.ProgramEpic)
+            .Where(c => c.ProgramEpicId.HasValue && c.BuiltInType is CardType.Epic or CardType.ProgramEpic)
             .ToLookup(c => c.ProgramEpicId!.Value);
         var rollup = new Dictionary<long, (int Done, int Total)>();
         (int Done, int Total) Progress(Card card)
         {
-            if (card.Type == CardType.Epic)
+            if (card.BuiltInType == CardType.Epic)
             {
                 return taskCounts.GetValueOrDefault(card.Id);
             }
@@ -142,13 +142,13 @@ public class ProgramService(
         var directChildIds = directChildren.Select(p => p.Id).ToHashSet();
         var items = cards
             .Where(c =>
-                (c.ProjectId == programId && c.Type is CardType.ProgramEpic or CardType.Milestone) ||
-                (directChildIds.Contains(c.ProjectId) && c.Type == CardType.Milestone) ||
-                (directChildIds.Contains(c.ProjectId) && all[c.ProjectId].Type == ProjectType.Program && c.Type == CardType.ProgramEpic) ||
-                (directChildIds.Contains(c.ProjectId) && all[c.ProjectId].Type != ProjectType.Program && c.Type == CardType.Epic))
+                (c.ProjectId == programId && c.BuiltInType is CardType.ProgramEpic or CardType.Milestone) ||
+                (directChildIds.Contains(c.ProjectId) && c.BuiltInType == CardType.Milestone) ||
+                (directChildIds.Contains(c.ProjectId) && all[c.ProjectId].Type == ProjectType.Program && c.BuiltInType == CardType.ProgramEpic) ||
+                (directChildIds.Contains(c.ProjectId) && all[c.ProjectId].Type != ProjectType.Program && c.BuiltInType == CardType.Epic))
             .Select(c =>
             {
-                var (done, total) = c.Type == CardType.Milestone ? (0, 0) : Progress(c);
+                var (done, total) = c.BuiltInType == CardType.Milestone ? (0, 0) : Progress(c);
                 return new ProgramTimelineItemDto
                 {
                     CardId = c.Id,
@@ -156,7 +156,7 @@ public class ProgramService(
                     ProjectKey = all[c.ProjectId].Key,
                     Number = c.Number,
                     Title = c.Title,
-                    Type = (int)c.Type,
+                    Type = (int)c.CardTypeId,
                     Color = c.Color,
                     StartDate = c.StartDate,
                     DueDate = c.DueDate,

@@ -13,9 +13,9 @@ namespace AgilePlanner.ApiService.Repositories
         private readonly ApplicationDbContext _context = context;
         private readonly DbSet<WorkflowState> _dbSet = context.Set<WorkflowState>();
 
-        public async Task<IReadOnlyList<WorkflowState>> GetForWorkflowAsync(long projectId, CardType cardType)
+        public async Task<IReadOnlyList<WorkflowState>> GetForWorkflowAsync(long projectId, long cardTypeId)
             => await _dbSet
-                .Where(s => s.ProjectId == projectId && s.CardType == cardType)
+                .Where(s => s.ProjectId == projectId && s.CardTypeId == cardTypeId)
                 .OrderBy(s => s.Position)
                 .ThenBy(s => s.Id)
                 .ToListAsync();

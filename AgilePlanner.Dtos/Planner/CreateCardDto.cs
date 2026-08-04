@@ -17,6 +17,9 @@ namespace AgilePlanner.Dtos.Planner
 
         public long? EpicId { get; set; }
 
+        /// <summary>Parent card for a subtask (a Task in the same project); validated server-side.</summary>
+        public long? ParentId { get; set; }
+
         /// <summary>Parent Program Epic (a ProgramEpic card in the project's parent program).</summary>
         public long? ProgramEpicId { get; set; }
 

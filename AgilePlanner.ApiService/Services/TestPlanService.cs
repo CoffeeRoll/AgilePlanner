@@ -19,6 +19,7 @@ namespace AgilePlanner.ApiService.Services;
 public class TestPlanService(
     ITestPlanRepository _testPlans,
     ITestStepTemplateRepository _stepTemplates,
+    ITestRunRepository _runs,
     ILogger<TestPlanService> _logger) : ITestPlanService
 {
     private static readonly JsonSerializerOptions _json = new() { PropertyNameCaseInsensitive = true };
@@ -111,7 +112,42 @@ public class TestPlanService(
     }
 
     public async Task<IReadOnlyList<TestPlanDto>> GetByProjectAsync(long projectId)
-        => (await _testPlans.GetByProjectAsync(projectId)).Select(ToDto).ToList();
+    {
+        var plans = await _testPlans.GetByProjectAsync(projectId);
+        if (plans.Count == 0)
+        {
+            return [];
+        }
+
+        // Effective step counts: an inline step counts 1; a reference entry counts its set's
+        // current size (a deleted set contributes 0). One steps query + one templates query.
+        var stepRefs = await _testPlans.GetStepRefsForPlansAsync(plans.Select(p => p.Id).ToList());
+        var setSize = (await _stepTemplates.GetByProjectAsync(projectId))
+            .ToDictionary(t => t.Id, t => ParseSet(t.StepsJson).Count);
+        var stepCount = stepRefs
+            .GroupBy(s => s.TestPlanId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Sum(s => s.TestStepTemplateId is long tid ? setSize.GetValueOrDefault(tid) : 1));
+
+        // Last run + run count per plan (GetByProjectAsync returns runs newest-first).
+        var runsByPlan = (await _runs.GetByProjectAsync(projectId))
+            .GroupBy(r => r.TestPlanId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        return plans.Select(p =>
+        {
+            var dto = ToDto(p);
+            dto.StepCount = stepCount.GetValueOrDefault(p.Id);
+            if (runsByPlan.TryGetValue(p.Id, out var planRuns))
+            {
+                dto.RunCount = planRuns.Count;
+                dto.LastRunStatus = planRuns[0].Status;
+                dto.LastRunAt = planRuns[0].CreatedAt;
+            }
+            return dto;
+        }).ToList();
+    }
 
     public async Task<TestPlanDto> AddAsync(CreateTestPlanDto dto, string createdBy)
     {

@@ -12,7 +12,8 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         public required IReadOnlyCollection<long> ProjectIds { get; init; }
         /// <summary>Matches the title (contains) or a card ref/number ("AGP-42" or "42").</summary>
         public string? Term { get; init; }
-        public CardType? Type { get; init; }
+        /// <summary>Card type id filter (a built-in enum value or a custom type's row id).</summary>
+        public long? TypeId { get; init; }
         /// <summary>Workflow state name (case-insensitive exact match).</summary>
         public string? State { get; init; }
         public Guid? AssignedUserId { get; init; }
@@ -42,12 +43,18 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<IReadOnlyList<Card>> GetByProjectsAsync(IReadOnlyCollection<long> projectIds);
         /// <summary>Cards (any project) whose ProgramEpicId points at the given ProgramEpic.</summary>
         Task<IReadOnlyList<Card>> GetByProgramEpicAsync(long programEpicId);
+        /// <summary>An epic's child cards (same project) — its EpicId members.</summary>
+        Task<IReadOnlyList<Card>> GetByEpicAsync(long epicId);
+        /// <summary>A card's subtasks — its ParentId children (same project), sorted.</summary>
+        Task<IReadOnlyList<Card>> GetByParentAsync(long parentId);
         Task<IReadOnlyList<Card>> GetBySprintAsync(long sprintId);
         Task<int> GetMaxNumberAsync(long projectId);
         Task<long> GetMaxSortOrderAsync(long? columnId);
         Task HardDeleteAsync(Card card);
         Task SaveChangesAsync();
-        Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, CardType? type, int limit);
-        Task<IReadOnlyList<Card>> SearchAcrossAsync(IReadOnlyCollection<long> projectIds, string term, CardType? type, int limit);
+        Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, long? typeId, int limit);
+        Task<IReadOnlyList<Card>> SearchAcrossAsync(IReadOnlyCollection<long> projectIds, string term, long? typeId, int limit);
+        /// <summary>Any card (including soft-deleted) of the given type — the custom-type delete guard.</summary>
+        Task<bool> AnyOfTypeAsync(long cardTypeId);
     }
 }

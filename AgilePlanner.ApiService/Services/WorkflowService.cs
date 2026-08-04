@@ -24,12 +24,12 @@ public class WorkflowService(
     IMapper _mapper,
     ILogger<WorkflowService> _logger) : IWorkflowService
 {
-    public async Task<IReadOnlyList<WorkflowStateDto>> ListAsync(long projectId, CardType cardType)
+    public async Task<IReadOnlyList<WorkflowStateDto>> ListAsync(long projectId, long cardTypeId)
     {
-        var states = await _states.GetForWorkflowAsync(projectId, cardType);
+        var states = await _states.GetForWorkflowAsync(projectId, cardTypeId);
         if (states.Count == 0)
         {
-            states = await SeedAsync(projectId, cardType);
+            states = await SeedAsync(projectId, cardTypeId);
         }
         return _mapper.Map<IReadOnlyList<WorkflowStateDto>>(states);
     }
@@ -47,7 +47,7 @@ public class WorkflowService(
             throw new InvalidOperationException($"\"{WorkflowState.NewName}\" and \"{WorkflowState.ClosedName}\" are built-in and always part of every workflow.");
         }
 
-        var existing = await ListEntitiesAsync(projectId, (CardType)dto.CardType);
+        var existing = await ListEntitiesAsync(projectId, dto.CardType);
         if (existing.Any(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
         {
             throw new InvalidOperationException($"State \"{name}\" already exists in this workflow.");
@@ -57,7 +57,7 @@ public class WorkflowService(
         var state = await _states.AddAsync(new WorkflowState
         {
             ProjectId = projectId,
-            CardType = (CardType)dto.CardType,
+            CardTypeId = dto.CardType,
             Name = name,
             Position = maxIntermediate + 1,
             IsFixed = false,
@@ -78,20 +78,20 @@ public class WorkflowService(
         return true;
     }
 
-    private async Task<IReadOnlyList<WorkflowState>> ListEntitiesAsync(long projectId, CardType cardType)
+    private async Task<IReadOnlyList<WorkflowState>> ListEntitiesAsync(long projectId, long cardTypeId)
     {
-        var states = await _states.GetForWorkflowAsync(projectId, cardType);
-        return states.Count == 0 ? await SeedAsync(projectId, cardType) : states;
+        var states = await _states.GetForWorkflowAsync(projectId, cardTypeId);
+        return states.Count == 0 ? await SeedAsync(projectId, cardTypeId) : states;
     }
 
     /// <summary>First read of a workflow: create New/Closed plus intermediates taken from the
     /// project's board columns, so the default workflow matches the board the team already uses.</summary>
-    private async Task<IReadOnlyList<WorkflowState>> SeedAsync(long projectId, CardType cardType)
+    private async Task<IReadOnlyList<WorkflowState>> SeedAsync(long projectId, long cardTypeId)
     {
         var seeded = new List<WorkflowState>
         {
-            new() { ProjectId = projectId, CardType = cardType, Name = WorkflowState.NewName, Position = 0, IsFixed = true },
-            new() { ProjectId = projectId, CardType = cardType, Name = WorkflowState.ClosedName, Position = WorkflowState.ClosedPosition, IsFixed = true },
+            new() { ProjectId = projectId, CardTypeId = cardTypeId, Name = WorkflowState.NewName, Position = 0, IsFixed = true },
+            new() { ProjectId = projectId, CardTypeId = cardTypeId, Name = WorkflowState.ClosedName, Position = WorkflowState.ClosedPosition, IsFixed = true },
         };
 
         var position = 1;
@@ -107,13 +107,13 @@ public class WorkflowService(
                 {
                     continue;
                 }
-                seeded.Add(new WorkflowState { ProjectId = projectId, CardType = cardType, Name = mapped, Position = position++ });
+                seeded.Add(new WorkflowState { ProjectId = projectId, CardTypeId = cardTypeId, Name = mapped, Position = position++ });
             }
         }
 
         await _states.AddRangeAsync(seeded);
-        _logger.LogInformation("Seeded workflow for project {ProjectId} card type {CardType} with {Count} states",
-            projectId, cardType, seeded.Count);
+        _logger.LogInformation("Seeded workflow for project {ProjectId} card type {CardTypeId} with {Count} states",
+            projectId, cardTypeId, seeded.Count);
         return seeded.OrderBy(s => s.Position).ToList();
     }
 }

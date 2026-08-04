@@ -24,7 +24,7 @@ public class WorkflowController(
         {
             return Forbid();
         }
-        return Ok(await svc.ListAsync(projectId, (CardType)cardType));
+        return Ok(await svc.ListAsync(projectId, cardType));
     }
 
     [HttpPost]

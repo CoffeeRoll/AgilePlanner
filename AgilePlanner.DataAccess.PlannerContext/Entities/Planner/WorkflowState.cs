@@ -20,8 +20,9 @@ public class WorkflowState
     public long Id { get; set; }
     public long ProjectId { get; set; }
 
-    /// <summary>Workflows are configured per card type.</summary>
-    public CardType CardType { get; set; }
+    /// <summary>Workflows are configured per card type — the type's id (a built-in's enum value or
+    /// a custom type's row id, matching <see cref="Card.CardTypeId"/>).</summary>
+    public long CardTypeId { get; set; }
 
     public string Name { get; set; } = string.Empty;
 

@@ -19,6 +19,10 @@ namespace AgilePlanner.Dtos.Planner
         /// "imageDataUrl":"…"}, …]); opaque to the server.</summary>
         public string StepsJson { get; set; } = "[]";
 
+        /// <summary>Number of test plans that REFERENCE this set (live links — copied-in uses
+        /// don't count). The blast radius when editing the set. Enriched on LIST responses.</summary>
+        public int UsedByPlanCount { get; set; }
+
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public string CreatedByName { get; set; } = string.Empty;
@@ -70,6 +74,20 @@ namespace AgilePlanner.Dtos.Planner
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public string CreatedByName { get; set; } = string.Empty;
+
+        // ---- browse-list enrichment (populated on LIST responses; default/null on single GETs) ----
+
+        /// <summary>Effective step count (referenced sets expanded to their current size).</summary>
+        public int StepCount { get; set; }
+
+        /// <summary>How many times this plan has been run.</summary>
+        public int RunCount { get; set; }
+
+        /// <summary>The latest run's status, or null if never run.</summary>
+        public string? LastRunStatus { get; set; }
+
+        /// <summary>The latest run's start time, or null if never run.</summary>
+        public DateTime? LastRunAt { get; set; }
 
         /// <summary>Ordered steps. Null on LIST responses (steps carry images and get heavy);
         /// populated on single-plan GETs.</summary>

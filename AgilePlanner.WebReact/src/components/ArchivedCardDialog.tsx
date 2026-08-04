@@ -1,7 +1,6 @@
 import {
   Box,
   Button,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -15,7 +14,8 @@ import CloseIcon from "@mui/icons-material/Close";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { useGetCommentsQuery } from "../store/api";
 import type { CardDto } from "../types";
-import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
+import { cardRef } from "../labels";
+import CardTypeChip from "./CardTypeChip";
 import MarkdownView from "./MarkdownView";
 import UserAvatar from "./UserAvatar";
 
@@ -39,7 +39,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
         <Stack direction="row" alignItems="center" spacing={1}>
-          <Chip size="small" color={cardTypeColor(card.type)} label={cardTypeLabel(card.type)} />
+          <CardTypeChip card={card} />
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             {card.title}
           </Typography>

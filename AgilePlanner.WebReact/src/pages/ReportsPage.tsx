@@ -31,7 +31,8 @@ import { useGetCardsBySprintQuery, useGetProjectQuery, useGetSprintScopeEventsQu
 import { ProjectType, SprintStatus, type CardDto } from "../types";
 import { buildBurn, completedAmount, sprintTotal, type Measure } from "../reports";
 import { downloadCsv, type CsvValue } from "../csv";
-import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
+import { cardRef } from "../labels";
+import CardTypeChip from "../components/CardTypeChip";
 import { useCloneCard } from "../hooks/useCloneCard";
 import ArchivedCardDialog from "../components/ArchivedCardDialog";
 import ProgramReportsPage from "./ProgramReportsPage";
@@ -126,7 +127,7 @@ function SprintReportsPage() {
       rows.push([
         cardRef(c),
         c.title,
-        cardTypeLabel(c.type),
+        c.typeName,
         c.state,
         c.assignedUserName ?? "",
         c.storyPoints ?? "",
@@ -295,7 +296,7 @@ function SprintReportsPage() {
                             <TableCell sx={{ whiteSpace: "nowrap" }}>{cardRef(c)}</TableCell>
                             <TableCell>{c.title}</TableCell>
                             <TableCell>
-                              <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} />
+                              <CardTypeChip card={c} />
                             </TableCell>
                             <TableCell>{c.assignedUserName ?? "—"}</TableCell>
                             <TableCell align="right">{c.storyPoints ?? "—"}</TableCell>

@@ -34,6 +34,7 @@ import {
   useGetProjectQuery,
   useGetUsersQuery,
   useGetWorkflowQuery,
+  useGetCardTypesQuery,
   useAddWorkflowStateMutation,
   useDeleteWorkflowStateMutation,
   useRemoveMemberMutation,
@@ -45,6 +46,7 @@ import { cardTypeLabel, projectTypeLabel } from "../labels";
 import { useDebounced } from "../hooks/useDebounced";
 import UserAvatar from "../components/UserAvatar";
 import ProgramChildrenManager from "../components/ProgramChildrenManager";
+import CardTypesSettings from "../components/CardTypesSettings";
 
 const userLabel = (u: UserDto) =>
   u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username;
@@ -215,6 +217,7 @@ export default function ProjectSettingsPage() {
         <Tab label="Features" />
         <Tab label="Members" />
         <Tab label="Workflows" />
+        <Tab label="Card types" />
         <Tab label="Danger zone" />
       </Tabs>
 
@@ -483,8 +486,11 @@ export default function ProjectSettingsPage() {
       {/* Workflows */}
       {tab === 3 && <WorkflowSettings projectId={projectId} onError={(m) => setError(m)} />}
 
+      {/* Card types */}
+      {tab === 4 && <CardTypesSettings projectId={projectId} onError={(m) => setError(m)} />}
+
       {/* Danger zone */}
-      {tab === 4 && (
+      {tab === 5 && (
         <Box sx={{ maxWidth: 520, border: 1, borderColor: "error.light", borderRadius: 1, p: 2 }}>
           <Typography variant="body2" color="text.secondary" mb={1.5}>
             Deleting a project permanently removes its boards, tasks, sprints, and history.
@@ -538,6 +544,13 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
   const [newState, setNewState] = useState("");
 
   const { data: states = [] } = useGetWorkflowQuery({ projectId, cardType });
+  // Types that carry a workflow: the schedulable/container built-ins plus every custom type
+  // (markers like Milestone have no board workflow to configure).
+  const { data: cardTypes = [] } = useGetCardTypesQuery(projectId);
+  const workflowTypes = [
+    ...cardTypes.filter((t) => t.isBuiltIn && [CardType.Task, CardType.Bug, CardType.Story, CardType.Feature, CardType.Epic].includes(t.type)),
+    ...cardTypes.filter((t) => !t.isBuiltIn && !t.timelineMarker),
+  ];
   const [addState] = useAddWorkflowStateMutation();
   const [deleteState] = useDeleteWorkflowStateMutation();
 
@@ -571,9 +584,9 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
         onChange={(e) => setCardType(Number(e.target.value))}
         sx={{ minWidth: 160, mb: 1 }}
       >
-        {[CardType.Task, CardType.Bug, CardType.Story, CardType.Feature, CardType.Epic].map((t) => (
-          <MenuItem key={t} value={t}>
-            {cardTypeLabel(t)}
+        {workflowTypes.map((t) => (
+          <MenuItem key={t.type} value={t.type}>
+            {t.name}
           </MenuItem>
         ))}
       </TextField>

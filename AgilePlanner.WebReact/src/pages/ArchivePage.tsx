@@ -27,7 +27,8 @@ import { useGetCardsBySprintQuery, useGetProjectQuery, useGetSprintsQuery } from
 import { canEditProject } from "../permissions";
 import { useCloneCard } from "../hooks/useCloneCard";
 import { SprintStatus, type CardDto, type SprintDto } from "../types";
-import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
+import { cardRef } from "../labels";
+import CardTypeChip from "../components/CardTypeChip";
 import { completedAmount, sprintTotal } from "../reports";
 import ArchivedCardDialog from "../components/ArchivedCardDialog";
 
@@ -169,7 +170,7 @@ function ArchivedSprint({ sprint, projectId, onView, onClone }: ArchivedSprintPr
                 }
               >
                 <ListItemButton onClick={() => onView(c)} sx={{ pr: 14 }}>
-                  <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} sx={{ mr: 1 }} />
+                  <CardTypeChip card={c} sx={{ mr: 1 }} />
                   <ListItemText
                     primary={c.title}
                     secondary={[

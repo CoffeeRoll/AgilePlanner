@@ -5,7 +5,8 @@ import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import type { CardDto } from "../../types";
 import { sortCards, type CardSort } from "../../cardSort";
-import { cardRef, cardTypeColor, cardTypeLabel } from "../../labels";
+import { cardRef } from "../../labels";
+import CardTypeChip from "../CardTypeChip";
 import { cardMenuData } from "../useCardFlagMenu";
 import CardMarkers from "../CardMarkers";
 import DropSlot from "../DropSlot";
@@ -219,7 +220,7 @@ export default function BucketShell({
                 }}
               >
                 {!epicRow && <PriorityIcon value={c.priority} />}
-                <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} />
+                <CardTypeChip card={c} />
                 <Typography variant="caption" color="text.secondary">
                   {cardRef(c)}
                 </Typography>

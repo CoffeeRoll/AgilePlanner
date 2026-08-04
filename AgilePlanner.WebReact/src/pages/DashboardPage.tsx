@@ -31,9 +31,10 @@ import {
   useGetSprintsQuery,
   useSetProjectFavoriteMutation,
 } from "../store/api";
-import { cardPath, cardRef, cardTypeColor, cardTypeLabel, projectTypeLabel } from "../labels";
+import { cardPath, cardRef, projectTypeLabel } from "../labels";
+import CardTypeChip from "../components/CardTypeChip";
 import { projectFeatures } from "../features";
-import { CardType, ProjectRole, type CardDto, type ProjectDto } from "../types";
+import { ProjectRole, type CardDto, type ProjectDto } from "../types";
 import ActiveSprintProgress from "../components/ActiveSprintProgress";
 import CreateProjectDialog from "../components/CreateProjectDialog";
 import UserAvatar from "../components/UserAvatar";
@@ -45,9 +46,9 @@ function greeting(): string {
   return "Good evening";
 }
 
-/** Containers and markers aren't "work items" for the purposes of a count. */
-const isWorkItem = (c: CardDto) =>
-  c.type !== CardType.Epic && c.type !== CardType.ProgramEpic && c.type !== CardType.Milestone;
+/** Containers and markers aren't "work items" for the purposes of a count — driven by the
+ * type's capability so custom types are counted correctly. */
+const isWorkItem = (c: CardDto) => c.schedulable;
 
 /**
  * Home: the project list on the left (starting with an "All projects" summary of your own
@@ -327,7 +328,7 @@ function AllProjectsSummary({
                 {cards.map((c) => (
                   <ListItem key={c.id} disablePadding disableGutters>
                     <ListItemButton onClick={() => openCard(c)} sx={{ py: 0.25 }}>
-                      <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} sx={{ mr: 1, minWidth: 64 }} />
+                      <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
                       <Typography variant="caption" color="text.secondary" sx={{ mr: 1, whiteSpace: "nowrap" }}>
                         {cardRef(c)}
                       </Typography>
@@ -428,7 +429,7 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
               {mine.map((c) => (
                 <ListItem key={c.id} disablePadding disableGutters>
                   <ListItemButton component={RouterLink} to={cardPath(c)} sx={{ py: 0.25 }}>
-                    <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} sx={{ mr: 1, minWidth: 64 }} />
+                    <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
                     <Typography variant="caption" color="text.secondary" sx={{ mr: 1, whiteSpace: "nowrap" }}>
                       {cardRef(c)}
                     </Typography>

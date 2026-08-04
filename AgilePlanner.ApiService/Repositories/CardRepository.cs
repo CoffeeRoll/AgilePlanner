@@ -13,9 +13,10 @@ namespace AgilePlanner.ApiService.Repositories
     {
         public async Task<IReadOnlyList<Card>> GetByBoardAsync(long boardId)
         {
-            // Milestones are timeline markers — they never render as board cards.
+            // Timeline-marker types (Milestone, and any custom marker) never render as board cards.
             return await _dbSet
-                .Where(c => !c.IsDeleted && c.BoardId == boardId && c.Type != CardType.Milestone)
+                .Where(c => !c.IsDeleted && c.BoardId == boardId
+                    && !_context.Set<CardTypeDefinition>().Any(t => t.Id == c.CardTypeId && t.TimelineMarker))
                 .OrderBy(c => c.SortOrder)
                 .ThenBy(c => c.Id)
                 .ToListAsync();
@@ -88,6 +89,22 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
+        public async Task<IReadOnlyList<Card>> GetByEpicAsync(long epicId)
+        {
+            return await _dbSet
+                .Where(c => !c.IsDeleted && c.EpicId == epicId)
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<Card>> GetByParentAsync(long parentId)
+        {
+            return await _dbSet
+                .Where(c => !c.IsDeleted && c.ParentId == parentId)
+                .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
+                .ToListAsync();
+        }
+
         public async Task<IReadOnlyList<Card>> GetByIdsAsync(IReadOnlyCollection<long> ids)
         {
             if (ids.Count == 0)
@@ -118,9 +135,11 @@ namespace AgilePlanner.ApiService.Repositories
         /// Milestones, which live on the timeline only.</summary>
         public async Task<IReadOnlyList<Card>> GetBacklogByProjectAsync(long projectId)
         {
+            // Only schedulable types are plannable rows — this excludes epics/milestones and
+            // subtasks (managed under their parent), and includes custom work-item types.
             return await _dbSet
                 .Where(c => !c.IsDeleted && c.ProjectId == projectId && c.SprintId == null
-                    && c.Type != CardType.Epic && c.Type != CardType.Milestone)
+                    && _context.Set<CardTypeDefinition>().Any(t => t.Id == c.CardTypeId && t.Schedulable))
                 .OrderBy(c => c.SortOrder)
                 .ThenBy(c => c.Id)
                 .ToListAsync();
@@ -129,12 +148,12 @@ namespace AgilePlanner.ApiService.Repositories
         /// <summary>Typeahead search within a project: matches the title (case-insensitive) or the
         /// card number ("42" or "AGP-42"), optionally filtered by type. Capped, so dropdowns never
         /// pull a project's entire card set.</summary>
-        public async Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, CardType? type, int limit)
+        public async Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, long? typeId, int limit)
         {
             var query = _dbSet.Where(c => !c.IsDeleted && c.ProjectId == projectId);
-            if (type is not null)
+            if (typeId is not null)
             {
-                query = query.Where(c => c.Type == type);
+                query = query.Where(c => c.CardTypeId == typeId);
             }
 
             var t = term.Trim().ToLower();
@@ -163,9 +182,9 @@ namespace AgilePlanner.ApiService.Repositories
                 return (0, new List<Card>());
             }
             var query = _dbSet.Where(c => !c.IsDeleted && q.ProjectIds.Contains(c.ProjectId));
-            if (q.Type is not null)
+            if (q.TypeId is not null)
             {
-                query = query.Where(c => c.Type == q.Type);
+                query = query.Where(c => c.CardTypeId == q.TypeId);
             }
             if (!string.IsNullOrWhiteSpace(q.State))
             {
@@ -199,8 +218,8 @@ namespace AgilePlanner.ApiService.Repositories
             {
                 ("ref", false) => query.OrderBy(c => c.ProjectId).ThenBy(c => c.Number),
                 ("ref", true) => query.OrderByDescending(c => c.ProjectId).ThenByDescending(c => c.Number),
-                ("type", false) => query.OrderBy(c => c.Type),
-                ("type", true) => query.OrderByDescending(c => c.Type),
+                ("type", false) => query.OrderBy(c => c.CardTypeId),
+                ("type", true) => query.OrderByDescending(c => c.CardTypeId),
                 ("state", false) => query.OrderBy(c => c.State),
                 ("state", true) => query.OrderByDescending(c => c.State),
                 ("assignee", false) => query
@@ -235,12 +254,12 @@ namespace AgilePlanner.ApiService.Repositories
         /// <summary>Typeahead search across several projects (cross-project linking): same
         /// matching as <see cref="SearchAsync"/> but over every given project.</summary>
         public async Task<IReadOnlyList<Card>> SearchAcrossAsync(
-            IReadOnlyCollection<long> projectIds, string term, CardType? type, int limit)
+            IReadOnlyCollection<long> projectIds, string term, long? typeId, int limit)
         {
             var query = _dbSet.Where(c => !c.IsDeleted && projectIds.Contains(c.ProjectId));
-            if (type is not null)
+            if (typeId is not null)
             {
-                query = query.Where(c => c.Type == type);
+                query = query.Where(c => c.CardTypeId == typeId);
             }
 
             var t = term.Trim().ToLower();
@@ -268,6 +287,9 @@ namespace AgilePlanner.ApiService.Repositories
                 .ThenBy(c => c.Id)
                 .ToListAsync();
         }
+
+        public async Task<bool> AnyOfTypeAsync(long cardTypeId)
+            => await _dbSet.AnyAsync(c => c.CardTypeId == cardTypeId);
 
         public async Task SaveChangesAsync() => await _context.SaveChangesAsync();
 

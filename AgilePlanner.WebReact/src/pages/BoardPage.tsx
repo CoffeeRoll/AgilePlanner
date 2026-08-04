@@ -50,7 +50,8 @@ import {
   useUpdateColumnMutation,
 } from "../store/api";
 import { CardType, ProjectRole, type BoardColumnDto, type CardDto, type SprintDto } from "../types";
-import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
+import { cardRef } from "../labels";
+import CardTypeChip from "../components/CardTypeChip";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
@@ -818,7 +819,7 @@ export default function BoardPage() {
                             {/* Fixed-size card: three stable rows; overflowing content is
                                 clipped/ellipsized so every card has the same footprint. */}
                             <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flexShrink: 0 }}>
-                              <Chip size="small" color={cardTypeColor(card.type)} label={cardTypeLabel(card.type)} />
+                              <CardTypeChip card={card} />
                               <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
                                 {cardRef(card)}
                               </Typography>
@@ -966,7 +967,7 @@ export default function BoardPage() {
                   }}
                 >
                   <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap" useFlexGap>
-                    <Chip size="small" color={cardTypeColor(card.type)} label={cardTypeLabel(card.type)} />
+                    <CardTypeChip card={card} />
                     <Chip size="small" variant="outlined" color="warning" label={card.state} />
                   </Stack>
                   <Typography variant="body2" fontWeight={500} sx={{ mt: 0.5, overflowWrap: "anywhere" }}>

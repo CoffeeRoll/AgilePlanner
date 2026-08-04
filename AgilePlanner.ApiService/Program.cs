@@ -74,10 +74,12 @@ public partial class Program
         builder.Services.AddScoped<IPlanningPokerVoteRepository, PokerVoteRepository>();
         builder.Services.AddScoped<IPlanningPokerSessionRepository, PlanningPokerSessionRepository>();
         builder.Services.AddScoped<IWorkflowStateRepository, WorkflowStateRepository>();
+        builder.Services.AddScoped<ICardTypeDefinitionRepository, CardTypeDefinitionRepository>();
 
         // Register services with the dependency injection container.
         builder.Services.AddScoped<ProjectGraphCache>();
         builder.Services.AddScoped<ICardService, CardService>();
+        builder.Services.AddScoped<ICardTypeCatalog, CardTypeCatalog>();
         builder.Services.AddScoped<IProjectService, ProjectService>();
         builder.Services.AddScoped<IProgramService, ProgramService>();
         builder.Services.AddScoped<IBoardService, BoardService>();

@@ -11,6 +11,8 @@ import type {
   CardDto,
   CardLinkDto,
   CardType,
+  CardTypeDefinitionDto,
+  UpsertCardTypeDto,
   CreateCardLinkDto,
   CreateLinkTypeDto,
   LinkTypeDto,
@@ -22,6 +24,7 @@ import type {
   SaveTestPlanStepDto,
   TestStepTemplateDto,
   CreateTestStepTemplateDto,
+  UpdateTestStepTemplateDto,
   TestRunDto,
   TestRunStepDto,
   UpdateTestRunDto,
@@ -110,7 +113,7 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
 export const api = createApi({
   reducerPath: "api",
   baseQuery,
-  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "Programs", "SystemUsers"],
+  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "Programs", "SystemUsers", "CardTypes"],
   endpoints: (build) => ({
     // ---- Projects ----
     getProjects: build.query<ProjectDto[], void>({
@@ -134,6 +137,24 @@ export const api = createApi({
     getProjectPlugins: build.query<ProjectPluginDto[], number>({
       query: (id) => `projects/${id}/plugins`,
       providesTags: ["ProjectPlugins"],
+    }),
+    // Card types + capabilities for a project (built-ins + inherited custom types).
+    getCardTypes: build.query<CardTypeDefinitionDto[], number>({
+      query: (projectId) => `projects/${projectId}/card-types`,
+      providesTags: ["CardTypes"],
+    }),
+    createCardType: build.mutation<CardTypeDefinitionDto, { projectId: number; body: UpsertCardTypeDto }>({
+      query: ({ projectId, body }) => ({ url: `projects/${projectId}/card-types`, method: "POST", body }),
+      invalidatesTags: ["CardTypes"],
+    }),
+    updateCardType: build.mutation<CardTypeDefinitionDto, { projectId: number; typeId: number; body: UpsertCardTypeDto }>({
+      query: ({ projectId, typeId, body }) => ({ url: `projects/${projectId}/card-types/${typeId}`, method: "PUT", body }),
+      // A rename/recolor changes how existing cards render, so refresh cards too.
+      invalidatesTags: ["CardTypes", "Cards"],
+    }),
+    deleteCardType: build.mutation<void, { projectId: number; typeId: number }>({
+      query: ({ projectId, typeId }) => ({ url: `projects/${projectId}/card-types/${typeId}`, method: "DELETE" }),
+      invalidatesTags: ["CardTypes"],
     }),
     deleteProject: build.mutation<void, number>({
       query: (id) => ({ url: `projects/${id}`, method: "DELETE" }),
@@ -279,6 +300,21 @@ export const api = createApi({
       query: ({ id, programEpicId }) => ({ url: `cards/${id}/program-epic`, method: "PUT", body: { programEpicId } }),
       invalidatesTags: ["Cards", "Programs"],
     }),
+    // ---- Subtasks (a card's ParentId children) ----
+    getSubtasks: build.query<CardDto[], number>({
+      query: (parentId) => `cards/${parentId}/subtasks`,
+      providesTags: ["Cards"],
+    }),
+    // Sets (or clears, with null) a card's subtask parent.
+    assignCardParent: build.mutation<CardDto, { id: number; parentId: number | null }>({
+      query: ({ id, parentId }) => ({ url: `cards/${id}/parent`, method: "PUT", body: { parentId } }),
+      invalidatesTags: ["Cards"],
+    }),
+    // Narrow state-only update (e.g. checking a subtask off) — avoids a full-replace update.
+    setCardState: build.mutation<CardDto, { id: number; state: string }>({
+      query: ({ id, state }) => ({ url: `cards/${id}/state`, method: "PUT", body: { state } }),
+      invalidatesTags: ["Cards"],
+    }),
 
     // ---- Card links ----
     getCardLinks: build.query<CardLinkDto[], number>({
@@ -413,6 +449,11 @@ export const api = createApi({
     createTestStepTemplate: build.mutation<TestStepTemplateDto, CreateTestStepTemplateDto>({
       query: (body) => ({ url: "teststeptemplates", method: "POST", body }),
       invalidatesTags: ["TestStepTemplates"],
+    }),
+    updateTestStepTemplate: build.mutation<TestStepTemplateDto, { id: number; body: UpdateTestStepTemplateDto }>({
+      query: ({ id, body }) => ({ url: `teststeptemplates/${id}`, method: "PUT", body }),
+      // Editing a set changes every plan that references it (rendered steps + effective counts).
+      invalidatesTags: ["TestStepTemplates", "TestPlans"],
     }),
     deleteTestStepTemplate: build.mutation<void, number>({
       query: (id) => ({ url: `teststeptemplates/${id}`, method: "DELETE" }),
@@ -728,6 +769,10 @@ export const {
   useUpdateProjectMutation,
   useDeleteProjectMutation,
   useSetProjectFavoriteMutation,
+  useGetCardTypesQuery,
+  useCreateCardTypeMutation,
+  useUpdateCardTypeMutation,
+  useDeleteCardTypeMutation,
   useGetBoardsByProjectQuery,
   useGetBoardQuery,
   useGetSprintBoardQuery,
@@ -749,6 +794,9 @@ export const {
   useGetCardByRefQuery,
   useLazyGetCardQuery,
   useAssignCardEpicMutation,
+  useGetSubtasksQuery,
+  useAssignCardParentMutation,
+  useSetCardStateMutation,
   useAssignCardUserMutation,
   useScheduleCardMutation,
   useFlagCardMutation,
@@ -774,6 +822,7 @@ export const {
   useSaveTestPlanStepsMutation,
   useGetTestStepTemplatesQuery,
   useCreateTestStepTemplateMutation,
+  useUpdateTestStepTemplateMutation,
   useDeleteTestStepTemplateMutation,
   useGetTestRunsQuery,
   useGetTestRunQuery,
