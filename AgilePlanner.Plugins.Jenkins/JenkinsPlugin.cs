@@ -1,3 +1,5 @@
+using AgilePlanner.Plugins.Jenkins.Pipelines;
+using AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,7 +13,13 @@ public sealed class JenkinsOptions : ProviderEndpointOptions
     public const string SectionName = "ResourceProviders:Jenkins";
 }
 
-/// <summary>Plugin entry point: registers the Jenkins resource provider.</summary>
+/// <summary>
+/// Plugin entry point: ONE plugin owns everything Jenkins-shaped — the resource provider (job/build
+/// refs), the build runner, and the whole Pipelines FEATURE (its own Postgres schema, repositories,
+/// services, "PL-n" resource provider, and controllers at api/v1/pipelines, api/v1/stagetemplates,
+/// api/v1/resources/pipelines, discovered via application parts). Core knows none of it; the plugin
+/// consumes only SDK contracts (IResourceGraph, IProjectAccess, IPluginGate).
+/// </summary>
 public sealed class JenkinsPlugin : IAgilePlannerPlugin
 {
     public string Name => "Jenkins";
@@ -34,5 +42,15 @@ public sealed class JenkinsPlugin : IAgilePlannerPlugin
                 AllowAutoRedirect = false,
             });
         services.AddScoped<IPipelineRunner, JenkinsPipelineRunner>();
+
+        // ---- the Pipelines feature (owned data + API) ----
+        // Auto-derived schema + self-migration (advisory lock + readiness + fail-safe).
+        services.AddPluginDbContext<PipelinesDbContext>();
+        services.AddScoped<IPipelineRepository, PipelineRepository>();
+        services.AddScoped<IStageTemplateRepository, StageTemplateRepository>();
+        services.AddScoped<IPipelineService, PipelineService>();
+        services.AddScoped<IStageTemplateService, StageTemplateService>();
+        // "PL-3" refs resolve/search through the shared graph like any provider.
+        services.AddScoped<IResourceProvider, PipelineResourceProvider>();
     }
 }

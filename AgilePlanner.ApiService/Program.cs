@@ -95,8 +95,8 @@ public partial class Program
         builder.Services.AddScoped<IWorkflowService, WorkflowService>();
 
         // ---- Reference graph + resource provider plugins ----
-        // The BUILT-IN providers cover the app's own entities; external integrations (Gitea,
-        // Wiki.js, Jenkins, anything third-party) are PLUGIN ASSEMBLIES loaded dynamically from
+        // The BUILT-IN providers cover the app's own entities; external integrations (and
+        // anything third-party) are PLUGIN ASSEMBLIES loaded dynamically from
         // the plugins directory below. See PLUGINS.md.
         builder.Services.AddScoped<IResourceProvider, CardResourceProvider>();
         builder.Services.AddScoped<IResourceProvider, RequirementResourceProvider>();

@@ -24,7 +24,7 @@ namespace AgilePlanner.Plugins.WikiJs;
 public class WikiJsResourceProvider(
     IOptions<WikiJsOptions> _options,
     IHttpClientFactory _httpFactory,
-    ILogger<WikiJsResourceProvider> _logger) : IResourceProvider, IWikiPageProvisioner
+    ILogger<WikiJsResourceProvider> _logger) : IResourceProvider
 {
     public const string ProviderKey = "wikijs";
 

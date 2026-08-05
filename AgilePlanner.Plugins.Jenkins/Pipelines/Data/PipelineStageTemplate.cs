@@ -1,4 +1,4 @@
-namespace AgilePlanner.Plugins.Pipelines.Data;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 
 /// <summary>
 /// A reusable pipeline stage kept in the project's stage library ("ST-{Number}"). Owned by this

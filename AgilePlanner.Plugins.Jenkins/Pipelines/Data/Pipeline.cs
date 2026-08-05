@@ -1,4 +1,4 @@
-namespace AgilePlanner.Plugins.Pipelines.Data;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 
 /// <summary>
 /// A CI/CD pipeline definition (Jenkinsfile), owned by this plugin. Same shape as the core entity it

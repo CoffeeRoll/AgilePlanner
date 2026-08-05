@@ -16,7 +16,7 @@ namespace AgilePlanner.ApiService.Services;
 
 /// <summary>
 /// The reference graph: cards (and, later, other entities) reference any resource a provider
-/// plugin can resolve — internal cards, Gitea PRs/issues/commits, Wiki.js pages, plain URLs.
+/// plugin can resolve — internal cards, external tool resources, plain URLs.
 /// Nodes are upserted per (project, canonical URI); edges are labeled and idempotent.
 /// Also implements the SDK's <see cref="IResourceGraph"/>, the subject-agnostic surface feature
 /// plugins use to join the graph without any per-entity core code.
@@ -28,8 +28,6 @@ public class ResourceService(
     IRequirementRepository _requirements,
     ITestPlanRepository _testPlans,
     ResourceProviderRegistry _registry,
-    IEnumerable<IWikiPageProvisioner> _wikiProvisioners,
-    PluginGate _pluginGate,
     ILogger<ResourceService> _logger) : IResourceService, IResourceGraph
 {
     public async Task<long?> GetProjectIdForCardAsync(long cardId)
@@ -115,6 +113,18 @@ public class ResourceService(
     async Task<ResourceLinkDto?> IResourceGraph.AttachAsync(
         long projectId, ResourceDescriptor subject, AttachResourceDto input, string createdBy, CancellationToken ct)
     {
+        var sourceRef = await UpsertRefAsync(projectId, subject, createdBy);
+        return await AttachAsync(projectId, sourceRef, input, createdBy, ct);
+    }
+
+    async Task<ResourceLinkDto?> IResourceGraph.AttachAsync(
+        long projectId, string subjectInput, AttachResourceDto input, string createdBy, CancellationToken ct)
+    {
+        var subject = await _registry.ResolveAsync(subjectInput, projectId, ct);
+        if (subject is null)
+        {
+            return null;
+        }
         var sourceRef = await UpsertRefAsync(projectId, subject, createdBy);
         return await AttachAsync(projectId, sourceRef, input, createdBy, ct);
     }
@@ -256,44 +266,6 @@ public class ResourceService(
                 Title = content.Title,
                 UpdatedAt = content.UpdatedAt,
             };
-    }
-
-    public async Task<WikiPageLinkDto?> PublishRequirementToWikiAsync(
-        long requirementId, string createdBy, CancellationToken ct)
-    {
-        var requirement = await _requirements.GetByIdAsync(requirementId);
-        if (requirement is null)
-        {
-            return null;
-        }
-
-        // Pages live under a per-project root node so each project's requirements tree stays
-        // organized in the wiki: {project-key}/requirements/req-{n}.
-        var project = await _projects.GetByIdAsync(requirement.ProjectId);
-        var projectRoot = (project?.Key is { Length: > 0 } key ? key : $"project-{requirement.ProjectId}")
-            .ToLowerInvariant();
-        var path = $"{projectRoot}/requirements/req-{requirement.Number}";
-
-        // Provided by whichever plugin registers a wiki page provisioner (the Wiki.js plugin,
-        // out of the box); without one — or with the plugin disabled system-wide or for this
-        // project — the feature reports "not configured".
-        var provisioner = _wikiProvisioners.FirstOrDefault(p => _pluginGate.IsEnabledForProject(p, requirement.ProjectId));
-        if (provisioner is null)
-        {
-            return null;
-        }
-        var page = await provisioner.EnsurePageAsync(
-            path, $"REQ-{requirement.Number} {requirement.Title}", requirement.Body, ct);
-        if (page is null)
-        {
-            return null;
-        }
-
-        // Keep the graph linked; idempotent on repeat clicks.
-        await AttachToRequirementAsync(requirementId,
-            new AttachResourceDto { Input = page.Url, Relation = "is documented by" }, createdBy, ct);
-
-        return new WikiPageLinkDto { Url = page.Url, EditUrl = page.EditUrl };
     }
 
     public IReadOnlyList<ResourceProviderDto> GetProviders(long? projectId = null) =>

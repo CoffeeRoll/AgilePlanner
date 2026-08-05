@@ -1,4 +1,4 @@
-using AgilePlanner.Plugins.Pipelines.Data;
+using AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 using AgilePlanner.PluginSdk;
 using System.Collections.Generic;
 using System.Linq;
@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.Plugins.Pipelines;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines;
 
 /// <summary>
 /// Resolves pipeline definitions by their "PL-3" ref (same project), making pipelines

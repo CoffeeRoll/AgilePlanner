@@ -1,11 +1,11 @@
 using AgilePlanner.Dtos.Planner;
-using AgilePlanner.Plugins.Pipelines.Data;
+using AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.Plugins.Pipelines.Controllers;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines.Controllers;
 
 /// <summary>The project's stage library: reusable pipeline stages. Served from the Pipelines
 /// plugin at the same routes core used to own.</summary>

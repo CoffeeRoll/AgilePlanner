@@ -6,7 +6,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 /// A requirement document: a first-class, versionable statement of WHAT must be built,
 /// living alongside (not inside) the work items that implement it. Requirements join the
 /// reference graph as nodes ("agileplanner://requirement/{id}"), so they can link to the
-/// Wiki.js pages that elaborate them and the cards/PRs that implement them.
+/// documentation pages that elaborate them and the cards/PRs that implement them.
 /// </summary>
 public class Requirement : AuditableEntity
 {

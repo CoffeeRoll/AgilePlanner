@@ -2,7 +2,7 @@ using AgilePlanner.PluginSdk;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
-namespace AgilePlanner.Plugins.Pipelines.Data;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 
 /// <summary>
 /// Lets the EF Core CLI build this context at design time without the Aspire host. The connection

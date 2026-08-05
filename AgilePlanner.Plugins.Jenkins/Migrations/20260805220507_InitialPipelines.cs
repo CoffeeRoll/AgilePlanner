@@ -2,21 +2,29 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace AgilePlanner.Plugins.Pipelines.Migrations
+namespace AgilePlanner.Plugins.Jenkins.Migrations
 {
     /// <summary>
-    /// Baseline: ADOPT-OR-CREATE. Pipelines predate this plugin — on databases where core created
-    /// <c>public."Pipelines"</c> / <c>public."PipelineStageTemplates"</c>, this migration moves those
-    /// tables (rows, identity sequences, indexes — instant and transactional) into the plugin's
-    /// schema and drops their FKs to core (the plugin model soft-references projects). On fresh
-    /// databases it creates the tables directly. Hand-written raw SQL because the two branches
-    /// must be conditional; the shape matches the model snapshot exactly.
+    /// Baseline: ADOPT-OR-CREATE, with two adoption sources (checked in order):
+    ///  1. <b>The short-lived standalone Pipelines plugin's schema</b>
+    ///     (<c>agileplanner_plugins_pipelines_b73395a8</c>) — databases that ran the interim
+    ///     AgilePlanner.Plugins.Pipelines build before it merged into this plugin. Its tables move
+    ///     here wholesale and the abandoned schema (incl. its orphan migrations-history) is dropped.
+    ///  2. <b>Core's <c>public</c> tables</b> — databases from before pipelines were a plugin at
+    ///     all. Their FKs to core are dropped (the plugin soft-references projects) and the tables
+    ///     move here.
+    /// On fresh databases neither exists and the tables are created directly. Hand-written raw SQL
+    /// because the branches must be conditional; the shape matches the model snapshot exactly.
+    /// <c>SET SCHEMA</c> moves rows, identity sequences, and indexes — instant and transactional.
     /// </summary>
     public partial class InitialPipelines : Migration
     {
         /// <summary>Must equal <c>PluginSchema.For(typeof(PipelinesDbContext))</c> — kept as a
         /// literal so this applied migration stays immutable.</summary>
-        private const string Schema = "agileplanner_plugins_pipelines_b73395a8";
+        private const string Schema = "agileplanner_plugins_jenkins_12512409";
+
+        /// <summary>The standalone-Pipelines-plugin schema this plugin superseded.</summary>
+        private const string OldPluginSchema = "agileplanner_plugins_pipelines_b73395a8";
 
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -28,9 +36,15 @@ namespace AgilePlanner.Plugins.Pipelines.Migrations
                 DECLARE r record;
                 BEGIN
                   IF EXISTS (SELECT 1 FROM information_schema.tables
-                             WHERE table_schema = 'public' AND table_name = 'Pipelines') THEN
-                    -- Legacy core tables exist: adopt them. First drop every FK they carry
-                    -- (e.g. FK_Pipelines_Projects_ProjectId) — the plugin soft-references projects.
+                             WHERE table_schema = '{OldPluginSchema}' AND table_name = 'Pipelines') THEN
+                    -- Interim standalone-plugin schema: move its tables here, drop the leftovers.
+                    ALTER TABLE "{OldPluginSchema}"."Pipelines" SET SCHEMA "{Schema}";
+                    ALTER TABLE "{OldPluginSchema}"."PipelineStageTemplates" SET SCHEMA "{Schema}";
+                    DROP SCHEMA "{OldPluginSchema}" CASCADE;
+
+                  ELSIF EXISTS (SELECT 1 FROM information_schema.tables
+                                WHERE table_schema = 'public' AND table_name = 'Pipelines') THEN
+                    -- Legacy core tables: drop every FK they carry (soft reference), then move.
                     FOR r IN
                       SELECT t.relname AS tbl, c.conname
                       FROM pg_constraint c

@@ -1,10 +1,10 @@
-using AgilePlanner.Plugins.Pipelines.Data;
+using AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.Plugins.Pipelines;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines;
 
 public interface IPipelineRepository
 {

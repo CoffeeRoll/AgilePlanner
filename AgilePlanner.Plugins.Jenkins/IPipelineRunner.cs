@@ -1,26 +1,23 @@
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.PluginSdk;
+namespace AgilePlanner.Plugins.Jenkins;
 
-/// <summary>Who is triggering a run. All services share the same SSO (Keycloak), so a
-/// runner can forward the caller's bearer token and the CI service — when configured
-/// against the same realm — records the run as that user rather than a service account.</summary>
+/// <summary>Who is triggering a run. All services share the same SSO (Keycloak), so the
+/// runner can forward the caller's bearer token and Jenkins — configured against the same
+/// realm — records the run as that user rather than a service account.</summary>
 public sealed class PipelineRunContext
 {
     /// <summary>The triggering user's name (for attribution in messages/causes).</summary>
     public string? UserName { get; init; }
 
     /// <summary>The caller's SSO access token, verbatim from the API request. Null when
-    /// unavailable; runners must degrade to their own credentials.</summary>
+    /// unavailable; the runner degrades to its own credentials.</summary>
     public string? UserAccessToken { get; init; }
 
-    /// <summary>The pipeline definition to run (e.g. the Jenkinsfile text). Runners sync it
-    /// onto the CI job before triggering when the service supports that, so the stages the
-    /// user edited are what actually executes. Null = trigger the job as-is.</summary>
+    /// <summary>The pipeline definition to run (the Jenkinsfile text). Synced onto the job
+    /// before triggering, so the stages the user edited are what actually executes.</summary>
     public string? Definition { get; init; }
-
-    // ---- pipeline identity, for provisioning the pipeline's OWN CI job (see ProvisionAndRunAsync) ----
 
     /// <summary>The owning project's id — used to derive a stable per-project CI folder/path.</summary>
     public long ProjectId { get; init; }
@@ -30,7 +27,7 @@ public sealed class PipelineRunContext
     public int PipelineNumber { get; init; }
 }
 
-/// <summary>Outcome of asking a CI service to start a run.</summary>
+/// <summary>Outcome of asking Jenkins to start a run.</summary>
 public sealed class PipelineRunResult
 {
     public bool Started { get; init; }
@@ -43,9 +40,9 @@ public sealed class PipelineRunResult
 }
 
 /// <summary>
-/// Optional plugin capability: triggering CI runs. The host finds a pipeline's linked CI job
-/// reference (e.g. a Jenkins job attached in its references panel) and hands its URL to the
-/// runner whose Key matches the reference's provider.
+/// Triggering CI runs — INTERNAL to this plugin (the pipelines feature and its Jenkins runner
+/// live in the same assembly, so no SDK contract is needed; kept as an interface for testability).
+/// Cross-plugin CI capability sharing is deferred until a proper design session.
 /// </summary>
 public interface IPipelineRunner
 {

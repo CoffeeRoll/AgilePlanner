@@ -8,7 +8,7 @@ namespace AgilePlanner.PluginSdk;
 /// <summary>
 /// Host-implemented, subject-agnostic access to the reference graph, so a feature plugin's entities
 /// can be first-class graph nodes without the host knowing the entity type. The subject is always
-/// identified by its canonical URI (e.g. <c>agileplanner://pipeline/{id}</c>) or a full
+/// identified by its canonical URI (e.g. <c>agileplanner://myfeature/{id}</c>) or a full
 /// <see cref="ResourceDescriptor"/> — never by a per-entity core method.
 /// </summary>
 public interface IResourceGraph
@@ -19,6 +19,17 @@ public interface IResourceGraph
     Task<ResourceLinkDto?> AttachAsync(
         long projectId, ResourceDescriptor subject, AttachResourceDto input, string createdBy, CancellationToken ct);
 
+    /// <summary>Same as <see cref="AttachAsync(long, ResourceDescriptor, AttachResourceDto, string, CancellationToken)"/>,
+    /// but the SUBJECT is itself resolved from raw input (a ref like "REQ-7", a URL, …) through the
+    /// provider registry — so a plugin can link subjects owned elsewhere without describing them.
+    /// Null when either side fails to resolve.</summary>
+    Task<ResourceLinkDto?> AttachAsync(
+        long projectId, string subjectInput, AttachResourceDto input, string createdBy, CancellationToken ct);
+
+    /// <summary>Resolves raw input (a ref, a URL, …) to a preview through the provider registry
+    /// without persisting anything. Null when no provider claims it.</summary>
+    Task<ResourceRefDto?> ResolveAsync(long projectId, string input, CancellationToken ct);
+
     /// <summary>Every edge touching the subject node, both directions. Empty when the subject has
     /// never referenced (or been referenced by) anything.</summary>
     Task<IReadOnlyList<ResourceLinkDto>> GetForSubjectAsync(long projectId, string subjectUri, CancellationToken ct);
@@ -28,7 +39,7 @@ public interface IResourceGraph
     Task<ResourceRefDto?> RefreshAsync(long refId, CancellationToken ct);
 
     /// <summary>The refs whose browser <c>Url</c> is one of <paramref name="urls"/>, keyed by url —
-    /// a batched lookup for list enrichment (e.g. each pipeline's own CI job by stored JobUrl).</summary>
+    /// a batched lookup for list enrichment (e.g. each row's linked external resource by stored url).</summary>
     Task<IReadOnlyDictionary<string, ResourceRefDto>> GetRefsByUrlsAsync(
         long projectId, IReadOnlyCollection<string> urls, CancellationToken ct);
 }

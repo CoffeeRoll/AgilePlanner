@@ -1,6 +1,6 @@
 using System;
 
-namespace AgilePlanner.Plugins.Pipelines
+namespace AgilePlanner.Plugins.Jenkins.Pipelines
 {
     /// <summary>A CI/CD pipeline definition (Jenkinsfile), linked via the reference graph to
     /// the Jenkins job that runs it and the repo/work it builds. Owned by the Pipelines plugin —

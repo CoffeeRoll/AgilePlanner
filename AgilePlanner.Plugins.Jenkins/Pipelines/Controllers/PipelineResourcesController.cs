@@ -1,12 +1,12 @@
 using AgilePlanner.Dtos.Planner;
-using AgilePlanner.Plugins.Pipelines.Data;
+using AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.Plugins.Pipelines.Controllers;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines.Controllers;
 
 /// <summary>
 /// The pipeline subject routes of the reference-graph API (list/attach a pipeline's references) —

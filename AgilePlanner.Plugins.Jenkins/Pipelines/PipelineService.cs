@@ -1,5 +1,5 @@
 using AgilePlanner.Dtos.Planner;
-using AgilePlanner.Plugins.Pipelines.Data;
+using AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
 using System;
@@ -8,7 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.Plugins.Pipelines;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines;
 
 public interface IPipelineService
 {

@@ -385,14 +385,18 @@ supersedes them) — no new core migration is required to complete the handoff.
 
 ---
 
-## Cross-plugin dependency: Pipelines ↔ Jenkins
+## Cross-plugin dependencies — RESOLVED by consolidation
 
-The Pipelines plugin's `Run` endpoint consumes `IEnumerable<IPipelineRunner>` (implemented by the
-**separate** Jenkins plugin) and `PluginGate`. Both are SDK/host types registered into the shared host
-container, so cross-plugin wiring "just works" — a plugin depends on **SDK contracts**, never on
-another plugin's assembly. This is already how `PipelinesController.Run` is written; it only needs the
-runner + gate, both available. (If Jenkins is disabled/absent, `runners` is empty → the endpoint
-returns "No CI runner configured", unchanged.)
+Originally, the Pipelines feature and the Jenkins runner were **separate plugins** wired through an
+SDK `IPipelineRunner` contract. That was revisited: **a feature and its integration belong to ONE
+plugin**, so the Pipelines feature merged into `AgilePlanner.Plugins.Jenkins` and `IPipelineRunner`
+became plugin-internal (the SDK carries no pipeline concepts at all — see the phasing section).
+
+**Design rule going forward:** the SDK holds only *generic* host capabilities (`IResourceProvider`,
+`IResourceGraph`, `IProjectAccess`, `IPluginGate`, `AddPluginDbContext`, …), never feature-shaped
+contracts. If two plugins ever genuinely need to share a capability (e.g. a second CI provider
+serving the same pipelines feature), that sharing mechanism gets its **own design session** first —
+it is deliberately out of scope now.
 
 ## Enable/disable semantics for a data plugin
 
@@ -472,10 +476,56 @@ add plugin assemblies as MVC application parts (guarded per plugin); register `I
      hand-written **no-op migration `RemovePipelinesFromCoreModel`** (EF's scaffolded DropTables were
      replaced — the plugin's adopt migration owns the tables in every scenario: already-adopted,
      not-yet-adopted with data, and fresh where history creates them for adoption). Historical core
-     migrations remain, as immutable history that fresh installs replay. After the sweep, the only
-     places that know pipelines exist are the **Pipelines plugin**, the **Jenkins plugin** (its
-     `IPipelineRunner` implementation + tests), and the **SDK's `IPipelineRunner` contract** — the
-     deliberate cross-plugin seam that keeps Pipelines and Jenkins from referencing each other.
+     migrations remain, as immutable history that fresh installs replay.
+   - **ONE plugin, not two (consolidation, Aug 2026):** the interim standalone
+     `AgilePlanner.Plugins.Pipelines` project was **merged into `AgilePlanner.Plugins.Jenkins`** — a
+     feature and its integration belong to a single plugin. The Jenkins plugin now owns the Jenkins
+     resource provider + runner **and** the whole Pipelines feature (`Pipelines/**` folder: data,
+     repos, services, DTOs, provider, controllers) under one `IAgilePlannerPlugin` entry point
+     ("Jenkins" — one enable/disable switch for all of it). Consequences:
+     - **`IPipelineRunner` left the SDK.** With runner and consumer in the same assembly there is no
+       cross-plugin contract to host; `IPipelineRunner`/`PipelineRunContext`/`PipelineRunResult` are
+       now plugin-internal (interface kept for testability). The SDK now has **zero** pipeline
+       concepts. *Cross-plugin capability sharing (a future second CI plugin) is deliberately
+       deferred to a proper design session.*
+     - **Schema follows the assembly**, so the derived schema changed to
+       `agileplanner_plugins_jenkins_12512409`. The regenerated baseline is a **three-way
+       adopt-or-create**: (1) adopt from the interim plugin's schema
+       (`agileplanner_plugins_pipelines_b73395a8`, then drop it), else (2) adopt from core's
+       `public` tables (dropping their FKs), else (3) create fresh. All three paths + idempotent
+       re-run verified on scratch Postgres (rows/JobUrl preserved, identity sequences continue,
+       unique indexes enforced, old schema/orphan history removed).
+     After the sweep, the only place that knows pipelines exist is the **Jenkins plugin** (plus its
+     tests and the immutable migration history); the SDK and core are pipeline-free.
+   - **Same treatment applied to Wiki.js (Aug 2026):** `IWikiPageProvisioner` — the last
+     feature-shaped SDK contract — was **deleted**; its vocabulary (`WikiPageLink`) and the whole
+     "Edit on Wiki.js" flow moved into the Wiki.js plugin, which now serves the endpoint itself
+     (`POST api/v1/wikijs/requirement-page`, replacing core's
+     `resources/requirements/{id}/wiki-page`). Core lost `PublishRequirementToWikiAsync`,
+     the route, and `WikiPageLinkDto`. The plugin never touches core requirement data: the **client**
+     (the requirement editor, which holds the document) supplies ref/title/markdown, the server
+     validates the ref shape and resolves it through the graph before creating anything, and the link
+     is attached via a new **generic** `IResourceGraph` pair — `ResolveAsync(projectId, input)` and
+     `AttachAsync(projectId, subjectInput, …)` (subject resolved through the provider registry) — so
+     any plugin can link subjects owned elsewhere without describing them. Core and the SDK are now
+     **wiki-free** (comments included); Wiki.js has no owned data, so no schema/migration was needed.
+   - **Same treatment applied to Gitea and Mattermost (Aug 2026):** the SDK's last two capability
+     contracts, `IRepositoryProvider` and `IMemberContactProvider`, moved into their plugins as
+     internal interfaces, and the core endpoints that consumed them moved too:
+     - **Gitea** now serves `api/v1/repos` (+ `/branches` GET/POST) itself — same routes core owned.
+       The "create branch" card link is attached by **card ref** ("AGP-42", client-supplied, resolved
+       through `IResourceGraph`'s subject-input attach) instead of the old CardId + core
+       `AttachToCardAsync`; the repo DTOs moved into the plugin. A disabled plugin answers an empty
+       repo list / provider-not-found, matching the old gate-filtered fan-out.
+     - **Mattermost** serves the Team page's contact chips at `POST api/v1/mattermost/contacts`
+       (replacing core's `projects/{id}/members/contacts`): the client supplies the member emails it
+       already holds from the members list (member-gated, bounded, still resolved live and never
+       persisted); `MemberContactDto` moved into the plugin. Disabled → empty list, chips just hide.
+     With this, **the SDK contains only generic host capabilities** (`IAgilePlannerPlugin`,
+     `IResourceProvider`, `IResourceGraph`, `IProjectAccess`, `IPluginGate`, `AddPluginDbContext`/
+     `PluginSchema`, `PluginControllerBase`, and the still-generic `ICardFieldContributor` /
+     `ICardLifecycleHook` card-extension seams) — zero feature- or vendor-shaped contracts — and
+     core/SDK code is free of every plugin's name (docs use neutral "mytool" examples).
    - **Adopt-or-create baseline** (`InitialPipelines`, raw SQL): if `public."Pipelines"` exists, it
      dynamically drops the two tables' FK constraints and `SET SCHEMA`-moves them (rows, identity
      sequences, indexes travel); otherwise creates fresh with `IF NOT EXISTS`. **Verified on scratch

@@ -355,10 +355,10 @@ export const api = createApi({
     }),
     createBranch: build.mutation<
       CreatedBranchDto,
-      { projectId: number; provider: string; repository: string; name: string; fromBranch: string; cardId?: number }
+      { projectId: number; provider: string; repository: string; name: string; fromBranch: string; cardRef?: string }
     >({
       query: (body) => ({ url: "repos/branches", method: "POST", body }),
-      // The new branch is attached to the card as a reference.
+      // The new branch is attached to the card (by its "AGP-42" ref) as a reference.
       invalidatesTags: ["Resources"],
     }),
     // Triggers the pipeline's linked CI job (e.g. its Jenkins job reference).
@@ -393,9 +393,13 @@ export const api = createApi({
       providesTags: ["Resources"],
     }),
     // Ensure + link the requirement's wiki page (seeded with its markdown, under the
-    // project's root node); returns view/edit URLs.
-    publishRequirementWiki: build.mutation<WikiPageLinkDto, number>({
-      query: (requirementId) => ({ url: `resources/requirements/${requirementId}/wiki-page`, method: "POST" }),
+    // project's root node); returns view/edit URLs. Served by the Wiki.js plugin's own
+    // controller — the client supplies the document content it is already editing.
+    publishRequirementWiki: build.mutation<
+      WikiPageLinkDto,
+      { projectId: number; requirementRef: string; projectKey: string; title: string; markdown: string }
+    >({
+      query: (body) => ({ url: `wikijs/requirement-page`, method: "POST", body }),
       invalidatesTags: ["Resources"],
     }),
 
@@ -689,10 +693,11 @@ export const api = createApi({
       query: (projectId) => `projects/${projectId}/members`,
       providesTags: ["Members"],
     }),
-    // Live external-service handles (Mattermost ...) keyed by member email. Deliberately
-    // short-lived cache: a rename on the service should show on the next page visit.
-    getMemberContacts: build.query<MemberContactDto[], number>({
-      query: (projectId) => `projects/${projectId}/members/contacts`,
+    // Live external-service handles keyed by member email, served by the Mattermost plugin's
+    // own endpoint — the Team page supplies the emails it already holds from the members list.
+    // Deliberately short-lived cache: a rename on the service should show on the next visit.
+    getMemberContacts: build.query<MemberContactDto[], { projectId: number; emails: string[] }>({
+      query: (body) => ({ url: "mattermost/contacts", method: "POST", body }),
       keepUnusedDataFor: 15,
     }),
     addMember: build.mutation<ProjectMemberDto, { projectId: number; body: AddProjectMemberDto }>({

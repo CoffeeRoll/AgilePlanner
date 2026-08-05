@@ -1,5 +1,5 @@
 using AgilePlanner.Dtos.Planner;
-using AgilePlanner.Plugins.Pipelines.Data;
+using AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.Plugins.Pipelines;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines;
 
 public interface IStageTemplateService
 {

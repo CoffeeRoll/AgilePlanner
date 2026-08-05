@@ -39,15 +39,9 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// <summary>Re-reads live metadata for a ref through its provider.</summary>
         Task<ResourceRefDto?> RefreshAsync(long refId, CancellationToken ct);
 
-        /// <summary>The ref's live body via its provider (e.g. wiki page markdown); null when
+        /// <summary>The ref's live body via its provider (e.g. external page markdown); null when
         /// the provider has no content concept or it is unavailable.</summary>
         Task<ResourceContentDto?> GetContentAsync(long refId, CancellationToken ct);
-
-        /// <summary>Ensures the requirement has a wiki page (created under
-        /// "{project-key}/requirements/req-{n}" and seeded with the requirement's markdown),
-        /// attaches it as a reference, and returns its view/edit links. Null when the wiki
-        /// integration is unavailable.</summary>
-        Task<WikiPageLinkDto?> PublishRequirementToWikiAsync(long requirementId, string createdBy, CancellationToken ct);
 
         IReadOnlyList<ResourceProviderDto> GetProviders(long? projectId = null);
     }

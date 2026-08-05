@@ -1,5 +1,5 @@
 using AgilePlanner.Dtos.Planner;
-using AgilePlanner.Plugins.Pipelines.Data;
+using AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.Plugins.Pipelines.Controllers;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines.Controllers;
 
 /// <summary>
 /// The pipeline CRUD + run API — served FROM the Pipelines plugin assembly (discovered via MVC
@@ -99,7 +99,7 @@ public class PipelinesController(
     [HttpPost("{id:long}/run")]
     public async Task<IActionResult> Run(
         long id,
-        [FromServices] IEnumerable<IPipelineRunner> runners,
+        [FromServices] IPipelineRunner runner,
         [FromServices] IPluginGate gate,
         CancellationToken ct)
     {
@@ -116,18 +116,12 @@ public class PipelinesController(
         {
             return Forbid();
         }
-        // Honor this plugin's own enable/disable switch for the runnable action.
+        // Honor this plugin's own enable/disable switch for the runnable action. The runner lives
+        // in this same plugin, so one gate check covers both; an unconfigured Jenkins reports
+        // itself in the runner's result message.
         if (!gate.IsEnabledForProject(this, pipeline.ProjectId))
         {
-            return BadRequest("The Pipelines plugin is disabled for this project.");
-        }
-
-        // The first CI runner enabled for this project provisions the pipeline's own job (only
-        // Jenkins ships out of the box). Cross-plugin wiring goes through SDK contracts only.
-        var runner = runners.FirstOrDefault(r => gate.IsEnabledForProject(r, pipeline.ProjectId));
-        if (runner is null)
-        {
-            return BadRequest("No CI runner is configured for this project (e.g. enable the Jenkins plugin).");
+            return BadRequest("The Jenkins plugin is disabled for this project.");
         }
 
         // All services share the Keycloak SSO, so the caller's own bearer token rides along:

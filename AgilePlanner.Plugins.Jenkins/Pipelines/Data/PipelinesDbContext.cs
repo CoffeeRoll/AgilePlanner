@@ -1,7 +1,7 @@
 using AgilePlanner.PluginSdk;
 using Microsoft.EntityFrameworkCore;
 
-namespace AgilePlanner.Plugins.Pipelines.Data;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 
 /// <summary>
 /// The Pipelines plugin's EF context. Every table lives in the plugin's auto-derived schema

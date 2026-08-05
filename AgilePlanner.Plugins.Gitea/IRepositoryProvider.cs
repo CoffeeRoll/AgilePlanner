@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.PluginSdk;
+namespace AgilePlanner.Plugins.Gitea;
 
-/// <summary>A repository as listed by a source-control provider plugin.</summary>
+/// <summary>A repository as listed by the source-control service.</summary>
 public sealed class RepositoryInfo
 {
     /// <summary>Provider-scoped identifier, e.g. "owner/repo".</summary>
@@ -29,7 +29,7 @@ public sealed class CreatedBranch
 }
 
 /// <summary>Outcome of a branch-creation attempt: the branch, or a human-readable reason it
-/// failed (conflict, auth, unreachable) — so hosts never have to guess at a generic error.</summary>
+/// failed (conflict, auth, unreachable) — so callers never have to guess at a generic error.</summary>
 public sealed class BranchCreationResult
 {
     public CreatedBranch? Branch { get; init; }
@@ -43,9 +43,9 @@ public sealed class BranchCreationResult
 }
 
 /// <summary>
-/// Optional plugin capability: source-control hosting. Powers the "create branch from a
-/// task" flow and repository pickers. The host fans out to every registered provider
-/// (filtered per project through the plugin gate), so UIs stay provider-agnostic.
+/// Source-control hosting — INTERNAL to this plugin (the repos/branches endpoints and the Gitea
+/// implementation live in the same assembly, so no SDK contract is needed; kept as an interface
+/// for testability). Cross-plugin capability sharing is deferred to a proper design session.
 /// </summary>
 public interface IRepositoryProvider
 {

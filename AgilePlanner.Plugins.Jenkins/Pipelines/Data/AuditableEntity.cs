@@ -1,6 +1,6 @@
 using System;
 
-namespace AgilePlanner.Plugins.Pipelines.Data;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 
 /// <summary>
 /// Plugin-local copy of the host's audit columns, so the plugin's tables match the shape of the

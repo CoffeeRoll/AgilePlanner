@@ -22,7 +22,6 @@
     <ProjectReference Include="..\AgilePlanner.Plugins.WikiJs\AgilePlanner.Plugins.WikiJs.csproj" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="..\AgilePlanner.Plugins.Jenkins\AgilePlanner.Plugins.Jenkins.csproj" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="..\AgilePlanner.Plugins.Mattermost\AgilePlanner.Plugins.Mattermost.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <ProjectReference Include="..\AgilePlanner.Plugins.Pipelines\AgilePlanner.Plugins.Pipelines.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <ItemGroup>

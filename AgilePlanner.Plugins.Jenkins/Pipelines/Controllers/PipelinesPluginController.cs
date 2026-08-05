@@ -1,8 +1,8 @@
-using AgilePlanner.Plugins.Pipelines.Data;
+using AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Mvc;
 
-namespace AgilePlanner.Plugins.Pipelines.Controllers;
+namespace AgilePlanner.Plugins.Jenkins.Pipelines.Controllers;
 
 /// <summary>
 /// Base for this plugin's controllers: audit-user plumbing from the SDK plus the self-migration

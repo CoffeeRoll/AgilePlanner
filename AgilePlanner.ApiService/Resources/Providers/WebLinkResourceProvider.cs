@@ -9,7 +9,7 @@ namespace AgilePlanner.ApiService.Resources.Providers;
 
 /// <summary>
 /// Catch-all provider: any http(s) URL becomes a "link" resource. Runs last, so specialized
-/// providers (Gitea, Wiki.js, plugins) get first claim on URLs they recognize.
+/// providers (plugins) get first claim on URLs they recognize.
 /// </summary>
 public class WebLinkResourceProvider : IResourceProvider
 {

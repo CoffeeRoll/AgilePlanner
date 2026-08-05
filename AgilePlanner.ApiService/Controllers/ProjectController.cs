@@ -183,44 +183,8 @@ public class ProjectController(
         return Ok(await members.ListAsync(id));
     }
 
-    // The members' handles on external communication services (Mattermost out of the box),
-    // fanned out to IMemberContactProvider plugins. Resolved LIVE by email on every call —
-    // nothing is persisted, so renames on the service show up on the next fetch.
-    [HttpGet("{id:long}/members/contacts")]
-    public async Task<IActionResult> GetMemberContacts(
-        long id,
-        [FromServices] IEnumerable<IMemberContactProvider> contactProviders,
-        [FromServices] Resources.PluginGate gate,
-        CancellationToken ct)
-    {
-        if (!await members.CanAccessAsync(id, User))
-        {
-            return Forbid();
-        }
-
-        var emails = (await members.ListAsync(id))
-            .Select(m => m.Email)
-            .Where(e => !string.IsNullOrWhiteSpace(e))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        var result = new List<MemberContactDto>();
-        foreach (var provider in contactProviders.Where(p => gate.IsEnabledForProject(p, id)))
-        {
-            foreach (var contact in await provider.GetContactsAsync(emails, ct))
-            {
-                result.Add(new MemberContactDto
-                {
-                    Provider = provider.Key,
-                    ProviderName = provider.DisplayName,
-                    Email = contact.Email,
-                    Handle = contact.Handle,
-                    Url = contact.Url,
-                });
-            }
-        }
-        return Ok(result);
-    }
+    // NOTE: the Team page's contact chips (member handles on external communication services)
+    // are served by the owning feature plugin's own controller, not core.
 
     [HttpPost("{id:long}/members")]
     public async Task<IActionResult> AddMember(long id, AddProjectMemberDto dto)

@@ -40,13 +40,21 @@ export default function ProjectMembersPage() {
   const { data: project } = useGetProjectQuery(projectId);
   const { data: me } = useGetMeQuery();
   const { data: members = [], isLoading, isError } = useGetMembersQuery(projectId, { skip: !projectId });
-  // External-service handles (Mattermost …), resolved live by email on the server. Refetch on
-  // mount AND on window focus so a rename on the service shows up without a manual reload.
-  const { data: contacts = [] } = useGetMemberContactsQuery(projectId, {
-    skip: !projectId,
-    refetchOnMountOrArgChange: true,
-    refetchOnFocus: true,
-  });
+  // External-service handles, resolved live by email through the owning plugin's endpoint (we
+  // supply the emails from the member list we already loaded). Refetch on mount AND on window
+  // focus so a rename on the service shows up without a manual reload.
+  const memberEmails = useMemo(
+    () => members.map((m) => m.email).filter((e) => e.length > 0).sort(),
+    [members],
+  );
+  const { data: contacts = [] } = useGetMemberContactsQuery(
+    { projectId, emails: memberEmails },
+    {
+      skip: !projectId || memberEmails.length === 0,
+      refetchOnMountOrArgChange: true,
+      refetchOnFocus: true,
+    },
+  );
 
   const contactsByEmail = useMemo(() => {
     const map = new Map<string, MemberContactDto[]>();

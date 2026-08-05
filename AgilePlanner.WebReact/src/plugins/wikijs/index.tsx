@@ -15,6 +15,7 @@ import MenuBookIcon from "@mui/icons-material/MenuBook";
 import SyncIcon from "@mui/icons-material/Sync";
 import {
   useGetEntityResourcesQuery,
+  useGetProjectQuery,
   useGetResourceContentQuery,
   useGetResourceProvidersQuery,
   usePublishRequirementWikiMutation,
@@ -36,6 +37,7 @@ function useWikiRef(requirementId: number) {
  */
 function EditOnWikiAction({ requirement }: RequirementSlotContext) {
   const { data: providers = [] } = useGetResourceProvidersQuery(requirement.projectId);
+  const { data: project } = useGetProjectQuery(requirement.projectId);
   const wikiRef = useWikiRef(requirement.id);
   const [publishWiki, { isLoading: publishing }] = usePublishRequirementWikiMutation();
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +51,13 @@ function EditOnWikiAction({ requirement }: RequirementSlotContext) {
     // navigate it once the server has ensured + seeded the page.
     setError(null);
     const wikiTab = window.open("", "_blank");
-    publishWiki(requirement.id)
+    publishWiki({
+      projectId: requirement.projectId,
+      requirementRef: requirement.refCode,
+      projectKey: project?.key ?? "",
+      title: requirement.title,
+      markdown: requirement.body,
+    })
       .unwrap()
       .then((page) => {
         if (wikiTab) wikiTab.location.href = page.editUrl;
