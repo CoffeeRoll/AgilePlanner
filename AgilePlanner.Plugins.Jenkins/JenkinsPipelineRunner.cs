@@ -194,6 +194,190 @@ public class JenkinsPipelineRunner(
         }
     }
 
+    public async Task<PipelineRunResult> ProvisionAndRunAsync(PipelineRunContext context, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(Config.BaseUrl))
+        {
+            return new PipelineRunResult { Started = false, Message = "Jenkins is not configured." };
+        }
+
+        // A pipeline's own job lives at {jenkins}/job/agp-p{project}/job/PL-{number}. The folder
+        // is keyed on the immutable project id and the job on the immutable pipeline number, so
+        // renames never orphan the job and every pipeline keeps its own build history in Jenkins.
+        var root = Config.BaseUrl.TrimEnd('/');
+        var folderName = $"agp-p{context.ProjectId}";
+        var jobName = $"PL-{context.PipelineNumber}";
+        var folderUrl = $"{root}/job/{folderName}";
+        var jobUrl = $"{folderUrl}/job/{jobName}";
+        var origin = new Uri(root).GetLeftPart(UriPartial.Authority);
+        var definition = context.Definition ?? "";
+
+        try
+        {
+            var client = _httpFactory.CreateClient(HttpClientName);
+            HttpStatusCode? last = null;
+
+            foreach (var attempt in BuildAttempts(context))
+            {
+                var crumb = await GetCrumbAsync(client, origin, attempt, ct);
+
+                // 1) Per-project folder.
+                var folder = await EnsureItemAsync(client, root, folderName, folderUrl, FolderConfigXml, attempt, crumb, ct);
+                if (folder.Outcome == ProvisionOutcome.AuthRejected) { last = folder.Status; continue; }
+                if (folder.Outcome == ProvisionOutcome.Failed)
+                {
+                    return new PipelineRunResult { Started = false, Message = $"Jenkins wouldn't create the pipelines folder (HTTP {(int?)folder.Status})." };
+                }
+
+                // 2) The pipeline's own job (created carrying the current definition).
+                var job = await EnsureItemAsync(client, folderUrl, jobName, jobUrl, BuildJobConfigXml(definition), attempt, crumb, ct);
+                if (job.Outcome == ProvisionOutcome.AuthRejected) { last = job.Status; continue; }
+                if (job.Outcome == ProvisionOutcome.Failed)
+                {
+                    return new PipelineRunResult { Started = false, Message = $"Jenkins wouldn't create the pipeline's job (HTTP {(int?)job.Status})." };
+                }
+
+                // 3) Keep an existing job's inline script current (a freshly created one already matches).
+                if (job.Outcome == ProvisionOutcome.Exists && !string.IsNullOrWhiteSpace(definition))
+                {
+                    var sync = await EnsureDefinitionAsync(client, jobUrl, attempt, crumb, definition, ct);
+                    if (sync.Outcome == SyncOutcome.AuthRejected) { last = sync.Status; continue; }
+                    if (sync.Outcome == SyncOutcome.Failed)
+                    {
+                        return new PipelineRunResult
+                        {
+                            Started = false,
+                            Message = $"Jenkins wouldn't accept the updated job definition (HTTP {(int?)sync.Status}) — the build was not started so stale stages don't run.",
+                        };
+                    }
+                }
+
+                // 4) Trigger the pipeline's own job.
+                var status = await PostAsync(client, $"{jobUrl}/build?delay=0sec", attempt, crumb, ct);
+                if (status == HttpStatusCode.BadRequest)
+                {
+                    status = await PostAsync(client, $"{jobUrl}/buildWithParameters?delay=0sec", attempt, crumb, ct);
+                }
+                if (status is HttpStatusCode.Created or HttpStatusCode.OK)
+                {
+                    var who = attempt.AsUser && context.UserName is not null ? $"as {context.UserName}" : $"({attempt.Label})";
+                    var created = job.Outcome == ProvisionOutcome.Created ? "Job created; " : "";
+                    return new PipelineRunResult { Started = true, Message = $"{created}build queued {who}.", Url = jobUrl };
+                }
+                _logger.LogInformation("Jenkins trigger of {Job} via {Label} answered {Status}", jobName, attempt.Label, status);
+                last = status;
+                if (!IsAuthProblem(status))
+                {
+                    break;
+                }
+            }
+
+            return new PipelineRunResult
+            {
+                Started = false,
+                Message = IsAuthProblem(last)
+                    ? "Jenkins rejected every identity — the account needs permission to create and build jobs, or configure ResourceProviders__Jenkins__Username and __Token (an API token)."
+                    : $"Jenkins answered {(int?)last}.",
+            };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _logger.LogInformation("Jenkins provisioning unavailable: {Message}", ex.Message);
+            return new PipelineRunResult { Started = false, Message = "Jenkins is unreachable." };
+        }
+    }
+
+    private enum ProvisionOutcome { Exists, Created, AuthRejected, Failed }
+
+    private sealed record ProvisionResult(ProvisionOutcome Outcome, HttpStatusCode? Status = null);
+
+    /// <summary>Ensures a Jenkins item (folder or job) exists at <paramref name="itemUrl"/>,
+    /// creating it under <paramref name="parentUrl"/> via createItem when missing. Idempotent —
+    /// a concurrent run that created it first is treated as success.</summary>
+    private async Task<ProvisionResult> EnsureItemAsync(
+        HttpClient client, string parentUrl, string name, string itemUrl, string configXml,
+        AuthAttempt attempt, Crumb? crumb, CancellationToken ct)
+    {
+        using var get = new HttpRequestMessage(HttpMethod.Get, $"{itemUrl}/api/json");
+        attempt.Apply(get);
+        using var getResponse = await client.SendAsync(get, ct);
+        if (getResponse.IsSuccessStatusCode)
+        {
+            return new ProvisionResult(ProvisionOutcome.Exists);
+        }
+        // 404 = not created yet (create it below). 401/403/redirect = this identity can't see it.
+        if (getResponse.StatusCode != HttpStatusCode.NotFound && IsAuthProblem(getResponse.StatusCode))
+        {
+            return new ProvisionResult(ProvisionOutcome.AuthRejected, getResponse.StatusCode);
+        }
+
+        using var post = new HttpRequestMessage(HttpMethod.Post, $"{parentUrl}/createItem?name={Uri.EscapeDataString(name)}");
+        attempt.Apply(post);
+        if (crumb is not null)
+        {
+            post.Headers.TryAddWithoutValidation(crumb.Field, crumb.Value);
+            if (crumb.Cookies.Count > 0)
+            {
+                post.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", crumb.Cookies));
+            }
+        }
+        post.Content = new StringContent(configXml, Encoding.UTF8, "application/xml");
+        using var postResponse = await client.SendAsync(post, ct);
+        if (postResponse.IsSuccessStatusCode)
+        {
+            return new ProvisionResult(ProvisionOutcome.Created);
+        }
+        if (IsAuthProblem(postResponse.StatusCode))
+        {
+            return new ProvisionResult(ProvisionOutcome.AuthRejected, postResponse.StatusCode);
+        }
+        // Jenkins answers 400 when the item already exists — a race with a concurrent run.
+        if (postResponse.StatusCode == HttpStatusCode.BadRequest)
+        {
+            using var recheck = new HttpRequestMessage(HttpMethod.Get, $"{itemUrl}/api/json");
+            attempt.Apply(recheck);
+            using var recheckResponse = await client.SendAsync(recheck, ct);
+            if (recheckResponse.IsSuccessStatusCode)
+            {
+                return new ProvisionResult(ProvisionOutcome.Exists);
+            }
+        }
+        return new ProvisionResult(ProvisionOutcome.Failed, postResponse.StatusCode);
+    }
+
+    /// <summary>config.xml for the per-project CloudBees folder that holds pipeline jobs.</summary>
+    private const string FolderConfigXml =
+        "<com.cloudbees.hudson.plugins.folder.Folder>" +
+        "<description>AgilePlanner-managed pipelines.</description>" +
+        "<properties/>" +
+        "<folderViews class=\"com.cloudbees.hudson.plugins.folder.views.DefaultFolderViewHolder\">" +
+        "<views><hudson.model.AllView>" +
+        "<owner class=\"com.cloudbees.hudson.plugins.folder.Folder\" reference=\"../../..\"/>" +
+        "<name>all</name><filterExecutors>false</filterExecutors><filterQueue>false</filterQueue>" +
+        "<properties class=\"hudson.model.View$PropertyList\"/>" +
+        "</hudson.model.AllView></views>" +
+        "<tabBar class=\"hudson.views.DefaultViewsTabBar\"/>" +
+        "</folderViews><healthMetrics/></com.cloudbees.hudson.plugins.folder.Folder>";
+
+    /// <summary>config.xml for a pipeline job whose inline script is the AgilePlanner definition.
+    /// Shaped so <see cref="EnsureDefinitionAsync"/> recognises it (flow-definition + CpsFlowDefinition).</summary>
+    private static string BuildJobConfigXml(string definition)
+    {
+        var flow = new XElement("flow-definition",
+            new XAttribute("plugin", "workflow-job"),
+            new XElement("description", ""),
+            new XElement("keepDependencies", false),
+            new XElement("properties"),
+            new XElement("definition",
+                new XAttribute("class", "org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition"),
+                new XAttribute("plugin", "workflow-cps"),
+                new XElement("script", definition.Replace("\r\n", "\n")),
+                new XElement("sandbox", true)),
+            new XElement("triggers"),
+            new XElement("disabled", false));
+        return flow.ToString(SaveOptions.DisableFormatting);
+    }
+
     /// <summary>The identities to try, most specific first: the clicking user's SSO token,
     /// the configured service account, anonymous.</summary>
     private IReadOnlyList<AuthAttempt> BuildAttempts(PipelineRunContext context)

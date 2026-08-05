@@ -12,11 +12,15 @@ run status" is the last-synced status of the pipeline's linked CI `job` referenc
 and there is **no in-app run-history page** — the run-history equivalent is **Run** (trigger) +
 **Open in CI** (link out).
 
-**Deferred by design:** a CI-status **manual refresh** (the browse shows the last-synced status with
-its time; open question 1); a persisted pipeline **run history**; an optional pipeline **description**
-field (cards show name + stages + CI status). Also, the visual editor still holds its own inline
-step rows — the shared `PipelineStepsEditor` was extracted for the stage editor but the visual editor
-wasn't refactored onto it (kept low-risk).
+**Follow-up:** real use surfaced two problems — every pipeline shows the same status, and status is
+stale until a page refresh — both because pipelines shared one Jenkins job. The fix is **one Jenkins
+job per pipeline** (so a user can see a single pipeline's history in Jenkins), plus a client
+poll/refresh for freshness. **Phase 1 (per-pipeline provisioning) is implemented; Phase 2 (freshness)
+is pending.** See the **"per-pipeline Jenkins jobs"** section near the end of this doc.
+
+**Other deferred items:** an optional pipeline **description** field (cards show name + stages + CI
+status); refactoring the visual editor onto the shared `PipelineStepsEditor` (extracted for the stage
+editor, but the visual editor kept its own inline rows to stay low-risk).
 
 ## Why
 
@@ -371,11 +375,107 @@ linked · `▾` dropdown · `⋮` overflow · `▤` table · `▦` cards.
 6. **Polish & verify:** mobile layout, a small unit test for the browse filter/sort, and (optional)
    a CI-status "refresh", or a pipeline description field if chosen.
 
+## Follow-up: per-pipeline Jenkins jobs — Phase 1 IMPLEMENTED (Aug 2026), Phase 2 pending
+
+Real use surfaced two problems, and clarifying the actual goal reshaped the fix. **Phase 1
+(per-pipeline provisioning) is built; Phase 2 (freshness) is not** — see the phasing section.
+
+**The goal (clarified):** a user should be able to open **Jenkins** and see the build history of a
+*single* pipeline.
+
+**Why the current model can't do that.** Jenkins groups builds by **job** — a job has one build
+history, numbered per job, with no native way to filter to a subset *within* a job. Today the runner
+(`JenkinsPipelineRunner.TriggerAsync`) pushes each pipeline's Jenkinsfile onto **one shared job** and
+triggers it, so that job's history is every pipeline interleaved, and `job.lastBuild` is whoever ran
+last. That directly causes the two reported bugs:
+- **Issue 1 — every pipeline shows the same status:** the Phase-1 enrichment reads the shared job's
+  last build, which is per-*job*, not per-*pipeline*.
+- **Issue 2 — status is stale until refresh:** the browse renders a cached `ResourceRef.status`
+  snapshot; nothing re-resolves or polls it.
+
+**Decision: one Jenkins job per pipeline.** A shared job fundamentally can't give per-pipeline history
+*in Jenkins*, so each pipeline gets its **own Jenkins job** (under a per-project folder). Then the
+job's history *is* the pipeline's history — "Open in CI" lands on it — and Issue 1 is fixed for free
+(each job has its own last build). This supersedes the earlier in-app build-tracking idea, which
+would only have shown per-pipeline history *inside AgilePlanner*, not in Jenkins.
+
+> **Permissions note (resolved):** provisioning and triggering already run **as the current user**
+> (the runner acts with the caller's identity), so Jenkins enforces that user's permissions per
+> request — a user without Job/Create simply can't provision, which is correct. The app's Jenkins
+> identity is allowed to create jobs; we don't need extra in-app authorization for it.
+
+### The model
+- Each pipeline maps to its own Jenkins job, keyed on **immutable ids** so a rename never orphans the
+  history — e.g. a **folder per project** (path from the project id; friendly display name) containing
+  a job `PL-<number>` (the per-project number is stable and never reused). Falls back to a flat name
+  (`agp-<project>-pl-<n>`) if the Folders plugin isn't present.
+- The app **provisions** the job: on run (create-if-missing), ensure the folder + job exist
+  (`createItem` with config.xml — the job is an inline "Pipeline script" holding the pushed
+  Jenkinsfile, reusing today's `EnsureDefinitionAsync` config write), then trigger. Jobs whose config
+  is managed outside AgilePlanner (SCM) keep today's "not synced" escape hatch.
+- The per-pipeline job is recorded as the pipeline's linked `job` reference (auto-attached on
+  provision), so the **existing reference graph, the Phase-1 status enrichment, and "Open in CI" all
+  keep working** — and become correct, because each pipeline now links a *distinct* job. Manual
+  job-linking in References is no longer required (it can stay as an override for external jobs).
+
+### What changes
+- **Runner (`JenkinsPipelineRunner`):** resolve THIS pipeline's job path, create the folder/job if
+  missing, sync the definition, trigger, return that job's url. (Was: reconfigure one shared job.)
+- **Provisioning inputs:** the runner needs the pipeline's id/number + project to derive the path;
+  the trigger context already carries the definition and user identity.
+- **No new tracking table needed.** History lives in Jenkins (the goal), and the browse's "last run
+  status" reads the pipeline's own job. (The earlier `PipelineRun` table is dropped from the plan; an
+  in-app recent-runs mirror is optional, not required.)
+
+### Freshness (Issue 2) — still needed
+Per-pipeline jobs make status *correct*, not *fresh*. Keep a freshness pass:
+- **Server:** re-resolve a pipeline's linked-job status on read with a short **TTL** (bounds Jenkins
+  calls), so opening the browse reflects the latest build.
+- **Client:** after Run, optimistically show **Building** and **poll** the pipelines list (RTK
+  `pollingInterval`, ~5–8s) while any pipeline is building; plus a manual **Refresh**.
+
+### Decisions to confirm (for review)
+1. **Job / folder naming:** folder per project (id-based path, project name as display) + job
+   `PL-<number>` — confirm. (Keyed on ids so renames don't orphan history.)
+2. **Folders plugin:** assume CloudBees Folders (very common); flat fallback name otherwise. OK?
+3. **Delete lifecycle:** on pipeline delete, **leave** the Jenkins job (history preserved, orphaned)
+   — recommended default — vs. delete it (with a confirm). A project setting later if wanted.
+4. **Migration:** existing pipelines share one job; each provisions its own on next run and re-links
+   to it. The old shared job's mixed history stays as-is (can't be split retroactively). Acceptable?
+5. **Provisioning trigger:** create the per-pipeline job **lazily on first Run** (recommended, no
+   Jenkins churn for drafts) vs. eagerly on pipeline create.
+
+### Suggested phasing (each shippable)
+1. **Backend — per-pipeline provisioning — ✅ IMPLEMENTED (Aug 2026):** the runner ensures the
+   pipeline's folder+job (`createItem`), syncs the definition, and triggers it; the job is
+   auto-attached as the pipeline's reference and its url stored on the pipeline. "Open in CI" and the
+   status enrichment now read the pipeline's own job. **Fixes Issue 1 and delivers the goal
+   (per-pipeline history in Jenkins).** As built:
+   - New SDK surface: `PipelineRunContext` carries `ProjectId` + `PipelineNumber`; `IPipelineRunner`
+     gains `ProvisionAndRunAsync(context, ct)` (Jenkins implements it; `TriggerAsync` kept but no
+     longer used by the run endpoint).
+   - Jenkins job path: folder **`agp-p{projectId}`** (CloudBees Folder) containing job
+     **`PL-{number}`** — both keyed on immutable ids. The runner ensures each via `createItem` (GET
+     existence → POST config.xml), reusing `EnsureDefinitionAsync` to keep an existing job's script
+     current; a freshly created job is born with the definition inline.
+   - `POST /pipelines/{id}/run` now picks the first CI runner enabled for the project (no linked-job
+     lookup), provisions+runs, then `AttachToPipelineAsync` + `SetJobUrlAsync` record the job.
+   - New `Pipeline.JobUrl` column (migration `PipelineJobUrl`); browse enrichment prefers the ref
+     matching `JobUrl` (`GetRefsByUrlsAsync`), unambiguous even if a legacy shared job is still linked;
+     falls back to the manually-linked job for pipelines never run through provisioning.
+   - Browse: **Run** is enabled for every pipeline (the job is created on first run); the run mutation
+     now also invalidates the `Pipelines` list; empty-status states reworded ("Not run yet").
+   - Not carried over from the proposal: no flat-name fallback for stacks without the Folders plugin
+     (CloudBees Folders assumed); a manually-linked external job is no longer used as a run override.
+2. **Freshness — ⏳ pending:** server re-resolve on read (TTL) + client optimistic **Building**, poll-
+   while-building, and a manual **Refresh**. **Fixes Issue 2** (status still needs a manual page
+   refresh / re-run until this lands).
+
 ## Later / separate features (out of scope here)
 
-- **Persisted run history** — record each trigger (who, when, returned build url, later resolved
-  result) to enable an in-app "recent runs" list and a real last-run time (rather than the linked
-  reference's synced snapshot). This is a backend feature, not a UI restructure.
+- **Persisted run history** — largely obviated by the per-pipeline-jobs proposal (each pipeline's
+  history lives in its own Jenkins job). An in-app recent-runs mirror is optional if we later want
+  history without leaving the app.
 - **Live stage references** — make `ST-n` links expand live like test-set references (edit once,
   every pipeline updates) instead of the copy-with-back-link model. A bigger model change; the
   current push/pull is intentional for CI definitions.

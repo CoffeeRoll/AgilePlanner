@@ -364,7 +364,9 @@ export const api = createApi({
     // Triggers the pipeline's linked CI job (e.g. its Jenkins job reference).
     runPipeline: build.mutation<PipelineRunResultDto, number>({
       query: (id) => ({ url: `pipelines/${id}/run`, method: "POST" }),
-      invalidatesTags: ["Resources"],
+      // A run provisions the pipeline's own job, records its url, and attaches it as a
+      // reference — so the browse row (status, "Open in CI") and its references both change.
+      invalidatesTags: ["Resources", "Pipelines"],
     }),
     getEntityResources: build.query<ResourceLinkDto[], { subject: ResourceSubjectType; id: number }>({
       query: ({ subject, id }) => `resources/${subject}/${id}`,

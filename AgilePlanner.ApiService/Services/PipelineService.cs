@@ -63,21 +63,48 @@ public class PipelineService(
             return [];
         }
 
-        // Last-run summary comes from each pipeline's linked CI "job" reference (external runs).
+        // Preferred: each pipeline's OWN provisioned job, matched by its stored job url — every
+        // pipeline runs an independent job, so its status is its own. This is unambiguous even
+        // when a legacy/shared job is also linked in the references panel.
+        var ownUrls = pipelines.Where(p => p.JobUrl != null).Select(p => p.JobUrl!).ToList();
+        var ownJobs = ownUrls.Count > 0
+            ? await _resources.GetRefsByUrlsAsync(projectId, ownUrls)
+            : new Dictionary<string, ResourceRef>();
+
+        // Fallback for pipelines never run through provisioning but with a manually linked job.
         var jobByPipeline = await _resources.GetLinkedJobRefsForPipelinesAsync(
             projectId, pipelines.Select(p => p.Id).ToList());
 
         return pipelines.Select(p =>
         {
             var dto = ToDto(p);
-            if (jobByPipeline.TryGetValue(p.Id, out var job))
+            ResourceRef? job = p.JobUrl is not null && ownJobs.TryGetValue(p.JobUrl, out var own)
+                ? own
+                : jobByPipeline.GetValueOrDefault(p.Id);
+            if (job is not null)
             {
                 dto.LastRunStatus = job.Status;
-                dto.LastRunUrl = job.Url;
+                dto.LastRunUrl = job.Url ?? p.JobUrl;
                 dto.LastRunSyncedAt = job.LastSyncedAt;
+            }
+            else if (p.JobUrl is not null)
+            {
+                // Own job provisioned but its status hasn't synced yet — still enable "Open in CI".
+                dto.LastRunUrl = p.JobUrl;
             }
             return dto;
         }).ToList();
+    }
+
+    public async Task SetJobUrlAsync(long id, string jobUrl)
+    {
+        var pipeline = await _pipelines.GetByIdAsync(id);
+        if (pipeline is null || pipeline.JobUrl == jobUrl)
+        {
+            return;
+        }
+        pipeline.JobUrl = jobUrl;
+        await _pipelines.UpdateAsync(pipeline);
     }
 
     public async Task<PipelineDto> AddAsync(CreatePipelineDto dto, string createdBy)

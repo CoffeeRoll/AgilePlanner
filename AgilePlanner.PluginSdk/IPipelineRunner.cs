@@ -19,6 +19,15 @@ public sealed class PipelineRunContext
     /// onto the CI job before triggering when the service supports that, so the stages the
     /// user edited are what actually executes. Null = trigger the job as-is.</summary>
     public string? Definition { get; init; }
+
+    // ---- pipeline identity, for provisioning the pipeline's OWN CI job (see ProvisionAndRunAsync) ----
+
+    /// <summary>The owning project's id — used to derive a stable per-project CI folder/path.</summary>
+    public long ProjectId { get; init; }
+
+    /// <summary>The pipeline's per-project number (its "PL-{n}" ref) — used to derive a stable
+    /// per-pipeline job name that survives renames.</summary>
+    public int PipelineNumber { get; init; }
 }
 
 /// <summary>Outcome of asking a CI service to start a run.</summary>
@@ -52,4 +61,12 @@ public interface IPipelineRunner
     /// <paramref name="context"/> when the service accepts it. Always returns a result
     /// (Started=false with a message on failure) — never throw.</summary>
     Task<PipelineRunResult> TriggerAsync(string jobUrl, PipelineRunContext context, CancellationToken ct);
+
+    /// <summary>Ensures the pipeline has its OWN CI job (derived from the identity in
+    /// <paramref name="context"/>), creating it if missing, syncing the definition onto it,
+    /// then triggering it. Gives every pipeline an independent run history in the CI service.
+    /// Returns the job's browser URL in <see cref="PipelineRunResult.Url"/> so the host can
+    /// remember it and read that job's status per-pipeline. Always returns a result
+    /// (Started=false with a message on failure) — never throw.</summary>
+    Task<PipelineRunResult> ProvisionAndRunAsync(PipelineRunContext context, CancellationToken ct);
 }

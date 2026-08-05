@@ -259,7 +259,7 @@ export default function PipelinesPage() {
               <MenuItem value="passing">Passing</MenuItem>
               <MenuItem value="failing">Failing</MenuItem>
               <MenuItem value="building">Building</MenuItem>
-              <MenuItem value="unlinked">Not linked</MenuItem>
+              <MenuItem value="unlinked">Never run</MenuItem>
             </TextField>
             <TextField select size="small" label="Sort" value={sort} onChange={(e) => chooseSort(e.target.value as SortKey)} sx={{ minWidth: 150 }}>
               <MenuItem value="updated">Recently updated</MenuItem>
@@ -301,7 +301,7 @@ export default function PipelinesPage() {
               sx={{ cursor: "pointer" }}
               onClick={() => setLastRunFilter(lastRunFilter === "unlinked" ? "all" : "unlinked")}
             >
-              {unlinkedCount} not linked
+              {unlinkedCount} never run
             </Typography>
           </Stack>
 
@@ -453,15 +453,15 @@ function PipelineCard({
           </Stack>
         ) : (
           <Typography variant="caption" color="text.secondary">
-            {linked ? "Linked · not built" : "Not linked"}
+            {linked ? "Not built yet" : "Not run yet"}
           </Typography>
         )}
       </CardContent>
       <CardActions sx={{ justifyContent: "space-between" }}>
         {canEdit ? (
-          <Tooltip title={linked ? "" : "Link a Jenkins job in the editor's References first"}>
+          <Tooltip title={linked ? "Run" : "Runs on its own Jenkins job — created on first run"}>
             <span>
-              <Button size="small" color="success" startIcon={<PlayArrowIcon />} disabled={!linked} onClick={onRun}>
+              <Button size="small" color="success" startIcon={<PlayArrowIcon />} onClick={onRun}>
                 Run
               </Button>
             </span>
@@ -551,7 +551,7 @@ function PipelineTableRow({
           </Stack>
         ) : (
           <Typography variant="caption" color="text.secondary">
-            {linked ? "Not built" : "Not linked"}
+            {linked ? "Not built yet" : "Not run yet"}
           </Typography>
         )}
       </TableCell>
@@ -562,9 +562,9 @@ function PipelineTableRow({
       </TableCell>
       {canEdit && (
         <TableCell align="right" sx={{ whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
-          <Tooltip title={linked ? "Run" : "Link a Jenkins job in the editor's References first"}>
+          <Tooltip title={linked ? "Run" : "Runs on its own Jenkins job — created on first run"}>
             <span>
-              <IconButton size="small" color="success" disabled={!linked} onClick={onRun} aria-label="Run">
+              <IconButton size="small" color="success" onClick={onRun} aria-label="Run">
                 <PlayArrowIcon fontSize="small" />
               </IconButton>
             </span>

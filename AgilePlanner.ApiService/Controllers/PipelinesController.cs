@@ -68,10 +68,11 @@ public class PipelinesController(
         return updated is null ? NotFound() : Ok(updated);
     }
 
-    /// <summary>Triggers the pipeline's linked CI job (its first "job"-kind reference whose
-    /// provider plugin registered an <see cref="PluginSdk.IPipelineRunner"/> — Jenkins out of
-    /// the box). Always 200 with a result payload once a runnable job is found; 400 when the
-    /// pipeline has no runnable job reference.</summary>
+    /// <summary>Runs the pipeline on its OWN CI job: the runner provisions the pipeline's
+    /// dedicated job (creating it if needed), syncs the definition onto it, and triggers it,
+    /// so every pipeline keeps an independent run history in the CI service. The job is then
+    /// auto-attached as this pipeline's reference and remembered, so its status and "Open in CI"
+    /// resolve per-pipeline. 200 with a result payload; 400 when no CI runner is configured.</summary>
     [HttpPost("{id:long}/run")]
     public async Task<IActionResult> Run(
         long id,
@@ -90,10 +91,19 @@ public class PipelinesController(
             return Forbid();
         }
 
+        // The first CI runner enabled for this project provisions the pipeline's own job. Only
+        // Jenkins ships out of the box; matching by a linked job is no longer needed since each
+        // pipeline gets its own job derived from its identity.
+        var runner = runners.FirstOrDefault(r => gate.IsEnabledForProject(r, pipeline.ProjectId));
+        if (runner is null)
+        {
+            return BadRequest("No CI runner is configured for this project (e.g. enable the Jenkins plugin).");
+        }
+
         // All services share the Keycloak SSO, so the caller's own bearer token rides along:
         // a CI service configured against the same realm records the run as that user. The
-        // definition rides along too — the runner syncs it onto the CI job before triggering,
-        // so the stages edited here are what actually executes.
+        // definition and identity ride along too — the runner ensures the pipeline's job exists,
+        // syncs the stages edited here onto it, then triggers it.
         var authorization = Request.Headers.Authorization.ToString();
         var context = new PluginSdk.PipelineRunContext
         {
@@ -102,25 +112,23 @@ public class PipelinesController(
                 ? authorization["Bearer ".Length..]
                 : null,
             Definition = pipeline.Definition,
+            ProjectId = pipeline.ProjectId,
+            PipelineNumber = pipeline.Number,
         };
 
-        var enabled = runners.Where(r => gate.IsEnabledForProject(r, pipeline.ProjectId)).ToList();
-        foreach (var link in await resources.GetForPipelineAsync(id, ct))
+        var result = await runner.ProvisionAndRunAsync(context, ct);
+
+        // Remember the pipeline's own job and attach it as a reference, so its status and
+        // "Open in CI" become per-pipeline. Attaching resolves the job (populating its status);
+        // prefer the canonical ref url so browse enrichment matches it exactly.
+        if (!string.IsNullOrWhiteSpace(result.Url))
         {
-            var url = link.Resource.Url;
-            if (link.Resource.Kind != "job" || url is null)
-            {
-                continue;
-            }
-            var runner = enabled.FirstOrDefault(r => r.Key == link.Resource.Provider && r.CanRun(url));
-            if (runner is null)
-            {
-                continue;
-            }
-            var result = await runner.TriggerAsync(url, context, ct);
-            return Ok(new PipelineRunResultDto { Started = result.Started, Message = result.Message, Url = result.Url });
+            var link = await resources.AttachToPipelineAsync(
+                id, new AttachResourceDto { Input = result.Url }, CurrentUser, ct);
+            await svc.SetJobUrlAsync(id, link?.Resource.Url ?? result.Url);
         }
-        return BadRequest("Link a CI job (e.g. a Jenkins job) in this pipeline's references first.");
+
+        return Ok(new PipelineRunResultDto { Started = result.Started, Message = result.Message, Url = result.Url });
     }
 
     [HttpDelete("{id:long}")]

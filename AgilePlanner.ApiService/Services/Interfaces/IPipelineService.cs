@@ -11,6 +11,11 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<IReadOnlyList<PipelineDto>> GetByProjectAsync(long projectId);
         Task<PipelineDto> AddAsync(CreatePipelineDto dto, string createdBy);
         Task<PipelineDto?> UpdateAsync(long id, UpdatePipelineDto dto);
+
+        /// <summary>Records the browser URL of the pipeline's OWN provisioned CI job (set once,
+        /// on its first run) so its status and "Open in CI" resolve per-pipeline.</summary>
+        Task SetJobUrlAsync(long id, string jobUrl);
+
         Task<bool> DeleteAsync(long id);
     }
 }

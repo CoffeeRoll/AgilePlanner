@@ -20,4 +20,9 @@ public class Pipeline : AuditableEntity
 
     /// <summary>The pipeline definition — declarative Jenkinsfile (Groovy) text.</summary>
     public string Definition { get; set; } = string.Empty;
+
+    /// <summary>Browser URL of the pipeline's OWN CI job, once it has been provisioned by a run.
+    /// Each pipeline gets an independent job so its run history and status are its own (not shared
+    /// across pipelines). Null until the pipeline has been run at least once.</summary>
+    public string? JobUrl { get; set; }
 }
