@@ -345,17 +345,24 @@ public class JenkinsPipelineRunner(
         return new ProvisionResult(ProvisionOutcome.Failed, postResponse.StatusCode);
     }
 
-    /// <summary>config.xml for the per-project CloudBees folder that holds pipeline jobs.</summary>
+    /// <summary>config.xml for the per-project CloudBees folder that holds pipeline jobs.
+    /// The AllView's <c>owner</c> reference must climb FOUR levels to the Folder element
+    /// (owner → AllView → views → folderViews → Folder). A shorter path leaves the view's owner
+    /// null and Jenkins throws (<c>View.getOwner()</c> NPE) when rendering the folder, so the
+    /// folder page shows "An error occurred when retrieving jobs for this view." Empty
+    /// <c>&lt;views/&gt;</c> does NOT get auto-populated on load, hence the explicit AllView.
+    /// Verified against a live Jenkins.</summary>
     private const string FolderConfigXml =
         "<com.cloudbees.hudson.plugins.folder.Folder>" +
         "<description>AgilePlanner-managed pipelines.</description>" +
         "<properties/>" +
         "<folderViews class=\"com.cloudbees.hudson.plugins.folder.views.DefaultFolderViewHolder\">" +
         "<views><hudson.model.AllView>" +
-        "<owner class=\"com.cloudbees.hudson.plugins.folder.Folder\" reference=\"../../..\"/>" +
-        "<name>all</name><filterExecutors>false</filterExecutors><filterQueue>false</filterQueue>" +
+        "<owner class=\"com.cloudbees.hudson.plugins.folder.Folder\" reference=\"../../../..\"/>" +
+        "<name>All</name><filterExecutors>false</filterExecutors><filterQueue>false</filterQueue>" +
         "<properties class=\"hudson.model.View$PropertyList\"/>" +
         "</hudson.model.AllView></views>" +
+        "<primaryView>All</primaryView>" +
         "<tabBar class=\"hudson.views.DefaultViewsTabBar\"/>" +
         "</folderViews><healthMetrics/></com.cloudbees.hudson.plugins.folder.Folder>";
 

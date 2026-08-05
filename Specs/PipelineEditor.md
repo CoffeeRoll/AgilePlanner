@@ -458,6 +458,12 @@ Per-pipeline jobs make status *correct*, not *fresh*. Keep a freshness pass:
      **`PL-{number}`** — both keyed on immutable ids. The runner ensures each via `createItem` (GET
      existence → POST config.xml), reusing `EnsureDefinitionAsync` to keep an existing job's script
      current; a freshly created job is born with the definition inline.
+   - **Folder config.xml gotcha (fixed):** the folder's `AllView` `<owner>` reference must climb
+     **four** levels to the `Folder` element (`../../../..`: owner → AllView → views → folderViews →
+     Folder). A shorter path leaves the view's owner null and Jenkins throws a `View.getOwner()` NPE
+     on render ("An error occurred when retrieving jobs for this view"). Supplying an empty
+     `<views/>` is **not** auto-populated on load, so the explicit `AllView` + `<primaryView>All` is
+     required. Verified against a live Jenkins.
    - `POST /pipelines/{id}/run` now picks the first CI runner enabled for the project (no linked-job
      lookup), provisions+runs, then `AttachToPipelineAsync` + `SetJobUrlAsync` record the job.
    - New `Pipeline.JobUrl` column (migration `PipelineJobUrl`); browse enrichment prefers the ref
