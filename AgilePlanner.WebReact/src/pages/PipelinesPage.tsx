@@ -8,6 +8,7 @@ import {
   CardActions,
   CardContent,
   Chip,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -38,6 +39,7 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import ViewListIcon from "@mui/icons-material/ViewList";
+import RefreshIcon from "@mui/icons-material/Refresh";
 import {
   useCreatePipelineMutation,
   useDeletePipelineMutation,
@@ -47,7 +49,7 @@ import {
 } from "../store/api";
 import type { PipelineDto, PipelineRunResultDto } from "../types";
 import { canEditProject } from "../permissions";
-import { ciStatusInfo, isCiFail } from "../ciStatus";
+import { ciStatusInfo, isCiBuilding, isCiFail } from "../ciStatus";
 import { parseJenkinsfile } from "../pipelines/jenkinsfile";
 import {
   defaultDescending,
@@ -101,7 +103,15 @@ export default function PipelinesPage() {
   const projectId = Number(useParams().projectId);
   const navigate = useNavigate();
   const { data: project } = useGetProjectQuery(projectId);
-  const { data: pipelines = [], isLoading } = useGetPipelinesQuery(projectId, { skip: !projectId });
+  // pollMs is raised to a few seconds while any pipeline is building (see anyBuilding below), so the
+  // list re-fetches — and the server re-resolves in-progress jobs — until the build finishes.
+  const [pollMs, setPollMs] = useState(0);
+  const {
+    data: pipelines = [],
+    isLoading,
+    isFetching,
+    refetch,
+  } = useGetPipelinesQuery(projectId, { skip: !projectId, pollingInterval: pollMs });
 
   const [createPipeline, { isLoading: creating }] = useCreatePipelineMutation();
   const [deletePipeline] = useDeletePipelineMutation();
@@ -136,6 +146,47 @@ export default function PipelinesPage() {
   const [creatingOpen, setCreatingOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<PipelineDto | null>(null);
   const [runResult, setRunResult] = useState<PipelineRunResultDto | null>(null);
+  // Client time (ms) at which each pipeline was last Run, so we can optimistically show "Building"
+  // until the server re-resolves that pipeline's job after the run.
+  const [runningSince, setRunningSince] = useState<Record<number, number>>({});
+
+  // Overlay optimistic "Building" on a just-run pipeline until the server reflects the run — i.e.
+  // it reports the job as building, or it re-resolved the status after we launched it.
+  const decorated = useMemo(
+    () =>
+      pipelines.map((p) => {
+        const since = runningSince[p.id];
+        if (since == null) return p;
+        const reflected =
+          isCiBuilding(p.lastRunStatus) ||
+          (p.lastRunSyncedAt != null && Date.parse(p.lastRunSyncedAt) > since);
+        return reflected ? p : { ...p, lastRunStatus: "building" };
+      }),
+    [pipelines, runningSince],
+  );
+
+  // Drop optimistic marks once the server has caught up, so polling can wind down.
+  useEffect(() => {
+    setRunningSince((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const p of pipelines) {
+        const since = next[p.id];
+        if (since == null) continue;
+        if (isCiBuilding(p.lastRunStatus) || (p.lastRunSyncedAt != null && Date.parse(p.lastRunSyncedAt) > since)) {
+          delete next[p.id];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [pipelines]);
+
+  // Poll (which also drives the server's re-resolve) while a build is running and we're on the list.
+  const anyBuilding = decorated.some((p) => isCiBuilding(p.lastRunStatus));
+  useEffect(() => {
+    setPollMs(tab === 0 && anyBuilding ? 6000 : 0);
+  }, [tab, anyBuilding]);
 
   // Stage counts parse the Jenkinsfile, so compute them once per list rather than per sort/render.
   const stagesById = useMemo(
@@ -144,13 +195,13 @@ export default function PipelinesPage() {
   );
   const stagesOf = (p: PipelineDto) => stagesById.get(p.id) ?? 0;
 
-  const failingCount = pipelines.filter((p) => isCiFail(p.lastRunStatus)).length;
-  const unlinkedCount = pipelines.filter((p) => !isLinked(p)).length;
+  const failingCount = decorated.filter((p) => isCiFail(p.lastRunStatus)).length;
+  const unlinkedCount = decorated.filter((p) => !isLinked(p)).length;
 
   const shown = useMemo(
     () =>
-      filterSortPipelines(pipelines, { search, lastRun: lastRunFilter, sort, descending }, (p) => stagesById.get(p.id) ?? 0),
-    [pipelines, search, lastRunFilter, sort, descending, stagesById],
+      filterSortPipelines(decorated, { search, lastRun: lastRunFilter, sort, descending }, (p) => stagesById.get(p.id) ?? 0),
+    [decorated, search, lastRunFilter, sort, descending, stagesById],
   );
 
   const sortHeader = (field: SortKey, label: string, align: "left" | "right" = "left") => {
@@ -180,7 +231,10 @@ export default function PipelinesPage() {
   const run = (p: PipelineDto) => {
     runPipeline(p.id)
       .unwrap()
-      .then(setRunResult)
+      .then((res) => {
+        setRunResult(res);
+        if (res.started) setRunningSince((s) => ({ ...s, [p.id]: Date.now() }));
+      })
       .catch((e: unknown) => {
         const data = (e as { data?: unknown })?.data;
         setRunResult({ started: false, message: typeof data === "string" ? data : "The run couldn't be triggered." });
@@ -214,13 +268,25 @@ export default function PipelinesPage() {
         <StageLibrary projectId={projectId} canEdit={canEdit} />
       ) : (
         <>
-          {canEdit && (
-            <Stack direction="row" justifyContent="flex-end" mb={1.5}>
+          <Stack direction="row" justifyContent="flex-end" alignItems="center" spacing={1} mb={1.5}>
+            {anyBuilding && (
+              <Typography variant="caption" color="text.secondary" sx={{ mr: "auto" }}>
+                A build is running — refreshing automatically…
+              </Typography>
+            )}
+            <Tooltip title="Refresh statuses">
+              <span>
+                <IconButton onClick={() => refetch()} disabled={isFetching} aria-label="Refresh">
+                  {isFetching ? <CircularProgress size={20} /> : <RefreshIcon />}
+                </IconButton>
+              </span>
+            </Tooltip>
+            {canEdit && (
               <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingOpen(true)}>
                 New pipeline
               </Button>
-            </Stack>
-          )}
+            )}
+          </Stack>
 
           {error && (
             <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>

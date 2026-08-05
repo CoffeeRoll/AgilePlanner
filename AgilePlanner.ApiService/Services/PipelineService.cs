@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services;
@@ -18,8 +19,14 @@ namespace AgilePlanner.ApiService.Services;
 public class PipelineService(
     IPipelineRepository _pipelines,
     IResourceRepository _resources,
+    IResourceService _resourceService,
     ILogger<PipelineService> _logger) : IPipelineService
 {
+    /// <summary>How long a pipeline job's cached CI status is trusted before a browse read
+    /// re-resolves it against the CI service. Bounds Jenkins calls while keeping the list
+    /// reasonably fresh; in-progress ("building") jobs ignore the TTL and always re-resolve so a
+    /// finishing build flips to its result without a manual page refresh.</summary>
+    private static readonly TimeSpan StatusTtl = TimeSpan.FromSeconds(10);
     /// <summary>Starter declarative Jenkinsfile for new pipelines.</summary>
     public const string DefaultDefinition =
         """
@@ -55,7 +62,7 @@ public class PipelineService(
         return pipeline is null ? null : ToDto(pipeline);
     }
 
-    public async Task<IReadOnlyList<PipelineDto>> GetByProjectAsync(long projectId)
+    public async Task<IReadOnlyList<PipelineDto>> GetByProjectAsync(long projectId, CancellationToken ct = default)
     {
         var pipelines = await _pipelines.GetByProjectAsync(projectId);
         if (pipelines.Count == 0)
@@ -70,6 +77,10 @@ public class PipelineService(
         var ownJobs = ownUrls.Count > 0
             ? await _resources.GetRefsByUrlsAsync(projectId, ownUrls)
             : new Dictionary<string, ResourceRef>();
+
+        // Freshness: re-resolve stale / in-progress job statuses so the list (and the client's
+        // poll while a build runs) reflect the latest build without a manual page refresh.
+        await RefreshStaleJobsAsync(ownJobs.Values, ct);
 
         // Fallback for pipelines never run through provisioning but with a manually linked job.
         var jobByPipeline = await _resources.GetLinkedJobRefsForPipelinesAsync(
@@ -94,6 +105,38 @@ public class PipelineService(
             }
             return dto;
         }).ToList();
+    }
+
+    /// <summary>Re-resolves each job's CI status against the provider when it is in-progress or its
+    /// cached status is older than <see cref="StatusTtl"/>, updating the (tracked) refs in place so
+    /// the enrichment below reads fresh values. Sequential on purpose: the refreshes share this
+    /// request's DbContext, which is not safe for concurrent use. Resilient — a CI hiccup on one
+    /// job leaves its last-known status rather than failing the whole list.</summary>
+    private async Task RefreshStaleJobsAsync(IEnumerable<ResourceRef> jobs, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var job in jobs)
+        {
+            var building = string.Equals(job.Status, "building", StringComparison.OrdinalIgnoreCase);
+            if (!building && job.LastSyncedAt is { } synced && now - synced < StatusTtl)
+            {
+                continue; // fresh enough
+            }
+            try
+            {
+                var fresh = await _resourceService.RefreshAsync(job.Id, ct);
+                if (fresh is not null)
+                {
+                    job.Status = fresh.Status;
+                    job.Url = fresh.Url;
+                    job.LastSyncedAt = fresh.LastSyncedAt;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogDebug("Pipeline job status refresh failed for ref {RefId}: {Message}", job.Id, ex.Message);
+            }
+        }
     }
 
     public async Task SetJobUrlAsync(long id, string jobUrl)

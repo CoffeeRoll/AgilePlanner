@@ -1,5 +1,6 @@
 using AgilePlanner.Dtos.Planner;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services.Interfaces
@@ -8,7 +9,7 @@ namespace AgilePlanner.ApiService.Services.Interfaces
     {
         Task<long?> GetProjectIdAsync(long id);
         Task<PipelineDto?> GetDtoAsync(long id);
-        Task<IReadOnlyList<PipelineDto>> GetByProjectAsync(long projectId);
+        Task<IReadOnlyList<PipelineDto>> GetByProjectAsync(long projectId, CancellationToken ct = default);
         Task<PipelineDto> AddAsync(CreatePipelineDto dto, string createdBy);
         Task<PipelineDto?> UpdateAsync(long id, UpdatePipelineDto dto);
 

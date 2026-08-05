@@ -17,13 +17,13 @@ public class PipelinesController(
     IProjectMemberService members) : PlannerControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> GetByProject([FromQuery] long projectId)
+    public async Task<IActionResult> GetByProject([FromQuery] long projectId, CancellationToken ct)
     {
         if (!await members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
-        return Ok(await svc.GetByProjectAsync(projectId));
+        return Ok(await svc.GetByProjectAsync(projectId, ct));
     }
 
     [HttpGet("{id:long}")]

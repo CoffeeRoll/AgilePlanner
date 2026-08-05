@@ -12,11 +12,11 @@ run status" is the last-synced status of the pipeline's linked CI `job` referenc
 and there is **no in-app run-history page** — the run-history equivalent is **Run** (trigger) +
 **Open in CI** (link out).
 
-**Follow-up:** real use surfaced two problems — every pipeline shows the same status, and status is
-stale until a page refresh — both because pipelines shared one Jenkins job. The fix is **one Jenkins
-job per pipeline** (so a user can see a single pipeline's history in Jenkins), plus a client
-poll/refresh for freshness. **Phase 1 (per-pipeline provisioning) is implemented; Phase 2 (freshness)
-is pending.** See the **"per-pipeline Jenkins jobs"** section near the end of this doc.
+**Follow-up (implemented Aug 2026):** real use surfaced two problems — every pipeline showed the same
+status, and status was stale until a page refresh — both because pipelines shared one Jenkins job.
+The fix: **one Jenkins job per pipeline** (so a user can see a single pipeline's history in Jenkins),
+plus server re-resolve-on-read + client poll/refresh for freshness. See the **"per-pipeline Jenkins
+jobs"** section near the end of this doc.
 
 **Other deferred items:** an optional pipeline **description** field (cards show name + stages + CI
 status); refactoring the visual editor onto the shared `PipelineStepsEditor` (extracted for the stage
@@ -375,10 +375,10 @@ linked · `▾` dropdown · `⋮` overflow · `▤` table · `▦` cards.
 6. **Polish & verify:** mobile layout, a small unit test for the browse filter/sort, and (optional)
    a CI-status "refresh", or a pipeline description field if chosen.
 
-## Follow-up: per-pipeline Jenkins jobs — Phase 1 IMPLEMENTED (Aug 2026), Phase 2 pending
+## Follow-up: per-pipeline Jenkins jobs — IMPLEMENTED (Aug 2026)
 
-Real use surfaced two problems, and clarifying the actual goal reshaped the fix. **Phase 1
-(per-pipeline provisioning) is built; Phase 2 (freshness) is not** — see the phasing section.
+Real use surfaced two problems, and clarifying the actual goal reshaped the fix. **Both phases are
+built** — Phase 1 (per-pipeline provisioning) and Phase 2 (freshness); see the phasing section.
 
 **The goal (clarified):** a user should be able to open **Jenkins** and see the build history of a
 *single* pipeline.
@@ -427,8 +427,8 @@ would only have shown per-pipeline history *inside AgilePlanner*, not in Jenkins
   status" reads the pipeline's own job. (The earlier `PipelineRun` table is dropped from the plan; an
   in-app recent-runs mirror is optional, not required.)
 
-### Freshness (Issue 2) — still needed
-Per-pipeline jobs make status *correct*, not *fresh*. Keep a freshness pass:
+### Freshness (Issue 2) — implemented (see phasing Phase 2 for the as-built details)
+Per-pipeline jobs make status *correct*, not *fresh*, so a freshness pass was added:
 - **Server:** re-resolve a pipeline's linked-job status on read with a short **TTL** (bounds Jenkins
   calls), so opening the browse reflects the latest build.
 - **Client:** after Run, optimistically show **Building** and **poll** the pipelines list (RTK
@@ -473,9 +473,15 @@ Per-pipeline jobs make status *correct*, not *fresh*. Keep a freshness pass:
      now also invalidates the `Pipelines` list; empty-status states reworded ("Not run yet").
    - Not carried over from the proposal: no flat-name fallback for stacks without the Folders plugin
      (CloudBees Folders assumed); a manually-linked external job is no longer used as a run override.
-2. **Freshness — ⏳ pending:** server re-resolve on read (TTL) + client optimistic **Building**, poll-
-   while-building, and a manual **Refresh**. **Fixes Issue 2** (status still needs a manual page
-   refresh / re-run until this lands).
+2. **Freshness — ✅ IMPLEMENTED (Aug 2026):** **Fixes Issue 2.** As built:
+   - Server: `PipelineService.GetByProjectAsync` re-resolves each pipeline's own-job status on read
+     via `IResourceService.RefreshAsync` when the cached status is **building** (always) or older
+     than a **10s TTL**. Sequential (shares the request DbContext); resilient (a CI hiccup leaves the
+     last-known status). The read is now a read-through cache.
+   - Client (`PipelinesPage`): after a Run, the pipeline is optimistically shown **Building** until
+     the server reflects the run (job reports building, or its status re-resolved after launch); the
+     list **polls every 6s** while any build is running (which also drives the server re-resolve);
+     and a manual **Refresh** button re-fetches on demand.
 
 ## Later / separate features (out of scope here)
 
