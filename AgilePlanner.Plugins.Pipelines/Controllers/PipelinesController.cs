@@ -1,5 +1,6 @@
-using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
+using AgilePlanner.Plugins.Pipelines.Data;
+using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
@@ -7,19 +8,29 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.ApiService.Controllers;
+namespace AgilePlanner.Plugins.Pipelines.Controllers;
 
+/// <summary>
+/// The pipeline CRUD + run API — served FROM the Pipelines plugin assembly (discovered via MVC
+/// application parts) at the same routes core used to own, so the frontend is unchanged.
+/// Authorization goes through the SDK's <see cref="IProjectAccess"/> membership gates.
+/// </summary>
 [ApiController]
 [Authorize]
 [Route("api/v1/pipelines")]
 public class PipelinesController(
     IPipelineService svc,
-    IProjectMemberService members) : PlannerControllerBase
+    IProjectAccess access,
+    PluginReadiness<PipelinesDbContext> readiness) : PipelinesPluginController(readiness)
 {
     [HttpGet]
     public async Task<IActionResult> GetByProject([FromQuery] long projectId, CancellationToken ct)
     {
-        if (!await members.CanAccessAsync(projectId, User))
+        if (Unready is { } unready)
+        {
+            return unready;
+        }
+        if (!await access.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -29,12 +40,16 @@ public class PipelinesController(
     [HttpGet("{id:long}")]
     public async Task<IActionResult> Get(long id)
     {
+        if (Unready is { } unready)
+        {
+            return unready;
+        }
         var dto = await svc.GetDtoAsync(id);
         if (dto is null)
         {
             return NotFound();
         }
-        if (!await members.CanAccessAsync(dto.ProjectId, User))
+        if (!await access.CanAccessAsync(dto.ProjectId, User))
         {
             return Forbid();
         }
@@ -44,7 +59,11 @@ public class PipelinesController(
     [HttpPost]
     public async Task<IActionResult> Create(CreatePipelineDto dto)
     {
-        if (!await members.CanEditAsync(dto.ProjectId, User))
+        if (Unready is { } unready)
+        {
+            return unready;
+        }
+        if (!await access.CanEditAsync(dto.ProjectId, User))
         {
             return Forbid();
         }
@@ -55,12 +74,16 @@ public class PipelinesController(
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Update(long id, UpdatePipelineDto dto)
     {
+        if (Unready is { } unready)
+        {
+            return unready;
+        }
         var projectId = await svc.GetProjectIdAsync(id);
         if (projectId is null)
         {
             return NotFound();
         }
-        if (!await members.CanEditAsync(projectId.Value, User))
+        if (!await access.CanEditAsync(projectId.Value, User))
         {
             return Forbid();
         }
@@ -72,28 +95,35 @@ public class PipelinesController(
     /// dedicated job (creating it if needed), syncs the definition onto it, and triggers it,
     /// so every pipeline keeps an independent run history in the CI service. The job is then
     /// auto-attached as this pipeline's reference and remembered, so its status and "Open in CI"
-    /// resolve per-pipeline. 200 with a result payload; 400 when no CI runner is configured.</summary>
+    /// resolve per-pipeline. 200 with a result payload; 400 when no CI runner is available.</summary>
     [HttpPost("{id:long}/run")]
     public async Task<IActionResult> Run(
         long id,
-        [FromServices] IResourceService resources,
-        [FromServices] IEnumerable<PluginSdk.IPipelineRunner> runners,
-        [FromServices] Resources.PluginGate gate,
+        [FromServices] IEnumerable<IPipelineRunner> runners,
+        [FromServices] IPluginGate gate,
         CancellationToken ct)
     {
+        if (Unready is { } unready)
+        {
+            return unready;
+        }
         var pipeline = await svc.GetDtoAsync(id);
         if (pipeline is null)
         {
             return NotFound();
         }
-        if (!await members.CanEditAsync(pipeline.ProjectId, User))
+        if (!await access.CanEditAsync(pipeline.ProjectId, User))
         {
             return Forbid();
         }
+        // Honor this plugin's own enable/disable switch for the runnable action.
+        if (!gate.IsEnabledForProject(this, pipeline.ProjectId))
+        {
+            return BadRequest("The Pipelines plugin is disabled for this project.");
+        }
 
-        // The first CI runner enabled for this project provisions the pipeline's own job. Only
-        // Jenkins ships out of the box; matching by a linked job is no longer needed since each
-        // pipeline gets its own job derived from its identity.
+        // The first CI runner enabled for this project provisions the pipeline's own job (only
+        // Jenkins ships out of the box). Cross-plugin wiring goes through SDK contracts only.
         var runner = runners.FirstOrDefault(r => gate.IsEnabledForProject(r, pipeline.ProjectId));
         if (runner is null)
         {
@@ -105,7 +135,7 @@ public class PipelinesController(
         // definition and identity ride along too — the runner ensures the pipeline's job exists,
         // syncs the stages edited here onto it, then triggers it.
         var authorization = Request.Headers.Authorization.ToString();
-        var context = new PluginSdk.PipelineRunContext
+        var context = new PipelineRunContext
         {
             UserName = CurrentUser,
             UserAccessToken = authorization.StartsWith("Bearer ", System.StringComparison.OrdinalIgnoreCase)
@@ -123,7 +153,7 @@ public class PipelinesController(
         // prefer the canonical ref url so browse enrichment matches it exactly.
         if (!string.IsNullOrWhiteSpace(result.Url))
         {
-            var link = await resources.AttachToPipelineAsync(
+            var link = await svc.AttachReferenceAsync(
                 id, new AttachResourceDto { Input = result.Url }, CurrentUser, ct);
             await svc.SetJobUrlAsync(id, link?.Resource.Url ?? result.Url);
         }
@@ -134,12 +164,16 @@ public class PipelinesController(
     [HttpDelete("{id:long}")]
     public async Task<IActionResult> Delete(long id)
     {
+        if (Unready is { } unready)
+        {
+            return unready;
+        }
         var projectId = await svc.GetProjectIdAsync(id);
         if (projectId is null)
         {
             return NotFound();
         }
-        if (!await members.CanEditAsync(projectId.Value, User))
+        if (!await access.CanEditAsync(projectId.Value, User))
         {
             return Forbid();
         }

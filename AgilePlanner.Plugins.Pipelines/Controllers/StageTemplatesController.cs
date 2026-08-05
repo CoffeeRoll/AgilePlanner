@@ -1,23 +1,30 @@
-using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
+using AgilePlanner.Plugins.Pipelines.Data;
+using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.ApiService.Controllers;
+namespace AgilePlanner.Plugins.Pipelines.Controllers;
 
-/// <summary>The project's stage library: reusable pipeline stages.</summary>
+/// <summary>The project's stage library: reusable pipeline stages. Served from the Pipelines
+/// plugin at the same routes core used to own.</summary>
 [ApiController]
 [Authorize]
 [Route("api/v1/stagetemplates")]
 public class StageTemplatesController(
     IStageTemplateService svc,
-    IProjectMemberService members) : PlannerControllerBase
+    IProjectAccess access,
+    PluginReadiness<PipelinesDbContext> readiness) : PipelinesPluginController(readiness)
 {
     [HttpGet]
     public async Task<IActionResult> GetByProject([FromQuery] long projectId)
     {
-        if (!await members.CanAccessAsync(projectId, User))
+        if (Unready is { } unready)
+        {
+            return unready;
+        }
+        if (!await access.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -27,7 +34,11 @@ public class StageTemplatesController(
     [HttpPost]
     public async Task<IActionResult> Create(CreateStageTemplateDto dto)
     {
-        if (!await members.CanEditAsync(dto.ProjectId, User))
+        if (Unready is { } unready)
+        {
+            return unready;
+        }
+        if (!await access.CanEditAsync(dto.ProjectId, User))
         {
             return Forbid();
         }
@@ -37,12 +48,16 @@ public class StageTemplatesController(
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Update(long id, UpdateStageTemplateDto dto)
     {
+        if (Unready is { } unready)
+        {
+            return unready;
+        }
         var projectId = await svc.GetProjectIdAsync(id);
         if (projectId is null)
         {
             return NotFound();
         }
-        if (!await members.CanEditAsync(projectId.Value, User))
+        if (!await access.CanEditAsync(projectId.Value, User))
         {
             return Forbid();
         }
@@ -53,12 +68,16 @@ public class StageTemplatesController(
     [HttpDelete("{id:long}")]
     public async Task<IActionResult> Delete(long id)
     {
+        if (Unready is { } unready)
+        {
+            return unready;
+        }
         var projectId = await svc.GetProjectIdAsync(id);
         if (projectId is null)
         {
             return NotFound();
         }
-        if (!await members.CanEditAsync(projectId.Value, User))
+        if (!await access.CanEditAsync(projectId.Value, User))
         {
             return Forbid();
         }

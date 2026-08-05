@@ -48,67 +48,6 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
-        private const string PipelineUriPrefix = "agileplanner://pipeline/";
-
-        public async Task<IReadOnlyDictionary<long, ResourceRef>> GetLinkedJobRefsForPipelinesAsync(
-            long projectId, IReadOnlyCollection<long> pipelineIds)
-        {
-            var result = new Dictionary<long, ResourceRef>();
-            if (pipelineIds.Count == 0)
-            {
-                return result;
-            }
-
-            // The pipelines' own graph nodes (by canonical uri) → the AgilePlanner pipeline id.
-            var uris = pipelineIds.Select(id => PipelineUriPrefix + id).ToList();
-            var pipelineRefs = await _refs
-                .Where(r => r.ProjectId == projectId && uris.Contains(r.Uri))
-                .Select(r => new { r.Id, r.Uri })
-                .ToListAsync();
-            if (pipelineRefs.Count == 0)
-            {
-                return result;
-            }
-            var pipelineIdByRefId = pipelineRefs.ToDictionary(
-                r => r.Id,
-                r => long.Parse(r.Uri[PipelineUriPrefix.Length..]));
-            var refIds = pipelineIdByRefId.Keys.ToList();
-
-            // Every link touching a pipeline node, in either direction.
-            var links = await _links
-                .Where(l => refIds.Contains(l.SourceRefId) || refIds.Contains(l.TargetRefId))
-                .ToListAsync();
-            if (links.Count == 0)
-            {
-                return result;
-            }
-
-            // The "other end" of each link, paired with the pipeline node it hangs off.
-            var refIdSet = pipelineIdByRefId.Keys.ToHashSet();
-            var pairs = links
-                .Select(l => refIdSet.Contains(l.SourceRefId)
-                    ? (PipelineRefId: l.SourceRefId, OtherRefId: l.TargetRefId)
-                    : (PipelineRefId: l.TargetRefId, OtherRefId: l.SourceRefId))
-                .ToList();
-
-            // Keep only the "job"-kind others.
-            var otherIds = pairs.Select(p => p.OtherRefId).Distinct().ToList();
-            var jobRefs = (await _refs
-                .Where(r => otherIds.Contains(r.Id) && r.Kind == "job")
-                .ToListAsync())
-                .ToDictionary(r => r.Id);
-
-            foreach (var (pipelineRefId, otherRefId) in pairs)
-            {
-                if (jobRefs.TryGetValue(otherRefId, out var job))
-                {
-                    var pipelineId = pipelineIdByRefId[pipelineRefId];
-                    result.TryAdd(pipelineId, job); // first linked job wins
-                }
-            }
-            return result;
-        }
-
         public async Task<IReadOnlyDictionary<string, ResourceRef>> GetRefsByUrlsAsync(
             long projectId, IReadOnlyCollection<string> urls)
         {

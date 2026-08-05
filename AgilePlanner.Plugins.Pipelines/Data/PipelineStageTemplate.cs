@@ -1,17 +1,12 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities;
-
-namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+namespace AgilePlanner.Plugins.Pipelines.Data;
 
 /// <summary>
-/// A reusable pipeline stage: a named list of steps kept in the project's stage library.
-/// Pipelines insert library stages as linked copies (the link marker lives in the generated
-/// Jenkinsfile), and the editor offers explicit two-way sync — pull library updates into a
-/// pipeline, or push local edits back to the library.
+/// A reusable pipeline stage kept in the project's stage library ("ST-{Number}"). Owned by this
+/// plugin; <see cref="ProjectId"/> is a soft reference (see <see cref="Pipeline"/>).
 /// </summary>
 public class PipelineStageTemplate : AuditableEntity
 {
     public long ProjectId { get; set; }
-    public Project Project { get; set; } = default!;
 
     /// <summary>Per-project sequence number; displayed as "ST-{Number}".</summary>
     public int Number { get; set; }

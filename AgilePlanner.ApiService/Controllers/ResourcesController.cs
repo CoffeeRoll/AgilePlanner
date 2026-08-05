@@ -135,30 +135,9 @@ public class ResourcesController(
             : Ok(created);
     }
 
-    [HttpGet("pipelines/{pipelineId:long}")]
-    public async Task<IActionResult> GetForPipeline(long pipelineId, CancellationToken ct)
-    {
-        var projectId = await svc.GetProjectIdForPipelineAsync(pipelineId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
-        {
-            return Forbid();
-        }
-        return Ok(await svc.GetForPipelineAsync(pipelineId, ct));
-    }
-
-    [HttpPost("pipelines/{pipelineId:long}")]
-    public async Task<IActionResult> AttachToPipeline(long pipelineId, AttachResourceDto dto, CancellationToken ct)
-    {
-        var projectId = await svc.GetProjectIdForPipelineAsync(pipelineId);
-        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
-        {
-            return Forbid();
-        }
-        var created = await svc.AttachToPipelineAsync(pipelineId, dto, CurrentUser, ct);
-        return created is null
-            ? BadRequest("Nothing could resolve that input. Try a Jenkins/Gitea/Wiki.js URL, a ref like AGP-42 / REQ-7 / PL-3, or any http(s) link.")
-            : Ok(created);
-    }
+    // NOTE: subjects owned by feature plugins serve their own graph routes (resources/<subject>/{id}
+    // GET/POST) from their plugin assembly via IResourceGraph — this controller only carries the
+    // core-owned subjects above.
 
     [HttpDelete("links/{linkId:long}")]
     public async Task<IActionResult> Detach(long linkId)

@@ -18,6 +18,8 @@ namespace AgilePlanner.ApiService.Services;
 /// The reference graph: cards (and, later, other entities) reference any resource a provider
 /// plugin can resolve — internal cards, Gitea PRs/issues/commits, Wiki.js pages, plain URLs.
 /// Nodes are upserted per (project, canonical URI); edges are labeled and idempotent.
+/// Also implements the SDK's <see cref="IResourceGraph"/>, the subject-agnostic surface feature
+/// plugins use to join the graph without any per-entity core code.
 /// </summary>
 public class ResourceService(
     IResourceRepository _resources,
@@ -25,11 +27,10 @@ public class ResourceService(
     IProjectRepository _projects,
     IRequirementRepository _requirements,
     ITestPlanRepository _testPlans,
-    IPipelineRepository _pipelines,
     ResourceProviderRegistry _registry,
     IEnumerable<IWikiPageProvisioner> _wikiProvisioners,
     PluginGate _pluginGate,
-    ILogger<ResourceService> _logger) : IResourceService
+    ILogger<ResourceService> _logger) : IResourceService, IResourceGraph
 {
     public async Task<long?> GetProjectIdForCardAsync(long cardId)
         => (await _cards.GetByIdAsync(cardId))?.ProjectId;
@@ -39,9 +40,6 @@ public class ResourceService(
 
     public async Task<long?> GetProjectIdForTestPlanAsync(long testPlanId)
         => (await _testPlans.GetByIdAsync(testPlanId))?.ProjectId;
-
-    public async Task<long?> GetProjectIdForPipelineAsync(long pipelineId)
-        => (await _pipelines.GetByIdAsync(pipelineId))?.ProjectId;
 
     public async Task<long?> GetProjectIdForLinkAsync(long linkId)
     {
@@ -112,25 +110,24 @@ public class ResourceService(
         return await AttachAsync(plan.ProjectId, sourceRef, dto, createdBy, ct);
     }
 
-    public async Task<IReadOnlyList<ResourceLinkDto>> GetForPipelineAsync(long pipelineId, CancellationToken ct)
+    // ---- IResourceGraph (the SDK's subject-agnostic surface for feature plugins) ----
+
+    async Task<ResourceLinkDto?> IResourceGraph.AttachAsync(
+        long projectId, ResourceDescriptor subject, AttachResourceDto input, string createdBy, CancellationToken ct)
     {
-        var pipeline = await _pipelines.GetByIdAsync(pipelineId);
-        return pipeline is null
-            ? []
-            : await GetForSubjectAsync(pipeline.ProjectId, $"agileplanner://pipeline/{pipelineId}");
+        var sourceRef = await UpsertRefAsync(projectId, subject, createdBy);
+        return await AttachAsync(projectId, sourceRef, input, createdBy, ct);
     }
 
-    public async Task<ResourceLinkDto?> AttachToPipelineAsync(
-        long pipelineId, AttachResourceDto dto, string createdBy, CancellationToken ct)
+    Task<IReadOnlyList<ResourceLinkDto>> IResourceGraph.GetForSubjectAsync(
+        long projectId, string subjectUri, CancellationToken ct)
+        => GetForSubjectAsync(projectId, subjectUri);
+
+    async Task<IReadOnlyDictionary<string, ResourceRefDto>> IResourceGraph.GetRefsByUrlsAsync(
+        long projectId, IReadOnlyCollection<string> urls, CancellationToken ct)
     {
-        var pipeline = await _pipelines.GetByIdAsync(pipelineId);
-        if (pipeline is null)
-        {
-            return null;
-        }
-        var sourceRef = await UpsertRefAsync(
-            pipeline.ProjectId, PipelineResourceProvider.Describe(pipeline), createdBy);
-        return await AttachAsync(pipeline.ProjectId, sourceRef, dto, createdBy, ct);
+        var refs = await _resources.GetRefsByUrlsAsync(projectId, urls);
+        return refs.ToDictionary(kv => kv.Key, kv => ToDto(kv.Value));
     }
 
     /// <summary>Shared edge listing for any subject node (card, requirement, future types).</summary>

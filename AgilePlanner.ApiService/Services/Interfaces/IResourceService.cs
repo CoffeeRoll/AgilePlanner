@@ -10,7 +10,6 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<long?> GetProjectIdForCardAsync(long cardId);
         Task<long?> GetProjectIdForRequirementAsync(long requirementId);
         Task<long?> GetProjectIdForTestPlanAsync(long testPlanId);
-        Task<long?> GetProjectIdForPipelineAsync(long pipelineId);
         Task<long?> GetProjectIdForLinkAsync(long linkId);
         Task<long?> GetProjectIdForRefAsync(long refId);
 
@@ -21,9 +20,6 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<IReadOnlyList<ResourceLinkDto>> GetForRequirementAsync(long requirementId, CancellationToken ct);
         Task<IReadOnlyList<ResourceLinkDto>> GetForTestPlanAsync(long testPlanId, CancellationToken ct);
 
-        /// <summary>Every reference attached to the pipeline (both edge directions).</summary>
-        Task<IReadOnlyList<ResourceLinkDto>> GetForPipelineAsync(long pipelineId, CancellationToken ct);
-
         /// <summary>Resolves the input and links it to the card; null when nothing could
         /// resolve it. Idempotent: re-attaching the same resource returns the existing edge.</summary>
         Task<ResourceLinkDto?> AttachToCardAsync(long cardId, AttachResourceDto dto, string createdBy, CancellationToken ct);
@@ -31,9 +27,6 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// <summary>Same as <see cref="AttachToCardAsync"/> but the source is a requirement.</summary>
         Task<ResourceLinkDto?> AttachToRequirementAsync(long requirementId, AttachResourceDto dto, string createdBy, CancellationToken ct);
         Task<ResourceLinkDto?> AttachToTestPlanAsync(long testPlanId, AttachResourceDto dto, string createdBy, CancellationToken ct);
-
-        /// <summary>Same as <see cref="AttachToCardAsync"/> but the source is a pipeline.</summary>
-        Task<ResourceLinkDto?> AttachToPipelineAsync(long pipelineId, AttachResourceDto dto, string createdBy, CancellationToken ct);
 
         Task<bool> DetachAsync(long linkId);
 

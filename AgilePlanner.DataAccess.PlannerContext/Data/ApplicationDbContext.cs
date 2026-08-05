@@ -42,10 +42,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<Requirement> Requirements { get; set; }
 
-        public DbSet<Pipeline> Pipelines { get; set; }
-
-        public DbSet<PipelineStageTemplate> PipelineStageTemplates { get; set; }
-
         public DbSet<PokerSession> PokerSessions { get; set; }
 
         public DbSet<TestPlan> TestPlans { get; set; }
@@ -110,16 +106,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             // Requirement numbers are a per-project sequence ("REQ-7").
             modelBuilder.Entity<Requirement>()
                 .HasIndex(r => new { r.ProjectId, r.Number })
-                .IsUnique();
-
-            // Pipeline numbers are a per-project sequence ("PL-3").
-            modelBuilder.Entity<Pipeline>()
-                .HasIndex(p => new { p.ProjectId, p.Number })
-                .IsUnique();
-
-            // Stage-library numbers are a per-project sequence ("ST-2").
-            modelBuilder.Entity<PipelineStageTemplate>()
-                .HasIndex(t => new { t.ProjectId, t.Number })
                 .IsUnique();
 
             modelBuilder.Entity<SystemSetting>()

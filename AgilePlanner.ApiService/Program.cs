@@ -102,12 +102,18 @@ public partial class Program
         builder.Services.AddScoped<IResourceProvider, RequirementResourceProvider>();
         builder.Services.AddScoped<IResourceProvider, TestPlanResourceProvider>();
         builder.Services.AddScoped<IResourceProvider, TestRunResourceProvider>();
-        builder.Services.AddScoped<IResourceProvider, PipelineResourceProvider>();
         builder.Services.AddScoped<IResourceProvider, WebLinkResourceProvider>();
         builder.Services.AddScoped<ResourceProviderRegistry>();
         builder.Services.AddScoped<PluginGate>();
         builder.Services.AddScoped<IResourceRepository, ResourceRepository>();
-        builder.Services.AddScoped<IResourceService, ResourceService>();
+        // One ResourceService instance serves both the core-facing IResourceService and the
+        // SDK-facing IResourceGraph (the subject-agnostic surface feature plugins consume).
+        builder.Services.AddScoped<ResourceService>();
+        builder.Services.AddScoped<IResourceService>(sp => sp.GetRequiredService<ResourceService>());
+        builder.Services.AddScoped<IResourceGraph>(sp => sp.GetRequiredService<ResourceService>());
+        // Host-context contracts for plugin controllers (membership gates + plugin-gate view).
+        builder.Services.AddScoped<IProjectAccess, ProjectAccessAdapter>();
+        builder.Services.AddScoped<IPluginGate, PluginGateAdapter>();
 
         // Dynamically load plugin assemblies (each registers its own providers/services).
         PluginLoader.LoadPlugins(builder);
@@ -123,11 +129,9 @@ public partial class Program
         builder.Services.AddScoped<ITestStepTemplateRepository, TestStepTemplateRepository>();
         builder.Services.AddScoped<ITestStepTemplateService, TestStepTemplateService>();
 
-        // Pipeline editor (Jenkinsfile definitions are reference-graph nodes).
-        builder.Services.AddScoped<IPipelineRepository, PipelineRepository>();
-        builder.Services.AddScoped<IPipelineService, PipelineService>();
-        builder.Services.AddScoped<IStageTemplateRepository, StageTemplateRepository>();
-        builder.Services.AddScoped<IStageTemplateService, StageTemplateService>();
+        // NOTE: whole features can live in FEATURE PLUGINS (see Specs/PluginArchitecture.md): their
+        // repositories, services, controllers, resource providers, and database schemas live in the
+        // plugin assembly and register themselves — nothing to wire here.
 
         // Add service defaults & Aspire client integrations.
         builder.AddServiceDefaults();
@@ -135,8 +139,26 @@ public partial class Program
         // Add services to the container.
         builder.Services.AddProblemDetails();
 
-        // Add controllers to the container.
-        builder.Services.AddControllers();
+        // Add controllers to the container — INCLUDING controllers contributed by plugins. Plugin
+        // assemblies load in their own AssemblyLoadContext (see PluginLoader) and aren't auto-
+        // discovered by MVC, so register each loaded plugin assembly as an application part. This is
+        // a generic, one-time seam: any plugin that ships controllers is picked up with no core edit.
+        // A plugin that can't contribute a part is logged and skipped — one bad plugin never breaks
+        // the host (matching the loader's own contract).
+        var mvcBuilder = builder.Services.AddControllers();
+        foreach (var plugin in Resources.PluginCatalog.Plugins)
+        {
+            try
+            {
+                mvcBuilder.PartManager.ApplicationParts.Add(
+                    new Microsoft.AspNetCore.Mvc.ApplicationParts.AssemblyPart(plugin.Assembly));
+            }
+            catch (System.Exception ex)
+            {
+                System.Console.Error.WriteLine(
+                    $"[plugins] Could not add controllers from '{plugin.Name}': {ex.Message}");
+            }
+        }
 
         // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
         builder.Services.AddOpenApi();

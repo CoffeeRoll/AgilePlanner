@@ -1,7 +1,5 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
-using AgilePlanner.ApiService.Services.Interfaces;
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
+using AgilePlanner.Plugins.Pipelines.Data;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -9,7 +7,16 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.ApiService.Services;
+namespace AgilePlanner.Plugins.Pipelines;
+
+public interface IStageTemplateService
+{
+    Task<long?> GetProjectIdAsync(long id);
+    Task<IReadOnlyList<StageTemplateDto>> GetByProjectAsync(long projectId);
+    Task<StageTemplateDto> AddAsync(CreateStageTemplateDto dto, string createdBy);
+    Task<StageTemplateDto?> UpdateAsync(long id, UpdateStageTemplateDto dto);
+    Task<bool> DeleteAsync(long id);
+}
 
 /// <summary>The project's stage library: reusable pipeline stages shared across pipelines.</summary>
 public partial class StageTemplateService(

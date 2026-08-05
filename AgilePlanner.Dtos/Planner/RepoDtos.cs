@@ -10,7 +10,7 @@ namespace AgilePlanner.Dtos.Planner
         public string? DefaultBranch { get; set; }
         public string? HtmlUrl { get; set; }
 
-        /// <summary>URL a CI agent would clone (used by the pipeline clone step).</summary>
+        /// <summary>URL a CI agent would clone.</summary>
         public string? CloneUrl { get; set; }
     }
 
@@ -30,14 +30,6 @@ namespace AgilePlanner.Dtos.Planner
     public class CreatedBranchDto
     {
         public string Name { get; set; } = string.Empty;
-        public string? Url { get; set; }
-    }
-
-    /// <summary>Outcome of triggering a pipeline's linked CI job.</summary>
-    public class PipelineRunResultDto
-    {
-        public bool Started { get; set; }
-        public string? Message { get; set; }
         public string? Url { get; set; }
     }
 }

@@ -1,7 +1,6 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
-using AgilePlanner.ApiService.Services.Interfaces;
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
+using AgilePlanner.Plugins.Pipelines.Data;
+using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -9,24 +8,41 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.ApiService.Services;
+namespace AgilePlanner.Plugins.Pipelines;
+
+public interface IPipelineService
+{
+    Task<long?> GetProjectIdAsync(long id);
+    Task<PipelineDto?> GetDtoAsync(long id);
+    Task<IReadOnlyList<PipelineDto>> GetByProjectAsync(long projectId, CancellationToken ct = default);
+    Task<PipelineDto> AddAsync(CreatePipelineDto dto, string createdBy);
+    Task<PipelineDto?> UpdateAsync(long id, UpdatePipelineDto dto);
+
+    /// <summary>Records the browser URL of the pipeline's OWN provisioned CI job (set once,
+    /// on its first run) so its status and "Open in CI" resolve per-pipeline.</summary>
+    Task SetJobUrlAsync(long id, string jobUrl);
+
+    Task<bool> DeleteAsync(long id);
+
+    /// <summary>The pipeline's references (both edge directions) from the shared graph.</summary>
+    Task<IReadOnlyList<ResourceLinkDto>> GetReferencesAsync(long id, CancellationToken ct);
+
+    /// <summary>Resolves the input and links it to the pipeline's graph node; null when nothing
+    /// could resolve it (or the pipeline doesn't exist). Idempotent.</summary>
+    Task<ResourceLinkDto?> AttachReferenceAsync(long id, AttachResourceDto dto, string createdBy, CancellationToken ct);
+}
 
 /// <summary>
-/// Pipeline definitions (Jenkinsfiles) as first-class project artifacts. They join the
-/// reference graph via the "pipeline" provider, linking to the Jenkins job that runs them
-/// and the repositories / work items they build.
+/// Pipeline definitions (Jenkinsfiles) as first-class project artifacts — owned entirely by this
+/// plugin (own schema, own controllers). Pipelines join the shared reference graph through the
+/// SDK's <see cref="IResourceGraph"/> (subject uri "agileplanner://pipeline/{id}"), which is also
+/// how the browse list reads each pipeline's own CI-job status.
 /// </summary>
 public class PipelineService(
     IPipelineRepository _pipelines,
-    IResourceRepository _resources,
-    IResourceService _resourceService,
+    IResourceGraph _graph,
     ILogger<PipelineService> _logger) : IPipelineService
 {
-    /// <summary>How long a pipeline job's cached CI status is trusted before a browse read
-    /// re-resolves it against the CI service. Bounds Jenkins calls while keeping the list
-    /// reasonably fresh; in-progress ("building") jobs ignore the TTL and always re-resolve so a
-    /// finishing build flips to its result without a manual page refresh.</summary>
-    private static readonly TimeSpan StatusTtl = TimeSpan.FromSeconds(10);
     /// <summary>Starter declarative Jenkinsfile for new pipelines.</summary>
     public const string DefaultDefinition =
         """
@@ -53,6 +69,13 @@ public class PipelineService(
         }
         """;
 
+    /// <summary>How long a pipeline job's cached CI status is trusted before a browse read
+    /// re-resolves it against the CI service. In-progress ("building") jobs ignore the TTL and
+    /// always re-resolve so a finishing build flips to its result without a manual refresh.</summary>
+    private static readonly TimeSpan StatusTtl = TimeSpan.FromSeconds(10);
+
+    private static string SubjectUri(long pipelineId) => $"agileplanner://pipeline/{pipelineId}";
+
     public async Task<long?> GetProjectIdAsync(long id)
         => (await _pipelines.GetByIdAsync(id))?.ProjectId;
 
@@ -70,29 +93,18 @@ public class PipelineService(
             return [];
         }
 
-        // Preferred: each pipeline's OWN provisioned job, matched by its stored job url — every
-        // pipeline runs an independent job, so its status is its own. This is unambiguous even
-        // when a legacy/shared job is also linked in the references panel.
+        // Each pipeline's OWN provisioned job, matched by its stored job url — every pipeline runs
+        // an independent job, so its status is its own. Pipelines never run through provisioning
+        // show "not run yet" until their first Run creates and links their job.
         var ownUrls = pipelines.Where(p => p.JobUrl != null).Select(p => p.JobUrl!).ToList();
         var ownJobs = ownUrls.Count > 0
-            ? await _resources.GetRefsByUrlsAsync(projectId, ownUrls)
-            : new Dictionary<string, ResourceRef>();
-
-        // Freshness: re-resolve stale / in-progress job statuses so the list (and the client's
-        // poll while a build runs) reflect the latest build without a manual page refresh.
-        await RefreshStaleJobsAsync(ownJobs.Values, ct);
-
-        // Fallback for pipelines never run through provisioning but with a manually linked job.
-        var jobByPipeline = await _resources.GetLinkedJobRefsForPipelinesAsync(
-            projectId, pipelines.Select(p => p.Id).ToList());
+            ? await FreshRefsByUrlAsync(projectId, ownUrls, ct)
+            : new Dictionary<string, ResourceRefDto>();
 
         return pipelines.Select(p =>
         {
             var dto = ToDto(p);
-            ResourceRef? job = p.JobUrl is not null && ownJobs.TryGetValue(p.JobUrl, out var own)
-                ? own
-                : jobByPipeline.GetValueOrDefault(p.Id);
-            if (job is not null)
+            if (p.JobUrl is not null && ownJobs.TryGetValue(p.JobUrl, out var job))
             {
                 dto.LastRunStatus = job.Status;
                 dto.LastRunUrl = job.Url ?? p.JobUrl;
@@ -100,22 +112,23 @@ public class PipelineService(
             }
             else if (p.JobUrl is not null)
             {
-                // Own job provisioned but its status hasn't synced yet — still enable "Open in CI".
+                // Job provisioned but its ref hasn't synced yet — still enable "Open in CI".
                 dto.LastRunUrl = p.JobUrl;
             }
             return dto;
         }).ToList();
     }
 
-    /// <summary>Re-resolves each job's CI status against the provider when it is in-progress or its
-    /// cached status is older than <see cref="StatusTtl"/>, updating the (tracked) refs in place so
-    /// the enrichment below reads fresh values. Sequential on purpose: the refreshes share this
-    /// request's DbContext, which is not safe for concurrent use. Resilient — a CI hiccup on one
+    /// <summary>Batched job-ref lookup plus the freshness pass: refs that are in-progress or older
+    /// than <see cref="StatusTtl"/> are re-resolved through their provider so the list (and the
+    /// client's poll while a build runs) reflect the latest build. Resilient — a CI hiccup on one
     /// job leaves its last-known status rather than failing the whole list.</summary>
-    private async Task RefreshStaleJobsAsync(IEnumerable<ResourceRef> jobs, CancellationToken ct)
+    private async Task<Dictionary<string, ResourceRefDto>> FreshRefsByUrlAsync(
+        long projectId, IReadOnlyCollection<string> urls, CancellationToken ct)
     {
+        var refs = new Dictionary<string, ResourceRefDto>(await _graph.GetRefsByUrlsAsync(projectId, urls, ct));
         var now = DateTime.UtcNow;
-        foreach (var job in jobs)
+        foreach (var (url, job) in refs.ToList())
         {
             var building = string.Equals(job.Status, "building", StringComparison.OrdinalIgnoreCase);
             if (!building && job.LastSyncedAt is { } synced && now - synced < StatusTtl)
@@ -124,12 +137,10 @@ public class PipelineService(
             }
             try
             {
-                var fresh = await _resourceService.RefreshAsync(job.Id, ct);
+                var fresh = await _graph.RefreshAsync(job.Id, ct);
                 if (fresh is not null)
                 {
-                    job.Status = fresh.Status;
-                    job.Url = fresh.Url;
-                    job.LastSyncedAt = fresh.LastSyncedAt;
+                    refs[url] = fresh;
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -137,17 +148,7 @@ public class PipelineService(
                 _logger.LogDebug("Pipeline job status refresh failed for ref {RefId}: {Message}", job.Id, ex.Message);
             }
         }
-    }
-
-    public async Task SetJobUrlAsync(long id, string jobUrl)
-    {
-        var pipeline = await _pipelines.GetByIdAsync(id);
-        if (pipeline is null || pipeline.JobUrl == jobUrl)
-        {
-            return;
-        }
-        pipeline.JobUrl = jobUrl;
-        await _pipelines.UpdateAsync(pipeline);
+        return refs;
     }
 
     public async Task<PipelineDto> AddAsync(CreatePipelineDto dto, string createdBy)
@@ -183,7 +184,38 @@ public class PipelineService(
         return ToDto(await _pipelines.UpdateAsync(pipeline));
     }
 
+    public async Task SetJobUrlAsync(long id, string jobUrl)
+    {
+        var pipeline = await _pipelines.GetByIdAsync(id);
+        if (pipeline is null || pipeline.JobUrl == jobUrl)
+        {
+            return;
+        }
+        pipeline.JobUrl = jobUrl;
+        await _pipelines.UpdateAsync(pipeline);
+    }
+
     public Task<bool> DeleteAsync(long id) => _pipelines.DeleteAsync(id);
+
+    public async Task<IReadOnlyList<ResourceLinkDto>> GetReferencesAsync(long id, CancellationToken ct)
+    {
+        var pipeline = await _pipelines.GetByIdAsync(id);
+        return pipeline is null
+            ? []
+            : await _graph.GetForSubjectAsync(pipeline.ProjectId, SubjectUri(id), ct);
+    }
+
+    public async Task<ResourceLinkDto?> AttachReferenceAsync(
+        long id, AttachResourceDto dto, string createdBy, CancellationToken ct)
+    {
+        var pipeline = await _pipelines.GetByIdAsync(id);
+        if (pipeline is null)
+        {
+            return null;
+        }
+        return await _graph.AttachAsync(
+            pipeline.ProjectId, PipelineResourceProvider.Describe(pipeline), dto, createdBy, ct);
+    }
 
     internal static PipelineDto ToDto(Pipeline p) => new()
     {
