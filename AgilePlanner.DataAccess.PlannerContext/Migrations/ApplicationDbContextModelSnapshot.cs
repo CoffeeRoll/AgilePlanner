@@ -224,6 +224,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<long?>("BoardId")
                         .HasColumnType("bigint");
 
+                    b.Property<long>("CardTypeId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Color")
                         .HasColumnType("text");
 
@@ -267,6 +270,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
+                    b.Property<long?>("ParentId")
+                        .HasColumnType("bigint");
+
                     b.Property<JsonDocument>("PluginState")
                         .HasColumnType("jsonb");
 
@@ -309,13 +315,12 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<int>("Type")
-                        .HasColumnType("integer");
-
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CardTypeId");
 
                     b.ToTable("Cards");
                 });
@@ -381,6 +386,56 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.ToTable("CardLinks");
                 });
 
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeDefinition", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("CanContainChildren")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsBuiltIn")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long?>("ProjectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("RollUpCompletion")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Schedulable")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("TimelineMarker")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("CardTypeDefinitions");
+                });
+
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.LinkType", b =>
                 {
                     b.Property<long>("Id")
@@ -403,98 +458,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("LinkTypes");
-                });
-
-            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Pipeline", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedByName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<long>("CreatedByUserId")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("Definition")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("Number")
-                        .HasColumnType("integer");
-
-                    b.Property<long>("ProjectId")
-                        .HasColumnType("bigint");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ProjectId", "Number")
-                        .IsUnique();
-
-                    b.ToTable("Pipelines");
-                });
-
-            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PipelineStageTemplate", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedByName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<long>("CreatedByUserId")
-                        .HasColumnType("bigint");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("Number")
-                        .HasColumnType("integer");
-
-                    b.Property<long>("ProjectId")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("StepsJson")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ProjectId", "Number")
-                        .IsUnique();
-
-                    b.ToTable("PipelineStageTemplates");
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PokerSession", b =>
@@ -1179,8 +1142,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<int>("CardType")
-                        .HasColumnType("integer");
+                    b.Property<long>("CardTypeId")
+                        .HasColumnType("bigint");
 
                     b.Property<bool>("IsFixed")
                         .HasColumnType("boolean");
@@ -1211,26 +1174,13 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Navigation("Project");
                 });
 
-            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Pipeline", b =>
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", b =>
                 {
-                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", "Project")
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeDefinition", null)
                         .WithMany()
-                        .HasForeignKey("ProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("CardTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.Navigation("Project");
-                });
-
-            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PipelineStageTemplate", b =>
-                {
-                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", "Project")
-                        .WithMany()
-                        .HasForeignKey("ProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PokerSession", b =>

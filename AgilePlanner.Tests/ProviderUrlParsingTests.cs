@@ -49,6 +49,15 @@ public class ProviderUrlParsingTests
         Assert.Contains("not configured", result.Message);
     }
 
+    [Fact]
+    public async Task Jenkins_runner_provisioning_reports_unconfigured_instead_of_throwing()
+    {
+        var result = await Runner(baseUrl: "").ProvisionAndRunAsync(
+            new PipelineRunContext { ProjectId = 1, PipelineNumber = 2 }, CancellationToken.None);
+        Assert.False(result.Started);
+        Assert.Contains("not configured", result.Message);
+    }
+
     private static GiteaResourceProvider Gitea() =>
         new(Options.Create(new GiteaOptions { BaseUrl = "http://localhost:3000" }),
             new NoHttp(),

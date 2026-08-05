@@ -4,126 +4,213 @@ import {
   Alert,
   Box,
   Button,
+  Card,
+  CardActions,
+  CardContent,
   Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   IconButton,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemText,
   Menu,
   MenuItem,
   Paper,
   Stack,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  TableSortLabel,
+  Tabs,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import BookmarksIcon from "@mui/icons-material/Bookmarks";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
+import ViewModuleIcon from "@mui/icons-material/ViewModule";
+import ViewListIcon from "@mui/icons-material/ViewList";
 import {
   useCreateTestPlanMutation,
-  useCreateTestStepTemplateMutation,
   useDeleteTestPlanMutation,
-  useDeleteTestStepTemplateMutation,
   useGetProjectQuery,
-  useGetTestPlanQuery,
   useGetTestPlansQuery,
-  useGetTestRunsQuery,
-  useGetTestStepTemplatesQuery,
-  useSaveTestPlanStepsMutation,
   useStartTestRunMutation,
-  useUpdateTestPlanMutation,
 } from "../store/api";
-import type { SaveTestPlanStepDto, TestPlanDto, TestStepTemplateDto } from "../types";
+import type { TestPlanDto } from "../types";
 import { canEditProject } from "../permissions";
-import { resizeImageToDataUrl } from "../images";
-import ReferencesPanel from "../components/ReferencesPanel";
+import { PLAN_STATUSES, planStatusInfo } from "../testPlanStatus";
 import { runStatusInfo } from "../testRunStatus";
-import { type DraftStep, blankStep, parseSetSteps, refEntry, serializeSteps, stepsKey } from "../testSteps";
+import { defaultDescending, filterSortPlans, type LastRunFilter, type PlanSortKey } from "../testPlanBrowse";
+import StepSetsLibrary from "../components/StepSetsLibrary";
 
-/** Plan lifecycle states; stored as freeform strings so future workflows can extend them. */
-const STATUSES: { value: string; label: string; color: "default" | "info" | "success" | "warning" | "error" }[] = [
-  { value: "draft", label: "Draft", color: "default" },
-  { value: "ready", label: "Ready", color: "info" },
-  { value: "in-progress", label: "In progress", color: "warning" },
-  { value: "passed", label: "Passed", color: "success" },
-  { value: "failed", label: "Failed", color: "error" },
-];
+type SortKey = PlanSortKey;
+type ViewMode = "cards" | "table";
 
-const statusInfo = (value: string) =>
-  STATUSES.find((s) => s.value === value) ?? { value, label: value, color: "default" as const };
+/** Compact relative time ("2d ago") for the last-run stamp. */
+function timeAgo(iso: string): string {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return "just now";
+  const units: [number, string][] = [
+    [60, "m"],
+    [3600, "h"],
+    [86400, "d"],
+    [2592000, "mo"],
+    [31536000, "y"],
+  ];
+  let value = s;
+  let suffix = "s";
+  for (let i = units.length - 1; i >= 0; i--) {
+    if (s >= units[i][0]) {
+      value = s / units[i][0];
+      suffix = units[i][1];
+      break;
+    }
+  }
+  return `${Math.floor(value)}${suffix} ago`;
+}
+
+/** A one-line description snippet from the plan's markdown body. */
+function snippet(body: string): string {
+  const text = body.replace(/[#*_`>\-]/g, " ").replace(/\s+/g, " ").trim();
+  return text.length > 160 ? `${text.slice(0, 160)}…` : text;
+}
 
 /**
- * The test plan editor: procedures as an ordered GRID of steps (one row each — description,
- * expected result, notes, optional image), with a preamble and lifecycle status. Steps can be
- * inserted anywhere and saved to / inserted from the project's reusable step library. Plans
- * run as test runs (each snapshots the steps and records per-step outcomes); plans (TST-n) and
- * runs (RUN-n) are reference-graph nodes work items can cite.
+ * Browse hub for a project's test plans: scan each plan's title, description, status, size, and
+ * last-run outcome; filter/sort to find one; run it, edit it, or create a new one. The editor and
+ * run history live on their own routes.
  */
 export default function TestPlansPage() {
   const projectId = Number(useParams().projectId);
+  const navigate = useNavigate();
   const { data: project } = useGetProjectQuery(projectId);
   const { data: testPlans = [], isLoading } = useGetTestPlansQuery(projectId, { skip: !projectId });
 
   const [createTestPlan, { isLoading: creating }] = useCreateTestPlanMutation();
   const [deleteTestPlan] = useDeleteTestPlanMutation();
+  const [startRun] = useStartTestRunMutation();
 
   const canEdit = canEditProject(project);
-
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const selected = testPlans.find((t) => t.id === selectedId) ?? testPlans[0] ?? null;
 
   const [error, setError] = useState<string | null>(null);
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
 
-  const addTestPlan = () => {
-    createTestPlan({ projectId, title: "Untitled test plan" })
+  // Filters / sort / view.
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [lastRunFilter, setLastRunFilter] = useState<LastRunFilter>("all");
+  const [sort, setSort] = useState<SortKey>("updated");
+  const [descending, setDescending] = useState(true);
+  const [view, setView] = useState<ViewMode>(() =>
+    (localStorage.getItem("testplans.view") as ViewMode) || "cards",
+  );
+  const setViewMode = (v: ViewMode) => {
+    setView(v);
+    localStorage.setItem("testplans.view", v);
+  };
+  // Choosing a column resets to its natural direction; re-choosing the active one flips it.
+  const chooseSort = (key: SortKey) => {
+    setSort(key);
+    setDescending(defaultDescending(key));
+  };
+  const toggleSort = (key: SortKey) => {
+    if (sort === key) setDescending((d) => !d);
+    else chooseSort(key);
+  };
+
+  const [tab, setTab] = useState(0);
+  const [creatingOpen, setCreatingOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<TestPlanDto | null>(null);
+
+  const failingCount = testPlans.filter((t) => t.lastRunStatus === "failed").length;
+  const neverRunCount = testPlans.filter((t) => t.runCount === 0).length;
+
+  const shown = useMemo(
+    () => filterSortPlans(testPlans, { search, status: statusFilter, lastRun: lastRunFilter, sort, descending }),
+    [testPlans, search, statusFilter, lastRunFilter, sort, descending],
+  );
+
+  const openEditor = (id: number) => navigate(`/projects/${projectId}/testplans/${id}`);
+  const viewRuns = (id: number) => navigate(`/projects/${projectId}/testplans/${id}/runs`);
+
+  const create = (title: string, description: string) => {
+    createTestPlan({ projectId, title: title.trim(), body: description.trim() || undefined })
       .unwrap()
-      .then((created) => setSelectedId(created.id))
+      .then((c) => {
+        setCreatingOpen(false);
+        openEditor(c.id);
+      })
       .catch(fail);
+  };
+
+  const runPlan = (plan: TestPlanDto) => {
+    startRun({ testPlanId: plan.id })
+      .unwrap()
+      .then((r) => navigate(`/projects/${projectId}/testruns/${r.id}`))
+      .catch(fail);
+  };
+
+  const doDelete = () => {
+    if (!confirmDelete) return;
+    deleteTestPlan(confirmDelete.id)
+      .unwrap()
+      .then(() => setConfirmDelete(null))
+      .catch(fail);
+  };
+
+  const sortHeader = (field: SortKey, label: string, align: "left" | "right" = "left") => {
+    const active = sort === field;
+    const direction = active ? (descending ? "desc" : "asc") : "asc";
+    return (
+      <TableCell sortDirection={active ? direction : false} align={align} sx={{ whiteSpace: "nowrap" }}>
+        <TableSortLabel active={active} direction={direction} onClick={() => toggleSort(field)}>
+          {label}
+        </TableSortLabel>
+      </TableCell>
+    );
   };
 
   if (!project) return <Typography color="text.secondary">Loading…</Typography>;
 
+  const filtered = testPlans.length > 0 && shown.length === 0;
+
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
-        <Box>
-          <Typography variant="h4">Test plans</Typography>
-          <Typography variant="caption" color="text.secondary">
-            Step-by-step procedures — run them manually and record the outcome of every step.
-          </Typography>
-        </Box>
-        {canEdit && (
-          <Button variant="contained" startIcon={<AddIcon />} disabled={creating} onClick={addTestPlan}>
-            New test plan
-          </Button>
-        )}
-      </Stack>
+      <Typography variant="h4">Test plans</Typography>
+      <Typography variant="caption" color="text.secondary">
+        Step-by-step procedures — run them and record every step's outcome.
+      </Typography>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ borderBottom: 1, borderColor: "divider", mt: 1, mb: 2 }}>
+        <Tab label="Test plans" />
+        <Tab label="Step sets" />
+      </Tabs>
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
+      {tab === 1 ? (
+        <StepSetsLibrary projectId={projectId} canEdit={canEdit} />
+      ) : (
+        <>
+          {canEdit && (
+            <Stack direction="row" justifyContent="flex-end" mb={1.5}>
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingOpen(true)}>
+                New test plan
+              </Button>
+            </Stack>
+          )}
 
-      {isLoading ? (
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+              {error}
+            </Alert>
+          )}
+
+          {isLoading ? (
         <Typography color="text.secondary">Loading…</Typography>
       ) : testPlans.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
@@ -132,845 +219,420 @@ export default function TestPlansPage() {
           </Typography>
         </Paper>
       ) : (
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "300px 1fr" }, gap: 2, alignItems: "start" }}>
-          {/* Test plan list */}
-          <Paper variant="outlined" sx={{ maxHeight: "calc(100vh - 220px)", overflowY: "auto" }}>
-            <List dense disablePadding>
-              {testPlans.map((t) => (
-                <ListItemButton
-                  key={t.id}
-                  selected={selected?.id === t.id}
-                  onClick={() => setSelectedId(t.id)}
-                  sx={{ py: 1 }}
-                >
-                  <ListItemText
-                    primary={
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        <Chip size="small" variant="outlined" label={t.refCode} />
-                        <Typography fontWeight={600} noWrap>
-                          {t.title}
-                        </Typography>
-                      </Stack>
-                    }
-                    secondary={
-                      <Chip
-                        size="small"
-                        component="span"
-                        color={statusInfo(t.status).color}
-                        label={statusInfo(t.status).label}
-                        sx={{ mt: 0.5 }}
-                      />
-                    }
-                    slotProps={{ secondary: { component: "span" } }}
-                  />
-                </ListItemButton>
-              ))}
-            </List>
-          </Paper>
-
-          {/* Editor */}
-          {selected ? (
-            <TestPlanEditor
-              key={selected.id}
-              plan={selected}
-              projectId={projectId}
-              canEdit={canEdit}
-              onError={fail}
-              onDelete={() => {
-                deleteTestPlan(selected.id)
-                  .unwrap()
-                  .then(() => setSelectedId(null))
-                  .catch(fail);
-              }}
+        <>
+          {/* Filter / sort bar */}
+          <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center" mb={1.5}>
+            <TextField
+              size="small"
+              placeholder="Search plans…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              sx={{ minWidth: 220, flex: 1 }}
             />
+            <TextField select size="small" label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} sx={{ minWidth: 150 }}>
+              <MenuItem value="">Any status</MenuItem>
+              {PLAN_STATUSES.map((s) => (
+                <MenuItem key={s.value} value={s.value}>
+                  {s.label}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Last run"
+              value={lastRunFilter}
+              onChange={(e) => setLastRunFilter(e.target.value as LastRunFilter)}
+              sx={{ minWidth: 140 }}
+            >
+              <MenuItem value="all">Any</MenuItem>
+              <MenuItem value="passing">Passing</MenuItem>
+              <MenuItem value="failing">Failing</MenuItem>
+              <MenuItem value="never">Never run</MenuItem>
+            </TextField>
+            <TextField select size="small" label="Sort" value={sort} onChange={(e) => chooseSort(e.target.value as SortKey)} sx={{ minWidth: 150 }}>
+              <MenuItem value="updated">Recently updated</MenuItem>
+              <MenuItem value="title">Title</MenuItem>
+              <MenuItem value="lastrun">Last run</MenuItem>
+              <MenuItem value="status">Status</MenuItem>
+            </TextField>
+            <Box sx={{ flexGrow: 1 }} />
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={view}
+              onChange={(_, v) => v && setViewMode(v)}
+              aria-label="View mode"
+            >
+              <ToggleButton value="table" aria-label="Table view">
+                <Tooltip title="Table view">
+                  <ViewListIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+              <ToggleButton value="cards" aria-label="Card view">
+                <Tooltip title="Card view">
+                  <ViewModuleIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Stack>
+
+          {/* Health strip — clickable quick-filters. */}
+          <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={2}>
+            <Typography variant="body2" color="text.secondary">
+              {testPlans.length} plan{testPlans.length === 1 ? "" : "s"}
+            </Typography>
+            <Typography
+              variant="body2"
+              color={failingCount ? "error.main" : "text.secondary"}
+              sx={{ cursor: "pointer" }}
+              onClick={() => setLastRunFilter(lastRunFilter === "failing" ? "all" : "failing")}
+            >
+              {failingCount} failing
+            </Typography>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ cursor: "pointer" }}
+              onClick={() => setLastRunFilter(lastRunFilter === "never" ? "all" : "never")}
+            >
+              {neverRunCount} never run
+            </Typography>
+          </Stack>
+
+          {filtered ? (
+            <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
+              <Typography color="text.secondary" gutterBottom>
+                No plans match these filters.
+              </Typography>
+              <Button
+                size="small"
+                onClick={() => {
+                  setSearch("");
+                  setStatusFilter("");
+                  setLastRunFilter("all");
+                }}
+              >
+                Clear filters
+              </Button>
+            </Paper>
+          ) : view === "cards" ? (
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 2, alignItems: "stretch" }}>
+              {shown.map((plan) => (
+                <PlanCard
+                  key={plan.id}
+                  plan={plan}
+                  canEdit={canEdit}
+                  onOpen={() => openEditor(plan.id)}
+                  onRun={() => runPlan(plan)}
+                  onViewRuns={() => viewRuns(plan.id)}
+                  onDelete={() => setConfirmDelete(plan)}
+                />
+              ))}
+            </Box>
           ) : (
-            <Box />
+            <Paper variant="outlined" sx={{ overflowX: "auto" }}>
+              <Table size="small" sx={{ minWidth: 760 }}>
+                <TableHead>
+                  <TableRow>
+                    {sortHeader("ref", "Ref")}
+                    {sortHeader("title", "Title")}
+                    {sortHeader("status", "Status")}
+                    {sortHeader("steps", "Steps", "right")}
+                    {sortHeader("lastrun", "Last run")}
+                    {sortHeader("updated", "Updated")}
+                    {canEdit && <TableCell />}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {shown.map((plan) => (
+                    <PlanTableRow
+                      key={plan.id}
+                      plan={plan}
+                      canEdit={canEdit}
+                      onOpen={() => openEditor(plan.id)}
+                      onRun={() => runPlan(plan)}
+                      onViewRuns={() => viewRuns(plan.id)}
+                      onDelete={() => setConfirmDelete(plan)}
+                    />
+                  ))}
+                </TableBody>
+              </Table>
+            </Paper>
           )}
-        </Box>
+        </>
+      )}
+
+      <CreatePlanDialog open={creatingOpen} busy={creating} onClose={() => setCreatingOpen(false)} onCreate={create} />
+
+      <Dialog open={confirmDelete != null} onClose={() => setConfirmDelete(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Delete test plan?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            {confirmDelete?.refCode} “{confirmDelete?.title}” will be removed. Its past runs are kept as a
+            historical record.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmDelete(null)}>Cancel</Button>
+          <Button color="error" variant="contained" onClick={doDelete}>
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+        </>
       )}
     </Box>
   );
 }
 
-function TestPlanEditor({
+function PlanCard({
   plan,
-  projectId,
   canEdit,
-  onError,
+  onOpen,
+  onRun,
+  onViewRuns,
   onDelete,
 }: {
   plan: TestPlanDto;
-  projectId: number;
   canEdit: boolean;
-  onError: (e: unknown) => void;
+  onOpen: () => void;
+  onRun: () => void;
+  onViewRuns: () => void;
   onDelete: () => void;
 }) {
-  const navigate = useNavigate();
-  // The list omits steps (they carry images); the editor fetches the full plan.
-  const { data: full } = useGetTestPlanQuery(plan.id);
-  const { data: runs = [] } = useGetTestRunsQuery({ testPlanId: plan.id });
-  const { data: library = [] } = useGetTestStepTemplatesQuery(projectId);
-
-  const [updateTestPlan, { isLoading: savingPlan }] = useUpdateTestPlanMutation();
-  const [saveSteps, { isLoading: savingSteps }] = useSaveTestPlanStepsMutation();
-  const [startRun, { isLoading: starting }] = useStartTestRunMutation();
-  const [createTemplate] = useCreateTestStepTemplateMutation();
-
-  const [title, setTitle] = useState(plan.title);
-  const [body, setBody] = useState(plan.body);
-  const [status, setStatus] = useState(plan.status);
-  const [steps, setSteps] = useState<DraftStep[]>([]);
-
-  // Set library dialogs: picking a set to insert (at an index), and naming a new set.
-  const [pickerAt, setPickerAt] = useState<number | null>(null);
-  const [saving, setSaving] = useState<{ steps: DraftStep[]; name: string } | null>(null);
-
-  const savedSteps: DraftStep[] = useMemo(
-    () =>
-      (full?.steps ?? []).map((s) =>
-        s.testStepTemplateId != null
-          ? { id: s.id, templateId: s.testStepTemplateId, description: "", expectedResult: "", notes: "", imageDataUrl: null }
-          : {
-              id: s.id,
-              description: s.description,
-              expectedResult: s.expectedResult,
-              notes: s.notes ?? "",
-              imageDataUrl: s.imageDataUrl ?? null,
-            },
-      ),
-    [full],
-  );
-
-  // Steps flattened for numbering/rendering: inline entries as one row; a reference entry as a
-  // header row plus its set's current steps (read-only, resolved from the loaded library).
-  const renderRows = useMemo(() => {
-    type Row =
-      | { kind: "inline"; entryIndex: number; stepNo: number; step: DraftStep }
-      | { kind: "ref-header"; entryIndex: number; template?: TestStepTemplateDto; setStepCount: number }
-      | { kind: "ref-step"; key: string; stepNo: number; step: DraftStep };
-    const rows: Row[] = [];
-    let no = 0;
-    steps.forEach((entry, entryIndex) => {
-      if (entry.templateId == null) {
-        no += 1;
-        rows.push({ kind: "inline", entryIndex, stepNo: no, step: entry });
-        return;
-      }
-      const template = library.find((t) => t.id === entry.templateId);
-      const setSteps = template ? parseSetSteps(template.stepsJson) : [];
-      rows.push({ kind: "ref-header", entryIndex, template, setStepCount: setSteps.length });
-      setSteps.forEach((s, j) => {
-        no += 1;
-        rows.push({ kind: "ref-step", key: `${entryIndex}-${j}`, stepNo: no, step: s });
-      });
-    });
-    return rows;
-  }, [steps, library]);
-
-  const effectiveCount = renderRows.filter((r) => r.kind !== "ref-header").length;
-
-  /** Reference entries expanded to their set's steps — for "save as set" (no nested refs). */
-  const expandForLibrary = (entries: DraftStep[]): DraftStep[] =>
-    entries.flatMap((s) => {
-      if (s.templateId == null) return [s];
-      const tpl = library.find((t) => t.id === s.templateId);
-      return tpl ? parseSetSteps(tpl.stepsJson) : [];
-    });
-
-  // Server-confirmed updates re-sync the form; steps arrive with the full plan.
-  useEffect(() => {
-    if (full) {
-      setTitle(full.title);
-      setBody(full.body);
-      setStatus(full.status);
-      setSteps(savedSteps);
-    }
-  }, [full, savedSteps]);
-
-  const planDirty = full != null && (title !== full.title || body !== full.body || status !== full.status);
-  const stepsDirty = full != null && stepsKey(steps) !== stepsKey(savedSteps);
-  const dirty = planDirty || stepsDirty;
-  const busy = savingPlan || savingSteps;
-
-  const save = async () => {
-    try {
-      if (planDirty) {
-        await updateTestPlan({ id: plan.id, body: { title: title.trim(), body, status } }).unwrap();
-      }
-      if (stepsDirty) {
-        const payload: SaveTestPlanStepDto[] = steps.map((s) =>
-          s.templateId != null
-            ? { id: s.id ?? null, description: "", expectedResult: "", notes: null, imageDataUrl: null, testStepTemplateId: s.templateId }
-            : {
-                id: s.id ?? null,
-                description: s.description,
-                expectedResult: s.expectedResult,
-                notes: s.notes || null,
-                imageDataUrl: s.imageDataUrl,
-                testStepTemplateId: null,
-              },
-        );
-        await saveSteps({ id: plan.id, steps: payload }).unwrap();
-      }
-    } catch (e) {
-      onError(e);
-    }
-  };
-
-  const patchStep = (index: number, patch: Partial<DraftStep>) =>
-    setSteps((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
-
-  const moveStep = (index: number, to: number) =>
-    setSteps((prev) => {
-      if (to < 0 || to >= prev.length) return prev;
-      const next = [...prev];
-      const [item] = next.splice(index, 1);
-      next.splice(to, 0, item);
-      return next;
-    });
-
-  /** Insert steps at a position (blank when none given) — powers insert-anywhere. */
-  const insertAt = (index: number, newSteps: DraftStep[] = [blankStep()]) =>
-    setSteps((prev) => {
-      const next = [...prev];
-      next.splice(index, 0, ...newSteps);
-      return next;
-    });
-
-  const pickImage = (index: number, file?: File) => {
-    if (!file) return;
-    resizeImageToDataUrl(file)
-      .then((url) => patchStep(index, { imageDataUrl: url }))
-      .catch(onError);
-  };
-
-  const saveSet = async (name: string, setSteps: DraftStep[]) => {
-    try {
-      await createTemplate({ projectId, name: name.trim(), stepsJson: serializeSteps(setSteps) }).unwrap();
-      setSaving(null);
-    } catch (e) {
-      onError(e);
-    }
-  };
-
-  const run = () => {
-    startRun({ testPlanId: plan.id })
-      .unwrap()
-      .then((created) => navigate(`/projects/${plan.projectId}/testruns/${created.id}`))
-      .catch(onError);
-  };
-
-  if (!full) return <Typography color="text.secondary">Loading…</Typography>;
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const closeMenu = () => setMenuAnchor(null);
+  const status = planStatusInfo(plan.status);
+  const desc = snippet(plan.body);
 
   return (
-    <Paper variant="outlined" sx={{ p: 2.5 }}>
-      <Stack spacing={2}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          <Chip variant="outlined" label={full.refCode} />
-          <TextField
-            fullWidth
-            size="small"
-            label="Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            disabled={!canEdit}
-            sx={{ flex: 1, minWidth: 240 }}
-          />
-          <TextField
-            select
-            size="small"
-            label="Status"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            disabled={!canEdit}
-            sx={{ minWidth: 150 }}
-          >
-            {STATUSES.map((s) => (
-              <MenuItem key={s.value} value={s.value}>
-                {s.label}
-              </MenuItem>
-            ))}
-          </TextField>
-          {canEdit && (
-            <Tooltip title={effectiveCount === 0 ? "Add steps before running" : dirty ? "Save your changes first" : ""}>
-              <span>
-                <Button
-                  variant="outlined"
-                  color="success"
-                  startIcon={<PlayArrowIcon />}
-                  disabled={starting || effectiveCount === 0 || dirty}
-                  onClick={run}
-                >
-                  Run
-                </Button>
-              </span>
-            </Tooltip>
-          )}
+    <Card variant="outlined" sx={{ display: "flex", flexDirection: "column" }}>
+      <CardContent sx={{ flexGrow: 1, cursor: "pointer" }} onClick={onOpen}>
+        <Stack direction="row" spacing={1} alignItems="center" mb={0.5}>
+          <Chip size="small" variant="outlined" label={plan.refCode} />
+          <Typography fontWeight={600} noWrap>
+            {plan.title}
+          </Typography>
         </Stack>
-
-        <TextField
-          fullWidth
-          multiline
-          minRows={2}
-          label="Purpose & preconditions (markdown)"
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          disabled={!canEdit}
-        />
-
-        {/* Steps grid */}
-        <Stack direction="row" alignItems="center" spacing={1}>
-          <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
-            Steps
-          </Typography>
-          {canEdit && effectiveCount > 0 && (
-            <Button
-              size="small"
-              startIcon={<BookmarksIcon />}
-              onClick={() => setSaving({ steps: expandForLibrary(steps), name: title.trim() })}
-            >
-              Save all as set
-            </Button>
-          )}
-        </Stack>
-
-        {steps.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            No steps yet.{canEdit ? " Add one below, or insert a reusable set." : ""}
-          </Typography>
-        ) : (
-          <Box sx={{ overflowX: "auto" }}>
-            <Table size="small" sx={{ minWidth: 720 }}>
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ width: 40 }}>#</TableCell>
-                  <TableCell>Step</TableCell>
-                  <TableCell>Expected result</TableCell>
-                  <TableCell>Notes</TableCell>
-                  <TableCell sx={{ width: 120 }}>Image</TableCell>
-                  {canEdit && <TableCell sx={{ width: 96 }} />}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {renderRows.map((r) => {
-                  if (r.kind === "inline") {
-                    return (
-                      <StepRow
-                        key={`i-${r.entryIndex}-${r.step.id ?? "new"}`}
-                        step={r.step}
-                        stepNo={r.stepNo}
-                        index={r.entryIndex}
-                        count={steps.length}
-                        canEdit={canEdit}
-                        library={library}
-                        onPatch={(patch) => patchStep(r.entryIndex, patch)}
-                        onMove={(to) => moveStep(r.entryIndex, to)}
-                        onInsertBlank={(at) => insertAt(at)}
-                        onInsertSet={(at) => setPickerAt(at)}
-                        onSaveToLibrary={() => setSaving({ steps: [r.step], name: "" })}
-                        onDelete={() => setSteps((prev) => prev.filter((_, j) => j !== r.entryIndex))}
-                        onPickImage={(file) => pickImage(r.entryIndex, file)}
-                      />
-                    );
-                  }
-                  if (r.kind === "ref-header") {
-                    return (
-                      <RefSetHeaderRow
-                        key={`h-${r.entryIndex}`}
-                        entryIndex={r.entryIndex}
-                        count={steps.length}
-                        template={r.template}
-                        setStepCount={r.setStepCount}
-                        canEdit={canEdit}
-                        hasLibrary={library.length > 0}
-                        onMove={(to) => moveStep(r.entryIndex, to)}
-                        onInsertBlank={(at) => insertAt(at)}
-                        onInsertSet={(at) => setPickerAt(at)}
-                        onDetach={() =>
-                          setSteps((prev) => {
-                            const next = [...prev];
-                            const tpl = r.template;
-                            next.splice(r.entryIndex, 1, ...(tpl ? parseSetSteps(tpl.stepsJson) : []));
-                            return next;
-                          })
-                        }
-                        onDelete={() => setSteps((prev) => prev.filter((_, j) => j !== r.entryIndex))}
-                      />
-                    );
-                  }
-                  return <RefStepRow key={`s-${r.key}`} step={r.step} stepNo={r.stepNo} canEdit={canEdit} />;
-                })}
-              </TableBody>
-            </Table>
-          </Box>
-        )}
-
-        {canEdit && (
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            <Button size="small" startIcon={<AddIcon />} onClick={() => insertAt(steps.length)}>
-              Add step
-            </Button>
-            <Button size="small" startIcon={<BookmarksIcon />} onClick={() => setPickerAt(steps.length)}>
-              Insert set
-            </Button>
-          </Stack>
-        )}
-
-        {canEdit && (
-          <Stack direction="row" spacing={1} justifyContent="space-between">
-            <Button color="error" size="small" startIcon={<DeleteOutlineIcon />} onClick={onDelete}>
-              Delete
-            </Button>
-            <Button variant="contained" disabled={busy || !dirty || !title.trim()} onClick={() => void save()}>
-              {busy ? "Saving…" : "Save"}
-            </Button>
-          </Stack>
-        )}
-
-        {/* Runs */}
-        <Divider />
-        <Typography variant="subtitle1">Runs</Typography>
-        {runs.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            Never run.{canEdit ? " Save the plan, then click Run to execute it step by step." : ""}
-          </Typography>
-        ) : (
-          <List dense disablePadding>
-            {runs.map((r) => (
-              <ListItemButton key={r.id} onClick={() => navigate(`/projects/${plan.projectId}/testruns/${r.id}`)}>
-                <ListItemText
-                  primary={
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <Chip size="small" variant="outlined" label={r.refCode} />
-                      <Chip size="small" color={runStatusInfo(r.status).color} label={runStatusInfo(r.status).label} />
-                      <Typography variant="body2" color="text.secondary">
-                        {new Date(r.startedAt).toLocaleString()} · {r.createdByName}
-                      </Typography>
-                    </Stack>
-                  }
-                />
-              </ListItemButton>
-            ))}
-          </List>
-        )}
-
-        <Divider />
-        <Typography variant="subtitle1">References</Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ mt: -1.5 }}>
-          Link the requirements this plan verifies and the work items / PRs it exercises.
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ mb: 1.5, minHeight: 40, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+        >
+          {desc || "No description yet."}
         </Typography>
-        <ReferencesPanel subject="testplans" subjectId={full.id} projectId={full.projectId} readOnly={!canEdit} />
-
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap mb={0.5}>
+          <Chip size="small" color={status.color} label={status.label} />
+          <Typography variant="caption" color="text.secondary">
+            {plan.stepCount} step{plan.stepCount === 1 ? "" : "s"}
+          </Typography>
+        </Stack>
         <Typography variant="caption" color="text.secondary">
-          Created {new Date(full.createdAt).toLocaleDateString()} by {full.createdByName} · Work items can
-          reference this as {full.refCode}, and each run as its RUN-n ref.
+          {plan.lastRunStatus && plan.lastRunAt
+            ? `${runStatusInfo(plan.lastRunStatus).label} · ${timeAgo(plan.lastRunAt)}`
+            : "Never run"}
         </Typography>
-      </Stack>
-
-      {/* Reusable-set picker (also the library manager: delete sets here) */}
-      <SetPickerDialog
-        open={pickerAt != null}
-        library={library}
-        onClose={() => setPickerAt(null)}
-        onInsert={(template, mode) => {
-          if (pickerAt != null) {
-            insertAt(pickerAt, mode === "reference" ? [refEntry(template.id)] : parseSetSteps(template.stepsJson));
-          }
-          setPickerAt(null);
-        }}
-        onError={onError}
-      />
-
-      {/* Save-as-set naming dialog */}
-      <SaveSetDialog
-        open={saving != null}
-        initialName={saving?.name ?? ""}
-        count={saving?.steps.length ?? 0}
-        onClose={() => setSaving(null)}
-        onSave={(name) => saving && void saveSet(name, saving.steps)}
-      />
-    </Paper>
-  );
-}
-
-/** One inline step as a grid row, with a per-row menu for insert-anywhere and library actions. */
-function StepRow({
-  step,
-  stepNo,
-  index,
-  count,
-  canEdit,
-  library,
-  onPatch,
-  onMove,
-  onInsertBlank,
-  onInsertSet,
-  onSaveToLibrary,
-  onDelete,
-  onPickImage,
-}: {
-  step: DraftStep;
-  stepNo: number;
-  index: number;
-  count: number;
-  canEdit: boolean;
-  library: TestStepTemplateDto[];
-  onPatch: (patch: Partial<DraftStep>) => void;
-  onMove: (to: number) => void;
-  onInsertBlank: (at: number) => void;
-  onInsertSet: (at: number) => void;
-  onSaveToLibrary: () => void;
-  onDelete: () => void;
-  onPickImage: (file?: File) => void;
-}) {
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const close = () => setMenuAnchor(null);
-  const act = (fn: () => void) => () => {
-    close();
-    fn();
-  };
-
-  const cell = (value: string, onChange: (v: string) => void, placeholder: string) => (
-    <TextField
-      size="small"
-      fullWidth
-      multiline
-      variant="standard"
-      placeholder={placeholder}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      disabled={!canEdit}
-      slotProps={{ input: { disableUnderline: !canEdit } }}
-    />
-  );
-
-  return (
-    <TableRow>
-      <TableCell sx={{ verticalAlign: "top", pt: 1.5, color: "text.secondary" }}>{stepNo}</TableCell>
-      <TableCell sx={{ verticalAlign: "top", minWidth: 200 }}>{cell(step.description, (v) => onPatch({ description: v }), "What to do")}</TableCell>
-      <TableCell sx={{ verticalAlign: "top", minWidth: 200 }}>{cell(step.expectedResult, (v) => onPatch({ expectedResult: v }), "What should happen")}</TableCell>
-      <TableCell sx={{ verticalAlign: "top", minWidth: 140 }}>{cell(step.notes, (v) => onPatch({ notes: v }), "—")}</TableCell>
-      <TableCell sx={{ verticalAlign: "top" }}>
-        {step.imageDataUrl ? (
-          <Stack spacing={0.5} alignItems="flex-start">
-            <Box
-              component="img"
-              src={step.imageDataUrl}
-              alt={`Step ${index + 1}`}
-              sx={{ maxWidth: 100, maxHeight: 72, borderRadius: 1, border: 1, borderColor: "divider" }}
-            />
-            {canEdit && (
-              <Button size="small" color="inherit" onClick={() => onPatch({ imageDataUrl: null })}>
-                Remove
+      </CardContent>
+      <CardActions sx={{ justifyContent: "space-between" }}>
+        {canEdit ? (
+          <Tooltip title={plan.stepCount === 0 ? "Add steps before running" : ""}>
+            <span>
+              <Button size="small" color="success" startIcon={<PlayArrowIcon />} disabled={plan.stepCount === 0} onClick={onRun}>
+                Run
               </Button>
-            )}
-          </Stack>
-        ) : (
-          canEdit && (
-            <Tooltip title="Add image">
-              <IconButton component="label" size="small">
-                <AddPhotoAlternateIcon fontSize="small" />
-                <input
-                  hidden
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    onPickImage(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-              </IconButton>
-            </Tooltip>
-          )
-        )}
-      </TableCell>
-      {canEdit && (
-        <TableCell sx={{ verticalAlign: "top", whiteSpace: "nowrap" }}>
-          <IconButton size="small" title="Move up" disabled={index === 0} onClick={() => onMove(index - 1)}>
-            <ArrowUpwardIcon fontSize="inherit" />
-          </IconButton>
-          <IconButton size="small" title="Move down" disabled={index === count - 1} onClick={() => onMove(index + 1)}>
-            <ArrowDownwardIcon fontSize="inherit" />
-          </IconButton>
-          <IconButton size="small" title="More…" onClick={(e) => setMenuAnchor(e.currentTarget)}>
-            <MoreVertIcon fontSize="inherit" />
-          </IconButton>
-          <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={close}>
-            <MenuItem onClick={act(() => onInsertBlank(index))}>Insert step above</MenuItem>
-            <MenuItem onClick={act(() => onInsertBlank(index + 1))}>Insert step below</MenuItem>
-            <Divider />
-            <MenuItem disabled={library.length === 0} onClick={act(() => onInsertSet(index))}>
-              Insert set above…
-            </MenuItem>
-            <MenuItem disabled={library.length === 0} onClick={act(() => onInsertSet(index + 1))}>
-              Insert set below…
-            </MenuItem>
-            <MenuItem onClick={act(onSaveToLibrary)}>Save step to library…</MenuItem>
-            <Divider />
-            <MenuItem onClick={act(onDelete)} sx={{ color: "error.main" }}>
-              Delete step
-            </MenuItem>
-          </Menu>
-        </TableCell>
-      )}
-    </TableRow>
-  );
-}
-
-/** A referenced set's header row: the set summary + set-level actions (the steps below are
- * read-only). Moving/deleting/inserting operate on the whole reference entry. */
-function RefSetHeaderRow({
-  entryIndex,
-  count,
-  template,
-  setStepCount,
-  canEdit,
-  hasLibrary,
-  onMove,
-  onInsertBlank,
-  onInsertSet,
-  onDetach,
-  onDelete,
-}: {
-  entryIndex: number;
-  count: number;
-  template?: TestStepTemplateDto;
-  setStepCount: number;
-  canEdit: boolean;
-  hasLibrary: boolean;
-  onMove: (to: number) => void;
-  onInsertBlank: (at: number) => void;
-  onInsertSet: (at: number) => void;
-  onDetach: () => void;
-  onDelete: () => void;
-}) {
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const close = () => setMenuAnchor(null);
-  const act = (fn: () => void) => () => {
-    close();
-    fn();
-  };
-
-  return (
-    <TableRow sx={{ bgcolor: "action.hover" }}>
-      <TableCell sx={{ verticalAlign: "middle", color: "text.secondary" }}>
-        <BookmarksIcon fontSize="small" />
-      </TableCell>
-      <TableCell colSpan={4} sx={{ verticalAlign: "middle" }}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          {template ? (
-            <>
-              <Chip size="small" variant="outlined" label={template.refCode} />
-              <Typography fontWeight={600}>{template.name}</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {setStepCount} step{setStepCount === 1 ? "" : "s"}
-              </Typography>
-            </>
-          ) : (
-            <Typography color="error" variant="body2">
-              Referenced set was deleted
-            </Typography>
-          )}
-          <Tooltip title="Read-only — edits to this set apply to every plan that uses it.">
-            <Chip size="small" color="secondary" variant="outlined" label="Referenced" />
+            </span>
           </Tooltip>
-        </Stack>
-      </TableCell>
-      {canEdit && (
-        <TableCell sx={{ verticalAlign: "top", whiteSpace: "nowrap" }}>
-          <IconButton size="small" title="Move up" disabled={entryIndex === 0} onClick={() => onMove(entryIndex - 1)}>
-            <ArrowUpwardIcon fontSize="inherit" />
-          </IconButton>
-          <IconButton size="small" title="Move down" disabled={entryIndex === count - 1} onClick={() => onMove(entryIndex + 1)}>
-            <ArrowDownwardIcon fontSize="inherit" />
-          </IconButton>
-          <IconButton size="small" title="More…" onClick={(e) => setMenuAnchor(e.currentTarget)}>
-            <MoreVertIcon fontSize="inherit" />
-          </IconButton>
-          <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={close}>
-            <MenuItem onClick={act(() => onInsertBlank(entryIndex))}>Insert step above</MenuItem>
-            <MenuItem onClick={act(() => onInsertBlank(entryIndex + 1))}>Insert step below</MenuItem>
-            <Divider />
-            <MenuItem disabled={!hasLibrary} onClick={act(() => onInsertSet(entryIndex))}>
-              Insert set above…
-            </MenuItem>
-            <MenuItem disabled={!hasLibrary} onClick={act(() => onInsertSet(entryIndex + 1))}>
-              Insert set below…
-            </MenuItem>
-            <MenuItem disabled={!template} onClick={act(onDetach)}>
-              Detach into editable steps
-            </MenuItem>
-            <Divider />
-            <MenuItem onClick={act(onDelete)} sx={{ color: "error.main" }}>
-              Remove set
-            </MenuItem>
-          </Menu>
-        </TableCell>
-      )}
-    </TableRow>
-  );
-}
-
-/** A read-only step belonging to a referenced set. */
-function RefStepRow({ step, stepNo, canEdit }: { step: DraftStep; stepNo: number; canEdit: boolean }) {
-  return (
-    <TableRow sx={{ bgcolor: "action.hover" }}>
-      <TableCell sx={{ verticalAlign: "top", pt: 1.25, color: "text.secondary" }}>{stepNo}</TableCell>
-      <TableCell sx={{ verticalAlign: "top" }}>
-        <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-          {step.description}
-        </Typography>
-      </TableCell>
-      <TableCell sx={{ verticalAlign: "top" }}>
-        <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-wrap" }}>
-          {step.expectedResult}
-        </Typography>
-      </TableCell>
-      <TableCell sx={{ verticalAlign: "top" }}>
-        <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-wrap" }}>
-          {step.notes}
-        </Typography>
-      </TableCell>
-      <TableCell sx={{ verticalAlign: "top" }}>
-        {step.imageDataUrl && (
-          <Box
-            component="img"
-            src={step.imageDataUrl}
-            alt={`Step ${stepNo}`}
-            sx={{ maxWidth: 88, maxHeight: 64, borderRadius: 1, border: 1, borderColor: "divider" }}
-          />
-        )}
-      </TableCell>
-      {canEdit && <TableCell />}
-    </TableRow>
-  );
-}
-
-/** The library view: pick a set to insert (as an editable copy or a live reference), or
- * delete sets. "Copy" splices the set's steps in (editable); "Reference" links the set so its
- * future edits flow into this plan (read-only here). */
-function SetPickerDialog({
-  open,
-  library,
-  onClose,
-  onInsert,
-  onError,
-}: {
-  open: boolean;
-  library: TestStepTemplateDto[];
-  onClose: () => void;
-  onInsert: (template: TestStepTemplateDto, mode: "copy" | "reference") => void;
-  onError: (e: unknown) => void;
-}) {
-  const [deleteTemplate] = useDeleteTestStepTemplateMutation();
-
-  return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Insert a reusable set</DialogTitle>
-      <DialogContent>
-        {library.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            No sets yet. Save a step (or a whole plan's steps) to the library to reuse it here.
-          </Typography>
         ) : (
+          <Button size="small" onClick={onOpen}>
+            View
+          </Button>
+        )}
+        {canEdit && (
           <>
-            <Typography variant="body2" color="text.secondary" mb={1.5}>
-              <b>Copy in</b> adds editable steps you can change per plan. <b>Reference</b> links the set —
-              its steps stay read-only here and any later edits to the set apply to every plan that uses it.
-            </Typography>
-            <List disablePadding>
-              {library.map((t) => {
-                const count = parseSetSteps(t.stepsJson).length;
-                return (
-                  <ListItem
-                    key={t.id}
-                    disableGutters
-                    secondaryAction={
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        <Button size="small" onClick={() => onInsert(t, "copy")}>
-                          Copy in
-                        </Button>
-                        <Button size="small" variant="outlined" onClick={() => onInsert(t, "reference")}>
-                          Reference
-                        </Button>
-                        <IconButton
-                          size="small"
-                          title="Delete set"
-                          onClick={() => deleteTemplate(t.id).unwrap().catch(onError)}
-                        >
-                          <DeleteOutlineIcon fontSize="small" />
-                        </IconButton>
-                      </Stack>
-                    }
-                  >
-                    <ListItemText
-                      primary={
-                        <Stack direction="row" spacing={1} alignItems="center">
-                          <Chip size="small" variant="outlined" label={t.refCode} />
-                          <Typography fontWeight={600}>{t.name}</Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {count} step{count === 1 ? "" : "s"}
-                          </Typography>
-                        </Stack>
-                      }
-                    />
-                  </ListItem>
-                );
-              })}
-            </List>
+            <IconButton size="small" aria-label="More actions" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+              <MoreVertIcon fontSize="small" />
+            </IconButton>
+            <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
+              <MenuItem
+                onClick={() => {
+                  closeMenu();
+                  onOpen();
+                }}
+              >
+                Edit
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  closeMenu();
+                  onViewRuns();
+                }}
+              >
+                View runs
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  closeMenu();
+                  onDelete();
+                }}
+                sx={{ color: "error.main" }}
+              >
+                Delete
+              </MenuItem>
+            </Menu>
           </>
         )}
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>Close</Button>
-      </DialogActions>
-    </Dialog>
+      </CardActions>
+    </Card>
   );
 }
 
-/** Names a new reusable set (from a step or the whole plan). */
-function SaveSetDialog({
+function PlanTableRow({
+  plan,
+  canEdit,
+  onOpen,
+  onRun,
+  onViewRuns,
+  onDelete,
+}: {
+  plan: TestPlanDto;
+  canEdit: boolean;
+  onOpen: () => void;
+  onRun: () => void;
+  onViewRuns: () => void;
+  onDelete: () => void;
+}) {
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const closeMenu = () => setMenuAnchor(null);
+  const status = planStatusInfo(plan.status);
+
+  return (
+    <TableRow hover sx={{ cursor: "pointer" }} onClick={onOpen}>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
+        <Chip size="small" variant="outlined" label={plan.refCode} />
+      </TableCell>
+      <TableCell>{plan.title}</TableCell>
+      <TableCell>
+        <Chip size="small" color={status.color} label={status.label} />
+      </TableCell>
+      <TableCell align="right">{plan.stepCount}</TableCell>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
+        {plan.lastRunStatus && plan.lastRunAt ? (
+          <Stack direction="row" spacing={0.75} alignItems="center">
+            <Chip size="small" color={runStatusInfo(plan.lastRunStatus).color} label={runStatusInfo(plan.lastRunStatus).label} />
+            <Typography variant="caption" color="text.secondary">
+              {timeAgo(plan.lastRunAt)}
+            </Typography>
+          </Stack>
+        ) : (
+          <Typography variant="caption" color="text.secondary">
+            Never run
+          </Typography>
+        )}
+      </TableCell>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
+        <Typography variant="caption" color="text.secondary">
+          {timeAgo(plan.updatedAt)}
+        </Typography>
+      </TableCell>
+      {canEdit && (
+        <TableCell align="right" sx={{ whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
+          <Tooltip title={plan.stepCount === 0 ? "Add steps before running" : "Run"}>
+            <span>
+              <IconButton size="small" color="success" disabled={plan.stepCount === 0} onClick={onRun} aria-label="Run">
+                <PlayArrowIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <IconButton size="small" aria-label="More actions" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+            <MoreVertIcon fontSize="small" />
+          </IconButton>
+          <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
+            <MenuItem
+              onClick={() => {
+                closeMenu();
+                onOpen();
+              }}
+            >
+              Edit
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                closeMenu();
+                onViewRuns();
+              }}
+            >
+              View runs
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                closeMenu();
+                onDelete();
+              }}
+              sx={{ color: "error.main" }}
+            >
+              Delete
+            </MenuItem>
+          </Menu>
+        </TableCell>
+      )}
+    </TableRow>
+  );
+}
+
+function CreatePlanDialog({
   open,
-  initialName,
-  count,
+  busy,
   onClose,
-  onSave,
+  onCreate,
 }: {
   open: boolean;
-  initialName: string;
-  count: number;
+  busy: boolean;
   onClose: () => void;
-  onSave: (name: string) => void;
+  onCreate: (title: string, description: string) => void;
 }) {
-  const [name, setName] = useState(initialName);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+
+  // Start blank each time the dialog opens.
   useEffect(() => {
-    if (open) setName(initialName);
-  }, [open, initialName]);
+    if (open) {
+      setTitle("");
+      setDescription("");
+    }
+  }, [open]);
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Save as reusable set</DialogTitle>
+      <DialogTitle>New test plan</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" color="text.secondary" mb={2}>
-          Saves {count} step{count === 1 ? "" : "s"} to the project's library for reuse in any test plan.
-        </Typography>
-        <TextField
-          autoFocus
-          fullWidth
-          size="small"
-          label="Set name"
-          placeholder="e.g. Log in as admin"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && name.trim()) onSave(name);
-          }}
-        />
+        <Stack spacing={2} mt={0.5}>
+          <TextField
+            autoFocus
+            size="small"
+            label="Title"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && title.trim()) onCreate(title, description);
+            }}
+          />
+          <TextField
+            size="small"
+            label="Description"
+            placeholder="Purpose & preconditions (optional)"
+            multiline
+            minRows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" disabled={!name.trim()} onClick={() => onSave(name)}>
-          Save set
+        <Button variant="contained" disabled={busy || !title.trim()} onClick={() => onCreate(title, description)}>
+          Create
         </Button>
       </DialogActions>
     </Dialog>

@@ -8,7 +8,9 @@ namespace AgilePlanner.Profiles
     {
         public WorkflowStateProfile()
         {
-            CreateMap<WorkflowState, WorkflowStateDto>();
+            // The entity now stores the type id (CardTypeId); the DTO's CardType field carries it.
+            CreateMap<WorkflowState, WorkflowStateDto>()
+                .ForMember(d => d.CardType, o => o.MapFrom(s => (int)s.CardTypeId));
         }
     }
 }

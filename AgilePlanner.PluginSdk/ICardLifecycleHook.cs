@@ -45,7 +45,7 @@ public sealed class CardSnapshot
 /// </summary>
 public interface ICardLifecycleHook
 {
-    /// <summary>Stable key, conventionally matching the plugin ("gitea"). Namespaces any
+    /// <summary>Stable key, conventionally matching the plugin ("myplugin"). Namespaces any
     /// returned data in the card's plugin state.</summary>
     string Key { get; }
 

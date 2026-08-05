@@ -11,8 +11,10 @@ public sealed class WikiJsOptions : ProviderEndpointOptions
     public const string SectionName = "ResourceProviders:WikiJs";
 }
 
-/// <summary>Plugin entry point: registers the Wiki.js resource provider, which also serves as
-/// the host's wiki page provisioner ("Edit on Wiki.js" in the requirements editor).</summary>
+/// <summary>Plugin entry point: ONE plugin owns everything Wiki.js-shaped — the resource provider
+/// (page refs + live content) AND the "Edit on Wiki.js" page-provisioning flow, served by this
+/// plugin's own controller (api/v1/wikijs, discovered via application parts). Core knows none of
+/// it; the plugin consumes only SDK contracts (IResourceGraph, IProjectAccess, IPluginGate).</summary>
 public sealed class WikiJsPlugin : IAgilePlannerPlugin
 {
     public string Name => "Wiki.js";
@@ -23,6 +25,5 @@ public sealed class WikiJsPlugin : IAgilePlannerPlugin
         services.AddHttpClient("resource-provider", client => client.Timeout = TimeSpan.FromSeconds(4));
         services.AddScoped<WikiJsResourceProvider>();
         services.AddScoped<IResourceProvider>(sp => sp.GetRequiredService<WikiJsResourceProvider>());
-        services.AddScoped<IWikiPageProvisioner>(sp => sp.GetRequiredService<WikiJsResourceProvider>());
     }
 }

@@ -12,6 +12,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<Card> Cards { get; set; }
 
+        public DbSet<CardTypeDefinition> CardTypeDefinitions { get; set; }
+
         public DbSet<Project> Projects { get; set; }
 
         public DbSet<Board> Boards { get; set; }
@@ -39,10 +41,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         public DbSet<ResourceLink> ResourceLinks { get; set; }
 
         public DbSet<Requirement> Requirements { get; set; }
-
-        public DbSet<Pipeline> Pipelines { get; set; }
-
-        public DbSet<PipelineStageTemplate> PipelineStageTemplates { get; set; }
 
         public DbSet<PokerSession> PokerSessions { get; set; }
 
@@ -110,19 +108,21 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 .HasIndex(r => new { r.ProjectId, r.Number })
                 .IsUnique();
 
-            // Pipeline numbers are a per-project sequence ("PL-3").
-            modelBuilder.Entity<Pipeline>()
-                .HasIndex(p => new { p.ProjectId, p.Number })
-                .IsUnique();
-
-            // Stage-library numbers are a per-project sequence ("ST-2").
-            modelBuilder.Entity<PipelineStageTemplate>()
-                .HasIndex(t => new { t.ProjectId, t.Number })
-                .IsUnique();
-
             modelBuilder.Entity<SystemSetting>()
                 .HasIndex(s => s.Key)
                 .IsUnique();
+
+            // A card's type is a FK to its definition. No cascade: a type row is undeletable while
+            // any card references it (the CRUD delete guard mirrors this at the service level).
+            modelBuilder.Entity<Card>()
+                .HasOne<CardTypeDefinition>()
+                .WithMany()
+                .HasForeignKey(c => c.CardTypeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Custom types are looked up per project (built-ins have a null ProjectId).
+            modelBuilder.Entity<CardTypeDefinition>()
+                .HasIndex(t => t.ProjectId);
         }
     }
 }

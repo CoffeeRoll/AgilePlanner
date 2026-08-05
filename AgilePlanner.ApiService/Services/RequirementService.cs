@@ -12,7 +12,7 @@ namespace AgilePlanner.ApiService.Services;
 
 /// <summary>
 /// Requirement documents: WHAT must be built, as first-class project artifacts. They join the
-/// reference graph via the "requirement" provider, linking to the Wiki.js pages that elaborate
+/// reference graph via the "requirement" provider, linking to the documentation pages that elaborate
 /// them and the work items / pull requests that implement them.
 /// </summary>
 public class RequirementService(

@@ -9,7 +9,7 @@ namespace AgilePlanner.Dtos.Account
         public string AssemblyName { get; set; } = string.Empty;
         public bool Enabled { get; set; }
 
-        /// <summary>Resource-provider keys the plugin contributes (e.g. "gitea").</summary>
+        /// <summary>Resource-provider keys the plugin contributes.</summary>
         public List<string> ProviderKeys { get; set; } = new();
     }
 

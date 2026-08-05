@@ -99,11 +99,15 @@ internal sealed class PluginLoadContext(string pluginPath)
 
     protected override Assembly? Load(AssemblyName assemblyName)
     {
-        // The SDK (and anything Microsoft.*/System.*) must come from the host's context —
-        // a plugin-local copy would create distinct Type identities and break casts.
-        if (assemblyName.Name is "AgilePlanner.PluginSdk" ||
+        // The SDK, the framework (Microsoft.*/System.*), and the shared data stack must come from
+        // the host's context — a plugin-local copy would create distinct Type identities and break
+        // casts. EF Core is Microsoft.* (already covered); Npgsql* is the Npgsql driver + its EF
+        // provider, which a data-owning plugin references so `dotnet ef` can build its model, but
+        // which must resolve from the host at runtime so DbContext/provider types unify.
+        if (assemblyName.Name is "AgilePlanner.PluginSdk" or "AgilePlanner.Dtos" ||
             assemblyName.Name!.StartsWith("Microsoft.", StringComparison.Ordinal) ||
-            assemblyName.Name.StartsWith("System.", StringComparison.Ordinal))
+            assemblyName.Name.StartsWith("System.", StringComparison.Ordinal) ||
+            assemblyName.Name.StartsWith("Npgsql", StringComparison.Ordinal))
         {
             return null;
         }

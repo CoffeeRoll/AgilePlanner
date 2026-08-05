@@ -12,6 +12,8 @@
     <!-- Private=false: the SDK must NOT be copied next to the plugin — the host's copy is
          authoritative so contract types unify across the assembly-load-context boundary. -->
     <ProjectReference Include="..\AgilePlanner.PluginSdk\AgilePlanner.PluginSdk.csproj" Private="false" />
+    <!-- Shared wire DTOs (graph shapes for IResourceGraph) — resolved from the host at runtime. -->
+    <ProjectReference Include="..\AgilePlanner.Dtos\AgilePlanner.Dtos.csproj" Private="false" />
   </ItemGroup>
 
   <!-- Drop the built plugin into the host's plugins directory (dev inner loop; the host also

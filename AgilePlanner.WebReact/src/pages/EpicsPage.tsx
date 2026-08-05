@@ -23,7 +23,8 @@ import {
 } from "../store/api";
 import { CardType, type CardDto } from "../types";
 import { canEditProject } from "../permissions";
-import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
+import { cardRef } from "../labels";
+import CardTypeChip from "../components/CardTypeChip";
 import { completedAmount, type Measure } from "../reports";
 import CardEditorDialog from "../components/CardEditorDialog";
 import CardMarkers from "../components/CardMarkers";
@@ -287,7 +288,7 @@ function EpicDetail({
                   borderLeft: (t) => (c.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
                 }}
               >
-                <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} sx={{ mr: 1, minWidth: 64 }} />
+                <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
                 <ListItemText
                   primary={c.title}
                   secondary={cardRef(c)}

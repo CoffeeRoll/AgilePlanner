@@ -8,8 +8,8 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Controllers;
 
 /// <summary>
-/// The reference graph API: attach any resolvable resource (work items, Gitea PRs/issues,
-/// Wiki.js pages, URLs — extensible via provider plugins) to a card, list a card's
+/// The reference graph API: attach any resolvable resource (work items, external tool resources,
+/// external URLs — extensible via provider plugins) to a card, list a card's
 /// references, and refresh cached external metadata.
 /// </summary>
 [ApiController]
@@ -81,7 +81,7 @@ public class ResourcesController(
         }
         var created = await svc.AttachToCardAsync(cardId, dto, CurrentUser, ct);
         return created is null
-            ? BadRequest("Nothing could resolve that input. Try a Gitea/Wiki.js URL, a work item ref like AGP-42, or any http(s) link.")
+            ? BadRequest("Nothing could resolve that input. Try a URL from a connected tool, a work item ref like AGP-42, or any http(s) link.")
             : Ok(created);
     }
 
@@ -106,7 +106,7 @@ public class ResourcesController(
         }
         var created = await svc.AttachToRequirementAsync(requirementId, dto, CurrentUser, ct);
         return created is null
-            ? BadRequest("Nothing could resolve that input. Try a Gitea/Wiki.js URL, a work item ref like AGP-42, or any http(s) link.")
+            ? BadRequest("Nothing could resolve that input. Try a URL from a connected tool, a work item ref like AGP-42, or any http(s) link.")
             : Ok(created);
     }
 
@@ -131,34 +131,13 @@ public class ResourcesController(
         }
         var created = await svc.AttachToTestPlanAsync(testPlanId, dto, CurrentUser, ct);
         return created is null
-            ? BadRequest("Nothing could resolve that input. Try a Gitea/Wiki.js URL, a ref like AGP-42 / REQ-7 / TST-3, or any http(s) link.")
+            ? BadRequest("Nothing could resolve that input. Try a URL from a connected tool, a ref like AGP-42 / REQ-7 / TST-3, or any http(s) link.")
             : Ok(created);
     }
 
-    [HttpGet("pipelines/{pipelineId:long}")]
-    public async Task<IActionResult> GetForPipeline(long pipelineId, CancellationToken ct)
-    {
-        var projectId = await svc.GetProjectIdForPipelineAsync(pipelineId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
-        {
-            return Forbid();
-        }
-        return Ok(await svc.GetForPipelineAsync(pipelineId, ct));
-    }
-
-    [HttpPost("pipelines/{pipelineId:long}")]
-    public async Task<IActionResult> AttachToPipeline(long pipelineId, AttachResourceDto dto, CancellationToken ct)
-    {
-        var projectId = await svc.GetProjectIdForPipelineAsync(pipelineId);
-        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
-        {
-            return Forbid();
-        }
-        var created = await svc.AttachToPipelineAsync(pipelineId, dto, CurrentUser, ct);
-        return created is null
-            ? BadRequest("Nothing could resolve that input. Try a Jenkins/Gitea/Wiki.js URL, a ref like AGP-42 / REQ-7 / PL-3, or any http(s) link.")
-            : Ok(created);
-    }
+    // NOTE: subjects owned by feature plugins serve their own graph routes (resources/<subject>/{id}
+    // GET/POST) from their plugin assembly via IResourceGraph — this controller only carries the
+    // core-owned subjects above.
 
     [HttpDelete("links/{linkId:long}")]
     public async Task<IActionResult> Detach(long linkId)
@@ -176,7 +155,7 @@ public class ResourcesController(
         return deleted ? NoContent() : NotFound();
     }
 
-    /// <summary>The ref's live body via its provider plugin (e.g. a wiki page's markdown).</summary>
+    /// <summary>The ref's live body via its provider plugin (e.g. an external page's markdown).</summary>
     [HttpGet("{refId:long}/content")]
     public async Task<IActionResult> GetContent(long refId, CancellationToken ct)
     {
@@ -191,22 +170,6 @@ public class ResourcesController(
         }
         var content = await svc.GetContentAsync(refId, ct);
         return content is null ? NotFound() : Ok(content);
-    }
-
-    /// <summary>Ensures the requirement's wiki page exists (seeded with its markdown, under
-    /// the project's root node), links it, and returns the page's view/edit URLs.</summary>
-    [HttpPost("requirements/{requirementId:long}/wiki-page")]
-    public async Task<IActionResult> PublishRequirementWiki(long requirementId, CancellationToken ct)
-    {
-        var projectId = await svc.GetProjectIdForRequirementAsync(requirementId);
-        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
-        {
-            return Forbid();
-        }
-        var page = await svc.PublishRequirementToWikiAsync(requirementId, CurrentUser, ct);
-        return page is null
-            ? BadRequest("The Wiki.js integration is not configured or the wiki is unreachable.")
-            : Ok(page);
     }
 
     /// <summary>Re-reads live metadata (title/status) for a ref through its provider.</summary>

@@ -32,7 +32,7 @@ public static class ProgramPlanning
     {
         var completed = card.CompletedAt != null;
         var overdue = IsOverdue(card.DueDate, card.CompletedAt, today);
-        switch (card.Type)
+        switch (card.BuiltInType)
         {
             case CardType.Epic:
             case CardType.ProgramEpic:

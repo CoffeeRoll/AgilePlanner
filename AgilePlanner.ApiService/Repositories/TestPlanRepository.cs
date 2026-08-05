@@ -69,6 +69,30 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
+        public async Task<IReadOnlyList<TestPlanStepRef>> GetStepRefsForPlansAsync(IReadOnlyCollection<long> planIds)
+        {
+            if (planIds.Count == 0)
+            {
+                return [];
+            }
+            return await _context.Set<TestPlanStep>()
+                .Where(s => planIds.Contains(s.TestPlanId))
+                .Select(s => new TestPlanStepRef(s.TestPlanId, s.TestStepTemplateId))
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyDictionary<long, int>> GetTemplateReferenceCountsAsync(long projectId)
+        {
+            var rows = await (
+                from s in _context.Set<TestPlanStep>()
+                join p in _dbSet on s.TestPlanId equals p.Id
+                where s.TestStepTemplateId != null && !p.IsDeleted && p.ProjectId == projectId
+                group s by s.TestStepTemplateId!.Value into g
+                select new { TemplateId = g.Key, Count = g.Select(x => x.TestPlanId).Distinct().Count() })
+                .ToListAsync();
+            return rows.ToDictionary(r => r.TemplateId, r => r.Count);
+        }
+
         public async Task<IReadOnlyList<TestPlanStep>> ReplaceStepsAsync(long testPlanId, IReadOnlyList<TestPlanStep> desired)
         {
             var steps = _context.Set<TestPlanStep>();

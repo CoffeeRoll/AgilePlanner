@@ -60,7 +60,7 @@ namespace AgilePlanner.Dtos.Planner
         public string InputHint { get; set; } = string.Empty;
 
         /// <summary>Browser-facing base URL of the provider's backing service, when it has one
-        /// (drives provider-specific UI actions like "Edit on Wiki.js").</summary>
+        /// (drives provider-specific UI actions contributed by the provider's frontend plugin).</summary>
         public string? PublicBaseUrl { get; set; }
     }
 
@@ -73,19 +73,12 @@ namespace AgilePlanner.Dtos.Planner
     }
 
     /// <summary>A resource's renderable body, served live by its provider plugin
-    /// (e.g. a Wiki.js page's markdown rendered inside the requirements editor).</summary>
+    /// (e.g. an external documentation page's markdown rendered in-app).</summary>
     public class ResourceContentDto
     {
         public string Format { get; set; } = "markdown";
         public string Body { get; set; } = string.Empty;
         public string? Title { get; set; }
         public DateTime? UpdatedAt { get; set; }
-    }
-
-    /// <summary>View/edit links for an entity's wiki page.</summary>
-    public class WikiPageLinkDto
-    {
-        public string Url { get; set; } = string.Empty;
-        public string EditUrl { get; set; } = string.Empty;
     }
 }

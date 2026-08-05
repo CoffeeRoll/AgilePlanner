@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
-  Chip,
   CircularProgress,
   ClickAwayListener,
   InputAdornment,
@@ -17,7 +16,8 @@ import {
 import SearchIcon from "@mui/icons-material/Search";
 import { useSearchCardsQuery } from "../store/api";
 import type { CardDto } from "../types";
-import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
+import { cardRef } from "../labels";
+import CardTypeChip from "./CardTypeChip";
 import { useDebounced } from "../hooks/useDebounced";
 import CardEditorDialog from "./CardEditorDialog";
 
@@ -99,7 +99,7 @@ export default function QuickSearch() {
                   <ListItemText
                     primary={
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-                        <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} sx={{ flexShrink: 0 }} />
+                        <CardTypeChip card={c} sx={{ flexShrink: 0 }} />
                         <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
                           {cardRef(c)}
                         </Typography>

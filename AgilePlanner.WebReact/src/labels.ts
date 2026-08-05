@@ -31,9 +31,17 @@ export function cardTypeLabel(t: CardType): string {
       return "Program Epic";
     case CardType.Milestone:
       return "Milestone";
+    case CardType.Subtask:
+      return "Subtask";
     default:
       return "Task";
   }
+}
+
+/** True when the type id is one of the built-in `CardType` values (0..7) rather than a custom
+ * type. Custom-type ids are assigned by the database and fall outside the enum. */
+export function isBuiltInCardType(type: number): boolean {
+  return CardType[type] !== undefined;
 }
 
 type ChipColor = "default" | "error" | "success" | "primary" | "info";

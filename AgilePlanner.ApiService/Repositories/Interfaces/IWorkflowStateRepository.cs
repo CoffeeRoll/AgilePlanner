@@ -9,7 +9,7 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<WorkflowState> AddAsync(WorkflowState state);
         Task AddRangeAsync(IEnumerable<WorkflowState> states);
         Task<WorkflowState?> GetByIdAsync(long id);
-        Task<IReadOnlyList<WorkflowState>> GetForWorkflowAsync(long projectId, CardType cardType);
+        Task<IReadOnlyList<WorkflowState>> GetForWorkflowAsync(long projectId, long cardTypeId);
         Task RemoveAsync(WorkflowState state);
     }
 }

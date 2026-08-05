@@ -4,10 +4,10 @@ namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 /// <summary>
 /// The common asset node of the reference graph: a project-scoped handle to *anything
-/// addressable* — an internal card, a Gitea pull request, a Wiki.js page, a plain URL, or any
+/// addressable* — an internal card, an external tool's resource, a plain URL, or any
 /// resource a plugin provider understands. Nodes are deduplicated per project by canonical
 /// <see cref="Uri"/>, and <see cref="ResourceLink"/> edges connect them, so "task AGP-12
-/// references PR gitea://team/app/pull/7" and future relations all live in one graph.
+/// references PR mytool://team/app/pull/7" and future relations all live in one graph.
 /// </summary>
 public class ResourceRef
 {
@@ -18,7 +18,7 @@ public class ResourceRef
     public long ProjectId { get; set; }
 
     /// <summary>Key of the provider plugin that resolved (and can refresh) this resource,
-    /// e.g. "card", "gitea", "wikijs", "link".</summary>
+    /// e.g. "card", "link", or a plugin's provider key.</summary>
     public string Provider { get; set; } = string.Empty;
 
     /// <summary>Provider-defined resource kind, e.g. "card", "pull-request", "issue",
@@ -26,7 +26,7 @@ public class ResourceRef
     public string Kind { get; set; } = string.Empty;
 
     /// <summary>Canonical identity, e.g. "agileplanner://card/42",
-    /// "gitea://team/app/pull/7", "wikijs://guides/setup". Unique per project.</summary>
+    /// "mytool://team/app/pull/7". Unique per project.</summary>
     public string Uri { get; set; } = string.Empty;
 
     /// <summary>Browser-openable URL, when the resource lives outside the app.</summary>

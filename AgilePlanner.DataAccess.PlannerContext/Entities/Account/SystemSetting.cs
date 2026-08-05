@@ -2,7 +2,7 @@ using System;
 
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 
-/// <summary>A system-level key/value setting (e.g. "plugin:Gitea:enabled" = "false"),
+/// <summary>A system-level key/value setting (e.g. "plugin:MyPlugin:enabled" = "false"),
 /// managed by system administrators on the System settings page.</summary>
 public class SystemSetting
 {

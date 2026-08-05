@@ -48,6 +48,28 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
+        public async Task<IReadOnlyDictionary<string, ResourceRef>> GetRefsByUrlsAsync(
+            long projectId, IReadOnlyCollection<string> urls)
+        {
+            var result = new Dictionary<string, ResourceRef>();
+            if (urls.Count == 0)
+            {
+                return result;
+            }
+            var wanted = urls.Distinct().ToList();
+            var refs = await _refs
+                .Where(r => r.ProjectId == projectId && r.Url != null && wanted.Contains(r.Url))
+                .ToListAsync();
+            foreach (var r in refs)
+            {
+                if (r.Url is not null)
+                {
+                    result.TryAdd(r.Url, r);
+                }
+            }
+            return result;
+        }
+
         public Task<ResourceLink?> FindLinkAsync(long sourceRefId, long targetRefId, string relation)
             => _links.FirstOrDefaultAsync(l =>
                 l.SourceRefId == sourceRefId && l.TargetRefId == targetRefId && l.Relation == relation);

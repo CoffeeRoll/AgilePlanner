@@ -37,7 +37,7 @@ public class CardsController(
     private async Task<bool> CanPlanCardViaProgram(long cardId)
     {
         var card = await svc.GetProjectAndTypeAsync(cardId);
-        var epicLike = card is { Type: CardType.Epic or CardType.ProgramEpic or CardType.Milestone };
+        var epicLike = card is { BuiltInType: CardType.Epic or CardType.ProgramEpic or CardType.Milestone };
         return epicLike && await members.CanPlanViaProgramAsync(card!.Value.ProjectId, User);
     }
 
@@ -97,7 +97,7 @@ public class CardsController(
                 return Ok(await svc.SearchAsync(
                     projectId.Value,
                     search,
-                    type is null ? null : (DataAccess.PlannerContext.Entities.Planner.CardType)type,
+                    type,
                     limit ?? 20));
             }
             return Ok(await svc.GetByProjectAsync(projectId.Value));
@@ -115,7 +115,7 @@ public class CardsController(
             return Ok(await svc.SearchAcrossAsync(
                 accessibleIds.ToList(),
                 search,
-                type is null ? null : (DataAccess.PlannerContext.Entities.Planner.CardType)type,
+                type,
                 limit ?? 20));
         }
         if (assignedToMe)
@@ -200,7 +200,7 @@ public class CardsController(
         {
             ProjectIds = projectIds,
             Term = search,
-            Type = type is null ? null : (CardType)type,
+            TypeId = type,
             State = state,
             AssignedUserId = assignedUserId,
             Tag = tag,
@@ -325,8 +325,15 @@ public class CardsController(
             return Forbid();
         }
 
-        var updated = await svc.AssignToSprintAsync(id, dto.SprintId);
-        return updated is null ? NotFound() : Ok(updated);
+        try
+        {
+            var updated = await svc.AssignToSprintAsync(id, dto.SprintId);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message); // e.g. a container/marker type can't go in a sprint
+        }
     }
 
     // Board context menu: changes only the flag/blocked markers.
@@ -386,6 +393,49 @@ public class CardsController(
 
         var updated = await svc.AssignToEpicAsync(id, dto.EpicId);
         return updated is null ? NotFound() : Ok(updated);
+    }
+
+    // A card's subtasks (its ParentId children).
+    [HttpGet("{id:long}/subtasks")]
+    public async Task<IActionResult> GetSubtasks(long id)
+    {
+        var projectId = await svc.GetProjectIdAsync(id);
+        if (projectId is null || !await CanAccessProject(projectId.Value))
+        {
+            return projectId is null ? NotFound() : Forbid();
+        }
+        return Ok(await svc.GetByParentAsync(id));
+    }
+
+    // Sets only a card's workflow state (e.g. checking a subtask off).
+    [HttpPut("{id:long}/state")]
+    public async Task<IActionResult> SetState(long id, SetCardStateDto dto)
+    {
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+        var updated = await svc.SetStateAsync(id, dto.State);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
+    // Sets (or clears) a card's subtask parent.
+    [HttpPut("{id:long}/parent")]
+    public async Task<IActionResult> AssignParent(long id, AssignCardParentDto dto)
+    {
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+        try
+        {
+            var updated = await svc.AssignToParentAsync(id, dto.ParentId);
+            return updated is null ? NotFound() : Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message); // illegal parent pairing
+        }
     }
 
     // Program timeline: changes only the card's Program Epic parent (bulk-assign workflow).

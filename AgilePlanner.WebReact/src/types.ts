@@ -20,6 +20,39 @@ export enum CardType {
   ProgramEpic = 5,
   /** Single-date marker on the program timeline (Program projects only). */
   Milestone = 6,
+  /** A child item decomposing a Task (via CardDto.parentId); not schedulable on its own. */
+  Subtask = 7,
+}
+
+/**
+ * A card type and its capabilities (from GET projects/{id}/card-types). Built-ins today; custom
+ * types arrive later. Behavior should be gated by these flags rather than by checking a specific
+ * `CardType` — that's the whole point of the card-types refactor (see Specs/CardTypes.md).
+ */
+export interface CardTypeDefinitionDto {
+  /** Matches CardDto.type. */
+  type: CardType;
+  name: string;
+  /** Chip color (hex). */
+  color: string;
+  /** "WorkItem" | "Container" | "Marker". */
+  kind: "WorkItem" | "Container" | "Marker";
+  isBuiltIn: boolean;
+  schedulable: boolean;
+  timelineMarker: boolean;
+  canContainChildren: boolean;
+  rollUpCompletion: boolean;
+  level: number | null;
+}
+
+/** Create/edit payload for a project's custom card type (project admins). On create the base
+ * `kind` presets capabilities; on edit only name and color change. */
+export interface UpsertCardTypeDto {
+  name: string;
+  /** Chip color as a hex string (e.g. "#5C6BC0"). */
+  color?: string | null;
+  /** "WorkItem" | "Container" | "Marker" — used on create to preset capabilities. */
+  kind?: "WorkItem" | "Container" | "Marker" | null;
 }
 
 export enum ProjectRole {
@@ -111,6 +144,9 @@ export interface CardDto {
   epicId?: number | null;
   epicTitle?: string | null;
   epicColor?: string | null;
+  /** Subtask parent (a Task in the same project), if this card is a subtask. */
+  parentId?: number | null;
+  parentTitle?: string | null;
   programEpicId?: number | null;
   programEpicTitle?: string | null;
   color?: string | null;
@@ -118,7 +154,18 @@ export interface CardDto {
   tags: string[];
   title: string;
   description?: string | null;
+  /** The card's type id — a built-in `CardType` value or a custom type's row id. Render the chip
+   * from `typeName`/`typeColor`; only compare to `CardType` members for built-in-specific UI. */
   type: CardType;
+  /** The type's display name (enriched) — "Task", "Spike", … */
+  typeName: string;
+  /** The type's chip color as a hex string (enriched). */
+  typeColor: string;
+  /** Type capabilities (enriched server-side). Gate behavior on these, not on `type`, so custom
+   * types behave correctly. See Specs/CardTypes.md. */
+  schedulable: boolean;
+  timelineMarker: boolean;
+  canContainChildren: boolean;
   /** Workflow state name. Cards start in "New"; "Closed" means complete. */
   state: string;
   priority?: number | null;
@@ -266,6 +313,15 @@ export interface TestPlanDto {
   createdAt: string;
   updatedAt: string;
   createdByName: string;
+  // Browse-list enrichment (populated on list responses; default/null on single GETs).
+  /** Effective step count (referenced sets expanded). */
+  stepCount: number;
+  /** How many times this plan has been run. */
+  runCount: number;
+  /** The latest run's status, or null if never run. */
+  lastRunStatus?: string | null;
+  /** The latest run's start time, or null if never run. */
+  lastRunAt?: string | null;
   /** Ordered steps; null on list responses (populated on single-plan GETs). */
   steps?: TestPlanStepDto[] | null;
 }
@@ -291,6 +347,8 @@ export interface TestStepTemplateDto {
   name: string;
   /** Steps as JSON (the SaveTestPlanStepDto shape without ids). */
   stepsJson: string;
+  /** How many plans live-reference this set (blast radius). Enriched on list responses. */
+  usedByPlanCount: number;
   createdAt: string;
   updatedAt: string;
   createdByName: string;
@@ -298,6 +356,11 @@ export interface TestStepTemplateDto {
 
 export interface CreateTestStepTemplateDto {
   projectId: number;
+  name: string;
+  stepsJson: string;
+}
+
+export interface UpdateTestStepTemplateDto {
   name: string;
   stepsJson: string;
 }
@@ -381,6 +444,14 @@ export interface PipelineDto {
   createdAt: string;
   updatedAt: string;
   createdByName: string;
+  // Linked-CI summary (enriched on list responses; from the linked "job" reference, since
+  // pipelines run externally). Null when no CI job is linked.
+  /** The linked CI job's last status ("success" | "failure" | "building" | …). */
+  lastRunStatus?: string | null;
+  /** The linked CI job's browser URL, for "Open in CI". */
+  lastRunUrl?: string | null;
+  /** When that CI status was last synced from the provider. */
+  lastRunSyncedAt?: string | null;
 }
 
 export interface CreatePipelineDto {
@@ -404,6 +475,9 @@ export interface StageTemplateDto {
   name: string;
   /** Steps as JSON ([{"type":"sh","text":"…"}, …]). */
   stepsJson: string;
+  /** How many pipelines reference this stage (its "// shared: ST-n" marker). Enriched on list
+   * responses. Informational — a stage link is a copy-with-back-link, not a hard dependency. */
+  usedByPipelineCount: number;
   createdAt: string;
   updatedAt: string;
   createdByName: string;
@@ -611,6 +685,8 @@ export interface CreateCardDto {
   swimlaneId?: number | null;
   sprintId?: number | null;
   epicId?: number | null;
+  /** Subtask parent (a Task in the same project), when creating a subtask. */
+  parentId?: number | null;
   /** Parent Program Epic (required for epics in a project under a program). */
   programEpicId?: number | null;
   color?: string | null;

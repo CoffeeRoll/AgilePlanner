@@ -149,7 +149,7 @@ function CreateBranchAction({ card, canEdit }: CardSlotContext) {
         repository: repo.fullName,
         name: name.trim(),
         fromBranch,
-        cardId: card.id,
+        cardRef: `${card.projectKey}-${card.number}`,
       }).unwrap();
       setOpen(false);
       setDone(created);

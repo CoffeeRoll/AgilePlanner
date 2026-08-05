@@ -52,7 +52,7 @@ public class ProgramPlanningTests
     // ---- Apply (report rollup) ----
 
     private static Card Card(CardType type, DateTime? due = null, bool done = false, string title = "x")
-        => new() { Type = type, Title = title, DueDate = due, CompletedAt = done ? due ?? Today : null };
+        => new() { CardTypeId = (long)type, Title = title, DueDate = due, CompletedAt = done ? due ?? Today : null };
 
     [Fact]
     public void Apply_classifies_tasks_epics_and_milestones()

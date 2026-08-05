@@ -31,11 +31,11 @@ public sealed class CardFieldDefinition
 /// </summary>
 public interface ICardFieldContributor
 {
-    /// <summary>Stable key, conventionally matching the plugin ("gitea"). Namespaces the
+    /// <summary>Stable key, conventionally matching the plugin ("myplugin"). Namespaces the
     /// stored values and groups the fields in the editor.</summary>
     string Key { get; }
 
-    /// <summary>Section heading in the card editor ("Gitea").</summary>
+    /// <summary>Section heading in the card editor ("My tool").</summary>
     string DisplayName { get; }
 
     /// <summary>The contributed fields. Static per contributor — computed once at startup.</summary>

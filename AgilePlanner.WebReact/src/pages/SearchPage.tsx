@@ -21,7 +21,8 @@ import {
 import SearchIcon from "@mui/icons-material/Search";
 import { useGetProjectsQuery, useGetUsersQuery, useQueryCardsQuery } from "../store/api";
 import { CardType, type CardDto, type UserDto } from "../types";
-import { cardRef, cardTypeColor, cardTypeLabel } from "../labels";
+import { cardRef, cardTypeLabel } from "../labels";
+import CardTypeChip from "../components/CardTypeChip";
 import { fmtCalendarDay } from "../components/timeline/dates";
 import { useDebounced } from "../hooks/useDebounced";
 import CardEditorDialog from "../components/CardEditorDialog";
@@ -90,7 +91,13 @@ export default function SearchPage() {
 
   // One page per request (the endpoint caps a single page), accumulated client-side so
   // "Show more" keeps appending until every match is loaded.
-  const { data, isFetching } = useQueryCardsQuery({
+  // `currentData` (not `data`) is what we page with: RTK Query keeps `data` populated with the
+  // PREVIOUS arg's result while a new one loads, so when a filter/sort change flips the query
+  // key, `data` briefly still holds the old rows. Paired with an as-yet-unreset `offset` (left
+  // large by "Show more"), that stale result would get written at the old offset under the new
+  // key — mixing prior rows into the new results. `currentData` is undefined during that
+  // transition, so nothing stale is stored.
+  const { data, currentData, isFetching } = useQueryCardsQuery({
     projectId: projectId ? Number(projectId) : undefined,
     search: debouncedTerm.trim() || undefined,
     type: type === "" ? undefined : (Number(type) as CardType),
@@ -126,13 +133,13 @@ export default function SearchPage() {
   }, [queryKey]);
 
   useEffect(() => {
-    if (!data) return;
+    if (!currentData) return;
     setLoaded((prev) =>
       prev.key === queryKey
-        ? { key: queryKey, pages: { ...prev.pages, [offset]: data.items } }
-        : { key: queryKey, pages: { [offset]: data.items } },
+        ? { key: queryKey, pages: { ...prev.pages, [offset]: currentData.items } }
+        : { key: queryKey, pages: { [offset]: currentData.items } },
     );
-  }, [data, offset, queryKey]);
+  }, [currentData, offset, queryKey]);
 
   const results = useMemo(
     () =>
@@ -257,7 +264,7 @@ export default function SearchPage() {
               <TableRow key={c.id} hover sx={{ cursor: "pointer" }} onClick={() => setSelected(c)}>
                 <TableCell sx={{ whiteSpace: "nowrap" }}>{cardRef(c)}</TableCell>
                 <TableCell>
-                  <Chip size="small" color={cardTypeColor(c.type)} label={cardTypeLabel(c.type)} />
+                  <CardTypeChip card={c} />
                 </TableCell>
                 <TableCell>
                   <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>

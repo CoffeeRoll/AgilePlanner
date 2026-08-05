@@ -27,6 +27,12 @@ namespace AgilePlanner.Dtos.Planner
         /// <summary>Parent epic color (enriched).</summary>
         public string? EpicColor { get; set; }
 
+        /// <summary>Parent card id for a subtask (a Task in the same project), if any.</summary>
+        public long? ParentId { get; set; }
+
+        /// <summary>Parent card title (enriched), for a subtask.</summary>
+        public string? ParentTitle { get; set; }
+
         /// <summary>Parent Program Epic card id (lives in the parent program), if any.</summary>
         public long? ProgramEpicId { get; set; }
 
@@ -42,8 +48,29 @@ namespace AgilePlanner.Dtos.Planner
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
 
-        /// <summary>Work item type: 0=Task, 1=Bug, 2=Story, 3=Epic, 4=Feature.</summary>
+        /// <summary>The card's type id — a built-in's enum value (0=Task, 1=Bug, 2=Story, 3=Epic,
+        /// 4=Feature, 5=ProgramEpic, 6=Milestone, 7=Subtask) or a custom type's row id. Compare to
+        /// the built-in enum values for built-in-specific UI; render with TypeName/TypeColor.</summary>
         public int Type { get; set; }
+
+        /// <summary>The type's display name (enriched) — "Task", "Spike", … Renders the type chip
+        /// so custom types show correctly, not their numeric id.</summary>
+        public string TypeName { get; set; } = string.Empty;
+
+        /// <summary>The type's chip color as a hex string (enriched).</summary>
+        public string TypeColor { get; set; } = string.Empty;
+
+        // ---- type capabilities (enriched from the card-type catalog) ----
+        // Gate behavior on these, not on the numeric Type — so custom types behave right.
+
+        /// <summary>Eligible for the backlog / sprints / board (a real work item).</summary>
+        public bool Schedulable { get; set; }
+
+        /// <summary>Single-date timeline marker (Milestone); never on backlog/board.</summary>
+        public bool TimelineMarker { get; set; }
+
+        /// <summary>May hold child cards (epic membership, subtasks).</summary>
+        public bool CanContainChildren { get; set; }
 
         /// <summary>Workflow state name. Cards start in "New"; "Closed" means complete.</summary>
         public string State { get; set; } = "New";

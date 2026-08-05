@@ -1,0 +1,117 @@
+import { useState } from "react";
+import { Box, Button, Checkbox, IconButton, LinearProgress, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import {
+  useCreateCardMutation,
+  useDeleteCardMutation,
+  useGetSubtasksQuery,
+  useSetCardStateMutation,
+} from "../store/api";
+import { CardType } from "../types";
+import { cardRef } from "../labels";
+
+const CLOSED = "Closed";
+const OPEN = "New";
+
+/**
+ * The subtasks of a container card (a Task): a lightweight checklist you can add to, check off,
+ * and remove. Subtasks are real cards of type Subtask parented via ParentId — non-schedulable, so
+ * they live here under the parent rather than on the backlog/board.
+ */
+export default function CardSubtasks({
+  parentId,
+  projectId,
+  canEdit,
+}: {
+  parentId: number;
+  projectId: number;
+  canEdit: boolean;
+}) {
+  const { data: subtasks = [] } = useGetSubtasksQuery(parentId);
+  const [createCard, { isLoading: adding }] = useCreateCardMutation();
+  const [setState] = useSetCardStateMutation();
+  const [deleteCard] = useDeleteCardMutation();
+  const [title, setTitle] = useState("");
+
+  const done = subtasks.filter((s) => s.completedAt != null).length;
+
+  const add = () => {
+    if (!title.trim()) return;
+    createCard({ projectId, title: title.trim(), type: CardType.Subtask, parentId })
+      .unwrap()
+      .then(() => setTitle(""))
+      .catch(() => {});
+  };
+
+  return (
+    <Box>
+      <Stack direction="row" alignItems="center" spacing={1} mb={0.5}>
+        <Typography variant="subtitle2">Subtasks</Typography>
+        {subtasks.length > 0 && (
+          <Typography variant="caption" color="text.secondary">
+            {done}/{subtasks.length} done
+          </Typography>
+        )}
+      </Stack>
+
+      {subtasks.length > 0 && (
+        <LinearProgress
+          variant="determinate"
+          value={(done / subtasks.length) * 100}
+          sx={{ height: 5, borderRadius: 3, mb: 0.5 }}
+        />
+      )}
+
+      <Stack spacing={0}>
+        {subtasks.map((s) => {
+          const isDone = s.completedAt != null;
+          return (
+            <Stack key={s.id} direction="row" alignItems="center" spacing={0.5}>
+              <Checkbox
+                size="small"
+                checked={isDone}
+                disabled={!canEdit}
+                onChange={() => setState({ id: s.id, state: isDone ? OPEN : CLOSED })}
+                sx={{ p: 0.5 }}
+              />
+              <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+                {cardRef(s)}
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={{ flexGrow: 1, ...(isDone ? { textDecoration: "line-through", color: "text.secondary" } : {}) }}
+              >
+                {s.title}
+              </Typography>
+              {canEdit && (
+                <Tooltip title="Delete subtask">
+                  <IconButton size="small" onClick={() => deleteCard(s.id)} aria-label="Delete subtask">
+                    <DeleteOutlineIcon fontSize="inherit" />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Stack>
+          );
+        })}
+      </Stack>
+
+      {canEdit && (
+        <Stack direction="row" spacing={1} mt={1}>
+          <TextField
+            size="small"
+            fullWidth
+            placeholder="Add a subtask"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") add();
+            }}
+          />
+          <Button variant="outlined" disabled={adding || !title.trim()} onClick={add}>
+            Add
+          </Button>
+        </Stack>
+      )}
+    </Box>
+  );
+}

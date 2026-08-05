@@ -31,6 +31,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import EditIcon from "@mui/icons-material/Edit";
 import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloneCardButton from "./CloneCardButton";
+import CardSubtasks from "./CardSubtasks";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 import SendIcon from "@mui/icons-material/Send";
@@ -44,6 +45,7 @@ import {
   useGetCommentsQuery,
   useGetLinkTypesQuery,
   useGetWorkflowQuery,
+  useGetCardTypesQuery,
   useLazyGetCardQuery,
   useGetCardFieldsQuery,
   useGetProjectCardsQuery,
@@ -53,7 +55,7 @@ import {
   useUpdateCardMutation,
 } from "../store/api";
 import { CardType, SprintStatus, type CardDto, type CardLinkDto } from "../types";
-import { cardPath, cardRef, cardTypeColor, cardTypeLabel } from "../labels";
+import { cardPath, cardRef, cardTypeColor, cardTypeLabel, isBuiltInCardType } from "../labels";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { cardActions } from "../plugins";
@@ -153,6 +155,9 @@ function TypeColorPopover({
   onClose,
   type,
   onType,
+  typeOptions,
+  typeName,
+  typeLocked,
   color,
   onColor,
 }: {
@@ -160,12 +165,16 @@ function TypeColorPopover({
   onClose: () => void;
   type: CardType;
   onType: (t: CardType) => void;
+  /** Pickable types for this project (built-ins + inherited customs). */
+  typeOptions: { value: number; label: string }[];
+  /** The current type's display name (for the locked-container view). */
+  typeName: string;
+  typeLocked: boolean;
   color: string;
   onColor: (c: string) => void;
 }) {
   const isCustom = !!color && !EPIC_COLORS.includes(color);
   const colorable = isColorable(type);
-  const typeLocked = isTypeLocked(type);
   return (
     <Popover
       open={Boolean(anchorEl)}
@@ -180,9 +189,9 @@ function TypeColorPopover({
             <Typography variant="caption" color="text.secondary" display="block">
               Type
             </Typography>
-            <Typography variant="body2">{cardTypeLabel(type)}</Typography>
+            <Typography variant="body2">{typeName}</Typography>
             <Typography variant="caption" color="text.secondary">
-              A {cardTypeLabel(type).toLowerCase()} groups other items, so its type can't be changed.
+              A {typeName.toLowerCase()} groups other items, so its type can't be changed.
             </Typography>
           </Box>
         ) : (
@@ -195,9 +204,9 @@ function TypeColorPopover({
             onChange={(e) => onType(Number(e.target.value))}
             sx={{ mb: 1.5 }}
           >
-            {[CardType.Task, CardType.Bug, CardType.Story, CardType.Epic, CardType.Feature, CardType.Milestone].map((t) => (
-              <MenuItem key={t} value={t}>
-                {cardTypeLabel(t)}
+            {typeOptions.map((t) => (
+              <MenuItem key={t.value} value={t.value}>
+                {t.label}
               </MenuItem>
             ))}
           </TextField>
@@ -315,6 +324,14 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const { data: parentProgramCards = [] } = useGetProjectCardsQuery(programParentId, { skip: !programParentId });
   const programEpicOptions = parentProgramCards.filter((c) => c.type === CardType.ProgramEpic);
 
+  // The effective type list for this project (built-ins + inherited customs). ProgramEpic and
+  // Subtask are created contextually, never picked here, so they're kept out of the picker.
+  const { data: cardTypes = [] } = useGetCardTypesQuery(active?.projectId ?? 0, { skip: !active });
+  const pickableBuiltins = [CardType.Task, CardType.Bug, CardType.Story, CardType.Epic, CardType.Feature, CardType.Milestone];
+  const typeOptions = cardTypes
+    .filter((t) => !t.isBuiltIn || pickableBuiltins.includes(t.type))
+    .map((t) => ({ value: t.type, label: t.name }));
+
   // Read-only when the host says so OR the caller can't edit the active card's project.
   const readOnly = readOnlyProp || (cardProject != null && !canEditProject(cardProject));
   const [fetchCard] = useLazyGetCardQuery();
@@ -339,6 +356,15 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [color, setColor] = useState("");
   // The type + color pop-out anchored to the title chip.
   const [chipAnchor, setChipAnchor] = useState<HTMLElement | null>(null);
+  const currentType = cardTypes.find((t) => t.type === type);
+  const typeName = currentType?.name ?? cardTypeLabel(type);
+  // A container type (a built-in epic or a custom Container) can't be switched — doing so would
+  // strand everything parented to it.
+  const typeLocked = isTypeLocked(type) || currentType?.kind === "Container";
+  // Only schedulable types can be put in a sprint (enforced server-side too), so the sprint field
+  // is hidden for epics/program-epics/milestones and non-schedulable custom types. Falls back to
+  // the saved card's flag while the type list loads, to avoid a flash.
+  const typeSchedulable = currentType?.schedulable ?? active?.schedulable ?? true;
   const [priority, setPriority] = useState("");
   const [creator, setCreator] = useState("");
   const [newComment, setNewComment] = useState("");
@@ -572,9 +598,15 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               milestones carry their own tint; everything else shows its type color. */}
           <Chip
             size="small"
-            label={cardTypeLabel(type)}
-            color={isColorable(type) && color ? undefined : cardTypeColor(type)}
-            sx={isColorable(type) && color ? { bgcolor: color, color: "#fff" } : undefined}
+            label={typeName}
+            color={isBuiltInCardType(type) && !(isColorable(type) && color) ? cardTypeColor(type) : undefined}
+            sx={
+              isColorable(type) && color
+                ? { bgcolor: color, color: "#fff" }
+                : !isBuiltInCardType(type)
+                  ? { bgcolor: currentType?.color ?? "#757575", color: "#fff" }
+                  : undefined
+            }
           />
           {!readOnly && (
             <Tooltip title="Change type & color">
@@ -588,6 +620,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             onClose={() => setChipAnchor(null)}
             type={type}
             onType={setType}
+            typeOptions={typeOptions}
+            typeName={typeName}
+            typeLocked={typeLocked}
             color={color}
             onColor={setColor}
           />
@@ -652,8 +687,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               ))}
             </TextField>
             {/* A "board" on a non-sprint project is just a dateless sprint, so this is the same
-                field relabeled. Milestones are timeline markers — no sprint, no points. */}
-            {type !== CardType.Milestone && (
+                field relabeled. Only schedulable types belong in a sprint — epics/milestones and
+                non-schedulable custom types plan their children instead. */}
+            {typeSchedulable && (
               <TextField
                 select
                 label={features.sprints ? "Sprint" : "Board"}
@@ -821,6 +857,11 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <TextField {...params} label="Tags" placeholder={readOnly ? undefined : "Type a tag and press Enter"} />
             )}
           />
+
+          {/* Subtasks: only on a saved container card (a Task). */}
+          {active && active.id > 0 && active.canContainChildren && (
+            <CardSubtasks parentId={active.id} projectId={active.projectId} canEdit={!readOnly} />
+          )}
 
           {full && (
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>

@@ -14,13 +14,25 @@ namespace AgilePlanner.ApiService.Services;
 /// across test plans.</summary>
 public class TestStepTemplateService(
     ITestStepTemplateRepository _templates,
+    ITestPlanRepository _testPlans,
     ILogger<TestStepTemplateService> _logger) : ITestStepTemplateService
 {
     public async Task<long?> GetProjectIdAsync(long id)
         => (await _templates.GetByIdAsync(id))?.ProjectId;
 
     public async Task<IReadOnlyList<TestStepTemplateDto>> GetByProjectAsync(long projectId)
-        => (await _templates.GetByProjectAsync(projectId)).Select(ToDto).ToList();
+    {
+        // Enrich each set with its blast radius: how many plans live-reference it.
+        var usage = await _testPlans.GetTemplateReferenceCountsAsync(projectId);
+        return (await _templates.GetByProjectAsync(projectId))
+            .Select(t =>
+            {
+                var dto = ToDto(t);
+                dto.UsedByPlanCount = usage.GetValueOrDefault(t.Id);
+                return dto;
+            })
+            .ToList();
+    }
 
     public async Task<TestStepTemplateDto> AddAsync(CreateTestStepTemplateDto dto, string createdBy)
     {

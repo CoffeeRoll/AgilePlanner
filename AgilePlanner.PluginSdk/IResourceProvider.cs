@@ -13,7 +13,7 @@ namespace AgilePlanner.PluginSdk;
 /// </summary>
 public interface IResourceProvider
 {
-    /// <summary>Stable unique key, stored on every ref this provider resolves (e.g. "gitea").</summary>
+    /// <summary>Stable unique key, stored on every ref this provider resolves (e.g. "mytool").</summary>
     string Key { get; }
 
     string DisplayName { get; }
@@ -44,7 +44,7 @@ public interface IResourceProvider
     Task<ResourceDescriptor?> RefreshAsync(ResourceRefSnapshot current, CancellationToken ct);
 
     /// <summary>Browser-facing base URL of the provider's backing service, when it has one.
-    /// UIs use it for provider-specific actions (e.g. "Edit on Wiki.js").</summary>
+    /// UIs use it for provider-specific actions.</summary>
     string? PublicBaseUrl => null;
 
     /// <summary>
@@ -58,7 +58,7 @@ public interface IResourceProvider
 
     /// <summary>
     /// Fetches the resource's live BODY (not just metadata) for in-app rendering — e.g. the
-    /// wikijs provider returns a page's markdown so requirement docs can render their wiki
+    /// a documentation provider returns a page's markdown so in-app views can render the
     /// page inline. Null when the provider has no content concept or it is unavailable (the
     /// default).
     /// </summary>
