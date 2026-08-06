@@ -17,12 +17,23 @@ import {
   MenuItem,
   Paper,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TableSortLabel,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import LinkIcon from "@mui/icons-material/Link";
+import ViewModuleIcon from "@mui/icons-material/ViewModule";
+import ViewListIcon from "@mui/icons-material/ViewList";
 import {
   useCreateRequirementMutation,
   useDeleteRequirementMutation,
@@ -41,6 +52,7 @@ import {
 import { snippet, timeAgo } from "../format";
 
 type SortKey = RequirementSortKey;
+type ViewMode = "cards" | "table";
 
 /**
  * Browse hub for a project's requirements: scan each document's title, description, status, and
@@ -71,6 +83,30 @@ export default function RequirementsPage() {
   const chooseSort = (key: SortKey) => {
     setSort(key);
     setDescending(defaultDescending(key));
+  };
+  // Clicking the active column header flips direction; a new column resets to its natural one.
+  const toggleSort = (key: SortKey) => {
+    if (sort === key) setDescending((d) => !d);
+    else chooseSort(key);
+  };
+  const [view, setView] = useState<ViewMode>(() =>
+    (localStorage.getItem("requirements.view") as ViewMode) || "cards",
+  );
+  const setViewMode = (v: ViewMode) => {
+    setView(v);
+    localStorage.setItem("requirements.view", v);
+  };
+
+  const sortHeader = (field: SortKey, label: string, align: "left" | "right" = "left") => {
+    const active = sort === field;
+    const direction = active ? (descending ? "desc" : "asc") : "asc";
+    return (
+      <TableCell sortDirection={active ? direction : false} align={align} sx={{ whiteSpace: "nowrap" }}>
+        <TableSortLabel active={active} direction={direction} onClick={() => toggleSort(field)}>
+          {label}
+        </TableSortLabel>
+      </TableCell>
+    );
   };
 
   const [confirmDelete, setConfirmDelete] = useState<RequirementDto | null>(null);
@@ -191,6 +227,25 @@ export default function RequirementsPage() {
               <MenuItem value="status">Status</MenuItem>
               <MenuItem value="links">Links</MenuItem>
             </TextField>
+            <Box sx={{ flexGrow: 1 }} />
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={view}
+              onChange={(_, v) => v && setViewMode(v)}
+              aria-label="View mode"
+            >
+              <ToggleButton value="table" aria-label="Table view">
+                <Tooltip title="Table view">
+                  <ViewListIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+              <ToggleButton value="cards" aria-label="Card view">
+                <Tooltip title="Card view">
+                  <ViewModuleIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+            </ToggleButtonGroup>
           </Stack>
 
           {/* Health strip — clickable quick-filters. */}
@@ -225,7 +280,7 @@ export default function RequirementsPage() {
                 Clear filters
               </Button>
             </Paper>
-          ) : (
+          ) : view === "cards" ? (
             <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 2, alignItems: "stretch" }}>
               {shown.map((requirement) => (
                 <RequirementCard
@@ -237,6 +292,32 @@ export default function RequirementsPage() {
                 />
               ))}
             </Box>
+          ) : (
+            <Paper variant="outlined" sx={{ overflowX: "auto" }}>
+              <Table size="small" sx={{ minWidth: 720 }}>
+                <TableHead>
+                  <TableRow>
+                    {sortHeader("ref", "Ref")}
+                    {sortHeader("title", "Title")}
+                    {sortHeader("status", "Status")}
+                    {sortHeader("links", "Links", "right")}
+                    {sortHeader("updated", "Updated")}
+                    {canEdit && <TableCell />}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {shown.map((requirement) => (
+                    <RequirementTableRow
+                      key={requirement.id}
+                      requirement={requirement}
+                      canEdit={canEdit}
+                      onOpen={() => openEditor(requirement.id)}
+                      onDelete={() => setConfirmDelete(requirement)}
+                    />
+                  ))}
+                </TableBody>
+              </Table>
+            </Paper>
           )}
         </>
       )}
@@ -257,6 +338,74 @@ export default function RequirementsPage() {
         </DialogActions>
       </Dialog>
     </Box>
+  );
+}
+
+function RequirementTableRow({
+  requirement,
+  canEdit,
+  onOpen,
+  onDelete,
+}: {
+  requirement: RequirementDto;
+  canEdit: boolean;
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const closeMenu = () => setMenuAnchor(null);
+  const status = requirementStatusInfo(requirement.status);
+
+  return (
+    <TableRow hover sx={{ cursor: "pointer" }} onClick={onOpen}>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
+        <Chip size="small" variant="outlined" label={requirement.refCode} />
+      </TableCell>
+      <TableCell>{requirement.title}</TableCell>
+      <TableCell>
+        <Chip size="small" color={status.color} label={status.label} />
+      </TableCell>
+      <TableCell align="right">
+        {requirement.linkCount > 0 ? (
+          requirement.linkCount
+        ) : (
+          <Typography variant="caption" color="warning.main">
+            none
+          </Typography>
+        )}
+      </TableCell>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
+        <Typography variant="caption" color="text.secondary">
+          {timeAgo(requirement.updatedAt)}
+        </Typography>
+      </TableCell>
+      {canEdit && (
+        <TableCell align="right" sx={{ whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
+          <IconButton size="small" aria-label="More actions" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+            <MoreVertIcon fontSize="small" />
+          </IconButton>
+          <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
+            <MenuItem
+              onClick={() => {
+                closeMenu();
+                onOpen();
+              }}
+            >
+              Edit
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                closeMenu();
+                onDelete();
+              }}
+              sx={{ color: "error.main" }}
+            >
+              Delete
+            </MenuItem>
+          </Menu>
+        </TableCell>
+      )}
+    </TableRow>
   );
 }
 
