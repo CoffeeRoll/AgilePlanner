@@ -1,6 +1,7 @@
 # Requirements UI redesign — browse hub + dedicated editor
 
-**Status:** DRAFT — for review. No code changes yet.
+**Status:** IMPLEMENTED (Aug 2026), all five phases. Notes on what changed during
+implementation are at the end.
 
 ## The problem
 
@@ -230,6 +231,37 @@ browse page already has its own `timeAgo`).
   sort? Test plans don't. *Recommend no, for parity and simplicity.*
 - **Q4 — Bulk actions.** Multi-select for bulk status changes (e.g. mark five as Approved)? Not in
   test plans either. *Recommend deferring.*
+
+## As built (Aug 2026)
+
+Shipped as five commits, one per phase, each verified (backend build + 76 tests, `tsc`, frontend
+tests, production build).
+
+- **Phase 1** — `RequirementDto.LinkCount` enriched from a new batched
+  `IResourceRepository.GetLinkCountsForSubjectsAsync` (one refs query + one links query for the whole
+  list). Both ends of an edge count independently, so REQ-1 referencing REQ-2 is one link for each.
+- **Phase 2** — `RequirementEditor` extracted + `RequirementEditorPage` at
+  `/projects/{id}/requirements/{requirementId}`. The unsaved-changes hazard is fixed: the editor
+  reports dirty state, the route confirms before leaving, and a `beforeunload` handler covers tab
+  close/reload.
+- **Phase 3** — the browse hub: search (ref + title + body), status filter, coverage filter, sort,
+  clickable health strip, card grid, empty vs filtered-empty states. Filter/sort lives in
+  `requirementBrowse.ts` with **9 unit tests** (76 frontend tests total, up from 67).
+- **Phase 4** — cards ⇄ table toggle with sortable headers, persisted under `requirements.view`.
+- **Phase 5** — the create dialog (title + optional description), replacing the old flow that
+  immediately created an "Untitled requirement" whenever someone clicked New.
+
+**Deviations from the plan, both deliberate:**
+
+1. **The `timeAgo`/`snippet` extraction moved from phase 5 to phase 3**, because the browse cards
+   needed them and writing a third copy to delete two days later made no sense. `src/format.ts` now
+   holds both; `TestPlansPage` (which had both) and `PipelinesPage` (which had its own `timeAgo`)
+   were repointed at it.
+2. **Q1 answered as recommended:** coverage is a raw link count, not work-item-only. "Not
+   implemented" means *no graph links at all*. The richer definition waits for the coverage rollup.
+
+Q2 (status vocabulary), Q3 (grouping), and Q4 (bulk actions) were all left as recommended —
+unchanged, no grouping, no multi-select.
 
 ## Later / out of scope
 

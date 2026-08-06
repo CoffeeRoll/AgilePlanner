@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
@@ -110,6 +110,7 @@ export default function RequirementsPage() {
   };
 
   const [confirmDelete, setConfirmDelete] = useState<RequirementDto | null>(null);
+  const [creatingOpen, setCreatingOpen] = useState(false);
 
   const draftCount = requirements.filter((r) => r.status === "draft").length;
   const unlinkedCount = requirements.filter((r) => r.linkCount === 0).length;
@@ -121,10 +122,13 @@ export default function RequirementsPage() {
 
   const openEditor = (id: number) => navigate(`/projects/${projectId}/requirements/${id}`);
 
-  const addRequirement = () => {
-    createRequirement({ projectId, title: "Untitled requirement" })
+  const create = (title: string, description: string) => {
+    createRequirement({ projectId, title: title.trim(), body: description.trim() || undefined })
       .unwrap()
-      .then((created) => openEditor(created.id))
+      .then((created) => {
+        setCreatingOpen(false);
+        openEditor(created.id);
+      })
       .catch(fail);
   };
 
@@ -155,7 +159,7 @@ export default function RequirementsPage() {
 
       {canEdit && (
         <Stack direction="row" justifyContent="flex-end" mb={1.5} mt={1}>
-          <Button variant="contained" startIcon={<AddIcon />} disabled={creating} onClick={addRequirement}>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingOpen(true)}>
             New requirement
           </Button>
         </Stack>
@@ -322,6 +326,13 @@ export default function RequirementsPage() {
         </>
       )}
 
+      <CreateRequirementDialog
+        open={creatingOpen}
+        busy={creating}
+        onClose={() => setCreatingOpen(false)}
+        onCreate={create}
+      />
+
       <Dialog open={confirmDelete != null} onClose={() => setConfirmDelete(null)} maxWidth="xs" fullWidth>
         <DialogTitle>Delete requirement?</DialogTitle>
         <DialogContent>
@@ -338,6 +349,65 @@ export default function RequirementsPage() {
         </DialogActions>
       </Dialog>
     </Box>
+  );
+}
+
+function CreateRequirementDialog({
+  open,
+  busy,
+  onClose,
+  onCreate,
+}: {
+  open: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onCreate: (title: string, description: string) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+
+  // Start blank each time the dialog opens.
+  useEffect(() => {
+    if (open) {
+      setTitle("");
+      setDescription("");
+    }
+  }, [open]);
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+      <DialogTitle>New requirement</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} mt={0.5}>
+          <TextField
+            autoFocus
+            size="small"
+            label="Title"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && title.trim()) onCreate(title, description);
+            }}
+          />
+          <TextField
+            size="small"
+            label="Description"
+            placeholder="What must be built (optional — markdown)"
+            multiline
+            minRows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="contained" disabled={busy || !title.trim()} onClick={() => onCreate(title, description)}>
+          Create
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }
 
