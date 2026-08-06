@@ -1,14 +1,28 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
-using AgilePlanner.ApiService.Services.Interfaces;
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
-using AgilePlanner.Dtos.Planner;
+using AgilePlanner.Plugins.PlanningPoker.Data;
+using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
-namespace AgilePlanner.ApiService.Services;
+namespace AgilePlanner.Plugins.PlanningPoker;
+
+public interface IPlanningPokerService
+{
+    Task<long?> GetProjectIdAsync(long sessionId);
+    Task<Guid?> GetFacilitatorAsync(long sessionId);
+    Task<IReadOnlyList<PokerSessionSummaryDto>> GetOpenSessionsAsync(long projectId, CancellationToken ct);
+    Task<PokerSessionDto> CreateAsync(long projectId, Guid facilitatorId, string facilitatorName, CancellationToken ct);
+    Task<PokerSessionDto?> GetSessionAsync(long sessionId, Guid? viewerId, CancellationToken ct);
+    Task<bool> SelectCardAsync(long sessionId, long cardId, CancellationToken ct);
+    Task<bool> CastAsync(long sessionId, Guid userId, string value);
+    Task<bool> RevealAsync(long sessionId);
+    Task<bool> ClearAsync(long sessionId);
+    Task<bool> ApplyPointsAsync(long sessionId, int points, string actor, CancellationToken ct);
+    Task<bool> EndAsync(long sessionId);
+}
 
 /// <summary>
 /// Planning-poker rooms: a member starts a session (one per user per project — creating again
@@ -18,12 +32,16 @@ namespace AgilePlanner.ApiService.Services;
 /// discussion) and "?" (not enough information) — non-numeric votes are excluded from the
 /// suggested average.
 /// </summary>
+/// <remarks>Owned entirely by this plugin. The three touch-points on core data go through the
+/// SDK's narrow seams: <see cref="IWorkItemAccess"/> to read (and project-scope-validate) the task
+/// being pointed, <see cref="IEstimateWriter"/> to write the agreed points, and
+/// <see cref="IUserDirectory"/> to put names and avatars on votes.</remarks>
 public class PlanningPokerService(
-    IPlanningPokerSessionRepository _sessions,
-    IPlanningPokerVoteRepository _votes,
-    ICardRepository _cards,
-    ICardService _cardService,
-    IUserRepository _users,
+    IPokerSessionRepository _sessions,
+    IPokerVoteRepository _votes,
+    IWorkItemAccess _workItems,
+    IEstimateWriter _estimates,
+    IUserDirectory _users,
     ILogger<PlanningPokerService> _logger) : IPlanningPokerService
 {
     /// <summary>The deck. Server-validated so garbage never lands in a round.</summary>
@@ -36,12 +54,14 @@ public class PlanningPokerService(
     public async Task<Guid?> GetFacilitatorAsync(long sessionId)
         => (await _sessions.GetByIdAsync(sessionId))?.FacilitatorUserId;
 
-    public async Task<IReadOnlyList<PokerSessionSummaryDto>> GetOpenSessionsAsync(long projectId)
+    public async Task<IReadOnlyList<PokerSessionSummaryDto>> GetOpenSessionsAsync(long projectId, CancellationToken ct)
     {
         var summaries = new List<PokerSessionSummaryDto>();
         foreach (var session in await _sessions.GetByProjectAsync(projectId))
         {
-            var card = session.CurrentCardId is long cardId ? await _cardService.GetDtoAsync(cardId) : null;
+            var card = session.CurrentCardId is long cardId
+                ? await _workItems.GetAsync(session.ProjectId, cardId, ct)
+                : null;
             summaries.Add(new PokerSessionSummaryDto
             {
                 Id = session.Id,
@@ -58,12 +78,13 @@ public class PlanningPokerService(
 
     /// <summary>Creates the caller's room, or returns their existing one — one per user per
     /// project, so "create room" is idempotent.</summary>
-    public async Task<PokerSessionDto> CreateAsync(long projectId, Guid facilitatorId, string facilitatorName)
+    public async Task<PokerSessionDto> CreateAsync(
+        long projectId, Guid facilitatorId, string facilitatorName, CancellationToken ct)
     {
         var existing = await _sessions.GetByProjectAndFacilitatorAsync(projectId, facilitatorId);
         if (existing is not null)
         {
-            return (await GetSessionAsync(existing.Id, facilitatorId))!;
+            return (await GetSessionAsync(existing.Id, facilitatorId, ct))!;
         }
 
         var session = await _sessions.AddAsync(new PokerSession
@@ -76,12 +97,12 @@ public class PlanningPokerService(
         });
         _logger.LogInformation("Poker room {SessionId} started in project {ProjectId} by {Facilitator}",
             session.Id, projectId, facilitatorName);
-        return (await GetSessionAsync(session.Id, facilitatorId))!;
+        return (await GetSessionAsync(session.Id, facilitatorId, ct))!;
     }
 
     /// <summary>Room state personalized to the viewer: their steering rights, their own vote,
     /// and everyone else's votes masked until revealed.</summary>
-    public async Task<PokerSessionDto?> GetSessionAsync(long sessionId, Guid? viewerId)
+    public async Task<PokerSessionDto?> GetSessionAsync(long sessionId, Guid? viewerId, CancellationToken ct)
     {
         var session = await _sessions.GetByIdAsync(sessionId);
         if (session is null)
@@ -100,19 +121,19 @@ public class PlanningPokerService(
             Revealed = session.Revealed,
             IsFacilitator = viewerId == session.FacilitatorUserId,
             MyVote = votes.FirstOrDefault(v => v.UserId == viewerId)?.Value,
-            CurrentCard = session.CurrentCardId is long cardId ? await _cardService.GetDtoAsync(cardId) : null,
+            CurrentCard = session.CurrentCardId is long cardId
+                ? await _workItems.GetAsync(session.ProjectId, cardId, ct)
+                : null,
         };
 
-        var users = (await _users.GetByIdsAsync(votes.Select(v => v.UserId).Distinct().ToList()))
-            .ToDictionary(u => u.Id);
+        var users = await _users.GetAsync(votes.Select(v => v.UserId).Distinct().ToList(), ct);
         foreach (var vote in votes)
         {
             users.TryGetValue(vote.UserId, out var user);
-            var fullName = user is null ? "" : $"{user.FirstName} {user.LastName}".Trim();
             dto.Votes.Add(new PokerVoterDto
             {
                 UserId = vote.UserId,
-                DisplayName = user is null ? "Unknown" : fullName.Length > 0 ? fullName : user.Username,
+                DisplayName = user?.DisplayName ?? "Unknown",
                 ProfileImageUrl = user?.ProfileImageUrl,
                 Value = session.Revealed || vote.UserId == viewerId ? vote.Value : null,
             });
@@ -120,16 +141,16 @@ public class PlanningPokerService(
         return dto;
     }
 
-    /// <summary>Facilitator picks the task: resets the round (votes cleared, face-down).</summary>
-    public async Task<bool> SelectCardAsync(long sessionId, long cardId)
+    /// <summary>Facilitator picks the task: resets the round (votes cleared, face-down). The
+    /// card must exist in the room's project — enforced by the project-scoped work-item read.</summary>
+    public async Task<bool> SelectCardAsync(long sessionId, long cardId, CancellationToken ct)
     {
         var session = await _sessions.GetByIdAsync(sessionId);
         if (session is null)
         {
             return false;
         }
-        var card = await _cards.GetByIdAsync(cardId);
-        if (card is null || card.ProjectId != session.ProjectId)
+        if (await _workItems.GetAsync(session.ProjectId, cardId, ct) is null)
         {
             return false;
         }
@@ -177,23 +198,19 @@ public class PlanningPokerService(
         return true;
     }
 
-    /// <summary>Writes the agreed points to the current task — a narrow update, so nothing
-    /// else on the card is touched.</summary>
-    public async Task<bool> ApplyPointsAsync(long sessionId, int points)
+    /// <summary>Writes the agreed points to the current task — a narrow update through the SDK's
+    /// estimate seam, so nothing else on the card is touched.</summary>
+    public async Task<bool> ApplyPointsAsync(long sessionId, int points, string actor, CancellationToken ct)
     {
         var session = await _sessions.GetByIdAsync(sessionId);
         if (session is null || session.CurrentCardId is not long cardId)
         {
             return false;
         }
-        var card = await _cards.GetByIdAsync(cardId);
-        if (card is null)
+        if (!await _estimates.SetStoryPointsAsync(session.ProjectId, cardId, points, actor, ct))
         {
             return false;
         }
-        card.StoryPoints = Math.Max(0, points);
-        card.UpdatedAt = DateTime.UtcNow;
-        await _cards.UpdateAsync(card);
         _logger.LogInformation("Poker room {SessionId} applied {Points} points to card {CardId}",
             sessionId, points, cardId);
         return true;

@@ -32,12 +32,12 @@ import {
   useGetProjectQuery,
   useRevealPokerVotesMutation,
   useSelectPokerCardMutation,
-} from "../store/api";
-import type { PokerSessionDto } from "../types";
-import { canEditProject } from "../permissions";
-import UserAvatar from "../components/UserAvatar";
-import CardEditorDialog from "../components/CardEditorDialog";
-import PokerBacklog from "../components/poker/PokerBacklog";
+} from "../../store/api";
+import type { PokerSessionDto } from "../../types";
+import { canEditProject } from "../../permissions";
+import UserAvatar from "../../components/UserAvatar";
+import CardEditorDialog from "../../components/CardEditorDialog";
+import PokerBacklog from "./PokerBacklog";
 
 /** Deck cards: Fibonacci plus two special cards. Values are the server's vote strings. */
 const DECK: { value: string; label: string; title: string }[] = [

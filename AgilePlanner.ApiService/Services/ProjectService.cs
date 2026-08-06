@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -100,14 +100,12 @@ public class ProjectService(
             case ProjectType.Waterfall:
                 project.EnableSprints = false;
                 project.EnableStoryPoints = false;
-                project.EnablePoker = false;
                 project.EnableReports = false;
                 break;
             case ProjectType.IssueTracker:
                 project.EnableSprints = false;
                 project.EnableEpics = false;
                 project.EnableStoryPoints = false;
-                project.EnablePoker = false;
                 project.EnableReports = false;
                 project.EnableGantt = false;
                 project.DefaultCardType = CardType.Bug;
@@ -117,7 +115,6 @@ public class ProjectService(
                 project.EnableSprints = false;
                 project.EnableEpics = false;
                 project.EnableStoryPoints = false;
-                project.EnablePoker = false;
                 project.EnableReports = false;
                 project.EnableTestPlans = false;
                 project.EnableGantt = true;
@@ -231,11 +228,6 @@ public class ProjectService(
         if (dto.EnableStoryPoints is bool points)
         {
             project.EnableStoryPoints = points;
-        }
-
-        if (dto.EnablePoker is bool poker)
-        {
-            project.EnablePoker = poker;
         }
 
         if (dto.EnableReports is bool reports)

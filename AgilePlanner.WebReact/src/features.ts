@@ -12,8 +12,6 @@ export interface ProjectFeatures {
   epics: boolean;
   /** Story-point estimation (and the points field on cards). */
   storyPoints: boolean;
-  /** Planning poker (works best with storyPoints). */
-  poker: boolean;
   /** Sprint-based reports (burndown/velocity — requires sprints). */
   reports: boolean;
   /** Enforce WIP limits on the board: drops over the limit are blocked, not just flagged. */
@@ -31,7 +29,6 @@ const ALL_ENABLED: ProjectFeatures = {
   sprints: true,
   epics: true,
   storyPoints: true,
-  poker: true,
   reports: true,
   hardWip: false,
   gantt: true,
@@ -45,7 +42,6 @@ export function projectFeatures(project?: ProjectDto | null): ProjectFeatures {
     sprints: project.enableSprints,
     epics: project.enableEpics,
     storyPoints: project.enableStoryPoints,
-    poker: project.enablePoker,
     reports: project.enableReports,
     hardWip: project.enforceWipLimits,
     gantt: project.enableGantt,

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
 {
@@ -23,7 +23,6 @@ namespace AgilePlanner.Dtos.Planner
         public bool? EnableSprints { get; set; }
         public bool? EnableEpics { get; set; }
         public bool? EnableStoryPoints { get; set; }
-        public bool? EnablePoker { get; set; }
         public bool? EnableReports { get; set; }
         public bool? EnforceWipLimits { get; set; }
         public bool? EnableGantt { get; set; }

@@ -14,7 +14,7 @@ const ArchivePage = lazy(() => import("./pages/ArchivePage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const SprintsPage = lazy(() => import("./pages/SprintsPage"));
 const EpicsPage = lazy(() => import("./pages/EpicsPage"));
-const PokerPage = lazy(() => import("./pages/PokerPage"));
+const PokerPage = lazy(() => import("./plugins/planningpoker/PokerPage"));
 const RequirementsPage = lazy(() => import("./pages/RequirementsPage"));
 const TestPlansPage = lazy(() => import("./pages/TestPlansPage"));
 const TestPlanEditorPage = lazy(() => import("./pages/TestPlanEditorPage"));

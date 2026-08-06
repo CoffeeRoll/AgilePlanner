@@ -92,7 +92,6 @@ export interface ProjectDto {
   enableSprints: boolean;
   enableEpics: boolean;
   enableStoryPoints: boolean;
-  enablePoker: boolean;
   enableReports: boolean;
   enforceWipLimits: boolean;
   /** Timeline (Gantt) planning of epics and tasks. */
@@ -833,7 +832,6 @@ export interface UpdateProjectDto {
   enableSprints?: boolean | null;
   enableEpics?: boolean | null;
   enableStoryPoints?: boolean | null;
-  enablePoker?: boolean | null;
   enableReports?: boolean | null;
   enforceWipLimits?: boolean | null;
   enableGantt?: boolean | null;

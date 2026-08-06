@@ -82,7 +82,6 @@ export default function ProjectSettingsPage() {
     sprints: true,
     epics: true,
     storyPoints: true,
-    poker: true,
     reports: true,
     hardWip: false,
     gantt: true,
@@ -104,7 +103,6 @@ export default function ProjectSettingsPage() {
         sprints: project.enableSprints,
         epics: project.enableEpics,
         storyPoints: project.enableStoryPoints,
-        poker: project.enablePoker,
         reports: project.enableReports,
         hardWip: project.enforceWipLimits,
         gantt: project.enableGantt,
@@ -127,7 +125,6 @@ export default function ProjectSettingsPage() {
     (feat.sprints !== project.enableSprints ||
       feat.epics !== project.enableEpics ||
       feat.storyPoints !== project.enableStoryPoints ||
-      feat.poker !== project.enablePoker ||
       feat.reports !== project.enableReports ||
       feat.hardWip !== project.enforceWipLimits ||
       feat.gantt !== project.enableGantt ||
@@ -161,7 +158,6 @@ export default function ProjectSettingsPage() {
           enableSprints: feat.sprints,
           enableEpics: feat.epics,
           enableStoryPoints: feat.storyPoints,
-          enablePoker: feat.poker,
           enableReports: feat.reports,
           enforceWipLimits: feat.hardWip,
           enableGantt: feat.gantt,
@@ -300,12 +296,11 @@ export default function ProjectSettingsPage() {
                 { key: "sprints", label: "Sprints", hint: "Sprint planning and activation, plus the completed-sprint archive." },
                 { key: "epics", label: "Epics", hint: "Group and track work as epics." },
                 { key: "storyPoints", label: "Story points", hint: "Estimation fields on tasks." },
-                { key: "poker", label: "Planning poker", hint: "Team estimation sessions — works best with story points." },
                 { key: "reports", label: "Reports", hint: "Burndown, burnup, and velocity charts — needs sprints." },
                 { key: "gantt", label: "Timeline (Gantt)", hint: "Plan epics and tasks on a drag-and-drop timeline with start and due dates." },
                 { key: "testPlans", label: "Test plans", hint: "Record test procedures and link them to the requirements and work they verify." },
                 { key: "hardWip", label: "Enforce WIP limits", hint: "Block dropping tasks into board columns that are at their limit." },
-              ] as { key: "sprints" | "epics" | "storyPoints" | "poker" | "reports" | "gantt" | "testPlans" | "hardWip"; label: string; hint: string }[]
+              ] as { key: "sprints" | "epics" | "storyPoints" | "reports" | "gantt" | "testPlans" | "hardWip"; label: string; hint: string }[]
             ).map((f) => (
               <Box key={f.key}>
                 <FormControlLabel

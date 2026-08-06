@@ -36,7 +36,6 @@ import FactCheckIcon from "@mui/icons-material/FactCheck";
 import ChecklistIcon from "@mui/icons-material/Checklist";
 import InventoryIcon from "@mui/icons-material/Inventory2";
 import SettingsIcon from "@mui/icons-material/Settings";
-import StyleIcon from "@mui/icons-material/Style";
 import ViewTimelineIcon from "@mui/icons-material/ViewTimeline";
 import LogoutIcon from "@mui/icons-material/Logout";
 import { Link as RouterLink, useLocation } from "react-router-dom";
@@ -457,9 +456,6 @@ function ProjectNav({
     { order: 60, label: "Requirements", icon: <FactCheckIcon fontSize="small" />, to: `${base}/requirements`, selected: pathname === `${base}/requirements` },
     ...(features.reports
       ? [{ order: 70, label: "Reports", icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` }]
-      : []),
-    ...(features.poker
-      ? [{ order: 80, label: "Poker", icon: <StyleIcon fontSize="small" />, to: `${base}/poker`, selected: pathname === `${base}/poker` }]
       : []),
     ...(features.testPlans
       ? [{ order: 90, label: "Test plans", icon: <ChecklistIcon fontSize="small" />, to: `${base}/testplans`, selected: pathname === `${base}/testplans` }]

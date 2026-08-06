@@ -1,7 +1,8 @@
+using AgilePlanner.Dtos.Planner;
 using System;
 using System.Collections.Generic;
 
-namespace AgilePlanner.Dtos.Planner
+namespace AgilePlanner.Plugins.PlanningPoker
 {
     /// <summary>A room in the project's poker lobby.</summary>
     public class PokerSessionSummaryDto
@@ -33,7 +34,8 @@ namespace AgilePlanner.Dtos.Planner
         public string? MyVote { get; set; }
 
         /// <summary>The task being pointed — full details so every participant sees what
-        /// they're estimating.</summary>
+        /// they're estimating. Read through the SDK's work-item seam; null when nothing is
+        /// selected (or the card has since been deleted).</summary>
         public CardDto? CurrentCard { get; set; }
 
         public List<PokerVoterDto> Votes { get; set; } = new();

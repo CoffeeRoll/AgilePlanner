@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using System.Collections.Generic;
 using System.Text.Json;
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
@@ -23,7 +23,6 @@ public class Project : AuditableEntity
     public bool EnableSprints { get; set; } = true;
     public bool EnableEpics { get; set; } = true;
     public bool EnableStoryPoints { get; set; } = true;
-    public bool EnablePoker { get; set; } = true;
     public bool EnableReports { get; set; } = true;
 
     /// <summary>When true, board drops into a column at its WIP limit are blocked, not just flagged.</summary>

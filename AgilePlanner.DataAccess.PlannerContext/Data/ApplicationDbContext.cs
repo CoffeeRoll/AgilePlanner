@@ -32,8 +32,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<LinkType> LinkTypes { get; set; }
 
-        public DbSet<PokerVote> PokerVotes { get; set; }
-
         public DbSet<WorkflowState> WorkflowStates { get; set; }
 
         public DbSet<ResourceRef> ResourceRefs { get; set; }
@@ -41,8 +39,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         public DbSet<ResourceLink> ResourceLinks { get; set; }
 
         public DbSet<Requirement> Requirements { get; set; }
-
-        public DbSet<PokerSession> PokerSessions { get; set; }
 
         public DbSet<TestPlan> TestPlans { get; set; }
 
