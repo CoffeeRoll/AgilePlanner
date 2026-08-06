@@ -286,6 +286,9 @@ export interface RequirementDto {
   createdAt: string;
   updatedAt: string;
   createdByName: string;
+  /** How many resources this requirement links to (both directions) — the "is anything
+   * implementing/documenting this?" signal. 0 = never referenced anything. LIST responses only. */
+  linkCount: number;
 }
 
 export interface TestPlanStepDto {

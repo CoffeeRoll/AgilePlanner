@@ -19,6 +19,13 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         /// keyed by that url — a batched lookup backing IResourceGraph's list enrichment.</summary>
         Task<IReadOnlyDictionary<string, ResourceRef>> GetRefsByUrlsAsync(
             long projectId, IReadOnlyCollection<string> urls);
+
+        /// <summary>How many links touch each of the given subject nodes (both edge directions),
+        /// keyed by subject URI. Subjects that have no graph node — or none referencing anything —
+        /// are simply absent (callers read that as 0). Batched for list enrichment: one pass over
+        /// the refs and one over the links, never per subject.</summary>
+        Task<IReadOnlyDictionary<string, int>> GetLinkCountsForSubjectsAsync(
+            long projectId, IReadOnlyCollection<string> subjectUris);
         Task<ResourceLink?> FindLinkAsync(long sourceRefId, long targetRefId, string relation);
         Task<ResourceLink> AddLinkAsync(ResourceLink link);
         Task<bool> DeleteLinkAsync(long id);
