@@ -49,38 +49,10 @@ import { PLAN_STATUSES, planStatusInfo } from "../testPlanStatus";
 import { runStatusInfo } from "../testRunStatus";
 import { defaultDescending, filterSortPlans, type LastRunFilter, type PlanSortKey } from "../testPlanBrowse";
 import StepSetsLibrary from "../components/StepSetsLibrary";
+import { snippet, timeAgo } from "../format";
 
 type SortKey = PlanSortKey;
 type ViewMode = "cards" | "table";
-
-/** Compact relative time ("2d ago") for the last-run stamp. */
-function timeAgo(iso: string): string {
-  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return "just now";
-  const units: [number, string][] = [
-    [60, "m"],
-    [3600, "h"],
-    [86400, "d"],
-    [2592000, "mo"],
-    [31536000, "y"],
-  ];
-  let value = s;
-  let suffix = "s";
-  for (let i = units.length - 1; i >= 0; i--) {
-    if (s >= units[i][0]) {
-      value = s / units[i][0];
-      suffix = units[i][1];
-      break;
-    }
-  }
-  return `${Math.floor(value)}${suffix} ago`;
-}
-
-/** A one-line description snippet from the plan's markdown body. */
-function snippet(body: string): string {
-  const text = body.replace(/[#*_`>\-]/g, " ").replace(/\s+/g, " ").trim();
-  return text.length > 160 ? `${text.slice(0, 160)}…` : text;
-}
 
 /**
  * Browse hub for a project's test plans: scan each plan's title, description, status, size, and
