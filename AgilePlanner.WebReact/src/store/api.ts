@@ -833,6 +833,7 @@ export const {
   useGetResourceContentQuery,
   usePublishRequirementWikiMutation,
   useGetRequirementsQuery,
+  useGetRequirementQuery,
   useGetTestPlansQuery,
   useGetTestPlanQuery,
   useSaveTestPlanStepsMutation,
