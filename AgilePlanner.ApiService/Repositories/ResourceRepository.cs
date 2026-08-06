@@ -70,6 +70,53 @@ namespace AgilePlanner.ApiService.Repositories
             return result;
         }
 
+        public async Task<IReadOnlyDictionary<string, int>> GetLinkCountsForSubjectsAsync(
+            long projectId, IReadOnlyCollection<string> subjectUris)
+        {
+            var result = new Dictionary<string, int>();
+            if (subjectUris.Count == 0)
+            {
+                return result;
+            }
+
+            // The subjects' own graph nodes. Entities join the graph lazily, so a subject that has
+            // never referenced (or been referenced by) anything simply has no row here.
+            var wanted = subjectUris.Distinct().ToList();
+            var nodes = await _refs
+                .Where(r => r.ProjectId == projectId && wanted.Contains(r.Uri))
+                .Select(r => new { r.Id, r.Uri })
+                .ToListAsync();
+            if (nodes.Count == 0)
+            {
+                return result;
+            }
+
+            var uriByRefId = nodes.ToDictionary(n => n.Id, n => n.Uri);
+            var refIds = uriByRefId.Keys.ToList();
+
+            // Every edge touching one of those nodes, in either direction.
+            var links = await _links
+                .Where(l => refIds.Contains(l.SourceRefId) || refIds.Contains(l.TargetRefId))
+                .Select(l => new { l.SourceRefId, l.TargetRefId })
+                .ToListAsync();
+
+            foreach (var link in links)
+            {
+                // Both ends are counted independently: an edge between two subjects in this batch
+                // (e.g. REQ-1 referencing REQ-2) is one link for each of them. Self-links would
+                // double-count, but AttachAsync rejects those, so they can't exist.
+                if (uriByRefId.TryGetValue(link.SourceRefId, out var sourceUri))
+                {
+                    result[sourceUri] = result.GetValueOrDefault(sourceUri) + 1;
+                }
+                if (uriByRefId.TryGetValue(link.TargetRefId, out var targetUri))
+                {
+                    result[targetUri] = result.GetValueOrDefault(targetUri) + 1;
+                }
+            }
+            return result;
+        }
+
         public Task<ResourceLink?> FindLinkAsync(long sourceRefId, long targetRefId, string relation)
             => _links.FirstOrDefaultAsync(l =>
                 l.SourceRefId == sourceRefId && l.TargetRefId == targetRefId && l.Relation == relation);

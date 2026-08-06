@@ -408,6 +408,11 @@ export const api = createApi({
       query: (projectId) => `requirements?projectId=${projectId}`,
       providesTags: ["Requirements"],
     }),
+    // One requirement, for its own editor route (deep links / refresh land here).
+    getRequirement: build.query<RequirementDto, number>({
+      query: (id) => `requirements/${id}`,
+      providesTags: ["Requirements"],
+    }),
     createRequirement: build.mutation<RequirementDto, CreateRequirementDto>({
       query: (body) => ({ url: "requirements", method: "POST", body }),
       invalidatesTags: ["Requirements"],
@@ -828,6 +833,7 @@ export const {
   useGetResourceContentQuery,
   usePublishRequirementWikiMutation,
   useGetRequirementsQuery,
+  useGetRequirementQuery,
   useGetTestPlansQuery,
   useGetTestPlanQuery,
   useSaveTestPlanStepsMutation,

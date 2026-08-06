@@ -1,96 +1,169 @@
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
   Box,
   Button,
+  Card,
+  CardActions,
+  CardContent,
   Chip,
-  Divider,
-  List,
-  ListItemButton,
-  ListItemText,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  Menu,
   MenuItem,
   Paper,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TableSortLabel,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
+import LinkIcon from "@mui/icons-material/Link";
+import ViewModuleIcon from "@mui/icons-material/ViewModule";
+import ViewListIcon from "@mui/icons-material/ViewList";
 import {
   useCreateRequirementMutation,
   useDeleteRequirementMutation,
   useGetProjectQuery,
   useGetRequirementsQuery,
-  useUpdateRequirementMutation,
 } from "../store/api";
 import type { RequirementDto } from "../types";
 import { canEditProject } from "../permissions";
-import MarkdownView from "../components/MarkdownView";
-import ReferencesPanel from "../components/ReferencesPanel";
-import { requirementActions, requirementTabs } from "../plugins";
+import { REQUIREMENT_STATUSES, requirementStatusInfo } from "../requirementStatus";
+import {
+  defaultDescending,
+  filterSortRequirements,
+  type CoverageFilter,
+  type RequirementSortKey,
+} from "../requirementBrowse";
+import { snippet, timeAgo } from "../format";
 
-/** Lifecycle states; stored as freeform strings so plugins/workflows can extend them. */
-const STATUSES: { value: string; label: string; color: "default" | "info" | "success" | "warning" | "error" }[] = [
-  { value: "draft", label: "Draft", color: "default" },
-  { value: "in-review", label: "In review", color: "info" },
-  { value: "approved", label: "Approved", color: "success" },
-  { value: "implemented", label: "Implemented", color: "warning" },
-  { value: "obsolete", label: "Obsolete", color: "error" },
-];
-
-const statusInfo = (value: string) =>
-  STATUSES.find((s) => s.value === value) ?? { value, label: value, color: "default" as const };
+type SortKey = RequirementSortKey;
+type ViewMode = "cards" | "table";
 
 /**
- * The requirements editor: requirement documents (WHAT must be built) as first-class project
- * artifacts. Each requirement is a reference-graph node, so the panel below the editor links
- * it to the Wiki.js pages that elaborate it and the work items / Gitea PRs that implement it —
- * and cards can reference requirements back by typing "REQ-7".
+ * Browse hub for a project's requirements: scan each document's title, description, status, and
+ * coverage (whether anything links to it); filter/sort to find one; open, or create a new one.
+ * The editor lives on its own route.
  */
 export default function RequirementsPage() {
   const projectId = Number(useParams().projectId);
+  const navigate = useNavigate();
   const { data: project } = useGetProjectQuery(projectId);
   const { data: requirements = [], isLoading } = useGetRequirementsQuery(projectId, { skip: !projectId });
 
   const [createRequirement, { isLoading: creating }] = useCreateRequirementMutation();
-  const [updateRequirement, { isLoading: saving }] = useUpdateRequirementMutation();
   const [deleteRequirement] = useDeleteRequirementMutation();
 
   const canEdit = canEditProject(project);
 
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const selected = requirements.find((r) => r.id === selectedId) ?? requirements[0] ?? null;
-
   const [error, setError] = useState<string | null>(null);
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
 
-  const addRequirement = () => {
-    createRequirement({ projectId, title: "Untitled requirement" })
+  // Filters / sort.
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [coverage, setCoverage] = useState<CoverageFilter>("all");
+  const [sort, setSort] = useState<SortKey>("updated");
+  const [descending, setDescending] = useState(true);
+  // Choosing a column resets to its natural direction; re-choosing the active one flips it.
+  const chooseSort = (key: SortKey) => {
+    setSort(key);
+    setDescending(defaultDescending(key));
+  };
+  // Clicking the active column header flips direction; a new column resets to its natural one.
+  const toggleSort = (key: SortKey) => {
+    if (sort === key) setDescending((d) => !d);
+    else chooseSort(key);
+  };
+  const [view, setView] = useState<ViewMode>(() =>
+    (localStorage.getItem("requirements.view") as ViewMode) || "cards",
+  );
+  const setViewMode = (v: ViewMode) => {
+    setView(v);
+    localStorage.setItem("requirements.view", v);
+  };
+
+  const sortHeader = (field: SortKey, label: string, align: "left" | "right" = "left") => {
+    const active = sort === field;
+    const direction = active ? (descending ? "desc" : "asc") : "asc";
+    return (
+      <TableCell sortDirection={active ? direction : false} align={align} sx={{ whiteSpace: "nowrap" }}>
+        <TableSortLabel active={active} direction={direction} onClick={() => toggleSort(field)}>
+          {label}
+        </TableSortLabel>
+      </TableCell>
+    );
+  };
+
+  const [confirmDelete, setConfirmDelete] = useState<RequirementDto | null>(null);
+  const [creatingOpen, setCreatingOpen] = useState(false);
+
+  const draftCount = requirements.filter((r) => r.status === "draft").length;
+  const unlinkedCount = requirements.filter((r) => r.linkCount === 0).length;
+
+  const shown = useMemo(
+    () => filterSortRequirements(requirements, { search, status: statusFilter, coverage, sort, descending }),
+    [requirements, search, statusFilter, coverage, sort, descending],
+  );
+
+  const openEditor = (id: number) => navigate(`/projects/${projectId}/requirements/${id}`);
+
+  const create = (title: string, description: string) => {
+    createRequirement({ projectId, title: title.trim(), body: description.trim() || undefined })
       .unwrap()
-      .then((created) => setSelectedId(created.id))
+      .then((created) => {
+        setCreatingOpen(false);
+        openEditor(created.id);
+      })
       .catch(fail);
+  };
+
+  const doDelete = () => {
+    if (!confirmDelete) return;
+    deleteRequirement(confirmDelete.id)
+      .unwrap()
+      .then(() => setConfirmDelete(null))
+      .catch(fail);
+  };
+
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter("");
+    setCoverage("all");
   };
 
   if (!project) return <Typography color="text.secondary">Loading…</Typography>;
 
+  const filtered = requirements.length > 0 && shown.length === 0;
+
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
-        <Box>
-          <Typography variant="h4">Requirements</Typography>
-          <Typography variant="caption" color="text.secondary">
-            What must be built — linked to the wiki pages that describe it and the work that implements it.
-          </Typography>
-        </Box>
-        {canEdit && (
-          <Button variant="contained" startIcon={<AddIcon />} disabled={creating} onClick={addRequirement}>
+      <Typography variant="h4">Requirements</Typography>
+      <Typography variant="caption" color="text.secondary">
+        What must be built — linked to the docs that describe it and the work that implements it.
+      </Typography>
+
+      {canEdit && (
+        <Stack direction="row" justifyContent="flex-end" mb={1.5} mt={1}>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingOpen(true)}>
             New requirement
           </Button>
-        )}
-      </Stack>
+        </Stack>
+      )}
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
@@ -107,241 +180,381 @@ export default function RequirementsPage() {
           </Typography>
         </Paper>
       ) : (
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "320px minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
-          {/* Requirement list */}
-          <Paper variant="outlined" sx={{ maxHeight: "calc(100vh - 220px)", overflowY: "auto" }}>
-            <List dense disablePadding>
-              {requirements.map((r) => (
-                <ListItemButton
-                  key={r.id}
-                  selected={selected?.id === r.id}
-                  onClick={() => setSelectedId(r.id)}
-                  sx={{ py: 1 }}
-                >
-                  <ListItemText
-                    primary={
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        <Chip size="small" variant="outlined" label={r.refCode} />
-                        <Typography fontWeight={600} noWrap>
-                          {r.title}
-                        </Typography>
-                      </Stack>
-                    }
-                    secondary={
-                      <Chip
-                        size="small"
-                        component="span"
-                        color={statusInfo(r.status).color}
-                        label={statusInfo(r.status).label}
-                        sx={{ mt: 0.5 }}
-                      />
-                    }
-                    slotProps={{ secondary: { component: "span" } }}
-                  />
-                </ListItemButton>
-              ))}
-            </List>
-          </Paper>
-
-          {/* Editor */}
-          {selected ? (
-            <RequirementEditor
-              key={selected.id}
-              requirement={selected}
-              canEdit={canEdit}
-              saving={saving}
-              onSave={(title, body, status) =>
-                updateRequirement({ id: selected.id, body: { title, body, status } })
-                  .unwrap()
-                  .then(() => undefined)
-                  .catch(fail)
-              }
-              onDelete={() => {
-                deleteRequirement(selected.id)
-                  .unwrap()
-                  .then(() => setSelectedId(null))
-                  .catch(fail);
-              }}
+        <>
+          {/* Filter / sort bar */}
+          <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center" mb={1.5}>
+            <TextField
+              size="small"
+              placeholder="Search requirements…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              sx={{ minWidth: 220, flex: 1 }}
             />
+            <TextField
+              select
+              size="small"
+              label="Status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              sx={{ minWidth: 150 }}
+            >
+              <MenuItem value="">Any status</MenuItem>
+              {REQUIREMENT_STATUSES.map((s) => (
+                <MenuItem key={s.value} value={s.value}>
+                  {s.label}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Coverage"
+              value={coverage}
+              onChange={(e) => setCoverage(e.target.value as CoverageFilter)}
+              sx={{ minWidth: 160 }}
+            >
+              <MenuItem value="all">Any</MenuItem>
+              <MenuItem value="linked">Has links</MenuItem>
+              <MenuItem value="none">Not implemented</MenuItem>
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Sort"
+              value={sort}
+              onChange={(e) => chooseSort(e.target.value as SortKey)}
+              sx={{ minWidth: 160 }}
+            >
+              <MenuItem value="updated">Recently updated</MenuItem>
+              <MenuItem value="ref">Ref</MenuItem>
+              <MenuItem value="title">Title</MenuItem>
+              <MenuItem value="status">Status</MenuItem>
+              <MenuItem value="links">Links</MenuItem>
+            </TextField>
+            <Box sx={{ flexGrow: 1 }} />
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={view}
+              onChange={(_, v) => v && setViewMode(v)}
+              aria-label="View mode"
+            >
+              <ToggleButton value="table" aria-label="Table view">
+                <Tooltip title="Table view">
+                  <ViewListIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+              <ToggleButton value="cards" aria-label="Card view">
+                <Tooltip title="Card view">
+                  <ViewModuleIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Stack>
+
+          {/* Health strip — clickable quick-filters. */}
+          <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={2}>
+            <Typography variant="body2" color="text.secondary">
+              {requirements.length} requirement{requirements.length === 1 ? "" : "s"}
+            </Typography>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ cursor: "pointer" }}
+              onClick={() => setStatusFilter(statusFilter === "draft" ? "" : "draft")}
+            >
+              {draftCount} draft
+            </Typography>
+            <Typography
+              variant="body2"
+              color={unlinkedCount ? "warning.main" : "text.secondary"}
+              sx={{ cursor: "pointer" }}
+              onClick={() => setCoverage(coverage === "none" ? "all" : "none")}
+            >
+              {unlinkedCount} not implemented
+            </Typography>
+          </Stack>
+
+          {filtered ? (
+            <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
+              <Typography color="text.secondary" gutterBottom>
+                No requirements match these filters.
+              </Typography>
+              <Button size="small" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            </Paper>
+          ) : view === "cards" ? (
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 2, alignItems: "stretch" }}>
+              {shown.map((requirement) => (
+                <RequirementCard
+                  key={requirement.id}
+                  requirement={requirement}
+                  canEdit={canEdit}
+                  onOpen={() => openEditor(requirement.id)}
+                  onDelete={() => setConfirmDelete(requirement)}
+                />
+              ))}
+            </Box>
           ) : (
-            <Box />
+            <Paper variant="outlined" sx={{ overflowX: "auto" }}>
+              <Table size="small" sx={{ minWidth: 720 }}>
+                <TableHead>
+                  <TableRow>
+                    {sortHeader("ref", "Ref")}
+                    {sortHeader("title", "Title")}
+                    {sortHeader("status", "Status")}
+                    {sortHeader("links", "Links", "right")}
+                    {sortHeader("updated", "Updated")}
+                    {canEdit && <TableCell />}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {shown.map((requirement) => (
+                    <RequirementTableRow
+                      key={requirement.id}
+                      requirement={requirement}
+                      canEdit={canEdit}
+                      onOpen={() => openEditor(requirement.id)}
+                      onDelete={() => setConfirmDelete(requirement)}
+                    />
+                  ))}
+                </TableBody>
+              </Table>
+            </Paper>
           )}
-        </Box>
+        </>
       )}
+
+      <CreateRequirementDialog
+        open={creatingOpen}
+        busy={creating}
+        onClose={() => setCreatingOpen(false)}
+        onCreate={create}
+      />
+
+      <Dialog open={confirmDelete != null} onClose={() => setConfirmDelete(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Delete requirement?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            {confirmDelete?.refCode} “{confirmDelete?.title}” will be removed. Work items that
+            reference it keep their link, but it will no longer resolve.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmDelete(null)}>Cancel</Button>
+          <Button color="error" variant="contained" onClick={doDelete}>
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }
 
-function RequirementEditor({
+function CreateRequirementDialog({
+  open,
+  busy,
+  onClose,
+  onCreate,
+}: {
+  open: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onCreate: (title: string, description: string) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+
+  // Start blank each time the dialog opens.
+  useEffect(() => {
+    if (open) {
+      setTitle("");
+      setDescription("");
+    }
+  }, [open]);
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+      <DialogTitle>New requirement</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} mt={0.5}>
+          <TextField
+            autoFocus
+            size="small"
+            label="Title"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && title.trim()) onCreate(title, description);
+            }}
+          />
+          <TextField
+            size="small"
+            label="Description"
+            placeholder="What must be built (optional — markdown)"
+            multiline
+            minRows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="contained" disabled={busy || !title.trim()} onClick={() => onCreate(title, description)}>
+          Create
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function RequirementTableRow({
   requirement,
   canEdit,
-  saving,
-  onSave,
+  onOpen,
   onDelete,
 }: {
   requirement: RequirementDto;
   canEdit: boolean;
-  saving: boolean;
-  onSave: (title: string, body: string, status: string) => void;
+  onOpen: () => void;
   onDelete: () => void;
 }) {
-  const [title, setTitle] = useState(requirement.title);
-  const [body, setBody] = useState(requirement.body);
-  const [status, setStatus] = useState(requirement.status);
-
-  // Write/Preview like a GitHub comment box, plus any body views contributed by frontend
-  // plugins (e.g. the wikijs plugin's live "Wiki page" tab). Documents with content open
-  // rendered; saving flips back to the rendered view.
-  const [mode, setMode] = useState<string>(requirement.body.trim() || !canEdit ? "preview" : "write");
-
-  // Server-confirmed updates (e.g. after save) re-sync the form.
-  useEffect(() => {
-    setTitle(requirement.title);
-    setBody(requirement.body);
-    setStatus(requirement.status);
-  }, [requirement.title, requirement.body, requirement.status]);
-
-  const dirty = title !== requirement.title || body !== requirement.body || status !== requirement.status;
-
-  // Plugin slots. requirementTabs is a static module-level list, so calling each tab's
-  // presence hook in order keeps React's hook order stable across renders.
-  const slotCtx = { requirement, canEdit };
-  const tabPresence = requirementTabs.map((tab) => tab.usePresence(slotCtx));
-  const visibleTabs = requirementTabs.filter((_, i) => tabPresence[i].show);
-  const preferredTabId = requirementTabs.find((_, i) => tabPresence[i].show && tabPresence[i].preferred)?.id ?? null;
-
-  // A newly available preferred view (e.g. the wiki page once linked) becomes the default,
-  // unless the user is actively writing.
-  useEffect(() => {
-    if (preferredTabId) setMode((m) => (m === "write" ? m : preferredTabId));
-  }, [preferredTabId]);
-
-  const activeTab = mode !== "write" && mode !== "preview" ? visibleTabs.find((t) => t.id === mode) : undefined;
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const closeMenu = () => setMenuAnchor(null);
+  const status = requirementStatusInfo(requirement.status);
 
   return (
-    <Paper variant="outlined" sx={{ p: 2.5 }}>
-      <Stack spacing={2}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          <Chip variant="outlined" label={requirement.refCode} />
-          <TextField
-            fullWidth
-            size="small"
-            label="Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            disabled={!canEdit}
-            sx={{ flex: 1, minWidth: 240 }}
-          />
-          <TextField
-            select
-            size="small"
-            label="Status"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            disabled={!canEdit}
-            sx={{ minWidth: 160 }}
-          >
-            {STATUSES.map((s) => (
-              <MenuItem key={s.value} value={s.value}>
-                {s.label}
-              </MenuItem>
-            ))}
-          </TextField>
-        </Stack>
-
-        <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
-          <ToggleButtonGroup
-            size="small"
-            exclusive
-            value={mode}
-            onChange={(_, v: string | null) => {
-              if (v) setMode(v);
-            }}
-            aria-label="Body view mode"
-          >
-            <ToggleButton value="write" disabled={!canEdit} sx={{ px: 1.5, textTransform: "none" }}>
-              Write
-            </ToggleButton>
-            <ToggleButton value="preview" sx={{ px: 1.5, textTransform: "none" }}>
-              Preview
-            </ToggleButton>
-            {visibleTabs.map((tab) => (
-              <ToggleButton key={tab.id} value={tab.id} sx={{ px: 1.5, textTransform: "none" }}>
-                {tab.label}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-          <Stack direction="row" spacing={1} alignItems="center">
-            {requirementActions.map(({ key, Action }) => (
-              <Action key={key} requirement={requirement} canEdit={canEdit} />
-            ))}
-          </Stack>
-        </Stack>
-
-        {canEdit && mode === "write" ? (
-          <TextField
-            fullWidth
-            multiline
-            minRows={10}
-            label="Description & acceptance criteria (markdown)"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder={"## Summary\n\n## Acceptance criteria\n- [ ] …"}
-          />
-        ) : activeTab ? (
-          <activeTab.View requirement={requirement} canEdit={canEdit} />
+    <TableRow hover sx={{ cursor: "pointer" }} onClick={onOpen}>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
+        <Chip size="small" variant="outlined" label={requirement.refCode} />
+      </TableCell>
+      <TableCell>{requirement.title}</TableCell>
+      <TableCell>
+        <Chip size="small" color={status.color} label={status.label} />
+      </TableCell>
+      <TableCell align="right">
+        {requirement.linkCount > 0 ? (
+          requirement.linkCount
         ) : (
-          <Paper variant="outlined" sx={{ p: 2, minHeight: 160, bgcolor: "board.bucket" }}>
-            {body.trim() ? (
-              <MarkdownView>{body}</MarkdownView>
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                Nothing written yet.
-              </Typography>
-            )}
-          </Paper>
+          <Typography variant="caption" color="warning.main">
+            none
+          </Typography>
         )}
-
-        {canEdit && (
-          <Stack direction="row" spacing={1} justifyContent="space-between">
-            <Button
-              color="error"
-              size="small"
-              startIcon={<DeleteOutlineIcon />}
-              onClick={onDelete}
-            >
-              Delete
-            </Button>
-            <Button
-              variant="contained"
-              disabled={saving || !dirty || !title.trim()}
+      </TableCell>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>
+        <Typography variant="caption" color="text.secondary">
+          {timeAgo(requirement.updatedAt)}
+        </Typography>
+      </TableCell>
+      {canEdit && (
+        <TableCell align="right" sx={{ whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
+          <IconButton size="small" aria-label="More actions" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+            <MoreVertIcon fontSize="small" />
+          </IconButton>
+          <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
+            <MenuItem
               onClick={() => {
-                onSave(title.trim(), body, status);
-                setMode("preview"); // render the markdown once saved
+                closeMenu();
+                onOpen();
               }}
             >
-              {saving ? "Saving…" : "Save"}
-            </Button>
+              Edit
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                closeMenu();
+                onDelete();
+              }}
+              sx={{ color: "error.main" }}
+            >
+              Delete
+            </MenuItem>
+          </Menu>
+        </TableCell>
+      )}
+    </TableRow>
+  );
+}
+
+function RequirementCard({
+  requirement,
+  canEdit,
+  onOpen,
+  onDelete,
+}: {
+  requirement: RequirementDto;
+  canEdit: boolean;
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const closeMenu = () => setMenuAnchor(null);
+  const status = requirementStatusInfo(requirement.status);
+  const desc = snippet(requirement.body);
+
+  return (
+    <Card variant="outlined" sx={{ display: "flex", flexDirection: "column" }}>
+      <CardContent sx={{ flexGrow: 1, cursor: "pointer" }} onClick={onOpen}>
+        <Stack direction="row" spacing={1} alignItems="center" mb={0.5}>
+          <Chip size="small" variant="outlined" label={requirement.refCode} />
+          <Typography fontWeight={600} noWrap>
+            {requirement.title}
+          </Typography>
+        </Stack>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ mb: 1.5, minHeight: 40, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+        >
+          {desc || "No description yet."}
+        </Typography>
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap mb={0.5}>
+          <Chip size="small" color={status.color} label={status.label} />
+          <Stack direction="row" spacing={0.5} alignItems="center">
+            <LinkIcon fontSize="inherit" color={requirement.linkCount ? "inherit" : "disabled"} />
+            <Typography variant="caption" color={requirement.linkCount ? "text.secondary" : "warning.main"}>
+              {requirement.linkCount > 0 ? `${requirement.linkCount} link${requirement.linkCount === 1 ? "" : "s"}` : "no links"}
+            </Typography>
           </Stack>
-        )}
-
-        <Divider />
-        <Typography variant="subtitle1">References</Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ mt: -1.5 }}>
-          Link the wiki pages that elaborate this requirement and the work items / PRs that implement it.
-        </Typography>
-        <ReferencesPanel
-          subject="requirements"
-          subjectId={requirement.id}
-          projectId={requirement.projectId}
-          readOnly={!canEdit}
-        />
-
+        </Stack>
         <Typography variant="caption" color="text.secondary">
-          Created {new Date(requirement.createdAt).toLocaleDateString()} by {requirement.createdByName} · Work items
-          can reference this as {requirement.refCode}.
+          updated {timeAgo(requirement.updatedAt)}
         </Typography>
-      </Stack>
-    </Paper>
+      </CardContent>
+      <CardActions sx={{ justifyContent: "space-between" }}>
+        <Button size="small" onClick={onOpen}>
+          {canEdit ? "Open" : "View"}
+        </Button>
+        {canEdit && (
+          <>
+            <IconButton size="small" aria-label="More actions" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+              <MoreVertIcon fontSize="small" />
+            </IconButton>
+            <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
+              <MenuItem
+                onClick={() => {
+                  closeMenu();
+                  onOpen();
+                }}
+              >
+                Edit
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  closeMenu();
+                  onDelete();
+                }}
+                sx={{ color: "error.main" }}
+              >
+                Delete
+              </MenuItem>
+            </Menu>
+          </>
+        )}
+      </CardActions>
+    </Card>
   );
 }

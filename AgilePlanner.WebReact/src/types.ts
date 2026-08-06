@@ -92,7 +92,6 @@ export interface ProjectDto {
   enableSprints: boolean;
   enableEpics: boolean;
   enableStoryPoints: boolean;
-  enablePoker: boolean;
   enableReports: boolean;
   enforceWipLimits: boolean;
   /** Timeline (Gantt) planning of epics and tasks. */
@@ -287,6 +286,9 @@ export interface RequirementDto {
   createdAt: string;
   updatedAt: string;
   createdByName: string;
+  /** How many resources this requirement links to (both directions) — the "is anything
+   * implementing/documenting this?" signal. 0 = never referenced anything. LIST responses only. */
+  linkCount: number;
 }
 
 export interface TestPlanStepDto {
@@ -833,7 +835,6 @@ export interface UpdateProjectDto {
   enableSprints?: boolean | null;
   enableEpics?: boolean | null;
   enableStoryPoints?: boolean | null;
-  enablePoker?: boolean | null;
   enableReports?: boolean | null;
   enforceWipLimits?: boolean | null;
   enableGantt?: boolean | null;

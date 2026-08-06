@@ -17,8 +17,12 @@ namespace AgilePlanner.ApiService.Services;
 /// </summary>
 public class RequirementService(
     IRequirementRepository _requirements,
+    IResourceRepository _resources,
     ILogger<RequirementService> _logger) : IRequirementService
 {
+    /// <summary>A requirement's canonical node in the reference graph.</summary>
+    private static string SubjectUri(long requirementId) => $"agileplanner://requirement/{requirementId}";
+
     public async Task<long?> GetProjectIdAsync(long id)
         => (await _requirements.GetByIdAsync(id))?.ProjectId;
 
@@ -29,7 +33,25 @@ public class RequirementService(
     }
 
     public async Task<IReadOnlyList<RequirementDto>> GetByProjectAsync(long projectId)
-        => (await _requirements.GetByProjectAsync(projectId)).Select(ToDto).ToList();
+    {
+        var requirements = await _requirements.GetByProjectAsync(projectId);
+        if (requirements.Count == 0)
+        {
+            return [];
+        }
+
+        // "Is anything implementing/documenting this?" — one batched graph query for the whole
+        // list, never per requirement.
+        var counts = await _resources.GetLinkCountsForSubjectsAsync(
+            projectId, requirements.Select(r => SubjectUri(r.Id)).ToList());
+
+        return requirements.Select(r =>
+        {
+            var dto = ToDto(r);
+            dto.LinkCount = counts.GetValueOrDefault(SubjectUri(r.Id));
+            return dto;
+        }).ToList();
+    }
 
     public async Task<RequirementDto> AddAsync(CreateRequirementDto dto, string createdBy)
     {

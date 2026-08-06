@@ -16,7 +16,7 @@ import {
 import { useGetProjectCardsQuery, useGetProjectQuery, useGetSprintsQuery } from "../../store/api";
 import { CardType, SprintStatus, type CardDto } from "../../types";
 import { cardRef } from "../../labels";
-import CardTypeChip from "../CardTypeChip";
+import CardTypeChip from "../../components/CardTypeChip";
 import { projectFeatures } from "../../features";
 
 /** Only work items get pointed — epics/program epics are containers and milestones are markers. */

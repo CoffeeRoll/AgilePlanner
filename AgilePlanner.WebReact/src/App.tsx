@@ -14,8 +14,9 @@ const ArchivePage = lazy(() => import("./pages/ArchivePage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const SprintsPage = lazy(() => import("./pages/SprintsPage"));
 const EpicsPage = lazy(() => import("./pages/EpicsPage"));
-const PokerPage = lazy(() => import("./pages/PokerPage"));
+const PokerPage = lazy(() => import("./plugins/planningpoker/PokerPage"));
 const RequirementsPage = lazy(() => import("./pages/RequirementsPage"));
+const RequirementEditorPage = lazy(() => import("./pages/RequirementEditorPage"));
 const TestPlansPage = lazy(() => import("./pages/TestPlansPage"));
 const TestPlanEditorPage = lazy(() => import("./pages/TestPlanEditorPage"));
 const TestPlanRunsPage = lazy(() => import("./pages/TestPlanRunsPage"));
@@ -52,6 +53,7 @@ export default function App() {
             <Route path="/projects/:projectId/sprints" element={<SprintsPage />} />
             <Route path="/projects/:projectId/epics" element={<EpicsPage />} />
             <Route path="/projects/:projectId/requirements" element={<RequirementsPage />} />
+            <Route path="/projects/:projectId/requirements/:requirementId" element={<RequirementEditorPage />} />
             <Route path="/projects/:projectId/testplans" element={<TestPlansPage />} />
             <Route path="/projects/:projectId/testplans/:planId" element={<TestPlanEditorPage />} />
             <Route path="/projects/:projectId/testplans/:planId/runs" element={<TestPlanRunsPage />} />

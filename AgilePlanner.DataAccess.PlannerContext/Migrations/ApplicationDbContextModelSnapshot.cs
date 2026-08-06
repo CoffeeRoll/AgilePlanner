@@ -460,77 +460,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.ToTable("LinkTypes");
                 });
 
-            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PokerSession", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("CreatedByName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<long>("CreatedByUserId")
-                        .HasColumnType("bigint");
-
-                    b.Property<long?>("CurrentCardId")
-                        .HasColumnType("bigint");
-
-                    b.Property<Guid>("FacilitatorUserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("boolean");
-
-                    b.Property<long>("ProjectId")
-                        .HasColumnType("bigint");
-
-                    b.Property<bool>("Revealed")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ProjectId");
-
-                    b.ToTable("PokerSessions");
-                });
-
-            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PokerVote", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<long>("PokerSessionId")
-                        .HasColumnType("bigint");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Value")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PokerSessionId");
-
-                    b.ToTable("PokerVotes");
-                });
-
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", b =>
                 {
                     b.Property<long>("Id")
@@ -566,9 +495,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("EnableGantt")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("EnablePoker")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("EnableReports")
@@ -1181,28 +1107,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .HasForeignKey("CardTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PokerSession", b =>
-                {
-                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", "Project")
-                        .WithMany()
-                        .HasForeignKey("ProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Project");
-                });
-
-            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PokerVote", b =>
-                {
-                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PokerSession", "PokerSession")
-                        .WithMany()
-                        .HasForeignKey("PokerSessionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("PokerSession");
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectFavorite", b =>

@@ -59,32 +59,10 @@ import {
   type PipelineSortKey,
 } from "../pipelineBrowse";
 import StageLibrary from "../components/StageLibrary";
+import { timeAgo } from "../format";
 
 type SortKey = PipelineSortKey;
 type ViewMode = "cards" | "table";
-
-/** Compact relative time ("5m ago") for the CI sync stamp. */
-function timeAgo(iso: string): string {
-  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return "just now";
-  const units: [number, string][] = [
-    [60, "m"],
-    [3600, "h"],
-    [86400, "d"],
-    [2592000, "mo"],
-    [31536000, "y"],
-  ];
-  let value = s;
-  let suffix = "s";
-  for (let i = units.length - 1; i >= 0; i--) {
-    if (s >= units[i][0]) {
-      value = s / units[i][0];
-      suffix = units[i][1];
-      break;
-    }
-  }
-  return `${Math.floor(value)}${suffix} ago`;
-}
 
 /** Stage count from a Jenkinsfile: the parsed model, or a marker count for definitions the visual
  * editor can't represent. */

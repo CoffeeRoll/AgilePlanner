@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories;
+﻿using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Resources.Providers;
@@ -71,8 +71,6 @@ public partial class Program
         builder.Services.AddScoped<IProjectFavoriteRepository, ProjectFavoriteRepository>();
         builder.Services.AddScoped<ICardLinkRepository, CardLinkRepository>();
         builder.Services.AddScoped<ILinkTypeRepository, LinkTypeRepository>();
-        builder.Services.AddScoped<IPlanningPokerVoteRepository, PokerVoteRepository>();
-        builder.Services.AddScoped<IPlanningPokerSessionRepository, PlanningPokerSessionRepository>();
         builder.Services.AddScoped<IWorkflowStateRepository, WorkflowStateRepository>();
         builder.Services.AddScoped<ICardTypeDefinitionRepository, CardTypeDefinitionRepository>();
 
@@ -91,7 +89,6 @@ public partial class Program
         builder.Services.AddScoped<IProjectMemberService, ProjectMemberService>();
         builder.Services.AddScoped<ICardLinkService, CardLinkService>();
         builder.Services.AddScoped<ILinkTypeService, LinkTypeService>();
-        builder.Services.AddScoped<IPlanningPokerService, PlanningPokerService>();
         builder.Services.AddScoped<IWorkflowService, WorkflowService>();
 
         // ---- Reference graph + resource provider plugins ----
@@ -111,9 +108,13 @@ public partial class Program
         builder.Services.AddScoped<ResourceService>();
         builder.Services.AddScoped<IResourceService>(sp => sp.GetRequiredService<ResourceService>());
         builder.Services.AddScoped<IResourceGraph>(sp => sp.GetRequiredService<ResourceService>());
-        // Host-context contracts for plugin controllers (membership gates + plugin-gate view).
+        // Host-context contracts for plugin controllers (membership gates + plugin-gate view),
+        // plus the narrow work-item seams feature plugins use to reference core data.
         builder.Services.AddScoped<IProjectAccess, ProjectAccessAdapter>();
         builder.Services.AddScoped<IPluginGate, PluginGateAdapter>();
+        builder.Services.AddScoped<IWorkItemAccess, WorkItemAccessAdapter>();
+        builder.Services.AddScoped<IEstimateWriter, EstimateWriterAdapter>();
+        builder.Services.AddScoped<IUserDirectory, UserDirectoryAdapter>();
 
         // Dynamically load plugin assemblies (each registers its own providers/services).
         PluginLoader.LoadPlugins(builder);

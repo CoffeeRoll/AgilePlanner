@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
@@ -19,7 +19,6 @@ namespace AgilePlanner.Dtos.Planner
         public bool EnableSprints { get; set; }
         public bool EnableEpics { get; set; }
         public bool EnableStoryPoints { get; set; }
-        public bool EnablePoker { get; set; }
         public bool EnableReports { get; set; }
 
         /// <summary>When true, board drops into a column at its WIP limit are blocked.</summary>
