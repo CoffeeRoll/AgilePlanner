@@ -115,6 +115,13 @@ public partial class Program
         builder.Services.AddScoped<IWorkItemAccess, WorkItemAccessAdapter>();
         builder.Services.AddScoped<IEstimateWriter, EstimateWriterAdapter>();
         builder.Services.AddScoped<IUserDirectory, UserDirectoryAdapter>();
+        // Authorized plugin data access (Specs/PluginDataAccess.md). Every plugin data operation
+        // funnels through PluginAuthorizer — the single implementation of the enforcement rule.
+        builder.Services.AddScoped<IPluginEnablement, PluginEnablementAdapter>();
+        builder.Services.AddScoped<IPluginGrantStore, Phase1PluginGrantStore>();
+        builder.Services.AddScoped<PluginAuthorizer>();
+        builder.Services.AddScoped<OwningProjectResolver>();
+        builder.Services.AddScoped<IPluginDataFactory, PluginDataFactory>();
 
         // Dynamically load plugin assemblies (each registers its own providers/services).
         PluginLoader.LoadPlugins(builder);

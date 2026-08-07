@@ -73,7 +73,22 @@ public static class PluginLoader
             foreach (var type in entryTypes)
             {
                 var plugin = (IAgilePlannerPlugin)Activator.CreateInstance(type)!;
-                plugin.ConfigureServices(builder.Services, builder.Configuration);
+
+                // The loader is the ONLY issuer of plugin identities: a plugin that could mint its
+                // own could borrow another's grants (Specs/PluginDataAccess.md §A). Plugins needing
+                // core data access implement IAgilePlannerPluginWithContext to receive it; the rest
+                // keep the original entry point.
+                if (plugin is IAgilePlannerPluginWithContext withContext)
+                {
+                    var identity = PluginIdentityIssuer.Issue(plugin.Name, assembly.GetName().Name ?? name);
+                    withContext.ConfigureServices(
+                        new PluginSetupContext(builder.Services, builder.Configuration, identity));
+                }
+                else
+                {
+                    plugin.ConfigureServices(builder.Services, builder.Configuration);
+                }
+
                 // Catalogued so the system-settings page can list it and the PluginGate can
                 // map its services back to it for enable/disable.
                 PluginCatalog.Register(plugin.Name, assembly);
