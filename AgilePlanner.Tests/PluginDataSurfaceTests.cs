@@ -1,6 +1,7 @@
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+using AgilePlanner.Dtos.Planner;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Security.Claims;
@@ -21,6 +22,8 @@ public class PluginDataSurfaceTests : IDisposable
     private readonly FakeCardService _cards = new();
     private readonly FakeSprintService _sprints = new();
     private readonly FakeCommentService _comments;
+    private readonly FakeResourceGraph _graph = new();
+    private readonly FakeResourceRepository _resources = new();
 
     public PluginDataSurfaceTests()
     {
@@ -41,17 +44,19 @@ public class PluginDataSurfaceTests : IDisposable
         long[]? systemActorIn = null,
         FakeMemberService? members = null)
     {
+        var whoCanWhat = members ?? new FakeMemberService { CanRead = [Home], CanWrite = [Home] };
         var deps = new PluginDataDependencies(
             _cards,
             _comments,
             _sprints,
-            members ?? new FakeMemberService { CanRead = [Home], CanWrite = [Home] },
-            new OwningProjectResolver(_cards, _comments, _sprints),
+            whoCanWhat,
+            new OwningProjectResolver(_cards, _comments, _sprints, _resources),
             new PluginAuthorizer(
-                members ?? new FakeMemberService { CanRead = [Home], CanWrite = [Home] },
+                whoCanWhat,
                 new FakePluginEnablement(enabledIn ?? [Home, Foreign]),
                 new FakeGrantStore(capabilities ?? AllCapabilities, systemActorIn ?? []),
                 NullLogger<PluginAuthorizer>.Instance),
+            _graph,
             _db,
             NullLogger<PluginDataService>.Instance);
 
@@ -64,6 +69,7 @@ public class PluginDataSurfaceTests : IDisposable
         PluginCapabilities.WorkItemsTransition, PluginCapabilities.WorkItemsAssign,
         PluginCapabilities.WorkItemsDelete, PluginCapabilities.CommentsWrite,
         PluginCapabilities.SprintsRead, PluginCapabilities.SprintsWrite,
+        PluginCapabilities.GraphRead, PluginCapabilities.GraphWrite,
     ];
 
     private static string[] AllBut(string capability) => [.. AllCapabilities.Where(c => c != capability)];
@@ -440,5 +446,92 @@ public class PluginDataSurfaceTests : IDisposable
 
         Assert.Equal(2, updated.Count); // 999 doesn't exist — skipped, not fatal
         Assert.All(updated, c => Assert.Equal(3, c.StoryPoints));
+    }
+
+    // ---- The graph: the seam that used to check nothing ----
+
+    [Fact]
+    public async Task Attaching_a_reference_needs_the_graph_write_capability()
+    {
+        // IResourceGraph attaches links with NO permission check — it was written to trust the
+        // calling plugin's controller. This is the check that used not to exist.
+        var data = Data(AllBut(PluginCapabilities.GraphWrite));
+
+        await Assert.ThrowsAsync<PluginAccessDeniedException>(
+            () => data.AsUser(Alice).Graph.AttachAsync(
+                Home, "AGP-1", new AttachResourceDto { Input = "https://ci.example/job/1" }, Ct));
+        Assert.Empty(_graph.Calls);
+    }
+
+    [Fact]
+    public async Task Reading_the_graph_needs_the_graph_read_capability()
+    {
+        var data = Data(AllBut(PluginCapabilities.GraphRead));
+
+        await Assert.ThrowsAsync<PluginAccessDeniedException>(
+            () => data.AsUser(Alice).Graph.ResolveAsync(Home, "AGP-1", Ct));
+        await Assert.ThrowsAsync<PluginAccessDeniedException>(
+            () => data.AsUser(Alice).Graph.GetForSubjectAsync(Home, "agileplanner://pipeline/1", Ct));
+        Assert.Empty(_graph.Calls);
+    }
+
+    [Fact]
+    public async Task Graph_writes_are_refused_in_a_project_the_user_cannot_edit()
+    {
+        // graph:write granted, but Alice can only edit Home — the capability is a ceiling, not a
+        // grant of the user's rights.
+        await Assert.ThrowsAsync<PluginAccessDeniedException>(
+            () => Data().AsUser(Alice).Graph.AttachAsync(
+                Foreign, "AGP-1", new AttachResourceDto { Input = "https://x" }, Ct));
+    }
+
+    [Fact]
+    public async Task Refreshing_a_ref_is_authorized_against_the_project_that_owns_the_ref()
+    {
+        // A ref id carries no project, so the owner has to be resolved before deciding — the same
+        // ownership rule as work items.
+        _graph.AddRef(7);
+        _resources.Add(7, Foreign);
+
+        await Assert.ThrowsAsync<PluginAccessDeniedException>(
+            () => Data().AsUser(Alice).Graph.RefreshAsync(7, Ct));
+        Assert.Empty(_graph.Calls);
+
+        _resources.Add(8, Home);
+        _graph.AddRef(8);
+        Assert.NotNull(await Data().AsUser(Alice).Graph.RefreshAsync(8, Ct));
+    }
+
+    [Fact]
+    public async Task Refreshing_a_ref_that_does_not_exist_is_not_found_rather_than_denied()
+    {
+        Assert.Null(await Data().AsUser(Alice).Graph.RefreshAsync(999, Ct));
+    }
+
+    [Fact]
+    public async Task A_permitted_attach_reaches_the_graph_named_as_the_acting_user()
+    {
+        var link = await Data().AsUser(Alice).Graph.AttachAsync(
+            Home, "AGP-1", new AttachResourceDto { Input = "https://ci.example/job/1" }, Ct);
+
+        Assert.NotNull(link);
+        Assert.Contains($"attach:{Home}:AGP-1", _graph.Calls);
+        Assert.Equal("alice", _graph.LastCreatedBy);
+    }
+
+    [Fact]
+    public async Task A_graph_write_counts_against_the_write_ceiling()
+    {
+        // Attaching is a write like any other; excluding it would leave a hole in the rail.
+        var data = Data();
+        for (var i = 0; i < PluginDataLimits.MaxWritesPerRequest; i++)
+        {
+            await data.AsUser(Alice).Graph.AttachAsync(
+                Home, "AGP-1", new AttachResourceDto { Input = $"https://ci.example/{i}" }, Ct);
+        }
+
+        await Assert.ThrowsAsync<PluginQuotaExceededException>(
+            () => data.AsUser(Alice).Graph.AttachAsync(
+                Home, "AGP-1", new AttachResourceDto { Input = "https://one.too/many" }, Ct));
     }
 }

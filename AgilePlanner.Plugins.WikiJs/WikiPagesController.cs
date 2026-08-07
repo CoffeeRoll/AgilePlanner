@@ -47,7 +47,7 @@ public sealed class PublishRequirementPageDto
 [Route("api/v1/wikijs")]
 public sealed partial class WikiPagesController(
     WikiJsResourceProvider _wiki,
-    IResourceGraph _graph,
+    IPluginData<WikiJsPlugin> _data,
     IProjectAccess _access,
     IPluginGate _gate) : PluginControllerBase
 {
@@ -71,7 +71,8 @@ public sealed partial class WikiPagesController(
         {
             return BadRequest("RequirementRef must look like REQ-7.");
         }
-        if (await _graph.ResolveAsync(dto.ProjectId, dto.RequirementRef, ct) is null)
+        var graph = _data.AsUser(User).Graph;
+        if (await graph.ResolveAsync(dto.ProjectId, dto.RequirementRef, ct) is null)
         {
             return NotFound($"No requirement {dto.RequirementRef} in this project.");
         }
@@ -91,8 +92,8 @@ public sealed partial class WikiPagesController(
 
         // Keep the graph linked; idempotent on repeat clicks. The subject resolves through the
         // requirement provider, so this plugin never touches core requirement data.
-        await _graph.AttachAsync(dto.ProjectId, dto.RequirementRef,
-            new AttachResourceDto { Input = page.Url, Relation = "is documented by" }, CurrentUser, ct);
+        await graph.AttachAsync(dto.ProjectId, dto.RequirementRef,
+            new AttachResourceDto { Input = page.Url, Relation = "is documented by" }, ct);
 
         return Ok(new WikiPageLinkDto { Url = page.Url, EditUrl = page.EditUrl });
     }

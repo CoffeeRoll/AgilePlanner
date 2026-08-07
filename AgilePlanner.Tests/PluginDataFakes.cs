@@ -254,6 +254,92 @@ internal sealed class FakeMemberService : IProjectMemberService
     public Task<bool> UpdateRoleAsync(long projectId, Guid userId, int role) => throw new NotSupportedException();
 }
 
+/// <summary>Records what reached the unauthorized graph seam — the point of the tests is that
+/// nothing does unless the authorizer allowed it first.</summary>
+#pragma warning disable CS0618 // Deliberately implementing the obsolete seam under test.
+internal sealed class FakeResourceGraph : IResourceGraph
+{
+    private readonly Dictionary<long, ResourceRefDto> _refs = [];
+
+    public List<string> Calls { get; } = [];
+    public string? LastCreatedBy { get; private set; }
+
+    public ResourceRefDto AddRef(long id, string url = "https://ci.example/job/1")
+    {
+        var reference = new ResourceRefDto { Id = id, Url = url, Title = $"Ref {id}" };
+        _refs[id] = reference;
+        return reference;
+    }
+
+    public Task<ResourceLinkDto?> AttachAsync(
+        long projectId, ResourceDescriptor subject, AttachResourceDto input, string createdBy, CancellationToken ct)
+    {
+        Calls.Add($"attach:{projectId}:{subject.Uri}");
+        LastCreatedBy = createdBy;
+        return Task.FromResult<ResourceLinkDto?>(new ResourceLinkDto { Id = 1 });
+    }
+
+    public Task<ResourceLinkDto?> AttachAsync(
+        long projectId, string subjectInput, AttachResourceDto input, string createdBy, CancellationToken ct)
+    {
+        Calls.Add($"attach:{projectId}:{subjectInput}");
+        LastCreatedBy = createdBy;
+        return Task.FromResult<ResourceLinkDto?>(new ResourceLinkDto { Id = 1 });
+    }
+
+    public Task<ResourceRefDto?> ResolveAsync(long projectId, string input, CancellationToken ct)
+    {
+        Calls.Add($"resolve:{projectId}:{input}");
+        return Task.FromResult<ResourceRefDto?>(new ResourceRefDto { Id = 0, Title = input });
+    }
+
+    public Task<IReadOnlyList<ResourceLinkDto>> GetForSubjectAsync(long projectId, string subjectUri, CancellationToken ct)
+    {
+        Calls.Add($"links:{projectId}:{subjectUri}");
+        return Task.FromResult<IReadOnlyList<ResourceLinkDto>>([]);
+    }
+
+    public Task<ResourceRefDto?> RefreshAsync(long refId, CancellationToken ct)
+    {
+        Calls.Add($"refresh:{refId}");
+        return Task.FromResult(_refs.GetValueOrDefault(refId));
+    }
+
+    public Task<IReadOnlyDictionary<string, ResourceRefDto>> GetRefsByUrlsAsync(
+        long projectId, IReadOnlyCollection<string> urls, CancellationToken ct)
+    {
+        Calls.Add($"refsByUrl:{projectId}");
+        return Task.FromResult<IReadOnlyDictionary<string, ResourceRefDto>>(
+            _refs.Values.Where(r => r.Url is not null && urls.Contains(r.Url))
+                .ToDictionary(r => r.Url!, r => r));
+    }
+}
+#pragma warning restore CS0618
+
+/// <summary>Resource refs by id, for resolving a ref's owning project.</summary>
+internal sealed class FakeResourceRepository : IResourceRepository
+{
+    private readonly Dictionary<long, ResourceRef> _refs = [];
+
+    public void Add(long id, long projectId) => _refs[id] = new ResourceRef { Id = id, ProjectId = projectId };
+
+    public Task<ResourceRef?> GetRefByIdAsync(long id) => Task.FromResult(_refs.GetValueOrDefault(id));
+
+    public Task<ResourceRef?> GetRefByUriAsync(long projectId, string uri) => throw new NotSupportedException();
+    public Task<IReadOnlyList<ResourceRef>> GetRefsByIdsAsync(IReadOnlyList<long> ids) => throw new NotSupportedException();
+    public Task<ResourceRef> AddRefAsync(ResourceRef reference) => throw new NotSupportedException();
+    public Task<ResourceRef> UpdateRefAsync(ResourceRef reference) => throw new NotSupportedException();
+    public Task<ResourceLink?> GetLinkByIdAsync(long id) => throw new NotSupportedException();
+    public Task<IReadOnlyList<ResourceLink>> GetLinksForRefAsync(long refId) => throw new NotSupportedException();
+    public Task<IReadOnlyDictionary<string, ResourceRef>> GetRefsByUrlsAsync(
+        long projectId, IReadOnlyCollection<string> urls) => throw new NotSupportedException();
+    public Task<IReadOnlyDictionary<string, int>> GetLinkCountsForSubjectsAsync(
+        long projectId, IReadOnlyCollection<string> subjectUris) => throw new NotSupportedException();
+    public Task<ResourceLink?> FindLinkAsync(long sourceRefId, long targetRefId, string relation) => throw new NotSupportedException();
+    public Task<ResourceLink> AddLinkAsync(ResourceLink link) => throw new NotSupportedException();
+    public Task<bool> DeleteLinkAsync(long id) => throw new NotSupportedException();
+}
+
 internal sealed class FakePluginEnablement(params long[] enabledIn) : IPluginEnablement
 {
     private readonly HashSet<long> _enabled = [.. enabledIn];

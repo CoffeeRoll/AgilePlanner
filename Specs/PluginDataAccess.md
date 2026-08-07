@@ -422,10 +422,41 @@ settings, and every transition it does make is audited as performed by the plugi
 
 ## Migration from the current seams
 
-`IWorkItemAccess` and `IEstimateWriter` become thin wrappers over `IPluginData` (retaining today's
-project-scoping) and are marked obsolete; poker moves to the new API in the same change. `IResourceGraph`
-keeps its shape but starts taking a caller context — it currently attaches links with no permission
-check at all, relying on the calling plugin's controller.
+**Done.** `IWorkItemAccess`, `IEstimateWriter` and `IResourceGraph` are all `[Obsolete]`, with
+messages naming what to use instead. They are **kept working, not deleted**: an out-of-tree plugin
+built against them should get a compiler warning telling it where to go, not a DI failure at startup.
+Nothing in-tree uses them — the build is clean of `CS0618`, which is how that stays true.
+
+They differ from the replacement in ways worth naming, since "use the new one" is not self-evidently
+better:
+
+| Seam | What it actually did |
+| --- | --- |
+| `IWorkItemAccess` | Trusted the CALLING plugin to pass a project it had already authorized |
+| `IEstimateWriter` | Wrote through the repository — bypassing card-service invariants and lifecycle hooks — and took the actor as a *string*, with no principal to check against |
+| `IResourceGraph` | Attached links with **no permission check at all** |
+
+Rather than "keeping its shape and taking a caller context", the graph moved onto the scope as
+`IPluginDataScope.Graph`. It had to: `IResourceGraph` is injected directly from DI with no plugin
+identity attached, so the host cannot tell *which* plugin is calling — and without that there is
+nothing to check a capability against. `IResourceGraph` remains the implementation `IGraphData` runs
+on, now behind the authorizer.
+
+All four in-tree plugins moved and now declare manifests:
+
+| Plugin | Capabilities | Why |
+| --- | --- | --- |
+| Planning poker | `workitems:read`, `workitems:write` | Shows the task being pointed; writes the agreed estimate |
+| Jenkins | `graph:read`, `graph:write` | Reads each pipeline's CI-job status; attaches references to pipelines |
+| Wiki.js | `graph:read`, `graph:write` | Checks the requirement exists; links its wiki page back |
+| Gitea | `graph:write` | Links a created branch back to its task |
+
+None declares `RequiresSystemActor`: every one of these happens because a person clicked something.
+
+**Operational consequence, stated plainly.** Deny-by-default is now real for these plugins. Until a
+system admin approves each manifest on the System settings page, their capabilities resolve to the
+empty set and the operations above are refused. That is the design working — but it means an existing
+deployment needs four approvals after this change, not zero.
 
 ## Phasing
 
@@ -449,8 +480,10 @@ check at all, relying on the calling plugin's controller.
    here are still open: cross-project **graph references** (§D) and **cancellation reaching the core
    services** plus an `AsPlugin` timeout (§G). The sprint surface is reads plus membership; creating,
    activating and completing sprints is not exposed.
-5. **Migrate + deprecate.** Poker onto the new API; `IEstimateWriter`/`IWorkItemAccess` obsoleted;
-   `IResourceGraph` gains caller context.
+5. **Migrate + deprecate.** Done — see *Migration from the current seams*. Poker, Jenkins, Wiki.js
+   and Gitea all moved onto `IPluginData`; `IWorkItemAccess`, `IEstimateWriter` and `IResourceGraph`
+   are obsolete but still registered; the graph gained its caller context as
+   `IPluginDataScope.Graph` rather than by changing `IResourceGraph`'s signature.
 
 ## Decisions
 

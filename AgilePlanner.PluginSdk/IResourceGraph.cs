@@ -1,4 +1,5 @@
 using AgilePlanner.Dtos.Planner;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,6 +12,15 @@ namespace AgilePlanner.PluginSdk;
 /// identified by its canonical URI (e.g. <c>agileplanner://myfeature/{id}</c>) or a full
 /// <see cref="ResourceDescriptor"/> — never by a per-entity core method.
 /// </summary>
+/// <remarks>
+/// Superseded for plugins by <see cref="IGraphData"/> (via <see cref="IPluginData{TPlugin}"/>). The
+/// difference is not ergonomics: this interface performs NO permission check of its own — it was
+/// written to trust the calling plugin's controller to have done it. That is exactly the assumption
+/// Specs/PluginDataAccess.md exists to remove.
+/// </remarks>
+[Obsolete("Superseded by IPluginData<TPlugin>: data.AsUser(User).Graph. This interface attaches " +
+    "links with no permission check, trusting the caller; the data API requires graph:read/graph:write " +
+    "and checks the acting user against the owning project. See Specs/PluginDataAccess.md.")]
 public interface IResourceGraph
 {
     /// <summary>Ensures the subject's own node exists (upserted from <paramref name="subject"/>),

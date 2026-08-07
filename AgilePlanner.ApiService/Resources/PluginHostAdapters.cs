@@ -34,6 +34,9 @@ public sealed class ProjectAccessAdapter(IProjectMemberService _members) : IProj
 
 /// <summary>Read-only work-item access for plugins. The project scope is enforced HERE, not
 /// trusted from the caller: an item from another project is reported as missing.</summary>
+/// <remarks>Kept working, not deleted: an out-of-tree plugin built against the obsolete contract
+/// should get a compiler warning telling it what to move to, not a DI failure at startup.</remarks>
+[Obsolete("Backs the obsolete IWorkItemAccess. New code uses IPluginData<TPlugin>.")]
 public sealed class WorkItemAccessAdapter(ICardService _cards) : IWorkItemAccess
 {
     public async Task<CardDto?> GetAsync(long projectId, long cardId, CancellationToken ct)
@@ -45,6 +48,10 @@ public sealed class WorkItemAccessAdapter(ICardService _cards) : IWorkItemAccess
 
 /// <summary>The one core mutation plugins may perform: writing an agreed estimate onto a work
 /// item. Deliberately a field-level update — nothing else on the card is touched.</summary>
+/// <remarks>Note what this does NOT do, and why it is superseded: it writes through the repository,
+/// so it bypasses the card service's invariants and lifecycle hooks, and it takes the actor as a
+/// STRING with no principal to check anything against.</remarks>
+[Obsolete("Backs the obsolete IEstimateWriter. New code uses IPluginData<TPlugin>.")]
 public sealed class EstimateWriterAdapter(
     ICardRepository _cards,
     ILogger<EstimateWriterAdapter> _logger) : IEstimateWriter

@@ -18,17 +18,33 @@ public sealed class JenkinsOptions : ProviderEndpointOptions
 /// refs), the build runner, and the whole Pipelines FEATURE (its own Postgres schema, repositories,
 /// services, "PL-n" resource provider, and controllers at api/v1/pipelines, api/v1/stagetemplates,
 /// api/v1/resources/pipelines, discovered via application parts). Core knows none of it; the plugin
-/// consumes only SDK contracts (IResourceGraph, IProjectAccess, IPluginGate).
+/// consumes only SDK contracts (IPluginData, IProjectAccess, IPluginGate).
 /// </summary>
-public sealed class JenkinsPlugin : IAgilePlannerPlugin
+public sealed class JenkinsPlugin : IAgilePlannerPluginWithContext, IPluginCapabilityDeclaration
 {
     public string Name => "Jenkins";
 
-    public void ConfigureServices(IServiceCollection services, IConfiguration configuration)
+    /// <summary>
+    /// Pipelines are graph nodes: the browse list reads each pipeline's own CI-job ref for its
+    /// status, and users attach references to a pipeline. Jenkins never touches work items, and
+    /// every operation here is someone opening a page or clicking attach.
+    /// </summary>
+    public PluginCapabilityManifest Capabilities => new()
     {
+        Required = [PluginCapabilities.GraphRead, PluginCapabilities.GraphWrite],
+        RequiresSystemActor = false,
+        Rationale = "Reads each pipeline's CI-job status from the graph and attaches references to pipelines.",
+    };
+
+    public void ConfigureServices(PluginSetupContext context)
+    {
+        var services = context.Services;
+        var configuration = context.Configuration;
+
         services.Configure<JenkinsOptions>(configuration.GetSection(JenkinsOptions.SectionName));
         services.AddHttpClient("resource-provider", client => client.Timeout = TimeSpan.FromSeconds(4));
         services.AddScoped<IResourceProvider, JenkinsResourceProvider>();
+        services.AddPluginData<JenkinsPlugin>(context.Identity);
         // CI capability: triggering builds of linked Jenkins jobs. The trigger client is
         // COOKIE-LESS on purpose (Jenkins session cookies are carried per attempt by the
         // runner itself — crumbs are session-bound — and a shared cookie container would
@@ -53,4 +69,7 @@ public sealed class JenkinsPlugin : IAgilePlannerPlugin
         // "PL-3" refs resolve/search through the shared graph like any provider.
         services.AddScoped<IResourceProvider, PipelineResourceProvider>();
     }
+
+    /// <summary>Unused: the loader calls the context overload for plugins that implement it.</summary>
+    public void ConfigureServices(IServiceCollection services, IConfiguration configuration) { }
 }

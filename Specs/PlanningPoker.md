@@ -3,6 +3,12 @@
 **Status:** IMPLEMENTED (Aug 2026). See "As built" at the end for the three places the
 implementation deviated from this draft.
 
+> **Superseded in part.** The `IWorkItemAccess` / `IEstimateWriter` seams this document designs are
+> now `[Obsolete]`. Poker reaches core data through `IPluginData<PlanningPokerPlugin>` and declares
+> a capability manifest (`workitems:read`, `workitems:write`) that a system admin must approve —
+> see `Specs/PluginDataAccess.md`. The reasoning below about *why* the seams were narrow still holds;
+> the mechanism moved. This document is kept as the record of what was built, not as current guidance.
+
 ## Goal
 
 Planning poker is a **ceremony**, not part of the planning domain: teams that don't point stories

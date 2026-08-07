@@ -19,10 +19,18 @@ namespace AgilePlanner.ApiService.Resources;
 /// (Specs/PluginDataAccess.md §B). Deliberately TOTAL: a record whose owner cannot be resolved is
 /// reported as unknown and the caller denies, never default-allows.
 /// </summary>
-public sealed class OwningProjectResolver(ICardService _cards, ICommentService _comments, ISprintService _sprints)
+public sealed class OwningProjectResolver(
+    ICardService _cards,
+    ICommentService _comments,
+    ISprintService _sprints,
+    IResourceRepository _resources)
 {
     /// <summary>The project that owns the work item, or null when it does not exist.</summary>
     public Task<long?> OfWorkItemAsync(long cardId) => _cards.GetProjectIdAsync(cardId);
+
+    /// <summary>The project that owns the graph reference, or null when it does not exist.</summary>
+    public async Task<long?> OfResourceRefAsync(long refId)
+        => (await _resources.GetRefByIdAsync(refId))?.ProjectId;
 
     /// <summary>A comment belongs to its work item, which belongs to a project.</summary>
     public async Task<long?> OfCommentAsync(long commentId)
@@ -85,6 +93,9 @@ public sealed class PluginDataDependencies(
     IProjectMemberService members,
     OwningProjectResolver owners,
     PluginAuthorizer authorizer,
+#pragma warning disable CS0618 // The unauthorized graph seam: reached only from behind an authorizer.
+    IResourceGraph graph,
+#pragma warning restore CS0618
     ApplicationDbContext db,
     ILogger<PluginDataService> logger)
 {
@@ -94,6 +105,11 @@ public sealed class PluginDataDependencies(
     public IProjectMemberService Members { get; } = members;
     public OwningProjectResolver Owners { get; } = owners;
     public PluginAuthorizer Authorizer { get; } = authorizer;
+
+#pragma warning disable CS0618
+    public IResourceGraph Graph { get; } = graph;
+#pragma warning restore CS0618
+
     public ApplicationDbContext Db { get; } = db;
     public ILogger Logger { get; } = logger;
 }
@@ -141,6 +157,7 @@ public sealed class PluginDataService(PluginIdentity _identity, PluginDataDepend
 
     private sealed class Scope(PluginCallContext context) : IPluginDataScope
     {
+        public IGraphData Graph { get; } = new GraphData(context);
         public IWorkItemData WorkItems { get; } = new WorkItemData(context);
         public ICommentData Comments { get; } = new CommentData(context);
         public ISprintData Sprints { get; } = new SprintData(context);
@@ -174,6 +191,10 @@ internal sealed class PluginCallContext(
     public ICommentService Comments => Deps.Comments;
     public ISprintService Sprints => Deps.Sprints;
     public OwningProjectResolver Owners => Deps.Owners;
+
+#pragma warning disable CS0618 // Superseded for plugins; still the host's own graph contract.
+    public IResourceGraph Graph => Deps.Graph;
+#pragma warning restore CS0618
 
     /// <summary>Authorizes against the record's owning project, or throws.</summary>
     public Task AuthorizeAsync(string capability, long projectId, bool isWrite, CancellationToken ct)
@@ -556,5 +577,60 @@ internal sealed class SprintData(PluginCallContext _ctx) : ISprintData
         }
 
         return await _ctx.WriteAsync(() => _ctx.Cards.AssignToSprintAsync(cardId, sprintId)) is not null;
+    }
+}
+
+/// <summary>
+/// The reference graph, authorized per call. The underlying <see cref="IResourceGraph"/> attaches
+/// links with no permission check at all — it was written to trust the calling plugin's controller.
+/// This is the seam that stops trusting it.
+/// </summary>
+internal sealed class GraphData(PluginCallContext _ctx) : IGraphData
+{
+    public async Task<ResourceRefDto?> ResolveAsync(long projectId, string input, CancellationToken ct)
+    {
+        await _ctx.AuthorizeAsync(PluginCapabilities.GraphRead, projectId, isWrite: false, ct);
+        return await _ctx.Graph.ResolveAsync(projectId, input, ct);
+    }
+
+    public async Task<IReadOnlyList<ResourceLinkDto>> GetForSubjectAsync(
+        long projectId, string subjectUri, CancellationToken ct)
+    {
+        await _ctx.AuthorizeAsync(PluginCapabilities.GraphRead, projectId, isWrite: false, ct);
+        return await _ctx.Graph.GetForSubjectAsync(projectId, subjectUri, ct);
+    }
+
+    public async Task<ResourceRefDto?> RefreshAsync(long refId, CancellationToken ct)
+    {
+        // A ref id carries no project, so resolve the owner before deciding anything — the same rule
+        // as everywhere else: authority follows the record, not the caller's context.
+        var projectId = await _ctx.Owners.OfResourceRefAsync(refId);
+        if (projectId is null)
+        {
+            return null;
+        }
+        await _ctx.AuthorizeAsync(PluginCapabilities.GraphRead, projectId.Value, isWrite: false, ct);
+        return await _ctx.Graph.RefreshAsync(refId, ct);
+    }
+
+    public async Task<IReadOnlyDictionary<string, ResourceRefDto>> GetRefsByUrlsAsync(
+        long projectId, IReadOnlyCollection<string> urls, CancellationToken ct)
+    {
+        await _ctx.AuthorizeAsync(PluginCapabilities.GraphRead, projectId, isWrite: false, ct);
+        return await _ctx.Graph.GetRefsByUrlsAsync(projectId, urls, ct);
+    }
+
+    public async Task<ResourceLinkDto?> AttachAsync(
+        long projectId, ResourceDescriptor subject, AttachResourceDto input, CancellationToken ct)
+    {
+        await _ctx.AuthorizeAsync(PluginCapabilities.GraphWrite, projectId, isWrite: true, ct);
+        return await _ctx.WriteAsync(() => _ctx.Graph.AttachAsync(projectId, subject, input, _ctx.AuthorName, ct));
+    }
+
+    public async Task<ResourceLinkDto?> AttachAsync(
+        long projectId, string subjectInput, AttachResourceDto input, CancellationToken ct)
+    {
+        await _ctx.AuthorizeAsync(PluginCapabilities.GraphWrite, projectId, isWrite: true, ct);
+        return await _ctx.WriteAsync(() => _ctx.Graph.AttachAsync(projectId, subjectInput, input, _ctx.AuthorName, ct));
     }
 }

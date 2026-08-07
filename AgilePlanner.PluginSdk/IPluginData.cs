@@ -39,9 +39,15 @@ public static class PluginCapabilities
     /// <summary>Sprint membership and scheduling.</summary>
     public const string SprintsWrite = "sprints:write";
 
-    // Reserved for surfaces not yet built. Declared here so the vocabulary lives in one place and
-    // grants written today stay meaningful.
+    /// <summary>Read the reference graph — resolve refs, list a subject's links.</summary>
+    public const string GraphRead = "graph:read";
+
+    /// <summary>Attach references. Split from reading for the same reason writing is split
+    /// everywhere else: a plugin that shows links rarely needs to create them.</summary>
     public const string GraphWrite = "graph:write";
+
+    // Reserved for a surface not yet built. Declared here so the vocabulary lives in one place and
+    // grants written today stay meaningful.
     public const string ProjectsAdmin = "projects:admin";
 }
 
@@ -108,6 +114,7 @@ public interface IPluginDataScope
     IWorkItemData WorkItems { get; }
     ICommentData Comments { get; }
     ISprintData Sprints { get; }
+    IGraphData Graph { get; }
 }
 
 /// <summary>
@@ -202,6 +209,48 @@ public interface ISprintData
     /// item does not exist. The sprint must belong to the item's own project.
     /// Requires <see cref="PluginCapabilities.SprintsWrite"/>.</summary>
     Task<bool> SetWorkItemSprintAsync(long cardId, long? sprintId, CancellationToken ct);
+}
+
+/// <summary>
+/// The reference graph, authorized per call — the same operations as <see cref="IResourceGraph"/>,
+/// but through a caller context rather than trusting the calling plugin's controller to have checked.
+/// </summary>
+/// <remarks>
+/// The subject is always identified by its canonical URI (e.g. <c>agileplanner://myfeature/{id}</c>)
+/// or a full <see cref="ResourceDescriptor"/>, so a plugin's own entities can be first-class graph
+/// nodes without core knowing the entity type.
+/// </remarks>
+public interface IGraphData
+{
+    /// <summary>Resolves raw input (a ref like "REQ-7", a URL, …) to a preview without persisting
+    /// anything. Null when no provider claims it.
+    /// Requires <see cref="PluginCapabilities.GraphRead"/>.</summary>
+    Task<ResourceRefDto?> ResolveAsync(long projectId, string input, CancellationToken ct);
+
+    /// <summary>Every edge touching the subject node, both directions.
+    /// Requires <see cref="PluginCapabilities.GraphRead"/>.</summary>
+    Task<IReadOnlyList<ResourceLinkDto>> GetForSubjectAsync(long projectId, string subjectUri, CancellationToken ct);
+
+    /// <summary>Re-reads live metadata for a stored ref through its provider (e.g. a build's current
+    /// status). Null when the ref does not exist.
+    /// Requires <see cref="PluginCapabilities.GraphRead"/>.</summary>
+    Task<ResourceRefDto?> RefreshAsync(long refId, CancellationToken ct);
+
+    /// <summary>Refs by browser URL — a batched lookup for list enrichment.
+    /// Requires <see cref="PluginCapabilities.GraphRead"/>.</summary>
+    Task<IReadOnlyDictionary<string, ResourceRefDto>> GetRefsByUrlsAsync(
+        long projectId, IReadOnlyCollection<string> urls, CancellationToken ct);
+
+    /// <summary>Upserts the subject's node and links it to the resolved input. Idempotent; null when
+    /// nothing could resolve. Requires <see cref="PluginCapabilities.GraphWrite"/>.</summary>
+    Task<ResourceLinkDto?> AttachAsync(
+        long projectId, ResourceDescriptor subject, AttachResourceDto input, CancellationToken ct);
+
+    /// <summary>As above, but the SUBJECT is itself resolved from raw input — so a plugin can link
+    /// subjects owned elsewhere without describing them.
+    /// Requires <see cref="PluginCapabilities.GraphWrite"/>.</summary>
+    Task<ResourceLinkDto?> AttachAsync(
+        long projectId, string subjectInput, AttachResourceDto input, CancellationToken ct);
 }
 
 /// <summary>Host-implemented; mints a data accessor bound to one plugin's identity.</summary>

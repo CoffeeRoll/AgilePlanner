@@ -107,14 +107,22 @@ public partial class Program
         // SDK-facing IResourceGraph (the subject-agnostic surface feature plugins consume).
         builder.Services.AddScoped<ResourceService>();
         builder.Services.AddScoped<IResourceService>(sp => sp.GetRequiredService<ResourceService>());
+        // IResourceGraph is now what IPluginData's Graph area calls THROUGH, after authorizing.
+        // Still injectable directly for out-of-tree plugins mid-migration — see its [Obsolete].
+#pragma warning disable CS0618
         builder.Services.AddScoped<IResourceGraph>(sp => sp.GetRequiredService<ResourceService>());
+#pragma warning restore CS0618
         // Host-context contracts for plugin controllers (membership gates + plugin-gate view),
         // plus the narrow work-item seams feature plugins use to reference core data.
         builder.Services.AddScoped<IProjectAccess, ProjectAccessAdapter>();
         builder.Services.AddScoped<IPluginGate, PluginGateAdapter>();
+        builder.Services.AddScoped<IUserDirectory, UserDirectoryAdapter>();
+        // Superseded by IPluginData (Specs/PluginDataAccess.md) and unused in-tree. Still registered
+        // so an out-of-tree plugin built against them keeps working while it migrates.
+#pragma warning disable CS0618
         builder.Services.AddScoped<IWorkItemAccess, WorkItemAccessAdapter>();
         builder.Services.AddScoped<IEstimateWriter, EstimateWriterAdapter>();
-        builder.Services.AddScoped<IUserDirectory, UserDirectoryAdapter>();
+#pragma warning restore CS0618
         // Authorized plugin data access (Specs/PluginDataAccess.md). Every plugin data operation
         // funnels through PluginAuthorizer — the single implementation of the enforcement rule.
         builder.Services.AddScoped<IPluginEnablement, PluginEnablementAdapter>();

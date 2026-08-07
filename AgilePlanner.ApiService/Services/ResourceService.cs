@@ -21,6 +21,8 @@ namespace AgilePlanner.ApiService.Services;
 /// Also implements the SDK's <see cref="IResourceGraph"/>, the subject-agnostic surface feature
 /// plugins use to join the graph without any per-entity core code.
 /// </summary>
+#pragma warning disable CS0618 // IResourceGraph is obsolete for PLUGINS; this is the implementation
+                              // it and the authorized IGraphData both run on.
 public class ResourceService(
     IResourceRepository _resources,
     ICardRepository _cards,
@@ -401,3 +403,4 @@ public class ResourceService(
         LastSyncedAt = d.Synced ? DateTime.UtcNow : null,
     };
 }
+#pragma warning restore CS0618
