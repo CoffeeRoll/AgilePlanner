@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Logging;
 using System;
@@ -90,8 +90,11 @@ public static class PluginLoader
                 }
 
                 // Catalogued so the system-settings page can list it and the PluginGate can
-                // map its services back to it for enable/disable.
-                PluginCatalog.Register(plugin.Name, assembly);
+                // map its services back to it for enable/disable. The capability manifest (when
+                // declared) rides along: it is what the approval UI shows and the ceiling grants
+                // are clamped to.
+                PluginCatalog.Register(
+                    plugin.Name, assembly, (plugin as IPluginCapabilityDeclaration)?.Capabilities);
                 logger.LogInformation("Loaded plugin '{Plugin}' from {Dir}", plugin.Name, pluginDir);
             }
         }

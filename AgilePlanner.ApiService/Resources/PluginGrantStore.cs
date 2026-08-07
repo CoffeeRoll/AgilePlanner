@@ -1,0 +1,213 @@
+using AgilePlanner.DataAccess.PlannerContext.Data;
+using AgilePlanner.PluginSdk;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AgilePlanner.ApiService.Resources;
+
+/// <summary>What a system admin has approved for a plugin, and against which manifest.</summary>
+public sealed record PluginSystemGrant(IReadOnlyList<string> Capabilities, string? ApprovedFingerprint)
+{
+    public static readonly PluginSystemGrant None = new([], null);
+}
+
+/// <summary>One project's plugin settings, stored in <c>Project.PluginConfig</c> (jsonb).</summary>
+public sealed record PluginProjectSettings(IReadOnlyList<string> Withheld, bool SystemActorAllowed)
+{
+    public static readonly PluginProjectSettings Default = new([], false);
+}
+
+/// <summary>
+/// Reads and writes plugin capability grants (Specs/PluginDataAccess.md §C). Two tiers that can only
+/// narrow:
+/// <list type="bullet">
+///   <item><b>System</b> (<c>SystemSettings</c>): may this plugin ever use this capability — the ceiling.</item>
+///   <item><b>Project</b> (<c>Project.PluginConfig</c>): withhold capabilities the system granted, and
+///     the <b>system-actor opt-in</b>, which is off unless this project says otherwise.</item>
+/// </list>
+/// The manifest is a hard ceiling above both: a capability the plugin never declared is never
+/// granted, so an edited settings row cannot conjure access.
+/// </summary>
+public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantStore
+{
+    public const string GrantsSuffix = ":grants";
+    public const string FingerprintSuffix = ":grants:manifest";
+
+    /// <summary>Key under which a plugin's settings live inside a project's PluginConfig blob.</summary>
+    private const string ProjectConfigRoot = "plugins";
+
+    // ---- reads used by the authorizer ----
+
+    public async Task<bool> HasCapabilityAsync(string pluginName, long projectId, string capability, CancellationToken ct)
+    {
+        var effective = await EffectiveCapabilitiesAsync(pluginName, projectId, ct);
+        return effective.Contains(capability, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public async Task<bool> IsSystemActorAllowedAsync(string pluginName, long projectId, CancellationToken ct)
+    {
+        // The plugin must have DECLARED it (otherwise the toggle is meaningless) and the project
+        // must have opted in. Default is off — see D1.
+        var manifest = PluginCatalog.FindByName(pluginName)?.Capabilities;
+        if (manifest?.RequiresSystemActor != true)
+        {
+            return false;
+        }
+        var settings = await GetProjectSettingsAsync(pluginName, projectId, ct);
+        return settings.SystemActorAllowed;
+    }
+
+    /// <summary>
+    /// The capabilities this plugin may actually use in this project:
+    /// <c>manifest ∩ system-approved ∩ not-withheld-by-project</c>, and nothing at all when the
+    /// approved manifest fingerprint no longer matches what the plugin now asks for.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> EffectiveCapabilitiesAsync(
+        string pluginName, long projectId, CancellationToken ct)
+    {
+        var manifest = PluginCatalog.FindByName(pluginName)?.Capabilities;
+        if (manifest is null)
+        {
+            return []; // declared nothing → gets nothing
+        }
+
+        var granted = await GetSystemGrantAsync(pluginName, ct);
+
+        // Re-approval on change: if the plugin now asks for something different from what was
+        // approved, the whole grant is stale and withheld until an admin looks again. Failing
+        // closed here is the point — an upgrade must never widen access silently.
+        if (granted.ApprovedFingerprint is null || granted.ApprovedFingerprint != manifest.Fingerprint())
+        {
+            return [];
+        }
+
+        var withheld = (await GetProjectSettingsAsync(pluginName, projectId, ct)).Withheld;
+
+        return manifest.All
+            .Where(c => granted.Capabilities.Contains(c, StringComparer.OrdinalIgnoreCase))
+            .Where(c => !withheld.Contains(c, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    // ---- system tier ----
+
+    public async Task<PluginSystemGrant> GetSystemGrantAsync(string pluginName, CancellationToken ct)
+    {
+        var keys = new[] { GrantsKey(pluginName), FingerprintKey(pluginName) };
+        var rows = await _db.SystemSettings.Where(s => keys.Contains(s.Key)).ToListAsync(ct);
+        var caps = rows.FirstOrDefault(r => r.Key == GrantsKey(pluginName))?.Value ?? "";
+        var fingerprint = rows.FirstOrDefault(r => r.Key == FingerprintKey(pluginName))?.Value;
+
+        return new PluginSystemGrant(
+            caps.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            string.IsNullOrWhiteSpace(fingerprint) ? null : fingerprint);
+    }
+
+    /// <summary>Approves a set of capabilities against the plugin's CURRENT manifest. Anything the
+    /// plugin didn't declare is dropped rather than stored.</summary>
+    public async Task<PluginSystemGrant> SetSystemGrantAsync(
+        string pluginName, IReadOnlyList<string> capabilities, string approvedBy, CancellationToken ct)
+    {
+        var manifest = PluginCatalog.FindByName(pluginName)?.Capabilities ?? new PluginCapabilityManifest();
+        var clamped = manifest.All
+            .Where(c => capabilities.Contains(c, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+
+        await UpsertSettingAsync(GrantsKey(pluginName), string.Join(",", clamped), approvedBy, ct);
+        await UpsertSettingAsync(FingerprintKey(pluginName), manifest.Fingerprint(), approvedBy, ct);
+        await _db.SaveChangesAsync(ct);
+
+        return new PluginSystemGrant(clamped, manifest.Fingerprint());
+    }
+
+    private static string GrantsKey(string pluginName) => $"{PluginGate.KeyPrefix}{pluginName}{GrantsSuffix}";
+    private static string FingerprintKey(string pluginName) => $"{PluginGate.KeyPrefix}{pluginName}{FingerprintSuffix}";
+
+    private async Task UpsertSettingAsync(string key, string value, string by, CancellationToken ct)
+    {
+        var setting = await _db.SystemSettings.FirstOrDefaultAsync(s => s.Key == key, ct);
+        if (setting is null)
+        {
+            setting = new DataAccess.PlannerContext.Entities.Account.SystemSetting { Key = key };
+            _db.SystemSettings.Add(setting);
+        }
+        setting.Value = value;
+        setting.UpdatedAt = DateTime.UtcNow;
+        setting.UpdatedByName = by;
+    }
+
+    // ---- project tier (Project.PluginConfig jsonb) ----
+
+    public async Task<PluginProjectSettings> GetProjectSettingsAsync(
+        string pluginName, long projectId, CancellationToken ct)
+    {
+        var raw = await _db.Projects.Where(p => p.Id == projectId)
+            .Select(p => p.PluginConfig)
+            .FirstOrDefaultAsync(ct);
+        return ReadProjectSettings(raw, pluginName);
+    }
+
+    public async Task<PluginProjectSettings> SetProjectSettingsAsync(
+        string pluginName, long projectId, PluginProjectSettings settings, CancellationToken ct)
+    {
+        var project = await _db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, ct)
+            ?? throw new InvalidOperationException($"Project {projectId} not found.");
+
+        var root = project.PluginConfig is null
+            ? new JsonObject()
+            : JsonNode.Parse(project.PluginConfig.RootElement.GetRawText()) as JsonObject ?? new JsonObject();
+
+        if (root[ProjectConfigRoot] is not JsonObject plugins)
+        {
+            plugins = new JsonObject();
+            root[ProjectConfigRoot] = plugins;
+        }
+
+        // Only the plugin's own slice is rewritten; other plugins' settings are left alone.
+        plugins[pluginName] = new JsonObject
+        {
+            ["withheld"] = new JsonArray([.. settings.Withheld.Select(w => JsonValue.Create(w))]),
+            ["systemActor"] = settings.SystemActorAllowed,
+        };
+
+        project.PluginConfig = JsonDocument.Parse(root.ToJsonString());
+        project.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return settings;
+    }
+
+    /// <summary>Parsing is deliberately forgiving: malformed config must fail CLOSED (no grants,
+    /// no system actor), never throw a project's whole page over.</summary>
+    public static PluginProjectSettings ReadProjectSettings(JsonDocument? config, string pluginName)
+    {
+        if (config is null)
+        {
+            return PluginProjectSettings.Default;
+        }
+        try
+        {
+            var root = JsonNode.Parse(config.RootElement.GetRawText()) as JsonObject;
+            if (root?[ProjectConfigRoot] is not JsonObject plugins || plugins[pluginName] is not JsonObject mine)
+            {
+                return PluginProjectSettings.Default;
+            }
+            var withheld = (mine["withheld"] as JsonArray)?
+                .Select(n => n?.GetValue<string>())
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s!)
+                .ToList() ?? [];
+            var systemActor = mine["systemActor"]?.GetValue<bool>() ?? false;
+            return new PluginProjectSettings(withheld, systemActor);
+        }
+        catch
+        {
+            return PluginProjectSettings.Default;
+        }
+    }
+}

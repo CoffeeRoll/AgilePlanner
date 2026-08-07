@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Account
 {
@@ -11,10 +11,38 @@ namespace AgilePlanner.Dtos.Account
 
         /// <summary>Resource-provider keys the plugin contributes.</summary>
         public List<string> ProviderKeys { get; set; } = new();
+
+        // ---- core data access (Specs/PluginDataAccess.md) ----
+
+        /// <summary>Capabilities the plugin says it cannot work without.</summary>
+        public List<string> RequiredCapabilities { get; set; } = new();
+
+        /// <summary>Capabilities it uses when available and degrades without.</summary>
+        public List<string> OptionalCapabilities { get; set; } = new();
+
+        /// <summary>Whether it asks to act with no user present. Declaring this grants nothing —
+        /// each project opts in separately.</summary>
+        public bool RequiresSystemActor { get; set; }
+
+        /// <summary>Why the plugin says it needs these, shown at approval time.</summary>
+        public string? CapabilityRationale { get; set; }
+
+        /// <summary>Capabilities a system admin has actually approved.</summary>
+        public List<string> GrantedCapabilities { get; set; } = new();
+
+        /// <summary>True when the plugin's request has changed since it was last approved — its
+        /// grants are withheld until an admin approves again.</summary>
+        public bool NeedsReapproval { get; set; }
     }
 
     public class SetPluginEnabledDto
     {
         public bool Enabled { get; set; }
+    }
+
+    /// <summary>A system admin approving what a plugin may do with core data.</summary>
+    public class SetPluginGrantsDto
+    {
+        public List<string> Capabilities { get; set; } = new();
     }
 }

@@ -1,4 +1,4 @@
-using AgilePlanner.Plugins.PlanningPoker.Data;
+﻿using AgilePlanner.Plugins.PlanningPoker.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,13 +15,25 @@ namespace AgilePlanner.Plugins.PlanningPoker;
 /// <remarks>The plugin <b>Name</b> is the per-project enable/disable key: turning "Planning poker"
 /// off for a project (Project settings → Plugins) hides its nav item and refuses its endpoints.
 /// It replaced the old core <c>Project.EnablePoker</c> column.</remarks>
-public sealed class PlanningPokerPlugin : IAgilePlannerPlugin
+public sealed class PlanningPokerPlugin : IAgilePlannerPlugin, IPluginCapabilityDeclaration
 {
     /// <summary>Also the per-project gate key — see the frontend plugin's nav item, which hides
     /// itself when this name appears in the project's disabled-plugins list.</summary>
     public const string PluginName = "Planning poker";
 
     public string Name => PluginName;
+
+    /// <summary>
+    /// What poker needs of core work items: read the task being pointed, and write the agreed
+    /// estimate back. Nothing else — it never transitions, assigns, or deletes. There is always a
+    /// facilitator driving the room, so it never needs to act without a user.
+    /// </summary>
+    public PluginCapabilityManifest Capabilities => new()
+    {
+        Required = [PluginCapabilities.WorkItemsRead, PluginCapabilities.WorkItemsWrite],
+        RequiresSystemActor = false,
+        Rationale = "Shows the task being estimated and writes the agreed story points to it.",
+    };
 
     public void ConfigureServices(IServiceCollection services, IConfiguration configuration)
     {

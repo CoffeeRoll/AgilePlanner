@@ -641,6 +641,20 @@ export interface PluginStateDto {
   assemblyName: string;
   enabled: boolean;
   providerKeys: string[];
+  /** Core-data capabilities the plugin says it cannot work without. */
+  requiredCapabilities: string[];
+  /** Capabilities it uses when available and degrades without. */
+  optionalCapabilities: string[];
+  /** Whether it asks to act with no user present. Declaring this grants nothing — each
+   * project opts in separately. */
+  requiresSystemActor: boolean;
+  /** Why the plugin says it needs these, shown at approval time. */
+  capabilityRationale?: string | null;
+  /** Capabilities a system admin has actually approved. */
+  grantedCapabilities: string[];
+  /** True when the request changed since it was last approved — grants are withheld until
+   * an admin approves again. */
+  needsReapproval: boolean;
 }
 
 // ---- request payloads ----
@@ -870,6 +884,15 @@ export interface PipelineRunResultDto {
 export interface ProjectPluginDto {
   name: string;
   enabled: boolean;
+  /** Capabilities available here (system-approved, minus anything this project withheld). */
+  effectiveCapabilities: string[];
+  /** Capabilities this project has withheld from the plugin. */
+  withheldCapabilities: string[];
+  /** Whether the plugin asks to act without a user; when false there is nothing to decide. */
+  requiresSystemActor: boolean;
+  /** Whether THIS project lets it act without a user. Default false — an affirmative,
+   * per-project decision. */
+  systemActorAllowed: boolean;
 }
 
 export interface UpdateSprintDto {

@@ -18,9 +18,10 @@ import {
   useGetSystemPluginsQuery,
   useGetSystemUsersQuery,
   useSetPluginEnabledMutation,
+  useSetPluginGrantsMutation,
   useSetUserPermissionsMutation,
 } from "../store/api";
-import type { UserDto } from "../types";
+import type { PluginStateDto, UserDto } from "../types";
 import LinkTypesSettings from "../components/LinkTypesSettings";
 import UserAvatar from "../components/UserAvatar";
 
@@ -96,6 +97,7 @@ export default function SystemSettingsPage() {
                   </Stack>
                   {!p.enabled && <Chip size="small" color="warning" label="Disabled" />}
                 </Stack>
+                <PluginCapabilities plugin={p} />
               </Paper>
             ))}
           </Stack>
@@ -212,5 +214,77 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
         </Table>
       )}
     </Paper>
+  );
+}
+
+/**
+ * What a plugin asks to do with core data, and the system admin's approval
+ * (Specs/PluginDataAccess.md §C). Approval is recorded against the CURRENT request, so a plugin
+ * that later asks for more shows as needing re-approval and its grants stop counting until an
+ * admin looks again.
+ */
+function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
+  const [setGrants, { isLoading: saving }] = useSetPluginGrantsMutation();
+  const requested = [...plugin.requiredCapabilities, ...plugin.optionalCapabilities];
+
+  if (requested.length === 0 && !plugin.requiresSystemActor) {
+    return null; // asks for nothing — nothing to approve
+  }
+
+  const granted = new Set(plugin.grantedCapabilities);
+  const toggle = (cap: string, on: boolean) => {
+    const next = new Set(granted);
+    if (on) next.add(cap);
+    else next.delete(cap);
+    void setGrants({ name: plugin.name, capabilities: [...next] });
+  };
+
+  return (
+    <Box sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: "divider" }}>
+      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap mb={0.5}>
+        <Typography variant="caption" color="text.secondary">
+          Core data access
+        </Typography>
+        {plugin.needsReapproval && (
+          <Chip
+            size="small"
+            color="warning"
+            label="Request changed — approve again"
+            title="This plugin now asks for something different from what was approved. Its grants are withheld until you approve again."
+          />
+        )}
+      </Stack>
+
+      {plugin.capabilityRationale && (
+        <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
+          {plugin.capabilityRationale}
+        </Typography>
+      )}
+
+      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+        {requested.map((cap) => {
+          const required = plugin.requiredCapabilities.includes(cap);
+          return (
+            <Chip
+              key={cap}
+              size="small"
+              variant={granted.has(cap) ? "filled" : "outlined"}
+              color={granted.has(cap) ? "success" : "default"}
+              label={required ? `${cap} (required)` : cap}
+              disabled={saving}
+              onClick={() => toggle(cap, !granted.has(cap))}
+              title={granted.has(cap) ? "Granted — click to revoke" : "Not granted — click to approve"}
+            />
+          );
+        })}
+      </Stack>
+
+      {plugin.requiresSystemActor && (
+        <Typography variant="caption" color="text.secondary" display="block" mt={0.75}>
+          Also asks to act on its own, without a user. That is decided per project by each
+          project's admin, and is off until they turn it on.
+        </Typography>
+      )}
+    </Box>
   );
 }

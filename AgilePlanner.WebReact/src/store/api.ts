@@ -138,6 +138,18 @@ export const api = createApi({
       query: (id) => `projects/${id}/plugins`,
       providesTags: ["ProjectPlugins"],
     }),
+    // A project admin narrowing a plugin here, and deciding whether it may act with NO user.
+    setProjectPluginSettings: build.mutation<
+      ProjectPluginDto,
+      { projectId: number; name: string; withheldCapabilities: string[]; systemActorAllowed: boolean }
+    >({
+      query: ({ projectId, name, ...body }) => ({
+        url: `projects/${projectId}/plugins/${encodeURIComponent(name)}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["ProjectPlugins"],
+    }),
     // Card types + capabilities for a project (built-ins + inherited custom types).
     getCardTypes: build.query<CardTypeDefinitionDto[], number>({
       query: (projectId) => `projects/${projectId}/card-types`,
@@ -555,6 +567,16 @@ export const api = createApi({
       // Toggling changes which providers exist and how references resolve/search.
       invalidatesTags: ["SystemPlugins", "Providers", "Resources"],
     }),
+    // Approve what a plugin may do with core data. Recorded against its CURRENT request, so a
+    // plugin that later asks for more needs approving again.
+    setPluginGrants: build.mutation<PluginStateDto, { name: string; capabilities: string[] }>({
+      query: ({ name, capabilities }) => ({
+        url: `system/plugins/${encodeURIComponent(name)}/grants`,
+        method: "PUT",
+        body: { capabilities },
+      }),
+      invalidatesTags: ["SystemPlugins", "ProjectPlugins"],
+    }),
 
     // ---- Workflows (per project, per card type; New/Closed are fixed) ----
     getWorkflow: build.query<WorkflowStateDto[], { projectId: number; cardType: CardType }>({
@@ -863,6 +885,8 @@ export const {
   useDeleteStageTemplateMutation,
   useGetSystemPluginsQuery,
   useSetPluginEnabledMutation,
+  useSetPluginGrantsMutation,
+  useSetProjectPluginSettingsMutation,
   useGetLinkTypesQuery,
   useAddLinkTypeMutation,
   useDeleteLinkTypeMutation,

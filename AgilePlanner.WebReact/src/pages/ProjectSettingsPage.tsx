@@ -31,6 +31,7 @@ import {
   useDeleteProjectMutation,
   useGetMembersQuery,
   useGetProjectPluginsQuery,
+  useSetProjectPluginSettingsMutation,
   useGetProjectQuery,
   useGetUsersQuery,
   useGetWorkflowQuery,
@@ -41,7 +42,7 @@ import {
   useUpdateMemberRoleMutation,
   useUpdateProjectMutation,
 } from "../store/api";
-import { CardType, ProjectRole, ProjectType, type UserDto } from "../types";
+import { CardType, ProjectRole, ProjectType, type ProjectPluginDto, type UserDto } from "../types";
 import { cardTypeLabel, projectTypeLabel } from "../labels";
 import { useDebounced } from "../hooks/useDebounced";
 import UserAvatar from "../components/UserAvatar";
@@ -336,22 +337,27 @@ export default function ProjectSettingsPage() {
                 Plugins enabled on this server. Turning one off here hides its references,
                 search results, and actions in this project only.
               </Typography>
-              <Stack spacing={0.5}>
+              <Stack spacing={1}>
                 {projectPlugins.map((p) => (
-                  <FormControlLabel
-                    key={p.name}
-                    control={
-                      <Switch
-                        checked={!pluginsOff.includes(p.name)}
-                        onChange={(_, on) =>
-                          setPluginsOff((prev) =>
-                            on ? prev.filter((n) => n !== p.name) : [...prev, p.name],
-                          )
-                        }
-                      />
-                    }
-                    label={p.name}
-                  />
+                  <Box key={p.name}>
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={!pluginsOff.includes(p.name)}
+                          onChange={(_, on) =>
+                            setPluginsOff((prev) =>
+                              on ? prev.filter((n) => n !== p.name) : [...prev, p.name],
+                            )
+                          }
+                        />
+                      }
+                      label={p.name}
+                    />
+                    {/* Acting with no user is this project's own call — see below. */}
+                    {p.requiresSystemActor && !pluginsOff.includes(p.name) && (
+                      <UnattendedToggle projectId={projectId} plugin={p} />
+                    )}
+                  </Box>
                 ))}
               </Stack>
             </Box>
@@ -631,6 +637,53 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
         Deleting a state never touches its tasks — they appear in the board's "Off-board tasks" list until
         they're dragged into a column.
       </Typography>
+    </Box>
+  );
+}
+
+/**
+ * Whether a plugin may act in THIS project with no user present (Specs/PluginDataAccess.md D1).
+ *
+ * Deliberately separate from the plugin's on/off switch, and off by default: enabling a plugin
+ * says "I want its features here", which is bounded by whoever is using it. Letting it act
+ * unattended removes that ceiling, so it is its own affirmative decision — and system approval
+ * only says the plugin may do this somewhere, not that it may do it here.
+ *
+ * Saved immediately rather than with the Save button, because it is a permission rather than a
+ * preference and shouldn't be ambiguous about whether it took effect.
+ */
+function UnattendedToggle({ projectId, plugin }: { projectId: number; plugin: ProjectPluginDto }) {
+  const [save, { isLoading }] = useSetProjectPluginSettingsMutation();
+
+  return (
+    <Box sx={{ pl: 4, pb: 0.5 }}>
+      <FormControlLabel
+        control={
+          <Switch
+            size="small"
+            checked={plugin.systemActorAllowed}
+            disabled={isLoading}
+            onChange={(_, on) =>
+              void save({
+                projectId,
+                name: plugin.name,
+                withheldCapabilities: plugin.withheldCapabilities,
+                systemActorAllowed: on,
+              })
+            }
+          />
+        }
+        label={
+          <Box>
+            <Typography variant="body2">Allow this plugin to act on its own, without a user</Typography>
+            <Typography variant="caption" color="text.secondary">
+              Needed for background automation. Anything it does is recorded as done by the plugin.
+              {plugin.effectiveCapabilities.length > 0 &&
+                ` It may: ${plugin.effectiveCapabilities.join(", ")}.`}
+            </Typography>
+          </Box>
+        }
+      />
     </Box>
   );
 }

@@ -118,7 +118,8 @@ public partial class Program
         // Authorized plugin data access (Specs/PluginDataAccess.md). Every plugin data operation
         // funnels through PluginAuthorizer — the single implementation of the enforcement rule.
         builder.Services.AddScoped<IPluginEnablement, PluginEnablementAdapter>();
-        builder.Services.AddScoped<IPluginGrantStore, Phase1PluginGrantStore>();
+        builder.Services.AddScoped<PluginGrantStore>();
+        builder.Services.AddScoped<IPluginGrantStore>(sp => sp.GetRequiredService<PluginGrantStore>());
         builder.Services.AddScoped<PluginAuthorizer>();
         builder.Services.AddScoped<OwningProjectResolver>();
         builder.Services.AddScoped<IPluginDataFactory, PluginDataFactory>();

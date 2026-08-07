@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Controllers;
@@ -24,8 +25,37 @@ namespace AgilePlanner.ApiService.Controllers;
 [Route("api/v1/system")]
 public class SystemController(
     ApplicationDbContext db,
-    IEnumerable<IResourceProvider> allProviders) : PlannerControllerBase
+    IEnumerable<IResourceProvider> allProviders,
+    Resources.PluginGrantStore grants) : PlannerControllerBase
 {
+    /// <summary>Projects a catalogued plugin plus its capability request and approval state.</summary>
+    private async Task<PluginStateDto> ToDtoAsync(Resources.LoadedPlugin plugin, bool enabled, CancellationToken ct)
+    {
+        var manifest = plugin.Capabilities;
+        var grant = await grants.GetSystemGrantAsync(plugin.Name, ct);
+        return new PluginStateDto
+        {
+            Name = plugin.Name,
+            AssemblyName = plugin.AssemblyName,
+            Enabled = enabled,
+            // The unfiltered provider set — the gate would hide disabled plugins' providers.
+            ProviderKeys = allProviders
+                .Where(p => p.GetType().Assembly == plugin.Assembly)
+                .Select(p => p.Key)
+                .ToList(),
+            RequiredCapabilities = manifest?.Required.ToList() ?? [],
+            OptionalCapabilities = manifest?.Optional.ToList() ?? [],
+            RequiresSystemActor = manifest?.RequiresSystemActor ?? false,
+            CapabilityRationale = manifest?.Rationale,
+            GrantedCapabilities = grant.Capabilities.ToList(),
+            // A plugin that changed what it asks for must be approved again before its grants
+            // count for anything (Specs/PluginDataAccess.md §C).
+            NeedsReapproval = manifest is not null
+                && manifest.All.Count > 0
+                && grant.ApprovedFingerprint != manifest.Fingerprint(),
+        };
+    }
+
     [HttpGet("plugins")]
     public async Task<IActionResult> GetPlugins()
     {
@@ -35,17 +65,11 @@ public class SystemController(
         }
 
         var disabled = await DisabledPluginNamesAsync();
-        var result = PluginCatalog.Plugins.Select(plugin => new PluginStateDto
+        var result = new List<PluginStateDto>();
+        foreach (var plugin in PluginCatalog.Plugins)
         {
-            Name = plugin.Name,
-            AssemblyName = plugin.AssemblyName,
-            Enabled = !disabled.Contains(plugin.Name),
-            // The unfiltered provider set — the gate would hide disabled plugins' providers.
-            ProviderKeys = allProviders
-                .Where(p => p.GetType().Assembly == plugin.Assembly)
-                .Select(p => p.Key)
-                .ToList(),
-        }).ToList();
+            result.Add(await ToDtoAsync(plugin, !disabled.Contains(plugin.Name), HttpContext.RequestAborted));
+        }
         return Ok(result);
     }
 
@@ -74,16 +98,33 @@ public class SystemController(
         setting.UpdatedByName = CurrentUser;
         await db.SaveChangesAsync();
 
-        return Ok(new PluginStateDto
+        return Ok(await ToDtoAsync(plugin, dto.Enabled, HttpContext.RequestAborted));
+    }
+
+    /// <summary>
+    /// Approves what a plugin may do with core data. Approval is recorded against the plugin's
+    /// CURRENT capability request, so an upgrade that starts asking for more cannot inherit this
+    /// consent — it needs approving again (Specs/PluginDataAccess.md §C).
+    /// </summary>
+    [HttpPut("plugins/{name}/grants")]
+    public async Task<IActionResult> SetPluginGrants(string name, SetPluginGrantsDto dto)
+    {
+        if (!SystemAdmin.IsSystemAdmin(User))
         {
-            Name = plugin.Name,
-            AssemblyName = plugin.AssemblyName,
-            Enabled = dto.Enabled,
-            ProviderKeys = allProviders
-                .Where(p => p.GetType().Assembly == plugin.Assembly)
-                .Select(p => p.Key)
-                .ToList(),
-        });
+            return Forbid();
+        }
+        var plugin = PluginCatalog.FindByName(name);
+        if (plugin is null)
+        {
+            return NotFound();
+        }
+
+        // Anything the plugin never declared is dropped rather than stored: the manifest is a hard
+        // ceiling, so a stale or hand-edited grant row can never conjure access.
+        await grants.SetSystemGrantAsync(plugin.Name, dto.Capabilities, CurrentUser, HttpContext.RequestAborted);
+
+        var disabled = await DisabledPluginNamesAsync();
+        return Ok(await ToDtoAsync(plugin, !disabled.Contains(plugin.Name), HttpContext.RequestAborted));
     }
 
     // ---- Users (creator permissions) ----

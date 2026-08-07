@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
 using System.Security.Claims;
@@ -30,10 +30,8 @@ public sealed class PluginEnablementAdapter(PluginGate _gate) : IPluginEnablemen
 /// <summary>
 /// The capability grants and system-actor opt-ins an administrator has made.
 /// </summary>
-/// <remarks>
-/// Phase 2 of Specs/PluginDataAccess.md replaces the phase-1 implementation with real storage plus
-/// the approval UI. The interface exists now so the authorizer is written against the final shape.
-/// </remarks>
+/// <remarks>Implemented by <see cref="PluginGrantStore"/>: system-tier approval in SystemSettings,
+/// per-project narrowing and the system-actor opt-in in Project.PluginConfig.</remarks>
 public interface IPluginGrantStore
 {
     /// <summary>Whether this plugin may use the capability in this project.</summary>
@@ -42,21 +40,6 @@ public interface IPluginGrantStore
     /// <summary>Whether this PROJECT has opted in to letting the plugin act with no user present.
     /// Default off — see D1/D2.</summary>
     Task<bool> IsSystemActorAllowedAsync(string pluginName, long projectId, CancellationToken ct);
-}
-
-/// <summary>
-/// Phase-1 grant store. Capabilities are allowed (the exposed surface is exactly the two operations
-/// plugins already had, so this grants no new powers), and system-actor mode is DENIED outright
-/// because the per-project opt-in it requires has no storage or UI until phase 2. Failing closed
-/// here means the risky mode cannot be reached during the intermediate state.
-/// </summary>
-public sealed class Phase1PluginGrantStore : IPluginGrantStore
-{
-    public Task<bool> HasCapabilityAsync(string pluginName, long projectId, string capability, CancellationToken ct)
-        => Task.FromResult(true);
-
-    public Task<bool> IsSystemActorAllowedAsync(string pluginName, long projectId, CancellationToken ct)
-        => Task.FromResult(false);
 }
 
 /// <summary>
