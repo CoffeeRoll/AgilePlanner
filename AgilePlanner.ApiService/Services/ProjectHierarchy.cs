@@ -36,6 +36,27 @@ public static class ProjectHierarchy
         return true;
     }
 
+    /// <summary>
+    /// First explicit ConfirmDirectClose setting up the chain; default is ASK (true).
+    /// </summary>
+    /// <remarks>Default on because closing stamps CompletedAt — which drives burndown, velocity and
+    /// epic roll-up — and reopening clears it, so a mis-click is not cleanly reversible. The people
+    /// who find the prompt annoying are the ones who will find the setting.</remarks>
+    public static bool ResolveConfirmDirectClose(long projectId, IReadOnlyDictionary<long, Project> all)
+    {
+        var visited = new HashSet<long>();
+        long? current = projectId;
+        while (current.HasValue && visited.Add(current.Value) && all.TryGetValue(current.Value, out var p))
+        {
+            if (p.ConfirmDirectClose.HasValue)
+            {
+                return p.ConfirmDirectClose.Value;
+            }
+            current = p.ParentProjectId;
+        }
+        return true;
+    }
+
     /// <summary>The project plus every descendant, breadth-first (cycle-safe). Used for
     /// program rollups, where a program's scope is its whole subtree.</summary>
     public static List<long> SubtreeIds(long rootId, IReadOnlyDictionary<long, Project> all)

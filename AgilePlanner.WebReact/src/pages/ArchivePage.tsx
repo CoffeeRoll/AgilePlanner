@@ -1,104 +1,365 @@
-import { useState } from "react";
-import { Link as RouterLink, useParams } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
+  Badge,
   Box,
-
   Button,
-  Card,
-  CardContent,
-  CardHeader,
   Chip,
-  Divider,
   IconButton,
-
   List,
   ListItem,
   ListItemButton,
   ListItemText,
+  MenuItem,
+  Paper,
   Snackbar,
   Stack,
+  Tab,
+  Tabs,
+  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import { useGetCardsBySprintQuery, useGetProjectQuery, useGetSprintsQuery } from "../store/api";
-import { canEditProject } from "../permissions";
-import { useCloneCard } from "../hooks/useCloneCard";
+import RestoreFromTrashIcon from "@mui/icons-material/RestoreFromTrash";
+import {
+  useGetArchiveQuery,
+  useGetProjectQuery,
+  useGetSprintsQuery,
+  useRestoreCardMutation,
+} from "../store/api";
 import { SprintStatus, type CardDto, type SprintDto } from "../types";
-import { cardRef } from "../labels";
+import { canEditProject } from "../permissions";
+import { cardPath, cardRef } from "../labels";
+import { apiErrorMessage } from "../apiError";
+import { timeAgo } from "../format";
+import { useCloneCard } from "../hooks/useCloneCard";
 import CardTypeChip from "../components/CardTypeChip";
-import { completedAmount, sprintTotal } from "../reports";
-import ArchivedCardDialog from "../components/ArchivedCardDialog";
+import UserAvatar from "../components/UserAvatar";
+import {
+  archiveFacets,
+  archiveHealth,
+  emptyArchiveOptions,
+  filterSortArchive,
+  isFiltering,
+  type ArchiveBrowseOptions,
+  type ArchiveSortKey,
+  type ArchiveWhen,
+} from "../archiveBrowse";
+import { sprintAmounts } from "../sprintBrowse";
 
+type ArchiveTab = "closed" | "deleted" | "sprints";
+const TABS: ArchiveTab[] = ["closed", "deleted", "sprints"];
+
+const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString() : null);
+
+/**
+ * The Archive: work that has left the board, and what can be brought back.
+ *
+ * Replaces a page that showed completed sprints and called that the archive — work closed outside a
+ * sprint appeared nowhere, and deleted cards were unreachable by every query in the codebase while
+ * the settings page promised they were "recoverable". See Specs/ArchivePage.md.
+ */
 export default function ArchivePage() {
   const projectId = Number(useParams().projectId);
+  const [params, setParams] = useSearchParams();
   const { data: project } = useGetProjectQuery(projectId);
-  const { data: sprints = [] } = useGetSprintsQuery(projectId);
-  const completed = sprints.filter((s) => s.status === SprintStatus.Completed);
 
-  const { clone: cloneCard, cloning } = useCloneCard(projectId);
-  const canClone = canEditProject(project);
-  const [selected, setSelected] = useState<CardDto | null>(null);
-  const [snack, setSnack] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  // Clone = a fresh card in the backlog carrying over the details; the archived original
-  // stays untouched so sprint history and reports remain accurate.
-  const clone = async (card: CardDto) => {
-    setError(null);
-    try {
-      await cloneCard(card);
-      setSnack(`"${card.title}" cloned to the backlog.`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Clone failed.");
-    }
+  const tab = (TABS.includes(params.get("tab") as ArchiveTab) ? params.get("tab") : "closed") as ArchiveTab;
+  const setTab = (next: ArchiveTab) => {
+    // Only a non-default tab reaches the URL, so a plain Archive link stays plain — and a link to
+    // the Deleted tab survives being pasted into chat.
+    const q = new URLSearchParams(params);
+    if (next === "closed") q.delete("tab");
+    else q.set("tab", next);
+    setParams(q, { replace: true });
   };
+
+  // The deleted count drives the tab badge, so it is fetched whichever tab is open. It is small.
+  const { data: deleted = [] } = useGetArchiveQuery({ projectId, scope: "deleted" });
 
   if (!project) return <Typography color="text.secondary">Loading…</Typography>;
 
   return (
+    <Box sx={{ maxWidth: 1100 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
+        <Typography variant="h4">Archive</Typography>
+        {project.enableReports && (
+          <Button startIcon={<BarChartIcon />} component={RouterLink} to={`/projects/${projectId}/reports`}>
+            Reports
+          </Button>
+        )}
+      </Stack>
+      <Typography variant="body2" color="text.secondary" mb={2}>
+        Work that has left the board — and what can be brought back.
+      </Typography>
+
+      <Tabs
+        value={tab}
+        onChange={(_, v) => setTab(v)}
+        variant="scrollable"
+        allowScrollButtonsMobile
+        sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}
+      >
+        <Tab value="closed" label="Closed work" />
+        <Tab
+          value="deleted"
+          label={
+            <Badge badgeContent={deleted.length} color="default" sx={{ pr: deleted.length ? 2 : 0 }}>
+              Deleted
+            </Badge>
+          }
+        />
+        {/* A project without sprints has nothing to show here, but still has an Archive. */}
+        {project.enableSprints && <Tab value="sprints" label="Completed sprints" />}
+      </Tabs>
+
+      {tab === "closed" && <ClosedTab projectId={projectId} canEdit={canEditProject(project)} />}
+      {tab === "deleted" && (
+        <DeletedTab
+          cards={deleted}
+          canEdit={canEditProject(project)}
+          archivingOn={project.effectiveArchiveDeletedCards}
+        />
+      )}
+      {tab === "sprints" && project.enableSprints && <SprintsTab projectId={projectId} />}
+    </Box>
+  );
+}
+
+/** Shared toolbar + list for the two card tabs — the same questions asked of the same shape. */
+function ArchiveList({
+  cards,
+  emptyMessage,
+  showSprintColumn,
+  renderAction,
+  renderMeta,
+}: {
+  cards: CardDto[];
+  emptyMessage: string;
+  showSprintColumn?: boolean;
+  renderAction?: (card: CardDto) => React.ReactNode;
+  renderMeta: (card: CardDto) => string;
+}) {
+  const navigate = useNavigate();
+  const [o, setO] = useState<ArchiveBrowseOptions>(emptyArchiveOptions);
+  const set = (patch: Partial<ArchiveBrowseOptions>) => setO((prev) => ({ ...prev, ...patch }));
+
+  const facets = useMemo(() => archiveFacets(cards), [cards]);
+  const health = useMemo(() => archiveHealth(cards), [cards]);
+  const shown = useMemo(() => filterSortArchive(cards, o), [cards, o]);
+
+  if (cards.length === 0) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        {emptyMessage}
+      </Typography>
+    );
+  }
+
+  return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
-        <Typography variant="h4">Completed sprints</Typography>
-        <Button startIcon={<BarChartIcon />} component={RouterLink} to={`/projects/${projectId}/reports`}>
-          Reports
-        </Button>
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap mb={1.5}>
+        <TextField
+          size="small"
+          placeholder="Search…"
+          value={o.search}
+          onChange={(e) => set({ search: e.target.value })}
+          sx={{ minWidth: 180, flexGrow: 1 }}
+        />
+        <TextField
+          select
+          size="small"
+          label="Type"
+          value={o.type}
+          onChange={(e) => set({ type: e.target.value })}
+          sx={{ minWidth: 120 }}
+        >
+          <MenuItem value="">Any type</MenuItem>
+          {facets.types.map((t) => (
+            <MenuItem key={t.id} value={String(t.id)}>
+              {t.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          size="small"
+          label="Assignee"
+          value={o.assignee}
+          onChange={(e) => set({ assignee: e.target.value })}
+          sx={{ minWidth: 140 }}
+        >
+          <MenuItem value="">Anyone</MenuItem>
+          {facets.assignees.map((a) => (
+            <MenuItem key={a} value={a}>
+              {a}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          size="small"
+          label="When"
+          value={o.when}
+          onChange={(e) => set({ when: e.target.value as ArchiveWhen })}
+          sx={{ minWidth: 140 }}
+        >
+          <MenuItem value="any">Any time</MenuItem>
+          <MenuItem value="month">Last month</MenuItem>
+          <MenuItem value="quarter">Last 3 months</MenuItem>
+          <MenuItem value="year">Last year</MenuItem>
+        </TextField>
+        <TextField
+          select
+          size="small"
+          label="Sort"
+          value={o.sort}
+          onChange={(e) => set({ sort: e.target.value as ArchiveSortKey })}
+          sx={{ minWidth: 130 }}
+        >
+          <MenuItem value="when">Date</MenuItem>
+          <MenuItem value="ref">Ref</MenuItem>
+          <MenuItem value="title">Title</MenuItem>
+          <MenuItem value="points">Points</MenuItem>
+          <MenuItem value="assignee">Assignee</MenuItem>
+        </TextField>
       </Stack>
 
+      <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={2} alignItems="baseline">
+        <Typography variant="body2" color="text.secondary">
+          {health.total} item{health.total === 1 ? "" : "s"}
+          {isFiltering(o) && ` · showing ${shown.length}`}
+        </Typography>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ cursor: "pointer" }}
+          onClick={() => set({ when: o.when === "month" ? "any" : "month" })}
+        >
+          {health.recent} this month
+        </Typography>
+        {showSprintColumn && (
+          <Typography
+            variant="body2"
+            color={health.neverInSprint ? "warning.main" : "text.secondary"}
+            sx={{ cursor: "pointer" }}
+            onClick={() => set({ neverInSprint: !o.neverInSprint })}
+          >
+            {health.neverInSprint} never in a sprint
+          </Typography>
+        )}
+      </Stack>
+
+      {shown.length === 0 ? (
+        <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
+          <Typography color="text.secondary" gutterBottom>
+            None of the {cards.length} item{cards.length === 1 ? "" : "s"} match these filters.
+          </Typography>
+          <Button size="small" onClick={() => setO(emptyArchiveOptions)}>
+            Clear filters
+          </Button>
+        </Paper>
+      ) : (
+        <Paper variant="outlined">
+          <List dense disablePadding>
+            {shown.map((c) => (
+              <ListItem
+                key={c.id}
+                disableGutters
+                disablePadding
+                divider
+                secondaryAction={renderAction?.(c)}
+              >
+                <ListItemButton onClick={() => navigate(cardPath(c))} sx={{ pr: renderAction ? 12 : 2 }}>
+                  <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
+                  <ListItemText
+                    primary={c.title}
+                    secondary={renderMeta(c)}
+                    slotProps={{ primary: { variant: "body2", noWrap: true }, secondary: { variant: "caption" } }}
+                  />
+                  {c.storyPoints != null && (
+                    <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 1 }} />
+                  )}
+                  {c.assignedUserName && (
+                    <Box sx={{ ml: 1 }}>
+                      <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
+                    </Box>
+                  )}
+                </ListItemButton>
+              </ListItem>
+            ))}
+          </List>
+        </Paper>
+      )}
+    </Box>
+  );
+}
+
+/** Everything completed, whether or not it ever belonged to a sprint. */
+function ClosedTab({ projectId, canEdit }: { projectId: number; canEdit: boolean }) {
+  const { data: cards = [], isLoading } = useGetArchiveQuery({ projectId, scope: "closed" });
+  const { data: sprints = [] } = useGetSprintsQuery(projectId);
+  const { clone, cloning } = useCloneCard(projectId);
+  const [snack, setSnack] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const sprintName = useMemo(() => {
+    const byId = new Map(sprints.map((s) => [s.id, s.name]));
+    return (id: number) => byId.get(id) ?? `Sprint ${id}`;
+  }, [sprints]);
+
+  // Clone mints a NEW card in the backlog; the finished original stays untouched so sprint history
+  // and reports keep telling the truth. That is a different act from restoring a deleted card,
+  // which brings the original back with its ref and history intact.
+  const cloneCard = async (card: CardDto) => {
+    setError(null);
+    try {
+      await clone(card);
+      setSnack(`"${card.title}" cloned to the backlog.`);
+    } catch (e) {
+      setError(apiErrorMessage(e, "Clone failed."));
+    }
+  };
+
+  if (isLoading) return <Typography color="text.secondary">Loading…</Typography>;
+
+  return (
+    <>
       {error && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
           {error}
         </Alert>
       )}
-
-      {completed.length === 0 ? (
-        <Typography color="text.secondary">No completed sprints yet.</Typography>
-      ) : (
-        <Stack spacing={2}>
-          {completed.map((s) => (
-            <ArchivedSprint
-              key={s.id}
-              sprint={s}
-              projectId={projectId}
-              onView={setSelected}
-              onClone={canClone ? clone : undefined}
-            />
-          ))}
-        </Stack>
-      )}
-
-      {selected && (
-        <ArchivedCardDialog
-          key={selected.id}
-          card={selected}
-          cloning={cloning}
-          onClone={canClone ? clone : undefined}
-          onClose={() => setSelected(null)}
-        />
-      )}
-
+      <ArchiveList
+        cards={cards}
+        showSprintColumn
+        emptyMessage="Nothing has been closed in this project yet."
+        renderMeta={(c) =>
+          [
+            cardRef(c),
+            c.sprintId != null ? sprintName(c.sprintId) : "never in a sprint",
+            c.completedAt ? `closed ${fmtDate(c.completedAt)}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        }
+        renderAction={
+          canEdit
+            ? (c) => (
+                <Tooltip title="Clone to backlog">
+                  <span>
+                    <IconButton edge="end" size="small" disabled={cloning} onClick={() => cloneCard(c)}>
+                      <ContentCopyIcon fontSize="small" />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+              )
+            : undefined
+        }
+      />
       <Snackbar
         open={snack != null}
         autoHideDuration={4000}
@@ -106,87 +367,159 @@ export default function ArchivePage() {
         message={snack}
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       />
+    </>
+  );
+}
+
+/** Soft-deleted cards, and the restore this app has always promised. */
+function DeletedTab({
+  cards,
+  canEdit,
+  archivingOn,
+}: {
+  // The cards come from the parent, which already fetches them for the tab badge — fetching the
+  // same list twice to save passing it down would be a strange trade.
+  cards: CardDto[];
+  canEdit: boolean;
+  archivingOn: boolean;
+}) {
+  const [restore, { isLoading: restoring }] = useRestoreCardMutation();
+  const [snack, setSnack] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const restoreCard = async (card: CardDto) => {
+    setError(null);
+    try {
+      await restore(card.id).unwrap();
+      setSnack(`${cardRef(card)} restored to the backlog.`);
+    } catch (e) {
+      setError(apiErrorMessage(e, "Restore failed."));
+    }
+  };
+
+  return (
+    <>
+      {!archivingOn && (
+        // "Nothing here" and "this project throws work away" must not look identical.
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          This project deletes permanently — nothing reaches this tab. Change it under Settings →
+          General → Deleted tasks.
+        </Alert>
+      )}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+      <ArchiveList
+        cards={cards}
+        emptyMessage={
+          archivingOn
+            ? "Nothing deleted. Deleted work items land here and can be restored."
+            : "Nothing here — this project deletes permanently."
+        }
+        renderMeta={(c) =>
+          [
+            cardRef(c),
+            // No name for rows deleted before the audit trail existed: say "deleted" plainly
+            // rather than attributing it to someone who may not have done it.
+            c.deletedByName ? `deleted by ${c.deletedByName}` : "deleted",
+            c.deletedAt ? timeAgo(c.deletedAt) : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        }
+        renderAction={
+          canEdit
+            ? (c) => (
+                <Tooltip title="Restore to the backlog">
+                  <span>
+                    <IconButton edge="end" size="small" disabled={restoring} onClick={() => restoreCard(c)}>
+                      <RestoreFromTrashIcon fontSize="small" />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+              )
+            : undefined
+        }
+      />
+      <Snackbar
+        open={snack != null}
+        autoHideDuration={4000}
+        onClose={() => setSnack(null)}
+        message={snack}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      />
+    </>
+  );
+}
+
+/**
+ * An index into the sprint pages, not a copy of their contents. Since Specs/SprintsPage.md a sprint
+ * has a real page with its own filters, so listing every card again here would be a second, worse
+ * version of it — and would bring back the per-sprint fetch this page used to do.
+ */
+function SprintsTab({ projectId }: { projectId: number }) {
+  const { data: sprints = [], isLoading } = useGetSprintsQuery(projectId);
+  const [search, setSearch] = useState("");
+  const navigate = useNavigate();
+
+  const completed = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return sprints
+      .filter((s) => s.status === SprintStatus.Completed)
+      .filter((s) => !q || `${s.name} ${s.goal ?? ""}`.toLowerCase().includes(q))
+      .sort((a, b) => (Date.parse(b.completedAt ?? b.endDate ?? "") || 0) - (Date.parse(a.completedAt ?? a.endDate ?? "") || 0));
+  }, [sprints, search]);
+
+  if (isLoading) return <Typography color="text.secondary">Loading…</Typography>;
+  if (sprints.filter((s) => s.status === SprintStatus.Completed).length === 0) {
+    return <Typography color="text.secondary">No completed sprints yet.</Typography>;
+  }
+
+  return (
+    <Box>
+      <TextField
+        size="small"
+        placeholder="Search sprints…"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        sx={{ minWidth: 220, mb: 2 }}
+      />
+      {completed.length === 0 ? (
+        <Typography color="text.secondary">No completed sprints match that search.</Typography>
+      ) : (
+        <Paper variant="outlined">
+          <List dense disablePadding>
+            {completed.map((s) => (
+              <SprintRow key={s.id} sprint={s} onOpen={() => navigate(`/projects/${projectId}/sprints/${s.id}`)} />
+            ))}
+          </List>
+        </Paper>
+      )}
     </Box>
   );
 }
 
-interface ArchivedSprintProps {
-  sprint: SprintDto;
-  projectId: number;
-  onView: (card: CardDto) => void;
-  onClone?: (card: CardDto) => void;
-}
-
-function ArchivedSprint({ sprint, projectId, onView, onClone }: ArchivedSprintProps) {
-  const { data: cards = [] } = useGetCardsBySprintQuery(sprint.id);
-  const total = sprintTotal(sprint, cards, "points");
-  const done = completedAmount(cards, "points");
-
+function SprintRow({ sprint, onOpen }: { sprint: SprintDto; onOpen: () => void }) {
+  const { done, total, unit } = sprintAmounts(sprint, "points");
   const range =
     sprint.startDate || sprint.endDate
-      ? `${sprint.startDate ? new Date(sprint.startDate).toLocaleDateString() : "—"} – ${
-          sprint.endDate ? new Date(sprint.endDate).toLocaleDateString() : "—"
-        }`
+      ? `${fmtDate(sprint.startDate) ?? "—"} – ${fmtDate(sprint.endDate) ?? "—"}`
       : "No dates";
 
   return (
-    <Card>
-      <CardHeader
-        title={sprint.name}
-        subheader={range}
-        action={
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ pt: 1, pr: 1 }}>
-            <Chip label={`${done}/${total} pts done`} />
-            <Button size="small" component={RouterLink} to={`/projects/${projectId}/reports`}>
-              View report
-            </Button>
-          </Stack>
-        }
-      />
-      <Divider />
-      <CardContent>
-        {cards.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            No completed items remained on this sprint.
-          </Typography>
-        ) : (
-          <List dense disablePadding>
-            {cards.map((c) => (
-              <ListItem
-                key={c.id}
-                disableGutters
-                disablePadding
-                secondaryAction={
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    {c.storyPoints != null && <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} />}
-                    {onClone && (
-                      <Tooltip title="Clone to backlog">
-                        <IconButton edge="end" size="small" onClick={() => onClone(c)}>
-                          <ContentCopyIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                  </Stack>
-                }
-              >
-                <ListItemButton onClick={() => onView(c)} sx={{ pr: 14 }}>
-                  <CardTypeChip card={c} sx={{ mr: 1 }} />
-                  <ListItemText
-                    primary={c.title}
-                    secondary={[
-                      cardRef(c),
-                      c.assignedUserName,
-                      c.completedAt ? `completed ${new Date(c.completedAt).toLocaleDateString()}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  />
-                </ListItemButton>
-              </ListItem>
-            ))}
-          </List>
-        )}
-      </CardContent>
-    </Card>
+    <ListItem disableGutters disablePadding divider>
+      <ListItemButton onClick={onOpen}>
+        <ListItemText
+          primary={sprint.name}
+          secondary={[range, `${sprint.itemCount} item${sprint.itemCount === 1 ? "" : "s"}`, sprint.goal]
+            .filter(Boolean)
+            .join(" · ")}
+          slotProps={{ primary: { fontWeight: 600 }, secondary: { variant: "caption" } }}
+        />
+        <Chip size="small" variant="outlined" label={`${done}/${total} ${unit}`} />
+      </ListItemButton>
+    </ListItem>
   );
 }

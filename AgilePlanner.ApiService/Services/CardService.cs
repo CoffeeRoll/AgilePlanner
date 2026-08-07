@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Interfaces;
@@ -28,6 +29,7 @@ public class CardService(
     ProjectGraphCache _projectGraph,
     ICardLinkRepository _cardLinkRepository,
     ICardTypeCatalog _cardTypes,
+    AuditReader _audit,
     IEnumerable<ICardLifecycleHook> _lifecycleHooks,
     IEnumerable<ICardFieldContributor> _fieldContributors,
     PluginGate _pluginGate,
@@ -445,6 +447,85 @@ public class CardService(
 
     public async Task<IReadOnlyList<CardDto>> GetEpicItemsAsync(long projectId, long? epicId)
         => await EnrichAsync(await _cardRepository.GetEpicItemsAsync(projectId, epicId));
+
+    public async Task<IReadOnlyList<CardDto>> GetArchivedAsync(long projectId, bool deleted)
+    {
+        var cards = await EnrichAsync(deleted
+            ? await _cardRepository.GetDeletedByProjectAsync(projectId)
+            : await _cardRepository.GetClosedByProjectAsync(projectId));
+
+        if (!deleted || cards.Count == 0)
+        {
+            return cards;
+        }
+
+        // Who deleted each of these, in one batched lookup over the audit trail — which has been
+        // recording exactly this since the universal-audit work and had no reader until now.
+        var stamps = await _audit.LatestAsync(
+            nameof(Card), AuditAction.Deleted, [.. cards.Select(c => c.Id)]);
+
+        foreach (var card in cards)
+        {
+            if (stamps.TryGetValue(card.Id, out var stamp))
+            {
+                card.DeletedByName = stamp.UserName;
+                card.DeletedAt = stamp.At;
+            }
+            // Else: deleted before the trail existed. Left null so the UI says "deleted" plainly
+            // rather than attributing it to someone who may not have done it.
+        }
+
+        return cards;
+    }
+
+    public async Task<long?> GetDeletedProjectIdAsync(long id)
+        => (await _cardRepository.GetDeletedByIdAsync(id))?.ProjectId;
+
+    public async Task<CardDto?> RestoreAsync(long id)
+    {
+        var card = await _cardRepository.GetDeletedByIdAsync(id);
+        if (card is null)
+        {
+            return null;
+        }
+
+        card.IsDeleted = false;
+
+        // Back to the BACKLOG, never to where it was. Its sprint may be over, its column may have
+        // been renamed or removed, and a card reappearing mid-board is a surprise nobody asked for.
+        // The backlog is the one destination that is always valid — the same reason sprint
+        // completion carries unfinished work there.
+        card.SprintId = null;
+        card.ColumnId = null;
+        card.SwimlaneId = null;
+
+        // Its container may have been deleted while it was away. Reviving a reference to something
+        // that is gone would leave a card whose epic cannot be opened.
+        if (card.EpicId is long epicId && await _cardRepository.GetByIdAsync(epicId) is null)
+        {
+            card.EpicId = null;
+        }
+        if (card.ParentId is long parentId && await _cardRepository.GetByIdAsync(parentId) is null)
+        {
+            card.ParentId = null;
+        }
+        if (card.ProgramEpicId is long programEpicId && await _cardRepository.GetByIdAsync(programEpicId) is null)
+        {
+            card.ProgramEpicId = null;
+        }
+
+        // Everything else is left exactly as it was — CompletedAt included. A restored card that was
+        // closed is still closed; restore undoes the deletion, not the work.
+        card.UpdatedAt = DateTime.UtcNow;
+        card = await _cardRepository.UpdateAsync(card);
+
+        _logger.LogInformation("Restored card {CardId} to the backlog of project {ProjectId}", id, card.ProjectId);
+
+        // A card coming back can complete or reopen its container, exactly as one arriving would.
+        await RollUpParentCompletionAsync(card.EpicId ?? card.ProgramEpicId);
+
+        return (await EnrichAsync([card]))[0];
+    }
 
     public async Task<EpicsResultDto> GetEpicsAsync(long projectId)
     {

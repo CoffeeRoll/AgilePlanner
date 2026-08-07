@@ -109,6 +109,13 @@ namespace AgilePlanner.Dtos.Planner
         public int TotalPoints { get; set; }
         public int DonePoints { get; set; }
 
+        /// <summary>Who deleted this card and when, read from the audit trail. Enriched by the
+        /// archive endpoint only.</summary>
+        /// <remarks>Null for rows deleted before the trail existed — the UI must say "deleted"
+        /// without a name rather than inventing an actor.</remarks>
+        public string? DeletedByName { get; set; }
+        public DateTime? DeletedAt { get; set; }
+
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public string CreatedByName { get; set; } = string.Empty;

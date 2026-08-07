@@ -270,6 +270,17 @@ export const api = createApi({
         `cards/epics/items?projectId=${projectId}${epicId != null ? `&epicId=${epicId}` : ""}`,
       providesTags: ["Cards"],
     }),
+    // The Archive: closed work, or soft-deleted cards.
+    getArchive: build.query<CardDto[], { projectId: number; scope: "closed" | "deleted" }>({
+      query: ({ projectId, scope }) => `cards/archive?projectId=${projectId}&scope=${scope}`,
+      providesTags: ["Cards"],
+    }),
+    // Brings a deleted card back, to the backlog — the recovery the settings page has always
+    // promised and which had no implementation until now.
+    restoreCard: build.mutation<CardDto, number>({
+      query: (id) => ({ url: `cards/${id}/restore`, method: "POST" }),
+      invalidatesTags: ["Cards", "Sprints"],
+    }),
     // Typeahead: filtered and capped server-side so dropdowns never pull every card.
     // Omitting projectId searches ACROSS every project the caller can access (used for
     // cross-project dependency links).
@@ -847,6 +858,8 @@ export const {
   useGetProjectCardsQuery,
   useGetProjectEpicsQuery,
   useGetEpicItemsQuery,
+  useGetArchiveQuery,
+  useRestoreCardMutation,
   useSearchCardsQuery,
   useQueryCardsQuery,
   useGetCardQuery,

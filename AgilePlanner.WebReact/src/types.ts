@@ -75,6 +75,9 @@ export interface ProjectDto {
   key: string;
   archiveDeletedCards?: boolean | null;
   effectiveArchiveDeletedCards: boolean;
+  /** Ask before closing a work item outside the board; null inherits. Default: ask. */
+  confirmDirectClose?: boolean | null;
+  effectiveConfirmDirectClose: boolean;
   type: ProjectType;
   parentProjectId?: number | null;
   /** Name of the parent program (enriched), for "this project is parented" notices. */
@@ -192,6 +195,10 @@ export interface CardDto {
   doneItemCount: number;
   totalPoints: number;
   donePoints: number;
+  /** Who deleted this and when, from the audit trail. Enriched by the archive endpoint only;
+   * null for rows deleted before the trail existed — show "deleted" without a name. */
+  deletedByName?: string | null;
+  deletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   createdByName: string;
@@ -872,6 +879,8 @@ export interface UpdateProjectDto {
   type: ProjectType;
   parentProjectId?: number | null;
   archiveDeletedCards?: boolean | null;
+  /** Ask before closing a work item outside the board; null inherits. */
+  confirmDirectClose?: boolean | null;
   /** true=everyone can view read-only, false=members only, null/omitted=unchanged. */
   isPublic?: boolean | null;
   // Feature toggles; null/omitted leaves the current value unchanged.

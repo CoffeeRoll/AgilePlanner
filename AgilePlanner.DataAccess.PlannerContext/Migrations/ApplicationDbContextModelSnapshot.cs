@@ -484,6 +484,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<bool?>("ArchiveDeletedCards")
                         .HasColumnType("boolean");
 
+                    b.Property<bool?>("ConfirmDirectClose")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 

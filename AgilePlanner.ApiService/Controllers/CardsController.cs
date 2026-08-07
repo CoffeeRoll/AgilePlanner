@@ -498,4 +498,44 @@ public class CardsController(
         var deleted = await svc.DeleteAsync(id);
         return deleted ? NoContent() : NotFound();
     }
+
+    /// <summary>
+    /// The project's archive: closed work, or soft-deleted cards. Reading it needs project access
+    /// only — an archived card is ordinary project data, not a privileged record.
+    /// </summary>
+    [HttpGet("archive")]
+    public async Task<IActionResult> GetArchive([FromQuery] long projectId, [FromQuery] string? scope)
+    {
+        if (!await CanAccessProject(projectId))
+        {
+            return Forbid();
+        }
+        var deleted = string.Equals(scope, "deleted", StringComparison.OrdinalIgnoreCase);
+        return Ok(await svc.GetArchivedAsync(projectId, deleted));
+    }
+
+    /// <summary>
+    /// Brings a deleted card back, to the backlog — the recovery the settings page and the delete
+    /// dialog have always promised.
+    /// </summary>
+    /// <remarks>The gate resolves the project from the DELETED row: the usual card lookup filters
+    /// soft-deleted cards out, so it would refuse every restore.</remarks>
+    [HttpPost("{id:long}/restore")]
+    public async Task<IActionResult> Restore(long id)
+    {
+        var projectId = await svc.GetDeletedProjectIdAsync(id);
+        if (projectId is null)
+        {
+            // Not deleted, or never existed. Same answer either way: there is nothing here to bring
+            // back, and saying which would leak whether the id exists.
+            return NotFound();
+        }
+        if (!await CanEditProject(projectId.Value))
+        {
+            return Forbid();
+        }
+
+        var restored = await svc.RestoreAsync(id);
+        return restored is null ? NotFound() : Ok(restored);
+    }
 }

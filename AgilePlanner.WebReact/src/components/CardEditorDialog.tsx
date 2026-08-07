@@ -31,6 +31,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import EditIcon from "@mui/icons-material/Edit";
 import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloneCardButton from "./CloneCardButton";
+import ConfirmCloseDialog from "./ConfirmCloseDialog";
 import CardSubtasks from "./CardSubtasks";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
@@ -71,6 +72,9 @@ interface CardOption {
   id: number;
   label: string;
 }
+
+/** The workflow state that means complete — stamping CompletedAt and driving reports. */
+const CLOSED_STATE = "Closed";
 
 const toCardOption = (c: CardDto): CardOption => ({ id: c.id, label: `${cardRef(c)} · ${c.title}` });
 
@@ -341,6 +345,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [descMode, setDescMode] = useState<"write" | "preview">("write");
   const [type, setType] = useState<CardType>(CardType.Task);
   const [state, setState] = useState("New");
+  /** Which confirmation is pending, if any (see save). */
+  const [confirming, setConfirming] = useState<"close" | "reopen" | null>(null);
   const [assignee, setAssignee] = useState("");
   const [sprint, setSprint] = useState("");
   const [epicSel, setEpicSel] = useState<CardOption | null>(null);
@@ -483,7 +489,31 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     .filter((c) => c.id !== active.id && !links.some((l) => l.sourceCardId === c.id || l.targetCardId === c.id))
     .map(toCardOption);
 
+  /**
+   * Closing from here is the "without using the board" path (Specs/ArchivePage.md): one click in a
+   * select, next to eight other fields, that stamps CompletedAt and moves burndown, velocity and
+   * epic roll-up. Confirmed on SAVE rather than on the dropdown, because until then nothing has
+   * happened — the dropdown is local editing.
+   */
+  const closing = state === CLOSED_STATE && active.state !== CLOSED_STATE;
+  /** Reopening discards CompletedAt, so the original completion date is lost. Warned about
+   * regardless of the project setting: that is data loss, not a speed bump. */
+  const reopening = active.state === CLOSED_STATE && state !== CLOSED_STATE && active.completedAt != null;
+
   const save = async () => {
+    if (closing && cardProject?.effectiveConfirmDirectClose) {
+      setConfirming("close");
+      return;
+    }
+    if (reopening) {
+      setConfirming("reopen");
+      return;
+    }
+    await commitSave();
+  };
+
+  const commitSave = async () => {
+    setConfirming(null);
     await updateCard({
       id: active.id,
       body: {
@@ -1200,6 +1230,17 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             </Button>
           </Box>
         </DialogActions>
+      )}
+
+      {/* Closing outside the board, and reopening — see ConfirmCloseDialog for why. */}
+      {confirming && (
+        <ConfirmCloseDialog
+          card={active}
+          mode={confirming}
+          sprintName={allSprints.find((s) => s.id === (sprint ? Number(sprint) : active.sprintId))?.name}
+          onConfirm={commitSave}
+          onCancel={() => setConfirming(null)}
+        />
       )}
 
       {/* Delete confirmation */}

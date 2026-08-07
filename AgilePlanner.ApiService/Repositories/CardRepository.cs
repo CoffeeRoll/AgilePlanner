@@ -67,6 +67,29 @@ namespace AgilePlanner.ApiService.Repositories
                 && _context.Set<CardTypeDefinition>().Any(t =>
                     t.Id == c.CardTypeId && !t.CanContainChildren && !t.TimelineMarker));
 
+        public async Task<IReadOnlyList<Card>> GetDeletedByProjectAsync(long projectId)
+        {
+            // No !IsDeleted here, on purpose — see the interface. Newest first: the thing you just
+            // deleted by mistake is the thing you came here for.
+            return await _dbSet
+                .Where(c => c.IsDeleted && c.ProjectId == projectId)
+                .OrderByDescending(c => c.UpdatedAt)
+                .ThenByDescending(c => c.Id)
+                .ToListAsync();
+        }
+
+        public async Task<Card?> GetDeletedByIdAsync(long id)
+            => await _dbSet.FirstOrDefaultAsync(c => c.Id == id && c.IsDeleted);
+
+        public async Task<IReadOnlyList<Card>> GetClosedByProjectAsync(long projectId)
+        {
+            return await EpicWorkItems(projectId)
+                .Where(c => c.CompletedAt != null)
+                .OrderByDescending(c => c.CompletedAt)
+                .ThenByDescending(c => c.Id)
+                .ToListAsync();
+        }
+
         public async Task<IReadOnlyList<Card>> GetEpicItemsAsync(long projectId, long? epicId)
         {
             return await EpicWorkItems(projectId)

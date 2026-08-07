@@ -78,6 +78,7 @@ export default function ProjectSettingsPage() {
   const userTerm = useDebounced(addUser && userSearch === userLabel(addUser) ? "" : userSearch);
   const { data: users = [] } = useGetUsersQuery(userTerm, { skip: !isAdmin });
   const [deleteBehavior, setDeleteBehavior] = useState("inherit"); // inherit | archive | delete
+  const [closeBehavior, setCloseBehavior] = useState("inherit");
   const [visibility, setVisibility] = useState("public"); // public | members
   const [feat, setFeat] = useState({
     sprints: true,
@@ -98,6 +99,9 @@ export default function ProjectSettingsPage() {
     if (project) {
       setDeleteBehavior(
         project.archiveDeletedCards == null ? "inherit" : project.archiveDeletedCards ? "archive" : "delete",
+      );
+      setCloseBehavior(
+        project.confirmDirectClose == null ? "inherit" : project.confirmDirectClose ? "ask" : "never",
       );
       setVisibility(project.isPublic ? "public" : "members");
       setFeat({
@@ -120,7 +124,9 @@ export default function ProjectSettingsPage() {
     project != null &&
     (visibility !== (project.isPublic ? "public" : "members") ||
       deleteBehavior !==
-        (project.archiveDeletedCards == null ? "inherit" : project.archiveDeletedCards ? "archive" : "delete"));
+        (project.archiveDeletedCards == null ? "inherit" : project.archiveDeletedCards ? "archive" : "delete") ||
+      closeBehavior !==
+        (project.confirmDirectClose == null ? "inherit" : project.confirmDirectClose ? "ask" : "never"));
   const featuresDirty =
     project != null &&
     (feat.sprints !== project.enableSprints ||
@@ -156,6 +162,7 @@ export default function ProjectSettingsPage() {
           description: project.description,
           type: project.type,
           archiveDeletedCards: project.archiveDeletedCards ?? null,
+          confirmDirectClose: project.confirmDirectClose ?? null,
           enableSprints: feat.sprints,
           enableEpics: feat.epics,
           enableStoryPoints: feat.storyPoints,
@@ -179,6 +186,7 @@ export default function ProjectSettingsPage() {
           description: project.description,
           type: project.type,
           archiveDeletedCards: deleteBehavior === "inherit" ? null : deleteBehavior === "archive",
+          confirmDirectClose: closeBehavior === "inherit" ? null : closeBehavior === "ask",
           isPublic: visibility === "public",
         },
       }).unwrap();
@@ -273,6 +281,20 @@ export default function ProjectSettingsPage() {
             <MenuItem value="inherit">Inherit{project.parentProjectId != null ? " from parent" : " (default: archive)"}</MenuItem>
             <MenuItem value="archive">Archive (recoverable)</MenuItem>
             <MenuItem value="delete">Delete permanently</MenuItem>
+          </TextField>
+
+          <TextField
+            select
+            label="Closing tasks"
+            value={closeBehavior}
+            onChange={(e) => setCloseBehavior(e.target.value)}
+            helperText={`Confirm before closing a task from the card editor rather than the board. Currently effective: ${
+              project.effectiveConfirmDirectClose ? "ask" : "don't ask"
+            }. Dragging on the board is never interrupted.`}
+          >
+            <MenuItem value="inherit">Inherit{project.parentProjectId != null ? " from parent" : " (default: ask)"}</MenuItem>
+            <MenuItem value="ask">Ask before closing</MenuItem>
+            <MenuItem value="never">Close without asking</MenuItem>
           </TextField>
 
           <Box>

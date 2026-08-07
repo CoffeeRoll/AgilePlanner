@@ -1,6 +1,7 @@
 # Archive page — everything that left the board, and how to get it back
 
-**Status:** DRAFT — for review. No code changes yet.
+**Status:** IMPLEMENTED (Aug 2026), all five phases. Deviations are recorded under "As built" at
+the end.
 
 Third in the browse-hub series (`Specs/SprintsPage.md`, `Specs/EpicsPage.md`, both shipped Aug 2026)
 and it reuses their machinery. But the interesting problem here is not navigation — it is that the
@@ -295,10 +296,12 @@ an accidental close is hurting more than an unrecoverable delete.
 
 ## Open questions
 
-- **Do soft-deleted cards ever get purged?** They accumulate forever, and nothing counts them. A
-  retention policy ("purge deleted after N days", per project, inheriting like the others) is the
-  obvious follow-up, but it turns a recoverable delete back into a permanent one on a timer — which
-  needs saying out loud in the settings UI rather than being a surprise. Deferred, deliberately.
+**Decided: they accumulate forever.** No purge, no retention policy, no timer. A recoverable delete
+  stays recoverable — which is the whole point of the promise this spec exists to make good on, and a
+  policy that quietly un-makes it after N days would be worse than not having archived at all. Rows
+  are small and nothing walks them. A retention feature is a later, deliberate decision; when it
+  comes it must say plainly in the settings UI that it converts recoverable deletes into permanent
+  ones on a schedule.
 - **Should closed *epics* appear here?** The Epics page hides closed epics by default and can show
   them; listing them here as well would be two homes for one thing. This spec says no, and the
   Closed tab excludes containers — but someone looking for "the epic we finished last quarter" may
@@ -319,3 +322,40 @@ an accidental close is hurting more than an unrecoverable delete.
 - An audit-log viewer. The trail is read here for attribution only; a full "everything that happened"
   view is its own page and is still listed as outstanding in `Specs/PluginDataAccess.md`.
 - Bulk restore.
+
+## As built
+
+**Phase 1 shipped the promise.** `GetDeletedByProjectAsync` / `GetDeletedByIdAsync` are the only
+queries in `CardRepository` that do not filter `IsDeleted` — two named methods rather than an
+`includeDeleted` flag, because a flag is a thing someone eventually passes `true` to by accident.
+`POST cards/{id}/restore` returns the card to the backlog, clears references to containers deleted
+while it was away, and leaves `CompletedAt` alone: restore undoes the deletion, not the work.
+
+The restore gate needed its own project lookup (`GetDeletedProjectIdAsync`). `CanEditCard` resolves
+the project through the ordinary card query, which filters soft-deleted rows — so it returned null
+for every deleted card and would have refused every restore.
+
+**Attribution reuses the audit trail** through a deliberately narrow `AuditReader.LatestAsync`: one
+batched "who last did X to these records?" rather than a general audit-query surface. Most-recent
+wins is resolved in memory, since a card can be deleted, restored and deleted again.
+
+### Deviations from the draft
+
+| Drafted | Built | Why |
+| --- | --- | --- |
+| `ArchiveClosedTab` / `ArchiveDeletedTab` / `ArchiveSprintsTab` files | One `ArchivePage.tsx` with a shared `ArchiveList` | The two card tabs ask the same questions of the same shape; three files would have been three copies of one toolbar |
+| Delete `ArchivedCardDialog.tsx` | **Kept** | The Reports page uses it too. Removing it was a mistake caught by the compiler |
+| Paging from the start | Not built | The endpoint returns the project's archive whole, and the client filters. Worth revisiting for a project with thousands of closed cards — noted rather than pre-solved |
+| Close dialog names the epic's open-sibling count | Names the epic only | Knowing whether this is the LAST open item means fetching the whole project to draw a dialog. "It rolls up to X, which closes once all its work is done" is the honest, cheap half |
+| Confirmation fires on the State dropdown | Fires on **Save** | Until save, nothing has happened — the dropdown is local editing. Confirming a change the user has not committed would be a nag |
+
+### Decided during implementation
+
+**Deleted cards accumulate forever.** No purge, no retention timer — see the Open questions above.
+The recoverable delete stays recoverable.
+
+**The Deleted tab's cards are fetched once**, by the page, for the tab badge; the tab receives them
+as a prop. Fetching the same short list twice to avoid passing it down would be a strange trade.
+
+**The nav entry is ungated.** It was gated on `features.sprints`, so a project without sprints had no
+Archive at all — while its settings page promised deleted cards were recoverable from it.

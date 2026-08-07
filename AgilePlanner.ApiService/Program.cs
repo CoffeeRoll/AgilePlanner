@@ -59,6 +59,7 @@ public partial class Program
 
         // Register repositories with the dependency injection container.
         builder.Services.AddScoped<ICardRepository, CardRepository>();
+        builder.Services.AddScoped<Repositories.AuditReader>();
         builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
         builder.Services.AddScoped<IBoardRepository, BoardRepository>();
         builder.Services.AddScoped<IColumnRepository, ColumnRepository>();

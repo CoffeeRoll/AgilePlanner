@@ -460,7 +460,9 @@ function ProjectNav({
     ...(features.testPlans
       ? [{ order: 90, label: "Test plans", icon: <ChecklistIcon fontSize="small" />, to: `${base}/testplans`, selected: pathname === `${base}/testplans` }]
       : []),
-    ...(features.sprints
+    // Archive is NOT gated on sprints: deleted work exists in every project, and the settings
+    // page promises it is recoverable from here.
+    ...(true
       ? [{ order: 110, label: "Archive", icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive` }]
       : []),
     { order: 120, label: "Team", icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
