@@ -23,10 +23,21 @@
 {$AGP_SITE_ADDRESS} {
 	{$CADDY_TLS}
 
+	# A bare /auth, which is the URL the installer prints and the README gives for the Keycloak
+	# console. Caddy path matchers are exact unless they end in *, and /auth/* requires the
+	# separator — so without this the request misses the Keycloak block below, falls through to
+	# the SPA, and the app's client-side router treats it as an unknown route and sends you to
+	# the home page. It looks like a redirect away from Keycloak rather than a routing miss.
+	handle /auth {
+		redir * /auth/ permanent
+	}
+
 	# handle_path STRIPS /auth before proxying. Keycloak serves at the root and only
 	# ADVERTISES itself under /auth (via KC_HOSTNAME), which keeps the issuer public while
 	# leaving the in-network API and provisioner talking to a plain root URL — the
 	# provisioner's admin client uses absolute paths and cannot cope with a base path.
+	# The console works under the prefix because Keycloak builds its own asset and redirect
+	# URLs from KC_HOSTNAME, so they arrive back here already carrying /auth.
 	handle_path /auth/* {
 		reverse_proxy keycloak:8080 {
 			header_up X-Forwarded-Proto {scheme}
