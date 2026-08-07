@@ -26,6 +26,22 @@ if [ ! -f "$CERT_DIR/tls.crt" ]; then
     -keyout "$CERT_DIR/tls.key" -out "$CERT_DIR/tls.crt" >/dev/null 2>&1
 fi
 
+# The container runtime's DNS server, taken from resolv.conf rather than hard-coded: Docker
+# uses 127.0.0.11, Podman and Kubernetes use something else.
+#
+# It is needed because the proxy_pass below goes through a VARIABLE. nginx resolves a literal
+# upstream hostname exactly once, at startup, and then caches that address forever — so an API
+# container that restarts with a new IP leaves this one serving 502s until nginx itself is
+# restarted. A variable forces re-resolution on the interval below, which turns a permanent
+# outage into a few seconds of one.
+RESOLVER=$(awk '/^nameserver/ { print $2; exit }' /etc/resolv.conf 2>/dev/null || true)
+RESOLVER_DIRECTIVE=""
+if [ -n "$RESOLVER" ]; then
+  # IPv6 nameservers must be bracketed in an nginx resolver directive.
+  case "$RESOLVER" in *:*) RESOLVER="[$RESOLVER]" ;; esac
+  RESOLVER_DIRECTIVE="resolver ${RESOLVER} valid=10s ipv6=off;"
+fi
+
 # nginx: serve the SPA (with client-side-routing fallback) and reverse-proxy /api to the API.
 # Cookies are stripped (the API uses bearer tokens) so any large localhost cookie that leaks in
 # by being same-host never reaches the upstream.
@@ -38,10 +54,16 @@ server {
   server_name _;
   root /usr/share/nginx/html;
 
+  ${RESOLVER_DIRECTIVE}
+
   location /api/ {
-    proxy_pass ${API_URL};
+    # Held in a variable so nginx re-resolves it; see RESOLVER above. Because a variable
+    # upstream drops the request URI, it is appended explicitly.
+    set \$api_upstream "${API_URL}";
+    proxy_pass \$api_upstream\$request_uri;
     proxy_ssl_verify off;
     proxy_ssl_server_name on;
+    proxy_set_header Host \$host;
     proxy_set_header Cookie "";
     proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto \$scheme;

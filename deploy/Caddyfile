@@ -1,0 +1,42 @@
+# One hostname, one certificate. /auth/* is Keycloak; everything else is the SPA, which
+# proxies /api to the API itself.
+#
+# Caddy substitutes {$VAR} as literal text before parsing, which is how the TLS mode is
+# switched without three Caddyfiles. install.sh sets both from --tls:
+#
+#   internal   SITE=https://host   TLS="tls internal"        Caddy's own CA; browsers warn once
+#   <email>    SITE=https://host   TLS="tls you@example.com" Let's Encrypt, needs a public domain
+#   off        SITE=http://host    TLS=""                    plain HTTP, behind another proxy
+#
+# An explicit http:// site address is also what disables Caddy's automatic HTTPS, so the
+# "off" mode needs no further switch.
+#
+# Note: an explicit PORT in the site address likewise turns off the automatic HTTP→HTTPS
+# redirect, so --https-port 8443 serves HTTPS on 8443 and nothing on the HTTP port. That is
+# the right trade for a non-default port (you are behind something else anyway); on the
+# default 80/443 the redirect works as usual.
+
+{
+	admin off
+}
+
+{$AGP_SITE_ADDRESS} {
+	{$CADDY_TLS}
+
+	# handle_path STRIPS /auth before proxying. Keycloak serves at the root and only
+	# ADVERTISES itself under /auth (via KC_HOSTNAME), which keeps the issuer public while
+	# leaving the in-network API and provisioner talking to a plain root URL — the
+	# provisioner's admin client uses absolute paths and cannot cope with a base path.
+	handle_path /auth/* {
+		reverse_proxy keycloak:8080 {
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-Host {host}
+		}
+	}
+
+	handle {
+		reverse_proxy web:80
+	}
+
+	encode zstd gzip
+}

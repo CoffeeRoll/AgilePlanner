@@ -29,6 +29,7 @@ COPY AgilePlanner.Plugins.Gitea/AgilePlanner.Plugins.Gitea.csproj AgilePlanner.P
 COPY AgilePlanner.Plugins.WikiJs/AgilePlanner.Plugins.WikiJs.csproj AgilePlanner.Plugins.WikiJs/
 COPY AgilePlanner.Plugins.Jenkins/AgilePlanner.Plugins.Jenkins.csproj AgilePlanner.Plugins.Jenkins/
 COPY AgilePlanner.Plugins.Mattermost/AgilePlanner.Plugins.Mattermost.csproj AgilePlanner.Plugins.Mattermost/
+COPY AgilePlanner.Plugins.PlanningPoker/AgilePlanner.Plugins.PlanningPoker.csproj AgilePlanner.Plugins.PlanningPoker/
 
 RUN dotnet restore AgilePlanner.ApiService/AgilePlanner.ApiService.csproj \
  && dotnet restore AgilePlanner.ApiMigrationService/AgilePlanner.ApiMigrationService.csproj \
@@ -45,7 +46,10 @@ COPY . .
 # and resolve from the host — which keeps contract types identical across the load boundary.
 RUN dotnet publish AgilePlanner.ApiService/AgilePlanner.ApiService.csproj \
       -c Release -o /app/api --no-restore -p:UseAppHost=false
-ARG PLUGINS="AgilePlanner.Plugins.Gitea AgilePlanner.Plugins.WikiJs AgilePlanner.Plugins.Jenkins AgilePlanner.Plugins.Mattermost"
+# Keep this in step with the ProjectReferences in AgilePlanner.ApiService.csproj: a plugin the
+# API references but this list omits still gets built (so the restore above must cover it) and
+# then ships missing from the image, which looks like the feature silently disappearing.
+ARG PLUGINS="AgilePlanner.Plugins.Gitea AgilePlanner.Plugins.WikiJs AgilePlanner.Plugins.Jenkins AgilePlanner.Plugins.Mattermost AgilePlanner.Plugins.PlanningPoker"
 RUN for p in $PLUGINS; do \
       dotnet publish "$p/$p.csproj" -c Release -o "/app/api/plugins/$p" --no-restore -p:UseAppHost=false ; \
     done

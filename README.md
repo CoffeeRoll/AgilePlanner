@@ -1,3 +1,4 @@
+
 # AgilePlanner
 
 AgilePlanner is a fully open source DevOps and project management stack that you host yourself. It brings agile planning, requirements, test management, source control, documentation, and continuous integration together behind a single sign-on, and it is built to be extended.
@@ -102,6 +103,72 @@ Aspire starts PostgreSQL, Keycloak, the migration service, the identity provisio
 
 The identity provisioner seeds a system administrator and several standard users in the `agileplanner` realm. Sign in as the administrator to create your first project, then add members from the project settings page. Change the seeded passwords before exposing an instance beyond local development.
 
+## Deploying to a server
+
+The Aspire command above is for development. To run AgilePlanner on a Linux server there is a one-command installer that brings up the whole stack — PostgreSQL, Keycloak, the API, the web client and a TLS-terminating reverse proxy — with Docker Compose.
+
+Tested on Ubuntu Server. Docker is the only prerequisite, and the installer offers to add it.
+
+```bash
+git clone https://github.com/CoffeeRoll/AgilePlanner.git && cd AgilePlanner/deploy && ./install.sh
+```
+
+It asks for a hostname and a TLS mode, generates every password, builds the images, runs the database migrations and identity provisioning in order, and prints the URL and the administrator password when it finishes. Expect the first run to take several minutes while the images build.
+
+### Choosing a TLS mode
+
+| `--tls` | What you get | Use when |
+| --- | --- | --- |
+| `internal` (default) | Caddy's own CA. Browsers warn once. | A LAN box, or a first look |
+| `you@example.com` | A Let's Encrypt certificate, renewed automatically | The hostname is a real, publicly resolvable domain |
+| `off` | Plain HTTP | Something else already terminates TLS in front |
+
+```bash
+# A public domain with a real certificate
+./install.sh --host agp.example.com --tls you@example.com
+
+# Behind an existing reverse proxy, on a non-default port
+./install.sh --host agp.internal --tls off --http-port 8080
+```
+
+Everything is served from **one hostname**: the app at `/` and Keycloak at `/auth`. That means one DNS record and one certificate.
+
+### Upgrading
+
+```bash
+git pull && ./deploy/install.sh --upgrade
+```
+
+Migrations run before the new API starts. `.env` is reused, so passwords and the hostname survive. Note that **rolling back across a database migration is not supported** — the schema moves forward only.
+
+### Day-to-day
+
+```bash
+cd deploy
+docker compose logs -f          # follow logs
+docker compose ps               # what is running
+docker compose down             # stop (data is kept in volumes)
+./install.sh --reset            # start over, DELETING all data
+```
+
+### Back up before you need to
+
+Nothing is backed up automatically. Two things matter:
+
+```bash
+# The database — both AgilePlanner's data and Keycloak's realm live here
+docker compose exec -T postgres pg_dumpall -U agileplanner > agileplanner-backup.sql
+
+# deploy/.env — the passwords. Without it you cannot reach your own database.
+```
+
+### Notes
+
+- **`deploy/.env` holds every generated password** and is git-ignored. Back it up with your data.
+- Keycloak runs in production mode against PostgreSQL, not the `start-dev` in-memory mode used for local development.
+- The companion integrations (Gitea, Wiki.js, Jenkins, Mattermost) are **not** deployed by the installer. They are optional, they have their own storage and sign-on setup, and each is better installed from its own upstream packaging. Point AgilePlanner at existing instances through the plugin settings.
+- Other deployment options, including a Helm chart for Kubernetes, are described in [`Specs/Deployments.md`](Specs/Deployments.md) and [`charts/agileplanner`](charts/agileplanner).
+
 ## Project layout
 
 | Path | Purpose |
@@ -117,6 +184,8 @@ The identity provisioner seeds a system administrator and several standard users
 | `AgilePlanner.WebReact` | The React and TypeScript web client |
 | `AgilePlanner.ServiceDefaults` | Shared Aspire service configuration |
 | `AgilePlanner.Tests` | Automated tests |
+| `deploy` | Single-host Docker Compose deployment: installer, stack, reverse proxy |
+| `charts/agileplanner` | Helm chart for Kubernetes deployments |
 | `Gitea`, `Jenkins`, `Wiki.js` | Container build files and configuration for the companion services |
 
 ## Development
