@@ -500,6 +500,17 @@ deployment needs four approvals after this change, not zero.
   references only. Notably, core's program-planning right (`CanPlanViaProgramAsync`) is **not**
   inherited by a plugin opted in at the program — the child project must opt in itself. `AsUser` is
   unaffected: it inherits core's per-user answers, program planning included. See §B.
+- **D3 — No grant backfill on upgrade. An admin approves, always.** When the in-tree plugins gained
+  manifests they stopped working until approved, which surfaced as broken features on a running
+  install. A one-time backfill was considered and **rejected**: auto-granting would have been strictly
+  narrower than the unchecked access those plugins previously had, so it was defensible — but it would
+  have made the consent system's very first act "grant without asking", and every later upgrade would
+  inherit the same reflex. Deploying a plugin that asks for more is an event a person should see.
+
+  The corollary is a real cost, accepted knowingly: **a capability added by an upgrade is denied until
+  someone notices.** What must therefore stay true is that the denial is *legible* — a 403 naming the
+  plugin, the capability and the reason (`PluginExceptionFilter`), never a 500. Surfacing pending
+  approvals in the UI, so nobody has to notice via a broken page, remains worth doing.
 
 ## Risks and open questions
 
