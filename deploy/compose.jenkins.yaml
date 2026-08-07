@@ -1,0 +1,105 @@
+# Jenkins — CI/CD, behind an oauth2-proxy SSO gateway so builds are attributed to real
+# Keycloak users.
+#
+#   ./install.sh --with jenkins
+#
+# Jenkins is configured entirely by configuration-as-code baked into the image
+# (AgilePlanner.Plugins.Jenkins/casc.yaml): no setup wizard, no local accounts, pipeline and
+# Gitea plugins preinstalled, and a seeded demo job. Nothing here needs a database.
+
+services:
+  jenkins:
+    build:
+      context: ../AgilePlanner.Plugins.Jenkins
+      dockerfile: DockerFile
+    image: agileplanner-jenkins:${AGP_TAG:-local}
+    restart: unless-stopped
+    environment:
+      # Read by casc.yaml for the Jenkins location, which is what build links and webhook
+      # targets are built from. Trailing slash is what Jenkins stores.
+      JENKINS_PUBLIC_URL: ${JENKINS_PUBLIC_URL}/
+      # Registered as a Gitea server so organization and multibranch jobs can scan repos.
+      # Container-to-container, because that is where checkouts run.
+      GITEA_INTERNAL_URL: ${GITEA_INTERNAL_URL:-http://gitea:3000}
+    volumes:
+      - jenkins-data:/var/jenkins_home
+    # NOTE: no `ports`. Jenkins' security realm believes the X-Forwarded-* identity headers
+    # it is sent, so anything able to reach it directly could claim to be any user. The only
+    # route in is the gateway below, which is the only thing that sets those headers.
+
+  # The SSO gateway, and the only published entry point to Jenkins. Two kinds of caller:
+  # browsers get the Keycloak authorization-code flow; AgilePlanner's "run this pipeline"
+  # calls arrive with the clicking user's realm bearer token and are validated against the
+  # realm's JWKS and passed straight through. Both end up as X-Forwarded-* headers on the
+  # upstream request, so a build records who actually started it.
+  jenkins-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.6.0
+    restart: unless-stopped
+    environment:
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_UPSTREAMS: http://jenkins:8080/
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_PROVIDER_DISPLAY_NAME: Keycloak
+      OAUTH2_PROXY_CLIENT_ID: jenkins
+      OAUTH2_PROXY_CLIENT_SECRET: ${JENKINS_OIDC_SECRET:?set by install.sh}
+      # Encrypts the session cookie. Must be exactly 16, 24 or 32 bytes; install.sh generates
+      # 32 alphanumeric characters.
+      OAUTH2_PROXY_COOKIE_SECRET: ${JENKINS_COOKIE_SECRET:?set by install.sh}
+      # Follows the deployment's TLS mode: a Secure cookie is never sent over plain HTTP, so
+      # leaving it on in --tls off would mean an endless login loop.
+      OAUTH2_PROXY_COOKIE_SECURE: ${JENKINS_COOKIE_SECURE:-true}
+      # Keeps only the identity in the session instead of the encrypted OIDC tokens. The full
+      # version runs to several KB and is chunked across cookies, which other services on
+      # this host then have to carry too — cookies ignore ports, so every one of them is sent
+      # to all of them, and the larger ones answer 431.
+      OAUTH2_PROXY_SESSION_COOKIE_MINIMAL: "true"
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_REDIRECT_URL: ${JENKINS_PUBLIC_URL}/oauth2/callback
+      # Trust Caddy's X-Forwarded-* headers, so the proxy builds its redirects with the
+      # public scheme and host rather than the container's own.
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      # Split horizon again: the ISSUER and the browser login URL are public, while token
+      # redemption and JWKS fetches take the compose network. Discovery is skipped because
+      # the public issuer URL is not resolvable from inside a container — which is the same
+      # reason each endpoint is given explicitly.
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${PUBLIC_URL}/auth/realms/${KEYCLOAK_REALM:-agileplanner}
+      OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: "true"
+      OAUTH2_PROXY_LOGIN_URL: ${PUBLIC_URL}/auth/realms/${KEYCLOAK_REALM:-agileplanner}/protocol/openid-connect/auth
+      OAUTH2_PROXY_REDEEM_URL: http://keycloak:8080/realms/${KEYCLOAK_REALM:-agileplanner}/protocol/openid-connect/token
+      OAUTH2_PROXY_OIDC_JWKS_URL: http://keycloak:8080/realms/${KEYCLOAK_REALM:-agileplanner}/protocol/openid-connect/certs
+      # Accept realm bearer tokens on API calls. Tokens the SPA issues carry the realm's
+      # default audiences rather than this client's, so those are allowed explicitly.
+      OAUTH2_PROXY_SKIP_JWT_BEARER_TOKENS: "true"
+      OAUTH2_PROXY_OIDC_EXTRA_AUDIENCES: account,${KEYCLOAK_CLIENT_ID:-agileplanner-spa}
+      OAUTH2_PROXY_INSECURE_OIDC_ALLOW_UNVERIFIED_EMAIL: "true"
+      # The identity headers Jenkins' reverse-proxy realm reads, and no interstitial
+      # "sign in with Keycloak" page on the way.
+      OAUTH2_PROXY_PASS_USER_HEADERS: "true"
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      # Anonymous read of the JSON API, so the reference provider can enrich job and build
+      # links without credentials (Jenkins itself allows anonymous read).
+      OAUTH2_PROXY_SKIP_AUTH_ROUTES: GET=^/api/json,GET=^/job/.*/api/json
+    depends_on:
+      jenkins:
+        condition: service_started
+      identity:
+        condition: service_completed_successfully
+
+  api:
+    environment:
+      # The gateway, not Jenkins: enrichment GETs go through anonymously, and build triggers
+      # forward the user's token for the gateway to validate. In-network for the API's own
+      # calls, public for the links a browser follows — see the note in compose.gitea.yaml.
+      ResourceProviders__Jenkins__BaseUrl: http://jenkins-proxy:4180
+      ResourceProviders__Jenkins__PublicUrl: ${JENKINS_PUBLIC_URL}
+
+  caddy:
+    ports:
+      - "${JENKINS_PORT:-8090}:${JENKINS_PORT:-8090}"
+    environment:
+      JENKINS_PUBLIC_URL: ${JENKINS_PUBLIC_URL}
+    volumes:
+      - ./caddy/jenkins.caddy:/etc/caddy/companions/jenkins.caddy:ro
+
+volumes:
+  jenkins-data:

@@ -110,6 +110,34 @@ and rollback is a tag change. It fits a single Ubuntu box, which is what most se
 
 **Cost:** requires Docker on the host. That is the entire prerequisite, and `install.sh` can add it.
 
+### Companions in option 1
+
+The argument for leaving them out was that each has good upstream packaging. True, but it misses
+what makes them worth deploying *here*: the value is not Gitea, it is Gitea **wired into this realm
+and this API** — auto-registration from Keycloak, the clone URL Jenkins can actually reach, the
+siteadmin account the branch-creation endpoint authenticates as. An upstream compose file gives none
+of that, and the wiring is the part that is hard to reproduce from documentation. Shipping the
+integrations while leaving the integrated services to the reader is most of the work for none of the
+payoff.
+
+So `install.sh --with gitea,wikijs,jenkins,mattermost` deploys them, as **one compose override file
+per service**, each self-contained: its container, its database bootstrap, its OIDC setup one-shot,
+its Caddy site block, and the `ResourceProviders__*` variables the API needs. `install.sh` records
+the chosen set in `.env` as `COMPOSE_FILE`, which Compose reads — so a plain `docker compose` command
+in `deploy/` afterwards operates on exactly the stack that was installed.
+
+**Routing is by port, not path or subdomain.** Each companion gets its own port on the same
+hostname, behind the same Caddy and certificate. Paths are out because Wiki.js 2 cannot run in a
+subfolder. Subdomains would be tidier and are what a real deployment would eventually want, but they
+need a DNS record per service before anything works at all, and on Let's Encrypt a certificate per
+name — a failure mode that arrives after the install appears to have succeeded. Ports need neither.
+The site addresses are one line each in `deploy/caddy/<name>.caddy` for anyone who wants to switch.
+
+**What this does not solve:** resource footprint (four more services, two of them a JVM), and the
+per-origin certificate trust prompt under `--tls internal` — including for the wiki iframe the
+requirements editor embeds, which stays blank until the wiki's certificate has been accepted
+directly. Both are documented rather than fixed.
+
 ## Option 2 — k3s + Helm on one host *("one-click Kubernetes")*
 
 The user's preferred shape, minus the cluster you do not have:
@@ -173,11 +201,11 @@ handled anywhere is **rollback across a schema change** — EF `Down()` migratio
 runs them, and a rolled-back API against a forward schema is undefined. Worth stating as a known
 limitation rather than discovering it.
 
-**Companion services** (Gitea, Wiki.js, Jenkins + oauth2-proxy, Mattermost) stay out of scope, as
-they already are in the chart. They are optional plugin integrations with their own storage and SSO
-setup, and each has better upstream charts/compose files than we would write. Every option should
-document how to point the API at existing instances (`api.extraEnv` /
-`ResourceProviders__*__BaseUrl`) and stop there.
+**Companion services** (Gitea, Wiki.js, Jenkins + oauth2-proxy, Mattermost). *Originally scoped out
+of every option, on the reasoning that each has better upstream packaging than we would write. That
+was wrong for option 1 and they now ship with it — see "Companions in option 1" below. It still
+holds for the chart, and every option should document pointing the API at existing instances
+(`api.extraEnv` / `ResourceProviders__*__BaseUrl`) as the alternative.*
 
 **Health checks.** `Production` turns `/health` and `/alive` off, so probes are TCP. Either accept
 that, or make the health endpoints available in Production behind a flag — worth deciding once, for

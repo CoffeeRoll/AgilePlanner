@@ -1,0 +1,115 @@
+# Wiki.js — documentation, signed into with the same Keycloak realm as AgilePlanner.
+#
+#   ./install.sh --with wikijs
+#
+# Three one-shots do the setup Wiki.js 2 has no environment variables for: create the
+# database, finish its first-run wizard, and configure the Keycloak strategy over its GraphQL
+# admin API.
+#
+# There is no data volume on purpose: Wiki.js 2 keeps pages, uploads and configuration in
+# Postgres, so the database backup is the whole backup.
+
+services:
+  wikijs-db:
+    image: postgres:18.3
+    restart: "no"
+    entrypoint: ["/bin/sh", "/create-db.sh"]
+    command: ["wikijsdb"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agileplanner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set by install.sh}
+    volumes:
+      - ./create-db.sh:/create-db.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  wikijs:
+    build:
+      context: ../AgilePlanner.Plugins.WikiJs
+      dockerfile: DockerFile
+    image: agileplanner-wikijs:${AGP_TAG:-local}
+    restart: unless-stopped
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: wikijsdb
+      DB_USER: ${POSTGRES_USER:-agileplanner}
+      DB_PASS: ${POSTGRES_PASSWORD:?set by install.sh}
+      # Who may FRAME the wiki. The requirements editor embeds wiki pages in an iframe, so
+      # the app's origin has to be allowed — and listing it, rather than turning framing off
+      # wholesale, is what keeps everyone else out. Read by the CSP patch in the image.
+      FRAME_ANCESTORS: "'self' ${PUBLIC_URL}"
+    depends_on:
+      wikijs-db:
+        condition: service_completed_successfully
+
+  # Wiki.js 2 has no environment-based admin seeding: a fresh install serves a setup wizard
+  # that POSTs to /finalize. This does that POST, which leaves the wiki ready to use instead
+  # of parked on a form. On a re-run there is no setup server and the POST 404s harmlessly.
+  wikijs-setup:
+    image: curlimages/curl:latest
+    restart: "no"
+    entrypoint: ["/bin/sh"]
+    command: ["/setup.sh"]
+    environment:
+      WIKIJS_URL: http://wikijs:3000
+      # The same email as the realm admin, so signing in through Keycloak lands on this
+      # account rather than creating a second one.
+      ADMIN_EMAIL: ${AGP_ADMIN_EMAIL:-admin@agileplanner.local}
+      ADMIN_PASSWORD: ${WIKIJS_ADMIN_PASSWORD:?set by install.sh}
+      SITE_URL: ${WIKIJS_PUBLIC_URL}
+    volumes:
+      - ../AgilePlanner.Plugins.WikiJs/setup.sh:/setup.sh:ro
+    depends_on:
+      wikijs:
+        condition: service_started
+
+  # Auth strategies also live in the database, reachable only through the GraphQL admin API.
+  # This logs in as the admin the step above created, ensures a group with page permissions
+  # (an SSO user in NO group can read nothing), and registers Keycloak alongside the local
+  # strategy — local is kept so a broken OIDC configuration can never lock everyone out.
+  wikijs-oidc-setup:
+    image: alpine:3.20
+    restart: "no"
+    entrypoint: ["/bin/sh"]
+    command: ["/oidc-setup.sh"]
+    environment:
+      WIKIJS_URL: http://wikijs:3000
+      WIKI_PUBLIC_URL: ${WIKIJS_PUBLIC_URL}
+      # Split horizon: the browser is sent to the public Keycloak, while Wiki.js redeems the
+      # code and reads the profile over the compose network.
+      KC_PUBLIC_URL: ${PUBLIC_URL}/auth
+      KC_INTERNAL_URL: http://keycloak:8080
+      ADMIN_EMAIL: ${AGP_ADMIN_EMAIL:-admin@agileplanner.local}
+      ADMIN_PASSWORD: ${WIKIJS_ADMIN_PASSWORD:?set by install.sh}
+      OIDC_CLIENT_ID: wikijs
+      OIDC_CLIENT_SECRET: ${WIKIJS_OIDC_SECRET:?set by install.sh}
+    volumes:
+      - ../AgilePlanner.Plugins.WikiJs/oidc-setup.sh:/oidc-setup.sh:ro
+    depends_on:
+      wikijs-setup:
+        condition: service_completed_successfully
+      identity:
+        condition: service_completed_successfully
+
+  api:
+    environment:
+      # In-network for the API's own GraphQL calls, public for the links and the iframe the
+      # browser loads — see the note in compose.gitea.yaml.
+      ResourceProviders__WikiJs__BaseUrl: http://wikijs:3000
+      ResourceProviders__WikiJs__PublicUrl: ${WIKIJS_PUBLIC_URL}
+      # The wiki admin's credentials let the provider log itself in for the deeper
+      # integration: page search, inline content, and creating pages for the requirements
+      # editor's "Edit on Wiki.js".
+      ResourceProviders__WikiJs__Username: ${AGP_ADMIN_EMAIL:-admin@agileplanner.local}
+      ResourceProviders__WikiJs__Password: ${WIKIJS_ADMIN_PASSWORD:?set by install.sh}
+
+  caddy:
+    ports:
+      - "${WIKIJS_PORT:-3001}:${WIKIJS_PORT:-3001}"
+    environment:
+      WIKIJS_PUBLIC_URL: ${WIKIJS_PUBLIC_URL}
+    volumes:
+      - ./caddy/wikijs.caddy:/etc/caddy/companions/wikijs.caddy:ro

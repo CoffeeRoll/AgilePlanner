@@ -1,0 +1,10 @@
+# Wiki.js. Note this one MUST be its own origin rather than a path under the app: Wiki.js 2
+# has no support for running in a subfolder, which is what settled the port-per-service
+# routing for all four companions.
+{$WIKIJS_PUBLIC_URL} {
+	{$CADDY_TLS}
+
+	reverse_proxy wikijs:3000
+
+	encode zstd gzip
+}

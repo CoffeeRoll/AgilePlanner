@@ -135,6 +135,14 @@ services:
       Keycloak__DefaultUser__Email: ${AGP_ADMIN_EMAIL:-admin@agileplanner.local}
       Keycloak__DefaultUser__FirstName: ${AGP_ADMIN_FIRST_NAME:-Default}
       Keycloak__DefaultUser__LastName: ${AGP_ADMIN_LAST_NAME:-Admin}
+      # Confidential clients for the companion services. Provisioned unconditionally — the
+      # clients are harmless when unused, and creating them here means adding a companion
+      # later is a compose-file change rather than a Keycloak change. Each companion's
+      # container is handed the same secret, so the two never drift.
+      Keycloak__GiteaClientSecret: ${GITEA_OIDC_SECRET:?set by install.sh}
+      Keycloak__WikiClientSecret: ${WIKIJS_OIDC_SECRET:?set by install.sh}
+      Keycloak__JenkinsClientSecret: ${JENKINS_OIDC_SECRET:?set by install.sh}
+      Keycloak__MattermostClientSecret: ${MATTERMOST_OIDC_SECRET:?set by install.sh}
     depends_on:
       migrations:
         condition: service_completed_successfully
@@ -208,6 +216,9 @@ services:
       CADDY_TLS: ${CADDY_TLS}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Companion site blocks are mounted into this directory by compose.<name>.yaml. The
+      # placeholder keeps the Caddyfile's import glob matching when none are deployed.
+      - ./caddy/00-none.caddy:/etc/caddy/companions/00-none.caddy:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:

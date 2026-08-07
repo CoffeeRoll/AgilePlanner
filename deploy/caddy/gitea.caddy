@@ -1,0 +1,11 @@
+# Gitea, on its own port of the same hostname (see the Caddyfile for why ports rather than
+# subdomains). The site address carries the port Caddy LISTENS on and is the same string as
+# the ROOT_URL Gitea advertises, so links it generates come back through here.
+{$GITEA_PUBLIC_URL} {
+	{$CADDY_TLS}
+
+	# git push over HTTP streams a pack file whose size is not known up front; Caddy passes
+	# that through untouched. Compression is deliberately NOT enabled here — git objects are
+	# already compressed, and re-encoding them only costs CPU.
+	reverse_proxy gitea:3000
+}

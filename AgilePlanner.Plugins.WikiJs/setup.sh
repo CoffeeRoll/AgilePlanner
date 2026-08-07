@@ -1,8 +1,14 @@
 echo "Waiting for Wiki.js at $WIKIJS_URL ...";
 for i in $(seq 1 100); do
-  code=$(curl -s -o /dev/null -w "%{http_code}" "$WIKIJS_URL/" || echo 000);
+  # NOT `$(curl ... || echo 000)`: on a failure curl's -w still prints 000 AND the fallback
+  # appends another, so the result is "000000" — which is not equal to "000", so the wait
+  # below ends on the very first attempt. The POST then lands before the setup routes are
+  # registered, 404s, and Wiki.js is left sitting on its wizard forever.
+  code=$(curl -s -o /dev/null -w "%{http_code}" "$WIKIJS_URL/") || code=000;
   echo "attempt $i: HTTP $code";
-  if [ "$code" != "000" ]; then break; fi
+  # Wait for an actual answer, not merely a socket: 000 is "no connection", and anything
+  # 4xx/5xx means the server is up but not yet serving the wizard.
+  case "$code" in 2??|3??) break ;; esac;
   sleep 3;
 done;
 echo "Finalizing Wiki.js setup...";

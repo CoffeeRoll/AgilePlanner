@@ -9,9 +9,10 @@
 *.sh text eol=lf
 *.bash text eol=lf
 Dockerfile text eol=lf
-# Mounted straight into the Caddy container from the checkout, so it is subject to the same
-# CRLF hazard as the scripts despite having no extension to match on.
+# Mounted straight into the Caddy container from the checkout, so they are subject to the same
+# CRLF hazard as the scripts (and the Caddyfile itself has no extension to match on).
 Caddyfile text eol=lf
+*.caddy text eol=lf
 *.yaml text eol=lf
 *.yml text eol=lf
 

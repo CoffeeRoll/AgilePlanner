@@ -40,3 +40,14 @@
 
 	encode zstd gzip
 }
+
+# The optional companion services (Gitea, Wiki.js, Jenkins, Mattermost), one site block per
+# service in caddy/<name>.caddy, mounted here by that companion's compose override. Only the
+# ones actually deployed are present; caddy/00-none.caddy is always mounted so this glob
+# matches something even when none are.
+#
+# Each takes its own PORT on this same hostname rather than a path or a subdomain. Paths are
+# out because Wiki.js 2 cannot run in a subfolder; subdomains would be tidier but need a DNS
+# record per service (and, on Let's Encrypt, a certificate per name) before anything works at
+# all. Ports need neither, and they still get TLS and the one certificate from this file.
+import /etc/caddy/companions/*.caddy

@@ -1,0 +1,11 @@
+# Mattermost. Its web client holds a WebSocket open for the whole session; Caddy upgrades
+# those transparently, so no extra directive is needed for it.
+{$MATTERMOST_PUBLIC_URL} {
+	{$CADDY_TLS}
+
+	reverse_proxy mattermost:8065 {
+		# Mattermost's own responses are already gzipped where it wants them to be, and the
+		# WebSocket must not be buffered.
+		flush_interval -1
+	}
+}

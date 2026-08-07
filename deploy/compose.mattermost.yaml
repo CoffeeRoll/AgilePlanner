@@ -1,0 +1,106 @@
+# Mattermost — team chat, signed into with the same Keycloak realm as AgilePlanner.
+#
+#   ./install.sh --with mattermost
+#
+# First-run provisioning (the AgilePlanner team everyone auto-joins, the service account the
+# API uses for member-contact lookups, login-button branding) is done by bootstrap.sh baked
+# into the image — see AgilePlanner.Plugins.Mattermost.
+
+services:
+  mattermost-db:
+    image: postgres:18.3
+    restart: "no"
+    entrypoint: ["/bin/sh", "/create-db.sh"]
+    command: ["mattermostdb"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agileplanner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set by install.sh}
+    volumes:
+      - ./create-db.sh:/create-db.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mattermost:
+    build:
+      context: ../AgilePlanner.Plugins.Mattermost
+      dockerfile: DockerFile
+    image: agileplanner-mattermost:${AGP_TAG:-local}
+    restart: unless-stopped
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      # Mattermost takes a single URL rather than discrete parts, and parses it with Go's
+      # net/url — which rejects URL-reserved characters in the userinfo. Safe here because
+      # install.sh generates alphanumeric-only passwords; a hand-edited .env with punctuation
+      # in POSTGRES_PASSWORD would need it percent-encoded.
+      MM_SQLSETTINGS_DATASOURCE: postgres://${POSTGRES_USER:-agileplanner}:${POSTGRES_PASSWORD:?set by install.sh}@postgres:5432/mattermostdb?sslmode=disable&connect_timeout=10
+      MM_SERVICESETTINGS_SITEURL: ${MATTERMOST_PUBLIC_URL}
+      # The local-mode socket bootstrap.sh provisions over (mmctl --local).
+      MM_SERVICESETTINGS_ENABLELOCALMODE: "true"
+      # No "what's the name of your organization?" wizard for the first admin — the team is
+      # provisioned by the bootstrap script instead.
+      MM_SERVICESETTINGS_ENABLEONBOARDINGFLOW: "false"
+      # Every user is auto-joined to this team and cannot leave it, so nobody meets the
+      # team picker.
+      MM_TEAMSETTINGS_EXPERIMENTALPRIMARYTEAM: agileplanner
+      # The contact-lookup service account bootstrap.sh creates; the API's Mattermost plugin
+      # signs in with these same values below.
+      AP_SVC_USERNAME: agileplanner-svc
+      AP_SVC_EMAIL: svc-mattermost@agileplanner.local
+      AP_SVC_PASSWORD: ${MATTERMOST_SVC_PASSWORD:?set by install.sh}
+      # Promoted to Mattermost system admin once they have signed in for the first time.
+      AP_ADMIN_EMAIL: ${AGP_ADMIN_EMAIL:-admin@agileplanner.local}
+      # Team Edition's only SSO is GitLab-style OAuth 2.0, whose endpoints are generic enough
+      # to point at Keycloak. The Keycloak client `mattermost` carries the extra mappers
+      # Mattermost's user API expects (username, login, and a numeric id).
+      MM_GITLABSETTINGS_ENABLE: "true"
+      MM_GITLABSETTINGS_ID: mattermost
+      MM_GITLABSETTINGS_BUTTONTEXT: Login with Keycloak
+      MM_GITLABSETTINGS_SECRET: ${MATTERMOST_OIDC_SECRET:?set by install.sh}
+      # Deliberately WITHOUT "openid": Mattermost only registers the "gitlab" provider and
+      # reroutes to a non-existent "openid" one if the scope contains that word. Keycloak's
+      # userinfo still needs the scope, so the provisioner attaches "openid" to the client as
+      # a DEFAULT scope instead — tokens carry it without Mattermost having to ask.
+      MM_GITLABSETTINGS_SCOPE: profile email
+      # Browser follows AUTHENDPOINT (public); the server redeems the code and reads the
+      # profile over the compose network.
+      MM_GITLABSETTINGS_AUTHENDPOINT: ${PUBLIC_URL}/auth/realms/${KEYCLOAK_REALM:-agileplanner}/protocol/openid-connect/auth
+      MM_GITLABSETTINGS_TOKENENDPOINT: http://keycloak:8080/realms/${KEYCLOAK_REALM:-agileplanner}/protocol/openid-connect/token
+      MM_GITLABSETTINGS_USERAPIENDPOINT: http://keycloak:8080/realms/${KEYCLOAK_REALM:-agileplanner}/protocol/openid-connect/userinfo
+    volumes:
+      - mattermost-data:/mattermost/data
+      - mattermost-config:/mattermost/config
+      - mattermost-logs:/mattermost/logs
+      - mattermost-plugins:/mattermost/plugins
+      - mattermost-client-plugins:/mattermost/client/plugins
+    depends_on:
+      mattermost-db:
+        condition: service_completed_successfully
+      identity:
+        condition: service_completed_successfully
+
+  api:
+    environment:
+      # Live member-contact lookups for the Team page, and the team name that shapes DM
+      # deep links. In-network for the lookups, public for the deep links — see the note in
+      # compose.gitea.yaml.
+      ResourceProviders__Mattermost__BaseUrl: http://mattermost:8065
+      ResourceProviders__Mattermost__PublicUrl: ${MATTERMOST_PUBLIC_URL}
+      ResourceProviders__Mattermost__ServiceUsername: agileplanner-svc
+      ResourceProviders__Mattermost__ServicePassword: ${MATTERMOST_SVC_PASSWORD:?set by install.sh}
+      ResourceProviders__Mattermost__TeamName: agileplanner
+
+  caddy:
+    ports:
+      - "${MATTERMOST_PORT:-8065}:${MATTERMOST_PORT:-8065}"
+    environment:
+      MATTERMOST_PUBLIC_URL: ${MATTERMOST_PUBLIC_URL}
+    volumes:
+      - ./caddy/mattermost.caddy:/etc/caddy/companions/mattermost.caddy:ro
+
+volumes:
+  mattermost-data:
+  mattermost-config:
+  mattermost-logs:
+  mattermost-plugins:
+  mattermost-client-plugins:

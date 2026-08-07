@@ -113,7 +113,7 @@ Tested on Ubuntu Server. Docker is the only prerequisite, and the installer offe
 git clone https://github.com/CoffeeRoll/AgilePlanner.git && cd AgilePlanner/deploy && ./install.sh
 ```
 
-It asks for a hostname and a TLS mode, generates every password, builds the images, runs the database migrations and identity provisioning in order, and prints the URL and the administrator password when it finishes. Expect the first run to take several minutes while the images build.
+It asks for a hostname, a TLS mode and which companion services you want, generates every password, builds the images, runs the database migrations and identity provisioning in order, and prints the URLs and the administrator password when it finishes. Expect the first run to take several minutes while the images build.
 
 ### Choosing a TLS mode
 
@@ -132,6 +132,34 @@ It asks for a hostname and a TLS mode, generates every password, builds the imag
 ```
 
 Everything is served from **one hostname**: the app at `/` and Keycloak at `/auth`. That means one DNS record and one certificate.
+
+### Companion services
+
+The bundled integrations can be deployed alongside the platform, sharing its PostgreSQL server and its Keycloak realm, so one account signs you into all of them. Pick them at install time, or add them later:
+
+```bash
+./install.sh --with all                # Gitea, Wiki.js, Jenkins and Mattermost
+./install.sh --with gitea,jenkins      # or only what you need
+./install.sh --without mattermost      # drop one from a running install
+```
+
+| Service | Default URL | What it adds |
+| --- | --- | --- |
+| Gitea | `https://<host>:3000` | Git hosting, branch creation from a task, repo and PR references |
+| Wiki.js | `https://<host>:3001` | Documentation, publishing requirements to the wiki |
+| Jenkins | `https://<host>:8090` | Pipeline runs triggered from the planner, attributed to the user who clicked |
+| Mattermost | `https://<host>:8065` | Team chat and member-contact lookups |
+
+Each gets its **own port on the same hostname**, behind the same Caddy and the same certificate. Ports rather than paths because Wiki.js 2 cannot run in a subfolder; ports rather than subdomains because those would need a DNS record per service before anything worked at all. Change the port for a service by editing its `_PORT` and `_PUBLIC_URL` in `deploy/.env` — they have to agree — or swap the site address in `deploy/caddy/<name>.caddy` for a subdomain if you would rather have one.
+
+Their first-run setup — realm clients, admin accounts, the Wiki.js wizard, the Mattermost team — runs in the background and takes a few minutes after the installer returns. Single sign-on may not be offered on the first page load. Gitea additionally publishes SSH on `2222` for clone URLs, since the host's own `22` is taken.
+
+Two things to know before you enable them:
+
+- **They multiply the resources needed.** Jenkins and Mattermost are each a JVM or a Go server with its own memory floor. The four together roughly triple the requirement of the base stack.
+- **With `--tls internal` your browser warns once per port**, since each origin is separately untrusted. That includes the wiki pages the requirements editor embeds in an iframe, which stay blank until you have visited the wiki directly and accepted its certificate.
+
+Nothing else changes if you skip them: AgilePlanner runs without any of it, and the plugins can equally be pointed at instances you already have by setting `ResourceProviders__<Name>__BaseUrl` on the API.
 
 ### Upgrading
 
@@ -166,7 +194,7 @@ docker compose exec -T postgres pg_dumpall -U agileplanner > agileplanner-backup
 
 - **`deploy/.env` holds every generated password** and is git-ignored. Back it up with your data.
 - Keycloak runs in production mode against PostgreSQL, not the `start-dev` in-memory mode used for local development.
-- The companion integrations (Gitea, Wiki.js, Jenkins, Mattermost) are **not** deployed by the installer. They are optional, they have their own storage and sign-on setup, and each is better installed from its own upstream packaging. Point AgilePlanner at existing instances through the plugin settings.
+- The installer records your choices in `deploy/.env`, including which compose files make up the stack. After it has run, plain `docker compose` commands in `deploy/` act on exactly what was installed.
 - Other deployment options, including a Helm chart for Kubernetes, are described in [`Specs/Deployments.md`](Specs/Deployments.md) and [`charts/agileplanner`](charts/agileplanner).
 
 ## Project layout

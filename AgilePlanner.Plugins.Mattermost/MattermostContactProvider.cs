@@ -37,6 +37,8 @@ public sealed class MattermostContactProvider(
 
     public string DisplayName => "Mattermost";
 
+    private string? PublicBase => (Config.PublicUrl ?? Config.BaseUrl)?.TrimEnd('/');
+
     public async Task<IReadOnlyList<MemberContact>> GetContactsAsync(
         IReadOnlyList<string> emails, CancellationToken ct)
     {
@@ -84,11 +86,13 @@ public sealed class MattermostContactProvider(
                     {
                         Email = email,
                         Handle = username,
-                        Url = $"{Config.BaseUrl!.TrimEnd('/')}/{Config.TeamName}/messages/@{username}",
+                        // Followed by a BROWSER, so the public address rather than the one the
+                        // API service itself calls.
+                        Url = $"{PublicBase}/{Config.TeamName}/messages/@{username}",
                     });
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!IsCallerCancellation(ex, ct))
             {
                 _logger.LogDebug(ex, "Mattermost contact lookup failed for one member.");
             }
@@ -118,6 +122,21 @@ public sealed class MattermostContactProvider(
         }
         return await response.Content.ReadFromJsonAsync<JsonObject>(cancellationToken: ct);
     }
+
+    /// <summary>
+    /// True only when the REQUEST was cancelled, so the caller's cancellation still propagates
+    /// while an HttpClient timeout is treated as the service being unavailable.
+    /// <para>
+    /// Both arrive as <see cref="OperationCanceledException"/>, which is why a plain
+    /// <c>ex is not OperationCanceledException</c> filter is not enough: a Mattermost that
+    /// accepts connections but never answers — or an address that blackholes, which is what a
+    /// misconfigured deployment looks like — hits the 4-second client timeout and would escape
+    /// as a 500 on the Team page instead of the empty result these lookups are meant to
+    /// degrade to.
+    /// </para>
+    /// </summary>
+    private static bool IsCallerCancellation(Exception ex, CancellationToken ct) =>
+        ex is OperationCanceledException && ct.IsCancellationRequested;
 
     /// <summary>The cached service-account session token, logging in when needed. Null when
     /// Mattermost is unreachable or the credentials are rejected.</summary>
@@ -170,7 +189,7 @@ public sealed class MattermostContactProvider(
             _cachedTokenAt = DateTime.UtcNow;
             return token;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!IsCallerCancellation(ex, ct))
         {
             _logger.LogDebug(ex, "Mattermost login failed; contact lookup degraded.");
             return null;
