@@ -7,8 +7,10 @@ until g admin auth list >/dev/null 2>&1; do
   echo "waiting for gitea ($i)...";
   sleep 3;
 done;
-echo "Ensuring a Gitea admin exists (Keycloak 'admin' can't auto-register: the name is";
-echo "reserved in Gitea — instead SSO auto-LINKS to this account by matching email)...";
+echo "Ensuring a Gitea admin exists. 'admin' is a RESERVED name in Gitea, so the realm admin";
+echo "cannot register under it; the IdentityProvisioner instead maps their nickname claim to";
+echo "'siteadmin' (ProvisionerWorker.GiteaUsername) so sign-in LINKS to this account. The name";
+echo "below and that one must stay in step.";
 if g admin user list 2>/dev/null | grep -qw siteadmin; then
   echo "siteadmin already exists.";
 else

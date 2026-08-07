@@ -198,7 +198,8 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
     /// If the client already exists its secret is reset to the supplied value so it stays in sync.
     /// </summary>
     public async Task EnsureConfidentialClientAsync(
-        string realm, string clientId, string clientSecret, CancellationToken ct)
+        string realm, string clientId, string clientSecret, CancellationToken ct,
+        IReadOnlyList<JsonObject>? protocolMappers = null)
     {
         var clients = await _http.GetFromJsonAsync<JsonArray>(
             $"/admin/realms/{realm}/clients?clientId={Uri.EscapeDataString(clientId)}", ct) ?? new JsonArray();
@@ -217,6 +218,10 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
             {
                 _logger.LogWarning("Could not update secret for client '{ClientId}' (status {Status}).",
                     clientId, reset.StatusCode);
+            }
+            if (protocolMappers is { Count: > 0 })
+            {
+                await ReconcileProtocolMappersAsync(realm, uuid, clientId, rep, protocolMappers, ct);
             }
             _logger.LogInformation("Confidential client '{ClientId}' already exists.", clientId);
             return;
@@ -239,11 +244,38 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
                 ["post.logout.redirect.uris"] = "*"
             }
         };
+        if (protocolMappers is { Count: > 0 })
+        {
+            var mappers = new JsonArray();
+            foreach (var mapper in protocolMappers)
+            {
+                mappers.Add(mapper.DeepClone());
+            }
+            body["protocolMappers"] = mappers;
+        }
 
         using var response = await _http.PostAsJsonAsync($"/admin/realms/{realm}/clients", body, ct);
         await EnsureCreatedAsync(response, $"confidential client '{clientId}'");
         _logger.LogInformation("Created confidential client '{ClientId}'.", clientId);
     }
+
+    /// <summary>
+    /// Mappers for the Gitea SSO client. Gitea is configured to take the account name from the
+    /// "nickname" claim, which Keycloak does not emit by default — without one it falls back to
+    /// the realm username, and for the seeded admin that is "admin", a RESERVED name in Gitea.
+    /// <para>
+    /// That combination is a 500, not a graceful failure: Gitea only falls back to linking an
+    /// existing account by email once creation has failed with "already exists" or "email in
+    /// use". "Name is reserved" is neither, so it never reaches the link path and renders its
+    /// error with an empty template. Pointing the claim at the "gitea_username" attribute —
+    /// which the provisioner sets to the local Gitea admin's name for that one user — makes
+    /// creation fail with "already exists" instead, and the account links as intended.
+    /// </para>
+    /// </summary>
+    public static IReadOnlyList<JsonObject> GiteaClientMappers() =>
+    [
+        UserAttributeMapper("gitea-username", "gitea_username", "nickname", "String"),
+    ];
 
     /// <summary>
     /// Ensures the confidential client Mattermost uses for GitLab-style OAuth SSO. Mattermost
@@ -271,27 +303,11 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         // realm username): "admin" is a reserved route name in Mattermost that would get a
         // random fallback username, so the provisioner points the attribute at "sysadmin"
         // for that one user (see ProvisionerWorker.MattermostUsername).
-        static JsonObject Mapper(string name, string mapperType, string userAttribute, string claim, string jsonType) => new()
+        var desiredMappers = new[]
         {
-            ["name"] = name,
-            ["protocol"] = "openid-connect",
-            ["protocolMapper"] = mapperType,
-            ["config"] = new JsonObject
-            {
-                ["user.attribute"] = userAttribute,
-                ["claim.name"] = claim,
-                ["jsonType.label"] = jsonType,
-                ["id.token.claim"] = "true",
-                ["access.token.claim"] = "true",
-                ["userinfo.token.claim"] = "true",
-            },
-        };
-
-        var desiredMappers = new JsonObject[]
-        {
-            Mapper("mattermost-username", "oidc-usermodel-attribute-mapper", "mattermost_username", "username", "String"),
-            Mapper("mattermost-login", "oidc-usermodel-attribute-mapper", "mattermost_username", "login", "String"),
-            Mapper("mattermost-id", "oidc-usermodel-attribute-mapper", "mattermost_id", "id", "long"),
+            UserAttributeMapper("mattermost-username", "mattermost_username", "username", "String"),
+            UserAttributeMapper("mattermost-login", "mattermost_username", "login", "String"),
+            UserAttributeMapper("mattermost-id", "mattermost_id", "id", "long"),
         };
 
         var clients = await _http.GetFromJsonAsync<JsonArray>(
@@ -310,37 +326,7 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
                     clientId, reset.StatusCode);
             }
 
-            // Reconcile the mappers so config changes (like the property→attribute switch)
-            // reach realms provisioned by an older run.
-            var existingMappers = existingRep["protocolMappers"] as JsonArray ?? new JsonArray();
-            foreach (var desired in desiredMappers)
-            {
-                var name = desired["name"]!.GetValue<string>();
-                var current = FindByProperty(existingMappers, "name", name);
-                if (current is null)
-                {
-                    using var create = await _http.PostAsJsonAsync(
-                        $"/admin/realms/{realm}/clients/{clientUuid}/protocol-mappers/models", desired, ct);
-                    if (!create.IsSuccessStatusCode)
-                    {
-                        _logger.LogWarning("Could not add mapper '{Mapper}' to client '{ClientId}' (status {Status}).",
-                            name, clientId, create.StatusCode);
-                    }
-                }
-                else
-                {
-                    var update = (JsonObject)desired.DeepClone();
-                    update["id"] = current["id"]!.GetValue<string>();
-                    using var put = await _http.PutAsJsonAsync(
-                        $"/admin/realms/{realm}/clients/{clientUuid}/protocol-mappers/models/{current["id"]!.GetValue<string>()}",
-                        update, ct);
-                    if (!put.IsSuccessStatusCode)
-                    {
-                        _logger.LogWarning("Could not update mapper '{Mapper}' on client '{ClientId}' (status {Status}).",
-                            name, clientId, put.StatusCode);
-                    }
-                }
-            }
+            await ReconcileProtocolMappersAsync(realm, clientUuid, clientId, existingRep, desiredMappers, ct);
             _logger.LogInformation("Mattermost client '{ClientId}' already exists (mappers reconciled).", clientId);
         }
         else
@@ -518,6 +504,70 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.Conflict)
         {
             _logger.LogWarning("Could not assign role to user (status {Status}).", response.StatusCode);
+        }
+    }
+
+    /// <summary>
+    /// A protocol mapper that copies a per-user attribute into a token claim. Used where a
+    /// companion service needs a claim the realm does not already emit, or needs a DIFFERENT
+    /// value than the realm's own — see the Gitea and Mattermost clients, both of which reserve
+    /// the name "admin" for their own routes.
+    /// </summary>
+    private static JsonObject UserAttributeMapper(
+        string name, string userAttribute, string claim, string jsonType) => new()
+        {
+            ["name"] = name,
+            ["protocol"] = "openid-connect",
+            ["protocolMapper"] = "oidc-usermodel-attribute-mapper",
+            ["config"] = new JsonObject
+            {
+                ["user.attribute"] = userAttribute,
+                ["claim.name"] = claim,
+                ["jsonType.label"] = jsonType,
+                ["id.token.claim"] = "true",
+                ["access.token.claim"] = "true",
+                ["userinfo.token.claim"] = "true",
+            },
+        };
+
+    /// <summary>
+    /// Brings an existing client's protocol mappers in line with what this provisioner wants,
+    /// adding the missing ones and updating the rest. Needed because a client is only CREATED
+    /// once: without this, a mapper introduced by a later release would never reach a realm that
+    /// already exists, and the change would only be visible on a fresh install.
+    /// </summary>
+    private async Task ReconcileProtocolMappersAsync(
+        string realm, string clientUuid, string clientId, JsonObject clientRep,
+        IReadOnlyList<JsonObject> desiredMappers, CancellationToken ct)
+    {
+        var existingMappers = clientRep["protocolMappers"] as JsonArray ?? new JsonArray();
+        foreach (var desired in desiredMappers)
+        {
+            var name = desired["name"]!.GetValue<string>();
+            var current = FindByProperty(existingMappers, "name", name);
+            if (current is null)
+            {
+                using var create = await _http.PostAsJsonAsync(
+                    $"/admin/realms/{realm}/clients/{clientUuid}/protocol-mappers/models", desired, ct);
+                if (!create.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning("Could not add mapper '{Mapper}' to client '{ClientId}' (status {Status}).",
+                        name, clientId, create.StatusCode);
+                }
+            }
+            else
+            {
+                var mapperId = current["id"]!.GetValue<string>();
+                var update = (JsonObject)desired.DeepClone();
+                update["id"] = mapperId;
+                using var put = await _http.PutAsJsonAsync(
+                    $"/admin/realms/{realm}/clients/{clientUuid}/protocol-mappers/models/{mapperId}", update, ct);
+                if (!put.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning("Could not update mapper '{Mapper}' on client '{ClientId}' (status {Status}).",
+                        name, clientId, put.StatusCode);
+                }
+            }
         }
     }
 

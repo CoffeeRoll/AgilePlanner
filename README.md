@@ -101,7 +101,9 @@ Aspire starts PostgreSQL, Keycloak, the migration service, the identity provisio
 
 ### Default accounts
 
-The identity provisioner seeds a system administrator and several standard users in the `agileplanner` realm. Sign in as the administrator to create your first project, then add members from the project settings page. Change the seeded passwords before exposing an instance beyond local development.
+The identity provisioner seeds a system administrator and several standard users in the `agileplanner` realm. Sign in as the administrator to create your first project, then add members from the project settings page.
+
+The standard users (`member`, `alice`, `bob`) exist so the multi-user flows — planning poker needs several voters — can be exercised on a laptop. Their passwords are literals in the source, so they are opted into by the AppHost and **not** created by a server install: that seeds the administrator alone, with a generated password. Add real people through Keycloak.
 
 ## Deploying to a server
 
