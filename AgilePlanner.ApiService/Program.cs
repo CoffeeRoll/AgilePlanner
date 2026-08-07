@@ -197,6 +197,10 @@ public partial class Program
         app.UseAuthentication();
         app.UseAuthorization();
 
+        // Attribute every write to the caller. After authentication (the principal must exist) and
+        // before anything that writes, so the audit trail never has to be remembered per endpoint.
+        app.UseAuditAttribution();
+
         // Map controller routes.
         app.MapControllers();
 

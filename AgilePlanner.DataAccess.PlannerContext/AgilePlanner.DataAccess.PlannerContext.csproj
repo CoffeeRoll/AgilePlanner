@@ -21,4 +21,10 @@
     <Folder Include="Entities\Planner\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The audit writer's redaction rule is unit-tested directly: no entity has a sensitive
+         property name today, so there is no end-to-end way to prove the rule still works. -->
+    <InternalsVisibleTo Include="AgilePlanner.Tests" />
+  </ItemGroup>
+
 </Project>

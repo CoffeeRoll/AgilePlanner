@@ -312,19 +312,39 @@ The scope carries a depth counter and refuses to nest beyond a small limit (1–
 infinite loop into a clean, logged error. Hooks should also be able to see that a change originated
 from a plugin, so they can decline to react to their own writes.
 
-### F. Attribution and audit — finally using `AuditEntry`
+### F. Attribution and audit — universal, not plugin-only
 
-Every plugin-originated mutation writes an `AuditEntry` (the table that exists today and is never
-written):
+**Implemented.** Audit covers **every** mutation, by anyone — users, plugins, and the system — not
+just plugin-originated ones. A trail that only records plugin writes can't answer "who changed this?",
+which is the question people actually ask; and a plugin row is only meaningful next to the user rows
+around it.
 
-- `EntityName` / `EntityId` / `Action` as designed;
-- `UserId` = the acting user, or a system marker for `AsPlugin()`;
-- `Changes` = the command's before/after — plus **which plugin** and **which mode** (as-user vs
-  as-plugin).
+It hangs off the one chokepoint every write already passes through — `ApplicationDbContext.SaveChanges`
+— rather than each service, so the trail cannot be bypassed by forgetting to call something:
 
-The entity needs one addition — a plugin column (or a reserved key inside `Changes`) — since today's
-shape can't record the actor's *software*. Audit is the compensating control for a trust boundary
-that isn't a security boundary: if a plugin does something surprising, it is attributable.
+| Piece | Role |
+| --- | --- |
+| `AuditActor` | Who is responsible: `User`, `PluginForUser`, `PluginAlone`, `System`. |
+| `ApplicationDbContext.AuditActor` | Request-scoped, defaults to `System` — an unattributed write is never blamed on a leftover user. |
+| `AuditWriter` | Reads the change tracker into rows: only properties that really changed, before/after, redaction, soft-delete → `Deleted`, store-generated keys resolved after the insert. |
+| `AuditAttributionMiddleware` | Stamps the request's user, once, after authentication. |
+
+`AuditEntry` gained `Source` (User/Plugin/System), `PluginName`, `EntityKey` (composite/non-long keys),
+and `ProjectId` (so a trail can be read per project). A plugin write records **both** facts — the
+plugin carried it out, on this person's behalf; attributing it to only one would misrepresent what
+happened. `PluginDataService` sets the actor for the duration of its write and restores it after, so
+the rest of the request isn't blamed on the plugin.
+
+Two rules worth stating because they are easy to lose:
+
+- **The audit log is never audited.** Otherwise every write doubles and recurses.
+- **Sensitive values are redacted, keyed off the property name** (`password`, `token`, `secret`,
+  `apikey`, `credential`). No core entity has such a property *today* — which is exactly why the rule
+  is pinned by a test: the first one added must not leak into a table that more people can read than
+  the one it describes.
+
+Audit is the compensating control for a trust boundary that isn't a security boundary: if a plugin
+does something surprising, it is attributable.
 
 Ordinary attribution stays truthful too: `CreatedByName`/`UpdatedAt` reflect the acting user for
 `AsUser`, and the plugin's display name for `AsPlugin`, so the UI never implies a human did
@@ -386,8 +406,10 @@ check at all, relying on the calling plugin's controller.
    narrowing, the **per-project system-actor opt-in (default off)**, and re-approval on manifest
    change. Deny-by-default from this point. `AsPlugin()` should be denied — loudly and legibly, with
    a message naming the toggle — in every project that hasn't opted in.
-3. **Audit.** Write `AuditEntry` for every plugin mutation (+ the plugin column); surface a filtered
-   view somewhere an admin can read it.
+3. **Audit.** Write `AuditEntry` for every mutation — **users, plugins, and the system alike**, at the
+   `SaveChanges` chokepoint (§F). Scope widened from the original "plugin mutations only": a trail
+   that records only plugin writes can't answer the question people actually ask. Surfacing a
+   filtered view for admins is still outstanding.
 4. **Broaden the surface.** Work-item create/update/transition/assign/delete, comments, sprints,
    guarded queries — each landing with its capability, tests, and rails.
 5. **Migrate + deprecate.** Poker onto the new API; `IEstimateWriter`/`IWorkItemAccess` obsoleted;

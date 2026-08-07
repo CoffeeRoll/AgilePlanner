@@ -1,5 +1,6 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
+using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.Dtos.Planner;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
@@ -28,10 +29,11 @@ public sealed class PluginDataFactory(
     OwningProjectResolver _owners,
     ICardService _cards,
     ICardRepository _cardRepo,
+    ApplicationDbContext _db,
     ILogger<PluginDataFactory> _logger) : IPluginDataFactory
 {
     public IPluginData For(PluginIdentity identity)
-        => new PluginDataService(identity, _authorizer, _owners, _cards, _cardRepo, _logger);
+        => new PluginDataService(identity, _authorizer, _owners, _cards, _cardRepo, _db, _logger);
 }
 
 /// <summary>Data access bound to one plugin. Each call must pick an actor, which produces a scope.</summary>
@@ -41,25 +43,37 @@ public sealed class PluginDataService(
     OwningProjectResolver _owners,
     ICardService _cards,
     ICardRepository _cardRepo,
+    ApplicationDbContext _db,
     ILogger _logger) : IPluginData
 {
     public IPluginDataScope AsUser(ClaimsPrincipal principal)
-        => new Scope(_identity, PluginCaller.User(principal), _authorizer, _owners, _cards, _cardRepo, _logger);
+    {
+        // Both facts are recorded: the plugin carried it out, on this person's behalf. Attributing
+        // it to only one of them would misrepresent what happened.
+        var actor = AuditActor.PluginForUser(
+            _identity.Name,
+            principal?.Identity?.Name ?? principal?.FindFirst("preferred_username")?.Value ?? "unknown");
+        return new Scope(_identity, PluginCaller.User(principal!), actor,
+            _authorizer, _owners, _cards, _cardRepo, _db, _logger);
+    }
 
     public IPluginDataScope AsPlugin()
-        => new Scope(_identity, PluginCaller.Plugin(), _authorizer, _owners, _cards, _cardRepo, _logger);
+        => new Scope(_identity, PluginCaller.Plugin(), AuditActor.PluginAlone(_identity.Name),
+            _authorizer, _owners, _cards, _cardRepo, _db, _logger);
 
     private sealed class Scope(
         PluginIdentity identity,
         PluginCaller caller,
+        AuditActor actor,
         PluginAuthorizer authorizer,
         OwningProjectResolver owners,
         ICardService cards,
         ICardRepository cardRepo,
+        ApplicationDbContext db,
         ILogger logger) : IPluginDataScope
     {
         public IWorkItemData WorkItems { get; } =
-            new WorkItemData(identity, caller, authorizer, owners, cards, cardRepo, logger);
+            new WorkItemData(identity, caller, actor, authorizer, owners, cards, cardRepo, db, logger);
     }
 }
 
@@ -71,10 +85,12 @@ public sealed class PluginDataService(
 internal sealed class WorkItemData(
     PluginIdentity _identity,
     PluginCaller _caller,
+    AuditActor _actor,
     PluginAuthorizer _authorizer,
     OwningProjectResolver _owners,
     ICardService _cards,
     ICardRepository _cardRepo,
+    ApplicationDbContext _db,
     ILogger _logger) : IWorkItemData
 {
     public async Task<CardDto?> GetAsync(long cardId, CancellationToken ct)
@@ -106,12 +122,20 @@ internal sealed class WorkItemData(
         }
         card.StoryPoints = Math.Max(0, points);
         card.UpdatedAt = DateTime.UtcNow;
-        await _cardRepo.UpdateAsync(card);
 
-        // Phase 3 replaces this log line with a real AuditEntry row.
-        _logger.LogInformation(
-            "Plugin '{Plugin}' ({Actor}) set story points of card {CardId} to {Points}",
-            _identity.Name, _caller.Kind, cardId, card.StoryPoints);
+        // Attribute the write to this plugin (and the user it acts for) for the duration of the
+        // save, then hand the context back to the request's own actor — the same context serves
+        // the rest of the request, and it must not keep blaming the plugin.
+        var previous = _db.AuditActor;
+        _db.AuditActor = _actor;
+        try
+        {
+            await _cardRepo.UpdateAsync(card);
+        }
+        finally
+        {
+            _db.AuditActor = previous;
+        }
         return true;
     }
 }

@@ -112,7 +112,20 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<long>("EntityId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("EntityKey")
+                        .HasColumnType("text");
+
                     b.Property<string>("EntityName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PluginName")
+                        .HasColumnType("text");
+
+                    b.Property<long?>("ProjectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Source")
                         .IsRequired()
                         .HasColumnType("text");
 
