@@ -1,104 +1,140 @@
-import { useState } from "react";
-import { Link as RouterLink, useParams } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import {
-  Alert,
   Box,
   Button,
   Chip,
-  Divider,
   LinearProgress,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemText,
+  MenuItem,
   Paper,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TableSortLabel,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
-import BarChartIcon from "@mui/icons-material/BarChart";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import EditIcon from "@mui/icons-material/Edit";
 import ListAltIcon from "@mui/icons-material/ListAlt";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import {
-  useActivateSprintMutation,
-  useCompleteSprintMutation,
-  useGetCardsBySprintQuery,
-  useGetProjectQuery,
-  useGetSprintsQuery,
-} from "../store/api";
-import { ProjectRole, SprintStatus, type CardDto, type SprintDto } from "../types";
-import { canEditProject } from "../permissions";
-import { cardRef } from "../labels";
-import CardTypeChip from "../components/CardTypeChip";
-import { completedAmount, sprintTotal, type Measure } from "../reports";
-import CardEditorDialog from "../components/CardEditorDialog";
-import CardMarkers from "../components/CardMarkers";
+import ViewListIcon from "@mui/icons-material/ViewList";
+import ViewModuleIcon from "@mui/icons-material/ViewModule";
+import { useGetProjectQuery, useGetSprintsQuery } from "../store/api";
+import { SprintStatus, type SprintDto } from "../types";
+import type { Measure } from "../reports";
 import MeasureToggle from "../components/MeasureToggle";
-import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
-import CompleteSprintDialog from "../components/CompleteSprintDialog";
-import EditSprintDialog from "../components/EditSprintDialog";
-import UserAvatar from "../components/UserAvatar";
+import {
+  defaultDescending,
+  filterSortSprints,
+  isCompleted,
+  sprintAmounts,
+  sprintProgress,
+  endsInMonth,
+  type SprintBrowseOptions,
+  type SprintSortKey,
+  type SprintStatusFilter,
+} from "../sprintBrowse";
+
+type ViewMode = "cards" | "table";
+
+const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString() : null);
+
+const dateRange = (s: SprintDto) =>
+  s.startDate || s.endDate ? `${fmtDate(s.startDate) ?? "—"} – ${fmtDate(s.endDate) ?? "—"}` : "No dates";
+
+export function daysLeftLabel(endDate?: string | null): string | null {
+  if (!endDate) return null;
+  const days = Math.ceil((new Date(endDate).getTime() - Date.now()) / 86_400_000);
+  if (days > 1) return `${days} days left`;
+  if (days === 1) return "1 day left";
+  if (days === 0) return "ends today";
+  return `${-days} day${days === -1 ? "" : "s"} overdue`;
+}
+
+export function statusChip(sprint: SprintDto) {
+  if (sprint.isActive) return <Chip size="small" color="warning" label="Active" />;
+  if (isCompleted(sprint)) return <Chip size="small" label="Completed" />;
+  return <Chip size="small" variant="outlined" label="Planned" />;
+}
 
 /**
- * Sprint overview as a master-detail view: the left column lists every sprint, the right
- * column shows the selected sprint's dates, progress, contents, and lifecycle actions
- * (activate, complete, edit, report). Creating sprints and planning tasks into them happens
- * on the Planning page.
+ * Sprints browse hub: search, filter and sort over every sprint, opening one at its own route.
+ *
+ * Replaces a master–detail page whose list was every sprint the project had ever run, in bucket
+ * order with no secondary sort, each row fetching its own cards to draw a progress bar. The counts
+ * now arrive with the list (Specs/SprintsPage.md), so this page makes one request.
  */
 export default function SprintsPage() {
   const projectId = Number(useParams().projectId);
+  const navigate = useNavigate();
   const { data: project } = useGetProjectQuery(projectId);
-  const { data: sprints = [] } = useGetSprintsQuery(projectId);
-
-  const [activateSprint] = useActivateSprintMutation();
-  const [completeSprint, { isLoading: completingBusy }] = useCompleteSprintMutation();
-
-  const isAdmin = project?.myRole === ProjectRole.Admin;
-  const canAct = canEditProject(project);
+  const { data: sprints = [], isLoading } = useGetSprintsQuery(projectId);
 
   const [measure, setMeasure] = useState<Measure>("points");
-  const [selectedSprintId, setSelectedSprintId] = useState<number | null>(null);
-  const [completing, setCompleting] = useState<SprintDto | null>(null);
-  const [editing, setEditing] = useState<{ sprint: SprintDto; forActivation: boolean } | null>(null);
-  const [selected, setSelected] = useState<CardDto | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<SprintStatusFilter>("live");
+  const [endingThisMonth, setEndingThisMonth] = useState(false);
+  const [sort, setSort] = useState<SprintSortKey>("start");
+  const [descending, setDescending] = useState(true);
+  const [view, setView] = useState<ViewMode>(
+    () => (localStorage.getItem("sprints.view") as ViewMode) || "cards",
+  );
 
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
-
-  const { openMenu, menu } = useCardFlagMenu({ canEdit: canAct, onOpen: setSelected, onError: fail });
-
-  // Activation requires dates; when missing, open the editor (prefilled with defaults) instead.
-  const requestActivate = (sprint: SprintDto) => {
-    if (!sprint.startDate || !sprint.endDate) {
-      setEditing({ sprint, forActivation: true });
-      return;
-    }
-    activateSprint(sprint.id).unwrap().catch(fail);
+  const setViewMode = (v: ViewMode) => {
+    setView(v);
+    localStorage.setItem("sprints.view", v);
   };
 
-  const confirmComplete = () => {
-    if (!completing) return;
-    completeSprint(completing.id)
-      .unwrap()
-      .then(() => setCompleting(null))
-      .catch((e) => {
-        setCompleting(null);
-        fail(e);
-      });
+  const chooseSort = (key: SprintSortKey) => {
+    setSort(key);
+    setDescending(defaultDescending(key));
+  };
+  const toggleSort = (key: SprintSortKey) => {
+    if (sort === key) setDescending((d) => !d);
+    else chooseSort(key);
   };
 
-  // Active first, then planned, then completed (newest completion first).
-  const ordered = [...sprints].sort((a, b) => {
-    const rank = (s: SprintDto) =>
-      s.isActive ? 0 : s.status === SprintStatus.Completed ? 2 : 1;
-    return rank(a) - rank(b);
-  });
+  const options: SprintBrowseOptions = { search, status, sort, descending, endingThisMonth };
+  const shown = useMemo(() => filterSortSprints(sprints, options), [sprints, search, status, sort, descending, endingThisMonth]);
+
+  // Health counts come from the FULL set: the strip is how you reach a filter, so it has to keep
+  // telling the truth once one is applied.
+  const health = useMemo(
+    () => ({
+      active: sprints.filter((s) => s.isActive).length,
+      planned: sprints.filter((s) => !s.isActive && !isCompleted(s)).length,
+      ending: sprints.filter((s) => endsInMonth(s)).length,
+      hidden: sprints.length - sprints.filter((s) => !isCompleted(s)).length,
+    }),
+    [sprints],
+  );
+
+  const narrowed = search.trim() !== "" || status !== "live" || endingThisMonth;
+  const clearFilters = () => {
+    setSearch("");
+    setStatus("live");
+    setEndingThisMonth(false);
+  };
+
+  const open = (id: number) => navigate(`/projects/${projectId}/sprints/${id}`);
+
+  const sortHeader = (field: SprintSortKey, label: string, align: "left" | "right" = "left") => {
+    const active = sort === field;
+    const direction = active ? (descending ? "desc" : "asc") : "asc";
+    return (
+      <TableCell sortDirection={active ? direction : false} align={align} sx={{ whiteSpace: "nowrap" }}>
+        <TableSortLabel active={active} direction={direction} onClick={() => toggleSort(field)}>
+          {label}
+        </TableSortLabel>
+      </TableCell>
+    );
+  };
 
   if (!project) return <Typography color="text.secondary">Loading…</Typography>;
-
-  // Derived selection: falls back to the first sprint, and survives the list changing.
-  const activeSprint = ordered.find((s) => s.id === selectedSprintId) ?? ordered[0] ?? null;
 
   return (
     <Box sx={{ maxWidth: 1100 }}>
@@ -112,329 +148,218 @@ export default function SprintsPage() {
         </Stack>
       </Stack>
       <Typography variant="body2" color="text.secondary" mb={2}>
-        Select a sprint to see its progress and contents. Create sprints and plan tasks into them on the
-        planning page.
+        Time-boxed batches of work. Create sprints and plan work into them on the planning page.
       </Typography>
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
-
-      {ordered.length === 0 ? (
+      {isLoading ? (
+        <Typography color="text.secondary">Loading…</Typography>
+      ) : sprints.length === 0 ? (
         <Typography color="text.secondary">No sprints yet — create one on the planning page.</Typography>
       ) : (
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", md: "320px minmax(0, 1fr)" },
-            gap: 2,
-            alignItems: "start",
-          }}
-        >
-          <Paper variant="outlined" sx={{ overflow: "hidden", position: { md: "sticky" }, top: { md: 16 } }}>
-            <List disablePadding>
-              {ordered.map((s, i) => (
-                <SprintListItem
-                  key={s.id}
-                  sprint={s}
-                  measure={measure}
-                  selected={s.id === activeSprint?.id}
-                  onSelect={() => setSelectedSprintId(s.id)}
-                  divider={i < ordered.length - 1}
-                />
-              ))}
-            </List>
-          </Paper>
-
-          {activeSprint && (
-            <SprintDetail
-              sprint={activeSprint}
-              projectId={projectId}
-              canEdit={isAdmin}
-              canAct={canAct}
-              measure={measure}
-              onEdit={() => setEditing({ sprint: activeSprint, forActivation: false })}
-              onActivate={() => requestActivate(activeSprint)}
-              onComplete={() => setCompleting(activeSprint)}
-              onOpenCard={setSelected}
-              onCardContextMenu={openMenu}
+        <>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap mb={1.5} alignItems="center">
+            <TextField
+              size="small"
+              placeholder="Search sprints…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              sx={{ minWidth: 200, flexGrow: 1 }}
             />
+            <TextField
+              select
+              size="small"
+              label="Status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as SprintStatusFilter)}
+              sx={{ minWidth: 160 }}
+            >
+              <MenuItem value="live">Active &amp; planned</MenuItem>
+              <MenuItem value="any">Any status</MenuItem>
+              <MenuItem value="active">Active</MenuItem>
+              <MenuItem value="planned">Planned</MenuItem>
+              <MenuItem value="completed">Completed</MenuItem>
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Sort"
+              value={sort}
+              onChange={(e) => chooseSort(e.target.value as SprintSortKey)}
+              sx={{ minWidth: 150 }}
+            >
+              <MenuItem value="start">Start date</MenuItem>
+              <MenuItem value="end">End date</MenuItem>
+              <MenuItem value="name">Name</MenuItem>
+              <MenuItem value="progress">Progress</MenuItem>
+              <MenuItem value="items">Items</MenuItem>
+            </TextField>
+            <Box sx={{ flexGrow: 1 }} />
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={view}
+              onChange={(_, v) => v && setViewMode(v)}
+              aria-label="View mode"
+            >
+              <ToggleButton value="table" aria-label="Table view">
+                <Tooltip title="Table view">
+                  <ViewListIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+              <ToggleButton value="cards" aria-label="Card view">
+                <Tooltip title="Card view">
+                  <ViewModuleIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Stack>
+
+          {/* Health strip — clickable quick-filters. */}
+          <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={2} alignItems="baseline">
+            <Typography variant="body2" color="text.secondary">
+              {sprints.length} sprint{sprints.length === 1 ? "" : "s"}
+              {status === "live" && health.hidden > 0 && ` · showing ${shown.length}`}
+            </Typography>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ cursor: "pointer" }}
+              onClick={() => setStatus(status === "active" ? "live" : "active")}
+            >
+              {health.active} active
+            </Typography>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ cursor: "pointer" }}
+              onClick={() => setStatus(status === "planned" ? "live" : "planned")}
+            >
+              {health.planned} planned
+            </Typography>
+            <Typography
+              variant="body2"
+              color={health.ending ? "warning.main" : "text.secondary"}
+              sx={{ cursor: "pointer" }}
+              onClick={() => setEndingThisMonth((v) => !v)}
+            >
+              {health.ending} ending this month
+            </Typography>
+          </Stack>
+
+          {shown.length === 0 ? (
+            <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
+              <Typography color="text.secondary" gutterBottom>
+                {narrowed
+                  ? "No sprints match these filters."
+                  : "No sprints to show."}
+              </Typography>
+              {narrowed && (
+                <Button size="small" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              )}
+            </Paper>
+          ) : view === "cards" ? (
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 2, alignItems: "stretch" }}>
+              {shown.map((s) => (
+                <SprintCard key={s.id} sprint={s} measure={measure} onOpen={() => open(s.id)} />
+              ))}
+            </Box>
+          ) : (
+            <Paper variant="outlined" sx={{ overflowX: "auto" }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    {sortHeader("name", "Sprint")}
+                    <TableCell>Status</TableCell>
+                    {sortHeader("start", "Dates")}
+                    {sortHeader("items", "Items", "right")}
+                    {sortHeader("progress", "Progress")}
+                    <TableCell>Goal</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {shown.map((s) => {
+                    const { done, total, unit } = sprintAmounts(s, measure);
+                    return (
+                      <TableRow key={s.id} hover sx={{ cursor: "pointer" }} onClick={() => open(s.id)}>
+                        <TableCell sx={{ fontWeight: 600 }}>{s.name}</TableCell>
+                        <TableCell>{statusChip(s)}</TableCell>
+                        <TableCell sx={{ whiteSpace: "nowrap" }}>{dateRange(s)}</TableCell>
+                        <TableCell align="right">{s.itemCount}</TableCell>
+                        <TableCell sx={{ minWidth: 140 }}>
+                          <Stack direction="row" spacing={1} alignItems="center">
+                            <LinearProgress
+                              variant="determinate"
+                              value={sprintProgress(s, measure) * 100}
+                              sx={{ flexGrow: 1, height: 6, borderRadius: 3 }}
+                            />
+                            <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+                              {done}/{total} {unit}
+                            </Typography>
+                          </Stack>
+                        </TableCell>
+                        <TableCell sx={{ color: "text.secondary" }}>{s.goal || "—"}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </Paper>
           )}
-        </Box>
+        </>
       )}
-
-      {menu}
-
-      {completing && (
-        <CompleteSprintDialog
-          sprint={completing}
-          busy={completingBusy}
-          onConfirm={confirmComplete}
-          onClose={() => setCompleting(null)}
-          onOpenCard={(c) => {
-            setCompleting(null);
-            setSelected(c);
-          }}
-        />
-      )}
-
-      {editing && (
-        <EditSprintDialog
-          sprint={editing.sprint}
-          activationNote={editing.forActivation}
-          onClose={() => setEditing(null)}
-        />
-      )}
-
-      <CardEditorDialog card={selected} onClose={() => setSelected(null)} readOnly={!canAct} />
     </Box>
   );
 }
 
-function daysLeftLabel(endDate?: string | null): string | null {
-  if (!endDate) return null;
-  const days = Math.ceil((new Date(endDate).getTime() - Date.now()) / 86_400_000);
-  if (days > 1) return `${days} days left`;
-  if (days === 1) return "1 day left";
-  if (days === 0) return "ends today";
-  return `${-days} day${days === -1 ? "" : "s"} overdue`;
-}
-
-function statusChip(sprint: SprintDto) {
-  if (sprint.isActive) return <Chip size="small" color="warning" label="Active" />;
-  if (sprint.status === SprintStatus.Completed) return <Chip size="small" label="Completed" />;
-  return <Chip size="small" variant="outlined" label="Planned" />;
-}
-
-function SprintListItem({
-  sprint,
-  measure,
-  selected,
-  onSelect,
-  divider,
-}: {
-  sprint: SprintDto;
-  measure: Measure;
-  selected: boolean;
-  onSelect: () => void;
-  divider: boolean;
-}) {
-  const { data: cards = [] } = useGetCardsBySprintQuery(sprint.id);
-  const total = sprintTotal(sprint, cards, measure);
-  const done = completedAmount(cards, measure);
-  const pct = total > 0 ? (done / total) * 100 : 0;
-  const unit = measure === "points" ? "pts" : "tasks";
-
-  return (
-    <ListItemButton selected={selected} onClick={onSelect} divider={divider} sx={{ alignItems: "flex-start", py: 1.25 }}>
-      <Box sx={{ width: "100%", minWidth: 0 }}>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
-          <Typography variant="body2" fontWeight={600} noWrap sx={{ flexGrow: 1, minWidth: 0 }}>
-            {sprint.name}
-          </Typography>
-          {statusChip(sprint)}
-        </Stack>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.75 }}>
-          <LinearProgress variant="determinate" value={pct} sx={{ flexGrow: 1, height: 6, borderRadius: 3 }} />
-          <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
-            {cards.length === 0 ? "empty" : `${done}/${total} ${unit}`}
-          </Typography>
-        </Stack>
-      </Box>
-    </ListItemButton>
-  );
-}
-
-interface SprintDetailProps {
-  sprint: SprintDto;
-  projectId: number;
-  canEdit: boolean;
-  canAct: boolean;
-  measure: Measure;
-  onEdit: () => void;
-  onActivate: () => void;
-  onComplete: () => void;
-  onOpenCard: (c: CardDto) => void;
-  onCardContextMenu: (e: React.MouseEvent, c: CardDto) => void;
-}
-
-function SprintDetail({
-  sprint,
-  projectId,
-  canEdit,
-  canAct,
-  measure,
-  onEdit,
-  onActivate,
-  onComplete,
-  onOpenCard,
-  onCardContextMenu,
-}: SprintDetailProps) {
-  const { data: cards = [] } = useGetCardsBySprintQuery(sprint.id);
-
-  const total = sprintTotal(sprint, cards, measure);
-  const done = completedAmount(cards, measure);
-  const pct = total > 0 ? (done / total) * 100 : 0;
-  const unit = measure === "points" ? "pts" : "tasks";
-
-  const byState = new Map<string, number>();
-  for (const c of cards) byState.set(c.state, (byState.get(c.state) ?? 0) + 1);
-  const assignees = [
-    ...new Map(cards.filter((c) => c.assignedUserName != null).map((c) => [c.assignedUserName as string, c])).values(),
-  ];
-
-  const dates =
-    sprint.startDate || sprint.endDate
-      ? `${sprint.startDate ? new Date(sprint.startDate).toLocaleDateString() : "—"} – ${
-          sprint.endDate ? new Date(sprint.endDate).toLocaleDateString() : "—"
-        }`
-      : "No dates";
-
-  const isCompleted = sprint.status === SprintStatus.Completed;
+function SprintCard({ sprint, measure, onOpen }: { sprint: SprintDto; measure: Measure; onOpen: () => void }) {
+  const { done, total, unit } = sprintAmounts(sprint, measure);
   const daysLeft = sprint.isActive ? daysLeftLabel(sprint.endDate) : null;
 
   return (
-    <Paper variant="outlined" sx={{ p: 2.5 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1}>
-        <Box sx={{ minWidth: 0 }}>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-            <Typography variant="h5" sx={{ overflowWrap: "anywhere" }}>
-              {sprint.name}
-            </Typography>
-            {statusChip(sprint)}
-            {daysLeft && (
-              <Typography variant="caption" color="text.secondary">
-                {daysLeft}
-              </Typography>
-            )}
-          </Stack>
-          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
-            {dates} · {cards.length} item{cards.length === 1 ? "" : "s"}
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          {canEdit && !isCompleted && (
-            <Button size="small" startIcon={<EditIcon />} onClick={onEdit}>
-              Edit
-            </Button>
-          )}
-          {canAct && !sprint.isActive && !isCompleted && (
-            <Button size="small" variant="outlined" startIcon={<PlayArrowIcon />} onClick={onActivate}>
-              Activate
-            </Button>
-          )}
-          {canAct && sprint.isActive && (
-            <Button size="small" variant="outlined" color="success" startIcon={<CheckCircleIcon />} onClick={onComplete}>
-              Complete
-            </Button>
-          )}
-          {isCompleted && (
-            <Button size="small" startIcon={<BarChartIcon />} component={RouterLink} to={`/projects/${projectId}/reports`}>
-              Report
-            </Button>
-          )}
-        </Stack>
+    <Paper
+      variant="outlined"
+      onClick={onOpen}
+      sx={{ p: 1.75, cursor: "pointer", display: "flex", flexDirection: "column", gap: 0.75, "&:hover": { borderColor: "primary.main" } }}
+    >
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+        <Typography fontWeight={600} noWrap sx={{ flexGrow: 1, minWidth: 0 }}>
+          {sprint.name}
+        </Typography>
+        {statusChip(sprint)}
       </Stack>
 
+      <Typography variant="caption" color="text.secondary">
+        {dateRange(sprint)}
+        {daysLeft && ` · ${daysLeft}`}
+      </Typography>
+
       {sprint.goal && (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+        <Typography variant="body2" color="text.secondary" noWrap>
           {sprint.goal}
         </Typography>
       )}
 
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 2 }}>
-        <LinearProgress variant="determinate" value={pct} sx={{ flexGrow: 1, height: 8, borderRadius: 4 }} />
+      <Box sx={{ flexGrow: 1 }} />
+
+      <Stack direction="row" spacing={1} alignItems="center">
+        <LinearProgress
+          variant="determinate"
+          value={sprintProgress(sprint, measure) * 100}
+          sx={{ flexGrow: 1, height: 6, borderRadius: 3 }}
+        />
         <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
-          {Math.round(pct)}%
+          {sprint.itemCount === 0 ? "empty" : `${done}/${total} ${unit}`}
         </Typography>
       </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-        {done}/{total} {unit} done
+
+      <Typography variant="caption" color="text.secondary">
+        {sprint.itemCount} item{sprint.itemCount === 1 ? "" : "s"}
       </Typography>
-
-      {(byState.size > 0 || assignees.length > 0) && (
-        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
-          {[...byState].map(([state, count]) => (
-            <Chip key={state} size="small" variant="outlined" label={`${count} ${state}`} />
-          ))}
-          <Box sx={{ flexGrow: 1 }} />
-          {assignees.map((c) => (
-            <UserAvatar key={c.assignedUserName} name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={26} />
-          ))}
-        </Stack>
-      )}
-
-      <Divider sx={{ my: 2 }} />
-
-      <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 0.5 }}>
-        Contents ({cards.length})
-      </Typography>
-      {cards.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
-          Nothing planned into this sprint yet.
-        </Typography>
-      ) : (
-        <List dense disablePadding>
-          {cards.map((c) => (
-            <SprintCardRow key={c.id} card={c} onOpenCard={onOpenCard} onCardContextMenu={onCardContextMenu} />
-          ))}
-        </List>
-      )}
     </Paper>
   );
 }
 
-/** A single card row in a sprint's contents. Completed cards read as struck-through. */
-function SprintCardRow({
-  card: c,
-  onOpenCard,
-  onCardContextMenu,
-}: {
-  card: CardDto;
-  onOpenCard: (c: CardDto) => void;
-  onCardContextMenu: (e: React.MouseEvent, c: CardDto) => void;
-}) {
-  const done = c.completedAt != null;
-  return (
-    <ListItem disablePadding disableGutters>
-      <ListItemButton
-        onClick={() => onOpenCard(c)}
-        onContextMenu={(e) => onCardContextMenu(e, c)}
-        {...cardMenuData(c)}
-        sx={{
-          borderRadius: 1,
-          bgcolor: c.isFlagged ? "board.flagged" : undefined,
-          borderLeft: (t) => (c.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
-        }}
-      >
-        <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
-        <ListItemText
-          primary={c.title}
-          secondary={cardRef(c)}
-          slotProps={{
-            primary: {
-              variant: "body2",
-              noWrap: true,
-              sx: done ? { textDecoration: "line-through", color: "text.secondary" } : undefined,
-            },
-            secondary: { variant: "caption" },
-          }}
-        />
-        <Stack direction="row" spacing={0.5} alignItems="center" sx={{ ml: 1 }}>
-          <CardMarkers card={c} />
-        </Stack>
-        <Chip size="small" variant="outlined" label={c.state} sx={{ ml: 1 }} />
-        {c.storyPoints != null && (
-          <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 0.5 }} />
-        )}
-        {c.assignedUserName && (
-          <Box sx={{ ml: 1 }}>
-            <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
-          </Box>
-        )}
-      </ListItemButton>
-    </ListItem>
-  );
-}
+/** Re-exported so the detail page shares one definition of "completed". */
+export { SprintStatus };

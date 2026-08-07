@@ -13,7 +13,9 @@ const BoardPage = lazy(() => import("./pages/BoardPage"));
 const ArchivePage = lazy(() => import("./pages/ArchivePage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const SprintsPage = lazy(() => import("./pages/SprintsPage"));
+const SprintDetailPage = lazy(() => import("./pages/SprintDetailPage"));
 const EpicsPage = lazy(() => import("./pages/EpicsPage"));
+const EpicDetailPage = lazy(() => import("./pages/EpicDetailPage"));
 const PokerPage = lazy(() => import("./plugins/planningpoker/PokerPage"));
 const RequirementsPage = lazy(() => import("./pages/RequirementsPage"));
 const RequirementEditorPage = lazy(() => import("./pages/RequirementEditorPage"));
@@ -51,7 +53,10 @@ export default function App() {
             <Route path="/projects/:projectId/team" element={<ProjectMembersPage />} />
             <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />
             <Route path="/projects/:projectId/sprints" element={<SprintsPage />} />
+            <Route path="/projects/:projectId/sprints/:sprintId" element={<SprintDetailPage />} />
             <Route path="/projects/:projectId/epics" element={<EpicsPage />} />
+            {/* "none" is a reserved id: the work belonging to no epic. */}
+            <Route path="/projects/:projectId/epics/:epicId" element={<EpicDetailPage />} />
             <Route path="/projects/:projectId/requirements" element={<RequirementsPage />} />
             <Route path="/projects/:projectId/requirements/:requirementId" element={<RequirementEditorPage />} />
             <Route path="/projects/:projectId/testplans" element={<TestPlansPage />} />

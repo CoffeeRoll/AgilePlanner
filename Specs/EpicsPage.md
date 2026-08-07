@@ -1,6 +1,7 @@
 # Epics page — browse hub + per-epic route
 
-**Status:** DRAFT — for review. No code changes yet.
+**Status:** IMPLEMENTED (Aug 2026), all five phases. What the draft left open is answered under
+"Decisions taken during implementation" at the end.
 
 Companion to `Specs/SprintsPage.md`. Same problem, same shape, and they share `workItemBrowse.ts` —
 read both, ship them as one pattern. Where sprints slice work by *time*, epics slice it by *theme*;
@@ -299,3 +300,50 @@ Reused rather than copied: `CardTypeChip`, `CardMarkers`, `UserAvatar`, `Measure
 - Program epics and cross-project rollups — `Specs/Programs.md`.
 - Editing the epic itself here — the card editor owns that.
 - Burnup/velocity per epic — Reports.
+
+## Decisions taken during implementation
+
+**Do subtasks count toward an epic's roll-up? No — and neither is their absence silent.** The draft
+required this be settled rather than guessed, so: `CardSubtasks.tsx` creates a subtask with a parent
+and nothing else — no `epicId`, no `sprintId` — and `ValidateParentAsync` does not inherit either
+from the parent. So a subtask has no epic of its own.
+
+Counting them as work would have put **every subtask in the project into the "no epic" bucket**,
+reporting work as homeless when it in fact belongs to its parent — and where the parent carries the
+estimate (the normal case), double-counting its own breakdown against it. The roll-up therefore
+counts **direct members only**: `ParentId == null`, non-container, non-marker. A subtask rolls up to
+its parent's completion, which `RollUpParentCompletionAsync` already handles, and the parent is what
+sits in the epic.
+
+This changes no numbers — it is the behaviour that was already there — but it is now a rule with a
+test (`ContainerRollupTests.Subtasks_are_not_counted_anywhere`) rather than an accident of a filter.
+
+**"Overdue" shares one definition.** `isOverdueOn()` in `src/overdue.ts` is now the only
+implementation in the client; the timeline's `isOverdue()` delegates to it. Mirrors
+`ProgramPlanning.IsOverdue` server-side. An epic whose work is all done is not late even if nobody
+clicked close — the timeline's existing rule, now applied here too.
+
+**Milestones did not get a view here.** Excluded as timeline markers, as the draft proposed. The
+question of where to browse them is still open, and still belongs with whoever uses them.
+
+**Container-ness is `canContainChildren && !timelineMarker`, resolved server-side** through
+`ICardTypeCatalog`, so custom container types appear by construction. The rollup query reads the
+capability flags directly rather than the enum.
+
+### As built
+
+| File | What |
+| --- | --- |
+| `pages/EpicsPage.tsx` | rewritten as the browse hub |
+| `pages/EpicDetailPage.tsx` | new — `/epics/{id}` and `/epics/none` |
+| `epicBrowse.ts` + `.test.ts` | new — filter/sort/overdue/health, 15 tests |
+| `overdue.ts` | new — the single definition of "late" |
+| `GET cards/epics` | new — containers + roll-ups + the no-epic bucket |
+| `GET cards/epics/items` | new — one epic's work, or the no-epic bucket |
+| `ICardRepository.GetEpicRollupsAsync` | new — one grouped query; key `0` is the no-epic bucket |
+
+`EpicWorkItems()` is the **shared predicate** behind both the roll-up and the item listing — a count
+and a list built from different rules is a page that says "14 items" above twelve rows.
+
+The draft proposed `components/EpicContents.tsx`; as with sprints it earned nothing over using
+`WorkItemBrowser` directly.

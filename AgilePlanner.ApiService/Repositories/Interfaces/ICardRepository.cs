@@ -26,8 +26,37 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         public int Limit { get; init; } = 50;
     }
 
+    /// <summary>
+    /// A container's contents in numbers: how many items, how many points, how many of those points
+    /// are done. The three figures a progress bar needs, so a list of containers never has to fetch
+    /// each one's cards to draw one.
+    /// </summary>
+    /// <remarks>
+    /// <b>Direct membership only.</b> A subtask is not counted toward its parent's sprint or epic:
+    /// subtasks carry neither (see <c>CardSubtasks</c>, which creates them with a parent and nothing
+    /// else), and their parent is the card that holds the membership and usually the estimate.
+    /// Counting both would double-count an estimated parent against its own breakdown.
+    /// </remarks>
+    public readonly record struct ContainerCounts(int ItemCount, int DoneItemCount, int TotalPoints, int DonePoints)
+    {
+        public static readonly ContainerCounts Empty = new(0, 0, 0, 0);
+    }
+
     public interface ICardRepository : IRepository<Card>
     {
+        /// <summary>Per-sprint roll-ups for one project, in ONE grouped query. Sprints with no cards
+        /// are absent (callers read that as empty).</summary>
+        Task<IReadOnlyDictionary<long, ContainerCounts>> GetSprintRollupsAsync(long projectId);
+
+        /// <summary>The WORK inside one epic, or — with a null epicId — the work belonging to no
+        /// epic at all. Uses the same predicate as the roll-up, so the list and the count agree.</summary>
+        Task<IReadOnlyList<Card>> GetEpicItemsAsync(long projectId, long? epicId);
+
+        /// <summary>Per-epic roll-ups for one project, in ONE grouped query. The <b>0 key</b> is the
+        /// "no epic" bucket — work belonging to no container — which comes from the same pass so it
+        /// cannot disagree with the epic rows.</summary>
+        Task<IReadOnlyDictionary<long, ContainerCounts>> GetEpicRollupsAsync(long projectId);
+
         /// <summary>Advanced search: filters + sort + paging. Returns the pre-paging total
         /// alongside the page.</summary>
         Task<(int Total, IReadOnlyList<Card> Items)> QueryAsync(CardQuery query);

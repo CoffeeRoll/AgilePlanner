@@ -12,6 +12,7 @@ import type {
   CardLinkDto,
   CardType,
   CardTypeDefinitionDto,
+  EpicsResultDto,
   UpsertCardTypeDto,
   CreateCardLinkDto,
   CreateLinkTypeDto,
@@ -255,6 +256,18 @@ export const api = createApi({
     }),
     getProjectCards: build.query<CardDto[], number>({
       query: (projectId) => `cards?projectId=${projectId}`,
+      providesTags: ["Cards"],
+    }),
+    // The Epics browse hub: container cards with their contents rolled up, plus the no-epic
+    // bucket. Rides the Cards tag because moving a card between epics changes these numbers.
+    getProjectEpics: build.query<EpicsResultDto, number>({
+      query: (projectId) => `cards/epics?projectId=${projectId}`,
+      providesTags: ["Cards"],
+    }),
+    // One epic's work. Omit epicId for the "no epic" bucket.
+    getEpicItems: build.query<CardDto[], { projectId: number; epicId?: number }>({
+      query: ({ projectId, epicId }) =>
+        `cards/epics/items?projectId=${projectId}${epicId != null ? `&epicId=${epicId}` : ""}`,
       providesTags: ["Cards"],
     }),
     // Typeahead: filtered and capped server-side so dropdowns never pull every card.
@@ -688,6 +701,12 @@ export const api = createApi({
       query: (projectId) => `sprints?projectId=${projectId}`,
       providesTags: ["Sprints"],
     }),
+    // Single sprint, for the /sprints/{id} route. Rides Cards as well as Sprints: the detail's
+    // header counts change when work moves in or out of it.
+    getSprint: build.query<SprintDto, number>({
+      query: (id) => `sprints/${id}`,
+      providesTags: ["Sprints", "Cards"],
+    }),
     createSprint: build.mutation<SprintDto, CreateSprintDto>({
       query: (body) => ({ url: "sprints", method: "POST", body }),
       invalidatesTags: ["Sprints"],
@@ -826,6 +845,8 @@ export const {
   useGetSprintScopeEventsQuery,
   useGetMyCardsQuery,
   useGetProjectCardsQuery,
+  useGetProjectEpicsQuery,
+  useGetEpicItemsQuery,
   useSearchCardsQuery,
   useQueryCardsQuery,
   useGetCardQuery,
@@ -909,6 +930,7 @@ export const {
   useAssignCardSprintMutation,
   useDeleteCardMutation,
   useGetSprintsQuery,
+  useGetSprintQuery,
   useCreateSprintMutation,
   useUpdateSprintMutation,
   useActivateSprintMutation,

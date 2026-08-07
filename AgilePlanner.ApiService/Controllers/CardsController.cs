@@ -73,6 +73,35 @@ public class CardsController(
         return Ok(result);
     }
 
+    /// <summary>
+    /// The project's container cards (epics and any custom container type) with their contents
+    /// rolled up, plus the work that belongs to no container. Backs the Epics browse page, which
+    /// used to download every card in the project to derive the same thing client-side.
+    /// </summary>
+    [HttpGet("epics")]
+    public async Task<IActionResult> GetEpics([FromQuery] long projectId)
+    {
+        if (!await CanAccessProject(projectId))
+        {
+            return Forbid();
+        }
+        return Ok(await svc.GetEpicsAsync(projectId));
+    }
+
+    /// <summary>
+    /// The work inside one epic. Omit <paramref name="epicId"/> for the "no epic" bucket — work
+    /// belonging to no container, which is where things go missing.
+    /// </summary>
+    [HttpGet("epics/items")]
+    public async Task<IActionResult> GetEpicItems([FromQuery] long projectId, [FromQuery] long? epicId)
+    {
+        if (!await CanAccessProject(projectId))
+        {
+            return Forbid();
+        }
+        return Ok(await svc.GetEpicItemsAsync(projectId, epicId));
+    }
+
     [HttpGet]
     public async Task<IActionResult> GetAll(
         [FromQuery] long? boardId,

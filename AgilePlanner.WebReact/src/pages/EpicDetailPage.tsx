@@ -1,0 +1,205 @@
+import { useMemo, useState } from "react";
+import { Link as RouterLink, Navigate, useParams } from "react-router-dom";
+import { Alert, Box, Button, Chip, Divider, LinearProgress, Stack, Typography } from "@mui/material";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import {
+  useGetEpicItemsQuery,
+  useGetProjectEpicsQuery,
+  useGetProjectQuery,
+  useGetSprintsQuery,
+} from "../store/api";
+import type { CardDto } from "../types";
+import { canEditProject } from "../permissions";
+import { cardRef } from "../labels";
+import { apiErrorMessage } from "../apiError";
+import { completedAmount, type Measure } from "../reports";
+import CardEditorDialog from "../components/CardEditorDialog";
+import MeasureToggle from "../components/MeasureToggle";
+import UserAvatar from "../components/UserAvatar";
+import WorkItemBrowser from "../components/WorkItemBrowser";
+import { useCardFlagMenu } from "../components/useCardFlagMenu";
+import { isEpicOverdue } from "../epicBrowse";
+import { epicDates } from "./EpicsPage";
+
+/**
+ * One epic, at its own URL — or, at `/epics/none`, the work belonging to no epic at all.
+ *
+ * Deliberately NOT an editor: an epic is a card, and cards already have one. This page is for
+ * reviewing what is inside an epic; "Open card" hands off to the editor that already exists rather
+ * than creating a second place to change a title.
+ */
+export default function EpicDetailPage() {
+  const { projectId: projectIdParam, epicId: epicIdParam } = useParams();
+  const projectId = Number(projectIdParam);
+  const isUnassigned = epicIdParam === "none";
+  const epicId = isUnassigned ? undefined : Number(epicIdParam);
+
+  const { data: project } = useGetProjectQuery(projectId);
+  const { data: epicsResult, isLoading: epicsLoading } = useGetProjectEpicsQuery(projectId);
+  const { data: cards = [], isLoading: cardsLoading } = useGetEpicItemsQuery({ projectId, epicId });
+  const { data: sprints = [] } = useGetSprintsQuery(projectId);
+
+  const [measure, setMeasure] = useState<Measure>("points");
+  const [selected, setSelected] = useState<CardDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const canEdit = canEditProject(project);
+  const { openMenu, menu } = useCardFlagMenu({
+    canEdit,
+    onOpen: setSelected,
+    onError: (e) => setError(apiErrorMessage(e)),
+  });
+
+  const sprintName = useMemo(() => {
+    const byId = new Map(sprints.map((s) => [s.id, s.name]));
+    return (id: number) => byId.get(id) ?? `Sprint ${id}`;
+  }, [sprints]);
+
+  const backToBrowse = `/projects/${projectId}/epics`;
+  const epic = epicsResult?.epics.find((e) => e.id === epicId);
+
+  if (epicsLoading || cardsLoading) return <Typography color="text.secondary">Loading…</Typography>;
+
+  // Someone edited the URL, or the card's type changed so it is no longer a container. Rendering an
+  // epic page around a task would be a lie; hand off to the card view instead.
+  if (!isUnassigned && !epic) {
+    return epicId && Number.isFinite(epicId) ? (
+      <Navigate to={`/cards/${epicId}`} replace />
+    ) : (
+      <Box>
+        <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse} sx={{ mb: 2 }}>
+          Epics
+        </Button>
+        <Alert severity="error">That epic couldn't be found.</Alert>
+      </Box>
+    );
+  }
+
+  const total = measure === "tasks" ? cards.length : cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
+  const done = completedAmount(cards, measure);
+  const pct = total > 0 ? (done / total) * 100 : 0;
+  const unit = measure === "points" ? "pts" : "tasks";
+
+  const byState = new Map<string, number>();
+  for (const c of cards) byState.set(c.state, (byState.get(c.state) ?? 0) + 1);
+  const assignees = [
+    ...new Map(cards.filter((c) => c.assignedUserName != null).map((c) => [c.assignedUserName as string, c])).values(),
+  ];
+
+  const late = epic ? isEpicOverdue(epic) : false;
+  const dates = epic ? epicDates(epic) : null;
+
+  return (
+    <Box sx={{ maxWidth: 1100 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={1}>
+        <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse}>
+          Epics
+        </Button>
+        <MeasureToggle value={measure} onChange={setMeasure} />
+      </Stack>
+
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1} flexWrap="wrap">
+        <Box sx={{ minWidth: 0 }}>
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ minWidth: 0 }}>
+            {epic ? (
+              <>
+                <Chip
+                  size="small"
+                  color={epic.color ? undefined : "primary"}
+                  label={cardRef(epic)}
+                  sx={epic.color ? { bgcolor: epic.color, color: "#fff" } : undefined}
+                />
+                <Typography variant="h4" sx={{ overflowWrap: "anywhere" }}>
+                  {epic.title}
+                </Typography>
+                <Chip size="small" variant="outlined" label={epic.state} />
+              </>
+            ) : (
+              <Typography variant="h4">No epic</Typography>
+            )}
+          </Stack>
+          <Typography variant="caption" color={late ? "error.main" : "text.secondary"} display="block" sx={{ mt: 0.5 }}>
+            {isUnassigned
+              ? "Work not assigned to any epic"
+              : [dates, late ? "overdue" : null, `${cards.length} item${cards.length === 1 ? "" : "s"}`]
+                  .filter(Boolean)
+                  .join(" · ")}
+          </Typography>
+        </Box>
+        {epic && (
+          <Button
+            size="small"
+            startIcon={<OpenInNewIcon fontSize="small" />}
+            onClick={() => setSelected(epic)}
+            sx={{ flexShrink: 0 }}
+          >
+            Open card
+          </Button>
+        )}
+      </Stack>
+
+      {epic?.description && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+          {epic.description}
+        </Typography>
+      )}
+
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 2 }}>
+        <LinearProgress variant="determinate" value={pct} sx={{ flexGrow: 1, height: 8, borderRadius: 4 }} />
+        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+          {Math.round(pct)}%
+        </Typography>
+      </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+        {done}/{total} {unit} done
+      </Typography>
+
+      {(byState.size > 0 || assignees.length > 0) && (
+        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
+          {[...byState].map(([state, count]) => (
+            <Chip key={state} size="small" variant="outlined" label={`${count} ${state}`} />
+          ))}
+          <Box sx={{ flexGrow: 1 }} />
+          {assignees.map((c) => (
+            <UserAvatar key={c.assignedUserName} name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={26} />
+          ))}
+        </Stack>
+      )}
+
+      <Divider sx={{ my: 2 }} />
+
+      <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+        {isUnassigned ? "Unassigned work" : "Work in this epic"} ({cards.length})
+      </Typography>
+      <WorkItemBrowser
+        cards={cards}
+        defaultGroup="sprint"
+        groupOptions={[
+          { value: "none", label: "No grouping" },
+          { value: "sprint", label: "Sprint" },
+          { value: "state", label: "State" },
+          { value: "assignee", label: "Assignee" },
+        ]}
+        sprintName={sprintName}
+        emptyMessage={
+          isUnassigned
+            ? "Every work item belongs to an epic."
+            : "Nothing assigned to this epic yet — assign work on the planning page."
+        }
+        onOpenCard={setSelected}
+        onCardContextMenu={openMenu}
+      />
+
+      {menu}
+
+      <CardEditorDialog card={selected} readOnly={!canEdit} onClose={() => setSelected(null)} />
+    </Box>
+  );
+}

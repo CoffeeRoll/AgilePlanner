@@ -185,6 +185,13 @@ export interface CardDto {
   assignedUserName?: string | null;
   assignedUserImageUrl?: string | null;
   commentCount: number;
+  /** For a CONTAINER card (epic or custom container): how much work sits inside it. Enriched by
+   * the epics endpoint only — 0 everywhere else. Direct members only, so a subtask counts toward
+   * its parent rather than its parent's epic. See Specs/EpicsPage.md. */
+  itemCount: number;
+  doneItemCount: number;
+  totalPoints: number;
+  donePoints: number;
   createdAt: string;
   updatedAt: string;
   createdByName: string;
@@ -518,9 +525,26 @@ export interface SprintDto {
   isActive: boolean;
   status: SprintStatus;
   committedPoints?: number | null;
+  /** Contents roll-up, enriched on LIST responses only — so the browse list never fetches a
+   * sprint's cards just to draw a progress bar. See Specs/SprintsPage.md. */
+  itemCount: number;
+  doneItemCount: number;
+  /** Raw live sums. The "prefer committedPoints when a completed sprint captured a scope" rule is
+   * presentation and lives in sprintBrowse.ts / reports.ts, not on the server. */
+  totalPoints: number;
+  donePoints: number;
   completedAt?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** The Epics browse response: container cards plus the work belonging to none of them. */
+export interface EpicsResultDto {
+  epics: CardDto[];
+  unassignedItemCount: number;
+  unassignedDoneItemCount: number;
+  unassignedTotalPoints: number;
+  unassignedDonePoints: number;
 }
 
 export interface CardCommentDto {

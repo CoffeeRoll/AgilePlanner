@@ -1,76 +1,128 @@
-import { useState } from "react";
-import { Link as RouterLink, useParams } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import {
-  Alert,
   Box,
   Button,
   Chip,
-  Divider,
   LinearProgress,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemText,
+  MenuItem,
   Paper,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TableSortLabel,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
-import EditIcon from "@mui/icons-material/Edit";
+import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 import ListAltIcon from "@mui/icons-material/ListAlt";
-import {
-  useGetProjectCardsQuery,
-  useGetProjectQuery,
-} from "../store/api";
-import { CardType, type CardDto } from "../types";
-import { canEditProject } from "../permissions";
+import ViewListIcon from "@mui/icons-material/ViewList";
+import ViewModuleIcon from "@mui/icons-material/ViewModule";
+import { useGetProjectEpicsQuery, useGetProjectQuery } from "../store/api";
+import type { CardDto } from "../types";
 import { cardRef } from "../labels";
-import CardTypeChip from "../components/CardTypeChip";
-import { completedAmount, type Measure } from "../reports";
-import CardEditorDialog from "../components/CardEditorDialog";
-import CardMarkers from "../components/CardMarkers";
+import type { Measure } from "../reports";
 import MeasureToggle from "../components/MeasureToggle";
-import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
-import UserAvatar from "../components/UserAvatar";
+import {
+  defaultDescending,
+  epicAmounts,
+  epicHealth,
+  epicProgress,
+  filterSortEpics,
+  isEpicOverdue,
+  type EpicBrowseOptions,
+  type EpicContentsFilter,
+  type EpicSortKey,
+  type EpicStatusFilter,
+} from "../epicBrowse";
 
-/** Roll-up stats for an epic's child cards, measured in points or tasks. */
-function epicStats(cards: CardDto[], measure: Measure) {
-  const total = measure === "tasks" ? cards.length : cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
-  const done = completedAmount(cards, measure);
-  const pct = total > 0 ? (done / total) * 100 : 0;
-  return { total, done, pct };
-}
+type ViewMode = "cards" | "table";
 
-const fmtDate = (d: string) => new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+const fmtDate = (d?: string | null) =>
+  d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : null;
+
+export const epicDates = (e: CardDto) =>
+  e.startDate || e.dueDate ? `${fmtDate(e.startDate) ?? "…"} – ${fmtDate(e.dueDate) ?? "…"}` : null;
 
 /**
- * Epic overview as a master-detail view: the left column lists every epic, the right column
- * shows the selected epic's progress, breakdown, and contents. Creating epics and assigning
- * work to them happens on the Planning page — this page is for reviewing.
+ * Epics browse hub: search, filter and sort over the project's containers, opening one at its own
+ * route, plus the "no epic" bucket.
+ *
+ * Replaces a page that downloaded every card in the project to find the ~2% that were epics, then
+ * recomputed each epic's children on every render — and that filtered on the built-in Epic enum, so
+ * custom container types never appeared at all (Specs/EpicsPage.md).
  */
 export default function EpicsPage() {
   const projectId = Number(useParams().projectId);
+  const navigate = useNavigate();
   const { data: project } = useGetProjectQuery(projectId);
-  const { data: cards = [] } = useGetProjectCardsQuery(projectId);
+  const { data, isLoading } = useGetProjectEpicsQuery(projectId);
 
-  const canEdit = canEditProject(project);
-  const epics = cards.filter((c) => c.type === CardType.Epic);
-  const childrenOf = (epicId: number) => cards.filter((c) => c.epicId === epicId);
+  const epics = data?.epics ?? [];
 
   const [measure, setMeasure] = useState<Measure>("points");
-  const [selectedEpicId, setSelectedEpicId] = useState<number | null>(null);
-  const [editorCard, setEditorCard] = useState<CardDto | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<EpicStatusFilter>("open");
+  const [contents, setContents] = useState<EpicContentsFilter>("any");
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [sort, setSort] = useState<EpicSortKey>("due");
+  const [descending, setDescending] = useState(false);
+  const [view, setView] = useState<ViewMode>(
+    () => (localStorage.getItem("epics.view") as ViewMode) || "cards",
+  );
 
-  const { openMenu, menu } = useCardFlagMenu({
-    canEdit,
-    onOpen: setEditorCard,
-    onError: (e) => setError(e instanceof Error ? e.message : "Something went wrong."),
-  });
+  const setViewMode = (v: ViewMode) => {
+    setView(v);
+    localStorage.setItem("epics.view", v);
+  };
+
+  const chooseSort = (key: EpicSortKey) => {
+    setSort(key);
+    setDescending(defaultDescending(key));
+  };
+  const toggleSort = (key: EpicSortKey) => {
+    if (sort === key) setDescending((d) => !d);
+    else chooseSort(key);
+  };
+
+  const options: EpicBrowseOptions = { search, status, contents, sort, descending, overdueOnly };
+  const shown = useMemo(
+    () => filterSortEpics(epics, options),
+    [epics, search, status, contents, sort, descending, overdueOnly],
+  );
+  const health = useMemo(() => epicHealth(epics), [epics]);
+
+  const narrowed = search.trim() !== "" || status !== "open" || contents !== "any" || overdueOnly;
+  const clearFilters = () => {
+    setSearch("");
+    setStatus("open");
+    setContents("any");
+    setOverdueOnly(false);
+  };
+
+  const open = (id: number) => navigate(`/projects/${projectId}/epics/${id}`);
+
+  const sortHeader = (field: EpicSortKey, label: string, align: "left" | "right" = "left") => {
+    const active = sort === field;
+    const direction = active ? (descending ? "desc" : "asc") : "asc";
+    return (
+      <TableCell sortDirection={active ? direction : false} align={align} sx={{ whiteSpace: "nowrap" }}>
+        <TableSortLabel active={active} direction={direction} onClick={() => toggleSort(field)}>
+          {label}
+        </TableSortLabel>
+      </TableCell>
+    );
+  };
 
   if (!project) return <Typography color="text.secondary">Loading…</Typography>;
 
-  // Derived selection: falls back to the first epic, and survives the list changing.
-  const activeEpic = epics.find((e) => e.id === selectedEpicId) ?? epics[0] ?? null;
+  const hasUnassigned = (data?.unassignedItemCount ?? 0) > 0;
 
   return (
     <Box sx={{ maxWidth: 1100 }}>
@@ -84,240 +136,331 @@ export default function EpicsPage() {
         </Stack>
       </Stack>
       <Typography variant="body2" color="text.secondary" mb={2}>
-        Select an epic to see its progress and contents. Create epics and assign tasks to them on the planning page.
+        Themes of work. Create epics and assign work to them on the planning page.
       </Typography>
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
-
-      {epics.length === 0 ? (
+      {isLoading ? (
+        <Typography color="text.secondary">Loading…</Typography>
+      ) : epics.length === 0 && !hasUnassigned ? (
         <Typography color="text.secondary">No epics yet — create one on the planning page.</Typography>
       ) : (
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", md: "320px minmax(0, 1fr)" },
-            gap: 2,
-            alignItems: "start",
-          }}
-        >
-          <Paper
-            variant="outlined"
-            sx={{ overflow: "hidden", position: { md: "sticky" }, top: { md: 16 } }}
-          >
-            <List disablePadding>
-              {epics.map((epic, i) => (
-                <EpicListItem
-                  key={epic.id}
-                  epic={epic}
-                  cards={childrenOf(epic.id)}
-                  measure={measure}
-                  selected={epic.id === activeEpic?.id}
-                  onSelect={() => setSelectedEpicId(epic.id)}
-                  divider={i < epics.length - 1}
-                />
-              ))}
-            </List>
-          </Paper>
-
-          {activeEpic && (
-            <EpicDetail
-              epic={activeEpic}
-              cards={childrenOf(activeEpic.id)}
-              measure={measure}
-              onOpen={setEditorCard}
-              onCardContextMenu={openMenu}
+        <>
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap mb={1.5} alignItems="center">
+            <TextField
+              size="small"
+              placeholder="Search epics…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              sx={{ minWidth: 200, flexGrow: 1 }}
             />
+            <TextField
+              select
+              size="small"
+              label="Status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as EpicStatusFilter)}
+              sx={{ minWidth: 130 }}
+            >
+              <MenuItem value="open">Open</MenuItem>
+              <MenuItem value="any">Any status</MenuItem>
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Contents"
+              value={contents}
+              onChange={(e) => setContents(e.target.value as EpicContentsFilter)}
+              sx={{ minWidth: 150 }}
+            >
+              <MenuItem value="any">Any contents</MenuItem>
+              <MenuItem value="work">Has open work</MenuItem>
+              <MenuItem value="empty">Empty</MenuItem>
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Sort"
+              value={sort}
+              onChange={(e) => chooseSort(e.target.value as EpicSortKey)}
+              sx={{ minWidth: 150 }}
+            >
+              <MenuItem value="due">Due date</MenuItem>
+              <MenuItem value="ref">Ref</MenuItem>
+              <MenuItem value="title">Title</MenuItem>
+              <MenuItem value="progress">Progress</MenuItem>
+              <MenuItem value="items">Items</MenuItem>
+              <MenuItem value="updated">Recently updated</MenuItem>
+            </TextField>
+            <Box sx={{ flexGrow: 1 }} />
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={view}
+              onChange={(_, v) => v && setViewMode(v)}
+              aria-label="View mode"
+            >
+              <ToggleButton value="table" aria-label="Table view">
+                <Tooltip title="Table view">
+                  <ViewListIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+              <ToggleButton value="cards" aria-label="Card view">
+                <Tooltip title="Card view">
+                  <ViewModuleIcon fontSize="small" />
+                </Tooltip>
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Stack>
+
+          {/* Health strip — clickable quick-filters. */}
+          <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={2} alignItems="baseline">
+            <Typography variant="body2" color="text.secondary">
+              {health.total} epic{health.total === 1 ? "" : "s"}
+            </Typography>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ cursor: "pointer" }}
+              onClick={() => setStatus(status === "open" ? "any" : "open")}
+            >
+              {health.open} open
+            </Typography>
+            <Typography
+              variant="body2"
+              color={health.overdue ? "error.main" : "text.secondary"}
+              sx={{ cursor: "pointer" }}
+              onClick={() => setOverdueOnly((v) => !v)}
+            >
+              {health.overdue} overdue
+            </Typography>
+            <Typography
+              variant="body2"
+              color={health.empty ? "warning.main" : "text.secondary"}
+              sx={{ cursor: "pointer" }}
+              onClick={() => setContents(contents === "empty" ? "any" : "empty")}
+            >
+              {health.empty} empty
+            </Typography>
+          </Stack>
+
+          {shown.length === 0 && !hasUnassigned ? (
+            <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
+              <Typography color="text.secondary" gutterBottom>
+                {narrowed ? "No epics match these filters." : "No epics to show."}
+              </Typography>
+              {narrowed && (
+                <Button size="small" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              )}
+            </Paper>
+          ) : view === "cards" ? (
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 2, alignItems: "stretch" }}>
+              {shown.map((e) => (
+                <EpicCard key={e.id} epic={e} measure={measure} onOpen={() => open(e.id)} />
+              ))}
+              {/* Pinned last, and only when there is something in it: work that belongs to no theme
+                  is exactly the work that goes missing, and it had nowhere to be seen before. */}
+              {hasUnassigned && data && (
+                <NoEpicCard
+                  itemCount={data.unassignedItemCount}
+                  done={measure === "tasks" ? data.unassignedDoneItemCount : data.unassignedDonePoints}
+                  total={measure === "tasks" ? data.unassignedItemCount : data.unassignedTotalPoints}
+                  unit={measure === "tasks" ? "tasks" : "pts"}
+                  onOpen={() => navigate(`/projects/${projectId}/epics/none`)}
+                />
+              )}
+            </Box>
+          ) : (
+            <Paper variant="outlined" sx={{ overflowX: "auto" }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    {sortHeader("ref", "Ref")}
+                    {sortHeader("title", "Epic")}
+                    <TableCell>Status</TableCell>
+                    {sortHeader("due", "Dates")}
+                    {sortHeader("items", "Items", "right")}
+                    {sortHeader("progress", "Progress")}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {shown.map((e) => {
+                    const { done, total, unit } = epicAmounts(e, measure);
+                    const late = isEpicOverdue(e);
+                    return (
+                      <TableRow key={e.id} hover sx={{ cursor: "pointer" }} onClick={() => open(e.id)}>
+                        <TableCell sx={{ whiteSpace: "nowrap" }}>
+                          <Chip
+                            size="small"
+                            color={e.color ? undefined : "primary"}
+                            label={cardRef(e)}
+                            sx={e.color ? { bgcolor: e.color, color: "#fff" } : undefined}
+                          />
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 600 }}>{e.title}</TableCell>
+                        <TableCell>
+                          <Chip size="small" variant="outlined" label={e.state} />
+                        </TableCell>
+                        <TableCell sx={{ whiteSpace: "nowrap", color: late ? "error.main" : undefined }}>
+                          {epicDates(e) ?? "—"}
+                          {late && " · overdue"}
+                        </TableCell>
+                        <TableCell align="right">{e.itemCount}</TableCell>
+                        <TableCell sx={{ minWidth: 140 }}>
+                          <Stack direction="row" spacing={1} alignItems="center">
+                            <LinearProgress
+                              variant="determinate"
+                              value={epicProgress(e, measure) * 100}
+                              sx={{ flexGrow: 1, height: 6, borderRadius: 3 }}
+                            />
+                            <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+                              {done}/{total} {unit}
+                            </Typography>
+                          </Stack>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {hasUnassigned && data && (
+                    <TableRow hover sx={{ cursor: "pointer" }} onClick={() => navigate(`/projects/${projectId}/epics/none`)}>
+                      <TableCell>
+                        <Chip size="small" variant="outlined" label="—" />
+                      </TableCell>
+                      <TableCell sx={{ fontStyle: "italic" }}>No epic</TableCell>
+                      <TableCell />
+                      <TableCell />
+                      <TableCell align="right">{data.unassignedItemCount}</TableCell>
+                      <TableCell sx={{ color: "text.secondary" }}>
+                        {measure === "tasks"
+                          ? `${data.unassignedDoneItemCount}/${data.unassignedItemCount} tasks`
+                          : `${data.unassignedDonePoints}/${data.unassignedTotalPoints} pts`}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </Paper>
           )}
-        </Box>
+        </>
       )}
-
-      {menu}
-
-      <CardEditorDialog card={editorCard} readOnly={!canEdit} onClose={() => setEditorCard(null)} />
     </Box>
   );
 }
 
-function EpicListItem({
-  epic,
-  cards,
-  measure,
-  selected,
-  onSelect,
-  divider,
-}: {
-  epic: CardDto;
-  cards: CardDto[];
-  measure: Measure;
-  selected: boolean;
-  onSelect: () => void;
-  divider: boolean;
-}) {
-  const { total, done, pct } = epicStats(cards, measure);
-  const unit = measure === "points" ? "pts" : "tasks";
+function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; onOpen: () => void }) {
+  const { done, total, unit } = epicAmounts(epic, measure);
+  const late = isEpicOverdue(epic);
+  const dates = epicDates(epic);
 
   return (
-    <ListItemButton selected={selected} onClick={onSelect} divider={divider} sx={{ alignItems: "flex-start", py: 1.25 }}>
-      <Box sx={{ width: "100%", minWidth: 0 }}>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
-          <Chip
-            size="small"
-            color={epic.color ? undefined : "primary"}
-            label={cardRef(epic)}
-            sx={epic.color ? { bgcolor: epic.color, color: "#fff" } : undefined}
-          />
-          <Typography variant="body2" fontWeight={600} noWrap sx={{ flexGrow: 1, minWidth: 0 }}>
-            {epic.title}
-          </Typography>
-        </Stack>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.75 }}>
-          <LinearProgress
-            variant="determinate"
-            value={pct}
-            sx={{ flexGrow: 1, height: 6, borderRadius: 3 }}
-          />
-          <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
-            {cards.length === 0 ? "empty" : `${done}/${total} ${unit}`}
-          </Typography>
-        </Stack>
-      </Box>
-    </ListItemButton>
+    <Paper
+      variant="outlined"
+      onClick={onOpen}
+      sx={{
+        p: 1.75,
+        cursor: "pointer",
+        display: "flex",
+        flexDirection: "column",
+        gap: 0.75,
+        // The epic's own colour, as on the board and timeline — it was only a chip background here.
+        borderLeft: epic.color ? `4px solid ${epic.color}` : undefined,
+        "&:hover": { borderColor: "primary.main" },
+      }}
+    >
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+        <Chip
+          size="small"
+          color={epic.color ? undefined : "primary"}
+          label={cardRef(epic)}
+          sx={epic.color ? { bgcolor: epic.color, color: "#fff" } : undefined}
+        />
+        <Box sx={{ flexGrow: 1 }} />
+        <Chip size="small" variant="outlined" label={epic.state} />
+      </Stack>
+
+      <Typography fontWeight={600} noWrap>
+        {epic.title}
+      </Typography>
+
+      {dates && (
+        <Typography variant="caption" color={late ? "error.main" : "text.secondary"}>
+          {dates}
+          {late && " · overdue"}
+        </Typography>
+      )}
+
+      <Box sx={{ flexGrow: 1 }} />
+
+      <Stack direction="row" spacing={1} alignItems="center">
+        <LinearProgress
+          variant="determinate"
+          value={epicProgress(epic, measure) * 100}
+          sx={{ flexGrow: 1, height: 6, borderRadius: 3 }}
+        />
+        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+          {epic.itemCount === 0 ? "empty" : `${done}/${total} ${unit}`}
+        </Typography>
+      </Stack>
+
+      <Typography variant="caption" color="text.secondary">
+        {epic.itemCount} item{epic.itemCount === 1 ? "" : "s"}
+      </Typography>
+    </Paper>
   );
 }
 
-function EpicDetail({
-  epic,
-  cards,
-  measure,
+function NoEpicCard({
+  itemCount,
+  done,
+  total,
+  unit,
   onOpen,
-  onCardContextMenu,
 }: {
-  epic: CardDto;
-  cards: CardDto[];
-  measure: Measure;
-  onOpen: (c: CardDto) => void;
-  onCardContextMenu: (e: React.MouseEvent, c: CardDto) => void;
+  itemCount: number;
+  done: number;
+  total: number;
+  unit: string;
+  onOpen: () => void;
 }) {
-  const { total, done, pct } = epicStats(cards, measure);
-  const unit = measure === "points" ? "pts" : "tasks";
-
-  // Items per workflow state, and the unique people involved.
-  const byState = new Map<string, number>();
-  for (const c of cards) byState.set(c.state, (byState.get(c.state) ?? 0) + 1);
-  const assignees = [
-    ...new Map(cards.filter((c) => c.assignedUserName != null).map((c) => [c.assignedUserName as string, c])).values(),
-  ];
-
   return (
-    <Paper variant="outlined" sx={{ p: 2.5 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ minWidth: 0 }}>
-          <Chip
-            size="small"
-            color={epic.color ? undefined : "primary"}
-            label={cardRef(epic)}
-            sx={epic.color ? { bgcolor: epic.color, color: "#fff" } : undefined}
-          />
-          <Typography variant="h5" sx={{ overflowWrap: "anywhere" }}>
-            {epic.title}
-          </Typography>
-        </Stack>
-        <Button size="small" startIcon={<EditIcon fontSize="small" />} onClick={() => onOpen(epic)} sx={{ flexShrink: 0 }}>
-          Open
-        </Button>
+    <Paper
+      variant="outlined"
+      onClick={onOpen}
+      sx={{
+        p: 1.75,
+        cursor: "pointer",
+        display: "flex",
+        flexDirection: "column",
+        gap: 0.75,
+        borderStyle: "dashed",
+        "&:hover": { borderColor: "primary.main" },
+      }}
+    >
+      <Stack direction="row" spacing={1} alignItems="center">
+        <HelpOutlineIcon fontSize="small" color="disabled" />
+        <Typography fontWeight={600}>No epic</Typography>
       </Stack>
+      <Typography variant="caption" color="text.secondary">
+        Work not assigned to any epic
+      </Typography>
 
-      {(epic.startDate || epic.dueDate) && (
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-          {epic.startDate ? fmtDate(epic.startDate) : "…"} – {epic.dueDate ? fmtDate(epic.dueDate) : "…"}
-        </Typography>
-      )}
+      <Box sx={{ flexGrow: 1 }} />
 
-      {epic.description && (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
-          {epic.description}
-        </Typography>
-      )}
-
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 2 }}>
-        <LinearProgress variant="determinate" value={pct} sx={{ flexGrow: 1, height: 8, borderRadius: 4 }} />
+      <Stack direction="row" spacing={1} alignItems="center">
+        <LinearProgress
+          variant="determinate"
+          value={total > 0 ? (done / total) * 100 : 0}
+          sx={{ flexGrow: 1, height: 6, borderRadius: 3 }}
+        />
         <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
-          {Math.round(pct)}%
+          {done}/{total} {unit}
         </Typography>
       </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-        {done}/{total} {unit} done
+
+      <Typography variant="caption" color="text.secondary">
+        {itemCount} item{itemCount === 1 ? "" : "s"}
       </Typography>
-
-      {(byState.size > 0 || assignees.length > 0) && (
-        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
-          {[...byState].map(([state, count]) => (
-            <Chip key={state} size="small" variant="outlined" label={`${count} ${state}`} />
-          ))}
-          <Box sx={{ flexGrow: 1 }} />
-          {assignees.map((c) => (
-            <UserAvatar key={c.assignedUserName} name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={26} />
-          ))}
-        </Stack>
-      )}
-
-      <Divider sx={{ my: 2 }} />
-
-      <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 0.5 }}>
-        Contents ({cards.length})
-      </Typography>
-      {cards.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
-          Nothing in this epic yet. Assign tasks to it on the planning page.
-        </Typography>
-      ) : (
-        <List dense disablePadding>
-          {cards.map((c) => (
-            <ListItem key={c.id} disablePadding disableGutters>
-              <ListItemButton
-                onClick={() => onOpen(c)}
-                onContextMenu={(e) => onCardContextMenu(e, c)}
-                {...cardMenuData(c)}
-                sx={{
-                  borderRadius: 1,
-                  bgcolor: c.isFlagged ? "board.flagged" : undefined,
-                  borderLeft: (t) => (c.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
-                }}
-              >
-                <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
-                <ListItemText
-                  primary={c.title}
-                  secondary={cardRef(c)}
-                  slotProps={{
-                    primary: {
-                      variant: "body2",
-                      noWrap: true,
-                      sx: c.completedAt ? { textDecoration: "line-through", color: "text.secondary" } : undefined,
-                    },
-                    secondary: { variant: "caption" },
-                  }}
-                />
-                <Stack direction="row" spacing={0.5} alignItems="center" sx={{ ml: 1 }}>
-                  <CardMarkers card={c} />
-                </Stack>
-                <Chip size="small" variant="outlined" label={c.state} sx={{ ml: 1 }} />
-                {c.storyPoints != null && (
-                  <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 0.5 }} />
-                )}
-                {c.assignedUserName && (
-                  <Box sx={{ ml: 1 }}>
-                    <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
-                  </Box>
-                )}
-              </ListItemButton>
-            </ListItem>
-          ))}
-        </List>
-      )}
     </Paper>
   );
 }

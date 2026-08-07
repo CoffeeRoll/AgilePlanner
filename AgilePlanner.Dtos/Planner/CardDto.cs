@@ -100,6 +100,15 @@ namespace AgilePlanner.Dtos.Planner
 
         public int CommentCount { get; set; }
 
+        /// <summary>For a CONTAINER card (an epic or custom container): how much work sits inside it.
+        /// Enriched by the epics endpoint only — every other response leaves these at 0, because most
+        /// cards are not containers and would carry three dead fields.</summary>
+        /// <remarks>Direct members only: a subtask belongs to its parent, not to the parent's epic.</remarks>
+        public int ItemCount { get; set; }
+        public int DoneItemCount { get; set; }
+        public int TotalPoints { get; set; }
+        public int DonePoints { get; set; }
+
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public string CreatedByName { get; set; } = string.Empty;

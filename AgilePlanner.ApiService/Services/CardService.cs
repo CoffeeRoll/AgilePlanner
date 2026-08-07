@@ -443,6 +443,52 @@ public class CardService(
     public async Task<IReadOnlyList<CardDto>> GetByProjectAsync(long projectId)
         => await EnrichAsync(await _cardRepository.GetByProjectAsync(projectId));
 
+    public async Task<IReadOnlyList<CardDto>> GetEpicItemsAsync(long projectId, long? epicId)
+        => await EnrichAsync(await _cardRepository.GetEpicItemsAsync(projectId, epicId));
+
+    public async Task<EpicsResultDto> GetEpicsAsync(long projectId)
+    {
+        var all = await _cardRepository.GetByProjectAsync(projectId);
+
+        // Container-ness by CAPABILITY, not by the built-in Epic enum value: a project's custom
+        // container types ("Initiative", "Workstream") hold children and roll up completion exactly
+        // like epics, and gating on the enum is why they were invisible on this page.
+        // Timeline markers are excluded — a Milestone can hold children but is a dated marker with
+        // its own timeline lane, not a theme of work.
+        var containers = new List<Card>();
+        foreach (var card in all)
+        {
+            var info = await _cardTypes.ResolveAsync(card.CardTypeId);
+            if (info.CanContainChildren && !info.TimelineMarker)
+            {
+                containers.Add(card);
+            }
+        }
+
+        var rollups = await _cardRepository.GetEpicRollupsAsync(projectId);
+        var epics = await EnrichAsync(containers);
+        foreach (var epic in epics)
+        {
+            var rollup = rollups.TryGetValue(epic.Id, out var r) ? r : ContainerCounts.Empty;
+            epic.ItemCount = rollup.ItemCount;
+            epic.DoneItemCount = rollup.DoneItemCount;
+            epic.TotalPoints = rollup.TotalPoints;
+            epic.DonePoints = rollup.DonePoints;
+        }
+
+        // Key 0 is the no-epic bucket from that same grouping.
+        var unassigned = rollups.TryGetValue(0, out var none) ? none : ContainerCounts.Empty;
+
+        return new EpicsResultDto
+        {
+            Epics = epics,
+            UnassignedItemCount = unassigned.ItemCount,
+            UnassignedDoneItemCount = unassigned.DoneItemCount,
+            UnassignedTotalPoints = unassigned.TotalPoints,
+            UnassignedDonePoints = unassigned.DonePoints,
+        };
+    }
+
     public async Task<IReadOnlyList<CardDto>> SearchAsync(long projectId, string term, long? typeId, int limit)
         => await EnrichAsync(await _cardRepository.SearchAsync(projectId, term, typeId, Math.Clamp(limit, 1, 50)));
 

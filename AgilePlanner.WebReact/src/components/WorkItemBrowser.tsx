@@ -1,0 +1,284 @@
+import { useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+import {
+  Box,
+  Button,
+  Chip,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemText,
+  MenuItem,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import type { CardDto } from "../types";
+import { cardRef } from "../labels";
+import CardTypeChip from "./CardTypeChip";
+import CardMarkers from "./CardMarkers";
+import UserAvatar from "./UserAvatar";
+import { cardMenuData } from "./useCardFlagMenu";
+import {
+  UNASSIGNED,
+  filterSortWorkItems,
+  groupWorkItems,
+  isFiltering,
+  workItemFacets,
+  type WorkItemFilter,
+  type WorkItemGroupKey,
+  type WorkItemSortKey,
+} from "../workItemBrowse";
+
+/**
+ * A filterable, groupable list of work items — the contents of a sprint or of an epic.
+ *
+ * One component for both because they are the same list asking the same question ("what's left, and
+ * who has it?"). The filter lives in the URL rather than component state, so a narrowed view is
+ * linkable: `/sprints/27?state=In+Progress&assignee=alice` is a thing you can paste into chat.
+ */
+export default function WorkItemBrowser({
+  cards,
+  groupOptions,
+  defaultGroup = "none",
+  sprintName,
+  epicName,
+  emptyMessage,
+  onOpenCard,
+  onCardContextMenu,
+}: {
+  cards: CardDto[];
+  /** Which group-by axes make sense here — grouping a sprint by sprint would say nothing. */
+  groupOptions: { value: WorkItemGroupKey; label: string }[];
+  defaultGroup?: WorkItemGroupKey;
+  sprintName?: (id: number) => string;
+  epicName?: (id: number) => string;
+  emptyMessage: string;
+  onOpenCard: (card: CardDto) => void;
+  onCardContextMenu: (e: React.MouseEvent, card: CardDto) => void;
+}) {
+  const [params, setParams] = useSearchParams();
+
+  const filter: WorkItemFilter = {
+    search: params.get("q") ?? "",
+    state: params.get("state") ?? "",
+    assignee: params.get("assignee") ?? "",
+    type: params.get("type") ?? "",
+    sort: (params.get("sort") as WorkItemSortKey) ?? "order",
+    descending: params.get("dir") === "desc",
+  };
+  const group = (params.get("group") as WorkItemGroupKey) ?? defaultGroup;
+
+  // Only non-default values reach the URL, so a plain sprint link stays plain.
+  const set = (key: string, value: string, isDefault: boolean) => {
+    const next = new URLSearchParams(params);
+    if (isDefault) next.delete(key);
+    else next.set(key, value);
+    setParams(next, { replace: true });
+  };
+
+  const clear = () => {
+    const next = new URLSearchParams(params);
+    for (const key of ["q", "state", "assignee", "type"]) next.delete(key);
+    setParams(next, { replace: true });
+  };
+
+  const facets = useMemo(() => workItemFacets(cards), [cards]);
+  const shown = useMemo(() => filterSortWorkItems(cards, filter), [cards, filter]);
+  const groups = useMemo(
+    () => groupWorkItems(shown, group, { sprintName, epicName }),
+    [shown, group, sprintName, epicName],
+  );
+
+  const narrowing = isFiltering(filter);
+
+  if (cards.length === 0) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        {emptyMessage}
+      </Typography>
+    );
+  }
+
+  return (
+    <Box>
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap mb={1.5}>
+        <TextField
+          size="small"
+          placeholder="Search…"
+          value={filter.search}
+          onChange={(e) => set("q", e.target.value, e.target.value === "")}
+          sx={{ minWidth: 180, flexGrow: 1 }}
+        />
+        <TextField
+          select
+          size="small"
+          label="State"
+          value={filter.state}
+          onChange={(e) => set("state", e.target.value, e.target.value === "")}
+          sx={{ minWidth: 130 }}
+        >
+          <MenuItem value="">Any state</MenuItem>
+          {facets.states.map((s) => (
+            <MenuItem key={s} value={s}>
+              {s}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          size="small"
+          label="Assignee"
+          value={filter.assignee}
+          onChange={(e) => set("assignee", e.target.value, e.target.value === "")}
+          sx={{ minWidth: 140 }}
+        >
+          <MenuItem value="">Anyone</MenuItem>
+          {facets.hasUnassigned && <MenuItem value={UNASSIGNED}>Unassigned</MenuItem>}
+          {facets.assignees.map((a) => (
+            <MenuItem key={a} value={a}>
+              {a}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          size="small"
+          label="Type"
+          value={filter.type}
+          onChange={(e) => set("type", e.target.value, e.target.value === "")}
+          sx={{ minWidth: 120 }}
+        >
+          <MenuItem value="">Any type</MenuItem>
+          {facets.types.map((t) => (
+            <MenuItem key={t.id} value={String(t.id)}>
+              {t.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          size="small"
+          label="Group"
+          value={group}
+          onChange={(e) => set("group", e.target.value, e.target.value === defaultGroup)}
+          sx={{ minWidth: 120 }}
+        >
+          {groupOptions.map((o) => (
+            <MenuItem key={o.value} value={o.value}>
+              {o.label}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          size="small"
+          label="Sort"
+          value={filter.sort}
+          onChange={(e) => set("sort", e.target.value, e.target.value === "order")}
+          sx={{ minWidth: 130 }}
+        >
+          <MenuItem value="order">Planned order</MenuItem>
+          <MenuItem value="ref">Ref</MenuItem>
+          <MenuItem value="title">Title</MenuItem>
+          <MenuItem value="state">State</MenuItem>
+          <MenuItem value="points">Points</MenuItem>
+          <MenuItem value="assignee">Assignee</MenuItem>
+        </TextField>
+      </Stack>
+
+      {shown.length === 0 ? (
+        // "Nothing here" would be a lie: there IS work, just none matching. Say which and offer out.
+        <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
+          <Typography color="text.secondary" gutterBottom>
+            None of the {cards.length} item{cards.length === 1 ? "" : "s"} match these filters.
+          </Typography>
+          <Button size="small" onClick={clear}>
+            Clear filters
+          </Button>
+        </Paper>
+      ) : (
+        <>
+          {narrowing && (
+            <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
+              Showing {shown.length} of {cards.length}
+            </Typography>
+          )}
+          {groups.map((g) => (
+            <Box key={g.key} mb={g.label ? 1.5 : 0}>
+              {g.label && (
+                <Typography variant="subtitle2" color="text.secondary" sx={{ mt: 1 }}>
+                  {g.label} ({g.items.length})
+                </Typography>
+              )}
+              <List dense disablePadding>
+                {g.items.map((c) => (
+                  <WorkItemRow
+                    key={c.id}
+                    card={c}
+                    onOpen={onOpenCard}
+                    onContextMenu={onCardContextMenu}
+                  />
+                ))}
+              </List>
+            </Box>
+          ))}
+        </>
+      )}
+    </Box>
+  );
+}
+
+/** One row. Completed items read as struck-through, matching the board and the old sprint list. */
+function WorkItemRow({
+  card: c,
+  onOpen,
+  onContextMenu,
+}: {
+  card: CardDto;
+  onOpen: (c: CardDto) => void;
+  onContextMenu: (e: React.MouseEvent, c: CardDto) => void;
+}) {
+  const done = c.completedAt != null;
+  return (
+    <ListItem disablePadding disableGutters>
+      <ListItemButton
+        onClick={() => onOpen(c)}
+        onContextMenu={(e) => onContextMenu(e, c)}
+        {...cardMenuData(c)}
+        sx={{
+          borderRadius: 1,
+          bgcolor: c.isFlagged ? "board.flagged" : undefined,
+          borderLeft: (t) => (c.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
+        }}
+      >
+        <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
+        <ListItemText
+          primary={c.title}
+          secondary={cardRef(c)}
+          slotProps={{
+            primary: {
+              variant: "body2",
+              noWrap: true,
+              sx: done ? { textDecoration: "line-through", color: "text.secondary" } : undefined,
+            },
+            secondary: { variant: "caption" },
+          }}
+        />
+        <Stack direction="row" spacing={0.5} alignItems="center" sx={{ ml: 1 }}>
+          <CardMarkers card={c} />
+        </Stack>
+        <Chip size="small" variant="outlined" label={c.state} sx={{ ml: 1 }} />
+        {c.storyPoints != null && (
+          <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 0.5 }} />
+        )}
+        {c.assignedUserName && (
+          <Box sx={{ ml: 1 }}>
+            <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
+          </Box>
+        )}
+      </ListItemButton>
+    </ListItem>
+  );
+}

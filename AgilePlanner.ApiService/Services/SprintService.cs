@@ -67,7 +67,22 @@ public class SprintService(
     public async Task<IReadOnlyList<SprintDto>> GetByProjectAsync(long projectId)
     {
         var sprints = await _sprintRepository.GetByProjectAsync(projectId);
-        return sprints.Select(_mapper.Map<SprintDto>).ToList();
+
+        // One grouped query for every sprint's contents. The browse list used to fetch each
+        // sprint's cards separately to draw its progress bar — a project with 26 sprints issued 27
+        // requests and pulled every card of every sprint it had ever run.
+        var rollups = await _cardRepository.GetSprintRollupsAsync(projectId);
+
+        return sprints.Select(s =>
+        {
+            var dto = _mapper.Map<SprintDto>(s);
+            var rollup = rollups.TryGetValue(s.Id, out var r) ? r : ContainerCounts.Empty;
+            dto.ItemCount = rollup.ItemCount;
+            dto.DoneItemCount = rollup.DoneItemCount;
+            dto.TotalPoints = rollup.TotalPoints;
+            dto.DonePoints = rollup.DonePoints;
+            return dto;
+        }).ToList();
     }
 
     public async Task<SprintDto?> GetActiveAsync(long projectId)

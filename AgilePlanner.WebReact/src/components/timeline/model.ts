@@ -1,5 +1,6 @@
 import { CardType, type ProgramChildDto, type ProgramTimelineItemDto } from "../../types";
-import { parseDay, startOfDay } from "./dates";
+import { startOfDay } from "./dates";
+import { isOverdueOn } from "../../overdue";
 import type { MilestoneSubLane, TimelineGroup, TimelineItem } from "./TimelineChart";
 
 /** Chart-ready shape of a program's master timeline. */
@@ -74,11 +75,9 @@ export function buildProgramTimeline(
 }
 
 /**
- * Behind schedule: past due and neither closed nor 100% done. A card due today is not yet
- * overdue. Mirrors ProgramPlanning.IsOverdue on the server.
+ * Behind schedule for a timeline item. The rule itself lives in `overdue.ts` — the Epics page asks
+ * the same question about a card, and one definition of "late" is the point.
  */
 export function isOverdue(item: TimelineItem, today: Date = startOfDay(new Date())): boolean {
-  if (item.closed) return false;
-  if (item.progress && item.progress.total > 0 && item.progress.done === item.progress.total) return false;
-  return item.dueDate != null && parseDay(item.dueDate) < today;
+  return isOverdueOn(item.dueDate, item.closed ?? false, item.progress, today);
 }

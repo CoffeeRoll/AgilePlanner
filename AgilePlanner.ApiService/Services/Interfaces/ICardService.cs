@@ -21,6 +21,21 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<CardDto?> SetStateAsync(long id, string state);
         Task<IReadOnlyList<CardDto>> GetByBoardAsync(long boardId);
         Task<IReadOnlyList<CardDto>> GetByProjectAsync(long projectId);
+
+        /// <summary>
+        /// The project's CONTAINER cards (epics, and any custom type that can hold children —
+        /// never timeline markers), each enriched with its contents roll-up.
+        /// </summary>
+        /// <remarks>
+        /// Container-ness comes from the card-type catalog's capability flag, not from the built-in
+        /// Epic enum value, so a project's custom container types appear here by construction rather
+        /// than by someone remembering to add them.
+        /// </remarks>
+        Task<EpicsResultDto> GetEpicsAsync(long projectId);
+
+        /// <summary>The work inside one epic — or, with a null epicId, the work in no epic at all
+        /// (the bucket where things go missing). Same predicate as the roll-up.</summary>
+        Task<IReadOnlyList<CardDto>> GetEpicItemsAsync(long projectId, long? epicId);
         Task<IReadOnlyList<CardDto>> GetBySprintAsync(long sprintId);
         Task<long?> GetProjectIdAsync(long cardId);
         /// <summary>The card's project id and built-in type only — for permission gates, which

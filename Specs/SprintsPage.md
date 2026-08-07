@@ -1,6 +1,7 @@
 # Sprints page — browse hub + per-sprint route
 
-**Status:** DRAFT — for review. No code changes yet.
+**Status:** IMPLEMENTED (Aug 2026), all five phases. What the draft left open is answered under
+"Decisions taken during implementation" at the end.
 
 Companion to `Specs/EpicsPage.md`, which has the same problem in the same shape. Read both together:
 they share helpers and should ship as one pattern, not two dialects.
@@ -281,3 +282,41 @@ others to ship.
 - Cross-project or program-level sprint views — `Specs/Programs.md`.
 - Burndown/velocity charts — the Reports page owns those; the detail links to them.
 - Changing sprint lifecycle rules or scope-event tracking.
+
+## Decisions taken during implementation
+
+**Where the points total lives — resolved as (b), with a twist.** The server sends **raw sums**
+(`TotalPoints`, `DonePoints`, `ItemCount`, `DoneItemCount`) and the *policy* — prefer a completed
+sprint's captured `committedPoints`, falling back to the live sum when it captured 0 — stays on the
+client in `sprintBrowse.sprintProgress()`. So there is exactly one implementation of the rule, not
+two that must be kept in step. The detail page still computes from the real cards it has already
+fetched, because exact beats approximately-right when someone is looking at a number closely.
+
+**"Ending this month" kept as specified.** The draft flagged calendar months as a poor fit for
+fortnightly sprints and floated "within 14 days". Left as months because it is the reading that
+matches how people talk about a release, and it is a one-line change in `endsInMonth()` if that turns
+out wrong in use.
+
+**No pagination.** As predicted, unnecessary — and adding it would have meant giving up client-side
+sort over the whole set.
+
+**`DoneItemCount` was not in the draft.** The tasks measure needs a completed-*item* count as well as
+completed points; the draft's three fields could only draw the points bar. One more `Count` in the
+same grouped query.
+
+### As built
+
+| File | What |
+| --- | --- |
+| `pages/SprintsPage.tsx` | rewritten as the browse hub |
+| `pages/SprintDetailPage.tsx` | new — `/sprints/{id}` |
+| `components/WorkItemBrowser.tsx` | new — the filterable list, **shared with the Epics page** |
+| `sprintBrowse.ts` + `.test.ts` | new — filter/sort/progress, 14 tests |
+| `workItemBrowse.ts` + `.test.ts` | new — shared filter/sort/group, 17 tests |
+| `ICardRepository.GetSprintRollupsAsync` | new — one grouped query for every sprint |
+
+The draft proposed `components/SprintContents.tsx` as a wrapper; it earned nothing over using
+`WorkItemBrowser` directly, so there is no wrapper.
+
+The `SprintDetail`/`SprintListItem`/`SprintCardRow` components and their per-row `useGetCardsBySprintQuery`
+are gone. The browse hub now issues **one** request where it previously issued one per sprint plus one.
