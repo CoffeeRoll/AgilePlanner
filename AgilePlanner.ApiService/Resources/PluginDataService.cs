@@ -131,10 +131,11 @@ public sealed class PluginDataService(PluginIdentity _identity, PluginDataDepend
     {
         // Both facts are recorded: the plugin carried it out, on this person's behalf. Attributing
         // it to only one of them would misrepresent what happened.
-        var name = NameOf(principal);
+        var caller = PluginCaller.User(principal);
+        var name = caller.UserName ?? "unknown";
         return new Scope(new PluginCallContext(
             _identity,
-            PluginCaller.User(principal),
+            caller,
             AuditActor.PluginForUser(_identity.Name, name),
             name,
             _budget,
@@ -149,11 +150,6 @@ public sealed class PluginDataService(PluginIdentity _identity, PluginDataDepend
             _identity.Name,
             _budget,
             _deps));
-
-    private static string NameOf(ClaimsPrincipal? principal)
-        => principal?.Identity?.Name
-            ?? principal?.FindFirst("preferred_username")?.Value
-            ?? "unknown";
 
     private sealed class Scope(PluginCallContext context) : IPluginDataScope
     {

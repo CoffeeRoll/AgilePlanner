@@ -36,6 +36,11 @@ public class PluginDataSurfaceTests : IDisposable
     private static readonly ClaimsPrincipal Alice =
         new(new ClaimsIdentity([new Claim(ClaimTypes.Name, "alice")], "test"));
 
+    /// <summary>How a Keycloak bearer token actually arrives: no name claim, only
+    /// <c>preferred_username</c>. Reading Identity.Name alone reports this person as unidentified.</summary>
+    private static readonly ClaimsPrincipal BearerBob =
+        new(new ClaimsIdentity([new Claim("preferred_username", "bob")], "test"));
+
     /// <summary>A plugin that may do everything, in a project the user can edit — so a test that
     /// wants to prove one specific check has to remove exactly one thing.</summary>
     private IPluginData Data(
@@ -517,6 +522,21 @@ public class PluginDataSurfaceTests : IDisposable
         Assert.NotNull(link);
         Assert.Contains($"attach:{Home}:AGP-1", _graph.Calls);
         Assert.Equal("alice", _graph.LastCreatedBy);
+    }
+
+    [Fact]
+    public async Task A_bearer_token_user_is_identified_by_preferred_username()
+    {
+        // Keycloak bearer tokens carry no name claim. Reading Identity.Name alone attributed writes
+        // to "unknown" and reported an authenticated person as unidentified in denial logs.
+        _cards.Add(10, Home);
+        AuditActor? during = null;
+        _cards.DuringUpdate = () => { during = _db.AuditActor; return Task.CompletedTask; };
+
+        await Data(members: new FakeMemberService { CanRead = [Home], CanWrite = [Home] })
+            .AsUser(BearerBob).WorkItems.UpdateAsync(10, new UpdateWorkItem { Title = "x" }, Ct);
+
+        Assert.Equal("bob", during!.UserId);
     }
 
     [Fact]

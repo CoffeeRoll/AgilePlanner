@@ -12,6 +12,15 @@ public sealed record PluginCaller(PluginActorKind Kind, ClaimsPrincipal? Princip
 {
     public static PluginCaller User(ClaimsPrincipal principal) => new(PluginActorKind.User, principal);
     public static PluginCaller Plugin() => new(PluginActorKind.Plugin, null);
+
+    /// <summary>
+    /// The acting person's name, however the token spells it — null when no user is acting.
+    /// </summary>
+    /// <remarks>Defined once because the audit trail and the denial log disagreeing about who
+    /// someone is helps nobody: bearer tokens often carry no <c>Identity.Name</c>, and reading only
+    /// that made denials report an authenticated user as unidentified.</remarks>
+    public string? UserName =>
+        Principal?.Identity?.Name ?? Principal?.FindFirst("preferred_username")?.Value;
 }
 
 /// <summary>Whether a plugin is switched on for a project. Narrow interface over
@@ -151,7 +160,7 @@ public sealed class PluginAuthorizer(
             "Plugin '{Plugin}' denied '{Capability}' on project {ProjectId} (acting as {Actor}): {Reason}",
             plugin.Name, capability, projectId,
             caller.Kind == PluginActorKind.User
-                ? caller.Principal?.Identity?.Name ?? "an unidentified user"
+                ? caller.UserName ?? "an unidentified user"
                 : "itself, with no user",
             reason);
         return new PluginAccessDeniedException(plugin.Name, capability, projectId, reason);

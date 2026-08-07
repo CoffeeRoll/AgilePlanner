@@ -128,10 +128,26 @@ public class PipelineService(
     /// than <see cref="StatusTtl"/> are re-resolved through their provider so the list (and the
     /// client's poll while a build runs) reflect the latest build. Resilient — a CI hiccup on one
     /// job leaves its last-known status rather than failing the whole list.</summary>
+    /// <remarks>
+    /// Status is DECORATION; the list of pipelines is the function. So a denied <c>graph:read</c> —
+    /// the plugin's capabilities not approved yet, or withheld for this project — degrades to "no
+    /// status shown" rather than taking the whole page down with it. Refusing a read the caller
+    /// never explicitly asked for is not a reason to show them nothing.
+    /// </remarks>
     private async Task<Dictionary<string, ResourceRefDto>> FreshRefsByUrlAsync(
         IGraphData graph, long projectId, IReadOnlyCollection<string> urls, CancellationToken ct)
     {
-        var refs = new Dictionary<string, ResourceRefDto>(await graph.GetRefsByUrlsAsync(projectId, urls, ct));
+        Dictionary<string, ResourceRefDto> refs;
+        try
+        {
+            refs = new Dictionary<string, ResourceRefDto>(await graph.GetRefsByUrlsAsync(projectId, urls, ct));
+        }
+        catch (PluginAccessDeniedException ex)
+        {
+            _logger.LogDebug("Pipeline status enrichment skipped: {Message}", ex.Message);
+            return [];
+        }
+
         var now = DateTime.UtcNow;
         foreach (var (url, job) in refs.ToList())
         {

@@ -166,7 +166,13 @@ public partial class Program
         // a generic, one-time seam: any plugin that ships controllers is picked up with no core edit.
         // A plugin that can't contribute a part is logged and skipped — one bad plugin never breaks
         // the host (matching the loader's own contract).
-        var mvcBuilder = builder.Services.AddControllers();
+        var mvcBuilder = builder.Services.AddControllers(options =>
+        {
+            // A plugin refusal is a 403 (or a 429), not a 500. Registered here rather than per
+            // controller because plugin controllers arrive as application parts below — anything
+            // they have to opt into is something one of them will miss.
+            options.Filters.Add<PluginExceptionFilter>();
+        });
         foreach (var plugin in Resources.PluginCatalog.Plugins)
         {
             try
