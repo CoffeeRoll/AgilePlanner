@@ -1,7 +1,6 @@
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using System.Text.Json;
 
 namespace AgilePlanner.Tests;
@@ -13,46 +12,7 @@ namespace AgilePlanner.Tests;
 /// </summary>
 public class AuditTrailTests
 {
-    /// <summary>
-    /// The real context, with one concession to the in-memory provider: it has no jsonb mapping, so
-    /// <see cref="JsonDocument"/> columns are stored as text. Nothing under test cares which.
-    /// </summary>
-    private sealed class TestContext(DbContextOptions<ApplicationDbContext> options)
-        : ApplicationDbContext(options)
-    {
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-            base.OnModelCreating(modelBuilder);
-
-            var asText = new ValueConverter<JsonDocument, string>(
-                d => d.RootElement.GetRawText(),
-                s => JsonDocument.Parse(s, default(JsonDocumentOptions)));
-
-            // Without a mapping the conventions treat JsonDocument as a related ENTITY rather than a
-            // column, so the conversion has to be declared explicitly on each property.
-            var entityTypes = modelBuilder.Model.GetEntityTypes()
-                .Select(e => e.ClrType)
-                .Where(t => t != typeof(JsonDocument))
-                .Distinct()
-                .ToList();
-
-            foreach (var clrType in entityTypes)
-            {
-                foreach (var property in clrType.GetProperties()
-                             .Where(p => p.PropertyType == typeof(JsonDocument)))
-                {
-                    modelBuilder.Entity(clrType).Property(property.Name).HasConversion(asText);
-                }
-            }
-        }
-    }
-
-    private static ApplicationDbContext NewContext(string name) =>
-        new TestContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(name)
-            .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics
-                .InMemoryEventId.TransactionIgnoredWarning))
-            .Options);
+    private static ApplicationDbContext NewContext(string name) => InMemoryDb.NewContext(name);
 
     private static Project NewProject(string key = "AGP") => new()
     {

@@ -122,7 +122,11 @@ public partial class Program
         builder.Services.AddScoped<IPluginGrantStore>(sp => sp.GetRequiredService<PluginGrantStore>());
         builder.Services.AddScoped<PluginAuthorizer>();
         builder.Services.AddScoped<OwningProjectResolver>();
+        builder.Services.AddScoped<PluginDataDependencies>();
         builder.Services.AddScoped<IPluginDataFactory, PluginDataFactory>();
+        // Lets lifecycle hooks and field contributors tell a plugin's write from a person's, so they
+        // can decline to react to their own (Specs/PluginDataAccess.md §E).
+        builder.Services.AddScoped<IChangeOrigin, ChangeOrigin>();
 
         // Dynamically load plugin assemblies (each registers its own providers/services).
         PluginLoader.LoadPlugins(builder);

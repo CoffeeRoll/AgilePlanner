@@ -42,6 +42,12 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     /// <summary>Key under which a plugin's settings live inside a project's PluginConfig blob.</summary>
     private const string ProjectConfigRoot = "plugins";
 
+    // Grants don't change mid-request, and a single scoped query authorizes once per project — which
+    // without this is two round trips per project, every time. Scoped lifetime, so the memo lives and
+    // dies with the request; writes below clear it.
+    private readonly Dictionary<string, PluginSystemGrant> _systemGrants = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Plugin, long Project), PluginProjectSettings> _projectSettings = [];
+
     // ---- reads used by the authorizer ----
 
     public async Task<bool> HasCapabilityAsync(string pluginName, long projectId, string capability, CancellationToken ct)
@@ -99,14 +105,22 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
 
     public async Task<PluginSystemGrant> GetSystemGrantAsync(string pluginName, CancellationToken ct)
     {
+        if (_systemGrants.TryGetValue(pluginName, out var memo))
+        {
+            return memo;
+        }
+
         var keys = new[] { GrantsKey(pluginName), FingerprintKey(pluginName) };
         var rows = await _db.SystemSettings.Where(s => keys.Contains(s.Key)).ToListAsync(ct);
         var caps = rows.FirstOrDefault(r => r.Key == GrantsKey(pluginName))?.Value ?? "";
         var fingerprint = rows.FirstOrDefault(r => r.Key == FingerprintKey(pluginName))?.Value;
 
-        return new PluginSystemGrant(
+        var grant = new PluginSystemGrant(
             caps.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             string.IsNullOrWhiteSpace(fingerprint) ? null : fingerprint);
+
+        _systemGrants[pluginName] = grant;
+        return grant;
     }
 
     /// <summary>Approves a set of capabilities against the plugin's CURRENT manifest. Anything the
@@ -123,7 +137,9 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
         await UpsertSettingAsync(FingerprintKey(pluginName), manifest.Fingerprint(), approvedBy, ct);
         await _db.SaveChangesAsync(ct);
 
-        return new PluginSystemGrant(clamped, manifest.Fingerprint());
+        var grant = new PluginSystemGrant(clamped, manifest.Fingerprint());
+        _systemGrants[pluginName] = grant;
+        return grant;
     }
 
     private static string GrantsKey(string pluginName) => $"{PluginGate.KeyPrefix}{pluginName}{GrantsSuffix}";
@@ -147,10 +163,18 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     public async Task<PluginProjectSettings> GetProjectSettingsAsync(
         string pluginName, long projectId, CancellationToken ct)
     {
+        if (_projectSettings.TryGetValue((pluginName, projectId), out var memo))
+        {
+            return memo;
+        }
+
         var raw = await _db.Projects.Where(p => p.Id == projectId)
             .Select(p => p.PluginConfig)
             .FirstOrDefaultAsync(ct);
-        return ReadProjectSettings(raw, pluginName);
+
+        var settings = ReadProjectSettings(raw, pluginName);
+        _projectSettings[(pluginName, projectId)] = settings;
+        return settings;
     }
 
     public async Task<PluginProjectSettings> SetProjectSettingsAsync(
@@ -179,6 +203,8 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
         project.PluginConfig = JsonDocument.Parse(root.ToJsonString());
         project.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
+
+        _projectSettings[(pluginName, projectId)] = settings;
         return settings;
     }
 

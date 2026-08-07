@@ -1,6 +1,7 @@
 using AgilePlanner.Dtos.Planner;
 using Microsoft.Extensions.DependencyInjection;
 using System;
+using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,17 +15,32 @@ namespace AgilePlanner.PluginSdk;
 /// </summary>
 public static class PluginCapabilities
 {
+    /// <summary>Read work items and search within permitted projects.</summary>
     public const string WorkItemsRead = "workitems:read";
+
+    /// <summary>Create and update work items — title, description, estimate, dates, tags, colour.
+    /// Deliberately NOT state or assignee; those are separate below.</summary>
     public const string WorkItemsWrite = "workitems:write";
 
-    // Reserved for the broader surface (phase 4). Declared here so the vocabulary is defined in one
-    // place and grants written today stay meaningful.
+    /// <summary>Change workflow state. Separate because it drives process, reports and completion.</summary>
     public const string WorkItemsTransition = "workitems:transition";
+
+    /// <summary>Change assignee. Separate because it reassigns people's work.</summary>
     public const string WorkItemsAssign = "workitems:assign";
+
+    /// <summary>Delete work items. Separate, destructive, and rarely needed.</summary>
     public const string WorkItemsDelete = "workitems:delete";
+
+    /// <summary>Post comments, attributed to the acting user or the plugin.</summary>
     public const string CommentsWrite = "comments:write";
+
     public const string SprintsRead = "sprints:read";
+
+    /// <summary>Sprint membership and scheduling.</summary>
     public const string SprintsWrite = "sprints:write";
+
+    // Reserved for surfaces not yet built. Declared here so the vocabulary lives in one place and
+    // grants written today stay meaningful.
     public const string GraphWrite = "graph:write";
     public const string ProjectsAdmin = "projects:admin";
 }
@@ -90,6 +106,8 @@ public interface IPluginData<TPlugin> : IPluginData where TPlugin : IAgilePlanne
 public interface IPluginDataScope
 {
     IWorkItemData WorkItems { get; }
+    ICommentData Comments { get; }
+    ISprintData Sprints { get; }
 }
 
 /// <summary>
@@ -97,6 +115,11 @@ public interface IPluginDataScope
 /// first and evaluates rights against that — visibility of a record from somewhere else never grants
 /// authority over it (Specs/PluginDataAccess.md §B).
 /// </summary>
+/// <remarks>
+/// Two return conventions, and the difference matters: <b>not found</b> is null/false, <b>not
+/// allowed</b> throws <see cref="PluginAccessDeniedException"/>. A refusal that can be ignored is a
+/// refusal that silently corrupts.
+/// </remarks>
 public interface IWorkItemData
 {
     /// <summary>The work item, or null when it does not exist. Requires
@@ -104,10 +127,81 @@ public interface IWorkItemData
     /// <exception cref="PluginAccessDeniedException">The caller may not read it.</exception>
     Task<CardDto?> GetAsync(long cardId, CancellationToken ct);
 
-    /// <summary>Sets the item's story points (clamped to ≥ 0), touching no other field. False when
-    /// the item does not exist. Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.</summary>
-    /// <exception cref="PluginAccessDeniedException">The caller may not write it.</exception>
+    /// <summary>
+    /// Searches work items. Scoped by the host to what the caller may already see, and capped —
+    /// <c>AsUser</c> searches the user's own projects, <c>AsPlugin</c> searches only projects that
+    /// opted in to system-actor mode, never the wider public or program surface.
+    /// Requires <see cref="PluginCapabilities.WorkItemsRead"/>.
+    /// </summary>
+    Task<WorkItemPage> QueryAsync(WorkItemQuery query, CancellationToken ct);
+
+    /// <summary>Creates a work item. Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.</summary>
+    /// <exception cref="PluginAccessDeniedException">The caller may not write to the project.</exception>
+    Task<CardDto> CreateAsync(CreateWorkItem command, CancellationToken ct);
+
+    /// <summary>Applies only the fields the command set. Null when the item does not exist.
+    /// Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.</summary>
+    Task<CardDto?> UpdateAsync(long cardId, UpdateWorkItem command, CancellationToken ct);
+
+    /// <summary>
+    /// The same update applied to several items — one authorized, audited call rather than a
+    /// thousand. Every item is authorized against its own owning project, so a batch spanning
+    /// projects is refused as soon as one of them refuses. Returns the items that existed.
+    /// Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.
+    /// </summary>
+    /// <exception cref="PluginQuotaExceededException">More than <see cref="PluginDataLimits.MaxBatchSize"/> items.</exception>
+    Task<IReadOnlyList<CardDto>> UpdateManyAsync(
+        IReadOnlyList<long> cardIds, UpdateWorkItem command, CancellationToken ct);
+
+    /// <summary>Shorthand for an estimate-only update. Points are clamped to ≥ 0.
+    /// Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.</summary>
     Task<bool> SetStoryPointsAsync(long cardId, int points, CancellationToken ct);
+
+    /// <summary>Moves the item to a workflow state by name. False when the item does not exist or
+    /// the state is not valid for it. Requires <see cref="PluginCapabilities.WorkItemsTransition"/>.</summary>
+    Task<bool> TransitionAsync(long cardId, string state, CancellationToken ct);
+
+    /// <summary>Assigns the item, or unassigns it with null. False when the item does not exist.
+    /// Requires <see cref="PluginCapabilities.WorkItemsAssign"/>.</summary>
+    Task<bool> AssignAsync(long cardId, Guid? userId, CancellationToken ct);
+
+    /// <summary>Deletes the item. False when it does not exist.
+    /// Requires <see cref="PluginCapabilities.WorkItemsDelete"/>.</summary>
+    Task<bool> DeleteAsync(long cardId, CancellationToken ct);
+}
+
+/// <summary>Comments on work items. The owning project is the work item's.</summary>
+public interface ICommentData
+{
+    /// <summary>The item's comments, oldest first. Null when the item does not exist. Reading
+    /// comments is reading the item, so it requires <see cref="PluginCapabilities.WorkItemsRead"/>.</summary>
+    Task<IReadOnlyList<CardCommentDto>?> GetForWorkItemAsync(long cardId, CancellationToken ct);
+
+    /// <summary>Posts a comment, attributed to the acting user (or to the plugin under
+    /// <c>AsPlugin</c>). Null when the item does not exist.
+    /// Requires <see cref="PluginCapabilities.CommentsWrite"/>.</summary>
+    Task<CardCommentDto?> AddAsync(long cardId, string body, CancellationToken ct);
+}
+
+/// <summary>Sprint membership and scheduling.</summary>
+public interface ISprintData
+{
+    /// <summary>The project's sprints. Requires <see cref="PluginCapabilities.SprintsRead"/>.</summary>
+    Task<IReadOnlyList<SprintDto>> GetByProjectAsync(long projectId, CancellationToken ct);
+
+    /// <summary>The project's active sprint, if one is running.
+    /// Requires <see cref="PluginCapabilities.SprintsRead"/>.</summary>
+    Task<SprintDto?> GetActiveAsync(long projectId, CancellationToken ct);
+
+    /// <summary>The sprint's work items. Null when the sprint does not exist.
+    /// Requires <see cref="PluginCapabilities.SprintsRead"/> and
+    /// <see cref="PluginCapabilities.WorkItemsRead"/> — it is both a sprint read and an item read.</summary>
+    Task<IReadOnlyList<CardDto>?> GetWorkItemsAsync(long sprintId, CancellationToken ct);
+
+    /// <summary>Moves a work item into a sprint, or out of every sprint with null. False when the
+    /// item does not exist. The sprint must belong to the item's own project.
+    /// Requires <see cref="PluginCapabilities.SprintsWrite"/>.</summary>
+    Task<bool> SetWorkItemSprintAsync(long cardId, long? sprintId, CancellationToken ct);
 }
 
 /// <summary>Host-implemented; mints a data accessor bound to one plugin's identity.</summary>

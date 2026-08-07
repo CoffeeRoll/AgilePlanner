@@ -264,7 +264,7 @@ capability is denied and the plugin degrades (or fails to load, if the capabilit
 
 ### D. The data API: a scope, then typed operations
 
-One chokepoint for enforcement, typed surfaces for ergonomics:
+**Implemented.** One chokepoint for enforcement, typed surfaces for ergonomics:
 
 ```csharp
 public interface IPluginDataScope
@@ -278,9 +278,11 @@ public interface IPluginDataScope
 public interface IWorkItemData
 {
     Task<CardDto?> GetAsync(long cardId, CancellationToken ct);
-    Task<IReadOnlyList<CardDto>> QueryAsync(WorkItemQuery query, CancellationToken ct);
+    Task<WorkItemPage> QueryAsync(WorkItemQuery query, CancellationToken ct);
     Task<CardDto> CreateAsync(CreateWorkItem command, CancellationToken ct);
     Task<CardDto?> UpdateAsync(long cardId, UpdateWorkItem command, CancellationToken ct);
+    Task<IReadOnlyList<CardDto>> UpdateManyAsync(IReadOnlyList<long> ids, UpdateWorkItem command, CancellationToken ct);
+    Task<bool> SetStoryPointsAsync(long cardId, int points, CancellationToken ct);
     Task<bool> TransitionAsync(long cardId, string state, CancellationToken ct);
     Task<bool> AssignAsync(long cardId, Guid? userId, CancellationToken ct);
     Task<bool> DeleteAsync(long cardId, CancellationToken ct);
@@ -289,28 +291,49 @@ public interface IWorkItemData
 
 - **Commands are explicit objects with only-set-what-you-mean semantics**, so a plugin updating one
   field can't blank the rest by round-tripping a stale DTO — the failure mode a "give them the DTO
-  and call Update" API invites.
+  and call Update" API invites. `Patch<T>` carries the "leave it alone" / "set it to null"
+  distinction a plain nullable can't: `{ StoryPoints = 5 }` touches nothing else,
+  `{ DueDate = (DateTime?)null }` clears the date, and an omitted `DueDate` keeps it.
+  `UpdateWorkItem` has **no State or AssignedUserId field at all** — routing them through
+  `TransitionAsync`/`AssignAsync` is what makes "may edit a title" structurally unable to include
+  them.
 - **Every method resolves the project, evaluates the intersection, and throws
   `PluginAccessDeniedException` on refusal** — a *thrown* denial, not a `false`, so ignoring the
   result can't silently continue. (Not-found stays `null`/`false`.)
-- `QueryAsync` is **automatically scoped** and a plugin cannot widen it — but the scope differs by
-  mode, per the ownership rule above: `AsUser` sees the projects *that user* may see; `AsPlugin` sees
-  **only the opted-in project**, never the wider public/program surface. Results are capped (see G).
-- Reaching a cross-project record returns a **graph reference**, not a full record — so the return
-  types differ by design (`CardDto` for what you own, `ResourceRefDto` for what you can merely see).
-  A plugin that wants more must have that project opt in.
+- `QueryAsync` is **automatically scoped** and a plugin cannot widen it. Naming projects narrows and
+  is checked strictly — an explicit ask gets an explicit refusal. Naming none searches everything the
+  caller can already see, silently excluding what it can't, because a search is scoped rather than
+  refused. **`AsPlugin` must name its projects**: system-actor mode is granted per project, so an
+  unscoped search would be the host guessing. Returns a `WorkItemPage` (page + pre-paging total) so a
+  capped result can't be mistaken for the whole answer.
+
+**Not built.** Reaching a cross-project record was to return a **graph reference** rather than a full
+record (`ResourceRefDto` for what you can merely see). Today such records are simply excluded from
+results. Worth doing when a plugin actually needs to act on what it can see but not own.
 
 ### E. Writes go through core services, never repositories
 
-Plugin writes call `ICardService` etc. — the same path controllers use — never `ICardRepository` or
-the `DbContext`. This is what keeps invariants intact: workflow-state validity, card-type capability
-rules, sprint scope events, program planning rules, ref-number sequencing, and the existing
-`ICardLifecycleHook` fan-out.
+**Implemented.** Plugin writes call `ICardService`, `ICommentService`, `ISprintService` — the same
+path controllers use — never a repository or the `DbContext`. This is what keeps invariants intact:
+workflow-state validity, card-type capability rules, sprint scope events, program planning rules,
+ref-number sequencing, and the existing `ICardLifecycleHook` fan-out.
 
-**Re-entrancy needs a guard.** A plugin write fires lifecycle hooks; a hook that writes fires more.
-The scope carries a depth counter and refuses to nest beyond a small limit (1–2), turning an
-infinite loop into a clean, logged error. Hooks should also be able to see that a change originated
-from a plugin, so they can decline to react to their own writes.
+Because `ICardService.UpdateAsync` takes a whole DTO and replaces what it's given, `WorkItemData.Merge`
+folds the patch onto the card's current values. That method is the only thing standing between "set
+the estimate" and "blank the description", which is why the fields it carries across are listed
+explicitly rather than mapped.
+
+**Re-entrancy is guarded.** A plugin write fires lifecycle hooks; a hook that writes fires more.
+`PluginCallBudget` carries a depth counter (limit 2) and a per-request write count, **shared across
+every scope the plugin obtains** — otherwise a runaway loop escapes the ceiling by asking for another
+scope. Both turn a loop into a clean, logged error.
+
+Hooks can see a plugin caused the change through **`IChangeOrigin`**, which reads the same actor the
+audit trail records — so what a hook sees and what the trail says can't drift apart:
+
+```csharp
+if (origin.PluginName == Key) return null; // don't react to our own writes
+```
 
 ### F. Attribution and audit — universal, not plugin-only
 
@@ -352,14 +375,25 @@ something a robot did.
 
 ### G. Safety rails
 
-- **Result caps + required paging** on queries; no unbounded "give me every card".
-- **Rate/volume ceiling per request** (e.g. N writes per HTTP request) so a loop can't rewrite a
-  project unnoticed; exceeding it is an error, not a silent truncation.
-- **Batch operations** (`UpdateManyAsync`) so bulk work is one authorized, audited, N+1-free call
-  rather than a thousand.
-- **Cancellation flows** from the request, and a timeout for `AsPlugin` background work.
-- **Denials are logged** with plugin, capability, project, and user — a plugin failing a permission
-  check repeatedly is a signal worth surfacing on the System page.
+**Implemented**, with the ceilings in `PluginDataLimits`:
+
+| Rail | Limit | Behaviour |
+| --- | --- | --- |
+| Query page size | 200 | Clamped, not refused — the page comes back with a truthful total so callers page properly |
+| Writes per request | 200 | `PluginQuotaExceededException` — an error, never a silent truncation |
+| Batch size | 100 | Refused before anything is written |
+| Write nesting depth | 2 | The re-entrancy guard (§E) |
+
+- **Batch operations** (`UpdateManyAsync`) make bulk work one authorized, audited call rather than a
+  thousand. The **whole batch is authorized before any of it lands** — half a batch is worse than
+  none, because the caller has no way to know what took effect.
+- **Denials and quota breaches are logged** with plugin, capability, project, and who it was acting
+  as — a plugin repeatedly failing checks or hitting ceilings is either misconfigured or doing
+  something it shouldn't. Surfacing them on the System page is still outstanding.
+
+**Partly built.** Cancellation is checked at each operation boundary, but the core services take no
+`CancellationToken`, so it cannot flow deeper than that; and there is no timeout on `AsPlugin`
+background work. Both need core signatures to change, which is a bigger, separate job.
 
 ## Worked examples
 
@@ -410,8 +444,11 @@ check at all, relying on the calling plugin's controller.
    `SaveChanges` chokepoint (§F). Scope widened from the original "plugin mutations only": a trail
    that records only plugin writes can't answer the question people actually ask. Surfacing a
    filtered view for admins is still outstanding.
-4. **Broaden the surface.** Work-item create/update/transition/assign/delete, comments, sprints,
-   guarded queries — each landing with its capability, tests, and rails.
+4. **Broaden the surface.** Work-item create/update/transition/assign/delete, batch updates, comments,
+   sprint membership, guarded queries — each with its capability, tests, and rails. Two things named
+   here are still open: cross-project **graph references** (§D) and **cancellation reaching the core
+   services** plus an `AsPlugin` timeout (§G). The sprint surface is reads plus membership; creating,
+   activating and completing sprints is not exposed.
 5. **Migrate + deprecate.** Poker onto the new API; `IEstimateWriter`/`IWorkItemAccess` obsoleted;
    `IResourceGraph` gains caller context.
 

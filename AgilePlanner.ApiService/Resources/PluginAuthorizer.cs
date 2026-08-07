@@ -74,16 +74,47 @@ public sealed class PluginAuthorizer(
         bool isWrite,
         CancellationToken ct)
     {
+        var refusal = await EvaluateAsync(plugin, caller, capability, projectId, isWrite, ct);
+        if (refusal is not null)
+        {
+            throw Deny(plugin, caller, capability, projectId, refusal);
+        }
+    }
+
+    /// <summary>
+    /// The same rule, answered rather than thrown — for scoping a search, where "you can't see that
+    /// project" means *exclude it*, not *fail the search*. Explicitly naming a project still uses
+    /// <see cref="EnsureAsync"/>, so an explicit ask still gets an explicit refusal.
+    /// </summary>
+    public async Task<bool> IsAllowedAsync(
+        PluginIdentity plugin,
+        PluginCaller caller,
+        string capability,
+        long projectId,
+        bool isWrite,
+        CancellationToken ct)
+        => await EvaluateAsync(plugin, caller, capability, projectId, isWrite, ct) is null;
+
+    /// <summary>The one implementation of the rule. Returns the reason for refusal, or null when
+    /// permitted.</summary>
+    private async Task<string?> EvaluateAsync(
+        PluginIdentity plugin,
+        PluginCaller caller,
+        string capability,
+        long projectId,
+        bool isWrite,
+        CancellationToken ct)
+    {
         // 1. Is the plugin switched on here at all?
         if (!_enablement.IsEnabledForProject(plugin.Name, projectId))
         {
-            throw Deny(plugin, capability, projectId, "the plugin is disabled for this project");
+            return "the plugin is disabled for this project";
         }
 
         // 2. Was the capability granted?
         if (!await _grants.HasCapabilityAsync(plugin.Name, projectId, capability, ct))
         {
-            throw Deny(plugin, capability, projectId, "the capability has not been granted");
+            return "the capability has not been granted";
         }
 
         // 3. Does the actor have standing?
@@ -94,34 +125,35 @@ public sealed class PluginAuthorizer(
                 var permitted = isWrite
                     ? await _members.CanEditAsync(projectId, caller.Principal)
                     : await _members.CanAccessAsync(projectId, caller.Principal);
-                if (!permitted)
-                {
-                    throw Deny(plugin, capability, projectId,
-                        isWrite ? "the acting user cannot edit this project" : "the acting user cannot access this project");
-                }
-                break;
+                return permitted
+                    ? null
+                    : isWrite ? "the acting user cannot edit this project"
+                              : "the acting user cannot access this project";
 
             case PluginActorKind.Plugin:
                 // No human bounds this, so the project must have said yes explicitly.
-                if (!await _grants.IsSystemActorAllowedAsync(plugin.Name, projectId, ct))
-                {
-                    throw Deny(plugin, capability, projectId,
-                        "this project has not opted in to letting the plugin act without a user");
-                }
-                break;
+                return await _grants.IsSystemActorAllowedAsync(plugin.Name, projectId, ct)
+                    ? null
+                    : "this project has not opted in to letting the plugin act without a user";
 
             default:
-                throw Deny(plugin, capability, projectId, "unknown actor kind");
+                return "unknown actor kind";
         }
     }
 
     private PluginAccessDeniedException Deny(
-        PluginIdentity plugin, string capability, long projectId, string reason)
+        PluginIdentity plugin, PluginCaller caller, string capability, long projectId, string reason)
     {
         // Denials are a signal worth surfacing: a plugin repeatedly failing checks is either
-        // misconfigured or doing something it shouldn't.
-        _logger.LogWarning("Plugin '{Plugin}' denied '{Capability}' on project {ProjectId}: {Reason}",
-            plugin.Name, capability, projectId, reason);
+        // misconfigured or doing something it shouldn't. Naming the user too, since "as whom" is
+        // half of what makes a denial legible.
+        _logger.LogWarning(
+            "Plugin '{Plugin}' denied '{Capability}' on project {ProjectId} (acting as {Actor}): {Reason}",
+            plugin.Name, capability, projectId,
+            caller.Kind == PluginActorKind.User
+                ? caller.Principal?.Identity?.Name ?? "an unidentified user"
+                : "itself, with no user",
+            reason);
         return new PluginAccessDeniedException(plugin.Name, capability, projectId, reason);
     }
 }
