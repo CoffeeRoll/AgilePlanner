@@ -218,10 +218,13 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
 }
 
 /**
- * What a plugin asks to do with core data, and the system admin's approval
- * (Specs/PluginDataAccess.md §C). Approval is recorded against the CURRENT request, so a plugin
- * that later asks for more shows as needing re-approval and its grants stop counting until an
- * admin looks again.
+ * What a plugin asks to do with core data, and what it may actually use
+ * (Specs/PluginDataAccess.md §C, D3).
+ *
+ * A plugin nobody has reviewed holds its install-time grant — installing it was the consent, since
+ * it was already running in-process with its own schema. That shows as "not reviewed" rather than
+ * silently reading as approval. Once an admin touches it, their decision stands, and a plugin that
+ * later asks for MORE keeps what it had while the new request waits for a yes.
  */
 function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
   const [setGrants, { isLoading: saving }] = useSetPluginGrantsMutation();
@@ -245,12 +248,21 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
         <Typography variant="caption" color="text.secondary">
           Core data access
         </Typography>
+        {plugin.autoGranted && (
+          <Chip
+            size="small"
+            color="info"
+            variant="outlined"
+            label="Not reviewed"
+            title="These came from installing the plugin, not from a decision. Approve or revoke any of them to record yours."
+          />
+        )}
         {plugin.needsReapproval && (
           <Chip
             size="small"
             color="warning"
-            label="Request changed — approve again"
-            title="This plugin now asks for something different from what was approved. Its grants are withheld until you approve again."
+            label="Asks for more — review"
+            title="This plugin now requests something beyond what was approved. What it already had keeps working; the new request is denied until you approve it."
           />
         )}
       </Stack>
@@ -264,16 +276,26 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
       <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
         {requested.map((cap) => {
           const required = plugin.requiredCapabilities.includes(cap);
+          const on = granted.has(cap);
+          // Destructive capabilities are never granted on install, so a required one showing as off
+          // is the policy working — say that, or it reads as a bug.
+          const needsApproval = plugin.capabilitiesNeedingApproval.includes(cap);
           return (
             <Chip
               key={cap}
               size="small"
-              variant={granted.has(cap) ? "filled" : "outlined"}
-              color={granted.has(cap) ? "success" : "default"}
+              variant={on ? "filled" : "outlined"}
+              color={on ? "success" : needsApproval ? "warning" : "default"}
               label={required ? `${cap} (required)` : cap}
               disabled={saving}
-              onClick={() => toggle(cap, !granted.has(cap))}
-              title={granted.has(cap) ? "Granted — click to revoke" : "Not granted — click to approve"}
+              onClick={() => toggle(cap, !on)}
+              title={
+                on
+                  ? "Granted — click to revoke"
+                  : needsApproval
+                    ? "Not granted. This one can't be undone if it goes wrong, so it always needs an explicit yes — click to approve."
+                    : "Not granted — click to approve"
+              }
             />
           );
         })}

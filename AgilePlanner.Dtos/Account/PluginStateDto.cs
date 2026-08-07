@@ -27,11 +27,21 @@ namespace AgilePlanner.Dtos.Account
         /// <summary>Why the plugin says it needs these, shown at approval time.</summary>
         public string? CapabilityRationale { get; set; }
 
-        /// <summary>Capabilities a system admin has actually approved.</summary>
+        /// <summary>Capabilities the plugin can currently use — whether an admin approved them or
+        /// they came from installing it (see <see cref="AutoGranted"/>).</summary>
         public List<string> GrantedCapabilities { get; set; } = new();
 
-        /// <summary>True when the plugin's request has changed since it was last approved — its
-        /// grants are withheld until an admin approves again.</summary>
+        /// <summary>True when nobody has reviewed this plugin yet, so what it holds came from being
+        /// installed rather than from a decision. Approving (or revoking) once clears this.</summary>
+        public bool AutoGranted { get; set; }
+
+        /// <summary>Requested capabilities that are never granted on install and always need an
+        /// explicit yes. Sent from the server so the policy lives in one place and the UI can say
+        /// WHY a required capability is still off.</summary>
+        public List<string> CapabilitiesNeedingApproval { get; set; } = new();
+
+        /// <summary>True when the plugin's request has changed since it was last approved. What it
+        /// already had keeps working; the newly-requested capabilities are denied until approved.</summary>
         public bool NeedsReapproval { get; set; }
     }
 

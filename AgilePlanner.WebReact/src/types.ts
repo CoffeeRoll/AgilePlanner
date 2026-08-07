@@ -650,10 +650,15 @@ export interface PluginStateDto {
   requiresSystemActor: boolean;
   /** Why the plugin says it needs these, shown at approval time. */
   capabilityRationale?: string | null;
-  /** Capabilities a system admin has actually approved. */
+  /** Capabilities the plugin can currently use — approved by an admin, or from installing it. */
   grantedCapabilities: string[];
-  /** True when the request changed since it was last approved — grants are withheld until
-   * an admin approves again. */
+  /** True when nobody has reviewed this plugin yet, so what it holds came from being installed
+   * rather than from a decision. Approving or revoking once clears it. */
+  autoGranted: boolean;
+  /** Requested capabilities that are never granted on install and always need an explicit yes. */
+  capabilitiesNeedingApproval: string[];
+  /** True when the request grew since it was last approved. What it already had keeps working;
+   * the new request is denied until approved. */
   needsReapproval: boolean;
 }
 

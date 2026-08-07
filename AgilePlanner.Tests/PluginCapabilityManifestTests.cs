@@ -117,4 +117,68 @@ public class PluginCapabilityManifestTests
         Assert.False(settings.SystemActorAllowed);
         Assert.Empty(settings.Withheld);
     }
+
+    // ---- What installing a plugin implies (D3) ----
+
+    [Fact]
+    public void Installing_a_plugin_grants_what_it_declared_as_required()
+    {
+        // Plugins are enabled the moment they load — routes, own schema, in-process code. Denying
+        // "may read a card" to something already trusted with that protected nothing and broke
+        // working features, so installing IS the consent.
+        var manifest = new PluginCapabilityManifest
+        {
+            Required = [PluginCapabilities.WorkItemsRead, PluginCapabilities.WorkItemsWrite],
+        };
+
+        Assert.Equal(
+            [PluginCapabilities.WorkItemsRead, PluginCapabilities.WorkItemsWrite],
+            manifest.GrantedOnInstall);
+    }
+
+    [Fact]
+    public void Optional_capabilities_are_not_granted_on_install()
+    {
+        // Otherwise "optional" means nothing and there is no dial left to turn.
+        var manifest = new PluginCapabilityManifest
+        {
+            Required = [PluginCapabilities.WorkItemsRead],
+            Optional = [PluginCapabilities.CommentsWrite],
+        };
+
+        Assert.Equal([PluginCapabilities.WorkItemsRead], manifest.GrantedOnInstall);
+    }
+
+    [Theory]
+    [InlineData(PluginCapabilities.WorkItemsDelete)]
+    [InlineData(PluginCapabilities.ProjectsAdmin)]
+    public void The_irreversible_capabilities_are_withheld_even_when_required(string capability)
+    {
+        // The line is recoverability, not how powerful something sounds: a wrong transition can be
+        // undone, a deleted work item may not be. A human pause before the irreversible is the one
+        // thing a guard against ACCIDENTS actually needs.
+        var manifest = new PluginCapabilityManifest
+        {
+            Required = [PluginCapabilities.WorkItemsRead, capability],
+        };
+
+        Assert.Equal([PluginCapabilities.WorkItemsRead], manifest.GrantedOnInstall);
+        Assert.True(PluginCapabilities.NeedsExplicitApproval(capability));
+    }
+
+    [Theory]
+    [InlineData(PluginCapabilities.WorkItemsWrite)]
+    [InlineData(PluginCapabilities.WorkItemsTransition)]
+    [InlineData(PluginCapabilities.WorkItemsAssign)]
+    [InlineData(PluginCapabilities.GraphWrite)]
+    public void Ordinary_writes_do_not_need_a_human_first(string capability)
+    {
+        Assert.False(PluginCapabilities.NeedsExplicitApproval(capability));
+    }
+
+    [Fact]
+    public void A_plugin_that_declares_nothing_still_gets_nothing()
+    {
+        Assert.Empty(new PluginCapabilityManifest().GrantedOnInstall);
+    }
 }

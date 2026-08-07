@@ -36,10 +36,32 @@ public sealed class PluginCapabilityManifest
         Required.Concat(Optional).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.Ordinal).ToList();
 
     /// <summary>
-    /// Stable fingerprint of what was requested. Approval is recorded against this, so a plugin
-    /// upgrade that starts asking for more cannot silently inherit yesterday's consent — the new
-    /// capabilities stay ungranted until an admin approves again.
+    /// What a plugin gets simply by being installed: its <see cref="Required"/> set, minus anything
+    /// in <see cref="PluginCapabilities.RequireExplicitApproval"/>.
     /// </summary>
+    /// <remarks>
+    /// Plugins are enabled the moment they load — they serve routes, own a database schema, and run
+    /// in-process. Withholding "may read a card" from something already trusted with all of that was
+    /// protecting nothing while breaking working features, so installation is treated as the consent
+    /// event (D3). <see cref="Optional"/> is excluded on purpose: it is what an admin turns ON, which
+    /// is the difference between optional and required actually meaning something.
+    /// </remarks>
+    public IReadOnlyList<string> GrantedOnInstall =>
+        [.. Required
+            .Where(c => !PluginCapabilities.NeedsExplicitApproval(c))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(c => c, StringComparer.Ordinal)];
+
+    /// <summary>
+    /// Stable fingerprint of what was requested, recorded when an admin approves.
+    /// </summary>
+    /// <remarks>
+    /// It marks a manifest as changed since review, so the UI can ask for another look. It is
+    /// deliberately NOT what enforces the change: a newly-declared capability is denied because it
+    /// is absent from the stored grant, not because a hash differs. Making the hash load-bearing
+    /// meant one added capability revoked every other — a plugin asking for more ended up able to do
+    /// less than before, which is nobody's idea of failing closed.
+    /// </remarks>
     public string Fingerprint()
     {
         var payload = string.Join("|", All) + $"|systemActor={RequiresSystemActor}";

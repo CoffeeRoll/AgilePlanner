@@ -2,6 +2,7 @@ using AgilePlanner.Dtos.Planner;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -49,6 +50,24 @@ public static class PluginCapabilities
     // Reserved for a surface not yet built. Declared here so the vocabulary lives in one place and
     // grants written today stay meaningful.
     public const string ProjectsAdmin = "projects:admin";
+
+    /// <summary>
+    /// Capabilities that are never granted just because a plugin asked. Everything else a plugin
+    /// declares is granted when it first loads — installing it IS the consent (see
+    /// Specs/PluginDataAccess.md D3) — but these two stay off until an administrator says yes.
+    /// </summary>
+    /// <remarks>
+    /// The line is drawn at <b>recoverability</b>, not at how powerful something sounds. A plugin
+    /// that transitions or reassigns the wrong work item makes a mess someone can undo; one that
+    /// deletes work items or rewrites project configuration may not. This is a guard against
+    /// accidents, not attacks — an in-process plugin could reach the DbContext regardless — so it
+    /// buys the thing accidents actually need: a human pause before the irreversible.
+    /// </remarks>
+    public static readonly string[] RequireExplicitApproval = [WorkItemsDelete, ProjectsAdmin];
+
+    /// <summary>Whether this capability must be approved by hand rather than granted on install.</summary>
+    public static bool NeedsExplicitApproval(string capability)
+        => RequireExplicitApproval.Contains(capability, StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>Who a plugin is acting as for a given call.</summary>

@@ -207,7 +207,9 @@ supported in v1. It is the classic privilege-escalation shape, and no current us
 
 ### C. Declared capabilities, granted by an admin
 
-A plugin declares what it needs; an administrator approves. Nothing is implicit.
+A plugin declares what it needs, an administrator can see it, and the destructive parts wait for a
+yes. Installing the plugin grants the rest — see **D3** for why withholding it from something already
+running in-process protected nothing.
 
 ```csharp
 public sealed class PluginCapabilityManifest
@@ -258,9 +260,10 @@ capabilities it would use listed underneath.
 A project admin can never grant what the system withheld, and the system-actor toggle is inert for
 plugins whose manifest doesn't declare `RequiresSystemActor` (it simply isn't shown).
 
-**Changing the manifest requires re-approval.** A plugin upgrade that starts asking for
-`workitems:delete` must not silently inherit yesterday's consent; until re-approved, the new
-capability is denied and the plugin degrades (or fails to load, if the capability is `Required`).
+**Asking for more requires a look.** A plugin upgrade that starts wanting `workitems:delete` must not
+silently inherit yesterday's consent: the new capability is denied until approved and the plugin
+degrades without it. What it already had keeps working — revoking the rest as collateral would make a
+plugin that asked for more able to do less (D3).
 
 ### D. The data API: a scope, then typed operations
 
@@ -453,10 +456,12 @@ All four in-tree plugins moved and now declare manifests:
 
 None declares `RequiresSystemActor`: every one of these happens because a person clicked something.
 
-**Operational consequence, stated plainly.** Deny-by-default is now real for these plugins. Until a
-system admin approves each manifest on the System settings page, their capabilities resolve to the
-empty set and the operations above are refused. That is the design working — but it means an existing
-deployment needs four approvals after this change, not zero.
+**Operational consequence, stated plainly.** As first shipped, all four went dark: their capabilities
+resolved to the empty set until a system admin approved each manifest, and the refusal surfaced as a
+500. Both halves of that were wrong — see **D3** (installing is the consent, so these are granted on
+load) and `PluginExceptionFilter` (a refusal is a 403 naming the plugin, the capability and the
+reason). None of the four asks for an irreversible capability, so none needs an approval to work; an
+admin can still narrow any of them at any time.
 
 ## Phasing
 
@@ -468,9 +473,11 @@ deployment needs four approvals after this change, not zero.
    cannot write a sibling's, a child's, a parent program's, or a public project's records — and that
    `AsUser` still can wherever the user legitimately could.
 2. **Capability manifest + grants.** Declaration, storage, the System-page approval UI, per-project
-   narrowing, the **per-project system-actor opt-in (default off)**, and re-approval on manifest
-   change. Deny-by-default from this point. `AsPlugin()` should be denied — loudly and legibly, with
-   a message naming the toggle — in every project that hasn't opted in.
+   narrowing, the **per-project system-actor opt-in (default off)**, and review on manifest change.
+   Originally specified as deny-by-default from this point; **superseded by D3** — the baseline is
+   the install grant, and only the irreversible capabilities, `Optional`, and newly-added asks start
+   off. `AsPlugin()` is still denied — loudly and legibly, with a message naming the toggle — in
+   every project that hasn't opted in.
 3. **Audit.** Write `AuditEntry` for every mutation — **users, plugins, and the system alike**, at the
    `SaveChanges` chokepoint (§F). Scope widened from the original "plugin mutations only": a trail
    that records only plugin writes can't answer the question people actually ask. Surfacing a
@@ -500,17 +507,53 @@ deployment needs four approvals after this change, not zero.
   references only. Notably, core's program-planning right (`CanPlanViaProgramAsync`) is **not**
   inherited by a plugin opted in at the program — the child project must opt in itself. `AsUser` is
   unaffected: it inherits core's per-user answers, program planning included. See §B.
-- **D3 — No grant backfill on upgrade. An admin approves, always.** When the in-tree plugins gained
-  manifests they stopped working until approved, which surfaced as broken features on a running
-  install. A one-time backfill was considered and **rejected**: auto-granting would have been strictly
-  narrower than the unchecked access those plugins previously had, so it was defensible — but it would
-  have made the consent system's very first act "grant without asking", and every later upgrade would
-  inherit the same reflex. Deploying a plugin that asks for more is an event a person should see.
+- **D3 — Installing a plugin is the consent. Capabilities are granted on first load.**
 
-  The corollary is a real cost, accepted knowingly: **a capability added by an upgrade is denied until
-  someone notices.** What must therefore stay true is that the denial is *legible* — a 403 naming the
-  plugin, the capability and the reason (`PluginExceptionFilter`), never a 500. Surfacing pending
-  approvals in the UI, so nobody has to notice via a broken page, remains worth doing.
+  *(This reverses an earlier version of D3 that required manual approval for everything. That
+  position lasted about as long as it took to notice it was incoherent — recorded here rather than
+  quietly edited away, because the reasoning is the useful part.)*
+
+  A plugin is **enabled the moment it loads**: it serves HTTP routes, contributes controllers, owns
+  its own Postgres schema, and runs in-process. Nobody approves any of that. Denying the same plugin
+  `workitems:read` therefore protects nothing — as §"Trust vs. security" already says, an in-process
+  plugin *"could reflect its way to the `DbContext` regardless of this design"*. Against a hostile
+  plugin the denial is theatre; against a cooperative one it is just a broken feature. The install —
+  today filesystem access to the server, later a runtime install flow that shows the manifest — is
+  where the trust decision genuinely happens.
+
+  So `SystemApprovedAsync` resolves as:
+
+  | State | What the plugin holds |
+  | --- | --- |
+  | Never reviewed | `manifest.GrantedOnInstall` — `Required`, minus the irreversible set |
+  | An admin decided | Exactly what they stored, never recomputed |
+  | Manifest grew | The stored set; the newly-declared capability is denied until approved |
+
+  Always intersected with the current manifest, so a capability the plugin stopped asking for stops
+  being granted.
+
+  Three things this keeps:
+  - **`Optional` is not granted on install.** Otherwise the required/optional distinction means
+    nothing and there is no dial left to turn.
+  - **`workitems:delete` and `projects:admin` always need an explicit yes**
+    (`PluginCapabilities.RequireExplicitApproval`), even when declared `Required`. The line is
+    **recoverability**, not how powerful something sounds: a wrong transition can be undone, a
+    deleted work item may not be. A guard against *accidents* needs exactly one thing — a human pause
+    before the irreversible.
+  - **`RequiresSystemActor` is unaffected** (D1). It is the only mode with no human ceiling, and it
+    is a per-project decision anyway.
+
+  **The fingerprint stopped being load-bearing.** It flags "this changed since review" for the UI; it
+  no longer gates enforcement. A new capability is denied because it is absent from the stored grant,
+  not because a hash differs. Making the hash the enforcement meant one added capability revoked all
+  the others — a plugin asking for *more* ended up able to do *less*, which is how four working
+  plugins went dark simultaneously and is nobody's idea of failing closed.
+
+  **Accepted cost:** an unreviewed plugin that upgrades silently widens to its new `Required` set,
+  because its baseline is recomputed rather than stored. That is bounded — never the irreversible
+  capabilities, never `Optional` — and it only applies while nobody has expressed an opinion. One
+  approval or revocation pins it forever. The UI marks these "Not reviewed" rather than letting them
+  read as approved.
 
 ## Risks and open questions
 

@@ -215,8 +215,11 @@ Areas: `WorkItems`, `Comments`, `Sprints`, `Graph`. Updates are patches — `new
 
 Two things that catch people out:
 
-- **A system admin must approve your manifest** (System settings → Plugins) before anything works,
-  and **changing the manifest requires re-approval** — an upgrade never inherits yesterday's consent.
+- **Your `Required` set is granted when the plugin first loads** — installing it is the consent, since
+  it was already running in-process with its own schema. Two exceptions: `workitems:delete` and
+  `projects:admin` always need an admin's explicit yes, and `Optional` is off until someone turns it
+  on. If you later **add** a capability, what you had keeps working and the new one is denied until
+  approved — so ship the addition expecting it to be dormant at first.
 - **Authority follows the record's owning project**, not the project your plugin is working in.
   Seeing a card via a program, a public project, or a graph link never confers rights over it — so
   check `card.ProjectId` yourself if your feature requires the record to be *yours*.

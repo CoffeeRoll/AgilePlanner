@@ -70,12 +70,30 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     }
 
     /// <summary>
-    /// The capabilities this plugin may actually use in this project:
-    /// <c>manifest ∩ system-approved ∩ not-withheld-by-project</c>, and nothing at all when the
-    /// approved manifest fingerprint no longer matches what the plugin now asks for.
+    /// What the SYSTEM tier allows this plugin — the ceiling a project can only narrow. The one
+    /// definition of it, so the authorizer and the settings page can't tell different stories.
     /// </summary>
-    public async Task<IReadOnlyList<string>> EffectiveCapabilitiesAsync(
-        string pluginName, long projectId, CancellationToken ct)
+    /// <remarks>
+    /// <para>
+    /// A plugin nobody has reviewed gets <see cref="PluginCapabilityManifest.GrantedOnInstall"/>:
+    /// installing it is the consent (Specs/PluginDataAccess.md D3). Plugins are enabled the moment
+    /// they load — routes, own database schema, in-process code — so withholding "may read a card"
+    /// from something already trusted with all that protected nothing and broke working features.
+    /// </para>
+    /// <para>
+    /// Once an admin HAS decided, their decision stands and is never recomputed: revoking everything
+    /// leaves an empty stored grant, which must not spring back to the install set on next load.
+    /// That is why "never reviewed" is a null fingerprint rather than an empty capability list.
+    /// </para>
+    /// <para>
+    /// Intersecting with the current manifest is what makes an upgrade safe: a newly-declared
+    /// capability is simply absent from a stored grant, so it stays denied until approved, while
+    /// everything already consented to keeps working. (The old rule zeroed the entire grant on any
+    /// manifest change — so adding one capability revoked all the others, which is how four working
+    /// plugins went dark at once.)
+    /// </para>
+    /// </remarks>
+    public async Task<IReadOnlyList<string>> SystemApprovedAsync(string pluginName, CancellationToken ct)
     {
         var manifest = PluginCatalog.FindByName(pluginName)?.Capabilities;
         if (manifest is null)
@@ -84,21 +102,33 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
         }
 
         var granted = await GetSystemGrantAsync(pluginName, ct);
+        var baseline = granted.ApprovedFingerprint is null
+            ? manifest.GrantedOnInstall   // nobody has looked yet
+            : granted.Capabilities;       // an admin decided; that decision stands
 
-        // Re-approval on change: if the plugin now asks for something different from what was
-        // approved, the whole grant is stale and withheld until an admin looks again. Failing
-        // closed here is the point — an upgrade must never widen access silently.
-        if (granted.ApprovedFingerprint is null || granted.ApprovedFingerprint != manifest.Fingerprint())
+        return [.. manifest.All.Where(c => baseline.Contains(c, StringComparer.OrdinalIgnoreCase))];
+    }
+
+    /// <summary>Whether an admin has ever recorded a decision for this plugin. False means its
+    /// capabilities come from the install-time grant, which is worth saying out loud in the UI.</summary>
+    public async Task<bool> HasBeenReviewedAsync(string pluginName, CancellationToken ct)
+        => (await GetSystemGrantAsync(pluginName, ct)).ApprovedFingerprint is not null;
+
+    /// <summary>
+    /// The capabilities this plugin may actually use in this project:
+    /// <c>system-approved ∩ not-withheld-by-project</c>.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> EffectiveCapabilitiesAsync(
+        string pluginName, long projectId, CancellationToken ct)
+    {
+        var approved = await SystemApprovedAsync(pluginName, ct);
+        if (approved.Count == 0)
         {
             return [];
         }
 
         var withheld = (await GetProjectSettingsAsync(pluginName, projectId, ct)).Withheld;
-
-        return manifest.All
-            .Where(c => granted.Capabilities.Contains(c, StringComparer.OrdinalIgnoreCase))
-            .Where(c => !withheld.Contains(c, StringComparer.OrdinalIgnoreCase))
-            .ToList();
+        return [.. approved.Where(c => !withheld.Contains(c, StringComparer.OrdinalIgnoreCase))];
     }
 
     // ---- system tier ----

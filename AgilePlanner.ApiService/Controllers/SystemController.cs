@@ -47,11 +47,20 @@ public class SystemController(
             OptionalCapabilities = manifest?.Optional.ToList() ?? [],
             RequiresSystemActor = manifest?.RequiresSystemActor ?? false,
             CapabilityRationale = manifest?.Rationale,
-            GrantedCapabilities = grant.Capabilities.ToList(),
-            // A plugin that changed what it asks for must be approved again before its grants
-            // count for anything (Specs/PluginDataAccess.md §C).
+            // What the plugin can ACTUALLY use, not the raw stored row — an unreviewed plugin holds
+            // its install grant, and a page that showed those as ungranted would contradict the
+            // authorizer.
+            GrantedCapabilities = [.. await grants.SystemApprovedAsync(plugin.Name, ct)],
+            // Nobody has decided yet: these came from installing it (D3). Worth saying, or the page
+            // implies an approval that never happened.
+            AutoGranted = grant.ApprovedFingerprint is null && manifest is not null && manifest.All.Count > 0,
+            CapabilitiesNeedingApproval = [.. (manifest?.All ?? [])
+                .Where(PluginCapabilities.NeedsExplicitApproval)],
+            // Only meaningful once someone HAS approved: the plugin now asks for something else, and
+            // the difference stays denied until they look again.
             NeedsReapproval = manifest is not null
                 && manifest.All.Count > 0
+                && grant.ApprovedFingerprint is not null
                 && grant.ApprovedFingerprint != manifest.Fingerprint(),
         };
     }
