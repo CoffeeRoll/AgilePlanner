@@ -103,7 +103,13 @@ Aspire starts PostgreSQL, Keycloak, the migration service, the identity provisio
 
 The identity provisioner seeds a system administrator and several standard users in the `agileplanner` realm. Sign in as the administrator to create your first project, then add members from the project settings page.
 
-The standard users (`member`, `alice`, `bob`) exist so the multi-user flows — planning poker needs several voters — can be exercised on a laptop. Their passwords are literals in the source, so they are opted into by the AppHost and **not** created by a server install: that seeds the administrator alone, with a generated password. Add real people through Keycloak.
+The standard users (`member`, `alice`, `bob`) exist so the multi-user flows — planning poker needs several voters — can be exercised on a laptop. Their passwords are literals in the source, so they are opted into by the AppHost and **not** created by a server install: that seeds the administrator alone, with a generated password.
+
+### Adding people
+
+Create them in Keycloak, in the `agileplanner` realm — that realm is the user directory for the planner and for every companion service. Nothing else is needed: AgilePlanner creates their profile from their token the first time they sign in, and the same account signs them into Gitea, Wiki.js, Jenkins and Mattermost.
+
+A new account can sign in and see nothing. Project access is separate: a project admin adds them from the project's settings page, where they will appear in the member picker once they have signed in at least once. System administrators are users holding the realm role `admin`.
 
 ## Deploying to a server
 

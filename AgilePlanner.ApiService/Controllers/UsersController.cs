@@ -68,9 +68,18 @@ public class UsersController(
         return updated is null ? NotFound() : Ok(updated);
     }
 
+    // The three writes below administer OTHER people's accounts, so they are system-admin only.
+    // Reads and the search typeahead stay open to any signed-in user: assignee and mention
+    // pickers need them, and they expose no more than the directory everyone already shares.
+    // Editing your OWN profile is "me" above, which needs no special role.
+
     [HttpPost]
     public async Task<IActionResult> Create(CreateUserDto dto)
     {
+        if (!Services.SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
         var created = await svc.AddAsync(dto);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
@@ -78,6 +87,10 @@ public class UsersController(
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, UpdateUserDto dto)
     {
+        if (!Services.SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
         var updated = await svc.UpdateAsync(id, dto);
         return updated is null ? NotFound() : Ok(updated);
     }
@@ -85,6 +98,10 @@ public class UsersController(
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id)
     {
+        if (!Services.SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
         var deleted = await svc.DeleteAsync(id);
         return deleted ? NoContent() : NotFound();
     }

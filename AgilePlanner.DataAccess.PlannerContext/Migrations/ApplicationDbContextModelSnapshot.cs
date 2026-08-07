@@ -90,6 +90,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("IdentityProviderId")
+                        .IsUnique();
+
                     b.ToTable("Users");
                 });
 

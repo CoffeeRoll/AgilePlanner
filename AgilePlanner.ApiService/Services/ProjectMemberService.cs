@@ -27,6 +27,7 @@ public class ProjectMemberService(
     /// Resolves the application user id for the signed-in principal. Tries the Keycloak
     /// subject id (the JWT 'sub', which some handlers remap to NameIdentifier) first, then
     /// falls back to matching the preferred_username/name against the seeded app users.
+    /// Creates the profile on first sight — see <see cref="ProvisionAsync"/>.
     /// </summary>
     public async Task<Guid?> ResolveUserIdAsync(ClaimsPrincipal? principal)
     {
@@ -53,11 +54,90 @@ public class ProjectMemberService(
             var match = await _users.GetByUsernameOrEmailAsync(username);
             if (match is not null)
             {
+                // An account seeded (or imported) before it had an identity provider id, now
+                // being claimed by the person it belongs to. Adopt the subject so the lookup
+                // above wins next time and stays right if they are renamed.
+                if (!string.IsNullOrEmpty(idpId) && string.IsNullOrEmpty(match.IdentityProviderId))
+                {
+                    match.IdentityProviderId = idpId;
+                    await _users.UpdateAsync(match);
+                }
                 return match.Id;
             }
         }
 
-        return null;
+        return string.IsNullOrEmpty(idpId) ? null : await ProvisionAsync(idpId, principal);
+    }
+
+    /// <summary>
+    /// Creates the application profile for a realm user who has never signed in before, from
+    /// the claims in their token.
+    /// <para>
+    /// The realm IS the user directory: an account exists there or it does not, and there is
+    /// no second place to enrol people. Without this, a user added in Keycloak authenticates
+    /// successfully and then has no profile — invisible in the member picker, unassignable,
+    /// and served a 404 from "users/me" — with nothing in the product to fix it.
+    /// </para>
+    /// <para>
+    /// This grants no access. A new profile has no project memberships and neither creator
+    /// flag, so they can see nothing until an admin adds them; system admin is read from the
+    /// realm role on every request and never from this row.
+    /// </para>
+    /// </summary>
+    private async Task<Guid?> ProvisionAsync(string idpId, ClaimsPrincipal principal)
+    {
+        string? Claim(params string[] names)
+        {
+            foreach (var name in names)
+            {
+                var value = principal.FindFirst(name)?.Value;
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    return value;
+                }
+            }
+            return null;
+        }
+
+        // Username and email are required columns. A token without either is not something we
+        // can build a profile from, so fall back rather than persist a placeholder identity.
+        var username = Claim("preferred_username", ClaimTypes.Name) ?? Claim(ClaimTypes.Email, "email");
+        var email = Claim("email", ClaimTypes.Email);
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(email))
+        {
+            _logger.LogWarning(
+                "Cannot provision a profile for subject {Subject}: the token carries no {Missing} claim.",
+                idpId, string.IsNullOrWhiteSpace(username) ? "username" : "email");
+            return null;
+        }
+
+        try
+        {
+            var created = await _users.AddAsync(new DataAccess.PlannerContext.Entities.Account.User
+            {
+                Id = Guid.NewGuid(),
+                IdentityProviderId = idpId,
+                Username = username,
+                Email = email,
+                FirstName = Claim("given_name", ClaimTypes.GivenName),
+                LastName = Claim("family_name", ClaimTypes.Surname),
+            });
+            _logger.LogInformation("Provisioned an application profile for '{Username}' on first sign-in.", username);
+            return created.Id;
+        }
+        catch (Exception ex)
+        {
+            // Two requests from the same new user can race here; the unique index on
+            // IdentityProviderId means one insert loses. That is the intended outcome, so
+            // re-read rather than fail the request that lost.
+            var existing = await _users.GetByIdentityProviderIdAsync(idpId);
+            if (existing is not null)
+            {
+                return existing.Id;
+            }
+            _logger.LogError(ex, "Could not provision an application profile for '{Username}'.", username);
+            return null;
+        }
     }
 
     public async Task<ProjectRole?> GetRoleAsync(long projectId, Guid userId)

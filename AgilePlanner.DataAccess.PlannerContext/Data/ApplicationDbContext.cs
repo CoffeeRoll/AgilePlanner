@@ -162,6 +162,16 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 .HasIndex(s => s.Key)
                 .IsUnique();
 
+            // The identity provider's subject is a user's real identity here; the Guid primary
+            // key is ours. Unique because a second row for one Keycloak account would be a
+            // second person as far as the app is concerned, splitting their memberships and
+            // assignments — and because it is what makes first-sign-in provisioning safe: two
+            // simultaneous requests from a new user both try to insert, and the loser is
+            // rejected by the database rather than quietly duplicating them.
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.IdentityProviderId)
+                .IsUnique();
+
             // A card's type is a FK to its definition. No cascade: a type row is undeletable while
             // any card references it (the CRUD delete guard mirrors this at the service level).
             modelBuilder.Entity<Card>()
