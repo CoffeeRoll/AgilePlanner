@@ -36,6 +36,7 @@ import { cardPath, cardRef } from "../labels";
 import { apiErrorMessage } from "../apiError";
 import { timeAgo } from "../format";
 import { useCloneCard } from "../hooks/useCloneCard";
+import ArchivedCardDialog from "../components/ArchivedCardDialog";
 import CardTypeChip from "../components/CardTypeChip";
 import UserAvatar from "../components/UserAvatar";
 import {
@@ -136,14 +137,17 @@ function ArchiveList({
   showSprintColumn,
   renderAction,
   renderMeta,
+  onOpen,
 }: {
   cards: CardDto[];
   emptyMessage: string;
   showSprintColumn?: boolean;
   renderAction?: (card: CardDto) => React.ReactNode;
   renderMeta: (card: CardDto) => string;
+  /** How a row opens. Deleted cards have no card page to send anyone to — every ordinary card
+   * query filters them out — so that tab supplies a read-only viewer instead. */
+  onOpen: (card: CardDto) => void;
 }) {
-  const navigate = useNavigate();
   const [o, setO] = useState<ArchiveBrowseOptions>(emptyArchiveOptions);
   const set = (patch: Partial<ArchiveBrowseOptions>) => setO((prev) => ({ ...prev, ...patch }));
 
@@ -273,7 +277,7 @@ function ArchiveList({
                 divider
                 secondaryAction={renderAction?.(c)}
               >
-                <ListItemButton onClick={() => navigate(cardPath(c))} sx={{ pr: renderAction ? 12 : 2 }}>
+                <ListItemButton onClick={() => onOpen(c)} sx={{ pr: renderAction ? 12 : 2 }}>
                   <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
                   <ListItemText
                     primary={c.title}
@@ -300,6 +304,7 @@ function ArchiveList({
 
 /** Everything completed, whether or not it ever belonged to a sprint. */
 function ClosedTab({ projectId, canEdit }: { projectId: number; canEdit: boolean }) {
+  const navigate = useNavigate();
   const { data: cards = [], isLoading } = useGetArchiveQuery({ projectId, scope: "closed" });
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
   const { clone, cloning } = useCloneCard(projectId);
@@ -336,6 +341,8 @@ function ClosedTab({ projectId, canEdit }: { projectId: number; canEdit: boolean
       <ArchiveList
         cards={cards}
         showSprintColumn
+        // A closed card is still a live card, so its own page works.
+        onOpen={(c) => navigate(cardPath(c))}
         emptyMessage="Nothing has been closed in this project yet."
         renderMeta={(c) =>
           [
@@ -386,6 +393,9 @@ function DeletedTab({
   const [restore, { isLoading: restoring }] = useRestoreCardMutation();
   const [snack, setSnack] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A deleted card has no page to open: every ordinary card query filters it out, so /cards/{ref}
+  // answers "This item couldn't be loaded". The read-only viewer takes the card it already has.
+  const [viewing, setViewing] = useState<CardDto | null>(null);
 
   const restoreCard = async (card: CardDto) => {
     setError(null);
@@ -413,6 +423,7 @@ function DeletedTab({
       )}
       <ArchiveList
         cards={cards}
+        onOpen={setViewing}
         emptyMessage={
           archivingOn
             ? "Nothing deleted. Deleted work items land here and can be restored."
@@ -443,6 +454,10 @@ function DeletedTab({
             : undefined
         }
       />
+      {/* Read-only, and no clone action: cloning a deleted card would mint a copy while the
+          original sits one button away, waiting to be restored with its ref and history. */}
+      {viewing && <ArchivedCardDialog card={viewing} cloning={false} onClose={() => setViewing(null)} />}
+
       <Snackbar
         open={snack != null}
         autoHideDuration={4000}

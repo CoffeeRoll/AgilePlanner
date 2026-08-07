@@ -531,16 +531,19 @@ public class CardService(
     {
         var all = await _cardRepository.GetByProjectAsync(projectId);
 
-        // Container-ness by CAPABILITY, not by the built-in Epic enum value: a project's custom
-        // container types ("Initiative", "Workstream") hold children and roll up completion exactly
-        // like epics, and gating on the enum is why they were invisible on this page.
-        // Timeline markers are excluded — a Milestone can hold children but is a dated marker with
-        // its own timeline lane, not a theme of work.
+        // Container KIND, not the CanContainChildren flag. That flag means "may hold children", and
+        // the built-in Task sets it because tasks host subtasks — so testing it made every task an
+        // epic, and a project with 100 tasks reported 100 epics. Kind is the question being asked:
+        // is this a bucket that groups work, or work itself?
+        //
+        // Still not the built-in Epic enum, which is the original bug: a project's custom container
+        // types ("Initiative", "Workstream") group work and roll up completion exactly like epics,
+        // and belong here by construction. Markers are a different kind and fall out for free.
         var containers = new List<Card>();
         foreach (var card in all)
         {
             var info = await _cardTypes.ResolveAsync(card.CardTypeId);
-            if (info.CanContainChildren && !info.TimelineMarker)
+            if (info.Kind == CardTypeKind.Container)
             {
                 containers.Add(card);
             }

@@ -28,23 +28,25 @@ public class ArchiveRestoreTests : IDisposable
     public ArchiveRestoreTests()
     {
         _db.CardTypeDefinitions.AddRange(
-            Type(TaskType, "Task", canContain: false, marker: false),
-            Type(EpicType, "Epic", canContain: true, marker: false),
-            Type(MilestoneType, "Milestone", canContain: true, marker: true),
-            Type(SubtaskType, "Subtask", canContain: false, marker: false));
+            Type(TaskType, "Task", CardTypeKind.WorkItem, canContain: true),
+            Type(EpicType, "Epic", CardTypeKind.Container, canContain: true),
+            Type(MilestoneType, "Milestone", CardTypeKind.Marker, canContain: false),
+            Type(SubtaskType, "Subtask", CardTypeKind.WorkItem, canContain: false));
         _db.SaveChanges();
     }
 
     public void Dispose() => _db.Dispose();
 
-    private static CardTypeDefinition Type(long id, string name, bool canContain, bool marker) => new()
+    /// <summary>Mirrors the seed: Task can hold subtasks yet its KIND is WorkItem.</summary>
+    private static CardTypeDefinition Type(long id, string name, CardTypeKind kind, bool canContain) => new()
     {
         Id = id,
         Name = name,
         Color = "#888888",
+        Kind = kind,
         CanContainChildren = canContain,
-        TimelineMarker = marker,
-        Schedulable = !canContain && !marker,
+        TimelineMarker = kind == CardTypeKind.Marker,
+        Schedulable = kind == CardTypeKind.WorkItem,
     };
 
     private Card AddCard(

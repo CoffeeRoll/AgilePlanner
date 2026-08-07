@@ -52,20 +52,26 @@ namespace AgilePlanner.ApiService.Repositories
         }
 
         /// <summary>
-        /// What counts as WORK inside an epic. Two exclusions, each load-bearing:
-        /// containers and markers, because an epic's progress is its work and folding a nested
-        /// container in would mix a roll-up into a roll-up; and SUBTASKS (ParentId set), because
-        /// they carry no EpicId and would otherwise all land in the no-epic bucket, reporting work
-        /// as homeless when it belongs to its parent.
+        /// What counts as WORK inside an epic: types whose <b>kind</b> is WorkItem, excluding
+        /// SUBTASKS (ParentId set) — those carry no EpicId and would otherwise all land in the
+        /// no-epic bucket, reporting work as homeless when it belongs to its parent.
         /// </summary>
         /// <remarks>
+        /// <para>
+        /// Gated on <see cref="CardTypeKind"/>, NOT on <c>CanContainChildren</c>. That flag means
+        /// "may hold children", and the built-in <b>Task</b> sets it because tasks host subtasks —
+        /// so a <c>!CanContainChildren</c> test silently excluded every Task from every roll-up.
+        /// Kind is the question actually being asked: is this a piece of work, a bucket, or a marker?
+        /// </para>
+        /// <para>
         /// Shared by the roll-up and by the item listing on purpose: a count and a list built from
         /// different predicates is a page that says "14 items" above twelve rows.
+        /// </para>
         /// </remarks>
         private IQueryable<Card> EpicWorkItems(long projectId) =>
             _dbSet.Where(c => !c.IsDeleted && c.ProjectId == projectId && c.ParentId == null
                 && _context.Set<CardTypeDefinition>().Any(t =>
-                    t.Id == c.CardTypeId && !t.CanContainChildren && !t.TimelineMarker));
+                    t.Id == c.CardTypeId && t.Kind == CardTypeKind.WorkItem));
 
         public async Task<IReadOnlyList<Card>> GetDeletedByProjectAsync(long projectId)
         {

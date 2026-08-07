@@ -27,26 +27,32 @@ public class ContainerRollupTests : IDisposable
 
     public ContainerRollupTests()
     {
-        // The capability flags are what the roll-up reads — not the built-in enum value.
+        // Task carries CanContainChildren exactly as the real seed does — that is the trap.
         _db.CardTypeDefinitions.AddRange(
-            Type(TaskType, "Task", canContain: false, marker: false),
-            Type(EpicType, "Epic", canContain: true, marker: false),
-            Type(MilestoneType, "Milestone", canContain: true, marker: true),
-            Type(SubtaskType, "Subtask", canContain: false, marker: false),
-            Type(CustomContainerType, "Initiative", canContain: true, marker: false));
+            Type(TaskType, "Task", CardTypeKind.WorkItem, canContain: true),
+            Type(EpicType, "Epic", CardTypeKind.Container, canContain: true),
+            Type(MilestoneType, "Milestone", CardTypeKind.Marker, canContain: false),
+            Type(SubtaskType, "Subtask", CardTypeKind.WorkItem, canContain: false),
+            Type(CustomContainerType, "Initiative", CardTypeKind.Container, canContain: true));
         _db.SaveChanges();
     }
 
     public void Dispose() => _db.Dispose();
 
-    private static CardTypeDefinition Type(long id, string name, bool canContain, bool marker) => new()
+    /// <summary>
+    /// Mirrors the seeded built-ins, including the detail that caused a shipped bug: the built-in
+    /// <b>Task</b> sets <c>CanContainChildren</c> (tasks host subtasks) while its KIND is WorkItem.
+    /// Anything gating on that flag treats every task as a container.
+    /// </summary>
+    private static CardTypeDefinition Type(long id, string name, CardTypeKind kind, bool canContain) => new()
     {
         Id = id,
         Name = name,
         Color = "#888888",
+        Kind = kind,
         CanContainChildren = canContain,
-        TimelineMarker = marker,
-        Schedulable = !canContain && !marker,
+        TimelineMarker = kind == CardTypeKind.Marker,
+        Schedulable = kind == CardTypeKind.WorkItem,
     };
 
     private Card AddCard(
@@ -186,6 +192,26 @@ public class ContainerRollupTests : IDisposable
         Assert.Equal(1, rollups[epic.Id].ItemCount);
         Assert.Equal(5, rollups[epic.Id].TotalPoints);
         Assert.False(rollups.ContainsKey(0)); // the loose container isn't homeless work either
+    }
+
+    [Fact]
+    public async Task Tasks_count_as_work_even_though_they_can_hold_subtasks()
+    {
+        // The shipped bug, from both ends. The built-in Task sets CanContainChildren so it can host
+        // subtasks; gating on that flag made every task a "container", so a project with 100 tasks
+        // reported 100 epics — and the same predicate, inverted, excluded every task from the
+        // roll-ups, so epic progress counted only bugs and stories.
+        var epic = AddCard(EpicType);
+        AddCard(TaskType, epicId: epic.Id, points: 5, done: true);
+        AddCard(TaskType, epicId: epic.Id, points: 3);
+
+        var rollups = await Repo().GetEpicRollupsAsync(ProjectId);
+
+        Assert.Equal(2, rollups[epic.Id].ItemCount);
+        Assert.Equal(8, rollups[epic.Id].TotalPoints);
+        Assert.Equal(5, rollups[epic.Id].DonePoints);
+        // And a task is not itself a bucket work can be filed under.
+        Assert.False(rollups.ContainsKey(0));
     }
 
     [Fact]
