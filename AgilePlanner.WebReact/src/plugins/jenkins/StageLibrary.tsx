@@ -23,14 +23,9 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
-import {
-  useCreateStageTemplateMutation,
-  useDeleteStageTemplateMutation,
-  useGetStageTemplatesQuery,
-  useUpdateStageTemplateMutation,
-} from "../store/api";
-import type { StageTemplateDto } from "../types";
-import { parseStepsJson, type PipelineStep } from "../pipelines/jenkinsfile";
+import { useCreateStageTemplateMutation, useDeleteStageTemplateMutation, useGetStageTemplatesQuery, useUpdateStageTemplateMutation } from "./endpoints";
+import type { StageTemplateDto } from "@agileplanner/plugin-sdk";
+import { parseStepsJson, type PipelineStep } from "./jenkinsfile";
 import PipelineStepsEditor from "./PipelineStepsEditor";
 
 const usedBy = (n: number) => (n > 0 ? `${n} pipeline${n === 1 ? "" : "s"}` : "unused");

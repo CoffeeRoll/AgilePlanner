@@ -23,8 +23,6 @@ const TestPlansPage = lazy(() => import("./pages/TestPlansPage"));
 const TestPlanEditorPage = lazy(() => import("./pages/TestPlanEditorPage"));
 const TestPlanRunsPage = lazy(() => import("./pages/TestPlanRunsPage"));
 const TestRunPage = lazy(() => import("./pages/TestRunPage"));
-const PipelinesPage = lazy(() => import("./pages/PipelinesPage"));
-const PipelineEditorPage = lazy(() => import("./pages/PipelineEditorPage"));
 const TimelinePage = lazy(() => import("./pages/TimelinePage"));
 const ProgramDashboardPage = lazy(() => import("./pages/ProgramDashboardPage"));
 const SearchPage = lazy(() => import("./pages/SearchPage"));
@@ -63,8 +61,6 @@ export default function App() {
             <Route path="/projects/:projectId/testplans/:planId" element={<TestPlanEditorPage />} />
             <Route path="/projects/:projectId/testplans/:planId/runs" element={<TestPlanRunsPage />} />
             <Route path="/projects/:projectId/testruns/:runId" element={<TestRunPage />} />
-            <Route path="/projects/:projectId/pipelines" element={<PipelinesPage />} />
-            <Route path="/projects/:projectId/pipelines/:pipelineId" element={<PipelineEditorPage />} />
             {/* Pages owned by plugins. Declared by the plugin alongside the nav item that
                 points at it, so core neither imports nor names them. */}
             {pluginRoutes.map(({ path, Component }) => (

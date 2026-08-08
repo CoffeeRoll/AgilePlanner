@@ -17,8 +17,6 @@ import type {
   CreateCardLinkDto,
   CreateLinkTypeDto,
   LinkTypeDto,
-  PokerSessionDto,
-  PokerSessionSummaryDto,
   RequirementDto,
   TestPlanDto,
   TestPlanStepDto,
@@ -34,24 +32,14 @@ import type {
   UpdateTestPlanDto,
   CreateRequirementDto,
   UpdateRequirementDto,
-  PipelineDto,
-  CreatePipelineDto,
-  UpdatePipelineDto,
   PluginStateDto,
-  StageTemplateDto,
-  CreateStageTemplateDto,
-  UpdateStageTemplateDto,
   ResourceContentDto,
   ResourceLinkDto,
-  CreatedBranchDto,
-  PipelineRunResultDto,
   ProjectPluginDto,
-  RepositoryDto,
   ResourceProviderDto,
   ResourceRefDto,
   ResourceSearchResultDto,
   ResourceSubjectType,
-  WikiPageLinkDto,
   UpdateProjectDto,
   UpdateSprintDto,
   CreateBoardColumnDto,
@@ -114,6 +102,10 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
 export const api = createApi({
   reducerPath: "api",
   baseQuery,
+  // "Poker", "Pipelines" and "StageTemplates" belong to plugins, whose endpoints are injected
+  // into this slice (see each plugin's endpoints.ts). RTK Query requires a tag to be declared
+  // on the base slice before an injected endpoint may use it, so a plugin can own its requests
+  // but not yet its cache vocabulary — open question 3 in Specs/FrontendPlugins.md.
   tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "Programs", "SystemUsers", "CardTypes"],
   endpoints: (build) => ({
     // ---- Projects ----
@@ -382,28 +374,6 @@ export const api = createApi({
       query: ({ projectId, q }) => `resources/search?projectId=${projectId}&q=${encodeURIComponent(q)}`,
     }),
     // ---- Source control (IRepositoryProvider plugins, e.g. Gitea) ----
-    getRepos: build.query<RepositoryDto[], number>({
-      query: (projectId) => `repos?projectId=${projectId}`,
-    }),
-    getRepoBranches: build.query<string[], { projectId: number; provider: string; repo: string }>({
-      query: ({ projectId, provider, repo }) =>
-        `repos/branches?projectId=${projectId}&provider=${encodeURIComponent(provider)}&repo=${encodeURIComponent(repo)}`,
-    }),
-    createBranch: build.mutation<
-      CreatedBranchDto,
-      { projectId: number; provider: string; repository: string; name: string; fromBranch: string; cardRef?: string }
-    >({
-      query: (body) => ({ url: "repos/branches", method: "POST", body }),
-      // The new branch is attached to the card (by its "AGP-42" ref) as a reference.
-      invalidatesTags: ["Resources"],
-    }),
-    // Triggers the pipeline's linked CI job (e.g. its Jenkins job reference).
-    runPipeline: build.mutation<PipelineRunResultDto, number>({
-      query: (id) => ({ url: `pipelines/${id}/run`, method: "POST" }),
-      // A run provisions the pipeline's own job, records its url, and attaches it as a
-      // reference — so the browse row (status, "Open in CI") and its references both change.
-      invalidatesTags: ["Resources", "Pipelines"],
-    }),
     getEntityResources: build.query<ResourceLinkDto[], { subject: ResourceSubjectType; id: number }>({
       query: ({ subject, id }) => `resources/${subject}/${id}`,
       providesTags: ["Resources"],
@@ -431,13 +401,6 @@ export const api = createApi({
     // Ensure + link the requirement's wiki page (seeded with its markdown, under the
     // project's root node); returns view/edit URLs. Served by the Wiki.js plugin's own
     // controller — the client supplies the document content it is already editing.
-    publishRequirementWiki: build.mutation<
-      WikiPageLinkDto,
-      { projectId: number; requirementRef: string; projectKey: string; title: string; markdown: string }
-    >({
-      query: (body) => ({ url: `wikijs/requirement-page`, method: "POST", body }),
-      invalidatesTags: ["Resources"],
-    }),
 
     // ---- Requirements ----
     getRequirements: build.query<RequirementDto[], number>({
@@ -541,42 +504,6 @@ export const api = createApi({
       invalidatesTags: ["TestPlans", "Resources"],
     }),
 
-    // ---- Pipelines ----
-    getPipelines: build.query<PipelineDto[], number>({
-      query: (projectId) => `pipelines?projectId=${projectId}`,
-      providesTags: ["Pipelines"],
-    }),
-    createPipeline: build.mutation<PipelineDto, CreatePipelineDto>({
-      query: (body) => ({ url: "pipelines", method: "POST", body }),
-      invalidatesTags: ["Pipelines"],
-    }),
-    updatePipeline: build.mutation<PipelineDto, { id: number; body: UpdatePipelineDto }>({
-      query: ({ id, body }) => ({ url: `pipelines/${id}`, method: "PUT", body }),
-      // Pipeline refs cache their title in the graph, so refresh those rows too.
-      invalidatesTags: ["Pipelines", "Resources"],
-    }),
-    deletePipeline: build.mutation<void, number>({
-      query: (id) => ({ url: `pipelines/${id}`, method: "DELETE" }),
-      invalidatesTags: ["Pipelines", "Resources"],
-    }),
-    // The project's stage library: reusable stages shared across pipelines.
-    getStageTemplates: build.query<StageTemplateDto[], number>({
-      query: (projectId) => `stagetemplates?projectId=${projectId}`,
-      providesTags: ["StageTemplates"],
-    }),
-    createStageTemplate: build.mutation<StageTemplateDto, CreateStageTemplateDto>({
-      query: (body) => ({ url: "stagetemplates", method: "POST", body }),
-      invalidatesTags: ["StageTemplates"],
-    }),
-    updateStageTemplate: build.mutation<StageTemplateDto, { id: number; body: UpdateStageTemplateDto }>({
-      query: ({ id, body }) => ({ url: `stagetemplates/${id}`, method: "PUT", body }),
-      invalidatesTags: ["StageTemplates"],
-    }),
-    deleteStageTemplate: build.mutation<void, number>({
-      query: (id) => ({ url: `stagetemplates/${id}`, method: "DELETE" }),
-      invalidatesTags: ["StageTemplates"],
-    }),
-
     // ---- System administration (realm-admin only) ----
     getSystemPlugins: build.query<PluginStateDto[], void>({
       query: () => "system/plugins",
@@ -614,45 +541,6 @@ export const api = createApi({
     deleteWorkflowState: build.mutation<void, { projectId: number; stateId: number }>({
       query: ({ projectId, stateId }) => ({ url: `projects/${projectId}/workflow/${stateId}`, method: "DELETE" }),
       invalidatesTags: ["Workflow"],
-    }),
-
-    // ---- Planning poker (rooms) ----
-    getPokerSessions: build.query<PokerSessionSummaryDto[], number>({
-      query: (projectId) => `poker/sessions?projectId=${projectId}`,
-      providesTags: ["Poker"],
-    }),
-    getPokerSession: build.query<PokerSessionDto, number>({
-      query: (id) => `poker/sessions/${id}`,
-      providesTags: ["Poker"],
-    }),
-    createPokerSession: build.mutation<PokerSessionDto, { projectId: number }>({
-      query: (body) => ({ url: "poker/sessions", method: "POST", body }),
-      invalidatesTags: ["Poker"],
-    }),
-    selectPokerCard: build.mutation<void, { sessionId: number; cardId: number }>({
-      query: ({ sessionId, cardId }) => ({ url: `poker/sessions/${sessionId}/card`, method: "PUT", body: { cardId } }),
-      invalidatesTags: ["Poker"],
-    }),
-    castPokerVote: build.mutation<void, { sessionId: number; value: string }>({
-      query: ({ sessionId, value }) => ({ url: `poker/sessions/${sessionId}/vote`, method: "PUT", body: { value } }),
-      invalidatesTags: ["Poker"],
-    }),
-    revealPokerVotes: build.mutation<void, number>({
-      query: (sessionId) => ({ url: `poker/sessions/${sessionId}/reveal`, method: "POST" }),
-      invalidatesTags: ["Poker"],
-    }),
-    clearPokerVotes: build.mutation<void, number>({
-      query: (sessionId) => ({ url: `poker/sessions/${sessionId}/clear`, method: "POST" }),
-      invalidatesTags: ["Poker"],
-    }),
-    applyPokerPoints: build.mutation<void, { sessionId: number; points: number }>({
-      query: ({ sessionId, points }) => ({ url: `poker/sessions/${sessionId}/apply`, method: "POST", body: { points } }),
-      // The task's story points change, so refresh card views too.
-      invalidatesTags: ["Poker", "Cards"],
-    }),
-    endPokerSession: build.mutation<void, number>({
-      query: (sessionId) => ({ url: `poker/sessions/${sessionId}`, method: "DELETE" }),
-      invalidatesTags: ["Poker"],
     }),
 
     // ---- Link types (application-level: built-ins + custom) ----
@@ -877,17 +765,12 @@ export const {
   useDeleteCardLinkMutation,
   useGetResourceProvidersQuery,
   useGetProjectPluginsQuery,
-  useGetReposQuery,
-  useGetRepoBranchesQuery,
-  useCreateBranchMutation,
-  useRunPipelineMutation,
   useSearchResourcesQuery,
   useGetEntityResourcesQuery,
   useAttachEntityResourceMutation,
   useDetachResourceMutation,
   useRefreshResourceMutation,
   useGetResourceContentQuery,
-  usePublishRequirementWikiMutation,
   useGetRequirementsQuery,
   useGetRequirementQuery,
   useGetTestPlansQuery,
@@ -909,14 +792,6 @@ export const {
   useCreateRequirementMutation,
   useUpdateRequirementMutation,
   useDeleteRequirementMutation,
-  useGetPipelinesQuery,
-  useCreatePipelineMutation,
-  useUpdatePipelineMutation,
-  useDeletePipelineMutation,
-  useGetStageTemplatesQuery,
-  useCreateStageTemplateMutation,
-  useUpdateStageTemplateMutation,
-  useDeleteStageTemplateMutation,
   useGetSystemPluginsQuery,
   useSetPluginEnabledMutation,
   useSetPluginGrantsMutation,
@@ -924,15 +799,6 @@ export const {
   useGetLinkTypesQuery,
   useAddLinkTypeMutation,
   useDeleteLinkTypeMutation,
-  useGetPokerSessionsQuery,
-  useGetPokerSessionQuery,
-  useCreatePokerSessionMutation,
-  useSelectPokerCardMutation,
-  useCastPokerVoteMutation,
-  useApplyPokerPointsMutation,
-  useEndPokerSessionMutation,
-  useRevealPokerVotesMutation,
-  useClearPokerVotesMutation,
   useCreateCardMutation,
   useUpdateCardMutation,
   useMoveCardMutation,

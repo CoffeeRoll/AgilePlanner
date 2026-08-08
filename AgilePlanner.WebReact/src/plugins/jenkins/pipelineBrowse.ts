@@ -1,5 +1,9 @@
-import type { PipelineDto } from "./types";
-import { isCiBuilding, isCiFail, isCiPass } from "./ciStatus";
+import type { PipelineDto } from "@agileplanner/plugin-sdk";
+import {
+  isCiBuilding,
+  isCiFail,
+  isCiPass,
+} from "@agileplanner/plugin-sdk";
 
 export type LastRunFilter = "all" | "passing" | "failing" | "building" | "unlinked";
 export type PipelineSortKey = "ref" | "name" | "stages" | "lastrun" | "updated";

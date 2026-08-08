@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PipelineDto } from "./types";
+import type { PipelineDto } from "@agileplanner/plugin-sdk";
 import { defaultDescending, filterSortPipelines, isLinked, type PipelineBrowseOptions } from "./pipelineBrowse";
 
 function pipeline(p: Partial<PipelineDto> & { id: number; number: number }): PipelineDto {

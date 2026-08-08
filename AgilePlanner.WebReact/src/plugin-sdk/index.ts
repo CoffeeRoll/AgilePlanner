@@ -22,6 +22,7 @@ export type {
   FrontendPluginFactory,
   PluginHost,
   PluginRoute,
+  PipelineStep,
   PipelineSlotContext,
   PipelineStepPickerContext,
   ProjectNavItem,
@@ -48,29 +49,10 @@ export { CardType, ProjectRole, ProjectType, SprintStatus } from "../types";
 // endpoints. That is how the hooks below stop being core's problem in phase 2.
 export { api } from "../store/api";
 
-// Hooks plugins use today. Grouped by who will own them once phase 2 moves each plugin's
-// endpoints into the plugin — this list is that worklist.
+// Core data a plugin reads about the project it is decorating, and the reference graph every
+// provider participates in. Each plugin's OWN endpoints live in that plugin's endpoints.ts and
+// are injected into the slice above, so this list is only what is genuinely shared.
 export {
-  // → gitea
-  useCreateBranchMutation,
-  useGetRepoBranchesQuery,
-  useGetReposQuery,
-  // → wikijs
-  usePublishRequirementWikiMutation,
-  // → jenkins
-  useRunPipelineMutation,
-  // → planningpoker
-  useApplyPokerPointsMutation,
-  useCastPokerVoteMutation,
-  useClearPokerVotesMutation,
-  useCreatePokerSessionMutation,
-  useEndPokerSessionMutation,
-  useGetPokerSessionQuery,
-  useGetPokerSessionsQuery,
-  useRevealPokerVotesMutation,
-  useSelectPokerCardMutation,
-  // Genuinely shared: core data a plugin reads about the project it is decorating, and the
-  // reference graph every provider participates in. These stay.
   useGetEntityResourcesQuery,
   useGetProjectCardsQuery,
   useGetProjectQuery,
@@ -82,7 +64,9 @@ export {
 
 // ---- Utilities -----------------------------------------------------------------------
 export { apiErrorMessage } from "../apiError";
+export { ciStatusInfo, isCiBuilding, isCiFail, isCiPass } from "../ciStatus";
 export { projectFeatures } from "../features";
+export { timeAgo } from "../format";
 export { cardRef } from "../labels";
 export { canEditProject } from "../permissions";
 
@@ -94,9 +78,17 @@ export { canEditProject } from "../permissions";
 export { default as CardEditorDialog } from "../components/CardEditorDialog";
 export { default as CardTypeChip } from "../components/CardTypeChip";
 export { default as MarkdownView } from "../components/MarkdownView";
+export { default as ReferencesPanel } from "../components/ReferencesPanel";
 export { default as UserAvatar } from "../components/UserAvatar";
 
-// ---- Pipeline authoring --------------------------------------------------------------
-// Jenkinsfile step shapes, used by the gitea plugin's "clone from Gitea" step picker.
-// Core-owned only until phase 2 moves it into the Jenkins plugin, which owns pipelines.
-export type { PipelineStep } from "../pipelines/jenkinsfile";
+// ---- Slot registries -------------------------------------------------------------------
+// A plugin that hosts a surface OTHER plugins extend needs to render their contributions.
+// The Jenkins plugin owns the pipeline editor, and gitea contributes a step picker to it —
+// so jenkins renders these exactly as core renders the card and requirement slots.
+//
+// It works for the same reason CardEditorDialog above does: there is one registry, the
+// host's, and the SDK is how you reach it. Note what it is NOT: a way for the Jenkins plugin
+// to define an extension point of its own. Both slots are declared in core's FrontendPlugin,
+// which means "plugins extending plugins" currently routes through the core contract. Making
+// that first-class is a real design question and deliberately not answered here.
+export { pipelineActions, pipelineStepPickers } from "../plugins";

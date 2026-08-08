@@ -3,8 +3,10 @@ import AddIcon from "@mui/icons-material/Add";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
-import { pipelineStepPickers } from "../plugins";
-import { STEP_TYPES, type PipelineStep, type StepType } from "../pipelines/jenkinsfile";
+import {
+  pipelineStepPickers,
+} from "@agileplanner/plugin-sdk";
+import { STEP_TYPES, type PipelineStep, type StepType } from "./jenkinsfile";
 
 /** Move an array element and return a new array; no-op when out of bounds. */
 function moved<T>(items: T[], from: number, to: number): T[] {

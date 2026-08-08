@@ -27,14 +27,13 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 import SyncIcon from "@mui/icons-material/Sync";
 import UploadIcon from "@mui/icons-material/Upload";
+import { useCreateStageTemplateMutation, useGetStageTemplatesQuery, useUpdateStageTemplateMutation } from "./endpoints";
+import type { PipelineDto, StageTemplateDto } from "@agileplanner/plugin-sdk";
 import {
-  useCreateStageTemplateMutation,
-  useGetStageTemplatesQuery,
-  useUpdateStageTemplateMutation,
-} from "../store/api";
-import type { PipelineDto, StageTemplateDto } from "../types";
-import { pipelineActions, pipelineStepPickers } from "../plugins";
-import ReferencesPanel from "./ReferencesPanel";
+  pipelineActions,
+  pipelineStepPickers,
+} from "@agileplanner/plugin-sdk";
+import { ReferencesPanel } from "@agileplanner/plugin-sdk";
 import {
   STEP_TYPES,
   generateJenkinsfile,
@@ -45,7 +44,7 @@ import {
   type PipelineStage,
   type PipelineStep,
   type StepType,
-} from "../pipelines/jenkinsfile";
+} from "./jenkinsfile";
 
 /**
  * The pipeline editor: CI/CD pipeline definitions (Jenkinsfiles) as first-class project

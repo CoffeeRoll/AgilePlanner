@@ -15,12 +15,12 @@ import {
 import CallSplitIcon from "@mui/icons-material/CallSplit";
 import SourceIcon from "@mui/icons-material/Source";
 import {
-  useCreateBranchMutation,
-  useGetRepoBranchesQuery,
-  useGetReposQuery,
   useGetResourceProvidersQuery,
 } from "@agileplanner/plugin-sdk";
-import { cardRef } from "@agileplanner/plugin-sdk";
+import { useCreateBranchMutation, useGetRepoBranchesQuery, useGetReposQuery } from "./endpoints";
+import {
+  cardRef,
+} from "@agileplanner/plugin-sdk";
 import type { CardSlotContext, FrontendPluginFactory, PipelineStepPickerContext } from "@agileplanner/plugin-sdk";
 import type { RepositoryDto } from "@agileplanner/plugin-sdk";
 

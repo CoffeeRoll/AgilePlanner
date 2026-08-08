@@ -3,13 +3,13 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Box, Button, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import {
-  useDeletePipelineMutation,
-  useGetPipelinesQuery,
   useGetProjectQuery,
-  useUpdatePipelineMutation,
-} from "../store/api";
-import { canEditProject } from "../permissions";
-import PipelineEditor from "../components/PipelineEditor";
+} from "@agileplanner/plugin-sdk";
+import { useDeletePipelineMutation, useGetPipelinesQuery, useUpdatePipelineMutation } from "./endpoints";
+import {
+  canEditProject,
+} from "@agileplanner/plugin-sdk";
+import PipelineEditor from "./PipelineEditor";
 
 /** One pipeline on its own route — the editor (read-only for observers). Reached from the Browse
  * page (a card / Edit) and after creating a pipeline. */

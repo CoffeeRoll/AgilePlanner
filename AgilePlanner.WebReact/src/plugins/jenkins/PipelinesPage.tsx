@@ -41,25 +41,30 @@ import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import {
-  useCreatePipelineMutation,
-  useDeletePipelineMutation,
-  useGetPipelinesQuery,
   useGetProjectQuery,
-  useRunPipelineMutation,
-} from "../store/api";
-import type { PipelineDto, PipelineRunResultDto } from "../types";
-import { canEditProject } from "../permissions";
-import { ciStatusInfo, isCiBuilding, isCiFail } from "../ciStatus";
-import { parseJenkinsfile } from "../pipelines/jenkinsfile";
+} from "@agileplanner/plugin-sdk";
+import { useCreatePipelineMutation, useDeletePipelineMutation, useGetPipelinesQuery, useRunPipelineMutation } from "./endpoints";
+import type { PipelineDto, PipelineRunResultDto } from "@agileplanner/plugin-sdk";
+import {
+  canEditProject,
+} from "@agileplanner/plugin-sdk";
+import {
+  ciStatusInfo,
+  isCiBuilding,
+  isCiFail,
+} from "@agileplanner/plugin-sdk";
+import { parseJenkinsfile } from "./jenkinsfile";
 import {
   defaultDescending,
   filterSortPipelines,
   isLinked,
   type LastRunFilter,
   type PipelineSortKey,
-} from "../pipelineBrowse";
-import StageLibrary from "../components/StageLibrary";
-import { timeAgo } from "../format";
+} from "./pipelineBrowse";
+import StageLibrary from "./StageLibrary";
+import {
+  timeAgo,
+} from "@agileplanner/plugin-sdk";
 
 type SortKey = PipelineSortKey;
 type ViewMode = "cards" | "table";

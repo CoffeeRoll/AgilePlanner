@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { lazy, useState } from "react";
 import { Button, Link as MuiLink, Snackbar, Tooltip } from "@mui/material";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import {
   useGetEntityResourcesQuery,
   useGetResourceProvidersQuery,
-  useRunPipelineMutation,
 } from "@agileplanner/plugin-sdk";
+import { useRunPipelineMutation } from "./endpoints";
 import type { FrontendPluginFactory, PipelineSlotContext } from "@agileplanner/plugin-sdk";
 import type { PipelineRunResultDto } from "@agileplanner/plugin-sdk";
 
@@ -79,10 +80,35 @@ function RunPipelineAction({ pipeline, canEdit }: PipelineSlotContext) {
 
 /** Decorates references resolved by the backend Jenkins provider plugin, and contributes the
  * "Run" action that triggers a pipeline's linked Jenkins job. */
+/**
+ * The Jenkins plugin owns CI: the "Run" action on a pipeline, and the pipelines feature
+ * itself — its nav entry, its two pages, and the Jenkinsfile model behind the visual editor.
+ *
+ * Pipelines live here rather than in core because a pipeline without a CI system to run it is
+ * an editor for a file nobody executes. The backend made the same call when the Pipelines
+ * plugin was merged into this one; the frontend just took longer to follow. The practical
+ * consequence is intended: with this plugin disabled, the Pipelines menu entry and pages are
+ * gone rather than present and inert.
+ */
 const jenkinsPlugin: FrontendPluginFactory = () => ({
   key: "jenkins",
   chipColor: "warning",
   PipelineAction: RunPipelineAction,
+  navItems: [
+    {
+      label: "Pipelines",
+      icon: <RocketLaunchIcon fontSize="small" />,
+      path: "/pipelines",
+      // Between Test plans (90) and Archive (110) — where Pipelines sits in the menu order.
+      order: 100,
+    },
+  ],
+  // Both pages are lazy: the Jenkinsfile parser, the visual editor and the stage library are
+  // a substantial chunk that only a project using CI ever loads.
+  routes: [
+    { path: "/pipelines", Component: lazy(() => import("./PipelinesPage")) },
+    { path: "/pipelines/:pipelineId", Component: lazy(() => import("./PipelineEditorPage")) },
+  ],
 });
 
 export default jenkinsPlugin;

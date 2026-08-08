@@ -21,10 +21,19 @@ import LocalCafeIcon from "@mui/icons-material/LocalCafe";
 import LogoutIcon from "@mui/icons-material/Logout";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import VisibilityIcon from "@mui/icons-material/Visibility";
-import { CardEditorDialog, UserAvatar, useApplyPokerPointsMutation, useCastPokerVoteMutation, useClearPokerVotesMutation, useCreatePokerSessionMutation, useEndPokerSessionMutation, useGetPokerSessionQuery, useGetPokerSessionsQuery, useGetProjectQuery, useRevealPokerVotesMutation, useSelectPokerCardMutation } from "@agileplanner/plugin-sdk";
+import {
+  CardEditorDialog,
+  UserAvatar,
+  useGetProjectQuery,
+} from "@agileplanner/plugin-sdk";
+import { useApplyPokerPointsMutation, useCastPokerVoteMutation, useClearPokerVotesMutation, useCreatePokerSessionMutation, useEndPokerSessionMutation, useGetPokerSessionQuery, useGetPokerSessionsQuery, useRevealPokerVotesMutation, useSelectPokerCardMutation } from "./endpoints";
 import type { PokerSessionDto } from "@agileplanner/plugin-sdk";
-import { apiErrorMessage } from "@agileplanner/plugin-sdk";
-import { canEditProject } from "@agileplanner/plugin-sdk";
+import {
+  apiErrorMessage,
+} from "@agileplanner/plugin-sdk";
+import {
+  canEditProject,
+} from "@agileplanner/plugin-sdk";
 import PokerBacklog from "./PokerBacklog";
 
 /** Deck cards: Fibonacci plus two special cards. Values are the server's vote strings. */

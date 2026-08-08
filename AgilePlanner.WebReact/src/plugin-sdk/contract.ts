@@ -1,6 +1,18 @@
 import type { ComponentType, ReactElement } from "react";
 import type { CardDto, PipelineDto, ProjectDto, RequirementDto } from "../types";
-import type { PipelineStep } from "../pipelines/jenkinsfile";
+
+/**
+ * One step in a pipeline stage.
+ *
+ * Contract rather than Jenkins-internal, because it is the payload of the step-picker slot
+ * below and the gitea plugin contributes one ("clone from Gitea"). The Jenkinsfile grammar
+ * built on top of this — stages, parsing, generation — belongs to the Jenkins plugin.
+ */
+export interface PipelineStep {
+  type: "sh" | "echo" | "checkout" | "custom";
+  /** Shell command, echo message, or the raw line for custom steps ("" for checkout). */
+  text: string;
+}
 
 export type ProviderChipColor = "primary" | "secondary" | "success" | "info" | "warning" | "error" | "default";
 

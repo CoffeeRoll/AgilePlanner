@@ -6,13 +6,12 @@
  * code-only editing rather than corrupting the file.
  */
 
-export type StepType = "sh" | "echo" | "checkout" | "custom";
+import type { PipelineStep } from "@agileplanner/plugin-sdk";
 
-export interface PipelineStep {
-  type: StepType;
-  /** Shell command, echo message, or the raw line for custom steps ("" for checkout). */
-  text: string;
-}
+/** Re-exported so this plugin's own files have one place to import pipeline shapes from. */
+export type { PipelineStep };
+
+export type StepType = PipelineStep["type"];
 
 export interface PipelineStage {
   name: string;
