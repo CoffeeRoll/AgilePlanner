@@ -167,7 +167,7 @@ public partial class Program
         var webHttpPort = builder.Configuration.GetValue<int>("WebReact:HttpPort", 5100);
         var webHttpsPort = builder.Configuration.GetValue<int>("WebReact:HttpsPort", 5101);
 
-        var webreact = builder.AddDockerfile("webreact", "../AgilePlanner.WebReact")
+        var webreact = builder.AddDockerfile("webreact", "..", "AgilePlanner.WebReact/Dockerfile")
             .WithHttpEndpoint(port: webHttpPort, targetPort: 80)
             .WithHttpsEndpoint(port: webHttpsPort, targetPort: 443)
             .WithExternalHttpEndpoints()

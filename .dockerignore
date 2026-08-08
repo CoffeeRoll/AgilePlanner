@@ -16,8 +16,10 @@
 .idea
 **/*.user
 
-# Frontend (its own Dockerfile); not part of the API image.
-AgilePlanner.WebReact
+# NOTE: the frontend used to be excluded here, because this context only ever built the API
+# image. It no longer can be: plugin frontends live beside their backend projects, so the web
+# image builds from this same root context and needs AgilePlanner.WebReact in it. The API
+# image is unaffected — its Dockerfile copies only the .NET projects it names.
 
 # Locally-built plugin drop from the dev inner loop (hundreds of MB, and its DLLs may be
 # locked by a running host) — the image republishes plugins cleanly. Both casings, since the

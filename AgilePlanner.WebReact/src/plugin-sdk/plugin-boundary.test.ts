@@ -1,29 +1,53 @@
 import { describe, expect, it } from "vitest";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
  * A plugin may import from `@agileplanner/plugin-sdk` and from its own folder. Nothing else.
  *
- * This is the phase-1 acceptance criterion from Specs/FrontendPlugins.md, kept honest by a
- * test rather than a convention. Plugins are going to move into their own repository, where a
- * relative path into core simply will not resolve — and the failure would arrive at the worst
- * possible moment, in the middle of the move, attributed to the move. Better to fail here, on
- * the commit that adds the import, while core is still one directory away.
+ * This is the acceptance criterion from Specs/FrontendPlugins.md, kept honest by a test rather
+ * than a convention. Plugins are moving into their own repository, where a relative path into
+ * core simply will not resolve — and the failure would arrive in the middle of the move,
+ * attributed to the move. Better to fail here, on the commit that adds the import.
  *
- * There is no linter in this project to express it as a rule, and adding one for a single
- * constraint would be heavier than this.
+ * It is a test rather than a lint rule because it is a PATH question: whether an import
+ * resolves outside the plugin's own directory. `../x` means "still inside me" from a nested
+ * file and "core" from a top-level one — the same string, two answers — so matching specifier
+ * text (which is all `no-restricted-imports` can do) cannot express it. The rule that could,
+ * `import/no-restricted-paths`, needs eslint-plugin-import, which supports ESLint 9 at most.
  */
-const PLUGINS_DIR = fileURLToPath(new URL("../plugins", import.meta.url));
+const WEB_SRC = fileURLToPath(new URL("..", import.meta.url));
+const REPO = resolve(WEB_SRC, "../..");
+
+/** Every plugin's root directory, wherever it currently lives. */
+function pluginRoots(): { name: string; root: string }[] {
+  const roots: { name: string; root: string }[] = [];
+
+  // Plugins that live beside their backend project.
+  for (const entry of readdirSync(REPO)) {
+    const beside = /^AgilePlanner\.Plugins\.(.+)$/.exec(entry);
+    const src = join(REPO, entry, "web", "src");
+    if (beside && existsSync(src)) {
+      roots.push({ name: beside[1].toLowerCase(), root: src });
+    }
+  }
+
+  // …and those still inside the web app, until the last of them moves.
+  const inApp = join(WEB_SRC, "plugins");
+  for (const entry of readdirSync(inApp)) {
+    const full = join(inApp, entry);
+    if (statSync(full).isDirectory()) {
+      roots.push({ name: entry, root: full });
+    }
+  }
+  return roots;
+}
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
     const full = join(dir, entry);
-    if (statSync(full).isDirectory()) {
-      return sourceFiles(full);
-    }
-    return /\.tsx?$/.test(entry) ? [full] : [];
+    return statSync(full).isDirectory() ? sourceFiles(full) : /\.tsx?$/.test(entry) ? [full] : [];
   });
 }
 
@@ -33,22 +57,29 @@ function importedModules(source: string): string[] {
 }
 
 describe("frontend plugin boundary", () => {
-  const files = sourceFiles(PLUGINS_DIR);
+  const roots = pluginRoots();
 
-  it("finds the plugin sources it is meant to be guarding", () => {
-    // Guards the guard: a rename that empties this list would make every assertion below
-    // vacuously pass.
-    expect(files.length).toBeGreaterThan(5);
+  it("finds every plugin, in both locations", () => {
+    // Guards the guard: a move that stopped matching here would make the assertions below
+    // vacuously pass, which is exactly how a boundary quietly stops being enforced.
+    expect(roots.map((r) => r.name).sort()).toEqual(["gitea", "jenkins", "planningpoker", "wikijs"]);
   });
 
-  it.each(files)("%s reaches no further than the SDK", (file) => {
-    const escaping = importedModules(readFileSync(file, "utf-8")).filter((m) => m.startsWith(".."));
+  for (const { name, root } of roots) {
+    describe(name, () => {
+      it.each(sourceFiles(root))("%s reaches no further than the SDK", (file) => {
+        const escaping = importedModules(readFileSync(file, "utf-8"))
+          .filter((m) => m.startsWith("."))
+          // Resolve against the importing file and keep only what lands outside the plugin.
+          .filter((m) => relative(root, resolve(dirname(file), m)).startsWith(".."));
 
-    expect(
-      escaping,
-      `${file} imports ${escaping.join(", ")} from outside its plugin. Import it from ` +
-        `"@agileplanner/plugin-sdk" instead — and if the SDK does not export it yet, that is ` +
-        `the decision to make: adding it to the SDK is adding it to the plugin contract.`,
-    ).toEqual([]);
-  });
+        expect(
+          escaping,
+          `${file} imports ${escaping.join(", ")} from outside its plugin. Import it from ` +
+            `"@agileplanner/plugin-sdk" instead — and if the SDK does not export it yet, that ` +
+            `is the decision to make: adding it to the SDK is adding it to the plugin contract.`,
+        ).toEqual([]);
+      });
+    });
+  }
 });

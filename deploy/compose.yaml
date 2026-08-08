@@ -183,8 +183,10 @@ services:
   # ---------------------------------------------------------------------------------------
   web:
     build:
-      context: ../AgilePlanner.WebReact
-      dockerfile: Dockerfile
+      # The repo root, not the web directory: plugin frontends live beside their backend
+      # projects and the build needs them all. See AgilePlanner.WebReact/Dockerfile.
+      context: ..
+      dockerfile: AgilePlanner.WebReact/Dockerfile
     image: agileplanner-web:${AGP_TAG:-local}
     restart: unless-stopped
     environment:

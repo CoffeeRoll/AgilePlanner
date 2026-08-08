@@ -1,5 +1,8 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+// vitest/config rather than vite: same defineConfig, plus the types for the `test` block
+// below. Importing from "vite" type-errors on it, which a `vitest run` will not tell you —
+// only `tsc -b`, i.e. the production build, will.
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
@@ -101,8 +104,20 @@ export default defineConfig({
       devOptions: { enabled: false },
     }),
   ],
+  test: {
+    // Vitest looks under the Vite root by default, and plugin sources now sit beside their
+    // backend project instead. Without this their tests are not "failing" — they simply stop
+    // being collected, and the suite gets quietly smaller.
+    include: ["src/**/*.{test,spec}.{ts,tsx}", "../AgilePlanner.Plugins.*/web/src/**/*.{test,spec}.{ts,tsx}"],
+  },
   server: {
     port,
     strictPort: false,
+    fs: {
+      // Plugin sources sit beside their backend project, one level above this root. The dev
+      // server refuses to serve files from outside its root unless told, and the failure
+      // looks like a module that simply will not load.
+      allow: [".."],
+    },
   },
 });

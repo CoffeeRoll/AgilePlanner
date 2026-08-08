@@ -16,7 +16,29 @@ import type {
  * (Specs/FrontendPlugins.md phase 4) only the two lines below change: everything downstream
  * consumes `frontendPlugins`, which is why the slots did not have to know.
  */
-const modules = import.meta.glob<{ default: FrontendPluginFactory }>("./*/index.tsx", { eager: true });
+const modules = {
+  // Plugins that live beside their backend, which is where they all end up
+  // (Specs/FrontendPlugins.md phase 3). The path is relative to this file: ../../.. is the
+  // repository root.
+  ...import.meta.glob<{ default: FrontendPluginFactory }>("../../../AgilePlanner.Plugins.*/web/src/index.tsx", {
+    eager: true,
+  }),
+  // …and those not moved yet. This second glob goes away with the last of them.
+  ...import.meta.glob<{ default: FrontendPluginFactory }>("./*/index.tsx", { eager: true }),
+};
+
+/**
+ * The plugin's id, from wherever its entry point happens to sit:
+ *   ./gitea/index.tsx                                  -> gitea
+ *   ../../../AgilePlanner.Plugins.Jenkins/web/src/...   -> jenkins
+ *
+ * Once every plugin has moved this is one rule, and once discovery is a runtime fetch the id
+ * comes from the manifest instead and this goes away entirely.
+ */
+function pluginIdFromPath(path: string): string {
+  const beside = /AgilePlanner\.Plugins\.([^/]+)\/web\//.exec(path);
+  return beside ? beside[1].toLowerCase() : path.replace(/^\.\/|\/index\.tsx$/g, "");
+}
 
 /**
  * Each plugin is CONSTRUCTED with a host handle scoped to it. The id comes from the folder
@@ -33,7 +55,7 @@ export const frontendPlugins: FrontendPlugin[] = Object.keys(modules)
       console.error(`Plugin ${path} does not default-export a factory; skipping.`);
       return null;
     }
-    return factory({ id: path.replace(/^\.\/|\/index\.tsx$/g, "") });
+    return factory({ id: pluginIdFromPath(path) });
   })
   .filter((p): p is FrontendPlugin => Boolean(p));
 

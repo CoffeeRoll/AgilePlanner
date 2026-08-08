@@ -23,5 +23,6 @@
     // Declares the virtual:pwa-register module used by PwaUpdatePrompt.
     "types": ["vite-plugin-pwa/client"]
   },
-  "include": ["src", "vite.config.ts"]
+  // Plugin sources live beside their backend project now, outside this directory.
+  "include": ["src", "vite.config.ts", "../AgilePlanner.Plugins.*/web/src"]
 }
