@@ -500,6 +500,38 @@ else
 fi
 
 # ---------------------------------------------------------------------------------------
+# Is something in front of Caddy?
+#
+# This decides whether Caddy believes the X-Forwarded-* headers it is sent, which decides
+# whether upstreams are told the request arrived over https. Mattermost's sign-in depends on
+# getting that right; see the Caddyfile.
+#
+# Derived on EVERY run, not just a fresh install, and written with set_env rather than
+# ensure_env: it is a statement about the current topology, not a generated credential, so it
+# has to be able to change and it has to reach an .env written before it existed. A setting
+# added only to the fresh-install template is a setting that silently never applies to anyone
+# who upgrades — which is exactly how this one shipped broken.
+# ---------------------------------------------------------------------------------------
+SERVED_SCHEME="${SERVED_SCHEME:-${AGP_SITE_ADDRESS%%://*}}"
+if [ -n "$PUBLIC_URL_ARG" ]; then
+	BEHIND_PROXY=1
+elif [ -n "${AGP_BEHIND_PROXY:-}" ]; then
+	BEHIND_PROXY="$AGP_BEHIND_PROXY"
+elif [ "$SCHEME" != "$SERVED_SCHEME" ]; then
+	# An .env from before this was recorded: advertising one scheme while serving another only
+	# happens when something else terminates TLS.
+	BEHIND_PROXY=1
+else
+	BEHIND_PROXY=0
+fi
+set_env AGP_BEHIND_PROXY "$BEHIND_PROXY"
+if [ "$BEHIND_PROXY" = 1 ]; then
+	set_env CADDY_TRUSTED_PROXIES '"trusted_proxies static private_ranges"'
+else
+	set_env CADDY_TRUSTED_PROXIES '""'
+fi
+
+# ---------------------------------------------------------------------------------------
 # Companion settings.
 #
 # Written for ALL companions whether or not any are deployed, and only when missing, so that
@@ -507,10 +539,6 @@ fi
 # already using. ensure_env is also what carries an .env from an older release forward.
 # ---------------------------------------------------------------------------------------
 env_has GITEA_PUBLIC_URL || printf '\n# ---- Companion services (compose.<name>.yaml) ----\n' >> "$ENV_FILE"
-
-# The served scheme, which differs from the advertised one behind a TLS-terminating proxy.
-# On the reuse path it is read back off the site address rather than recomputed.
-SERVED_SCHEME="${SERVED_SCHEME:-${AGP_SITE_ADDRESS%%://*}}"
 
 # Passing --companion-routing or --companion-domain is an instruction to MOVE the companions,
 # so those two rewrite the derived URLs instead of leaving whatever is already there. Every
