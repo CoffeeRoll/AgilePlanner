@@ -31,6 +31,9 @@ export type {
   RequirementTabExtension,
 } from "./contract";
 
+// A value, not a type: the loader compares it against each plugin manifest's `sdk` range.
+export { SDK_MAJOR } from "./contract";
+
 // ---- Wire types ----------------------------------------------------------------------
 // Bulk-exported deliberately: plugins legitimately touch a lot of the DTO surface, and
 // enumerating it here would be a list nobody maintains. Type-only, so it costs no runtime.

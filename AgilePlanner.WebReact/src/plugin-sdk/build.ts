@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { Plugin } from "vite";
 
 /**
@@ -40,6 +40,71 @@ export interface PluginManifestOptions {
   backendPlugin: string;
   /** Major of @agileplanner/plugin-sdk this was built against, e.g. "^1". */
   sdk: string;
+}
+
+export interface AgilePlannerPluginOptions extends PluginManifestOptions {
+  /** The plugin's entry module, relative to its root. */
+  entry?: string;
+}
+
+/**
+ * Everything a plugin's build needs, as one plugin to add to vite.config.ts.
+ *
+ * The alternative — each plugin spelling out lib mode, externals, output naming and defines —
+ * was what this repo did first, and the fourth copy was already drifting. Worse, the pieces are
+ * not independent: `external` has to be exactly the set the host serves, the entry has to be
+ * named so the manifest can find it, and getting either subtly wrong produces a plugin that
+ * builds and then fails in a browser. That is a contract, not configuration, so the SDK owns it.
+ *
+ * What stays in the plugin's own config is what is genuinely its own: the React plugin, and (for
+ * now) the alias that points @agileplanner/plugin-sdk at core's source until it is a real package.
+ */
+export function agilePlannerPlugin(options: AgilePlannerPluginOptions): Plugin[] {
+  return [pluginBuildConfig(options), enforceSharedModuleBoundary(), pluginManifest(options)];
+}
+
+/** The build settings half of {@link agilePlannerPlugin}. */
+function pluginBuildConfig(options: AgilePlannerPluginOptions): Plugin {
+  return {
+    name: "agileplanner:plugin-build",
+    apply: "build",
+    config(userConfig, env) {
+      const root = userConfig.root ?? process.cwd();
+      return {
+        define: {
+          // Vite substitutes this for an APP build but not for a library one, so a dependency
+          // guarding its development warnings with `process.env.NODE_ENV !== "production"` —
+          // prop-types, which React ecosystem packages still pull in — reaches the browser
+          // intact and throws `process is not defined` on import. The plugin then does not load
+          // at all, and nothing in the build hints at why. Substituting it here also lets the
+          // minifier drop those branches.
+          "process.env.NODE_ENV": JSON.stringify(
+            env.mode === "development" ? "development" : "production",
+          ),
+        },
+        build: {
+          outDir: "dist",
+          emptyOutDir: true,
+          lib: { entry: resolve(root, options.entry ?? "src/index.tsx"), formats: ["es"] },
+          rollupOptions: {
+            // Anything carrying React context, or that must be a singleton, comes FROM THE HOST
+            // at runtime through its import map. Everything else — notably @mui/icons-material,
+            // whose icons are leaf components with no context — is bundled here. Two copies of
+            // MUI would mean a plugin that ignores the app's theme; two copies of React would
+            // mean no hooks at all. See Specs/FrontendPlugins.md, "Sharing rules".
+            external: SHARED_MODULES,
+            output: {
+              // Content-hashed, so a new version of a plugin is a new URL that no cache can
+              // serve stale. plugin.json is what tells the host which name to load.
+              entryFileNames: "plugin-[hash].js",
+              chunkFileNames: "[name]-[hash].js",
+              assetFileNames: "[name]-[hash][extname]",
+            },
+          },
+        },
+      };
+    },
+  };
 }
 
 /**

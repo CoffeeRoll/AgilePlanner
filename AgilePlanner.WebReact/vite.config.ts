@@ -78,6 +78,20 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
+            // Plugin bundles. They sit under /api/ because a plugin is one install unit and the
+            // API serves it from the plugin's own directory — but they are code, not data:
+            // content-hashed, identical for every user, and needed before the app can render.
+            // Must come BEFORE the /api/ rule below, which Workbox would otherwise match first
+            // and make every plugin an online-only feature.
+            urlPattern: ({ url }) => /^\/api\/v1\/plugins\/[^/]+\/web\//.test(url.pathname),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "plugin-bundles",
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
             // Never cache the API: responses are per-user and authenticated, so a cached
             // entry could outlive a sign-out or surface one user's data to the next.
             urlPattern: ({ url }) => url.pathname.startsWith("/api/"),

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadPlugins } from "../plugin-loader";
 import { frontendPlugins, pluginNavItems, pluginRoutes } from "../plugin-registry";
 
 /**
@@ -10,6 +11,12 @@ import { frontendPlugins, pluginNavItems, pluginRoutes } from "../plugin-registr
  * Both compile perfectly.
  */
 describe("plugin registry", () => {
+  // The registry starts empty and is filled by the loader, exactly as main.tsx does it before
+  // rendering. Under Vitest that takes the development path, so this covers the workspace glob.
+  beforeAll(async () => {
+    await loadPlugins();
+  });
+
   it("constructs every plugin through its factory", () => {
     expect(frontendPlugins.length).toBeGreaterThan(0);
     // A plain-object export would have been skipped, leaving a shorter list of valid plugins;

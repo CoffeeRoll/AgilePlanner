@@ -6,9 +6,18 @@ using System.Reflection;
 namespace AgilePlanner.ApiService.Resources;
 
 /// <summary>A plugin assembly the loader brought in at startup.</summary>
-public sealed record LoadedPlugin(string Name, Assembly Assembly, PluginCapabilityManifest? Capabilities = null)
+public sealed record LoadedPlugin(
+    string Name,
+    Assembly Assembly,
+    string Directory,
+    PluginCapabilityManifest? Capabilities = null)
 {
     public string AssemblyName => Assembly.GetName().Name ?? "";
+
+    /// <summary>Where the plugin was installed from. A plugin is one install unit, so its
+    /// frontend bundle ships in <c>web/</c> beside the assembly rather than in a second place
+    /// the deployment would have to keep in step (Specs/FrontendPlugins.md).</summary>
+    public string Directory { get; init; } = Directory;
 
     /// <summary>What this plugin asks of core data, or null when it asks for nothing. The manifest
     /// is the CEILING for grants: a capability that was never declared can never be granted, even
@@ -28,11 +37,12 @@ public static class PluginCatalog
 
     public static IReadOnlyList<LoadedPlugin> Plugins => _plugins;
 
-    public static void Register(string name, Assembly assembly, PluginCapabilityManifest? capabilities = null)
+    public static void Register(
+        string name, Assembly assembly, string directory, PluginCapabilityManifest? capabilities = null)
     {
         if (!_plugins.Any(p => p.Assembly == assembly && p.Name == name))
         {
-            _plugins.Add(new LoadedPlugin(name, assembly, capabilities));
+            _plugins.Add(new LoadedPlugin(name, assembly, directory, capabilities));
         }
     }
 

@@ -94,7 +94,7 @@ public static class PluginLoader
                 // declared) rides along: it is what the approval UI shows and the ceiling grants
                 // are clamped to.
                 PluginCatalog.Register(
-                    plugin.Name, assembly, (plugin as IPluginCapabilityDeclaration)?.Capabilities);
+                    plugin.Name, assembly, pluginDir, (plugin as IPluginCapabilityDeclaration)?.Capabilities);
                 logger.LogInformation("Loaded plugin '{Plugin}' from {Dir}", plugin.Name, pluginDir);
             }
         }

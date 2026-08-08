@@ -2,6 +2,19 @@ import type { ComponentType, ReactElement } from "react";
 import type { CardDto, PipelineDto, ProjectDto, RequirementDto } from "../types";
 
 /**
+ * The major version of this contract, which the app compares against each plugin manifest's
+ * `sdk` range before importing its bundle.
+ *
+ * A major is the promise that everything below keeps working. Once plugins ship separately they
+ * are built against a version of this file rather than THIS file, so a plugin can outlive the
+ * app it was built for — and the failure, without this check, is a TypeError from somewhere
+ * inside the plugin's own render, which reads as the plugin being broken.
+ *
+ * Raise it when something here changes in a way an existing plugin would not survive.
+ */
+export const SDK_MAJOR = 1;
+
+/**
  * One step in a pipeline stage.
  *
  * Contract rather than Jenkins-internal, because it is the payload of the step-picker slot
