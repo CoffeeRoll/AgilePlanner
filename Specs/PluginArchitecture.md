@@ -1,6 +1,14 @@
 # Plugin architecture: self-contained feature plugins with owned data
 
-**Status:** DRAFT — for review. No code changes yet.
+**Status:** IMPLEMENTED (Aug 2026) — see the per-step ✅ markers near the end. (The line here said
+DRAFT long after the work landed; the step markers were the accurate record.)
+
+> **Superseded in part.** `IResourceGraph`, the SDK contract this document introduces, is now
+> `[Obsolete]` for plugins. It performs no permission check of its own — it was written to trust the
+> calling plugin's controller — so plugins reach the graph through `IPluginDataScope.Graph`, gated by
+> `graph:read`/`graph:write`. `IResourceGraph` remains the implementation that runs underneath.
+> See `Specs/PluginDataAccess.md`. Everything here about owned schemas, self-migration, application
+> parts and identity is unchanged.
 
 ## Goal
 

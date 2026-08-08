@@ -90,6 +90,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("IdentityProviderId")
+                        .IsUnique();
+
                     b.ToTable("Users");
                 });
 
@@ -112,7 +115,20 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<long>("EntityId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("EntityKey")
+                        .HasColumnType("text");
+
                     b.Property<string>("EntityName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PluginName")
+                        .HasColumnType("text");
+
+                    b.Property<long?>("ProjectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Source")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -469,6 +485,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<bool?>("ArchiveDeletedCards")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("ConfirmDirectClose")
                         .HasColumnType("boolean");
 
                     b.Property<DateTime>("CreatedAt")

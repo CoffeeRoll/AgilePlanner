@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Alert,
   Box,
@@ -6,11 +7,13 @@ import {
   Paper,
   Stack,
   Switch,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  Tabs,
   Typography,
 } from "@mui/material";
 import {
@@ -18,25 +21,25 @@ import {
   useGetSystemPluginsQuery,
   useGetSystemUsersQuery,
   useSetPluginEnabledMutation,
+  useSetPluginGrantsMutation,
   useSetUserPermissionsMutation,
 } from "../store/api";
-import type { UserDto } from "../types";
+import type { PluginStateDto, UserDto } from "../types";
 import LinkTypesSettings from "../components/LinkTypesSettings";
 import UserAvatar from "../components/UserAvatar";
 
 /**
  * System-level administration, visible only to system admins (the Keycloak realm role
- * "admin" — held by the seeded default admin). Lists the dynamically loaded backend plugins
- * with enable/disable toggles; toggling takes effect immediately (the API filters disabled
- * plugins' providers per request), no restart required.
+ * "admin" — held by the seeded default admin).
+ *
+ * Split across tabs because the three areas are unrelated: which integrations are loaded and what
+ * they may touch, who may create projects and programs, and the shared link vocabulary. Stacking
+ * them made the page tall enough that the ones below the fold were easy to miss entirely.
  */
 export default function SystemSettingsPage() {
   const { data: me } = useGetMeQuery();
   const isSystemAdmin = Boolean(me?.isSystemAdmin);
-  const { data: plugins = [], isLoading, isError } = useGetSystemPluginsQuery(undefined, {
-    skip: !isSystemAdmin,
-  });
-  const [setEnabled, { isLoading: saving }] = useSetPluginEnabledMutation();
+  const [tab, setTab] = useState(0);
 
   if (me && !isSystemAdmin) {
     return (
@@ -47,70 +50,85 @@ export default function SystemSettingsPage() {
   }
 
   return (
-    <Box>
+    <Box sx={{ maxWidth: 860 }}>
       <Typography variant="h4">System settings</Typography>
       <Typography variant="body2" color="text.secondary" mb={2}>
         Instance-wide administration — visible to system administrators only.
       </Typography>
 
-      <Paper variant="outlined" sx={{ p: 2.5, maxWidth: 720 }}>
-        <Typography variant="h6" gutterBottom>
-          Plugins
-        </Typography>
-        <Typography variant="body2" color="text.secondary" mb={1.5}>
-          Dynamically loaded integrations. Disabling a plugin takes effect immediately: its
-          reference providers stop resolving, searching, and enriching, and its UI actions
-          disappear. Existing references are kept (they just stop refreshing).
-        </Typography>
+      <Tabs
+        value={tab}
+        onChange={(_, v) => setTab(v)}
+        variant="scrollable"
+        allowScrollButtonsMobile
+        sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}
+      >
+        <Tab label="Plugins" />
+        <Tab label="Users" />
+        <Tab label="Link types" />
+      </Tabs>
 
-        {isLoading ? (
-          <Typography color="text.secondary">Loading…</Typography>
-        ) : isError ? (
-          <Alert severity="error">The plugin list couldn't be loaded.</Alert>
-        ) : plugins.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            No plugins are loaded. Drop plugin folders into the API's <code>plugins/</code>{" "}
-            directory and restart — see PLUGINS.md.
-          </Typography>
-        ) : (
-          <Stack spacing={1}>
-            {plugins.map((p) => (
-              <Paper key={p.name} variant="outlined" sx={{ px: 1.5, py: 1 }}>
-                <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap">
-                  <Switch
-                    checked={p.enabled}
-                    disabled={saving}
-                    onChange={(_, checked) => void setEnabled({ name: p.name, enabled: checked })}
-                    slotProps={{ input: { "aria-label": `Enable ${p.name}` } }}
-                  />
-                  <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                    <Typography fontWeight={600}>{p.name}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {p.assemblyName}
-                    </Typography>
-                  </Box>
-                  <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-                    {p.providerKeys.map((key) => (
-                      <Chip key={key} size="small" variant="outlined" label={key} />
-                    ))}
-                  </Stack>
-                  {!p.enabled && <Chip size="small" color="warning" label="Disabled" />}
-                </Stack>
-              </Paper>
-            ))}
-          </Stack>
-        )}
-      </Paper>
-
-      {/* Users: creator permissions. */}
-      <Box mt={3}>
-        <UserPermissions enabled={isSystemAdmin} />
-      </Box>
-
+      {tab === 0 && <Plugins enabled={isSystemAdmin} />}
+      {tab === 1 && <UserPermissions enabled={isSystemAdmin} />}
       {/* Link relations are one application-wide pool shared by every project. */}
-      <Box mt={3} maxWidth={720}>
-        <LinkTypesSettings />
-      </Box>
+      {tab === 2 && <LinkTypesSettings />}
+    </Box>
+  );
+}
+
+/** Loaded integrations: the enable switch, and what each may do with core data. */
+function Plugins({ enabled }: { enabled: boolean }) {
+  const { data: plugins = [], isLoading, isError } = useGetSystemPluginsQuery(undefined, {
+    skip: !enabled,
+  });
+  const [setEnabled, { isLoading: saving }] = useSetPluginEnabledMutation();
+
+  return (
+    <Box>
+      <Typography variant="body2" color="text.secondary" mb={1.5}>
+        Dynamically loaded integrations. Disabling a plugin takes effect immediately: its reference
+        providers stop resolving, searching, and enriching, and its UI actions disappear. Existing
+        references are kept (they just stop refreshing).
+      </Typography>
+
+      {isLoading ? (
+        <Typography color="text.secondary">Loading…</Typography>
+      ) : isError ? (
+        <Alert severity="error">The plugin list couldn't be loaded.</Alert>
+      ) : plugins.length === 0 ? (
+        <Typography variant="body2" color="text.secondary">
+          No plugins are loaded. Drop plugin folders into the API's <code>plugins/</code> directory
+          and restart — see PLUGINS.md.
+        </Typography>
+      ) : (
+        <Stack spacing={1}>
+          {plugins.map((p) => (
+            <Paper key={p.name} variant="outlined" sx={{ px: 1.5, py: 1 }}>
+              <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap">
+                <Switch
+                  checked={p.enabled}
+                  disabled={saving}
+                  onChange={(_, checked) => void setEnabled({ name: p.name, enabled: checked })}
+                  slotProps={{ input: { "aria-label": `Enable ${p.name}` } }}
+                />
+                <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                  <Typography fontWeight={600}>{p.name}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {p.assemblyName}
+                  </Typography>
+                </Box>
+                <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                  {p.providerKeys.map((key) => (
+                    <Chip key={key} size="small" variant="outlined" label={key} />
+                  ))}
+                </Stack>
+                {!p.enabled && <Chip size="small" color="warning" label="Disabled" />}
+              </Stack>
+              <PluginCapabilities plugin={p} />
+            </Paper>
+          ))}
+        </Stack>
+      )}
     </Box>
   );
 }
@@ -134,10 +152,7 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
     });
 
   return (
-    <Paper variant="outlined" sx={{ p: 2.5, maxWidth: 720 }}>
-      <Typography variant="h6" gutterBottom>
-        Users
-      </Typography>
+    <Box>
       <Typography variant="body2" color="text.secondary" mb={1.5}>
         Who can create projects and programs. System admins can always create both.
       </Typography>
@@ -211,6 +226,100 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
           </TableBody>
         </Table>
       )}
-    </Paper>
+    </Box>
+  );
+}
+
+/**
+ * What a plugin asks to do with core data, and what it may actually use
+ * (Specs/PluginDataAccess.md §C, D3).
+ *
+ * A plugin nobody has reviewed holds its install-time grant — installing it was the consent, since
+ * it was already running in-process with its own schema. That shows as "not reviewed" rather than
+ * silently reading as approval. Once an admin touches it, their decision stands, and a plugin that
+ * later asks for MORE keeps what it had while the new request waits for a yes.
+ */
+function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
+  const [setGrants, { isLoading: saving }] = useSetPluginGrantsMutation();
+  const requested = [...plugin.requiredCapabilities, ...plugin.optionalCapabilities];
+
+  if (requested.length === 0 && !plugin.requiresSystemActor) {
+    return null; // asks for nothing — nothing to approve
+  }
+
+  const granted = new Set(plugin.grantedCapabilities);
+  const toggle = (cap: string, on: boolean) => {
+    const next = new Set(granted);
+    if (on) next.add(cap);
+    else next.delete(cap);
+    void setGrants({ name: plugin.name, capabilities: [...next] });
+  };
+
+  return (
+    <Box sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: "divider" }}>
+      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap mb={0.5}>
+        <Typography variant="caption" color="text.secondary">
+          Core data access
+        </Typography>
+        {plugin.autoGranted && (
+          <Chip
+            size="small"
+            color="info"
+            variant="outlined"
+            label="Not reviewed"
+            title="These came from installing the plugin, not from a decision. Approve or revoke any of them to record yours."
+          />
+        )}
+        {plugin.needsReapproval && (
+          <Chip
+            size="small"
+            color="warning"
+            label="Asks for more — review"
+            title="This plugin now requests something beyond what was approved. What it already had keeps working; the new request is denied until you approve it."
+          />
+        )}
+      </Stack>
+
+      {plugin.capabilityRationale && (
+        <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
+          {plugin.capabilityRationale}
+        </Typography>
+      )}
+
+      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+        {requested.map((cap) => {
+          const required = plugin.requiredCapabilities.includes(cap);
+          const on = granted.has(cap);
+          // Destructive capabilities are never granted on install, so a required one showing as off
+          // is the policy working — say that, or it reads as a bug.
+          const needsApproval = plugin.capabilitiesNeedingApproval.includes(cap);
+          return (
+            <Chip
+              key={cap}
+              size="small"
+              variant={on ? "filled" : "outlined"}
+              color={on ? "success" : needsApproval ? "warning" : "default"}
+              label={required ? `${cap} (required)` : cap}
+              disabled={saving}
+              onClick={() => toggle(cap, !on)}
+              title={
+                on
+                  ? "Granted — click to revoke"
+                  : needsApproval
+                    ? "Not granted. This one can't be undone if it goes wrong, so it always needs an explicit yes — click to approve."
+                    : "Not granted — click to approve"
+              }
+            />
+          );
+        })}
+      </Stack>
+
+      {plugin.requiresSystemActor && (
+        <Typography variant="caption" color="text.secondary" display="block" mt={0.75}>
+          Also asks to act on its own, without a user. That is decided per project by each
+          project's admin, and is off until they turn it on.
+        </Typography>
+      )}
+    </Box>
   );
 }

@@ -31,6 +31,101 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
+        public async Task<IReadOnlyDictionary<long, ContainerCounts>> GetSprintRollupsAsync(long projectId)
+        {
+            var rows = await _dbSet
+                .Where(c => !c.IsDeleted && c.ProjectId == projectId && c.SprintId != null)
+                .GroupBy(c => c.SprintId!.Value)
+                .Select(g => new
+                {
+                    SprintId = g.Key,
+                    ItemCount = g.Count(),
+                    DoneItemCount = g.Count(c => c.CompletedAt != null),
+                    TotalPoints = g.Sum(c => c.StoryPoints ?? 0),
+                    DonePoints = g.Sum(c => c.CompletedAt != null ? (c.StoryPoints ?? 0) : 0),
+                })
+                .ToListAsync();
+
+            return rows.ToDictionary(
+                r => r.SprintId,
+                r => new ContainerCounts(r.ItemCount, r.DoneItemCount, r.TotalPoints, r.DonePoints));
+        }
+
+        /// <summary>
+        /// What counts as WORK inside an epic: types whose <b>kind</b> is WorkItem, excluding
+        /// SUBTASKS (ParentId set) — those carry no EpicId and would otherwise all land in the
+        /// no-epic bucket, reporting work as homeless when it belongs to its parent.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Gated on <see cref="CardTypeKind"/>, NOT on <c>CanContainChildren</c>. That flag means
+        /// "may hold children", and the built-in <b>Task</b> sets it because tasks host subtasks —
+        /// so a <c>!CanContainChildren</c> test silently excluded every Task from every roll-up.
+        /// Kind is the question actually being asked: is this a piece of work, a bucket, or a marker?
+        /// </para>
+        /// <para>
+        /// Shared by the roll-up and by the item listing on purpose: a count and a list built from
+        /// different predicates is a page that says "14 items" above twelve rows.
+        /// </para>
+        /// </remarks>
+        private IQueryable<Card> EpicWorkItems(long projectId) =>
+            _dbSet.Where(c => !c.IsDeleted && c.ProjectId == projectId && c.ParentId == null
+                && _context.Set<CardTypeDefinition>().Any(t =>
+                    t.Id == c.CardTypeId && t.Kind == CardTypeKind.WorkItem));
+
+        public async Task<IReadOnlyList<Card>> GetDeletedByProjectAsync(long projectId)
+        {
+            // No !IsDeleted here, on purpose — see the interface. Newest first: the thing you just
+            // deleted by mistake is the thing you came here for.
+            return await _dbSet
+                .Where(c => c.IsDeleted && c.ProjectId == projectId)
+                .OrderByDescending(c => c.UpdatedAt)
+                .ThenByDescending(c => c.Id)
+                .ToListAsync();
+        }
+
+        public async Task<Card?> GetDeletedByIdAsync(long id)
+            => await _dbSet.FirstOrDefaultAsync(c => c.Id == id && c.IsDeleted);
+
+        public async Task<IReadOnlyList<Card>> GetClosedByProjectAsync(long projectId)
+        {
+            return await EpicWorkItems(projectId)
+                .Where(c => c.CompletedAt != null)
+                .OrderByDescending(c => c.CompletedAt)
+                .ThenByDescending(c => c.Id)
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<Card>> GetEpicItemsAsync(long projectId, long? epicId)
+        {
+            return await EpicWorkItems(projectId)
+                .Where(c => epicId == null ? c.EpicId == null : c.EpicId == epicId)
+                .OrderBy(c => c.SortOrder)
+                .ThenBy(c => c.Id)
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyDictionary<long, ContainerCounts>> GetEpicRollupsAsync(long projectId)
+        {
+            // The 0 key is the no-epic bucket, produced by the same grouping as the epic rows so the
+            // two can never disagree about the project's totals.
+            var rows = await EpicWorkItems(projectId)
+                .GroupBy(c => c.EpicId ?? 0)
+                .Select(g => new
+                {
+                    EpicId = g.Key,
+                    ItemCount = g.Count(),
+                    DoneItemCount = g.Count(c => c.CompletedAt != null),
+                    TotalPoints = g.Sum(c => c.StoryPoints ?? 0),
+                    DonePoints = g.Sum(c => c.CompletedAt != null ? (c.StoryPoints ?? 0) : 0),
+                })
+                .ToListAsync();
+
+            return rows.ToDictionary(
+                r => r.EpicId,
+                r => new ContainerCounts(r.ItemCount, r.DoneItemCount, r.TotalPoints, r.DonePoints));
+        }
+
         public async Task<IReadOnlyList<Card>> GetBySprintAsync(long sprintId)
         {
             return await _dbSet

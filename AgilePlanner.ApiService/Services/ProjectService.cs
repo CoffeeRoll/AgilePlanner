@@ -31,6 +31,7 @@ public class ProjectService(
         var dto = _mapper.Map<ProjectDto>(project);
         var all = await _projectGraph.GetAsync();
         dto.EffectiveArchiveDeletedCards = ProjectHierarchy.ResolveArchiveDeletedCards(id, all);
+        dto.EffectiveConfirmDirectClose = ProjectHierarchy.ResolveConfirmDirectClose(id, all);
         if (project.ParentProjectId is long parentId && all.TryGetValue(parentId, out var parent))
         {
             dto.ParentProjectName = parent.Name;
@@ -46,6 +47,7 @@ public class ProjectService(
         foreach (var dto in dtos)
         {
             dto.EffectiveArchiveDeletedCards = ProjectHierarchy.ResolveArchiveDeletedCards(dto.Id, all);
+            dto.EffectiveConfirmDirectClose = ProjectHierarchy.ResolveConfirmDirectClose(dto.Id, all);
             if (dto.ParentProjectId is long parentId && all.TryGetValue(parentId, out var parent))
             {
                 dto.ParentProjectName = parent.Name;
@@ -209,6 +211,7 @@ public class ProjectService(
         project.Description = dto.Description;
         project.Type = newType;
         project.ArchiveDeletedCards = dto.ArchiveDeletedCards;
+        project.ConfirmDirectClose = dto.ConfirmDirectClose;
         var wentPrivate = false;
         if (dto.IsPublic is bool isPublic)
         {

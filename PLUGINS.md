@@ -177,10 +177,65 @@ the **wikijs provider plugin** powers the deep wiki integration:
   the AppHost wires (`ResourceProviders__WikiJs__Username`/`Password`), caching the JWT. A
   `ResourceProviders__WikiJs__Token` API key takes precedence when configured.
 
+## Reaching core data (`IPluginData`)
+
+A plugin that needs core records — work items, comments, sprints, the reference graph — goes
+through `IPluginData<TPlugin>`. Full design in `Specs/PluginDataAccess.md`; what a plugin author
+needs:
+
+**1. Declare what you need.** Implement `IPluginCapabilityDeclaration`. Nothing is implicit, and a
+capability you don't declare can never be granted:
+
+```csharp
+public PluginCapabilityManifest Capabilities => new()
+{
+    Required = [PluginCapabilities.WorkItemsRead, PluginCapabilities.WorkItemsWrite],
+    RequiresSystemActor = false,
+    Rationale = "Shows the task being estimated and writes the agreed story points to it.",
+};
+```
+
+**2. Register data access** from `IAgilePlannerPluginWithContext.ConfigureServices` — the identity is
+issued by the host, so it can't be borrowed or self-declared:
+
+```csharp
+context.Services.AddPluginData<MyPlugin>(context.Identity);
+```
+
+**3. Say who you are acting as.** There is no ambient caller:
+
+```csharp
+var card = await _data.AsUser(User).WorkItems.GetAsync(cardId, ct);   // capped by that person
+var card = await _data.AsPlugin().WorkItems.GetAsync(cardId, ct);     // needs the project's opt-in
+```
+
+Areas: `WorkItems`, `Comments`, `Sprints`, `Graph`. Updates are patches — `new UpdateWorkItem
+{ StoryPoints = 5 }` touches nothing else. **Denied throws** `PluginAccessDeniedException`;
+**not found returns null/false**. Ceilings live in `PluginDataLimits`.
+
+Two things that catch people out:
+
+- **Your `Required` set is granted when the plugin first loads** — installing it is the consent, since
+  it was already running in-process with its own schema. Two exceptions: `workitems:delete` and
+  `projects:admin` always need an admin's explicit yes, and `Optional` is off until someone turns it
+  on. If you later **add** a capability, what you had keeps working and the new one is denied until
+  approved — so ship the addition expecting it to be dormant at first.
+- **Authority follows the record's owning project**, not the project your plugin is working in.
+  Seeing a card via a program, a public project, or a graph link never confers rights over it — so
+  check `card.ProjectId` yourself if your feature requires the record to be *yours*.
+
+Writing a lifecycle hook or field contributor? Inject `IChangeOrigin` to tell your own plugin's
+writes from a person's, and decline to react to your own.
+
+**Superseded:** `IWorkItemAccess`, `IEstimateWriter` and `IResourceGraph` are `[Obsolete]` — they
+trusted the calling plugin to have checked (or checked nothing at all). Still registered so existing
+plugins keep running while they migrate.
+
 ## Existing extension-adjacent seams
 
 - `Card.PluginState` / `Board.Settings` / `Board.PluginConfig` (jsonb) — per-entity plugin
-  storage already in the schema.
+  storage already in the schema. Writing plugin state needs no capability: that slice is already
+  your own namespace.
 - `LinkType` — user-defined relation vocabularies for card↔card dependency links (the
   planning-level "blocks / is blocked by" system). The resource graph complements it for
   cross-system references; the two may converge later.

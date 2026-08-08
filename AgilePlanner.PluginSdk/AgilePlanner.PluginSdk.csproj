@@ -27,4 +27,12 @@
     <ProjectReference Include="..\AgilePlanner.Dtos\AgilePlanner.Dtos.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- PluginIdentity's constructor is internal so a plugin cannot mint its own identity and
+         borrow another's grants (Specs/PluginDataAccess.md §A). The HOST must be able to issue
+         them, and the test project asserts the enforcement rules around them. -->
+    <InternalsVisibleTo Include="AgilePlanner.ApiService" />
+    <InternalsVisibleTo Include="AgilePlanner.Tests" />
+  </ItemGroup>
+
 </Project>

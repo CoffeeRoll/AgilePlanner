@@ -26,8 +26,57 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         public int Limit { get; init; } = 50;
     }
 
+    /// <summary>
+    /// A container's contents in numbers: how many items, how many points, how many of those points
+    /// are done. The three figures a progress bar needs, so a list of containers never has to fetch
+    /// each one's cards to draw one.
+    /// </summary>
+    /// <remarks>
+    /// <b>Direct membership only.</b> A subtask is not counted toward its parent's sprint or epic:
+    /// subtasks carry neither (see <c>CardSubtasks</c>, which creates them with a parent and nothing
+    /// else), and their parent is the card that holds the membership and usually the estimate.
+    /// Counting both would double-count an estimated parent against its own breakdown.
+    /// </remarks>
+    public readonly record struct ContainerCounts(int ItemCount, int DoneItemCount, int TotalPoints, int DonePoints)
+    {
+        public static readonly ContainerCounts Empty = new(0, 0, 0, 0);
+    }
+
     public interface ICardRepository : IRepository<Card>
     {
+        /// <summary>Per-sprint roll-ups for one project, in ONE grouped query. Sprints with no cards
+        /// are absent (callers read that as empty).</summary>
+        Task<IReadOnlyDictionary<long, ContainerCounts>> GetSprintRollupsAsync(long projectId);
+
+        /// <summary>The WORK inside one epic, or — with a null epicId — the work belonging to no
+        /// epic at all. Uses the same predicate as the roll-up, so the list and the count agree.</summary>
+        Task<IReadOnlyList<Card>> GetEpicItemsAsync(long projectId, long? epicId);
+
+        /// <summary>
+        /// Soft-deleted cards — the archive. <b>The only queries in this repository that do not
+        /// filter <c>IsDeleted</c>.</b>
+        /// </summary>
+        /// <remarks>
+        /// Two named methods rather than an <c>includeDeleted</c> flag threaded through the existing
+        /// ones: every other query MUST keep filtering, and a flag is a thing someone eventually
+        /// passes true to by accident. Deliberately narrow — deleted cards are reachable from the
+        /// Archive page and from restore, and nowhere else.
+        /// </remarks>
+        Task<IReadOnlyList<Card>> GetDeletedByProjectAsync(long projectId);
+
+        /// <summary>A deleted card by id, for restore. Null when it does not exist or is not
+        /// deleted — a live card is not something restore should touch.</summary>
+        Task<Card?> GetDeletedByIdAsync(long id);
+
+        /// <summary>Closed work: completed, not deleted, and not a container or marker — the same
+        /// notion of "work" the epic roll-up uses, so "closed" means one thing across pages.</summary>
+        Task<IReadOnlyList<Card>> GetClosedByProjectAsync(long projectId);
+
+        /// <summary>Per-epic roll-ups for one project, in ONE grouped query. The <b>0 key</b> is the
+        /// "no epic" bucket — work belonging to no container — which comes from the same pass so it
+        /// cannot disagree with the epic rows.</summary>
+        Task<IReadOnlyDictionary<long, ContainerCounts>> GetEpicRollupsAsync(long projectId);
+
         /// <summary>Advanced search: filters + sort + paging. Returns the pre-paging total
         /// alongside the page.</summary>
         Task<(int Total, IReadOnlyList<Card> Items)> QueryAsync(CardQuery query);

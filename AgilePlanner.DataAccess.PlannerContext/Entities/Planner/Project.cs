@@ -15,6 +15,9 @@ public class Project : AuditableEntity
     /// Null inherits from the parent project chain; the ultimate default is archive.</summary>
     public bool? ArchiveDeletedCards { get; set; }
 
+    /// <summary>Ask before closing a work item outside the board. null = inherit; default ON.</summary>
+    public bool? ConfirmDirectClose { get; set; }
+
     /// <summary>The workflow style of the project. Acts as a starting template: it drives the
     /// default board columns and seeds the feature flags below at creation. The flags are the
     /// live configuration afterwards — admins can toggle them in project settings.</summary>

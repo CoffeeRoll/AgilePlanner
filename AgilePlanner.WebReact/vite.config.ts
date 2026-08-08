@@ -39,9 +39,19 @@ export default defineConfig({
         // Precaching it would pin the Keycloak URL from build time and break sign-in.
         globIgnores: ["**/config.js"],
         navigateFallback: "/index.html",
-        // nginx proxies /api to the API; without this the SW would answer API requests
-        // with the SPA shell instead of letting them 404/401 honestly.
-        navigateFallbackDenylist: [/^\/api\//],
+        // Paths on this origin that are NOT the SPA. Without them the navigation fallback
+        // answers every same-origin navigation out of the cache, so the request never reaches
+        // the server and the address bar changes while the app stays on screen.
+        //
+        //  /api  — nginx proxies it to the API; the SW would answer with the SPA shell
+        //          instead of letting it 404/401 honestly.
+        //  /auth — the deployment puts Keycloak here (deploy/Caddyfile), so this swallowed
+        //          the admin console AND the whole sign-in redirect. Invisible in
+        //          development, where Keycloak is a separate origin, and invisible over a
+        //          self-signed certificate, which is not a secure context so no service
+        //          worker registers at all — it only appears on a real deployment with a
+        //          real certificate. Matches the bare path too, which is what people type.
+        navigateFallbackDenylist: [/^\/api\//, /^\/auth(\/|$)/],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {

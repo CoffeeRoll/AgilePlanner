@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
@@ -155,21 +155,71 @@ public class ProjectController(
     // The system-enabled plugins and whether this project has them on. Project admins use
     // this in settings; saving goes through UpdateProjectDto.DisabledPlugins.
     [HttpGet("{id:long}/plugins")]
-    public async Task<IActionResult> GetPlugins(long id, [FromServices] Resources.PluginGate gate)
+    public async Task<IActionResult> GetPlugins(
+        long id,
+        [FromServices] Resources.PluginGate gate,
+        [FromServices] Resources.PluginGrantStore grants,
+        CancellationToken ct)
     {
         if (!await members.IsAdminAsync(id, User))
         {
             return Forbid();
         }
-        var result = Resources.PluginCatalog.Plugins
-            .Where(p => gate.IsPluginEnabled(p.Name))
-            .Select(p => new ProjectPluginDto
+        var result = new List<ProjectPluginDto>();
+        foreach (var p in Resources.PluginCatalog.Plugins.Where(p => gate.IsPluginEnabled(p.Name)))
+        {
+            var settings = await grants.GetProjectSettingsAsync(p.Name, id, ct);
+            result.Add(new ProjectPluginDto
             {
                 Name = p.Name,
                 Enabled = gate.IsPluginEnabledForProject(p.Name, id),
-            })
-            .ToList();
+                EffectiveCapabilities = [.. await grants.EffectiveCapabilitiesAsync(p.Name, id, ct)],
+                WithheldCapabilities = [.. settings.Withheld],
+                RequiresSystemActor = p.Capabilities?.RequiresSystemActor ?? false,
+                SystemActorAllowed = settings.SystemActorAllowed,
+            });
+        }
         return Ok(result);
+    }
+
+    /// <summary>
+    /// A project admin narrowing what a plugin may do here, and deciding whether it may act with
+    /// NO USER present. The latter is off by default and is this project's call alone — system-level
+    /// approval says the plugin may do a thing somewhere, not that it may do it here unattended
+    /// (Specs/PluginDataAccess.md D1).
+    /// </summary>
+    [HttpPut("{id:long}/plugins/{name}")]
+    public async Task<IActionResult> SetPluginSettings(
+        long id,
+        string name,
+        SetProjectPluginSettingsDto dto,
+        [FromServices] Resources.PluginGate gate,
+        [FromServices] Resources.PluginGrantStore grants,
+        CancellationToken ct)
+    {
+        if (!await members.IsAdminAsync(id, User))
+        {
+            return Forbid();
+        }
+        var plugin = Resources.PluginCatalog.FindByName(name);
+        if (plugin is null || !gate.IsPluginEnabled(plugin.Name))
+        {
+            return NotFound();
+        }
+
+        await grants.SetProjectSettingsAsync(plugin.Name, id,
+            new Resources.PluginProjectSettings(dto.WithheldCapabilities, dto.SystemActorAllowed), ct);
+
+        var settings = await grants.GetProjectSettingsAsync(plugin.Name, id, ct);
+        return Ok(new ProjectPluginDto
+        {
+            Name = plugin.Name,
+            Enabled = gate.IsPluginEnabledForProject(plugin.Name, id),
+            EffectiveCapabilities = [.. await grants.EffectiveCapabilitiesAsync(plugin.Name, id, ct)],
+            WithheldCapabilities = [.. settings.Withheld],
+            RequiresSystemActor = plugin.Capabilities?.RequiresSystemActor ?? false,
+            SystemActorAllowed = settings.SystemActorAllowed,
+        });
     }
 
     // ---- Members ----

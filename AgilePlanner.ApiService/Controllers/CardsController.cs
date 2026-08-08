@@ -73,6 +73,35 @@ public class CardsController(
         return Ok(result);
     }
 
+    /// <summary>
+    /// The project's container cards (epics and any custom container type) with their contents
+    /// rolled up, plus the work that belongs to no container. Backs the Epics browse page, which
+    /// used to download every card in the project to derive the same thing client-side.
+    /// </summary>
+    [HttpGet("epics")]
+    public async Task<IActionResult> GetEpics([FromQuery] long projectId)
+    {
+        if (!await CanAccessProject(projectId))
+        {
+            return Forbid();
+        }
+        return Ok(await svc.GetEpicsAsync(projectId));
+    }
+
+    /// <summary>
+    /// The work inside one epic. Omit <paramref name="epicId"/> for the "no epic" bucket — work
+    /// belonging to no container, which is where things go missing.
+    /// </summary>
+    [HttpGet("epics/items")]
+    public async Task<IActionResult> GetEpicItems([FromQuery] long projectId, [FromQuery] long? epicId)
+    {
+        if (!await CanAccessProject(projectId))
+        {
+            return Forbid();
+        }
+        return Ok(await svc.GetEpicItemsAsync(projectId, epicId));
+    }
+
     [HttpGet]
     public async Task<IActionResult> GetAll(
         [FromQuery] long? boardId,
@@ -468,5 +497,45 @@ public class CardsController(
 
         var deleted = await svc.DeleteAsync(id);
         return deleted ? NoContent() : NotFound();
+    }
+
+    /// <summary>
+    /// The project's archive: closed work, or soft-deleted cards. Reading it needs project access
+    /// only — an archived card is ordinary project data, not a privileged record.
+    /// </summary>
+    [HttpGet("archive")]
+    public async Task<IActionResult> GetArchive([FromQuery] long projectId, [FromQuery] string? scope)
+    {
+        if (!await CanAccessProject(projectId))
+        {
+            return Forbid();
+        }
+        var deleted = string.Equals(scope, "deleted", StringComparison.OrdinalIgnoreCase);
+        return Ok(await svc.GetArchivedAsync(projectId, deleted));
+    }
+
+    /// <summary>
+    /// Brings a deleted card back, to the backlog — the recovery the settings page and the delete
+    /// dialog have always promised.
+    /// </summary>
+    /// <remarks>The gate resolves the project from the DELETED row: the usual card lookup filters
+    /// soft-deleted cards out, so it would refuse every restore.</remarks>
+    [HttpPost("{id:long}/restore")]
+    public async Task<IActionResult> Restore(long id)
+    {
+        var projectId = await svc.GetDeletedProjectIdAsync(id);
+        if (projectId is null)
+        {
+            // Not deleted, or never existed. Same answer either way: there is nothing here to bring
+            // back, and saying which would leak whether the id exists.
+            return NotFound();
+        }
+        if (!await CanEditProject(projectId.Value))
+        {
+            return Forbid();
+        }
+
+        var restored = await svc.RestoreAsync(id);
+        return restored is null ? NotFound() : Ok(restored);
     }
 }

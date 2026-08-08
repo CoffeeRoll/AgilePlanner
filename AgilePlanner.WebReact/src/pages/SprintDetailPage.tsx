@@ -1,0 +1,265 @@
+import { useState } from "react";
+import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Divider,
+  LinearProgress,
+  Stack,
+  Typography,
+} from "@mui/material";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import BarChartIcon from "@mui/icons-material/BarChart";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import EditIcon from "@mui/icons-material/Edit";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import {
+  useActivateSprintMutation,
+  useCompleteSprintMutation,
+  useGetCardsBySprintQuery,
+  useGetProjectQuery,
+  useGetSprintQuery,
+} from "../store/api";
+import { ProjectRole, SprintStatus, type CardDto, type SprintDto } from "../types";
+import { canEditProject } from "../permissions";
+import { apiErrorMessage } from "../apiError";
+import { completedAmount, sprintTotal, type Measure } from "../reports";
+import CardEditorDialog from "../components/CardEditorDialog";
+import MeasureToggle from "../components/MeasureToggle";
+import UserAvatar from "../components/UserAvatar";
+import WorkItemBrowser from "../components/WorkItemBrowser";
+import { useCardFlagMenu } from "../components/useCardFlagMenu";
+import CompleteSprintDialog from "../components/CompleteSprintDialog";
+import EditSprintDialog from "../components/EditSprintDialog";
+import { daysLeftLabel, statusChip } from "./SprintsPage";
+
+const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString() : null);
+
+/**
+ * One sprint, at its own URL: its progress, its lifecycle actions, and its contents as a
+ * filterable list. The route is the point — a sprint used to live in component state, so there was
+ * no way to link to one even though every card inside it has a ref.
+ */
+export default function SprintDetailPage() {
+  const { projectId: projectIdParam, sprintId: sprintIdParam } = useParams();
+  const projectId = Number(projectIdParam);
+  const sprintId = Number(sprintIdParam);
+  const navigate = useNavigate();
+
+  const { data: project } = useGetProjectQuery(projectId);
+  const { data: sprint, isLoading, isError } = useGetSprintQuery(sprintId);
+  const { data: cards = [] } = useGetCardsBySprintQuery(sprintId);
+
+  const [activateSprint] = useActivateSprintMutation();
+  const [completeSprint, { isLoading: completingBusy }] = useCompleteSprintMutation();
+
+  const [measure, setMeasure] = useState<Measure>("points");
+  const [completing, setCompleting] = useState<SprintDto | null>(null);
+  const [editing, setEditing] = useState<{ sprint: SprintDto; forActivation: boolean } | null>(null);
+  const [selected, setSelected] = useState<CardDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const isAdmin = project?.myRole === ProjectRole.Admin;
+  const canAct = canEditProject(project);
+  const fail = (e: unknown) => setError(apiErrorMessage(e));
+
+  const { openMenu, menu } = useCardFlagMenu({ canEdit: canAct, onOpen: setSelected, onError: fail });
+
+  const backToBrowse = `/projects/${projectId}/sprints`;
+
+  if (isLoading) return <Typography color="text.secondary">Loading…</Typography>;
+  if (isError || !sprint) {
+    return (
+      <Box>
+        <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse} sx={{ mb: 2 }}>
+          Sprints
+        </Button>
+        <Alert severity="error">That sprint couldn't be loaded — it may have been deleted.</Alert>
+      </Box>
+    );
+  }
+
+  // Computed from the real cards rather than the list enrichment: the detail has them anyway, and
+  // exact beats approximately-right when someone is looking at the number closely.
+  const total = sprintTotal(sprint, cards, measure);
+  const done = completedAmount(cards, measure);
+  const pct = total > 0 ? (done / total) * 100 : 0;
+  const unit = measure === "points" ? "pts" : "tasks";
+
+  const byState = new Map<string, number>();
+  for (const c of cards) byState.set(c.state, (byState.get(c.state) ?? 0) + 1);
+  const assignees = [
+    ...new Map(cards.filter((c) => c.assignedUserName != null).map((c) => [c.assignedUserName as string, c])).values(),
+  ];
+
+  const isDone = sprint.status === SprintStatus.Completed;
+  const daysLeft = sprint.isActive ? daysLeftLabel(sprint.endDate) : null;
+  const dates =
+    sprint.startDate || sprint.endDate
+      ? `${fmtDate(sprint.startDate) ?? "—"} – ${fmtDate(sprint.endDate) ?? "—"}`
+      : "No dates";
+
+  // Activation requires dates; when missing, open the editor (prefilled) instead of failing.
+  const requestActivate = () => {
+    if (!sprint.startDate || !sprint.endDate) {
+      setEditing({ sprint, forActivation: true });
+      return;
+    }
+    activateSprint(sprint.id).unwrap().catch(fail);
+  };
+
+  const confirmComplete = () => {
+    if (!completing) return;
+    completeSprint(completing.id)
+      .unwrap()
+      // A completed sprint drops out of the browse hub's default filter, so returning there beats
+      // leaving someone on a page that has quietly become history. Direct links still work.
+      .then(() => navigate(backToBrowse))
+      .catch((e) => {
+        setCompleting(null);
+        fail(e);
+      });
+  };
+
+  return (
+    <Box sx={{ maxWidth: 1100 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={1}>
+        <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse}>
+          Sprints
+        </Button>
+        <MeasureToggle value={measure} onChange={setMeasure} />
+      </Stack>
+
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1}>
+        <Box sx={{ minWidth: 0 }}>
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+            <Typography variant="h4" sx={{ overflowWrap: "anywhere" }}>
+              {sprint.name}
+            </Typography>
+            {statusChip(sprint)}
+            {daysLeft && (
+              <Typography variant="caption" color="text.secondary">
+                {daysLeft}
+              </Typography>
+            )}
+          </Stack>
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+            {dates} · {cards.length} item{cards.length === 1 ? "" : "s"}
+          </Typography>
+        </Box>
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+          {isAdmin && !isDone && (
+            <Button size="small" startIcon={<EditIcon />} onClick={() => setEditing({ sprint, forActivation: false })}>
+              Edit
+            </Button>
+          )}
+          {canAct && !sprint.isActive && !isDone && (
+            <Button size="small" variant="outlined" startIcon={<PlayArrowIcon />} onClick={requestActivate}>
+              Activate
+            </Button>
+          )}
+          {canAct && sprint.isActive && (
+            <Button
+              size="small"
+              variant="outlined"
+              color="success"
+              startIcon={<CheckCircleIcon />}
+              onClick={() => setCompleting(sprint)}
+            >
+              Complete
+            </Button>
+          )}
+          {isDone && (
+            <Button
+              size="small"
+              startIcon={<BarChartIcon />}
+              component={RouterLink}
+              to={`/projects/${projectId}/reports`}
+            >
+              Report
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+
+      {sprint.goal && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+          {sprint.goal}
+        </Typography>
+      )}
+
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 2 }}>
+        <LinearProgress variant="determinate" value={pct} sx={{ flexGrow: 1, height: 8, borderRadius: 4 }} />
+        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+          {Math.round(pct)}%
+        </Typography>
+      </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+        {done}/{total} {unit} done
+      </Typography>
+
+      {(byState.size > 0 || assignees.length > 0) && (
+        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
+          {[...byState].map(([state, count]) => (
+            <Chip key={state} size="small" variant="outlined" label={`${count} ${state}`} />
+          ))}
+          <Box sx={{ flexGrow: 1 }} />
+          {assignees.map((c) => (
+            <UserAvatar key={c.assignedUserName} name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={26} />
+          ))}
+        </Stack>
+      )}
+
+      <Divider sx={{ my: 2 }} />
+
+      <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+        Contents ({cards.length})
+      </Typography>
+      <WorkItemBrowser
+        cards={cards}
+        groupOptions={[
+          { value: "none", label: "No grouping" },
+          { value: "state", label: "State" },
+          { value: "assignee", label: "Assignee" },
+          { value: "epic", label: "Epic" },
+        ]}
+        emptyMessage="Nothing planned into this sprint yet."
+        onOpenCard={setSelected}
+        onCardContextMenu={openMenu}
+      />
+
+      {menu}
+
+      {completing && (
+        <CompleteSprintDialog
+          sprint={completing}
+          busy={completingBusy}
+          onConfirm={confirmComplete}
+          onClose={() => setCompleting(null)}
+          onOpenCard={(c) => {
+            setCompleting(null);
+            setSelected(c);
+          }}
+        />
+      )}
+
+      {editing && (
+        <EditSprintDialog
+          sprint={editing.sprint}
+          activationNote={editing.forActivation}
+          onClose={() => setEditing(null)}
+        />
+      )}
+
+      <CardEditorDialog card={selected} onClose={() => setSelected(null)} readOnly={!canAct} />
+    </Box>
+  );
+}

@@ -42,8 +42,10 @@ public sealed class ProvisionerWorker(
 
             // Confidential clients for the companion services. They share the realm, so every
             // realm user can sign in to Gitea and Wiki.js through Keycloak.
+            // Gitea's client carries a nickname mapper; see KeycloakAdminClient.GiteaClientMappers.
             await keycloak.EnsureConfidentialClientAsync(
-                options.Realm, options.GiteaClientId, options.GiteaClientSecret, stoppingToken);
+                options.Realm, options.GiteaClientId, options.GiteaClientSecret, stoppingToken,
+                KeycloakAdminClient.GiteaClientMappers());
             await keycloak.EnsureConfidentialClientAsync(
                 options.Realm, options.WikiClientId, options.WikiClientSecret, stoppingToken);
             await keycloak.EnsureConfidentialClientAsync(
@@ -61,18 +63,27 @@ public sealed class ProvisionerWorker(
                 options.Realm, adminId, "mattermost_id", MattermostId(options.DefaultUser.Username), stoppingToken);
             await keycloak.EnsureUserAttributeAsync(
                 options.Realm, adminId, "mattermost_username", MattermostUsername(options.DefaultUser.Username), stoppingToken);
+            await keycloak.EnsureUserAttributeAsync(
+                options.Realm, adminId, "gitea_username", GiteaUsername(options.DefaultUser.Username), stoppingToken);
             await SeedApplicationUserAsync(scope.ServiceProvider, adminId, options.DefaultUser, stoppingToken);
 
             // Non-admin member users for testing the normal and multi-user workflows. No admin
             // role, no project memberships — a project admin must add them before they can
-            // access anything.
-            foreach (var memberUser in options.MemberUsers)
+            // access anything. Opt-in: their passwords are literals in KeycloakOptions.
+            if (!options.SeedMemberUsers)
+            {
+                _logger.LogInformation(
+                    "Skipping the seeded member users; set Keycloak:SeedMemberUsers to add them.");
+            }
+            foreach (var memberUser in options.SeedMemberUsers ? options.MemberUsers : [])
             {
                 var memberId = await keycloak.EnsureUserAsync(memberUser, options.Realm, stoppingToken);
                 await keycloak.EnsureUserAttributeAsync(
                     options.Realm, memberId, "mattermost_id", MattermostId(memberUser.Username), stoppingToken);
                 await keycloak.EnsureUserAttributeAsync(
                     options.Realm, memberId, "mattermost_username", MattermostUsername(memberUser.Username), stoppingToken);
+                await keycloak.EnsureUserAttributeAsync(
+                    options.Realm, memberId, "gitea_username", GiteaUsername(memberUser.Username), stoppingToken);
                 await SeedApplicationUserAsync(scope.ServiceProvider, memberId, memberUser, stoppingToken);
             }
 
@@ -143,4 +154,21 @@ public sealed class ProvisionerWorker(
     /// </summary>
     private static string MattermostUsername(string username) =>
         string.Equals(username, "admin", StringComparison.OrdinalIgnoreCase) ? "sysadmin" : username;
+
+    /// <summary>
+    /// The account name Gitea should use for a realm user (exposed as the "gitea_username"
+    /// attribute and mapped into the SSO client's "nickname" claim, which is where Gitea is
+    /// configured to read it from). Identical to the realm username except for "admin", which
+    /// Gitea reserves for its own routes and refuses to create.
+    /// <para>
+    /// The substitute is "siteadmin" because that is the local Gitea administrator the
+    /// companion's oidc-setup.sh creates, with this same user's email. Signing in then fails
+    /// creation with "already exists" rather than "name is reserved", which is the difference
+    /// between Gitea linking the two accounts and returning a 500 — it only attempts the link
+    /// after the former. Rename it in one place and the other stops working, so the two are
+    /// deliberately spelled the same and cross-referenced.
+    /// </para>
+    /// </summary>
+    private static string GiteaUsername(string username) =>
+        string.Equals(username, "admin", StringComparison.OrdinalIgnoreCase) ? "siteadmin" : username;
 }

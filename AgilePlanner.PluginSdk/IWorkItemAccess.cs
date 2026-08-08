@@ -19,6 +19,9 @@ namespace AgilePlanner.PluginSdk;
 /// shared card UI, which needs the whole shape. A narrower projection would just force every
 /// caller to re-fetch the rest.
 /// </remarks>
+[Obsolete("Superseded by IPluginData<TPlugin>: data.AsUser(User).WorkItems.GetAsync(cardId, ct). " +
+    "This seam trusts the CALLING plugin to have authorized the project it passes; the data API " +
+    "resolves the item's owning project and checks for itself. See Specs/PluginDataAccess.md.")]
 public interface IWorkItemAccess
 {
     /// <summary>The work item, or null when it doesn't exist or isn't in
@@ -31,6 +34,9 @@ public interface IWorkItemAccess
 /// exposed to plugins. Scoped to the story-points field so a plugin can never touch anything else
 /// on a card, and project-scoped for the same reason as <see cref="IWorkItemAccess"/>.
 /// </summary>
+[Obsolete("Superseded by IPluginData<TPlugin>: data.AsUser(User).WorkItems.SetStoryPointsAsync(cardId, points, ct). " +
+    "The data API caps the write at the acting user's own rights, requires a granted capability, " +
+    "and records the plugin in the audit trail. See Specs/PluginDataAccess.md.")]
 public interface IEstimateWriter
 {
     /// <summary>Sets the work item's story points (clamped to ≥ 0), touching no other field.

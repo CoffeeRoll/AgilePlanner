@@ -54,7 +54,7 @@ public class PlanningPokerController(
         {
             return Forbid();
         }
-        return Ok(await svc.GetOpenSessionsAsync(projectId, ct));
+        return Ok(await svc.GetOpenSessionsAsync(projectId, User, ct));
     }
 
     [HttpPost]
@@ -73,7 +73,7 @@ public class PlanningPokerController(
         {
             return Forbid();
         }
-        var created = await svc.CreateAsync(dto.ProjectId, userId.Value, CurrentUser, ct);
+        var created = await svc.CreateAsync(dto.ProjectId, userId.Value, CurrentUser, User, ct);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
@@ -94,7 +94,7 @@ public class PlanningPokerController(
             return Forbid();
         }
         var viewerId = await access.ResolveUserIdAsync(User);
-        var session = await svc.GetSessionAsync(id, viewerId, ct);
+        var session = await svc.GetSessionAsync(id, viewerId, User, ct);
         return session is null ? NotFound() : Ok(session);
     }
 
@@ -110,7 +110,7 @@ public class PlanningPokerController(
         {
             return Forbid();
         }
-        var ok = await svc.SelectCardAsync(id, dto.CardId, ct);
+        var ok = await svc.SelectCardAsync(id, dto.CardId, User, ct);
         return ok ? NoContent() : BadRequest("The task must exist in this project and the session must be open.");
     }
 
@@ -184,7 +184,7 @@ public class PlanningPokerController(
         {
             return Forbid();
         }
-        var ok = await svc.ApplyPointsAsync(id, dto.Points, CurrentUser, ct);
+        var ok = await svc.ApplyPointsAsync(id, dto.Points, User, ct);
         return ok ? NoContent() : BadRequest("The session must be open with a task selected.");
     }
 

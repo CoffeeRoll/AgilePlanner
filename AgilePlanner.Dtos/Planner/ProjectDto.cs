@@ -57,6 +57,13 @@ namespace AgilePlanner.Dtos.Planner
         /// <summary>Setting resolved through the parent chain (default: archive).</summary>
         public bool EffectiveArchiveDeletedCards { get; set; } = true;
 
+        /// <summary>Raw setting: true=ask before closing outside the board, false=never ask,
+        /// null=inherit.</summary>
+        public bool? ConfirmDirectClose { get; set; }
+
+        /// <summary>Setting resolved through the parent chain (default: ask).</summary>
+        public bool EffectiveConfirmDirectClose { get; set; } = true;
+
         /// <summary>Names of plugins turned off for this project (system-disabled plugins
         /// are off everywhere and are not listed here).</summary>
         public List<string> DisabledPlugins { get; set; } = new();

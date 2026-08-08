@@ -59,6 +59,7 @@ public partial class Program
 
         // Register repositories with the dependency injection container.
         builder.Services.AddScoped<ICardRepository, CardRepository>();
+        builder.Services.AddScoped<Repositories.AuditReader>();
         builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
         builder.Services.AddScoped<IBoardRepository, BoardRepository>();
         builder.Services.AddScoped<IColumnRepository, ColumnRepository>();
@@ -107,14 +108,34 @@ public partial class Program
         // SDK-facing IResourceGraph (the subject-agnostic surface feature plugins consume).
         builder.Services.AddScoped<ResourceService>();
         builder.Services.AddScoped<IResourceService>(sp => sp.GetRequiredService<ResourceService>());
+        // IResourceGraph is now what IPluginData's Graph area calls THROUGH, after authorizing.
+        // Still injectable directly for out-of-tree plugins mid-migration — see its [Obsolete].
+#pragma warning disable CS0618
         builder.Services.AddScoped<IResourceGraph>(sp => sp.GetRequiredService<ResourceService>());
+#pragma warning restore CS0618
         // Host-context contracts for plugin controllers (membership gates + plugin-gate view),
         // plus the narrow work-item seams feature plugins use to reference core data.
         builder.Services.AddScoped<IProjectAccess, ProjectAccessAdapter>();
         builder.Services.AddScoped<IPluginGate, PluginGateAdapter>();
+        builder.Services.AddScoped<IUserDirectory, UserDirectoryAdapter>();
+        // Superseded by IPluginData (Specs/PluginDataAccess.md) and unused in-tree. Still registered
+        // so an out-of-tree plugin built against them keeps working while it migrates.
+#pragma warning disable CS0618
         builder.Services.AddScoped<IWorkItemAccess, WorkItemAccessAdapter>();
         builder.Services.AddScoped<IEstimateWriter, EstimateWriterAdapter>();
-        builder.Services.AddScoped<IUserDirectory, UserDirectoryAdapter>();
+#pragma warning restore CS0618
+        // Authorized plugin data access (Specs/PluginDataAccess.md). Every plugin data operation
+        // funnels through PluginAuthorizer — the single implementation of the enforcement rule.
+        builder.Services.AddScoped<IPluginEnablement, PluginEnablementAdapter>();
+        builder.Services.AddScoped<PluginGrantStore>();
+        builder.Services.AddScoped<IPluginGrantStore>(sp => sp.GetRequiredService<PluginGrantStore>());
+        builder.Services.AddScoped<PluginAuthorizer>();
+        builder.Services.AddScoped<OwningProjectResolver>();
+        builder.Services.AddScoped<PluginDataDependencies>();
+        builder.Services.AddScoped<IPluginDataFactory, PluginDataFactory>();
+        // Lets lifecycle hooks and field contributors tell a plugin's write from a person's, so they
+        // can decline to react to their own (Specs/PluginDataAccess.md §E).
+        builder.Services.AddScoped<IChangeOrigin, ChangeOrigin>();
 
         // Dynamically load plugin assemblies (each registers its own providers/services).
         PluginLoader.LoadPlugins(builder);
@@ -146,7 +167,13 @@ public partial class Program
         // a generic, one-time seam: any plugin that ships controllers is picked up with no core edit.
         // A plugin that can't contribute a part is logged and skipped — one bad plugin never breaks
         // the host (matching the loader's own contract).
-        var mvcBuilder = builder.Services.AddControllers();
+        var mvcBuilder = builder.Services.AddControllers(options =>
+        {
+            // A plugin refusal is a 403 (or a 429), not a 500. Registered here rather than per
+            // controller because plugin controllers arrive as application parts below — anything
+            // they have to opt into is something one of them will miss.
+            options.Filters.Add<PluginExceptionFilter>();
+        });
         foreach (var plugin in Resources.PluginCatalog.Plugins)
         {
             try
@@ -188,6 +215,10 @@ public partial class Program
         // Enable authentication and authorization middleware.
         app.UseAuthentication();
         app.UseAuthorization();
+
+        // Attribute every write to the caller. After authentication (the principal must exist) and
+        // before anything that writes, so the audit trail never has to be remembered per endpoint.
+        app.UseAuditAttribution();
 
         // Map controller routes.
         app.MapControllers();

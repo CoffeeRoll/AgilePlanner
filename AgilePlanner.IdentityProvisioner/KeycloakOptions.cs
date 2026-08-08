@@ -30,10 +30,24 @@ public class KeycloakOptions
     public DefaultUserOptions DefaultUser { get; set; } = new();
 
     /// <summary>
+    /// Whether to seed <see cref="MemberUsers"/>. OFF unless something asks for them, because
+    /// their passwords are the literals below — fine for a development stack on a laptop, and
+    /// three known-credential accounts on anything reachable. The AppHost opts in; a real
+    /// deployment leaves it alone and adds people through Keycloak.
+    /// <para>
+    /// Note the default cannot simply be an empty <see cref="MemberUsers"/> list overridden in
+    /// development: the configuration binder APPENDS to an existing collection rather than
+    /// replacing it, so a populated default here could never be cleared by configuration. It
+    /// takes a separate flag.
+    /// </para>
+    /// </summary>
+    public bool SeedMemberUsers { get; set; }
+
+    /// <summary>
     /// Non-admin users for exercising the normal (non-admin) and multi-user workflows
     /// (e.g. planning poker needs several voters). They are NOT granted the realm "admin"
     /// role and start with no project memberships, so a project admin must add them
-    /// before they can access anything.
+    /// before they can access anything. Only seeded when <see cref="SeedMemberUsers"/> is set.
     /// </summary>
     public List<DefaultUserOptions> MemberUsers { get; set; } =
     [

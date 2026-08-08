@@ -75,6 +75,9 @@ export interface ProjectDto {
   key: string;
   archiveDeletedCards?: boolean | null;
   effectiveArchiveDeletedCards: boolean;
+  /** Ask before closing a work item outside the board; null inherits. Default: ask. */
+  confirmDirectClose?: boolean | null;
+  effectiveConfirmDirectClose: boolean;
   type: ProjectType;
   parentProjectId?: number | null;
   /** Name of the parent program (enriched), for "this project is parented" notices. */
@@ -185,6 +188,17 @@ export interface CardDto {
   assignedUserName?: string | null;
   assignedUserImageUrl?: string | null;
   commentCount: number;
+  /** For a CONTAINER card (epic or custom container): how much work sits inside it. Enriched by
+   * the epics endpoint only — 0 everywhere else. Direct members only, so a subtask counts toward
+   * its parent rather than its parent's epic. See Specs/EpicsPage.md. */
+  itemCount: number;
+  doneItemCount: number;
+  totalPoints: number;
+  donePoints: number;
+  /** Who deleted this and when, from the audit trail. Enriched by the archive endpoint only;
+   * null for rows deleted before the trail existed — show "deleted" without a name. */
+  deletedByName?: string | null;
+  deletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   createdByName: string;
@@ -518,9 +532,26 @@ export interface SprintDto {
   isActive: boolean;
   status: SprintStatus;
   committedPoints?: number | null;
+  /** Contents roll-up, enriched on LIST responses only — so the browse list never fetches a
+   * sprint's cards just to draw a progress bar. See Specs/SprintsPage.md. */
+  itemCount: number;
+  doneItemCount: number;
+  /** Raw live sums. The "prefer committedPoints when a completed sprint captured a scope" rule is
+   * presentation and lives in sprintBrowse.ts / reports.ts, not on the server. */
+  totalPoints: number;
+  donePoints: number;
   completedAt?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** The Epics browse response: container cards plus the work belonging to none of them. */
+export interface EpicsResultDto {
+  epics: CardDto[];
+  unassignedItemCount: number;
+  unassignedDoneItemCount: number;
+  unassignedTotalPoints: number;
+  unassignedDonePoints: number;
 }
 
 export interface CardCommentDto {
@@ -641,6 +672,25 @@ export interface PluginStateDto {
   assemblyName: string;
   enabled: boolean;
   providerKeys: string[];
+  /** Core-data capabilities the plugin says it cannot work without. */
+  requiredCapabilities: string[];
+  /** Capabilities it uses when available and degrades without. */
+  optionalCapabilities: string[];
+  /** Whether it asks to act with no user present. Declaring this grants nothing — each
+   * project opts in separately. */
+  requiresSystemActor: boolean;
+  /** Why the plugin says it needs these, shown at approval time. */
+  capabilityRationale?: string | null;
+  /** Capabilities the plugin can currently use — approved by an admin, or from installing it. */
+  grantedCapabilities: string[];
+  /** True when nobody has reviewed this plugin yet, so what it holds came from being installed
+   * rather than from a decision. Approving or revoking once clears it. */
+  autoGranted: boolean;
+  /** Requested capabilities that are never granted on install and always need an explicit yes. */
+  capabilitiesNeedingApproval: string[];
+  /** True when the request grew since it was last approved. What it already had keeps working;
+   * the new request is denied until approved. */
+  needsReapproval: boolean;
 }
 
 // ---- request payloads ----
@@ -829,6 +879,8 @@ export interface UpdateProjectDto {
   type: ProjectType;
   parentProjectId?: number | null;
   archiveDeletedCards?: boolean | null;
+  /** Ask before closing a work item outside the board; null inherits. */
+  confirmDirectClose?: boolean | null;
   /** true=everyone can view read-only, false=members only, null/omitted=unchanged. */
   isPublic?: boolean | null;
   // Feature toggles; null/omitted leaves the current value unchanged.
@@ -870,6 +922,15 @@ export interface PipelineRunResultDto {
 export interface ProjectPluginDto {
   name: string;
   enabled: boolean;
+  /** Capabilities available here (system-approved, minus anything this project withheld). */
+  effectiveCapabilities: string[];
+  /** Capabilities this project has withheld from the plugin. */
+  withheldCapabilities: string[];
+  /** Whether the plugin asks to act without a user; when false there is nothing to decide. */
+  requiresSystemActor: boolean;
+  /** Whether THIS project lets it act without a user. Default false — an affirmative,
+   * per-project decision. */
+  systemActorAllowed: boolean;
 }
 
 export interface UpdateSprintDto {

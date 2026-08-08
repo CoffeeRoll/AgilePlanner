@@ -53,7 +53,7 @@ public sealed class CreatedBranchDto
 [Route("api/v1/repos")]
 public sealed class ReposController(
     IRepositoryProvider _repos,
-    IResourceGraph _graph,
+    IPluginData<GiteaPlugin> _data,
     IProjectAccess _access,
     IPluginGate _gate) : PluginControllerBase
 {
@@ -125,8 +125,8 @@ public sealed class ReposController(
         // like before: a failed link never fails the created branch.
         if (!string.IsNullOrWhiteSpace(dto.CardRef) && result.Branch.Url is not null)
         {
-            await _graph.AttachAsync(dto.ProjectId, dto.CardRef,
-                new AttachResourceDto { Input = result.Branch.Url, Relation = "has branch" }, CurrentUser, ct);
+            await _data.AsUser(User).Graph.AttachAsync(dto.ProjectId, dto.CardRef,
+                new AttachResourceDto { Input = result.Branch.Url, Relation = "has branch" }, ct);
         }
 
         return Ok(new CreatedBranchDto { Name = result.Branch.Name, Url = result.Branch.Url });

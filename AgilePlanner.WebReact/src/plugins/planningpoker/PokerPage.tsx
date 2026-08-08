@@ -34,6 +34,7 @@ import {
   useSelectPokerCardMutation,
 } from "../../store/api";
 import type { PokerSessionDto } from "../../types";
+import { apiErrorMessage } from "../../apiError";
 import { canEditProject } from "../../permissions";
 import UserAvatar from "../../components/UserAvatar";
 import CardEditorDialog from "../../components/CardEditorDialog";
@@ -108,7 +109,7 @@ function PokerLobby({
       const created = await createSession({ projectId }).unwrap();
       onJoin(created.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't start the room.");
+      setError(apiErrorMessage(e, "Couldn't start the room."));
     }
   };
 
@@ -189,7 +190,7 @@ function PokerRoom({
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setError(apiErrorMessage(e));
     }
   };
 
@@ -316,7 +317,7 @@ function VotingColumn({
     try {
       await fn();
     } catch (e) {
-      onError(e instanceof Error ? e.message : "Something went wrong.");
+      onError(apiErrorMessage(e));
     }
   };
 

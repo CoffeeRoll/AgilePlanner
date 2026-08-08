@@ -31,6 +31,7 @@ import {
   useDeleteProjectMutation,
   useGetMembersQuery,
   useGetProjectPluginsQuery,
+  useSetProjectPluginSettingsMutation,
   useGetProjectQuery,
   useGetUsersQuery,
   useGetWorkflowQuery,
@@ -41,7 +42,7 @@ import {
   useUpdateMemberRoleMutation,
   useUpdateProjectMutation,
 } from "../store/api";
-import { CardType, ProjectRole, ProjectType, type UserDto } from "../types";
+import { CardType, ProjectRole, ProjectType, type ProjectPluginDto, type UserDto } from "../types";
 import { cardTypeLabel, projectTypeLabel } from "../labels";
 import { useDebounced } from "../hooks/useDebounced";
 import UserAvatar from "../components/UserAvatar";
@@ -77,6 +78,7 @@ export default function ProjectSettingsPage() {
   const userTerm = useDebounced(addUser && userSearch === userLabel(addUser) ? "" : userSearch);
   const { data: users = [] } = useGetUsersQuery(userTerm, { skip: !isAdmin });
   const [deleteBehavior, setDeleteBehavior] = useState("inherit"); // inherit | archive | delete
+  const [closeBehavior, setCloseBehavior] = useState("inherit");
   const [visibility, setVisibility] = useState("public"); // public | members
   const [feat, setFeat] = useState({
     sprints: true,
@@ -97,6 +99,9 @@ export default function ProjectSettingsPage() {
     if (project) {
       setDeleteBehavior(
         project.archiveDeletedCards == null ? "inherit" : project.archiveDeletedCards ? "archive" : "delete",
+      );
+      setCloseBehavior(
+        project.confirmDirectClose == null ? "inherit" : project.confirmDirectClose ? "ask" : "never",
       );
       setVisibility(project.isPublic ? "public" : "members");
       setFeat({
@@ -119,7 +124,9 @@ export default function ProjectSettingsPage() {
     project != null &&
     (visibility !== (project.isPublic ? "public" : "members") ||
       deleteBehavior !==
-        (project.archiveDeletedCards == null ? "inherit" : project.archiveDeletedCards ? "archive" : "delete"));
+        (project.archiveDeletedCards == null ? "inherit" : project.archiveDeletedCards ? "archive" : "delete") ||
+      closeBehavior !==
+        (project.confirmDirectClose == null ? "inherit" : project.confirmDirectClose ? "ask" : "never"));
   const featuresDirty =
     project != null &&
     (feat.sprints !== project.enableSprints ||
@@ -155,6 +162,7 @@ export default function ProjectSettingsPage() {
           description: project.description,
           type: project.type,
           archiveDeletedCards: project.archiveDeletedCards ?? null,
+          confirmDirectClose: project.confirmDirectClose ?? null,
           enableSprints: feat.sprints,
           enableEpics: feat.epics,
           enableStoryPoints: feat.storyPoints,
@@ -178,6 +186,7 @@ export default function ProjectSettingsPage() {
           description: project.description,
           type: project.type,
           archiveDeletedCards: deleteBehavior === "inherit" ? null : deleteBehavior === "archive",
+          confirmDirectClose: closeBehavior === "inherit" ? null : closeBehavior === "ask",
           isPublic: visibility === "public",
         },
       }).unwrap();
@@ -274,6 +283,20 @@ export default function ProjectSettingsPage() {
             <MenuItem value="delete">Delete permanently</MenuItem>
           </TextField>
 
+          <TextField
+            select
+            label="Closing tasks"
+            value={closeBehavior}
+            onChange={(e) => setCloseBehavior(e.target.value)}
+            helperText={`Confirm before closing a task from the card editor rather than the board. Currently effective: ${
+              project.effectiveConfirmDirectClose ? "ask" : "don't ask"
+            }. Dragging on the board is never interrupted.`}
+          >
+            <MenuItem value="inherit">Inherit{project.parentProjectId != null ? " from parent" : " (default: ask)"}</MenuItem>
+            <MenuItem value="ask">Ask before closing</MenuItem>
+            <MenuItem value="never">Close without asking</MenuItem>
+          </TextField>
+
           <Box>
             <Button variant="contained" onClick={saveBehavior} disabled={!generalDirty || savingBehavior}>
               {savingBehavior ? "Saving…" : "Save"}
@@ -336,22 +359,27 @@ export default function ProjectSettingsPage() {
                 Plugins enabled on this server. Turning one off here hides its references,
                 search results, and actions in this project only.
               </Typography>
-              <Stack spacing={0.5}>
+              <Stack spacing={1}>
                 {projectPlugins.map((p) => (
-                  <FormControlLabel
-                    key={p.name}
-                    control={
-                      <Switch
-                        checked={!pluginsOff.includes(p.name)}
-                        onChange={(_, on) =>
-                          setPluginsOff((prev) =>
-                            on ? prev.filter((n) => n !== p.name) : [...prev, p.name],
-                          )
-                        }
-                      />
-                    }
-                    label={p.name}
-                  />
+                  <Box key={p.name}>
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={!pluginsOff.includes(p.name)}
+                          onChange={(_, on) =>
+                            setPluginsOff((prev) =>
+                              on ? prev.filter((n) => n !== p.name) : [...prev, p.name],
+                            )
+                          }
+                        />
+                      }
+                      label={p.name}
+                    />
+                    {/* Acting with no user is this project's own call — see below. */}
+                    {p.requiresSystemActor && !pluginsOff.includes(p.name) && (
+                      <UnattendedToggle projectId={projectId} plugin={p} />
+                    )}
+                  </Box>
                 ))}
               </Stack>
             </Box>
@@ -631,6 +659,53 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
         Deleting a state never touches its tasks — they appear in the board's "Off-board tasks" list until
         they're dragged into a column.
       </Typography>
+    </Box>
+  );
+}
+
+/**
+ * Whether a plugin may act in THIS project with no user present (Specs/PluginDataAccess.md D1).
+ *
+ * Deliberately separate from the plugin's on/off switch, and off by default: enabling a plugin
+ * says "I want its features here", which is bounded by whoever is using it. Letting it act
+ * unattended removes that ceiling, so it is its own affirmative decision — and system approval
+ * only says the plugin may do this somewhere, not that it may do it here.
+ *
+ * Saved immediately rather than with the Save button, because it is a permission rather than a
+ * preference and shouldn't be ambiguous about whether it took effect.
+ */
+function UnattendedToggle({ projectId, plugin }: { projectId: number; plugin: ProjectPluginDto }) {
+  const [save, { isLoading }] = useSetProjectPluginSettingsMutation();
+
+  return (
+    <Box sx={{ pl: 4, pb: 0.5 }}>
+      <FormControlLabel
+        control={
+          <Switch
+            size="small"
+            checked={plugin.systemActorAllowed}
+            disabled={isLoading}
+            onChange={(_, on) =>
+              void save({
+                projectId,
+                name: plugin.name,
+                withheldCapabilities: plugin.withheldCapabilities,
+                systemActorAllowed: on,
+              })
+            }
+          />
+        }
+        label={
+          <Box>
+            <Typography variant="body2">Allow this plugin to act on its own, without a user</Typography>
+            <Typography variant="caption" color="text.secondary">
+              Needed for background automation. Anything it does is recorded as done by the plugin.
+              {plugin.effectiveCapabilities.length > 0 &&
+                ` It may: ${plugin.effectiveCapabilities.join(", ")}.`}
+            </Typography>
+          </Box>
+        }
+      />
     </Box>
   );
 }

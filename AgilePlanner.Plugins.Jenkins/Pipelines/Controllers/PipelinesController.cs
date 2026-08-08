@@ -34,7 +34,7 @@ public class PipelinesController(
         {
             return Forbid();
         }
-        return Ok(await svc.GetByProjectAsync(projectId, ct));
+        return Ok(await svc.GetByProjectAsync(projectId, User, ct));
     }
 
     [HttpGet("{id:long}")]
@@ -148,7 +148,7 @@ public class PipelinesController(
         if (!string.IsNullOrWhiteSpace(result.Url))
         {
             var link = await svc.AttachReferenceAsync(
-                id, new AttachResourceDto { Input = result.Url }, CurrentUser, ct);
+                id, new AttachResourceDto { Input = result.Url }, User, ct);
             await svc.SetJobUrlAsync(id, link?.Resource.Url ?? result.Url);
         }
 

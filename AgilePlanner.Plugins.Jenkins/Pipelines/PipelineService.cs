@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -14,7 +15,7 @@ public interface IPipelineService
 {
     Task<long?> GetProjectIdAsync(long id);
     Task<PipelineDto?> GetDtoAsync(long id);
-    Task<IReadOnlyList<PipelineDto>> GetByProjectAsync(long projectId, CancellationToken ct = default);
+    Task<IReadOnlyList<PipelineDto>> GetByProjectAsync(long projectId, ClaimsPrincipal user, CancellationToken ct = default);
     Task<PipelineDto> AddAsync(CreatePipelineDto dto, string createdBy);
     Task<PipelineDto?> UpdateAsync(long id, UpdatePipelineDto dto);
 
@@ -25,22 +26,25 @@ public interface IPipelineService
     Task<bool> DeleteAsync(long id);
 
     /// <summary>The pipeline's references (both edge directions) from the shared graph.</summary>
-    Task<IReadOnlyList<ResourceLinkDto>> GetReferencesAsync(long id, CancellationToken ct);
+    Task<IReadOnlyList<ResourceLinkDto>> GetReferencesAsync(long id, ClaimsPrincipal user, CancellationToken ct);
 
     /// <summary>Resolves the input and links it to the pipeline's graph node; null when nothing
     /// could resolve it (or the pipeline doesn't exist). Idempotent.</summary>
-    Task<ResourceLinkDto?> AttachReferenceAsync(long id, AttachResourceDto dto, string createdBy, CancellationToken ct);
+    Task<ResourceLinkDto?> AttachReferenceAsync(
+        long id, AttachResourceDto dto, ClaimsPrincipal user, CancellationToken ct);
 }
 
 /// <summary>
 /// Pipeline definitions (Jenkinsfiles) as first-class project artifacts — owned entirely by this
-/// plugin (own schema, own controllers). Pipelines join the shared reference graph through the
-/// SDK's <see cref="IResourceGraph"/> (subject uri "agileplanner://pipeline/{id}"), which is also
+/// plugin (own schema, own controllers). Pipelines join the shared reference graph through
+/// <see cref="IPluginData{TPlugin}"/> (subject uri "agileplanner://pipeline/{id}"), which is also
 /// how the browse list reads each pipeline's own CI-job status.
 /// </summary>
+/// <remarks>Graph-touching methods take the caller's principal: access is checked per call against
+/// the acting user, so there is no ambient caller to get it wrong.</remarks>
 public class PipelineService(
     IPipelineRepository _pipelines,
-    IResourceGraph _graph,
+    IPluginData<JenkinsPlugin> _data,
     ILogger<PipelineService> _logger) : IPipelineService
 {
     /// <summary>Starter declarative Jenkinsfile for new pipelines.</summary>
@@ -85,7 +89,8 @@ public class PipelineService(
         return pipeline is null ? null : ToDto(pipeline);
     }
 
-    public async Task<IReadOnlyList<PipelineDto>> GetByProjectAsync(long projectId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<PipelineDto>> GetByProjectAsync(
+        long projectId, ClaimsPrincipal user, CancellationToken ct = default)
     {
         var pipelines = await _pipelines.GetByProjectAsync(projectId);
         if (pipelines.Count == 0)
@@ -98,7 +103,7 @@ public class PipelineService(
         // show "not run yet" until their first Run creates and links their job.
         var ownUrls = pipelines.Where(p => p.JobUrl != null).Select(p => p.JobUrl!).ToList();
         var ownJobs = ownUrls.Count > 0
-            ? await FreshRefsByUrlAsync(projectId, ownUrls, ct)
+            ? await FreshRefsByUrlAsync(_data.AsUser(user).Graph, projectId, ownUrls, ct)
             : new Dictionary<string, ResourceRefDto>();
 
         return pipelines.Select(p =>
@@ -123,10 +128,26 @@ public class PipelineService(
     /// than <see cref="StatusTtl"/> are re-resolved through their provider so the list (and the
     /// client's poll while a build runs) reflect the latest build. Resilient — a CI hiccup on one
     /// job leaves its last-known status rather than failing the whole list.</summary>
+    /// <remarks>
+    /// Status is DECORATION; the list of pipelines is the function. So a denied <c>graph:read</c> —
+    /// the plugin's capabilities not approved yet, or withheld for this project — degrades to "no
+    /// status shown" rather than taking the whole page down with it. Refusing a read the caller
+    /// never explicitly asked for is not a reason to show them nothing.
+    /// </remarks>
     private async Task<Dictionary<string, ResourceRefDto>> FreshRefsByUrlAsync(
-        long projectId, IReadOnlyCollection<string> urls, CancellationToken ct)
+        IGraphData graph, long projectId, IReadOnlyCollection<string> urls, CancellationToken ct)
     {
-        var refs = new Dictionary<string, ResourceRefDto>(await _graph.GetRefsByUrlsAsync(projectId, urls, ct));
+        Dictionary<string, ResourceRefDto> refs;
+        try
+        {
+            refs = new Dictionary<string, ResourceRefDto>(await graph.GetRefsByUrlsAsync(projectId, urls, ct));
+        }
+        catch (PluginAccessDeniedException ex)
+        {
+            _logger.LogDebug("Pipeline status enrichment skipped: {Message}", ex.Message);
+            return [];
+        }
+
         var now = DateTime.UtcNow;
         foreach (var (url, job) in refs.ToList())
         {
@@ -137,7 +158,7 @@ public class PipelineService(
             }
             try
             {
-                var fresh = await _graph.RefreshAsync(job.Id, ct);
+                var fresh = await graph.RefreshAsync(job.Id, ct);
                 if (fresh is not null)
                 {
                     refs[url] = fresh;
@@ -197,24 +218,25 @@ public class PipelineService(
 
     public Task<bool> DeleteAsync(long id) => _pipelines.DeleteAsync(id);
 
-    public async Task<IReadOnlyList<ResourceLinkDto>> GetReferencesAsync(long id, CancellationToken ct)
+    public async Task<IReadOnlyList<ResourceLinkDto>> GetReferencesAsync(
+        long id, ClaimsPrincipal user, CancellationToken ct)
     {
         var pipeline = await _pipelines.GetByIdAsync(id);
         return pipeline is null
             ? []
-            : await _graph.GetForSubjectAsync(pipeline.ProjectId, SubjectUri(id), ct);
+            : await _data.AsUser(user).Graph.GetForSubjectAsync(pipeline.ProjectId, SubjectUri(id), ct);
     }
 
     public async Task<ResourceLinkDto?> AttachReferenceAsync(
-        long id, AttachResourceDto dto, string createdBy, CancellationToken ct)
+        long id, AttachResourceDto dto, ClaimsPrincipal user, CancellationToken ct)
     {
         var pipeline = await _pipelines.GetByIdAsync(id);
         if (pipeline is null)
         {
             return null;
         }
-        return await _graph.AttachAsync(
-            pipeline.ProjectId, PipelineResourceProvider.Describe(pipeline), dto, createdBy, ct);
+        return await _data.AsUser(user).Graph.AttachAsync(
+            pipeline.ProjectId, PipelineResourceProvider.Describe(pipeline), dto, ct);
     }
 
     internal static PipelineDto ToDto(Pipeline p) => new()

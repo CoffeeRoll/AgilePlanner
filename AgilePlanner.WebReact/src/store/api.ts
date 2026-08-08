@@ -12,6 +12,7 @@ import type {
   CardLinkDto,
   CardType,
   CardTypeDefinitionDto,
+  EpicsResultDto,
   UpsertCardTypeDto,
   CreateCardLinkDto,
   CreateLinkTypeDto,
@@ -138,6 +139,18 @@ export const api = createApi({
       query: (id) => `projects/${id}/plugins`,
       providesTags: ["ProjectPlugins"],
     }),
+    // A project admin narrowing a plugin here, and deciding whether it may act with NO user.
+    setProjectPluginSettings: build.mutation<
+      ProjectPluginDto,
+      { projectId: number; name: string; withheldCapabilities: string[]; systemActorAllowed: boolean }
+    >({
+      query: ({ projectId, name, ...body }) => ({
+        url: `projects/${projectId}/plugins/${encodeURIComponent(name)}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["ProjectPlugins"],
+    }),
     // Card types + capabilities for a project (built-ins + inherited custom types).
     getCardTypes: build.query<CardTypeDefinitionDto[], number>({
       query: (projectId) => `projects/${projectId}/card-types`,
@@ -244,6 +257,29 @@ export const api = createApi({
     getProjectCards: build.query<CardDto[], number>({
       query: (projectId) => `cards?projectId=${projectId}`,
       providesTags: ["Cards"],
+    }),
+    // The Epics browse hub: container cards with their contents rolled up, plus the no-epic
+    // bucket. Rides the Cards tag because moving a card between epics changes these numbers.
+    getProjectEpics: build.query<EpicsResultDto, number>({
+      query: (projectId) => `cards/epics?projectId=${projectId}`,
+      providesTags: ["Cards"],
+    }),
+    // One epic's work. Omit epicId for the "no epic" bucket.
+    getEpicItems: build.query<CardDto[], { projectId: number; epicId?: number }>({
+      query: ({ projectId, epicId }) =>
+        `cards/epics/items?projectId=${projectId}${epicId != null ? `&epicId=${epicId}` : ""}`,
+      providesTags: ["Cards"],
+    }),
+    // The Archive: closed work, or soft-deleted cards.
+    getArchive: build.query<CardDto[], { projectId: number; scope: "closed" | "deleted" }>({
+      query: ({ projectId, scope }) => `cards/archive?projectId=${projectId}&scope=${scope}`,
+      providesTags: ["Cards"],
+    }),
+    // Brings a deleted card back, to the backlog — the recovery the settings page has always
+    // promised and which had no implementation until now.
+    restoreCard: build.mutation<CardDto, number>({
+      query: (id) => ({ url: `cards/${id}/restore`, method: "POST" }),
+      invalidatesTags: ["Cards", "Sprints"],
     }),
     // Typeahead: filtered and capped server-side so dropdowns never pull every card.
     // Omitting projectId searches ACROSS every project the caller can access (used for
@@ -555,6 +591,16 @@ export const api = createApi({
       // Toggling changes which providers exist and how references resolve/search.
       invalidatesTags: ["SystemPlugins", "Providers", "Resources"],
     }),
+    // Approve what a plugin may do with core data. Recorded against its CURRENT request, so a
+    // plugin that later asks for more needs approving again.
+    setPluginGrants: build.mutation<PluginStateDto, { name: string; capabilities: string[] }>({
+      query: ({ name, capabilities }) => ({
+        url: `system/plugins/${encodeURIComponent(name)}/grants`,
+        method: "PUT",
+        body: { capabilities },
+      }),
+      invalidatesTags: ["SystemPlugins", "ProjectPlugins"],
+    }),
 
     // ---- Workflows (per project, per card type; New/Closed are fixed) ----
     getWorkflow: build.query<WorkflowStateDto[], { projectId: number; cardType: CardType }>({
@@ -665,6 +711,12 @@ export const api = createApi({
     getSprints: build.query<SprintDto[], number>({
       query: (projectId) => `sprints?projectId=${projectId}`,
       providesTags: ["Sprints"],
+    }),
+    // Single sprint, for the /sprints/{id} route. Rides Cards as well as Sprints: the detail's
+    // header counts change when work moves in or out of it.
+    getSprint: build.query<SprintDto, number>({
+      query: (id) => `sprints/${id}`,
+      providesTags: ["Sprints", "Cards"],
     }),
     createSprint: build.mutation<SprintDto, CreateSprintDto>({
       query: (body) => ({ url: "sprints", method: "POST", body }),
@@ -804,6 +856,10 @@ export const {
   useGetSprintScopeEventsQuery,
   useGetMyCardsQuery,
   useGetProjectCardsQuery,
+  useGetProjectEpicsQuery,
+  useGetEpicItemsQuery,
+  useGetArchiveQuery,
+  useRestoreCardMutation,
   useSearchCardsQuery,
   useQueryCardsQuery,
   useGetCardQuery,
@@ -863,6 +919,8 @@ export const {
   useDeleteStageTemplateMutation,
   useGetSystemPluginsQuery,
   useSetPluginEnabledMutation,
+  useSetPluginGrantsMutation,
+  useSetProjectPluginSettingsMutation,
   useGetLinkTypesQuery,
   useAddLinkTypeMutation,
   useDeleteLinkTypeMutation,
@@ -885,6 +943,7 @@ export const {
   useAssignCardSprintMutation,
   useDeleteCardMutation,
   useGetSprintsQuery,
+  useGetSprintQuery,
   useCreateSprintMutation,
   useUpdateSprintMutation,
   useActivateSprintMutation,

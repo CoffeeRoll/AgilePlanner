@@ -1,11 +1,65 @@
 ﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace AgilePlanner.DataAccess.PlannerContext.Data
 {
     public class ApplicationDbContext : DbContext
     {
+        /// <summary>
+        /// Who is responsible for the changes this context saves. Set once per request (see the
+        /// host's audit middleware) and overridden around a plugin's writes, so every
+        /// <see cref="AuditEntry"/> is attributed correctly.
+        /// </summary>
+        /// <remarks>Defaults to <see cref="AuditActor.System"/>: an un-attributed write is recorded
+        /// as the system rather than blamed on whoever was last through here.</remarks>
+        public AuditActor AuditActor { get; set; } = AuditActor.System;
+
+        /// <summary>
+        /// Records every mutation as it is saved. This override is the reason the trail is
+        /// complete: services and plugins alike already funnel through here, so no caller has to
+        /// remember to audit — and none can opt out.
+        /// </summary>
+        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            // Snapshot first: original values only exist before the save.
+            var pending = AuditWriter.Collect(ChangeTracker, AuditActor);
+
+            var result = await base.SaveChangesAsync(cancellationToken);
+
+            if (pending.Count > 0)
+            {
+                // Inserts only get their keys from the database, so the rows are completed and
+                // written in a second pass.
+                AuditWriter.ResolveGeneratedKeys(pending);
+                AuditEntries.AddRange(pending.Select(p => p.Row));
+                await base.SaveChangesAsync(cancellationToken);
+            }
+
+            return result;
+        }
+
+        /// <summary>Synchronous saves are audited the same way; the app uses the async path, but a
+        /// gap here would be a hole in the trail.</summary>
+        public override int SaveChanges()
+        {
+            var pending = AuditWriter.Collect(ChangeTracker, AuditActor);
+
+            var result = base.SaveChanges();
+
+            if (pending.Count > 0)
+            {
+                AuditWriter.ResolveGeneratedKeys(pending);
+                AuditEntries.AddRange(pending.Select(p => p.Row));
+                base.SaveChanges();
+            }
+
+            return result;
+        }
+
         public DbSet<User> Users { get; set; }
 
         public DbSet<AuditEntry> AuditEntries { get; set; }
@@ -106,6 +160,16 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
             modelBuilder.Entity<SystemSetting>()
                 .HasIndex(s => s.Key)
+                .IsUnique();
+
+            // The identity provider's subject is a user's real identity here; the Guid primary
+            // key is ours. Unique because a second row for one Keycloak account would be a
+            // second person as far as the app is concerned, splitting their memberships and
+            // assignments — and because it is what makes first-sign-in provisioning safe: two
+            // simultaneous requests from a new user both try to insert, and the loser is
+            // rejected by the database rather than quietly duplicating them.
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.IdentityProviderId)
                 .IsUnique();
 
             // A card's type is a FK to its definition. No cascade: a type row is undeletable while

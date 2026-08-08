@@ -1,13 +1,19 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
+using AgilePlanner.PluginSdk;
 using System.Reflection;
 
 namespace AgilePlanner.ApiService.Resources;
 
 /// <summary>A plugin assembly the loader brought in at startup.</summary>
-public sealed record LoadedPlugin(string Name, Assembly Assembly)
+public sealed record LoadedPlugin(string Name, Assembly Assembly, PluginCapabilityManifest? Capabilities = null)
 {
     public string AssemblyName => Assembly.GetName().Name ?? "";
+
+    /// <summary>What this plugin asks of core data, or null when it asks for nothing. The manifest
+    /// is the CEILING for grants: a capability that was never declared can never be granted, even
+    /// if a stale row says otherwise (Specs/PluginDataAccess.md §C).</summary>
+    public PluginCapabilityManifest? Capabilities { get; init; } = Capabilities;
 }
 
 /// <summary>
@@ -22,11 +28,11 @@ public static class PluginCatalog
 
     public static IReadOnlyList<LoadedPlugin> Plugins => _plugins;
 
-    public static void Register(string name, Assembly assembly)
+    public static void Register(string name, Assembly assembly, PluginCapabilityManifest? capabilities = null)
     {
         if (!_plugins.Any(p => p.Assembly == assembly && p.Name == name))
         {
-            _plugins.Add(new LoadedPlugin(name, assembly));
+            _plugins.Add(new LoadedPlugin(name, assembly, capabilities));
         }
     }
 

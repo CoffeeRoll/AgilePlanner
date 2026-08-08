@@ -80,6 +80,11 @@ public partial class Program
             .WithReference(postgresDb)
             .WithEnvironment("Keycloak__AdminUsername", keycloakAdminUser)
             .WithEnvironment("Keycloak__AdminPassword", keycloakAdminPassword)
+            // The seeded member/alice/bob accounts (needed for the multi-user flows — planning
+            // poker wants several voters). Opted into HERE rather than defaulted on, because
+            // their passwords are literals in KeycloakOptions: harmless on a laptop, three
+            // known-credential accounts on a deployed server.
+            .WithEnvironment("Keycloak__SeedMemberUsers", "true")
             // Pass Keycloak's concrete URL so the provisioner does not depend on
             // HttpClient service-discovery resolution (which fell back to DNS).
             .WithEnvironment("Keycloak__BaseUrl", keycloak.GetEndpoint("http"))

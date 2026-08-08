@@ -16,6 +16,9 @@ namespace AgilePlanner.Dtos.Planner
         /// <summary>true=archive deleted cards, false=delete permanently, null=inherit from parent.</summary>
         public bool? ArchiveDeletedCards { get; set; }
 
+        /// <summary>Ask before closing a work item outside the board; null inherits.</summary>
+        public bool? ConfirmDirectClose { get; set; }
+
         /// <summary>true=any signed-in user can view read-only, false=members only, null=unchanged.</summary>
         public bool? IsPublic { get; set; }
 
