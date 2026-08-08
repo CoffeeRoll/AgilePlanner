@@ -12,6 +12,7 @@
     "test": "npm run test -w agileplanner-web-react",
     "lint": "npm run lint -w agileplanner-web-react",
     "typecheck": "npm run typecheck -w agileplanner-web-react",
-    "postinstall": "node scripts/ensure-native-bindings.mjs"
+    "postinstall": "node scripts/ensure-native-bindings.mjs",
+    "verify:plugins": "node scripts/verify-plugin-contract.mjs"
   }
 }

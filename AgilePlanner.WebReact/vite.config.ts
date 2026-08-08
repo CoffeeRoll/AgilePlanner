@@ -5,9 +5,13 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+import { precacheStaticShell, shareModulesWithPlugins } from "./src/plugin-sdk/host-build";
 
 // Aspire injects PORT; fall back to 5173 for standalone `npm run dev`.
 const port = process.env.PORT ? Number(process.env.PORT) : 5173;
+
+// One idea, two plugins: the walk needs Rollup's import graph, the answer is needed by Workbox.
+const shell = precacheStaticShell();
 
 export default defineConfig({
   // Mirrors the tsconfig path. Vitest reads this config too, so tests resolve it as well.
@@ -16,6 +20,8 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    shareModulesWithPlugins(),
+    shell.plugin,
     VitePWA({
       // "prompt", not "autoUpdate": an auto-reload would discard whatever the user has
       // half-typed in a card editor. AppLayout surfaces a "Reload" toast instead.
@@ -42,7 +48,16 @@ export default defineConfig({
         // The 100+ lazy route chunks (mermaid, cytoscape, katex… ~4.7 MB) are deliberately
         // left out so a first install stays near 1 MB instead of pulling the whole app;
         // runtimeCaching below picks each one up the first time its page is opened.
-        globPatterns: ["index.html", "assets/index-*.js", "assets/*.css", "assets/*.woff2", "*.png"],
+        // shared/*.js is part of the shell, not an extra: React itself now lives there, because
+        // the same files plugins import through the import map are the ones the app runs on.
+        // Their names are unhashed, which Workbox handles by putting a revision in the precache
+        // manifest — the reason they can be precached at all.
+        globPatterns: ["index.html", "assets/index-*.js", "assets/*.css", "assets/*.woff2", "*.png", "shared/*.js"],
+        // The globs above cannot name the rest of the shell — Rollup splits it into
+        // content-hashed chunks with arbitrary names — so this adds whatever the entry
+        // statically imports. shared/*.js is globbed as well as walked, because plugins need
+        // those files even when the app itself does not import them.
+        manifestTransforms: [shell.manifestTransform],
         // config.js is rewritten by the container at startup (docker/40-render-config.sh).
         // Precaching it would pin the Keycloak URL from build time and break sign-in.
         globIgnores: ["**/config.js"],
