@@ -59,7 +59,7 @@ import { CardType, SprintStatus, type CardDto, type CardLinkDto } from "../types
 import { cardPath, cardRef, cardTypeColor, cardTypeLabel, isBuiltInCardType } from "../labels";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
-import { cardActions } from "../plugins";
+import { cardActions } from "../plugin-registry";
 import { useDebounced } from "../hooks/useDebounced";
 import MarkdownView from "./MarkdownView";
 import ReferencesPanel from "./ReferencesPanel";

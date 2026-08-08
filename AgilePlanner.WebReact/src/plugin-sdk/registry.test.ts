@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { frontendPlugins, pluginNavItems, pluginRoutes } from "../plugins";
+import { frontendPlugins, pluginNavItems, pluginRoutes } from "../plugin-registry";
 
 /**
  * The registry honours the contract in `contract.ts`.

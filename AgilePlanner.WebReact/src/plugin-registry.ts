@@ -8,36 +8,29 @@ import type {
 } from "@agileplanner/plugin-sdk";
 
 /**
- * The frontend plugin registry. Every `./<plugin>/index.tsx` default export is discovered at
- * startup via Vite's glob import — adding a plugin is adding a folder, no core edits. The
- * list is sorted by path so plugin (and therefore hook) order is deterministic.
+ * The frontend plugin registry. Every plugin project's `web/src/index.tsx` default export is
+ * discovered at startup via Vite's glob import — adding a plugin is adding a directory, no
+ * core edits. The list is sorted by path so plugin (and therefore hook) order is deterministic.
  *
  * Discovery is still build-time. When it becomes a runtime fetch of remote bundles
  * (Specs/FrontendPlugins.md phase 4) only the two lines below change: everything downstream
  * consumes `frontendPlugins`, which is why the slots did not have to know.
  */
-const modules = {
-  // Plugins that live beside their backend, which is where they all end up
-  // (Specs/FrontendPlugins.md phase 3). The path is relative to this file: ../../.. is the
+const modules = import.meta.glob<{ default: FrontendPluginFactory }>(
+  // Every plugin lives beside its backend project. Relative to this file, ../.. is the
   // repository root.
-  ...import.meta.glob<{ default: FrontendPluginFactory }>("../../../AgilePlanner.Plugins.*/web/src/index.tsx", {
-    eager: true,
-  }),
-  // …and those not moved yet. This second glob goes away with the last of them.
-  ...import.meta.glob<{ default: FrontendPluginFactory }>("./*/index.tsx", { eager: true }),
-};
+  "../../AgilePlanner.Plugins.*/web/src/index.tsx",
+  { eager: true },
+);
 
 /**
- * The plugin's id, from wherever its entry point happens to sit:
- *   ./gitea/index.tsx                                  -> gitea
- *   ../../../AgilePlanner.Plugins.Jenkins/web/src/...   -> jenkins
+ * The plugin's id, from its project directory:
+ *   ../../AgilePlanner.Plugins.PlanningPoker/web/src/index.tsx -> planningpoker
  *
- * Once every plugin has moved this is one rule, and once discovery is a runtime fetch the id
- * comes from the manifest instead and this goes away entirely.
+ * Once discovery is a runtime fetch the id comes from the manifest instead and this goes away.
  */
 function pluginIdFromPath(path: string): string {
-  const beside = /AgilePlanner\.Plugins\.([^/]+)\/web\//.exec(path);
-  return beside ? beside[1].toLowerCase() : path.replace(/^\.\/|\/index\.tsx$/g, "");
+  return /AgilePlanner\.Plugins\.([^/]+)\/web\//.exec(path)?.[1].toLowerCase() ?? path;
 }
 
 /**

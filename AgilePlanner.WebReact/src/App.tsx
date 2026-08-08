@@ -2,7 +2,7 @@ import { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
 import AppLayout from "./components/AppLayout";
-import { pluginRoutes } from "./plugins";
+import { pluginRoutes } from "./plugin-registry";
 
 // Every page is its own chunk: the initial load ships only the shell + the visited page,
 // instead of one bundle with every feature (charts, gantt, pipelines…) up front.

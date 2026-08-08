@@ -43,7 +43,7 @@ import { logout } from "../auth";
 import { useGetBoardQuery, useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectsQuery } from "../store/api";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
-import { pluginNavItems } from "../plugins";
+import { pluginNavItems } from "../plugin-registry";
 import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
 import QuickSearch from "./QuickSearch";

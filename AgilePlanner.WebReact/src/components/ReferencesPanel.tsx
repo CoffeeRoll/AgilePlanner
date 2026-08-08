@@ -21,7 +21,7 @@ import {
   useSearchResourcesQuery,
 } from "../store/api";
 import type { ResourceLinkDto, ResourceRefDto, ResourceSearchResultDto, ResourceSubjectType } from "../types";
-import { pluginChipColors } from "../plugins";
+import { pluginChipColors } from "../plugin-registry";
 import type { ProviderChipColor } from "@agileplanner/plugin-sdk";
 
 /** Chip colors for the CORE providers; external providers contribute theirs via the frontend

@@ -91,4 +91,4 @@ export { default as UserAvatar } from "../components/UserAvatar";
 // to define an extension point of its own. Both slots are declared in core's FrontendPlugin,
 // which means "plugins extending plugins" currently routes through the core contract. Making
 // that first-class is a real design question and deliberately not answered here.
-export { pipelineActions, pipelineStepPickers } from "../plugins";
+export { pipelineActions, pipelineStepPickers } from "../plugin-registry";

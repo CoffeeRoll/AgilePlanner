@@ -20,28 +20,13 @@ import { fileURLToPath } from "node:url";
 const WEB_SRC = fileURLToPath(new URL("..", import.meta.url));
 const REPO = resolve(WEB_SRC, "../..");
 
-/** Every plugin's root directory, wherever it currently lives. */
+/** Every plugin's root directory: the web half of each plugin project. */
 function pluginRoots(): { name: string; root: string }[] {
-  const roots: { name: string; root: string }[] = [];
-
-  // Plugins that live beside their backend project.
-  for (const entry of readdirSync(REPO)) {
+  return readdirSync(REPO).flatMap((entry) => {
     const beside = /^AgilePlanner\.Plugins\.(.+)$/.exec(entry);
-    const src = join(REPO, entry, "web", "src");
-    if (beside && existsSync(src)) {
-      roots.push({ name: beside[1].toLowerCase(), root: src });
-    }
-  }
-
-  // …and those still inside the web app, until the last of them moves.
-  const inApp = join(WEB_SRC, "plugins");
-  for (const entry of readdirSync(inApp)) {
-    const full = join(inApp, entry);
-    if (statSync(full).isDirectory()) {
-      roots.push({ name: entry, root: full });
-    }
-  }
-  return roots;
+    const root = join(REPO, entry, "web", "src");
+    return beside && existsSync(root) ? [{ name: beside[1].toLowerCase(), root }] : [];
+  });
 }
 
 function sourceFiles(dir: string): string[] {
@@ -59,7 +44,7 @@ function importedModules(source: string): string[] {
 describe("frontend plugin boundary", () => {
   const roots = pluginRoots();
 
-  it("finds every plugin, in both locations", () => {
+  it("finds every plugin", () => {
     // Guards the guard: a move that stopped matching here would make the assertions below
     // vacuously pass, which is exactly how a boundary quietly stops being enforced.
     expect(roots.map((r) => r.name).sort()).toEqual(["gitea", "jenkins", "planningpoker", "wikijs"]);

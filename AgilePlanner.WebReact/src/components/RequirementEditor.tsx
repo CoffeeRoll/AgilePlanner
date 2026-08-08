@@ -16,7 +16,7 @@ import type { RequirementDto } from "../types";
 import { REQUIREMENT_STATUSES } from "../requirementStatus";
 import MarkdownView from "./MarkdownView";
 import ReferencesPanel from "./ReferencesPanel";
-import { requirementActions, requirementTabs } from "../plugins";
+import { requirementActions, requirementTabs } from "../plugin-registry";
 
 /**
  * One requirement document: title, status, markdown body (Write / Preview / plugin views), and the
