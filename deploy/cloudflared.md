@@ -136,3 +136,24 @@ origin needs the same treatment.
 
 After upgrading, the running app offers its own "update available" prompt — accept it, or
 close every tab on the origin, before expecting a service-worker change to take effect.
+
+## Forwarded headers
+
+`--public-url` also tells Caddy to trust the `X-Forwarded-*` headers arriving from the tunnel
+(`trusted_proxies static private_ranges`, set in `.env` as `CADDY_TRUSTED_PROXIES`). Without it
+Caddy reports its own listener's scheme — plain `http` on the private hop — and every upstream
+is told the request arrived over HTTP.
+
+Most services survive that, because they build their URLs from an absolute setting: Keycloak
+from `KC_HOSTNAME`, Gitea from `ROOT_URL`, oauth2-proxy from its explicit redirect URL.
+**Mattermost does not.** It takes the authorization request's `redirect_uri` from its configured
+SiteURL (`https`) but the token request's from the incoming request's scheme (`http`), and
+Keycloak rejects the mismatch:
+
+```
+invalid_grant: Incorrect redirect_uri
+```
+
+which surfaces in the browser as Mattermost's own **"Bad response from token request."** Nothing
+is wrong with the client secret, the realm, or the tunnel — only with what Caddy said about the
+scheme. If you ever see that error, check `CADDY_TRUSTED_PROXIES` is set before anything else.

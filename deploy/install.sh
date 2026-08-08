@@ -396,9 +396,18 @@ else
 	if [ -n "$PUBLIC_URL_ARG" ]; then
 		SITE="$PUBLIC_URL_ARG"
 		SCHEME="${SITE%%://*}"
+		# There IS a proxy in front, so its X-Forwarded-* headers are the only source of truth
+		# for how the request actually arrived. Without this Caddy substitutes its own listener's
+		# scheme and every upstream is told "http" — see the Caddyfile for what that breaks.
+		# private_ranges rather than a specific address: the proxy may be a container on this
+		# network, on the host, or on the LAN, and all three are private.
+		CADDY_TRUSTED_PROXIES="trusted_proxies static private_ranges"
 	else
 		SITE="$SITE_ADDRESS"
 		SCHEME="$SERVED_SCHEME"
+		# Caddy is the edge. Nothing upstream of it is entitled to be believed, and trusting
+		# private ranges here would let anything on the LAN forge its apparent scheme and IP.
+		CADDY_TRUSTED_PROXIES=""
 	fi
 
 	# Where each companion lives. "port" keeps them on this hostname, one port each — no DNS
@@ -446,6 +455,9 @@ else
 		# the shell and read by Compose. Compose strips the quotes; bash needs them to avoid
 		# running the second word as a command.
 		CADDY_TLS="$CADDY_TLS"
+		# Quoted for the same reason, and set only when something in front terminates TLS: it
+		# tells Caddy to believe the X-Forwarded-* headers that thing sends. See the Caddyfile.
+		CADDY_TRUSTED_PROXIES="$CADDY_TRUSTED_PROXIES"
 		TLS_MODE=$TLS_MODE
 
 		HTTP_PORT=${HTTP_PORT}
