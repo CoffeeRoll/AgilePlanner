@@ -7,6 +7,7 @@
   ],
   "scripts": {
     "build": "npm run build -w agileplanner-web-react",
+    "build:plugins": "node scripts/build-plugins.mjs",
     "dev": "npm run dev -w agileplanner-web-react",
     "test": "npm run test -w agileplanner-web-react",
     "lint": "npm run lint -w agileplanner-web-react",
