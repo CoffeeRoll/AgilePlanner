@@ -94,7 +94,7 @@ export default function ProjectDetailPage() {
 
   const [panels, setPanels] = useState<PanelId[]>([]);
   useEffect(() => {
-    let stored: PanelId[] = [];
+    let stored: PanelId[];
     try {
       stored = (JSON.parse(localStorage.getItem(prefKeys.planningPanels(projectId)) ?? "[]") as PanelId[])
         .filter((p) => available.includes(p));
