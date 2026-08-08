@@ -110,6 +110,18 @@ companion_port() {
 	esac
 }
 
+# Where the companion hostnames go when --companion-domain is not given: beside the app
+# rather than beneath it. agp.example.com yields example.com, so the companions become
+# git.example.com and friends, which a *.example.com wildcard certificate covers. A host that
+# is already only two labels (example.com) or one (a bare LAN name) is used as-is — there is
+# nothing to drop, and nothing deeper to worry about.
+default_companion_domain() {
+	case "$1" in
+		*.*.*) printf '%s' "${1#*.}" ;;
+		*)     printf '%s' "$1" ;;
+	esac
+}
+
 # The label each service gets under --companion-routing host. Short and conventional rather
 # than the service's own name, since it is what people will type.
 companion_hostname() {
@@ -305,8 +317,15 @@ if [ -f "$ENV_FILE" ]; then
 	HOST="$AGP_HOST"
 	# The scheme of the ADVERTISED origin, which is not necessarily the one Caddy serves.
 	SCHEME="${PUBLIC_URL%%://*}"
-	ROUTING="${AGP_COMPANION_ROUTING:-port}"
-	COMPANION_DOMAIN="${AGP_COMPANION_DOMAIN:-$HOST}"
+	# Flags win over what is recorded, so moving the companions is a re-run rather than an
+	# edit of eight variables. Everything else on this path is read-only: only the two that
+	# describe WHERE things are may be changed after the fact.
+	ROUTING="${ROUTING_ARG:-${AGP_COMPANION_ROUTING:-port}}"
+	COMPANION_DOMAIN="${COMPANION_DOMAIN_ARG:-${AGP_COMPANION_DOMAIN:-$(default_companion_domain "$HOST")}}"
+	case "$ROUTING" in
+		port|host) ;;
+		*) die "--companion-routing must be 'port' or 'host'." ;;
+	esac
 elif [ "$UPGRADE" = 1 ]; then
 	die "--upgrade needs an existing $ENV_FILE. Run without it to install."
 else
@@ -390,7 +409,20 @@ else
 		port|host) ;;
 		*) die "--companion-routing must be 'port' or 'host'." ;;
 	esac
-	COMPANION_DOMAIN="${COMPANION_DOMAIN_ARG:-${PUBLIC_HOST:-$HOST}}"
+	# The zone the companion hostnames sit in. Defaulting to the public host itself would give
+	# wiki.agp.example.com — one level deeper than a wildcard certificate for *.example.com
+	# covers, and Cloudflare's free Universal SSL is exactly that wildcard plus the apex. The
+	# browser then fails the handshake before anything reaches the tunnel
+	# (ERR_SSL_VERSION_OR_CIPHER_MISMATCH), which looks nothing like a certificate scope
+	# problem. So drop the app's own label and put the companions beside it instead.
+	COMPANION_DOMAIN="${COMPANION_DOMAIN_ARG:-$(default_companion_domain "${PUBLIC_HOST:-$HOST}")}"
+	# Still too deep to be covered, either because it was passed explicitly or because the app
+	# is itself several levels down. Worth saying out loud rather than leaving to debug.
+	if [ "$ROUTING" = host ] && [ "$(printf '%s' "$COMPANION_DOMAIN" | tr -cd . | wc -c)" -gt 1 ]; then
+		warn "companion hostnames will be <name>.$COMPANION_DOMAIN, more than one level below"
+		warn "the registrable domain. Cloudflare's Universal SSL does not cover those — you"
+		warn "will need Advanced Certificate Manager, or a shallower --companion-domain."
+	fi
 
 	ADMIN_PASSWORD="$(secret)"
 
@@ -468,6 +500,16 @@ env_has GITEA_PUBLIC_URL || printf '\n# ---- Companion services (compose.<name>.
 # On the reuse path it is read back off the site address rather than recomputed.
 SERVED_SCHEME="${SERVED_SCHEME:-${AGP_SITE_ADDRESS%%://*}}"
 
+# Passing --companion-routing or --companion-domain is an instruction to MOVE the companions,
+# so those two rewrite the derived URLs instead of leaving whatever is already there. Every
+# other value stays write-once: a credential something has been configured with must not move
+# under it, but a hostname the operator just asked for should.
+if [ -n "$ROUTING_ARG" ] || [ -n "$COMPANION_DOMAIN_ARG" ]; then
+	set_companion_url() { set_env "$1" "$2"; }
+else
+	set_companion_url() { ensure_env "$1" "$2"; }
+fi
+
 for c in $COMPANIONS_ALL; do
 	V="$(companion_var "$c")"
 	P="$(companion_port "$c")"
@@ -477,14 +519,14 @@ for c in $COMPANIONS_ALL; do
 		# Compose still publishes them, and reaching a service directly on one is useful when
 		# whatever is in front is the thing that is broken.
 		NAME="$(companion_hostname "$c").$COMPANION_DOMAIN"
-		ensure_env "${V}_PUBLIC_URL" "$SCHEME://$NAME"
-		ensure_env "${V}_SITE_ADDRESS" "$SERVED_SCHEME://$NAME"
+		set_companion_url "${V}_PUBLIC_URL" "$SCHEME://$NAME"
+		set_companion_url "${V}_SITE_ADDRESS" "$SERVED_SCHEME://$NAME"
 	else
 		# One port each on the shared hostname. The port appears twice on purpose: Compose
 		# needs a bare number to publish, and Caddy needs it inside the site address. They
 		# must agree — change both or neither.
-		ensure_env "${V}_PUBLIC_URL" "$SCHEME://$HOST:$P"
-		ensure_env "${V}_SITE_ADDRESS" "$SERVED_SCHEME://$HOST:$P"
+		set_companion_url "${V}_PUBLIC_URL" "$SCHEME://$HOST:$P"
+		set_companion_url "${V}_SITE_ADDRESS" "$SERVED_SCHEME://$HOST:$P"
 	fi
 	ensure_env "${V}_PORT" "$P"
 	ensure_env "${V}_OIDC_SECRET" "$(secret)"

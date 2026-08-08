@@ -20,7 +20,15 @@ Three flags do the work:
 | --- | --- |
 | `--public-url` | The origin **users** reach. Everything advertised — Keycloak's issuer, the SPA's login URL, every OAuth redirect URI — is built from it. Caddy keeps serving plain `http` locally. Without this the deployment advertises `http://` URLs that a browser on an `https://` page refuses to use. |
 | `--companion-routing host` | A tunnel routes on the **Host header**, not the port. This gives each companion its own hostname instead of its own port. |
-| `--companion-domain` | The zone those hostnames sit under. Defaults to the public host, which would give `git.agp.example.com`. |
+| `--companion-domain` | The zone those hostnames sit under. Defaults to the public host with its first label dropped, so `agp.example.com` puts the companions *beside* the app at `git.example.com` — see the certificate note below for why that matters. |
+
+### Keep the hostnames one level deep
+
+Cloudflare's free **Universal SSL certificate covers `example.com` and `*.example.com` — and nothing deeper.** A hostname like `wiki.agp.example.com` is two levels below the registrable domain, so Cloudflare has no certificate to present and the browser fails the handshake with **`ERR_SSL_VERSION_OR_CIPHER_MISMATCH`** before the request goes anywhere near the tunnel.
+
+It is a confusing failure because everything else looks right: DNS resolves, the tunnel is healthy, the route is configured, and the origin is never contacted. If you see that error, check the depth of the hostname first.
+
+So `git.example.com`, not `git.agp.example.com`. The default does this for you. If you genuinely need the deeper form, it takes Advanced Certificate Manager or Cloudflare for SaaS; the installer warns when the hostnames it is about to write are too deep for the free certificate.
 
 `--tunnel` adds the `cloudflared` container and prompts for the connector token from **Zero
 Trust → Networks → Tunnels**. The token goes into `.env`, which is mode `600` and git-ignored.
