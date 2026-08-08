@@ -124,3 +124,15 @@ curl -s https://agp.example.com/auth/realms/agileplanner/.well-known/openid-conf
 
 The issuer must read `https://agp.example.com/auth/realms/agileplanner`. If it says `http`,
 `--public-url` was omitted — fix `PUBLIC_URL` in `.env` and restart.
+
+Note that `curl` and a browser can disagree here, and the browser is the one that matters. The
+SPA is an installable PWA, and its service worker only registers in a **secure context** — so
+it is absent over a self-signed certificate and present once Cloudflare provides a real one.
+A path on the app's origin that is not the SPA has to be excluded from the service worker's
+navigation fallback or it gets answered from cache and never reaches the server: the address
+bar changes, the app stays on screen, and `curl` shows nothing wrong. `/api` and `/auth` are
+excluded (`vite.config.ts`, `navigateFallbackDenylist`). Anything else added under the app's
+origin needs the same treatment.
+
+After upgrading, the running app offers its own "update available" prompt — accept it, or
+close every tab on the origin, before expecting a service-worker change to take effect.
