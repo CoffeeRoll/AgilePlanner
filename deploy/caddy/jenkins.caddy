@@ -2,7 +2,7 @@
 # security realm trusts X-Forwarded-* identity headers, so anything that could reach it
 # directly could claim to be any user; its port is not published and nothing else proxies to
 # it.
-{$JENKINS_PUBLIC_URL} {
+{$JENKINS_SITE_ADDRESS} {
 	{$CADDY_TLS}
 
 	reverse_proxy jenkins-proxy:4180 {

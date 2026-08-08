@@ -15,7 +15,6 @@
 # redirect, so --https-port 8443 serves HTTPS on 8443 and nothing on the HTTP port. That is
 # the right trade for a non-default port (you are behind something else anyway); on the
 # default 80/443 the redirect works as usual.
-
 {
 	admin off
 }
@@ -38,11 +37,16 @@
 	# provisioner's admin client uses absolute paths and cannot cope with a base path.
 	# The console works under the prefix because Keycloak builds its own asset and redirect
 	# URLs from KC_HOSTNAME, so they arrive back here already carrying /auth.
+	#
+	# One asymmetry to know about: the BACKCHANNEL endpoints in the published discovery
+	# document (token_endpoint, jwks_uri) are derived from the request that asked for it, which
+	# reaches Keycloak with /auth already stripped — so the public document advertises them
+	# WITHOUT the prefix. Nothing here reads it (the API and every companion are given
+	# Keycloak's in-network address directly, and the SPA builds its URLs from KEYCLOAK_URL),
+	# but a third-party OIDC client pointed at the public discovery URL would follow those and
+	# 404. Give such a client the endpoints explicitly, as the companions are given theirs.
 	handle_path /auth/* {
-		reverse_proxy keycloak:8080 {
-			header_up X-Forwarded-Proto {scheme}
-			header_up X-Forwarded-Host {host}
-		}
+		reverse_proxy keycloak:8080
 	}
 
 	handle {

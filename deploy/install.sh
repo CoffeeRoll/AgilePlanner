@@ -6,14 +6,20 @@
 #   ./install.sh --host agp.example.com \
 #                --tls you@example.com            Let's Encrypt for a public domain
 #   ./install.sh --host agp.lan --tls off         plain HTTP behind an existing proxy
+#   ./install.sh --public-url https://agp.example.com \
+#                --companion-routing host \
+#                --companion-domain example.com    behind a TLS-terminating tunnel or proxy
+#   ./install.sh ... --tunnel                     ...and run Cloudflare Tunnel alongside it
 #   ./install.sh --with all                       also deploy the companion services
 #   ./install.sh --with gitea,jenkins             ...or just some of them
 #   ./install.sh --without mattermost             drop one from an existing install
 #   ./install.sh --http-port 8081 --https-port 8443
 #   ./install.sh --upgrade                        rebuild and restart, keeping .env
 #
-# Companions are gitea, wikijs, jenkins and mattermost; each gets its own port on the same
-# hostname, through the same TLS. See compose.<name>.yaml.
+# Companions are gitea, wikijs, jenkins and mattermost. By default each gets its own PORT on
+# the same hostname; --companion-routing host gives each its own HOSTNAME instead, which is
+# what anything routing by Host header (Cloudflare Tunnel, most ingress) needs. See
+# compose.<name>.yaml and cloudflared.md.
 #
 # Safe to re-run: an existing .env is reused, never regenerated, so passwords survive an
 # upgrade. Use --reset only if you mean to start over (it deletes the data volumes).
@@ -27,8 +33,12 @@ HOST=""
 TLS_MODE=""
 HTTP_PORT_ARG=""
 HTTPS_PORT_ARG=""
+PUBLIC_URL_ARG=""
+ROUTING_ARG=""
+COMPANION_DOMAIN_ARG=""
 WITH_ARG=""
 WITHOUT_ARG=""
+TUNNEL_ARG=""
 UPGRADE=0
 RESET=0
 ASSUME_YES=0
@@ -52,7 +62,7 @@ warn() { printf '\033[1;33m warn\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31merror\033[0m %s\n' "$*" >&2; exit 1; }
 
 usage() {
-	sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'
 	exit 0
 }
 
@@ -62,8 +72,13 @@ while [ $# -gt 0 ]; do
 		--tls) TLS_MODE="${2:?--tls needs a value}"; shift 2 ;;
 		--http-port) HTTP_PORT_ARG="${2:?--http-port needs a value}"; shift 2 ;;
 		--https-port) HTTPS_PORT_ARG="${2:?--https-port needs a value}"; shift 2 ;;
+		--public-url) PUBLIC_URL_ARG="${2:?--public-url needs a value}"; shift 2 ;;
+		--companion-routing) ROUTING_ARG="${2:?--companion-routing needs a value}"; shift 2 ;;
+		--companion-domain) COMPANION_DOMAIN_ARG="${2:?--companion-domain needs a value}"; shift 2 ;;
 		--with) WITH_ARG="${2:?--with needs a value}"; shift 2 ;;
 		--without) WITHOUT_ARG="${2:?--without needs a value}"; shift 2 ;;
+		--tunnel) TUNNEL_ARG=1; shift ;;
+		--no-tunnel) TUNNEL_ARG=0; shift ;;
 		--upgrade) UPGRADE=1; shift ;;
 		--reset) RESET=1; shift ;;
 		-y|--yes) ASSUME_YES=1; shift ;;
@@ -92,6 +107,17 @@ companion_port() {
 		wikijs)     echo 3001 ;;
 		jenkins)    echo 8090 ;;
 		mattermost) echo 8065 ;;
+	esac
+}
+
+# The label each service gets under --companion-routing host. Short and conventional rather
+# than the service's own name, since it is what people will type.
+companion_hostname() {
+	case "$1" in
+		gitea)      echo git ;;
+		wikijs)     echo wiki ;;
+		jenkins)    echo ci ;;
+		mattermost) echo chat ;;
 	esac
 }
 
@@ -128,6 +154,8 @@ parse_companions() {
 compose_file_for() {
 	local files="compose.yaml" c
 	for c in $1; do files="$files:compose.$c.yaml"; done
+	# Last, so its cloudflared service can depend on everything already defined.
+	[ "${2:-0}" = 1 ] && files="$files:compose.cloudflared.yaml"
 	printf '%s' "$files"
 }
 
@@ -245,6 +273,9 @@ if [ "$RESET" = 1 ]; then
 	log "Removing containers and volumes…"
 	# Every compose file, not just the active set: companion volumes have to go too, and an
 	# explicit -f overrides whatever COMPOSE_FILE says.
+	# Every companion file, so their volumes go too. NOT compose.cloudflared.yaml: it demands
+	# TUNNEL_TOKEN, and a reset that runs before one exists would fail interpolation and skip
+	# the whole teardown. --remove-orphans below collects its container anyway.
 	reset_files=(-f compose.yaml)
 	for c in $COMPANIONS_ALL; do reset_files+=(-f "compose.$c.yaml"); done
 	compose "${reset_files[@]}" down -v --remove-orphans || true
@@ -272,11 +303,39 @@ if [ -f "$ENV_FILE" ]; then
 		die "$ENV_FILE already has AGP_HOST=$AGP_HOST. Edit it directly, or --reset to start over."
 	fi
 	HOST="$AGP_HOST"
+	# The scheme of the ADVERTISED origin, which is not necessarily the one Caddy serves.
 	SCHEME="${PUBLIC_URL%%://*}"
+	ROUTING="${AGP_COMPANION_ROUTING:-port}"
+	COMPANION_DOMAIN="${AGP_COMPANION_DOMAIN:-$HOST}"
 elif [ "$UPGRADE" = 1 ]; then
 	die "--upgrade needs an existing $ENV_FILE. Run without it to install."
 else
 	command -v openssl >/dev/null 2>&1 || die "openssl is required to generate passwords."
+
+	# --public-url is the origin USERS reach, which is not always the one Caddy serves: behind
+	# a Cloudflare Tunnel (or any TLS-terminating proxy) the browser is on https while the hop
+	# to Caddy is plain http on the private side. Everything that gets ADVERTISED — Keycloak's
+	# issuer, the SPA's login URL, every OAuth redirect URI — must carry the public origin, and
+	# only Caddy's own listener follows the local one. Conflating the two is what makes "--tls
+	# off behind a proxy" produce http URLs a browser on https then refuses to use.
+	if [ -n "$PUBLIC_URL_ARG" ]; then
+		case "$PUBLIC_URL_ARG" in
+			http://*|https://*) ;;
+			*) die "--public-url must include a scheme, e.g. https://agp.example.com" ;;
+		esac
+		# Trailing slashes would double up everywhere this is concatenated.
+		PUBLIC_URL_ARG="${PUBLIC_URL_ARG%/}"
+		# Something in front terminates TLS, so Caddy serves plain HTTP unless told otherwise.
+		TLS_MODE="${TLS_MODE:-off}"
+		# The public host is also the name arriving in the Host header, which is what Caddy
+		# matches its site address on — so it, not --host, is what the site address is built
+		# from. --host stays the machine's own name, used for anything reached directly (the
+		# Gitea SSH endpoint, which cannot traverse a tunnel).
+		PUBLIC_HOST="${PUBLIC_URL_ARG#*://}"
+		PUBLIC_HOST="${PUBLIC_HOST%%/*}"
+		PUBLIC_HOST="${PUBLIC_HOST%%:*}"
+		HOST="${HOST:-$PUBLIC_HOST}"
+	fi
 
 	if [ -z "$HOST" ]; then
 		if [ -t 0 ]; then
@@ -301,19 +360,37 @@ else
 
 	# Caddy takes these as literal text; see the Caddyfile for the three shapes.
 	case "$TLS_MODE" in
-		off)       SCHEME="http";  PORT="$HTTP_PORT";  DEFAULT_PORT=80;  CADDY_TLS="" ;;
-		internal)  SCHEME="https"; PORT="$HTTPS_PORT"; DEFAULT_PORT=443; CADDY_TLS="tls internal" ;;
-		*@*)       SCHEME="https"; PORT="$HTTPS_PORT"; DEFAULT_PORT=443; CADDY_TLS="tls $TLS_MODE" ;;
+		off)       SERVED_SCHEME="http";  PORT="$HTTP_PORT";  DEFAULT_PORT=80;  CADDY_TLS="" ;;
+		internal)  SERVED_SCHEME="https"; PORT="$HTTPS_PORT"; DEFAULT_PORT=443; CADDY_TLS="tls internal" ;;
+		*@*)       SERVED_SCHEME="https"; PORT="$HTTPS_PORT"; DEFAULT_PORT=443; CADDY_TLS="tls $TLS_MODE" ;;
 		*)         die "--tls must be 'internal', 'off', or an email address for Let's Encrypt." ;;
 	esac
 
-	# A non-standard port has to appear in the public URL: Keycloak builds its issuer from it,
-	# and a token issued for host:8443 is rejected when validated against host.
-	if [ "$PORT" = "$DEFAULT_PORT" ]; then
-		SITE="$SCHEME://$HOST"
+	# Builds "<scheme>://<host>" plus the port, which is omitted only when it is that scheme's
+	# default. A non-standard port HAS to appear: Keycloak builds its issuer from the public
+	# URL, and a token issued for host:8443 is rejected when validated against host.
+	origin() {
+		if [ "$2" = "$3" ]; then printf '%s://%s' "$1" "$4"; else printf '%s://%s:%s' "$1" "$4" "$2"; fi
+	}
+
+	SITE_ADDRESS="$(origin "$SERVED_SCHEME" "$PORT" "$DEFAULT_PORT" "${PUBLIC_HOST:-$HOST}")"
+	if [ -n "$PUBLIC_URL_ARG" ]; then
+		SITE="$PUBLIC_URL_ARG"
+		SCHEME="${SITE%%://*}"
 	else
-		SITE="$SCHEME://$HOST:$PORT"
+		SITE="$SITE_ADDRESS"
+		SCHEME="$SERVED_SCHEME"
 	fi
+
+	# Where each companion lives. "port" keeps them on this hostname, one port each — no DNS
+	# to arrange, which is why it is the default. "host" gives each its own name, which is what
+	# anything routing by Host header requires, a tunnel included.
+	ROUTING="${ROUTING_ARG:-port}"
+	case "$ROUTING" in
+		port|host) ;;
+		*) die "--companion-routing must be 'port' or 'host'." ;;
+	esac
+	COMPANION_DOMAIN="${COMPANION_DOMAIN_ARG:-${PUBLIC_HOST:-$HOST}}"
 
 	ADMIN_PASSWORD="$(secret)"
 
@@ -326,10 +403,13 @@ else
 		# losing access to the database and Keycloak — back it up with your data.
 
 		AGP_HOST=$HOST
-		# The public origin. Keycloak's issuer and the SPA's login URL are both built from it,
-		# and they must agree, so change it only with --reset.
+		# The origin USERS reach. Keycloak's issuer, the SPA's login URL and every OAuth
+		# redirect URI are built from it, and they must agree, so change it only with --reset.
 		PUBLIC_URL=$SITE
-		AGP_SITE_ADDRESS=$SITE
+		# What Caddy itself LISTENS on and matches the Host header against. Identical to
+		# PUBLIC_URL unless something in front terminates TLS, in which case this stays http
+		# on the private hop while the line above stays https for the browser.
+		AGP_SITE_ADDRESS=$SITE_ADDRESS
 		# Quoted: the value contains a space ("tls internal"), and this file is both sourced by
 		# the shell and read by Compose. Compose strips the quotes; bash needs them to avoid
 		# running the second word as a command.
@@ -384,14 +464,29 @@ fi
 # ---------------------------------------------------------------------------------------
 env_has GITEA_PUBLIC_URL || printf '\n# ---- Companion services (compose.<name>.yaml) ----\n' >> "$ENV_FILE"
 
+# The served scheme, which differs from the advertised one behind a TLS-terminating proxy.
+# On the reuse path it is read back off the site address rather than recomputed.
+SERVED_SCHEME="${SERVED_SCHEME:-${AGP_SITE_ADDRESS%%://*}}"
+
 for c in $COMPANIONS_ALL; do
 	V="$(companion_var "$c")"
 	P="$(companion_port "$c")"
-	# The port appears twice on purpose: Compose needs a bare number to publish, and Caddy
-	# needs it inside the site address (which is also the URL every link is built from). They
-	# must agree — change both or neither.
+	if [ "$ROUTING" = host ]; then
+		# One hostname each, all on the standard port, so a Host-header router can tell them
+		# apart. Nothing needs the per-service ports in this mode; they stay in .env because
+		# Compose still publishes them, and reaching a service directly on one is useful when
+		# whatever is in front is the thing that is broken.
+		NAME="$(companion_hostname "$c").$COMPANION_DOMAIN"
+		ensure_env "${V}_PUBLIC_URL" "$SCHEME://$NAME"
+		ensure_env "${V}_SITE_ADDRESS" "$SERVED_SCHEME://$NAME"
+	else
+		# One port each on the shared hostname. The port appears twice on purpose: Compose
+		# needs a bare number to publish, and Caddy needs it inside the site address. They
+		# must agree — change both or neither.
+		ensure_env "${V}_PUBLIC_URL" "$SCHEME://$HOST:$P"
+		ensure_env "${V}_SITE_ADDRESS" "$SERVED_SCHEME://$HOST:$P"
+	fi
 	ensure_env "${V}_PORT" "$P"
-	ensure_env "${V}_PUBLIC_URL" "$SCHEME://$HOST:$P"
 	ensure_env "${V}_OIDC_SECRET" "$(secret)"
 done
 
@@ -404,7 +499,9 @@ ensure_env GITEA_SITEADMIN_PASSWORD "$(secret)"
 ensure_env WIKIJS_ADMIN_PASSWORD "$(secret)"
 # oauth2-proxy's cookie encryption key: must be exactly 16, 24 or 32 bytes.
 ensure_env JENKINS_COOKIE_SECRET "$(openssl rand -base64 48 | tr -d '/+=' | cut -c1-32)"
-# A Secure cookie is never sent over plain HTTP, so --tls off would loop the login forever.
+# A Secure cookie is never sent over plain HTTP, so serving http would loop the login forever.
+# Keyed to the PUBLIC scheme, not the served one: behind a TLS-terminating proxy the browser —
+# which is what actually holds the cookie — is on https even though Caddy is not.
 ensure_env JENKINS_COOKIE_SECURE "$([ "$SCHEME" = https ] && echo true || echo false)"
 # Mattermost's contact-lookup service account, shared with the API's Mattermost plugin.
 ensure_env MATTERMOST_SVC_PASSWORD "$(secret)"
@@ -442,9 +539,42 @@ fi
 # well as read by Compose, and an unquoted value with spaces makes bash run the second word as
 # a command (the same trap CADDY_TLS is quoted for).
 set_env AGP_COMPANIONS "$(printf '%s' "$COMPANIONS" | tr ' ' ',')"
+# Recorded so a re-run keeps the shape it was installed with. Changing these does NOT rewrite
+# the *_PUBLIC_URL and *_SITE_ADDRESS values already in .env — those are only ever written when
+# missing, so that a URL something has already been configured against cannot move under it.
+# Edit them directly, or --reset.
+set_env AGP_COMPANION_ROUTING "$ROUTING"
+set_env AGP_COMPANION_DOMAIN "$COMPANION_DOMAIN"
+
+# ---------------------------------------------------------------------------------------
+# Cloudflare Tunnel
+# ---------------------------------------------------------------------------------------
+TUNNEL="${TUNNEL_ARG:-${AGP_TUNNEL:-0}}"
+if [ "$TUNNEL" = 1 ]; then
+	if ! env_has TUNNEL_TOKEN; then
+		if [ -t 0 ] && [ "$ASSUME_YES" != 1 ]; then
+			echo
+			echo "Create a tunnel in the Cloudflare dashboard (Zero Trust > Networks > Tunnels)"
+			echo "and paste its connector token here. See cloudflared.md."
+			read -r -p "Tunnel token: " token
+			[ -n "$token" ] || die "A tunnel token is required for --tunnel."
+			ensure_env TUNNEL_TOKEN "$token"
+		else
+			die "--tunnel needs TUNNEL_TOKEN in $ENV_FILE (see cloudflared.md)."
+		fi
+	fi
+	case "$PUBLIC_URL" in
+		https://*) ;;
+		# Not fatal — someone may be terminating TLS somewhere else again — but it is almost
+		# always a sign that --public-url was left off, which produces http URLs the browser
+		# will then refuse to use from an https page.
+		*) warn "PUBLIC_URL is $PUBLIC_URL, but a tunnel serves https. Was --public-url omitted?" ;;
+	esac
+fi
+set_env AGP_TUNNEL "$TUNNEL"
 # Compose reads COMPOSE_FILE out of .env, so from here on `docker compose ...` in this
 # directory acts on exactly the stack the installer built — no -f flags to remember.
-set_env COMPOSE_FILE "$(compose_file_for "$COMPANIONS")"
+set_env COMPOSE_FILE "$(compose_file_for "$COMPANIONS" "$TUNNEL")"
 # Pinned rather than left to the platform default, which is ';' on Windows — where a Linux
 # ':'-separated list is read as one impossible filename. Only matters when someone drives
 # this stack from a Windows workstation, but the failure is baffling when it happens.
@@ -492,11 +622,20 @@ if [ -n "$COMPANIONS" ]; then
 	echo "  the background and takes a few minutes. Until it finishes, single sign-on may not"
 	echo "  be offered yet. Watch it with: docker compose logs -f"
 fi
+if [ "$TUNNEL" = 1 ]; then
+	echo
+	echo "  Cloudflare Tunnel is running. Point every hostname above at http://caddy:80 in the"
+	echo "  dashboard (Zero Trust > Networks > Tunnels > your tunnel > Public Hostname) — one"
+	echo "  origin serves them all, because Caddy routes on the Host header. Full mapping and"
+	echo "  the limits a tunnel imposes: deploy/cloudflared.md"
+fi
 echo
 case "$TLS_MODE" in
-	internal) echo "  TLS is self-signed — your browser will warn once per port. Use --tls with an"
+	internal) echo "  TLS is self-signed — your browser will warn once per origin. Use --tls with an"
 	          echo "  email address for a Let's Encrypt certificate on a public domain." ;;
-	off)      echo "  Serving plain HTTP. Put this behind a proxy that terminates TLS." ;;
+	off)      if [ "$TUNNEL" != 1 ]; then
+	              echo "  Serving plain HTTP. Put this behind a proxy that terminates TLS."
+	          fi ;;
 esac
 if [ -n "$DOCKER_GROUP_ADDED" ]; then
 	echo

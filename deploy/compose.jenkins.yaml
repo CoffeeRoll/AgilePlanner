@@ -97,7 +97,7 @@ services:
     ports:
       - "${JENKINS_PORT:-8090}:${JENKINS_PORT:-8090}"
     environment:
-      JENKINS_PUBLIC_URL: ${JENKINS_PUBLIC_URL}
+      JENKINS_SITE_ADDRESS: ${JENKINS_SITE_ADDRESS}
     volumes:
       - ./caddy/jenkins.caddy:/etc/caddy/companions/jenkins.caddy:ro
 

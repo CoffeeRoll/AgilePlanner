@@ -94,7 +94,7 @@ services:
     ports:
       - "${MATTERMOST_PORT:-8065}:${MATTERMOST_PORT:-8065}"
     environment:
-      MATTERMOST_PUBLIC_URL: ${MATTERMOST_PUBLIC_URL}
+      MATTERMOST_SITE_ADDRESS: ${MATTERMOST_SITE_ADDRESS}
     volumes:
       - ./caddy/mattermost.caddy:/etc/caddy/companions/mattermost.caddy:ro
 

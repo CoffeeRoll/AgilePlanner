@@ -1,7 +1,8 @@
-# Gitea, on its own port of the same hostname (see the Caddyfile for why ports rather than
-# subdomains). The site address carries the port Caddy LISTENS on and is the same string as
-# the ROOT_URL Gitea advertises, so links it generates come back through here.
-{$GITEA_PUBLIC_URL} {
+# Gitea. The site address is what Caddy LISTENS on and matches the Host header against —
+# host:port under the default routing, a hostname of its own under --companion-routing host.
+# It is deliberately NOT the same variable as GITEA_PUBLIC_URL, which is what Gitea advertises
+# in the links it builds: behind a TLS-terminating proxy the two carry different schemes.
+{$GITEA_SITE_ADDRESS} {
 	{$CADDY_TLS}
 
 	# git push over HTTP streams a pack file whose size is not known up front; Caddy passes

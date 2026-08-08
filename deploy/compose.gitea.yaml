@@ -54,7 +54,12 @@ services:
       # SSH is published straight through (no proxy: it is not HTTP). SSH_PORT is what Gitea
       # ADVERTISES in clone URLs — the host port below — while SSH_LISTEN_PORT is the port
       # inside the container. They differ because 22 on the host belongs to the real sshd.
-      GITEA__server__SSH_DOMAIN: ${AGP_HOST}
+      #
+      # SSH_DOMAIN is separate from the HTTP hostname because SSH cannot go through whatever
+      # fronts the HTTP side: a Cloudflare Tunnel carries no plain TCP, so a name that resolves
+      # to the tunnel gives clone URLs that time out. Point it at a directly reachable address
+      # (the LAN name or IP) when the HTTP hostname is not one.
+      GITEA__server__SSH_DOMAIN: ${GITEA_SSH_DOMAIN:-${AGP_HOST}}
       GITEA__server__SSH_PORT: "${GITEA_SSH_PORT:-2222}"
       GITEA__server__SSH_LISTEN_PORT: "22"
       # Accounts come from Keycloak only: no local sign-up form, and a first OAuth sign-in
@@ -122,7 +127,7 @@ services:
     ports:
       - "${GITEA_PORT:-3000}:${GITEA_PORT:-3000}"
     environment:
-      GITEA_PUBLIC_URL: ${GITEA_PUBLIC_URL}
+      GITEA_SITE_ADDRESS: ${GITEA_SITE_ADDRESS}
     volumes:
       - ./caddy/gitea.caddy:/etc/caddy/companions/gitea.caddy:ro
 

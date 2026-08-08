@@ -110,6 +110,6 @@ services:
     ports:
       - "${WIKIJS_PORT:-3001}:${WIKIJS_PORT:-3001}"
     environment:
-      WIKIJS_PUBLIC_URL: ${WIKIJS_PUBLIC_URL}
+      WIKIJS_SITE_ADDRESS: ${WIKIJS_SITE_ADDRESS}
     volumes:
       - ./caddy/wikijs.caddy:/etc/caddy/companions/wikijs.caddy:ro

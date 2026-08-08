@@ -158,7 +158,7 @@ The bundled integrations can be deployed alongside the platform, sharing its Pos
 | Jenkins | `https://<host>:8090` | Pipeline runs triggered from the planner, attributed to the user who clicked |
 | Mattermost | `https://<host>:8065` | Team chat and member-contact lookups |
 
-Each gets its **own port on the same hostname**, behind the same Caddy and the same certificate. Ports rather than paths because Wiki.js 2 cannot run in a subfolder; ports rather than subdomains because those would need a DNS record per service before anything worked at all. Change the port for a service by editing its `_PORT` and `_PUBLIC_URL` in `deploy/.env` — they have to agree — or swap the site address in `deploy/caddy/<name>.caddy` for a subdomain if you would rather have one.
+Each gets its **own port on the same hostname**, behind the same Caddy and the same certificate. Ports rather than paths because Wiki.js 2 cannot run in a subfolder; ports rather than subdomains because those would need a DNS record per service before anything worked at all. Pass `--companion-routing host` to give each its own hostname instead (`git.example.com`, `wiki.`, `ci.`, `chat.`) — which is what anything routing on the Host header, a tunnel included, requires.
 
 Their first-run setup — realm clients, admin accounts, the Wiki.js wizard, the Mattermost team — runs in the background and takes a few minutes after the installer returns. Single sign-on may not be offered on the first page load. Gitea additionally publishes SSH on `2222` for clone URLs, since the host's own `22` is taken.
 
@@ -168,6 +168,20 @@ Two things to know before you enable them:
 - **With `--tls internal` your browser warns once per port**, since each origin is separately untrusted. That includes the wiki pages the requirements editor embeds in an iframe, which stay blank until you have visited the wiki directly and accepted its certificate.
 
 Nothing else changes if you skip them: AgilePlanner runs without any of it, and the plugins can equally be pointed at instances you already have by setting `ResourceProviders__<Name>__BaseUrl` on the API.
+
+### Publishing it on the internet
+
+The installer separates **the origin users reach** from **what Caddy itself serves**, so anything that terminates TLS in front — a Cloudflare Tunnel, an existing reverse proxy, an ingress controller — works without Caddy needing a certificate of its own:
+
+```bash
+./install.sh --public-url https://agp.example.com \
+             --companion-routing host --companion-domain example.com \
+             --with all --tunnel
+```
+
+`--public-url` is what everything advertises: Keycloak's issuer, the SPA's login URL, every OAuth redirect URI. Caddy keeps serving plain HTTP on the private hop. Leaving it off is what makes a `--tls off` install advertise `http://` URLs that a browser on an `https://` page then refuses to use.
+
+`--tunnel` adds a `cloudflared` container. [`deploy/cloudflared.md`](deploy/cloudflared.md) has the ingress mapping, how to close the host ports entirely, and the limits a tunnel imposes — notably a 100 MB cap on `git push` over HTTPS, and that git over SSH cannot traverse a tunnel at all.
 
 ### Upgrading
 
