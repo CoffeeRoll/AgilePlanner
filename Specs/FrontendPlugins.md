@@ -155,20 +155,27 @@ Shared modules resolve through an **import map** in `index.html`:
 { "imports": {
     "react": "/shared/react.js",
     "react-dom": "/shared/react-dom.js",
-    "react/jsx-runtime": "/shared/jsx-runtime.js",
-    "react-router-dom": "/shared/router.js",
+    "react/jsx-runtime": "/shared/react-jsx-runtime.js",
+    "react-router-dom": "/shared/react-router-dom.js",
     "react-redux": "/shared/react-redux.js",
-    "@mui/material": "/shared/mui.js",
+    "@mui/material": "/shared/mui-material.js",
     "@emotion/react": "/shared/emotion-react.js",
     "@emotion/styled": "/shared/emotion-styled.js",
-    "@agileplanner/plugin-sdk": "/shared/sdk.js"
+    "@agileplanner/plugin-sdk": "/shared/agileplanner-plugin-sdk.js"
 } }
 </script>
 ```
 
-Those are extra Rollup entries in the core build that re-export the real modules, emitted with
-**stable, unhashed filenames** (Vite allows per-entry `entryFileNames`). They must be stable
-because the import map is static and a plugin built months ago refers to bare specifiers.
+The map is generated, and the filenames are derived from the specifier (`@` dropped, `/` to `-`)
+rather than chosen, so adding a shared module is one entry in `SHARED_MODULES` and nothing else.
+
+Those are extra Rollup entries in the core build, emitted with **stable, unhashed filenames**
+(Vite allows per-entry `entryFileNames`). Stable because index.html carries the map and is
+precached: a stale map naming `/shared/react-a1b2c3.js` would point at a file the new release no
+longer has.
+
+They are entries pointing at the package *itself*, not at a module that re-exports it — see the
+CommonJS note in phase 4 below for why the obvious `export * from "react"` does not work.
 
 Cache-busting for shared modules therefore rides on the app's own release, not on filenames:
 serve `/shared/*` with a short max-age and revalidation, and the content-hashed plugin bundles
@@ -514,7 +521,31 @@ output at build time. The layout goal is met; distribution has not changed.
 
 **4 — Load at runtime.** Import map, `/shared/*` entries, manifest endpoint, dynamic import,
 Dockerfile per-plugin web build, plugins volume. This is where a plugin stops needing a core
-rebuild, and where an out-of-repo plugin first becomes possible.
+rebuild, and where an out-of-repo plugin first becomes possible. *Done, in four steps: 4a the
+standalone plugin builds, 4b the host's shared modules, 4c the manifest endpoint and loader, 4d
+the container and volume.*
+
+Four things this stage settled that the design above did not anticipate, all of which built
+cleanly and failed only in a browser:
+
+- **A shared module must be an entry with its signature preserved.** Vite drops entry signatures
+  for app builds, which left `/shared/mui-material.js` exporting nothing at all.
+- **A CommonJS package cannot be its own shared entry.** React's interop exports only `default`,
+  with named imports compiled into property reads — fine inside the app, fatal across the boundary
+  where a plugin's `import { useState } from "react"` is a real ESM named import. The React
+  packages get a generated shim; every shared entry is checked against Node's own view of the
+  package at build time.
+- **A library build does not substitute `process.env.NODE_ENV`.** `prop-types` reached the browser
+  intact and every plugin died on import with `process is not defined`.
+- **`integrity` cannot be enforced by the loader.** Dynamic `import()` has no SRI option, and a
+  verified blob URL would break the entry's relative imports of its own chunks. It is carried as
+  the plugin's identity — for signed releases and the market — not as a runtime check. The import
+  map's `integrity` section is the way to close this later.
+
+The lesson generalises: every one of these is invisible to a build and to a static check, because
+each is a disagreement between two builds that never meet. `npm run verify:plugins` compares the
+built plugins against the built host — every bare specifier in the import map, every imported name
+actually exported — which is the only place they do.
 
 **5 — Install at runtime.** Upload or fetch into the volume, restart prompt for the backend half.
 Market and discovery are a later spec on top of this one.

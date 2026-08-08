@@ -14,8 +14,18 @@ namespace AgilePlanner.Dtos.Account
         /// plugin dropped into the volume is reachable without any routing change.</summary>
         public string Entry { get; set; } = string.Empty;
 
-        /// <summary>Subresource integrity of the entry, straight from the manifest, so the client
-        /// can refuse a bundle that is not the one the plugin's build produced.</summary>
+        /// <summary>
+        /// Subresource integrity of the entry, straight from the manifest: the identity of the
+        /// exact bundle the plugin's build produced.
+        /// <para>
+        /// NOT enforced by the loader today, and it cannot be — dynamic <c>import()</c> has no
+        /// integrity option, and routing the bundle through a verified blob URL would break the
+        /// relative imports of its own code-split chunks. It is carried because it is the plugin's
+        /// identity: what a signed release, and eventually the plugin market, verify against.
+        /// Import maps have an <c>integrity</c> section that would close this, once the entry URL
+        /// is known before the map is locked in.
+        /// </para>
+        /// </summary>
         public string Integrity { get; set; } = string.Empty;
 
         /// <summary>The SDK major range the plugin was built against, e.g. "^1". The app checks

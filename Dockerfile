@@ -60,6 +60,25 @@ RUN dotnet publish AgilePlanner.ApiMigrationService/AgilePlanner.ApiMigrationSer
 RUN dotnet publish AgilePlanner.IdentityProvisioner/AgilePlanner.IdentityProvisioner.csproj \
       -c Release -o /app/identity --no-restore -p:UseAppHost=false
 
+# ---- plugin frontends ----
+# A plugin is one install unit: its React bundle ships in web/ beside its assembly, and the API
+# serves it from there (GET /api/v1/plugins/frontend, PluginAssetsController). So the frontends
+# are built HERE, into the API image, not into the web image — the web image serves the app
+# shell, which no longer knows what plugins exist.
+#
+# Each plugin builds standalone against the SDK, leaving react/MUI/the SDK external for the host
+# to supply through its import map. Nothing about this stage depends on the app's own build.
+FROM node:20-alpine AS web-plugins
+WORKDIR /repo
+# Everything at once rather than manifests-then-sources, for the same reason as the web image:
+# the cacheable form needs one COPY per plugin, and a hand-maintained plugin list in a
+# Dockerfile is precisely how this repo once shipped an image with a plugin missing.
+COPY . .
+RUN npm ci
+# --out stages each build as /out/<Project>/web/, so the api stage below needs one COPY and no
+# list of its own. The script discovers plugins by scanning, exactly as the loader does.
+RUN npm run build:plugins -- --out /out
+
 # ---- migrations image ----
 # The aspnet base (not runtime) is used for the workers too: IdentityProvisioner pulls
 # ServiceDefaults, which registers ASP.NET-hosted OpenTelemetry instrumentation and so needs the
@@ -90,6 +109,10 @@ EXPOSE 8080
 
 # Published API plus its plugins/ subtree.
 COPY --from=build /app/api ./
+# Each plugin's frontend, merged into the plugin directory the .NET publish above created:
+# plugins/<Project>/web/. One COPY for all of them, because the staging stage already put them
+# in this shape — no per-plugin line here to fall out of step.
+COPY --from=web-plugins /out ./plugins/
 
 # The API only reads from disk (plugins are loaded, never written at runtime), so drop to the
 # image's built-in non-root user.

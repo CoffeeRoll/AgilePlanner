@@ -25,11 +25,21 @@ public static class PluginLoader
         using var loggerFactory = LoggerFactory.Create(logging => logging.AddConsole());
         var logger = loggerFactory.CreateLogger("PluginLoader");
 
+        // Plugins:Directory (env Plugins__Directory) is where plugins INSTALLED after the image
+        // was built live — a mounted volume in the deployment. It is a separate location rather
+        // than a mount over the built-in one on purpose: mounting a volume at /app/plugins would
+        // hide every plugin that shipped in the image, which looks like the product losing half
+        // its features the moment someone installs an extra plugin.
+        //
+        // Probed FIRST, so an installed plugin can supersede a shipped one of the same name
+        // (`seen` below keeps the first of each) — which is how a fix ships ahead of the image.
+        var configured = builder.Configuration["Plugins:Directory"];
         var probeDirs = new[]
         {
+            configured,
             Path.Combine(builder.Environment.ContentRootPath, "plugins"),
             Path.Combine(AppContext.BaseDirectory, "plugins"),
-        };
+        }.Where(d => !string.IsNullOrWhiteSpace(d)).Select(d => d!);
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pluginsDir in probeDirs.Where(Directory.Exists))

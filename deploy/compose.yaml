@@ -172,6 +172,14 @@ services:
       # here is safe precisely because the hop never leaves the compose network; the tokens
       # themselves are still validated against the public issuer.
       Authentication__Schemes__Bearer__RequireHttpsMetadata: "false"
+      # Where plugins installed AFTER this image was built are looked for. Deliberately not a
+      # mount over /app/plugins, which would hide every plugin that ships in the image.
+      Plugins__Directory: /plugins
+    volumes:
+      # A plugin is one install unit — assembly and web bundle together — so dropping
+      # <Project>/ in here and restarting the API is the whole install. Named rather than a
+      # host path so it survives `docker compose down` and needs no directory on the host.
+      - plugin-data:/plugins:ro
     depends_on:
       migrations:
         condition: service_completed_successfully
@@ -233,3 +241,6 @@ volumes:
   postgres-data:
   caddy-data:
   caddy-config:
+  # Plugins installed after deployment. Empty until something is put in it, which is the normal
+  # state — the plugins that ship with the release are already in the API image.
+  plugin-data:
