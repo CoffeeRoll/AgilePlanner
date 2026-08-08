@@ -19,6 +19,9 @@
 export type {
   CardSlotContext,
   FrontendPlugin,
+  FrontendPluginFactory,
+  PluginHost,
+  PluginRoute,
   PipelineSlotContext,
   PipelineStepPickerContext,
   ProjectNavItem,

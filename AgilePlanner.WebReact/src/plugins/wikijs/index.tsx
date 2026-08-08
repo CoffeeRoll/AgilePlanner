@@ -14,7 +14,7 @@ import {
 import MenuBookIcon from "@mui/icons-material/MenuBook";
 import SyncIcon from "@mui/icons-material/Sync";
 import { MarkdownView, useGetEntityResourcesQuery, useGetProjectQuery, useGetResourceContentQuery, useGetResourceProvidersQuery, usePublishRequirementWikiMutation, useRefreshResourceMutation } from "@agileplanner/plugin-sdk";
-import type { FrontendPlugin, RequirementSlotContext } from "@agileplanner/plugin-sdk";
+import type { FrontendPluginFactory, RequirementSlotContext } from "@agileplanner/plugin-sdk";
 
 /** The requirement's linked wiki-page reference, if any. */
 function useWikiRef(requirementId: number) {
@@ -170,7 +170,7 @@ function WikiPageView({ requirement }: RequirementSlotContext) {
   );
 }
 
-const wikijsPlugin: FrontendPlugin = {
+const wikijsPlugin: FrontendPluginFactory = () => ({
   key: "wikijs",
   chipColor: "info",
   RequirementAction: EditOnWikiAction,
@@ -187,6 +187,6 @@ const wikijsPlugin: FrontendPlugin = {
     },
     View: WikiPageView,
   },
-};
+});
 
 export default wikijsPlugin;

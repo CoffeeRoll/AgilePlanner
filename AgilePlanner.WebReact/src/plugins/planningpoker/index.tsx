@@ -1,5 +1,6 @@
+import { lazy } from "react";
 import StyleIcon from "@mui/icons-material/Style";
-import type { FrontendPlugin } from "@agileplanner/plugin-sdk";
+import type { FrontendPluginFactory } from "@agileplanner/plugin-sdk";
 
 /**
  * Must match the backend plugin's `IAgilePlannerPlugin.Name`
@@ -14,8 +15,11 @@ export const PLANNING_POKER_PLUGIN = "Planning poker";
  * shell. Visibility follows the project's plugin switch — turning "Planning poker" off for a
  * project hides the menu item, and the backend refuses its endpoints for the same reason.
  */
-const planningPokerPlugin: FrontendPlugin = {
+const planningPokerPlugin: FrontendPluginFactory = () => ({
   key: "planningpoker",
+  // The page behind the nav item below. Lazy so poker's bundle only loads for a project
+  // that actually opens it, which is what core's route did before this moved.
+  routes: [{ path: "/poker", Component: lazy(() => import("./PokerPage")) }],
   navItems: [
     {
       label: "Poker",
@@ -29,6 +33,6 @@ const planningPokerPlugin: FrontendPlugin = {
         ),
     },
   ],
-};
+});
 
 export default planningPokerPlugin;

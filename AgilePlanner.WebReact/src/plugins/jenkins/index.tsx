@@ -6,7 +6,7 @@ import {
   useGetResourceProvidersQuery,
   useRunPipelineMutation,
 } from "@agileplanner/plugin-sdk";
-import type { FrontendPlugin, PipelineSlotContext } from "@agileplanner/plugin-sdk";
+import type { FrontendPluginFactory, PipelineSlotContext } from "@agileplanner/plugin-sdk";
 import type { PipelineRunResultDto } from "@agileplanner/plugin-sdk";
 
 /**
@@ -79,10 +79,10 @@ function RunPipelineAction({ pipeline, canEdit }: PipelineSlotContext) {
 
 /** Decorates references resolved by the backend Jenkins provider plugin, and contributes the
  * "Run" action that triggers a pipeline's linked Jenkins job. */
-const jenkinsPlugin: FrontendPlugin = {
+const jenkinsPlugin: FrontendPluginFactory = () => ({
   key: "jenkins",
   chipColor: "warning",
   PipelineAction: RunPipelineAction,
-};
+});
 
 export default jenkinsPlugin;

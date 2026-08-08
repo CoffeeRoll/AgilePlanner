@@ -21,7 +21,7 @@ import {
   useGetResourceProvidersQuery,
 } from "@agileplanner/plugin-sdk";
 import { cardRef } from "@agileplanner/plugin-sdk";
-import type { CardSlotContext, FrontendPlugin, PipelineStepPickerContext } from "@agileplanner/plugin-sdk";
+import type { CardSlotContext, FrontendPluginFactory, PipelineStepPickerContext } from "@agileplanner/plugin-sdk";
 import type { RepositoryDto } from "@agileplanner/plugin-sdk";
 
 /** Jira-style default branch name: "AGP-42-fix-login-flow". */
@@ -296,11 +296,11 @@ function CloneStepPicker({ projectId, onInsert }: PipelineStepPickerContext) {
 
 /** Decorates references resolved by the backend Gitea provider plugin, and contributes the
  * source-control UI: branch creation from tasks and the pipeline clone step. */
-const giteaPlugin: FrontendPlugin = {
+const giteaPlugin: FrontendPluginFactory = () => ({
   key: "gitea",
   chipColor: "success",
   CardAction: CreateBranchAction,
   PipelineStepPicker: CloneStepPicker,
-};
+});
 
 export default giteaPlugin;
