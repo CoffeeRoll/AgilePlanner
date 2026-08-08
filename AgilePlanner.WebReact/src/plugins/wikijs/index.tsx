@@ -13,16 +13,8 @@ import {
 } from "@mui/material";
 import MenuBookIcon from "@mui/icons-material/MenuBook";
 import SyncIcon from "@mui/icons-material/Sync";
-import {
-  useGetEntityResourcesQuery,
-  useGetProjectQuery,
-  useGetResourceContentQuery,
-  useGetResourceProvidersQuery,
-  usePublishRequirementWikiMutation,
-  useRefreshResourceMutation,
-} from "../../store/api";
-import MarkdownView from "../../components/MarkdownView";
-import type { FrontendPlugin, RequirementSlotContext } from "../types";
+import { MarkdownView, useGetEntityResourcesQuery, useGetProjectQuery, useGetResourceContentQuery, useGetResourceProvidersQuery, usePublishRequirementWikiMutation, useRefreshResourceMutation } from "@agileplanner/plugin-sdk";
+import type { FrontendPlugin, RequirementSlotContext } from "@agileplanner/plugin-sdk";
 
 /** The requirement's linked wiki-page reference, if any. */
 function useWikiRef(requirementId: number) {

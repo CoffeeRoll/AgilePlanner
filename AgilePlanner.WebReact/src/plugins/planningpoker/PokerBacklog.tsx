@@ -13,11 +13,10 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useGetProjectCardsQuery, useGetProjectQuery, useGetSprintsQuery } from "../../store/api";
-import { CardType, SprintStatus, type CardDto } from "../../types";
-import { cardRef } from "../../labels";
-import CardTypeChip from "../../components/CardTypeChip";
-import { projectFeatures } from "../../features";
+import { CardTypeChip, useGetProjectCardsQuery, useGetProjectQuery, useGetSprintsQuery } from "@agileplanner/plugin-sdk";
+import { CardType, SprintStatus, type CardDto } from "@agileplanner/plugin-sdk";
+import { cardRef } from "@agileplanner/plugin-sdk";
+import { projectFeatures } from "@agileplanner/plugin-sdk";
 
 /** Only work items get pointed — epics/program epics are containers and milestones are markers. */
 const isEstimable = (c: CardDto) =>

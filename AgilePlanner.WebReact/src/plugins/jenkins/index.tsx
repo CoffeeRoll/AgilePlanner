@@ -5,9 +5,9 @@ import {
   useGetEntityResourcesQuery,
   useGetResourceProvidersQuery,
   useRunPipelineMutation,
-} from "../../store/api";
-import type { FrontendPlugin, PipelineSlotContext } from "../types";
-import type { PipelineRunResultDto } from "../../types";
+} from "@agileplanner/plugin-sdk";
+import type { FrontendPlugin, PipelineSlotContext } from "@agileplanner/plugin-sdk";
+import type { PipelineRunResultDto } from "@agileplanner/plugin-sdk";
 
 /**
  * "Run" on a pipeline: triggers the Jenkins job linked in the pipeline's references. Enabled

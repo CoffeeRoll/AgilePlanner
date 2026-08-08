@@ -6,6 +6,10 @@
     "module": "ESNext",
     "skipLibCheck": true,
     "moduleResolution": "bundler",
+    // Plugins import the SDK by package specifier so their source is already written the way
+    // it will be once it really is a package. Only the resolution changes later.
+    "baseUrl": ".",
+    "paths": { "@agileplanner/plugin-sdk": ["src/plugin-sdk/index.ts"] },
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,

@@ -1,5 +1,5 @@
 import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
-import type { FrontendPlugin } from "../types";
+import type { FrontendPlugin } from "@agileplanner/plugin-sdk";
 
 /**
  * The pipelines feature's frontend plugin. It owns the "Pipelines" entry in the project

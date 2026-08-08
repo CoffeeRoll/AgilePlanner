@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
@@ -6,6 +7,10 @@ import { VitePWA } from "vite-plugin-pwa";
 const port = process.env.PORT ? Number(process.env.PORT) : 5173;
 
 export default defineConfig({
+  // Mirrors the tsconfig path. Vitest reads this config too, so tests resolve it as well.
+  resolve: {
+    alias: { "@agileplanner/plugin-sdk": fileURLToPath(new URL("./src/plugin-sdk/index.ts", import.meta.url)) },
+  },
   plugins: [
     react(),
     VitePWA({

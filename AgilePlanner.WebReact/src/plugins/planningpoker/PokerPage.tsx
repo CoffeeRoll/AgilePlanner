@@ -21,23 +21,10 @@ import LocalCafeIcon from "@mui/icons-material/LocalCafe";
 import LogoutIcon from "@mui/icons-material/Logout";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import VisibilityIcon from "@mui/icons-material/Visibility";
-import {
-  useApplyPokerPointsMutation,
-  useCastPokerVoteMutation,
-  useClearPokerVotesMutation,
-  useCreatePokerSessionMutation,
-  useEndPokerSessionMutation,
-  useGetPokerSessionQuery,
-  useGetPokerSessionsQuery,
-  useGetProjectQuery,
-  useRevealPokerVotesMutation,
-  useSelectPokerCardMutation,
-} from "../../store/api";
-import type { PokerSessionDto } from "../../types";
-import { apiErrorMessage } from "../../apiError";
-import { canEditProject } from "../../permissions";
-import UserAvatar from "../../components/UserAvatar";
-import CardEditorDialog from "../../components/CardEditorDialog";
+import { CardEditorDialog, UserAvatar, useApplyPokerPointsMutation, useCastPokerVoteMutation, useClearPokerVotesMutation, useCreatePokerSessionMutation, useEndPokerSessionMutation, useGetPokerSessionQuery, useGetPokerSessionsQuery, useGetProjectQuery, useRevealPokerVotesMutation, useSelectPokerCardMutation } from "@agileplanner/plugin-sdk";
+import type { PokerSessionDto } from "@agileplanner/plugin-sdk";
+import { apiErrorMessage } from "@agileplanner/plugin-sdk";
+import { canEditProject } from "@agileplanner/plugin-sdk";
 import PokerBacklog from "./PokerBacklog";
 
 /** Deck cards: Fibonacci plus two special cards. Values are the server's vote strings. */

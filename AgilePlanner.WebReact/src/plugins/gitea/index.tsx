@@ -19,10 +19,10 @@ import {
   useGetRepoBranchesQuery,
   useGetReposQuery,
   useGetResourceProvidersQuery,
-} from "../../store/api";
-import { cardRef } from "../../labels";
-import type { CardSlotContext, FrontendPlugin, PipelineStepPickerContext } from "../types";
-import type { RepositoryDto } from "../../types";
+} from "@agileplanner/plugin-sdk";
+import { cardRef } from "@agileplanner/plugin-sdk";
+import type { CardSlotContext, FrontendPlugin, PipelineStepPickerContext } from "@agileplanner/plugin-sdk";
+import type { RepositoryDto } from "@agileplanner/plugin-sdk";
 
 /** Jira-style default branch name: "AGP-42-fix-login-flow". */
 function suggestBranchName(cardReference: string, title: string): string {

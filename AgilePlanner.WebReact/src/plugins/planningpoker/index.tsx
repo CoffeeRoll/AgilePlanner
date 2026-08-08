@@ -1,5 +1,5 @@
 import StyleIcon from "@mui/icons-material/Style";
-import type { FrontendPlugin } from "../types";
+import type { FrontendPlugin } from "@agileplanner/plugin-sdk";
 
 /**
  * Must match the backend plugin's `IAgilePlannerPlugin.Name`

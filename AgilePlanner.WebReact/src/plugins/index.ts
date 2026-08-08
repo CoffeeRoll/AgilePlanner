@@ -1,4 +1,4 @@
-import type { FrontendPlugin, ProjectNavItem, ProviderChipColor, RequirementTabExtension } from "./types";
+import type { FrontendPlugin, ProjectNavItem, ProviderChipColor, RequirementTabExtension } from "@agileplanner/plugin-sdk";
 
 /**
  * The frontend plugin registry. Every `./<plugin>/index.tsx` default export is discovered at
