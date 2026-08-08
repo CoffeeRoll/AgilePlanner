@@ -5,6 +5,16 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Description>The AgilePlanner plugin contract: implement IAgilePlannerPlugin (and typically IResourceProvider) in your own assembly, drop it in the API's plugins directory, and it is loaded at startup. See PLUGINS.md.</Description>
+
+    <!-- The contract's version, and the backend counterpart of SDK_MAJOR in the frontend SDK
+         (AgilePlanner.WebReact/src/plugin-sdk/contract.ts). Both halves of a plugin are built
+         against one contract, so the two move together.
+
+         Stated explicitly rather than left to default to 1.0.0, because PluginContractVersions
+         compares a plugin's recorded reference against this at load time: an implicit version
+         that never changes makes that check quietly inert. Raise the major when something here
+         changes in a way an existing plugin would not survive. -->
+    <Version>1.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

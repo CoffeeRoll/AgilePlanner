@@ -27,7 +27,8 @@ public class PluginGrantResolutionTests : IDisposable
     private static string RegisterPlugin(string suffix, PluginCapabilityManifest manifest)
     {
         var name = $"Test plugin {suffix}";
-        PluginCatalog.Register(name, typeof(PluginGrantResolutionTests).Assembly, manifest);
+        // The directory only matters to the frontend asset endpoints, which nothing here touches.
+        PluginCatalog.Register(name, typeof(PluginGrantResolutionTests).Assembly, "", manifest);
         return name;
     }
 

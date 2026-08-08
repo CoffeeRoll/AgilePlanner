@@ -107,9 +107,11 @@ speaks the shared wire DTOs. A NuGet package cannot depend on a project, so eith
 2. **Move the DTOs the SDK's surface actually needs into the SDK**, leaving `AgilePlanner.Dtos`
    internal to core.
 
-**(2) is worth costing out before the first publish.** It makes the published surface exactly the
-contract. It is also the kind of change that is easy now and awkward once anyone depends on the
-package.
+**Costed out in Specs/DtoContractPackaging.md, which is where this decision now lives.** The
+measurement that matters: 10 of the 87 public types in `AgilePlanner.Dtos` are reachable from the
+SDK's surface, and they sit in four files. That spec recommends a third option — extract those
+four files into their own project referenced by both — because (2) inverts the layering and drags
+EF Core into everything that references `AgilePlanner.Dtos`.
 
 Related: the SDK pins `Microsoft.EntityFrameworkCore` 10.0.9 and
 `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.0 so data-owning plugins can build their EF model. As

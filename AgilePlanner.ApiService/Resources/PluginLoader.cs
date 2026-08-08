@@ -71,6 +71,18 @@ public static class PluginLoader
             var context = new PluginLoadContext(entryDll);
             var assembly = context.LoadFromAssemblyName(new AssemblyName(name));
 
+            // Before touching its types: the contract assemblies are resolved from the HOST, so a
+            // plugin compiled against a different version loads without complaint and fails later,
+            // mid-request, somewhere that looks unrelated. Checked here, it is one log line.
+            var skew = PluginContractVersions.FindSkew(
+                assembly.GetReferencedAssemblies(), PluginContractVersions.HostVersionOf);
+            if (skew is not null)
+            {
+                logger.LogError("Plugin {Name} {Skew}; skipped. Rebuild it against this host's SDK.",
+                    name, skew);
+                return;
+            }
+
             var entryTypes = assembly.GetTypes()
                 .Where(t => typeof(IAgilePlannerPlugin).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface)
                 .ToList();
