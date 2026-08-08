@@ -17,6 +17,21 @@
 # default 80/443 the redirect works as usual.
 {
 	admin off
+
+	# Whether to believe the X-Forwarded-* headers arriving at Caddy. install.sh fills this in
+	# ("trusted_proxies static private_ranges") only when --public-url says something in front
+	# terminates TLS, and leaves it empty otherwise — a header is worth trusting exactly when
+	# there is a known proxy setting it.
+	#
+	# Without it Caddy derives X-Forwarded-Proto from its OWN listener, which is plain http on
+	# the private hop, and tells every upstream the request arrived over http. Mattermost is
+	# the one that cannot survive that: it builds the authorization request's redirect_uri from
+	# its configured SiteURL (https) but the TOKEN request's from the incoming request's scheme
+	# (http), and Keycloak rejects the mismatch with "invalid_grant: Incorrect redirect_uri" —
+	# so sign-in fails at the last hop with nothing wrong on either side of it.
+	servers {
+		{$CADDY_TRUSTED_PROXIES}
+	}
 }
 
 {$AGP_SITE_ADDRESS} {

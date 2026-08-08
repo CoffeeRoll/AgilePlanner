@@ -87,6 +87,8 @@ public sealed class ProvisionerWorker(
                 await SeedApplicationUserAsync(scope.ServiceProvider, memberId, memberUser, stoppingToken);
             }
 
+            await BackfillCompanionAttributesAsync(keycloak, options.Realm, stoppingToken);
+
             _logger.LogInformation("Keycloak provisioning completed successfully.");
             Environment.ExitCode = 0;
         }
@@ -127,6 +129,43 @@ public sealed class ProvisionerWorker(
 
         await dbContext.SaveChangesAsync(ct);
         _logger.LogInformation("Seeded application user for '{Username}'.", user.Username);
+    }
+
+    /// <summary>
+    /// Gives every user in the realm the per-user attributes the companion SSO clients map into
+    /// claims, not just the ones this provisioner created.
+    /// <para>
+    /// Mattermost Team Edition's only SSO is its GitLab provider, which requires a NUMERIC id
+    /// plus username and login in the OAuth user object. Keycloak's subject is a UUID and it
+    /// has no numeric per-user identifier, so those claims can only come from attributes this
+    /// provisioner computes — which means a user added directly in Keycloak has none of them,
+    /// authenticates successfully, and is then rejected by Mattermost with "Could not parse
+    /// auth data out of gitlab user object". The realm is the user directory, so anyone in it
+    /// needs to work, not only the accounts that happened to be seeded.
+    /// </para>
+    /// <para>
+    /// Idempotent: <see cref="KeycloakAdminClient.EnsureUserAttributeAsync"/> leaves an existing
+    /// value alone, so a username Mattermost has already recorded never moves underneath it.
+    /// Re-running the provisioner is what picks up users added since the last run.
+    /// </para>
+    /// </summary>
+    private async Task BackfillCompanionAttributesAsync(
+        KeycloakAdminClient keycloak, string realm, CancellationToken ct)
+    {
+        var users = await keycloak.ListUsersAsync(realm, ct);
+        var filled = 0;
+        foreach (var (id, username) in users)
+        {
+            if (await keycloak.EnsureUserAttributeAsync(realm, id, "mattermost_id", MattermostId(username), ct))
+            {
+                filled++;
+            }
+            await keycloak.EnsureUserAttributeAsync(realm, id, "mattermost_username", MattermostUsername(username), ct);
+            await keycloak.EnsureUserAttributeAsync(realm, id, "gitea_username", GiteaUsername(username), ct);
+        }
+        _logger.LogInformation(
+            "Companion attributes checked for {Total} realm user(s); {Filled} were missing them.",
+            users.Count, filled);
     }
 
     /// <summary>

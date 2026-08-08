@@ -405,22 +405,23 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
     /// <summary>Sets a single-valued user attribute if it is not already present (kept stable
     /// once assigned). Used to give each user the numeric "mattermost_id" the Mattermost SSO
     /// needs.</summary>
-    public async Task EnsureUserAttributeAsync(string realm, string userId, string key, string value, CancellationToken ct)
+    /// <summary>Assigns a per-user attribute if it has none. Returns true when it wrote one.</summary>
+    public async Task<bool> EnsureUserAttributeAsync(string realm, string userId, string key, string value, CancellationToken ct)
     {
         using var get = await _http.GetAsync($"/admin/realms/{realm}/users/{userId}", ct);
         if (!get.IsSuccessStatusCode)
         {
-            return;
+            return false;
         }
         var rep = await get.Content.ReadFromJsonAsync<JsonObject>(cancellationToken: ct);
         if (rep is null)
         {
-            return;
+            return false;
         }
         var attributes = rep["attributes"] as JsonObject ?? new JsonObject();
         if (attributes[key] is JsonArray existing && existing.Count > 0)
         {
-            return; // already assigned — leave it stable
+            return false; // already assigned — leave it stable
         }
         attributes[key] = new JsonArray(value);
         rep["attributes"] = attributes;
@@ -429,7 +430,9 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         if (!put.IsSuccessStatusCode)
         {
             _logger.LogWarning("Could not set attribute '{Key}' on user (status {Status}).", key, put.StatusCode);
+            return false;
         }
+        return true;
     }
 
     /// <summary>Ensures a realm role exists; returns its representation.</summary>
@@ -454,6 +457,34 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
     }
 
     /// <summary>Ensures the user exists with the given password; returns the user id.</summary>
+    /// <summary>
+    /// Every user in the realm, as (id, username) pairs. Paged, because the admin API caps a
+    /// single response and silently returns only the first page.
+    /// </summary>
+    public async Task<List<(string Id, string Username)>> ListUsersAsync(string realm, CancellationToken ct)
+    {
+        const int pageSize = 100;
+        var all = new List<(string, string)>();
+        for (var first = 0; ; first += pageSize)
+        {
+            var page = await _http.GetFromJsonAsync<JsonArray>(
+                $"/admin/realms/{realm}/users?first={first}&max={pageSize}", ct) ?? new JsonArray();
+            foreach (var user in page)
+            {
+                var id = user?["id"]?.GetValue<string>();
+                var username = user?["username"]?.GetValue<string>();
+                if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(username))
+                {
+                    all.Add((id, username));
+                }
+            }
+            if (page.Count < pageSize)
+            {
+                return all;
+            }
+        }
+    }
+
     public async Task<string> EnsureUserAsync(DefaultUserOptions user, string realm, CancellationToken ct)
     {
         var users = await _http.GetFromJsonAsync<JsonArray>(

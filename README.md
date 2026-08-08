@@ -111,6 +111,14 @@ Create them in Keycloak, in the `agileplanner` realm — that realm is the user 
 
 A new account can sign in and see nothing. Project access is separate: a project admin adds them from the project's settings page, where they will appear in the member picker once they have signed in at least once. System administrators are users holding the realm role `admin`.
 
+One extra step if you deployed **Mattermost**. Its only SSO is a GitLab-style provider that requires a numeric user id, which Keycloak has no equivalent for — so the installer computes one per user and stores it as a Keycloak attribute. A user created directly in Keycloak has none yet and Mattermost rejects them with *"Could not parse auth data out of gitlab user object"*. Fill it in for everyone who is missing it:
+
+```bash
+cd deploy && docker compose run --rm identity
+```
+
+That is idempotent and safe to run whenever you have added people. It leaves existing values alone, so a name Mattermost has already recorded never changes underneath it.
+
 ## Deploying to a server
 
 The Aspire command above is for development. To run AgilePlanner on a Linux server there is a one-command installer that brings up the whole stack — PostgreSQL, Keycloak, the API, the web client and a TLS-terminating reverse proxy — with Docker Compose.

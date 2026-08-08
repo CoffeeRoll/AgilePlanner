@@ -214,6 +214,8 @@ services:
       # Both written by install.sh from --tls; see Caddyfile for the three shapes.
       AGP_SITE_ADDRESS: ${AGP_SITE_ADDRESS}
       CADDY_TLS: ${CADDY_TLS}
+      # Empty unless something in front terminates TLS; see the Caddyfile's global block.
+      CADDY_TRUSTED_PROXIES: ${CADDY_TRUSTED_PROXIES:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Companion site blocks are mounted into this directory by compose.<name>.yaml. The
