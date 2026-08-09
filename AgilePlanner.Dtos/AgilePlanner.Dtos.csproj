@@ -4,6 +4,11 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
+
+    <!-- Stated explicitly because the plugin installer shows a license before an administrator
+         confirms an install (Specs/PluginInstallation.md). A package with no license leaves that
+         field blank, and a field that is sometimes blank trains people to skip it. -->
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
   </PropertyGroup>
 
 </Project>

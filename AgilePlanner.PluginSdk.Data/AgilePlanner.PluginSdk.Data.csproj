@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -10,6 +10,11 @@
          dependency reasons, not two things that evolve separately. PluginContractVersions gates
          both, so a plugin built against a newer either one is refused at load. -->
     <Version>1.0.0</Version>
+
+    <!-- Stated explicitly because the plugin installer shows a license before an administrator
+         confirms an install (Specs/PluginInstallation.md). A package with no license leaves that
+         field blank, and a field that is sometimes blank trains people to skip it. -->
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>
