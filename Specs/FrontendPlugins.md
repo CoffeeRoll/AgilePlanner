@@ -559,7 +559,13 @@ built plugins against the built host — every bare specifier in the import map,
 actually exported — which is the only place they do.
 
 **5 — Install at runtime.** Upload or fetch into the volume, restart prompt for the backend half.
-Market and discovery are a later spec on top of this one.
+*The mechanism is done*: plugins ship as NuGet packages carrying their publish output and web
+bundle under `plugin/`, `PluginInstaller` unpacks one into the plugins directory, and both
+endpoints are system-admin only.
+
+What remains is discovery and the UI, which have their own spec — **Specs/PluginInstallation.md**.
+The short version of why: searching the feed is a naming convention doing the work of a contract,
+and it cannot tell an administrator what a plugin will be able to do before they install it.
 
 The value arrives in stages: 1–2 pay off immediately in decoupling, 3 gives the layout the goal
 asks for, and 4 is the one that unlocks separate repos.
