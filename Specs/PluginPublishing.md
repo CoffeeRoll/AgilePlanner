@@ -107,11 +107,13 @@ speaks the shared wire DTOs. A NuGet package cannot depend on a project, so eith
 2. **Move the DTOs the SDK's surface actually needs into the SDK**, leaving `AgilePlanner.Dtos`
    internal to core.
 
-**Costed out in Specs/DtoContractPackaging.md, which is where this decision now lives.** The
-measurement that matters: 10 of the 87 public types in `AgilePlanner.Dtos` are reachable from the
-SDK's surface, and they sit in four files. That spec recommends a third option — extract those
-four files into their own project referenced by both — because (2) inverts the layering and drags
-EF Core into everything that references `AgilePlanner.Dtos`.
+**Decided in Specs/DtoContractPackaging.md: (1), publish it whole.** `AgilePlanner.Dtos` is
+already the contract between the web client and the API, so publishing it is honest about a role
+it has rather than granting a new one — and a plugin genuinely wants the app's wire shape, not a
+narrower copy of it (Planning Poker passes a whole `CardDto` through to its own frontend). The
+cost, that every DTO change becomes a version event for plugins, is bounded by policy instead:
+additive changes are safe, renames and removals need a major, and the load-time gate refuses skew
+at startup.
 
 Related: the SDK pins `Microsoft.EntityFrameworkCore` 10.0.9 and
 `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.0 so data-owning plugins can build their EF model. As
@@ -260,8 +262,10 @@ Ordered so each step leaves the repo working and none of it requires the split t
 1. **Phases 1–3 of `Specs/FrontendPlugins.md`.** Extract the frontend SDK, add the `routes` slot,
    move plugin endpoints and the pipelines UI out of core, relocate each plugin's web folder into
    its project. Core stops importing any plugin file.
-2. **Decide the `AgilePlanner.Dtos` question** and, if choosing (2), move the SDK's DTOs into the
-   SDK. Cheapest before anything is published.
+2. ~~**Decide the `AgilePlanner.Dtos` question.**~~ Decided: publish it whole
+   (Specs/DtoContractPackaging.md). What remains open there is whether to split the SDK's EF Core
+   helpers into their own package, so the three plugins that own no tables stop restoring EF for
+   nothing. Cheapest before anything is published.
 3. **Add the backend SDK version gate** to `PluginLoader`.
 4. **Repoint core's tests at `PluginDataFakes`** and move `ProviderUrlParsingTests` alongside its
    plugins.

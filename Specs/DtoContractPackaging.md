@@ -1,114 +1,122 @@
-# What `AgilePlanner.Dtos` becomes when the SDK is published
+# Packaging the contracts a plugin compiles against
 
-**Status:** decision needed. Nothing here is implemented.
-**Blocks:** the first publish of `AgilePlanner.PluginSdk` (Specs/PluginPublishing.md).
+**Status:** the `AgilePlanner.Dtos` question is **decided** (below). The SDK split at the end is
+open and worth costing before the first publish.
+**Relates to:** Specs/PluginPublishing.md, which owns the publishing sequence.
 
-## The problem in one paragraph
+## The forcing constraint
 
 `AgilePlanner.PluginSdk` has a `ProjectReference` to `AgilePlanner.Dtos`, because the plugin data
 surface speaks the app's wire types — `IWorkItemAccess` returns `CardDto`, `IResourceGraph` speaks
 `ResourceLinkDto`. **A NuGet package cannot reference a project.** The moment the SDK ships as a
-package, whatever it references has to ship as a package too. So the question is not whether to
-package something alongside the SDK, but *what*.
+package, whatever it references has to ship as a package too.
 
-This matters more than it looks, because a published package is a promise. Every type in it
-becomes something a third-party plugin can compile against, and therefore something that cannot
-change without a major version and a migration story.
+## Decision: publish `AgilePlanner.Dtos` whole
 
-## What is actually on the contract
+Two packages, versioned together. Nothing is carved out of `AgilePlanner.Dtos` and no plugin-only
+copy of a wire type is introduced.
 
-Measured rather than assumed:
+The reasoning is that **`AgilePlanner.Dtos` is already a public contract** — it is what the web
+client and the API agree on, and the frontend's TypeScript types are generated from it. Publishing
+it is being honest about a role it already has, not granting it a new one.
 
-| | Count |
-| --- | --- |
-| Public types in `AgilePlanner.Dtos` | **87** |
-| Types reachable from the SDK's surface (transitive closure, file granularity) | **10** |
+### What settled it
 
-The ten live in four files, all under `AgilePlanner.Dtos/Planner/`:
+An earlier draft of this spec recommended the opposite: extract the ten types reachable from the
+SDK's surface into their own project, leaving `AgilePlanner.Dtos` internal. Two things ruled it out.
 
-- `CardDto.cs` — `CardDto`
-- `SprintDto.cs` — `SprintDto`
-- `CardCommentDto.cs` — `CardCommentDto`
-- `ResourceDtos.cs` — `AttachResourceDto`, `ResolveResourceRequestDto`, `ResourceContentDto`,
-  `ResourceLinkDto`, `ResourceProviderDto`, `ResourceRefDto`, `ResourceSearchResultDto`
+**A plugin genuinely wants the app's full wire shape.** `AgilePlanner.Plugins.PlanningPoker`
+declares:
 
-The first-party plugins use `CardDto` and `AttachResourceDto` from core and nothing else; every
-other `…Dto` in their source (`PokerSessionDto`, `RepositoryDto`, `WikiPageLinkDto`,
-`MemberContactDto`) is the plugin's own.
+```csharp
+/// <summary>The task being pointed — full details so every participant sees what
+/// they're estimating.</summary>
+public CardDto? CurrentCard { get; set; }
+```
 
-So **88% of `AgilePlanner.Dtos` has nothing to do with plugins.**
+It passes core's whole card through to its own frontend, which renders it with the app's own
+components. A narrower, purpose-built plugin-side card would give that plugin *less* than it needs
+and force a second fetch. The plugin does not want a special contract type; it wants `CardDto`.
 
-## Two things worth knowing before choosing
+**Extracting would have split the audience, not the contract.** Those files would then serve the
+web contract — which changes whenever the UI needs a field — and the plugin contract, which has to
+hold still for third parties. That is the same coupling problem at 10 types instead of 87, with a
+project boundary bought and nothing gained.
 
-**`AgilePlanner.Dtos` carries an unused Roslyn dependency.** Its csproj references
-`Microsoft.CodeAnalysis` 5.3.0, and no source file in the project uses it — removing it builds
-clean. Published as-is, that becomes a *declared dependency* of the package, so every plugin's
-restore pulls Roslyn for nothing. It should be removed regardless of what is decided here.
+### What we are accepting, and how it is bounded
 
-**Namespaces do not have to match assembly names.** This is what makes the extraction option
-cheap: the four files can move to a different project while keeping
-`namespace AgilePlanner.Dtos.Planner`, so no consuming file changes a single `using`.
+Every change to `AgilePlanner.Dtos` becomes a version event for plugins. That is a real cost and
+the reason the earlier draft hesitated. It is bounded by policy rather than by structure:
 
-## The options
+> **Additive changes are safe. Renames and removals need a major.**
 
-### 1. Publish `AgilePlanner.Dtos` as it stands
+A new property on a DTO does not break a consumer that deserializes it, so the ordinary case —
+the UI needing another field — costs nothing. What breaks a plugin is a type or member
+disappearing or changing shape, and that is exactly what a major version is for.
 
-Two packages, versioned together.
+Enforcement already exists as of the load-time gate in `PluginContractVersions`:
+`AgilePlanner.Dtos` is in its `Gated` set, so a plugin built against a version this host does not
+provide is refused at startup with a line naming both versions, rather than throwing
+`MissingMethodException` mid-request in someone else's deployment.
 
-- Nothing moves; the change is packaging metadata only.
-- **Core's entire wire format becomes public contract.** All 87 types. A plugin can compile
-  against `TestPlanRunDto` — and once one does, changing it is a breaking change to a published
-  package, whether or not that was ever intended.
-- Every core DTO change is a version bump on a package third parties consume, so the SDK's
-  version stops meaning "the plugin contract changed" and starts meaning "anything changed".
-- Drags the Roslyn reference along unless it is removed first.
+### Prerequisite, now done
 
-### 2. Move the SDK's DTOs into `AgilePlanner.PluginSdk`
+`AgilePlanner.Dtos` carried an unused `Microsoft.CodeAnalysis` 5.3.0 reference. Published as-is it
+would have become a *declared dependency* of the package, so every plugin's restore pulled Roslyn
+to use none of it. Removed.
 
-One package.
+Worth knowing: the same reference is still on six other projects — `ApiService`,
+`ApiMigrationService`, `AppHost`, `DataAccess.PlannerContext`, `ServiceDefaults` and `Tests` — and
+no source file in the repository uses `Microsoft.CodeAnalysis` at all. It is also what produces
+the repeated `NU1608` warnings about `Workspaces.Common`. Only the `Dtos` one mattered for
+packaging; the rest is a tidy-up.
 
-- Simplest dependency graph, and the published surface is exactly the contract.
-- **But it inverts the layering:** `AgilePlanner.Dtos` would then reference the SDK to get
-  `CardDto` back, and the SDK carries `Microsoft.EntityFrameworkCore` and
-  `Npgsql.EntityFrameworkCore.PostgreSQL`. Everything that references `AgilePlanner.Dtos` —
-  including `AgilePlanner.Profiles`, which has no business knowing about EF — inherits them.
-- Avoidable only by splitting the SDK into a contracts half and an EF half, which is option 3
-  with extra steps.
+## Open: splitting the SDK, not the DTOs
 
-### 3. Extract the ten types into their own project — *recommended*
-
-A new `AgilePlanner.Dtos.Contracts` (name open) holding those four files, referenced by both
-`AgilePlanner.Dtos` and `AgilePlanner.PluginSdk`. Two packages, but the second is small and its
-whole purpose is to be stable.
-
-- The published surface is exactly what the SDK's signatures need, so "is this type part of the
-  plugin contract?" is answered by which project it is in, not by a convention.
-- **Keeping the `AgilePlanner.Dtos.Planner` namespace means no consuming code changes at all** —
-  core keeps referencing `AgilePlanner.Dtos`, which references the new project transitively.
-- `PluginLoadContext` defers `AgilePlanner.Dtos` to the host today; it would defer the new
-  assembly instead, so types still unify across the load boundary.
-- Costs one project file, four `git mv`s, and two `ProjectReference` edits.
-- The honest downside: two packages whose versions must move together, and a second name for
-  contributors to learn.
-
-## Recommendation
-
-**Option 3, and remove the Roslyn reference while doing it.**
-
-The argument is not the package size — it is that option 1 makes a decision by default that
-nobody would make deliberately. Publishing all 87 types does not just expose them; it makes every
-future change to any of them a compatibility question, forever, because there is no way to tell a
-third party "that one was not meant for you" after the fact. Option 3 costs an afternoon now and
-is the kind of change that becomes awkward the moment one external plugin exists.
-
-Option 1 is a reasonable choice if the intent is that plugins *should* have the whole wire format
-available — that is a real position, and it is the one to take deliberately if so. It just should
-not be arrived at because a `ProjectReference` happened to point there.
-
-## Related, and not decided here
+There *is* a split worth making, and it is inside `AgilePlanner.PluginSdk` rather than anywhere
+near `AgilePlanner.Dtos`.
 
 The SDK pins `Microsoft.EntityFrameworkCore` 10.0.9 and `Npgsql.EntityFrameworkCore.PostgreSQL`
-10.0.0 so data-owning plugins can build their EF model. As a package those become declared
-dependencies, while at runtime both are host-deferred — so a plugin resolving different versions
-from the host is skew that compiles cleanly and fails later. The load-time version gate
-(Specs/PluginPublishing.md) should cover the data stack, not just the SDK.
+10.0.0 so that plugins owning their own tables can build an EF model. As a package those become
+declared dependencies of **every** plugin. But most plugins own no tables:
+
+| Plugin | Owns tables |
+| --- | --- |
+| Jenkins | yes (`PipelinesDbContext`) |
+| Planning Poker | yes (`PokerDbContext`) |
+| Gitea | no |
+| Wiki.js | no |
+| Mattermost | no |
+
+Three of five reference no `DbContext` at all, so a plugin that only implements `IResourceProvider`
+would restore the entire EF stack and use none of it.
+
+The shape that follows:
+
+- **`AgilePlanner.PluginSdk`** — the contract. `IAgilePlannerPlugin`, `IResourceProvider`,
+  `PluginIdentity`, `PluginCapabilityManifest`, `PluginSettingsSchema`, `IPluginData`,
+  `IPluginSettings`. Depends on `AgilePlanner.Dtos` and the ASP.NET framework reference, and
+  nothing else.
+- **`AgilePlanner.PluginSdk.Data`** (name open) — the data helpers. `AddPluginDbContext`,
+  `PluginSchema`, `PluginSchemaMigrator`. Depends on the first, plus EF Core and Npgsql.
+
+This moves code out of the SDK, not out of `AgilePlanner.Dtos`, so it is compatible with the
+decision above.
+
+Against it: a third package to version, and a plugin author has to know which one they need —
+though the answer ("do you own tables?") is not subtle. It is also the kind of change that is easy
+now and awkward once anyone outside this repository depends on the package, which is the argument
+for costing it before the first publish rather than after.
+
+Related, and unaffected by whichever way this goes: both EF packages are host-deferred at runtime
+by `PluginLoadContext`, so a plugin resolving a different version from the host is skew that
+compiles cleanly. The load-time gate already covers them.
+
+## Sequence
+
+1. ~~Remove the unused Roslyn reference from `AgilePlanner.Dtos`.~~ Done.
+2. Decide the SDK split above.
+3. `dotnet pack` both (or all three) to a local folder feed and build the template plugin out of
+   tree against them — the gate described in Specs/PluginPublishing.md. It either passes or names
+   the remaining hole.
+4. Publish, once four plugins and a template have shaped the surface.
