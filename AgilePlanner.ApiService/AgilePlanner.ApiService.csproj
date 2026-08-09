@@ -19,17 +19,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- BUILD-ORDER ONLY: no assembly reference — the plugins are discovered at runtime from
-         the plugins directory (their post-build step drops them there). These entries just
-         keep the dev inner loop building them alongside the host. -->
-    <ProjectReference Include="..\AgilePlanner.Plugins.Gitea\AgilePlanner.Plugins.Gitea.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <ProjectReference Include="..\AgilePlanner.Plugins.WikiJs\AgilePlanner.Plugins.WikiJs.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <ProjectReference Include="..\AgilePlanner.Plugins.Jenkins\AgilePlanner.Plugins.Jenkins.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <ProjectReference Include="..\AgilePlanner.Plugins.Mattermost\AgilePlanner.Plugins.Mattermost.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <ProjectReference Include="..\AgilePlanner.Plugins.PlanningPoker\AgilePlanner.Plugins.PlanningPoker.csproj" ReferenceOutputAssembly="false" Private="false" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Aspire.Hosting.Keycloak" Version="13.4.6-preview.1.26319.6" />
     <PackageReference Include="Aspire.Keycloak.Authentication" Version="13.4.6-preview.1.26319.6" />
     <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="13.4.6" />

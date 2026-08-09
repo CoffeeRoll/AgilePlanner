@@ -1,6 +1,8 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
+using AgilePlanner.PluginSdk;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 
 namespace AgilePlanner.Tests;
@@ -95,15 +97,22 @@ public class PluginContractVersionTests
     }
 
     [Fact]
-    public void TheRealPluginsPassAgainstTheRealHost()
+    public void ARealAssemblyOnTheContractPassesAgainstTheRealHost()
     {
         // Guards the guard. Every assertion above uses invented versions, so all of them would
         // still pass if `Gated` named assemblies nothing actually references — and the gate would
-        // be inert. This runs it over a plugin built in this solution, against this host.
-        var plugin = typeof(AgilePlanner.Plugins.Jenkins.JenkinsPlugin).Assembly;
-        var referenced = plugin.GetReferencedAssemblies();
+        // be inert. This runs it over a real reference table, against this host's real versions.
+        //
+        // The subject used to be a first-party plugin; those live in their own repository now, so
+        // this uses the SDK's data half — a genuine consumer of the gated set, in the same
+        // relationship to it a plugin has.
+        var referenced = typeof(PluginDatabase).Assembly.GetReferencedAssemblies();
 
-        Assert.Contains(referenced, r => r.Name == "AgilePlanner.PluginSdk");
+        // At least one GATED name must appear, or this proves nothing. Not AgilePlanner.PluginSdk
+        // specifically: the compiler omits a reference whose types are never used, and the data
+        // helpers happen not to use any — so naming it would assert something about the compiler
+        // rather than about the gate.
+        Assert.Contains(referenced, r => PluginContractVersions.Gated.Contains(r.Name));
         Assert.Null(PluginContractVersions.FindSkew(referenced, PluginContractVersions.HostVersionOf));
     }
 

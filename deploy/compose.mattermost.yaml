@@ -1,4 +1,4 @@
-# Mattermost — team chat, signed into with the same Keycloak realm as AgilePlanner.
+﻿# Mattermost — team chat, signed into with the same Keycloak realm as AgilePlanner.
 #
 #   ./install.sh --with mattermost
 #
@@ -23,7 +23,7 @@ services:
 
   mattermost:
     build:
-      context: ../AgilePlanner.Plugins.Mattermost
+      context: ../../AgilePlanner.Plugins/mattermost
       dockerfile: DockerFile
     image: agileplanner-mattermost:${AGP_TAG:-local}
     restart: unless-stopped

@@ -1,4 +1,4 @@
-# Gitea — git hosting, signed into with the same Keycloak realm as AgilePlanner.
+﻿# Gitea — git hosting, signed into with the same Keycloak realm as AgilePlanner.
 #
 # Layered on top of compose.yaml; install.sh puts both in COMPOSE_FILE, so plain
 # `docker compose` commands in this directory pick it up. Enable with:
@@ -28,7 +28,7 @@ services:
 
   gitea:
     build:
-      context: ../AgilePlanner.Plugins.Gitea
+      context: ../../AgilePlanner.Plugins/gitea
       dockerfile: DockerFile
     image: agileplanner-gitea:${AGP_TAG:-local}
     restart: unless-stopped
@@ -99,7 +99,7 @@ services:
       OIDC_DISCOVERY_URL: http://keycloak:8080/realms/${KEYCLOAK_REALM:-agileplanner}/.well-known/openid-configuration
     volumes:
       - gitea-data:/data
-      - ../AgilePlanner.Plugins.Gitea/oidc-setup.sh:/oidc-setup.sh:ro
+      - ../../AgilePlanner.Plugins/gitea/oidc-setup.sh:/oidc-setup.sh:ro
     depends_on:
       gitea:
         condition: service_started

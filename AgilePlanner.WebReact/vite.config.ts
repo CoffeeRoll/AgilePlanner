@@ -134,19 +134,17 @@ export default defineConfig({
     }),
   ],
   test: {
-    // Vitest looks under the Vite root by default, and plugin sources now sit beside their
-    // backend project instead. Without this their tests are not "failing" — they simply stop
-    // being collected, and the suite gets quietly smaller.
-    include: ["src/**/*.{test,spec}.{ts,tsx}", "../AgilePlanner.Plugins.*/web/src/**/*.{test,spec}.{ts,tsx}"],
+    // Core's own tests only. Plugin tests live with their plugins, in the plugins repository.
+    include: ["src/**/*.{test,spec}.{ts,tsx}"],
   },
   server: {
     port,
     strictPort: false,
     fs: {
-      // Plugin sources sit beside their backend project, one level above this root. The dev
-      // server refuses to serve files from outside its root unless told, and the failure
-      // looks like a module that simply will not load.
-      allow: [".."],
+      // Plugin sources live in a sibling REPOSITORY, which the dev-only glob in plugin-loader.ts
+      // compiles when it is checked out. The dev server refuses to serve files from outside its
+      // root unless told, and the failure looks like a module that will not load.
+      allow: ["../.."],
     },
   },
 });

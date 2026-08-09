@@ -1,4 +1,4 @@
-// ConfigurationBinder.GetValue — the AppHost has ImplicitUsings off.
+﻿// ConfigurationBinder.GetValue — the AppHost has ImplicitUsings off.
 using Microsoft.Extensions.Configuration;
 
 public partial class Program
@@ -217,7 +217,7 @@ public partial class Program
             vars[$"{prefix}{passwordSuffix}"] = pg.Resource.PasswordParameter;
         }
 
-        var gitea = builder.AddDockerfile("gitea", "../AgilePlanner.Plugins.Gitea", "DockerFile")
+        var gitea = builder.AddDockerfile("gitea", "../../AgilePlanner.Plugins/gitea", "DockerFile")
             .WithHttpEndpoint(port: 3000, targetPort: 3000, name: "http")
             .WithExternalHttpEndpoints()
             .WithVolume("gitea-data", "/data")
@@ -247,7 +247,7 @@ public partial class Program
             .WaitFor(keycloak)
             .WaitForCompletion(identityProvisioner);
 
-        var wikijs = builder.AddDockerfile("wikijs", "../AgilePlanner.Plugins.WikiJs", "DockerFile")
+        var wikijs = builder.AddDockerfile("wikijs", "../../AgilePlanner.Plugins/wikijs", "DockerFile")
             .WithHttpEndpoint(port: 3001, targetPort: 3000, name: "http")
             .WithExternalHttpEndpoints()
             // Postgres (Wiki.js wants discrete DB_HOST / DB_PORT).
@@ -274,7 +274,7 @@ public partial class Program
         // first-run provisioning (the AgilePlanner team, the contact-lookup service account,
         // login-button branding) is done by bootstrap.sh baked into the image — see
         // AgilePlanner.Plugins.Mattermost. The first SSO user to sign in becomes system admin.
-        builder.AddDockerfile("mattermost", "../AgilePlanner.Plugins.Mattermost", "DockerFile")
+        builder.AddDockerfile("mattermost", "../../AgilePlanner.Plugins/mattermost", "DockerFile")
             .WithHttpEndpoint(port: 8065, targetPort: 8065, name: "http")
             .WithExternalHttpEndpoints()
             .WithVolume("mattermost-data", "/mattermost/data")
@@ -351,7 +351,7 @@ public partial class Program
         // container at http://gitea.dev.internal:3000. Jenkins' own port is NOT published on
         // the host: its reverse-proxy security realm trusts X-Forwarded-* identity headers,
         // so every request must come through the SSO gateway below.
-        var jenkins = builder.AddDockerfile("jenkins", "../AgilePlanner.Plugins.Jenkins", "DockerFile")
+        var jenkins = builder.AddDockerfile("jenkins", "../../AgilePlanner.Plugins/jenkins", "DockerFile")
             .WithHttpEndpoint(targetPort: 8080, name: "http")
             .WithVolume("jenkins-data", "/var/jenkins_home")
             .WithEnvironment("JENKINS_PUBLIC_URL", jenkinsPublicUrl + "/")
@@ -419,7 +419,7 @@ public partial class Program
         // WIKIJS_URL, not a raw hostname), then finalizes it with the default admin account so the
         // wiki comes up ready to use (login is by email). On a re-run where the wiki is already
         // configured there is no setup server, so the /finalize POST 404s harmlessly.
-        var wikijsSetupScript = LoadScript(builder, "../AgilePlanner.Plugins.WikiJs/setup.sh");
+        var wikijsSetupScript = LoadScript(builder, "../../AgilePlanner.Plugins/wikijs/setup.sh");
 
         builder.AddContainer("wikijs-setup", "curlimages/curl", "latest")
             .WithEntrypoint("/bin/sh")
@@ -440,7 +440,7 @@ public partial class Program
         // NOTE: the image's entrypoint runs this as root, but the gitea CLI refuses to run as
         // root — every call goes through `su-exec git`. Scopes must be repeated flags (a single
         // space-separated string would be stored as one bogus scope).
-        var giteaOidcScript = LoadScript(builder, "../AgilePlanner.Plugins.Gitea/oidc-setup.sh");
+        var giteaOidcScript = LoadScript(builder, "../../AgilePlanner.Plugins/gitea/oidc-setup.sh");
 
         builder.AddContainer("gitea-oidc-setup", "gitea/gitea", "1.22")
             // Same data volume as Gitea → same app.ini (DB config + SECRET_KEY used to encrypt the
@@ -469,7 +469,7 @@ public partial class Program
         // the BROWSER follows authorizationURL/logoutURL (public Keycloak), while the Wiki.js
         // CONTAINER calls tokenURL/userInfoURL (internal Keycloak). KC_HOSTNAME pins the token
         // issuer to the public URL, so `issuer` uses the public realm URL.
-        var wikijsOidcScript = LoadScript(builder, "../AgilePlanner.Plugins.WikiJs/oidc-setup.sh");
+        var wikijsOidcScript = LoadScript(builder, "../../AgilePlanner.Plugins/wikijs/oidc-setup.sh");
 
         builder.AddContainer("wikijs-oidc-setup", "alpine", "3.20")
             .WithEntrypoint("/bin/sh")

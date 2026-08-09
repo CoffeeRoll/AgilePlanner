@@ -1,4 +1,4 @@
-# Wiki.js — documentation, signed into with the same Keycloak realm as AgilePlanner.
+﻿# Wiki.js — documentation, signed into with the same Keycloak realm as AgilePlanner.
 #
 #   ./install.sh --with wikijs
 #
@@ -26,7 +26,7 @@ services:
 
   wikijs:
     build:
-      context: ../AgilePlanner.Plugins.WikiJs
+      context: ../../AgilePlanner.Plugins/wikijs
       dockerfile: DockerFile
     image: agileplanner-wikijs:${AGP_TAG:-local}
     restart: unless-stopped
@@ -61,7 +61,7 @@ services:
       ADMIN_PASSWORD: ${WIKIJS_ADMIN_PASSWORD:?set by install.sh}
       SITE_URL: ${WIKIJS_PUBLIC_URL}
     volumes:
-      - ../AgilePlanner.Plugins.WikiJs/setup.sh:/setup.sh:ro
+      - ../../AgilePlanner.Plugins/wikijs/setup.sh:/setup.sh:ro
     depends_on:
       wikijs:
         condition: service_started
@@ -87,7 +87,7 @@ services:
       OIDC_CLIENT_ID: wikijs
       OIDC_CLIENT_SECRET: ${WIKIJS_OIDC_SECRET:?set by install.sh}
     volumes:
-      - ../AgilePlanner.Plugins.WikiJs/oidc-setup.sh:/oidc-setup.sh:ro
+      - ../../AgilePlanner.Plugins/wikijs/oidc-setup.sh:/oidc-setup.sh:ro
     depends_on:
       wikijs-setup:
         condition: service_completed_successfully

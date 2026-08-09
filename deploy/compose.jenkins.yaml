@@ -1,4 +1,4 @@
-# Jenkins — CI/CD, behind an oauth2-proxy SSO gateway so builds are attributed to real
+﻿# Jenkins — CI/CD, behind an oauth2-proxy SSO gateway so builds are attributed to real
 # Keycloak users.
 #
 #   ./install.sh --with jenkins
@@ -10,7 +10,7 @@
 services:
   jenkins:
     build:
-      context: ../AgilePlanner.Plugins.Jenkins
+      context: ../../AgilePlanner.Plugins/jenkins
       dockerfile: DockerFile
     image: agileplanner-jenkins:${AGP_TAG:-local}
     restart: unless-stopped

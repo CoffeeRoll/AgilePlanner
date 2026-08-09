@@ -62,20 +62,23 @@ function construct(id: string, module: unknown, source: string): FrontendPlugin 
  * Development: plugin sources in the workspace, compiled by Vite.
  *
  * `import.meta.env.DEV` is statically true or false, so this whole branch — and with it every
- * plugin's source — is eliminated from a production build. Verified rather than assumed: see
- * scripts/verify-plugin-contract.mjs and the check that no plugin source reaches dist/.
+ * plugin's source — is eliminated from a production build. That elimination is what keeps a
+ * development convenience from becoming a build dependency on a sibling checkout.
  */
 function loadFromWorkspace(): FrontendPlugin[] {
+  // Plugins live in a SIBLING REPOSITORY now, so this reaches outside core — deliberately, and
+  // only here. It is development convenience: `npm run dev` compiles plugin sources with hot
+  // reload if that checkout is present, and finds nothing if it is not, which is a working app
+  // with no plugins rather than a broken one. Production never takes this path.
   const modules = import.meta.glob<{ default: FrontendPluginFactory }>(
-    // Every plugin lives beside its backend project. Relative to this file, ../.. is the root.
-    "../../AgilePlanner.Plugins.*/web/src/index.tsx",
+    "../../../AgilePlanner.Plugins/*/web/src/index.tsx",
     { eager: true },
   );
 
   return Object.keys(modules)
     .sort() // deterministic plugin (and therefore hook) order
     .map((path) => {
-      const id = /AgilePlanner\.Plugins\.([^/]+)\/web\//.exec(path)?.[1].toLowerCase() ?? path;
+      const id = /AgilePlanner\.Plugins\/([^/]+)\/web\//.exec(path)?.[1].toLowerCase() ?? path;
       return construct(id, modules[path], path);
     })
     .filter((p): p is FrontendPlugin => p !== null);
