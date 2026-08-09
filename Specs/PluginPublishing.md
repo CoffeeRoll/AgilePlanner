@@ -271,8 +271,20 @@ Ordered so each step leaves the repo working and none of it requires the split t
 4. **Repoint core's tests at `PluginDataFakes`** and move `ProviderUrlParsingTests` alongside its
    plugins.
 5. **Publish the companion images** and switch `deploy/` and the AppHost to tags.
-6. **Pack both SDKs to a local feed** and build the template plugin out of tree against them.
-   This is the gate: it either passes or it names the remaining hole.
+6. ~~**Pack both SDKs to a local feed** and build the template plugin out of tree against them.
+   This is the gate: it either passes or it names the remaining hole.~~ **Done for the backend,
+   and it passed.** `./pack-local-feed.ps1` packs the three packages; the template plugin in
+   `AgilePlanner.Plugin.Template` builds against them with no path back into this repository, and
+   was verified loading into a running deployment through the plugins volume — probed ahead of the
+   five plugins built into the image.
+
+   It found no contract holes. What it did surface was two `required` members that a newcomer
+   trips on, both correctly required rather than defaulted: `IResourceProvider.Priority` and
+   `ResourceDescriptor.Provider`. The template documents both.
+
+   **The named remaining hole is the frontend half.** `@agileplanner/plugin-sdk` is still core
+   source resolved through a Vite alias, not a published npm package, so a plugin's React bundle
+   cannot yet be built out of tree. Until it is, this gate covers backend-only plugins.
 7. **Create the repos and move**, plugins and template together.
 8. **Publish the SDKs publicly** — last, once four plugins and a template have shaped the surface.
 

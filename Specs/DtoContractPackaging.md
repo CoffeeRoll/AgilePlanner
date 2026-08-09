@@ -136,7 +136,19 @@ compiles cleanly. The load-time gate already covers them.
 
 1. ~~Remove the unused Roslyn reference from `AgilePlanner.Dtos`.~~ Done.
 2. ~~Decide and make the SDK split.~~ Done.
-3. `dotnet pack` all three to a local folder feed and build the template plugin out of tree against
-   them — the gate described in Specs/PluginPublishing.md. It either passes or names the remaining
-   hole. **This is the next step.**
-4. Publish, once four plugins and a template have shaped the surface.
+3. ~~`dotnet pack` all three to a local folder feed and build the template plugin out of tree
+   against them.~~ Done, and it passed. The packed dependency graphs are the proof the split holds
+   at the package level, not just the project level:
+
+   | Package | Depends on |
+   | --- | --- |
+   | `AgilePlanner.Dtos` | nothing |
+   | `AgilePlanner.PluginSdk` | `AgilePlanner.Dtos` |
+   | `AgilePlanner.PluginSdk.Data` | `AgilePlanner.PluginSdk`, EF Core, Npgsql |
+
+   `AgilePlanner.Dtos` having *no* dependencies is what removing the unused Roslyn reference
+   bought — it would otherwise have been listed there.
+
+4. Package the frontend SDK as npm, which is the hole the gate named. Until then a plugin's React
+   bundle cannot be built out of tree.
+5. Publish, once four plugins and a template have shaped the surface.
