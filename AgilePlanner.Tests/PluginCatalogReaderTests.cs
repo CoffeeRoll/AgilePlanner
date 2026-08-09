@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -81,6 +81,9 @@ public class PluginCatalogReaderTests : IDisposable
         return new PluginCatalogReader(
             provider.GetRequiredService<IHttpClientFactory>(),
             new ConfigurationBuilder().AddInMemoryCollection(settings).Build(),
+            // No catalogs added through the UI: these tests are about the deployment's own, and
+            // an empty table keeps each one to a single source of catalogs.
+            InMemoryDb.NewContext("catalogs-" + Guid.NewGuid().ToString("N")),
             NullLogger<PluginCatalogReader>.Instance);
     }
 

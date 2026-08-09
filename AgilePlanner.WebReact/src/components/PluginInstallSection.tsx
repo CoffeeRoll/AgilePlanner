@@ -17,8 +17,13 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useGetAvailablePluginsQuery, useInstallPluginMutation } from "../store/api";
-import type { AvailablePluginDto, PluginVersionDto } from "../types";
+import {
+  useAddPluginCatalogMutation,
+  useGetAvailablePluginsQuery,
+  useInstallPluginMutation,
+  useRemovePluginCatalogMutation,
+} from "../store/api";
+import type { AvailablePluginDto, PluginCatalogSourceDto, PluginVersionDto } from "../types";
 
 /**
  * Installing plugins from the configured catalogs (Specs/PluginInstallation.md).
@@ -74,9 +79,8 @@ function EmptyState({ sources }: { sources: { read: boolean }[] }) {
     return (
       <Alert severity="info" variant="outlined">
         <AlertTitle>No plugin sources are set up</AlertTitle>
-        Plugins are offered by a catalog, and this server has not been pointed at one. Whoever
-        looks after this deployment can add one — it is a server setting rather than something
-        that can be changed from here.
+        Plugins come from a source you point this server at. Add one below — whoever publishes
+        the plugins you want will tell you its address.
       </Alert>
     );
   }
@@ -135,17 +139,20 @@ function Sources({
   onRetry,
   retrying,
 }: {
-  sources: { url: string; name?: string | null; publisher?: string | null; read: boolean; error?: string | null }[];
+  sources: PluginCatalogSourceDto[];
   onRetry: () => void;
   retrying: boolean;
 }) {
-  if (sources.length === 0) {
-    return null;
-  }
+  const [add, { isLoading: adding, error: addError }] = useAddPluginCatalogMutation();
+  const [remove] = useRemovePluginCatalogMutation();
+  const [url, setUrl] = useState("");
+
   const failed = sources.filter((s) => !s.read);
 
   return (
-    <Stack spacing={0.5}>
+    <Stack spacing={1}>
+      <Typography variant="subtitle2">Plugin sources</Typography>
+
       {sources.map((source) => (
         <Stack key={source.url} direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
           <Chip
@@ -154,7 +161,7 @@ function Sources({
             color={source.read ? "default" : "error"}
             label={source.name ?? source.url}
           />
-          <Typography variant="caption" color="text.secondary" sx={{ wordBreak: "break-all" }}>
+          <Typography variant="caption" color="text.secondary" sx={{ wordBreak: "break-all", flexGrow: 1 }}>
             {source.url}
           </Typography>
           {!source.read && (
@@ -162,15 +169,51 @@ function Sources({
               {source.error}
             </Typography>
           )}
+          {/* Set by the deployment: removable on the server, not from here. Shown rather than
+              hidden, so the list explains itself instead of looking arbitrarily inconsistent. */}
+          {source.locked ? (
+            <Tooltip title="Set up by whoever runs this server. Change it there.">
+              <Chip size="small" variant="outlined" label="From the server" />
+            </Tooltip>
+          ) : (
+            <Button size="small" color="error" onClick={() => void remove({ url: source.url })}>
+              Remove
+            </Button>
+          )}
         </Stack>
       ))}
-      {failed.length > 0 && (
-        <Box>
-          <Button size="small" onClick={onRetry} disabled={retrying}>
+
+      {addError != null && (
+        <Alert severity="error">
+          {(addError as { data?: { message?: string } })?.data?.message ?? "That catalog couldn't be added."}
+        </Alert>
+      )}
+
+      <Stack direction="row" spacing={1} alignItems="flex-start">
+        <TextField
+          size="small"
+          fullWidth
+          label="Add a plugin source"
+          placeholder="https://example.com/catalog.json"
+          helperText="The address of a catalog. Whoever publishes the plugins you want will tell you what it is."
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+        <Button
+          size="small"
+          variant="outlined"
+          sx={{ mt: 0.5 }}
+          disabled={adding || url.trim().length === 0}
+          onClick={() => void add({ url: url.trim() }).unwrap().then(() => setUrl("")).catch(() => {})}
+        >
+          {adding ? "Adding…" : "Add"}
+        </Button>
+        {failed.length > 0 && (
+          <Button size="small" sx={{ mt: 0.5 }} onClick={onRetry} disabled={retrying}>
             {retrying ? "Retrying…" : "Retry"}
           </Button>
-        </Box>
-      )}
+        )}
+      </Stack>
     </Stack>
   );
 }

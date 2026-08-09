@@ -538,6 +538,20 @@ export const api = createApi({
       invalidatesTags: ["AvailablePlugins", "SystemPlugins", "Providers", "Resources"],
     }),
 
+    // Adding a catalog decides which publishers this server offers code from. A system-admin
+    // action, but not a new power — installing a plugin is already arbitrary code execution here.
+    addPluginCatalog: build.mutation<AvailablePluginsDto, { url: string }>({
+      query: (body) => ({ url: "system/plugins/catalogs", method: "POST", body }),
+      invalidatesTags: ["AvailablePlugins"],
+    }),
+    removePluginCatalog: build.mutation<AvailablePluginsDto, { url: string }>({
+      query: ({ url }) => ({
+        url: `system/plugins/catalogs?url=${encodeURIComponent(url)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["AvailablePlugins"],
+    }),
+
     // ---- Plugin settings (Specs/FrontendPlugins.md) --------------------------------------
     // Named ...SettingValues, not ...Settings: setProjectPluginSettings above already exists
     // and means something else entirely (which capabilities a project withholds from a
@@ -882,6 +896,8 @@ export const {
   // useSetProjectPluginSettingsMutation above, which is capability narrowing.
   useGetAvailablePluginsQuery,
   useInstallPluginMutation,
+  useAddPluginCatalogMutation,
+  useRemovePluginCatalogMutation,
   useGetSystemPluginSettingValuesQuery,
   useSetSystemPluginSettingValuesMutation,
   useResetSystemPluginSettingValueMutation,

@@ -159,6 +159,7 @@ public class PluginInstallerTests
 
             var reader = new PluginCatalogReader(
                 provider.GetRequiredService<IHttpClientFactory>(), configuration,
+                InMemoryDb.NewContext("install-" + Guid.NewGuid().ToString("N")),
                 NullLogger<PluginCatalogReader>.Instance);
 
             var found = await reader.FindAsync("AgilePlanner.Plugins.Gitea", null, CancellationToken.None);

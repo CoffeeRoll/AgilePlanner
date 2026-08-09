@@ -673,6 +673,8 @@ export interface PluginCatalogSourceDto {
   name?: string | null;
   publisher?: string | null;
   read: boolean;
+  /** Set by the deployment rather than added here, so it cannot be removed from this page. */
+  locked: boolean;
   /** Why not. Shown so an administrator can fix it rather than guess. */
   error?: string | null;
 }

@@ -130,6 +130,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         /// <summary>Per-plugin configuration at system and project scope. See PluginSetting.</summary>
         public DbSet<PluginSetting> PluginSettings { get; set; }
 
+        /// <summary>Plugin catalogs added from the UI. Deployment-configured ones are not here.</summary>
+        public DbSet<PluginCatalogSource> PluginCatalogSources { get; set; }
+
         public DbSet<ProjectFavorite> ProjectFavorites { get; set; }
 
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
@@ -192,6 +195,11 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             modelBuilder.Entity<PluginSetting>()
                 .HasIndex(s => new { s.PluginName, s.ProjectId, s.Key })
                 .IsUnique();
+            // Adding the same catalog twice would list every plugin in it twice.
+            modelBuilder.Entity<PluginCatalogSource>()
+                .HasIndex(c => c.Url)
+                .IsUnique();
+
             modelBuilder.Entity<PluginSetting>()
                 .HasIndex(s => new { s.PluginName, s.Key })
                 .IsUnique()

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Account
 {
@@ -14,6 +14,10 @@ namespace AgilePlanner.Dtos.Account
         public string? Name { get; set; }
         public string? Publisher { get; set; }
         public bool Read { get; set; }
+
+        /// <summary>Configured by the deployment rather than added here, so it cannot be removed
+        /// from this page — the operator's baseline.</summary>
+        public bool Locked { get; set; }
 
         /// <summary>Why it could not be read. Shown so the administrator can fix it rather than
         /// guess; the UI pairs this with a retry.</summary>

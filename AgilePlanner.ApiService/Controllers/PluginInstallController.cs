@@ -1,4 +1,7 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
+using AgilePlanner.DataAccess.PlannerContext.Data;
+using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
+using Microsoft.EntityFrameworkCore;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.Dtos.Account;
 using Microsoft.AspNetCore.Authorization;
@@ -33,7 +36,8 @@ namespace AgilePlanner.ApiService.Controllers;
 [Route("api/v1/system/plugins")]
 public class PluginInstallController(
     PluginInstaller _installer,
-    PluginCatalogReader _catalog) : PlannerControllerBase
+    PluginCatalogReader _catalog,
+    ApplicationDbContext _db) : PlannerControllerBase
 {
     /// <summary>
     /// What the catalogs offer, merged with what is already installed.
@@ -93,6 +97,7 @@ public class PluginInstallController(
                 Publisher = s.Publisher,
                 Read = s.Read,
                 Error = s.Error,
+                Locked = s.Locked,
             })],
             Plugins = plugins,
             PendingRestart = pending,
@@ -226,6 +231,79 @@ public class PluginInstallController(
                            && !name!.EndsWith(".installing", StringComparison.Ordinal)
                            && !loadedIds.Contains(name))
             .Select(name => name!)];
+    }
+
+    /// <summary>
+    /// Adds a catalog. A system-admin action because it decides which publishers this server will
+    /// offer code from — though not a new power: installing a plugin is already arbitrary code
+    /// execution here, and each install is confirmed with its permissions and licence.
+    /// </summary>
+    [HttpPost("catalogs")]
+    public async Task<IActionResult> AddCatalog([FromBody] AddCatalogRequest request, CancellationToken ct)
+    {
+        if (!SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
+
+        var url = request.Url?.Trim() ?? "";
+        // http and https only. Without this, a file:// or similar would make the server read its
+        // own disk on request, which is a different feature nobody asked for.
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) ||
+            (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
+        {
+            return BadRequest(new { message = "Enter the full http:// or https:// address of a catalog." });
+        }
+
+        if (await _db.PluginCatalogSources.AnyAsync(c => c.Url == url, ct))
+        {
+            return BadRequest(new { message = "That catalog has already been added." });
+        }
+
+        _db.PluginCatalogSources.Add(new PluginCatalogSource
+        {
+            Url = url,
+            AddedAt = DateTime.UtcNow,
+            AddedByName = CurrentUser,
+        });
+        await _db.SaveChangesAsync(ct);
+
+        // Returns the merged view, so the caller sees immediately whether the new catalog could
+        // actually be read — which is the question they have.
+        return await Available(ct);
+    }
+
+    /// <summary>
+    /// Removes an added catalog. Deployment-configured ones are not removable here: they are the
+    /// operator's baseline, and an app that could delete its own configuration would make that
+    /// baseline meaningless.
+    /// </summary>
+    [HttpDelete("catalogs")]
+    public async Task<IActionResult> RemoveCatalog([FromQuery] string url, CancellationToken ct)
+    {
+        if (!SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
+
+        var row = await _db.PluginCatalogSources.FirstOrDefaultAsync(c => c.Url == url, ct);
+        if (row is null)
+        {
+            return BadRequest(new
+            {
+                message = "That catalog was not added here. Catalogs set by the deployment are " +
+                          "changed on the server, not from this page.",
+            });
+        }
+
+        _db.PluginCatalogSources.Remove(row);
+        await _db.SaveChangesAsync(ct);
+        return await Available(ct);
+    }
+
+    public sealed class AddCatalogRequest
+    {
+        public string? Url { get; set; }
     }
 
     public sealed class InstallPluginRequest

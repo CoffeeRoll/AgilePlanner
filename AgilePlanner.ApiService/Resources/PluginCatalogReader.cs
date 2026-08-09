@@ -1,4 +1,6 @@
+﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.PluginSdk;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using System;
@@ -22,18 +24,50 @@ namespace AgilePlanner.ApiService.Resources;
 /// </para>
 ///
 /// <para>
-/// Catalog URLs are DEPLOYMENT CONFIGURATION. They decide what code this server will offer to
-/// run, so they are never supplied by a caller.
+/// Catalogs come from two places: the deployment's configuration, which is the operator's
+/// baseline and cannot be removed from the app, and ones a system administrator added. The second
+/// is allowed because it grants no capability they did not already have — anyone who can install
+/// a plugin can already run arbitrary code on this server, and every install is confirmed with
+/// its permissions and licence first.
 /// </para>
 /// </summary>
 public sealed class PluginCatalogReader(
     IHttpClientFactory _httpFactory,
     IConfiguration _configuration,
+    ApplicationDbContext _db,
     ILogger<PluginCatalogReader> _logger)
 {
-    /// <summary>Configured catalog URLs, in order (Plugins:Catalogs:0, :1, …).</summary>
-    private IReadOnlyList<string> CatalogUrls =>
+    /// <summary>
+    /// Catalogs the DEPLOYMENT configured (Plugins:Catalogs:0, :1, …).
+    ///
+    /// The operator's baseline. Not removable from the app, the same way deployment configuration
+    /// is the floor for plugin settings rather than something the UI can delete.
+    /// </summary>
+    private IReadOnlyList<string> DeploymentCatalogUrls =>
         _configuration.GetSection("Plugins:Catalogs").Get<string[]>() ?? [];
+
+    /// <summary>
+    /// Catalogs a system administrator added, on top of the deployment's.
+    ///
+    /// Adding one decides which publishers this server will offer code from, which is why it is a
+    /// system-admin action and audited. It grants no capability they did not already have: anyone
+    /// who can install a plugin can already run arbitrary code here, and every install is
+    /// confirmed with its permissions and licence first.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> AddedCatalogUrlsAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await _db.PluginCatalogSources.Select(c => c.Url).ToListAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            // Before the migration has run, or the database is unreachable. The deployment's own
+            // catalogs still work, which is the more important half.
+            _logger.LogError(ex, "Could not read added plugin catalogs.");
+            return [];
+        }
+    }
 
     /// <summary>
     /// The plugin SDK major this server provides. Compatibility is decided HERE rather than in the
@@ -43,7 +77,9 @@ public sealed class PluginCatalogReader(
     private static int HostSdkMajor =>
         typeof(IAgilePlannerPlugin).Assembly.GetName().Version?.Major ?? 1;
 
-    public sealed record CatalogSource(string Url, string? Name, string? Publisher, bool Read, string? Error);
+    /// <param name="Locked">Configured by the deployment, so the UI must not offer to remove it.</param>
+    public sealed record CatalogSource(
+        string Url, string? Name, string? Publisher, bool Read, string? Error, bool Locked);
 
     public sealed record CatalogCapabilities(
         IReadOnlyList<string> Required, IReadOnlyList<string> Optional,
@@ -87,8 +123,16 @@ public sealed class PluginCatalogReader(
         var plugins = new List<CatalogPlugin>();
         var client = _httpFactory.CreateClient("plugin-installer");
 
-        foreach (var url in CatalogUrls.Where(u => !string.IsNullOrWhiteSpace(u)))
+        var deployment = DeploymentCatalogUrls.Where(u => !string.IsNullOrWhiteSpace(u)).ToList();
+        // Deployment first, and added ones that repeat a deployment URL are ignored rather than
+        // listed twice — otherwise every plugin in that catalog would appear twice.
+        var all = deployment
+            .Concat((await AddedCatalogUrlsAsync(ct)).Where(u => !deployment.Contains(u, StringComparer.OrdinalIgnoreCase)))
+            .ToList();
+
+        foreach (var url in all)
         {
+            var locked = deployment.Contains(url, StringComparer.OrdinalIgnoreCase);
             try
             {
                 using var document = JsonDocument.Parse(await client.GetStringAsync(url, ct));
@@ -96,7 +140,7 @@ public sealed class PluginCatalogReader(
 
                 var name = Text(root, "name") ?? url;
                 var publisher = root.TryGetProperty("publisher", out var pub) ? Text(pub, "name") : null;
-                sources.Add(new CatalogSource(url, name, publisher, Read: true, Error: null));
+                sources.Add(new CatalogSource(url, name, publisher, Read: true, Error: null, locked));
 
                 if (!root.TryGetProperty("plugins", out var entries))
                 {
@@ -114,7 +158,7 @@ public sealed class PluginCatalogReader(
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Could not read the plugin catalog at {Url}", url);
-                sources.Add(new CatalogSource(url, Name: null, Publisher: null, Read: false, Error: ex.Message));
+                sources.Add(new CatalogSource(url, Name: null, Publisher: null, Read: false, Error: ex.Message, locked));
             }
         }
 

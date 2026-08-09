@@ -140,8 +140,26 @@ Plugins__Catalogs__0=https://…/catalog.json
 Plugins__Feeds__default=http://…/v3/index.json
 ```
 
-Catalog and feed URLs are **deployment configuration and never request input**. They decide what
-code this API will run, which is the same reason `Plugins:Feed` is configuration today.
+**Catalogs can be added from the app; the feed cannot.** An earlier draft of this spec said both
+were deployment configuration "never supplied by a caller", and two paragraphs above said an
+administrator could add catalogs — a contradiction, resolved in favour of adding.
+
+The argument for locking it down was that a catalog URL decides what code the server will run.
+True, and weaker than it looks: a system administrator can already install any plugin from a
+configured catalog, which is already arbitrary code execution with the server's permissions.
+Choosing *which publisher* to trust is not a new power, and every install is still confirmed with
+its permissions and licence first. Against that, on a small deployment the administrator IS the
+operator, and telling them to edit an environment variable and restart is telling them to go and
+ask themselves.
+
+So, mirroring the precedence plugin settings already use:
+
+> **Deployment configuration is the floor; catalogs added in the app sit on top.**
+
+Catalogs from `Plugins:Catalogs` are shown as coming from the server and cannot be removed in the
+app — they are the operator's baseline. Added ones are stored, audited like every other write, and
+removable. Which catalog offered a plugin is already shown on every entry, so the trust boundary
+stays legible either way.
 
 ## Trust, plainly
 
@@ -334,7 +352,9 @@ images belong too, so it is deliberately left out of this spec.
   convention with no curation, no capability disclosure, and semantics that vary by registry.
 - **The catalog is generated from what was published**, so it cannot describe a package that is
   not there.
-- **Multiple catalogs, configured by the deployment.** Trust attaches to a catalog.
+- **Multiple catalogs.** Trust attaches to a catalog. The deployment sets a baseline that the app
+  cannot remove; a system administrator can add more, which grants no capability they did not
+  already have.
 - **Capabilities are shown before installing**, which is the only order in which showing them
   helps.
 - **Integrity is verified before unpacking**, or it is not claimed at all.
