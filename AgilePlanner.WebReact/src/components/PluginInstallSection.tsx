@@ -47,9 +47,7 @@ export default function PluginInstallSection() {
       </Typography>
 
       {data.plugins.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
-          No plugins are on offer. Configure a catalog with <code>Plugins__Catalogs__0</code>.
-        </Typography>
+        <EmptyState sources={data.sources} />
       ) : (
         <Stack spacing={1}>
           {data.plugins.map((plugin) => (
@@ -60,6 +58,44 @@ export default function PluginInstallSection() {
 
       <ConfirmInstall pending={pending} onClose={() => setPending(null)} />
     </Box>
+  );
+}
+
+/**
+ * Why there is nothing to install, in terms of what the reader can act on.
+ *
+ * This said "Configure a catalog with Plugins__Catalogs__0", which names an environment variable
+ * an administrator has very likely never seen and cannot change from here anyway. The three
+ * reasons the list is empty have different answers, and only one of them is anybody's to fix from
+ * this screen.
+ */
+function EmptyState({ sources }: { sources: { read: boolean }[] }) {
+  if (sources.length === 0) {
+    return (
+      <Alert severity="info" variant="outlined">
+        <AlertTitle>No plugin sources are set up</AlertTitle>
+        Plugins are offered by a catalog, and this server has not been pointed at one. Whoever
+        looks after this deployment can add one — it is a server setting rather than something
+        that can be changed from here.
+      </Alert>
+    );
+  }
+
+  if (sources.every((s) => !s.read)) {
+    return (
+      <Alert severity="warning" variant="outlined">
+        <AlertTitle>The plugin sources could not be reached</AlertTitle>
+        Nothing can be listed until at least one of them answers. The errors are shown above; Retry
+        once whatever they point at is reachable.
+      </Alert>
+    );
+  }
+
+  return (
+    <Alert severity="info" variant="outlined">
+      <AlertTitle>Nothing to install</AlertTitle>
+      The plugin sources were read successfully and list no plugins.
+    </Alert>
   );
 }
 

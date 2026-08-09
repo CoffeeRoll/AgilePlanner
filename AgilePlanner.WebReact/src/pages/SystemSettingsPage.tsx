@@ -18,19 +18,16 @@ import {
 } from "@mui/material";
 import {
   useGetMeQuery,
-  useGetSystemPluginSettingValuesQuery,
   useGetSystemPluginsQuery,
   useGetSystemUsersQuery,
-  useResetSystemPluginSettingValueMutation,
   useSetPluginEnabledMutation,
   useSetPluginGrantsMutation,
-  useSetSystemPluginSettingValuesMutation,
   useSetUserPermissionsMutation,
 } from "../store/api";
 import type { PluginStateDto, UserDto } from "../types";
 import LinkTypesSettings from "../components/LinkTypesSettings";
-import PluginSettingsForm from "../components/PluginSettingsForm";
 import PluginInstallSection from "../components/PluginInstallSection";
+import PluginSettingsTab from "../components/PluginSettingsTab";
 import UserAvatar from "../components/UserAvatar";
 
 /**
@@ -69,14 +66,18 @@ export default function SystemSettingsPage() {
         sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}
       >
         <Tab label="Plugins" />
+        <Tab label="Plugin settings" />
         <Tab label="Users" />
         <Tab label="Link types" />
       </Tabs>
 
       {tab === 0 && <Plugins enabled={isSystemAdmin} />}
-      {tab === 1 && <UserPermissions enabled={isSystemAdmin} />}
+      {/* Configuring a plugin is a different job from deciding whether it runs, and putting both
+          on one screen made the plugin list unreadable once each row grew a settings form. */}
+      {tab === 1 && <PluginSettingsTab enabled={isSystemAdmin} />}
+      {tab === 2 && <UserPermissions enabled={isSystemAdmin} />}
       {/* Link relations are one application-wide pool shared by every project. */}
-      {tab === 2 && <LinkTypesSettings />}
+      {tab === 3 && <LinkTypesSettings />}
     </Box>
   );
 }
@@ -130,7 +131,6 @@ function Plugins({ enabled }: { enabled: boolean }) {
                 {!p.enabled && <Chip size="small" color="warning" label="Disabled" />}
               </Stack>
               <PluginCapabilities plugin={p} />
-              <PluginSettings name={p.name} enabled={enabled} />
             </Paper>
           ))}
         </Stack>
@@ -241,40 +241,6 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
           </TableBody>
         </Table>
       )}
-    </Box>
-  );
-}
-
-/**
- * A plugin's system-scope settings, on its own card in the plugin list.
- *
- * Fetched per plugin rather than with the list: most plugins are never configured in a given
- * visit, and the schema plus effective values is a second query per plugin for something usually
- * left alone. A plugin that declares nothing renders nothing.
- */
-function PluginSettings({ name, enabled }: { name: string; enabled: boolean }) {
-  const { data, isLoading } = useGetSystemPluginSettingValuesQuery(name);
-  const [save, { isLoading: saving, error: saveError }] = useSetSystemPluginSettingValuesMutation();
-  const [reset] = useResetSystemPluginSettingValueMutation();
-
-  const fields = data?.fields ?? [];
-  if (isLoading || fields.length === 0) {
-    return null;
-  }
-
-  return (
-    <Box sx={{ mt: 1.5, pl: 6 }}>
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
-        Settings — these override deployment configuration and apply on the next request.
-      </Typography>
-      <PluginSettingsForm
-        fields={fields}
-        disabled={!enabled}
-        saving={saving}
-        error={saveError ? "The settings couldn't be saved." : undefined}
-        onSave={(values) => void save({ name, values })}
-        onReset={(key) => void reset({ name, key })}
-      />
     </Box>
   );
 }
