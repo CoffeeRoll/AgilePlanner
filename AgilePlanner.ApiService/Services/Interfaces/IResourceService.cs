@@ -1,4 +1,4 @@
-using AgilePlanner.Dtos.Planner;
+﻿using AgilePlanner.Dtos.Planner;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -43,6 +43,9 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// the provider has no content concept or it is unavailable.</summary>
         Task<ResourceContentDto?> GetContentAsync(long refId, CancellationToken ct);
 
-        IReadOnlyList<ResourceProviderDto> GetProviders(long? projectId = null);
+        /// <summary>Async because a settings-backed provider has to load its configuration
+        /// before PublicBaseUrl means anything (IResourceProvider.PrepareAsync).</summary>
+        Task<IReadOnlyList<ResourceProviderDto>> GetProvidersAsync(
+            long? projectId = null, CancellationToken ct = default);
     }
 }

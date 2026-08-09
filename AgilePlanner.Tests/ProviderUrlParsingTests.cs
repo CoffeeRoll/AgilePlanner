@@ -1,4 +1,4 @@
-using AgilePlanner.Plugins.Gitea;
+﻿using AgilePlanner.Plugins.Gitea;
 using AgilePlanner.Plugins.Jenkins;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -60,8 +60,24 @@ public class ProviderUrlParsingTests
 
     private static GiteaResourceProvider Gitea() =>
         new(Options.Create(new GiteaOptions { BaseUrl = "http://localhost:3000" }),
+            // Settings resolve to the same base URL, so these tests hold whether or not the
+            // provider has been prepared — which is the point: URL parsing must not depend on
+            // where the configuration came from.
+            new FixedSettings<GiteaPlugin>(new() { ["baseUrl"] = "http://localhost:3000" }),
             new NoHttp(),
             NullLogger<GiteaResourceProvider>.Instance);
+
+    /// <summary>A plugin settings accessor that just returns what it was given.</summary>
+    private sealed class FixedSettings<TPlugin>(Dictionary<string, string?> _values)
+        : IPluginSettings<TPlugin> where TPlugin : IAgilePlannerPlugin
+    {
+        public Task<string?> GetAsync(string key, long? projectId = null, CancellationToken ct = default)
+            => Task.FromResult(_values.GetValueOrDefault(key));
+
+        public Task<IReadOnlyDictionary<string, string?>> GetAllAsync(
+            long? projectId = null, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyDictionary<string, string?>>(_values);
+    }
 
     [Theory]
     [InlineData("http://localhost:3000/owner/repo")]

@@ -127,6 +127,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<SystemSetting> SystemSettings { get; set; }
 
+        /// <summary>Per-plugin configuration at system and project scope. See PluginSetting.</summary>
+        public DbSet<PluginSetting> PluginSettings { get; set; }
+
         public DbSet<ProjectFavorite> ProjectFavorites { get; set; }
 
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
@@ -182,6 +185,17 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             modelBuilder.Entity<SystemSetting>()
                 .HasIndex(s => s.Key)
                 .IsUnique();
+
+            // One value per plugin, key and scope. ProjectId null is the system-wide row, which
+            // Postgres treats as distinct from every other null — so this constraint does NOT stop
+            // a second system row for the same key, and the filtered index below is what does.
+            modelBuilder.Entity<PluginSetting>()
+                .HasIndex(s => new { s.PluginName, s.ProjectId, s.Key })
+                .IsUnique();
+            modelBuilder.Entity<PluginSetting>()
+                .HasIndex(s => new { s.PluginName, s.Key })
+                .IsUnique()
+                .HasFilter("\"ProjectId\" IS NULL");
 
             // The identity provider's subject is a user's real identity here; the Guid primary
             // key is ours. Unique because a second row for one Keycloak account would be a

@@ -48,6 +48,24 @@ public interface IResourceProvider
     string? PublicBaseUrl => null;
 
     /// <summary>
+    /// Gives the provider a chance to load configuration before its SYNCHRONOUS members are used.
+    ///
+    /// <para>
+    /// Settings are read from the database per request (<c>IPluginSettings</c>), which is async,
+    /// while <see cref="PublicBaseUrl"/> and <see cref="CanResolve"/> are not — and cannot become
+    /// async without changing every provider. The host awaits this first, so a provider backed by
+    /// settings has its values by the time those members are called.
+    /// </para>
+    ///
+    /// <para>
+    /// A default no-op, so providers configured the old way (bound <c>IOptions</c>) are unaffected
+    /// and no existing plugin has to change. A provider that skips it degrades to its deployment
+    /// configuration rather than to nothing.
+    /// </para>
+    /// </summary>
+    Task PrepareAsync(CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>
     /// Typeahead search over this provider's resources so users can confirm a reference is
     /// real before attaching it. Each hit carries a ready-to-attach input string (a URL or a
     /// ref like "REQ-7") that this provider is guaranteed to resolve. Providers without a

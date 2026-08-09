@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -29,7 +29,7 @@ public class ResourcesController(
         {
             return Forbid();
         }
-        return Ok(svc.GetProviders(projectId));
+        return Ok(await svc.GetProvidersAsync(projectId, HttpContext.RequestAborted));
     }
 
     /// <summary>Typeahead search across provider plugins so users can confirm a reference is

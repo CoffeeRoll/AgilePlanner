@@ -10,7 +10,8 @@ public sealed record LoadedPlugin(
     string Name,
     Assembly Assembly,
     string Directory,
-    PluginCapabilityManifest? Capabilities = null)
+    PluginCapabilityManifest? Capabilities = null,
+    PluginSettingsSchema? Settings = null)
 {
     public string AssemblyName => Assembly.GetName().Name ?? "";
 
@@ -23,6 +24,11 @@ public sealed record LoadedPlugin(
     /// is the CEILING for grants: a capability that was never declared can never be granted, even
     /// if a stale row says otherwise (Specs/PluginDataAccess.md §C).</summary>
     public PluginCapabilityManifest? Capabilities { get; init; } = Capabilities;
+
+    /// <summary>What this plugin can be configured with, or null when it declares nothing. The
+    /// schema is what core renders a form from and what resolution validates against, so a plugin
+    /// with no declaration simply has no settings — not an empty free-for-all.</summary>
+    public PluginSettingsSchema? Settings { get; init; } = Settings;
 }
 
 /// <summary>
@@ -38,11 +44,15 @@ public static class PluginCatalog
     public static IReadOnlyList<LoadedPlugin> Plugins => _plugins;
 
     public static void Register(
-        string name, Assembly assembly, string directory, PluginCapabilityManifest? capabilities = null)
+        string name,
+        Assembly assembly,
+        string directory,
+        PluginCapabilityManifest? capabilities = null,
+        PluginSettingsSchema? settings = null)
     {
         if (!_plugins.Any(p => p.Assembly == assembly && p.Name == name))
         {
-            _plugins.Add(new LoadedPlugin(name, assembly, directory, capabilities));
+            _plugins.Add(new LoadedPlugin(name, assembly, directory, capabilities, settings));
         }
     }
 

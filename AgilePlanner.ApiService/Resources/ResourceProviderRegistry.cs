@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
 using System.Collections.Generic;
 using System.Linq;
@@ -44,6 +44,9 @@ public class ResourceProviderRegistry(
 
         foreach (var provider in ForProject(projectId))
         {
+            // Settings-backed providers load their configuration here, because CanResolve is
+            // synchronous and settings are read from the database. See IResourceProvider.PrepareAsync.
+            await provider.PrepareAsync(ct);
             if (!provider.CanResolve(trimmed))
             {
                 continue;

@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Resources.Providers;
@@ -270,16 +270,27 @@ public class ResourceService(
             };
     }
 
-    public IReadOnlyList<ResourceProviderDto> GetProviders(long? projectId = null) =>
-        (projectId is long pid ? _registry.ForProject(pid) : _registry.All)
-        .Select(p => new ResourceProviderDto
+    public async Task<IReadOnlyList<ResourceProviderDto>> GetProvidersAsync(
+        long? projectId = null, CancellationToken ct = default)
+    {
+        var providers = projectId is long pid ? _registry.ForProject(pid) : _registry.All;
+        var result = new List<ResourceProviderDto>();
+        foreach (var p in providers)
         {
-            Key = p.Key,
-            DisplayName = p.DisplayName,
-            Kinds = p.Kinds.ToList(),
-            InputHint = p.InputHint,
-            PublicBaseUrl = p.PublicBaseUrl,
-        }).ToList();
+            // PublicBaseUrl is synchronous, and for a settings-backed provider it is only correct
+            // once its configuration has been read. See IResourceProvider.PrepareAsync.
+            await p.PrepareAsync(ct);
+            result.Add(new ResourceProviderDto
+            {
+                Key = p.Key,
+                DisplayName = p.DisplayName,
+                Kinds = p.Kinds.ToList(),
+                InputHint = p.InputHint,
+                PublicBaseUrl = p.PublicBaseUrl,
+            });
+        }
+        return result;
+    }
 
     public async Task<IReadOnlyList<ResourceSearchResultDto>> SearchAsync(
         long projectId, string query, CancellationToken ct)

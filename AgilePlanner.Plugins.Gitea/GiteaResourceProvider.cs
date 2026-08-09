@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System;
@@ -22,6 +22,7 @@ namespace AgilePlanner.Plugins.Gitea;
 /// </summary>
 public class GiteaResourceProvider(
     IOptions<GiteaOptions> _options,
+    IPluginSettings<GiteaPlugin> _settings,
     IHttpClientFactory _httpFactory,
     ILogger<GiteaResourceProvider> _logger) : IResourceProvider
 {
@@ -33,7 +34,41 @@ public class GiteaResourceProvider(
     public IReadOnlyList<string> Kinds => ["pull-request", "issue", "commit", "branch", "repository"];
     public string InputHint => "A Gitea URL: pull request, issue, commit, or repository";
 
-    private ProviderEndpointOptions Config => _options.Value;
+    /// <summary>
+    /// Configuration as stored settings resolve it, once <see cref="PrepareAsync"/> has run.
+    ///
+    /// Null until then, and the bound options are the fallback — so a code path that reaches a
+    /// synchronous member without preparing behaves exactly as this provider did before settings
+    /// existed, rather than behaving as if nothing is configured.
+    /// </summary>
+    private GiteaOptions? _resolved;
+
+    private ProviderEndpointOptions Config => _resolved ?? _options.Value;
+
+    /// <summary>
+    /// Reads this plugin's settings for the request. The schema (GiteaPlugin.Settings) declares a
+    /// ConfigurationKey for each field, so resolution already falls back to
+    /// <c>ResourceProviders__Gitea__*</c> — an install that has never opened the settings page sees
+    /// no change at all.
+    /// </summary>
+    public async Task PrepareAsync(CancellationToken ct)
+    {
+        if (_resolved is not null)
+        {
+            return; // once per request is enough; this is a scoped service
+        }
+
+        var values = await _settings.GetAllAsync(ct: ct);
+        _resolved = new GiteaOptions
+        {
+            BaseUrl = values.GetValueOrDefault("baseUrl"),
+            PublicUrl = values.GetValueOrDefault("publicUrl"),
+            CloneUrlBase = values.GetValueOrDefault("cloneUrlBase"),
+            Token = values.GetValueOrDefault("token"),
+            Username = values.GetValueOrDefault("username"),
+            Password = values.GetValueOrDefault("password"),
+        };
+    }
 
     public string? PublicBaseUrl => (Config.PublicUrl ?? Config.BaseUrl)?.TrimEnd('/');
 
@@ -41,6 +76,7 @@ public class GiteaResourceProvider(
 
     public async Task<ResourceDescriptor?> ResolveAsync(string input, long projectId, CancellationToken ct)
     {
+        await PrepareAsync(ct);
         if (!TryParse(input, out var parsed))
         {
             return null;
@@ -51,6 +87,7 @@ public class GiteaResourceProvider(
 
     public async Task<ResourceDescriptor?> RefreshAsync(ResourceRefSnapshot current, CancellationToken ct)
     {
+        await PrepareAsync(ct);
         return current.Url is not null && TryParse(current.Url, out var parsed)
             ? await TryEnrichAsync(parsed, ct)
             : null;
@@ -60,6 +97,7 @@ public class GiteaResourceProvider(
     /// through the same URL parser used for pasted links, so attach always resolves.</summary>
     public async Task<IReadOnlyList<ResourceSearchHit>> SearchAsync(string query, long projectId, CancellationToken ct)
     {
+        await PrepareAsync(ct);
         if (string.IsNullOrWhiteSpace(Config.BaseUrl))
         {
             return [];

@@ -141,6 +141,11 @@ public partial class Program
         // Authorized plugin data access (Specs/PluginDataAccess.md). Every plugin data operation
         // funnels through PluginAuthorizer — the single implementation of the enforcement rule.
         builder.Services.AddScoped<IPluginEnablement, PluginEnablementAdapter>();
+        // Plugin settings (Specs/FrontendPlugins.md). Scoped, not singleton: resolution reads the
+        // database, and a value changed in the UI has to apply on the next request — which is the
+        // entire reason these exist rather than IOptions<T>.
+        builder.Services.AddScoped<PluginSettingsStore>();
+        builder.Services.AddScoped<IPluginSettingsFactory, PluginSettingsFactory>();
         builder.Services.AddScoped<PluginGrantStore>();
         builder.Services.AddScoped<IPluginGrantStore>(sp => sp.GetRequiredService<PluginGrantStore>());
         builder.Services.AddScoped<PluginAuthorizer>();
