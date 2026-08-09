@@ -221,6 +221,97 @@ action — or, initially, a documented manual one.
 Settings and capability grants are keyed on the plugin name and also survive, so reinstalling
 returns to where you were.
 
+## Plugins that need an external service
+
+Four of the five first-party plugins are useless on their own: Gitea needs a Gitea server, Jenkins
+needs Jenkins, Wiki.js needs Wiki.js, Mattermost needs Mattermost. Only Planning poker is
+self-contained.
+
+**Today this fails silently.** Install the Gitea plugin without a Gitea instance and it loads,
+appears in the list, reports itself enabled, and does nothing — `CanResolve` returns false and
+every search returns an empty list, because `BaseUrl` is unset. Nothing anywhere says why. The
+only trace is a required field inside that plugin's settings form, which an administrator has to
+open and read to find.
+
+So: yes, tell them at install. But a notice shown once is the weakest of the three things worth
+doing, because the condition it warns about outlives the dialog.
+
+### Declare the dependency
+
+A plugin states what it needs, beside the capabilities it requests:
+
+```csharp
+public PluginRequirements Requires => new()
+{
+    Services =
+    [
+        new("Gitea",
+            Description: "A reachable Gitea server, 1.20 or later.",
+            ConfiguredBy: "baseUrl"),   // the setting that points at it
+    ],
+};
+```
+
+Declared rather than inferred. A required setting of kind `Url` is a decent hint and the wrong
+thing to build on: it conflates "needs a URL" with "needs a service", and it cannot say which
+version, or that one service is configured by three settings between them.
+
+`ConfiguredBy` is what ties the requirement to the thing that satisfies it, and is what lets the
+UI link straight from "not working" to the field that fixes it.
+
+### Three ways a plugin is not working yet, and they are different
+
+This is the part that matters, because the fixes have nothing in common:
+
+| State | How it is detected | What the administrator does |
+| --- | --- | --- |
+| **Installed, not loaded** | directory exists, no entry in `PluginCatalog` | Restart the API |
+| **Loaded, not configured** | a required setting is unset | Fill in the settings |
+| **Configured, unreachable** | the plugin says so | Fix the service or the URL |
+
+Collapsing these into one "not working" badge would be worse than saying nothing, because it would
+send people to restart an API that is running fine. The first is already computed for the restart
+banner; the second is a fact the settings store already knows and nothing currently aggregates;
+the third needs the plugin's help.
+
+### Checking reachability is the plugin's job
+
+The host cannot verify a service it knows nothing about — authentication, the health path, and
+what "healthy" means all belong to the plugin. So an optional interface:
+
+```csharp
+public interface IPluginServiceCheck
+{
+    Task<PluginServiceStatus> CheckAsync(CancellationToken ct);   // Reachable / Unreachable / NotConfigured, plus a sentence
+}
+```
+
+Invoked on demand from the settings page — a **Test connection** button — rather than on a timer.
+Polling every plugin's external service in the background turns one unreachable server into log
+noise and a slow settings page, and the moment an administrator actually wants to know is the
+moment they are looking at it.
+
+A plugin that does not implement it degrades to the configured/not-configured distinction, which
+is still better than silence.
+
+### What install says
+
+The confirmation gains a line, from the declaration:
+
+> **Requires:** a reachable Gitea server, 1.20 or later. You will configure its address after
+> installing.
+
+**Install is never blocked by it.** Installing the plugin before standing up the service is a
+perfectly reasonable order to work in, and the API may well reach a service the administrator's
+browser cannot. The requirement is information, not a gate.
+
+### What this does not solve
+
+Getting the service. The deployment already ships compose fragments for all four companions, and a
+plugin could reasonably carry its own — "here is how to run one" is a natural extension of "here is
+what I need". That is deployment work rather than installation work, and it is where the companion
+images belong too, so it is deliberately left out of this spec.
+
 ## What this needs that does not exist
 
 | | |
@@ -231,6 +322,9 @@ returns to where you were.
 | Integrity verification before unpacking | The gap named above |
 | License metadata in the plugin packages | The confirmation states it; the nuspec has no license field today |
 | Server-side compatibility evaluation per version | So the rule lives in one place, not also in the browser |
+| `PluginRequirements` on the SDK, surfaced in the catalog and the confirmation | External service dependencies |
+| A plugin-level "needs configuration" state | The settings store knows it; nothing aggregates it |
+| `IPluginServiceCheck` and a Test connection button | Turns silent uselessness into a diagnosis |
 | `DELETE /api/v1/system/plugins/{id}` | Uninstall |
 | The two sections and the install flow in the UI | The part a person touches |
 
@@ -246,6 +340,9 @@ returns to where you were.
 - **Integrity is verified before unpacking**, or it is not claimed at all.
 - **The app never restarts itself**; it tells you, and it can tell whether the restart worked.
 - **Uninstalling never deletes plugin data.**
+- **A plugin declares the external services it needs**, and install says so without blocking on
+  it. Not working yet has three distinct causes — not loaded, not configured, not reachable — and
+  they are reported separately because the fixes have nothing in common.
 - **No new repository** — the catalog belongs with the plugins that produce it, until it describes
   more than one publisher's.
 - **Every version is listed**, latest shown by default. Incompatible versions are visible but not
