@@ -30,7 +30,10 @@ import {
   useAddMemberMutation,
   useDeleteProjectMutation,
   useGetMembersQuery,
+  useGetProjectPluginSettingValuesQuery,
   useGetProjectPluginsQuery,
+  useResetProjectPluginSettingValueMutation,
+  useSetProjectPluginSettingValuesMutation,
   useSetProjectPluginSettingsMutation,
   useGetProjectQuery,
   useGetUsersQuery,
@@ -43,6 +46,7 @@ import {
   useUpdateProjectMutation,
 } from "../store/api";
 import { CardType, ProjectRole, ProjectType, type ProjectPluginDto, type UserDto } from "../types";
+import PluginSettingsForm from "../components/PluginSettingsForm";
 import { cardTypeLabel, projectTypeLabel } from "../labels";
 import { useDebounced } from "../hooks/useDebounced";
 import UserAvatar from "../components/UserAvatar";
@@ -379,6 +383,9 @@ export default function ProjectSettingsPage() {
                     {p.requiresSystemActor && !pluginsOff.includes(p.name) && (
                       <UnattendedToggle projectId={projectId} plugin={p} />
                     )}
+                    {!pluginsOff.includes(p.name) && (
+                      <ProjectPluginSettings projectId={projectId} name={p.name} />
+                    )}
                   </Box>
                 ))}
               </Stack>
@@ -659,6 +666,37 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
         Deleting a state never touches its tasks — they appear in the board's "Off-board tasks" list until
         they're dragged into a column.
       </Typography>
+    </Box>
+  );
+}
+
+/**
+ * A plugin's project-scope settings.
+ *
+ * Saved immediately on its own, rather than joining this page's Save button: everything else here
+ * is one project record written in a single request, while these are per-plugin rows with their
+ * own endpoint and their own permission. Folding them in would mean one button whose failure modes
+ * are "the project didn't save" and "one plugin's settings didn't save" at the same time.
+ */
+function ProjectPluginSettings({ projectId, name }: { projectId: number; name: string }) {
+  const { data } = useGetProjectPluginSettingValuesQuery({ projectId, name });
+  const [save, { isLoading: saving, error: saveError }] = useSetProjectPluginSettingValuesMutation();
+  const [reset] = useResetProjectPluginSettingValueMutation();
+
+  const fields = data?.fields ?? [];
+  if (fields.length === 0) {
+    return null;
+  }
+
+  return (
+    <Box sx={{ pl: 6, pb: 1 }}>
+      <PluginSettingsForm
+        fields={fields}
+        saving={saving}
+        error={saveError ? "The settings couldn't be saved." : undefined}
+        onSave={(values) => void save({ projectId, name, values })}
+        onReset={(key) => void reset({ projectId, name, key })}
+      />
     </Box>
   );
 }

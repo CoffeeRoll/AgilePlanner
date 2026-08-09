@@ -667,6 +667,30 @@ export interface SetUserPermissionsDto {
 }
 
 /** A dynamically loaded backend plugin and its enablement (System settings page). */
+/** One configurable field of a plugin, with its declaration and current effective value. */
+export interface PluginSettingFieldDto {
+  key: string;
+  label: string;
+  kind: "Text" | "Secret" | "Url" | "Number" | "Bool" | "Select";
+  scope: "System" | "Project";
+  required: boolean;
+  help?: string | null;
+  options: string[];
+  /** Null for secrets, always — their value never leaves the server. */
+  value: string | null;
+  /** Whether anything supplies a value. The only signal a client gets about a secret. */
+  hasValue: boolean;
+  /** "Unset" | "Default" | "Configuration" | "System" | "Project" — where the value came from. */
+  source: string;
+  /** Whether a stored row exists at THIS scope, and so whether Reset does anything. */
+  isOverridden: boolean;
+}
+
+export interface PluginSettingsDto {
+  pluginName: string;
+  fields: PluginSettingFieldDto[];
+}
+
 export interface PluginStateDto {
   name: string;
   assemblyName: string;

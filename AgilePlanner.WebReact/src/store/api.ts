@@ -32,6 +32,7 @@ import type {
   UpdateTestPlanDto,
   CreateRequirementDto,
   UpdateRequirementDto,
+  PluginSettingsDto,
   PluginStateDto,
   ResourceContentDto,
   ResourceLinkDto,
@@ -106,7 +107,7 @@ export const api = createApi({
   // into this slice (see each plugin's endpoints.ts). RTK Query requires a tag to be declared
   // on the base slice before an injected endpoint may use it, so a plugin can own its requests
   // but not yet its cache vocabulary — open question 3 in Specs/FrontendPlugins.md.
-  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "Programs", "SystemUsers", "CardTypes"],
+  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "PluginSettings", "Programs", "SystemUsers", "CardTypes"],
   endpoints: (build) => ({
     // ---- Projects ----
     getProjects: build.query<ProjectDto[], void>({
@@ -518,6 +519,68 @@ export const api = createApi({
       // Toggling changes which providers exist and how references resolve/search.
       invalidatesTags: ["SystemPlugins", "Providers", "Resources"],
     }),
+    // ---- Plugin settings (Specs/FrontendPlugins.md) --------------------------------------
+    // Named ...SettingValues, not ...Settings: setProjectPluginSettings above already exists
+    // and means something else entirely (which capabilities a project withholds from a
+    // plugin). Two endpoints one letter apart, doing unrelated things, is worse than verbose.
+    //
+    // One pair of hooks per scope rather than one with a nullable projectId: the two have
+    // different permissions and different cache lifetimes, and merging them would mean a
+    // project admin's write invalidating every other project's cache.
+    getSystemPluginSettingValues: build.query<PluginSettingsDto, string>({
+      query: (name) => `system/plugins/${encodeURIComponent(name)}/settings`,
+      providesTags: (_r, _e, name) => [{ type: "PluginSettings" as const, id: `system:${name}` }],
+    }),
+    setSystemPluginSettingValues: build.mutation<
+      PluginSettingsDto, { name: string; values: Record<string, string | null> }
+    >({
+      query: ({ name, values }) => ({
+        url: `system/plugins/${encodeURIComponent(name)}/settings`,
+        method: "PUT",
+        body: { values },
+      }),
+      // Providers read these per request, so a saved value changes how references resolve.
+      invalidatesTags: (_r, _e, { name }) =>
+        [{ type: "PluginSettings" as const, id: `system:${name}` }, "Providers", "Resources"],
+    }),
+    resetSystemPluginSettingValue: build.mutation<PluginSettingsDto, { name: string; key: string }>({
+      query: ({ name, key }) => ({
+        url: `system/plugins/${encodeURIComponent(name)}/settings/${encodeURIComponent(key)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_r, _e, { name }) =>
+        [{ type: "PluginSettings" as const, id: `system:${name}` }, "Providers", "Resources"],
+    }),
+    getProjectPluginSettingValues: build.query<
+      PluginSettingsDto, { projectId: number; name: string }
+    >({
+      query: ({ projectId, name }) =>
+        `projects/${projectId}/plugins/${encodeURIComponent(name)}/settings`,
+      providesTags: (_r, _e, { projectId, name }) =>
+        [{ type: "PluginSettings" as const, id: `project:${projectId}:${name}` }],
+    }),
+    setProjectPluginSettingValues: build.mutation<
+      PluginSettingsDto, { projectId: number; name: string; values: Record<string, string | null> }
+    >({
+      query: ({ projectId, name, values }) => ({
+        url: `projects/${projectId}/plugins/${encodeURIComponent(name)}/settings`,
+        method: "PUT",
+        body: { values },
+      }),
+      invalidatesTags: (_r, _e, { projectId, name }) =>
+        [{ type: "PluginSettings" as const, id: `project:${projectId}:${name}` }, "Providers", "Resources"],
+    }),
+    resetProjectPluginSettingValue: build.mutation<
+      PluginSettingsDto, { projectId: number; name: string; key: string }
+    >({
+      query: ({ projectId, name, key }) => ({
+        url: `projects/${projectId}/plugins/${encodeURIComponent(name)}/settings/${encodeURIComponent(key)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_r, _e, { projectId, name }) =>
+        [{ type: "PluginSettings" as const, id: `project:${projectId}:${name}` }, "Providers", "Resources"],
+    }),
+
     // Approve what a plugin may do with core data. Recorded against its CURRENT request, so a
     // plugin that later asks for more needs approving again.
     setPluginGrants: build.mutation<PluginStateDto, { name: string; capabilities: string[] }>({
@@ -796,6 +859,14 @@ export const {
   useSetPluginEnabledMutation,
   useSetPluginGrantsMutation,
   useSetProjectPluginSettingsMutation,
+  // Declared plugin settings (Specs/FrontendPlugins.md). "SettingValues" to keep them apart from
+  // useSetProjectPluginSettingsMutation above, which is capability narrowing.
+  useGetSystemPluginSettingValuesQuery,
+  useSetSystemPluginSettingValuesMutation,
+  useResetSystemPluginSettingValueMutation,
+  useGetProjectPluginSettingValuesQuery,
+  useSetProjectPluginSettingValuesMutation,
+  useResetProjectPluginSettingValueMutation,
   useGetLinkTypesQuery,
   useAddLinkTypeMutation,
   useDeleteLinkTypeMutation,
