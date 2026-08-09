@@ -5,6 +5,14 @@
 # First-run provisioning (the AgilePlanner team everyone auto-joins, the service account the
 # API uses for member-contact lookups, login-button branding) is done by bootstrap.sh baked
 # into the image — see AgilePlanner.Plugins.Mattermost.
+#
+# The companion's IMAGE is published rather than built here. Its Dockerfile lives with the plugin
+# it belongs to, in the AgilePlanner.Plugins repository, and a `build:` context pointing there made
+# deploying from a checkout of this repository alone fail with "path ... not found".
+#
+# AGP_COMPANION_PREFIX is the registry the images were published to, with a trailing slash
+# (e.g. "registry.example.com/agileplanner/"). Leave it empty only if the images are already
+# present locally under these names.
 
 services:
   mattermost-db:
@@ -22,10 +30,7 @@ services:
         condition: service_healthy
 
   mattermost:
-    build:
-      context: ../../AgilePlanner.Plugins/mattermost
-      dockerfile: DockerFile
-    image: agileplanner-mattermost:${AGP_TAG:-local}
+    image: ${AGP_COMPANION_PREFIX:-}agileplanner-mattermost:${AGP_COMPANION_TAG:-1.0.0}
     restart: unless-stopped
     environment:
       MM_SQLSETTINGS_DRIVERNAME: postgres

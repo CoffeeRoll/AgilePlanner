@@ -8,6 +8,14 @@
 # It adds the Gitea container and two one-shots (create its database, register Keycloak as an
 # OAuth login source), publishes it through Caddy on its own port, and tells the API's Gitea
 # provider where to find it.
+#
+# The companion's IMAGE is published rather than built here. Its Dockerfile lives with the plugin
+# it belongs to, in the AgilePlanner.Plugins repository, and a `build:` context pointing there made
+# deploying from a checkout of this repository alone fail with "path ... not found".
+#
+# AGP_COMPANION_PREFIX is the registry the images were published to, with a trailing slash
+# (e.g. "registry.example.com/agileplanner/"). Leave it empty only if the images are already
+# present locally under these names.
 
 services:
   # Gitea cannot create its own database, and Postgres' initdb hooks only fire on a first
@@ -27,10 +35,7 @@ services:
         condition: service_healthy
 
   gitea:
-    build:
-      context: ../../AgilePlanner.Plugins/gitea
-      dockerfile: DockerFile
-    image: agileplanner-gitea:${AGP_TAG:-local}
+    image: ${AGP_COMPANION_PREFIX:-}agileplanner-gitea:${AGP_COMPANION_TAG:-1.0.0}
     restart: unless-stopped
     environment:
       # Gitea's env-to-ini bridge: GITEA__<section>__<KEY> writes app.ini on every start.
@@ -99,7 +104,7 @@ services:
       OIDC_DISCOVERY_URL: http://keycloak:8080/realms/${KEYCLOAK_REALM:-agileplanner}/.well-known/openid-configuration
     volumes:
       - gitea-data:/data
-      - ../../AgilePlanner.Plugins/gitea/oidc-setup.sh:/oidc-setup.sh:ro
+      - ./companions/gitea-oidc-setup.sh:/oidc-setup.sh:ro
     depends_on:
       gitea:
         condition: service_started

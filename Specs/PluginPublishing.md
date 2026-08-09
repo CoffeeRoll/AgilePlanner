@@ -251,6 +251,17 @@ Sequencing note: **publish the companion images before moving the plugins**, not
 that order means core's `deploy/` keeps working throughout, and the move becomes a deletion rather
 than a migration.
 
+*This advice was not followed, and it cost exactly what it said it would.* The plugins moved first,
+`deploy/compose.*.yaml` was repointed at `../../AgilePlanner.Plugins/<name>` as a stopgap, and an
+upgrade run from a machine with only the core repository checked out failed with
+`path "/home/user/AgilePlanner.Plugins/wikijs" not found`. The fix was the step that should have
+come first: publish the images, and reference them by tag.
+
+A second dependency was hiding behind the first — the companion **setup scripts** were bind-mounted
+from the plugins repository too, so publishing images alone would not have been enough. They now
+live in `deploy/companions/`, beside the compose fragments that run them, because they are
+deployment glue rather than part of a plugin.
+
 Longer term there is a question worth deferring: a companion's compose fragment
 (`deploy/compose.gitea.yaml`) is arguably part of the plugin's deployment contract and could ship
 *with* the plugin, which is what a market would need. For now it stays in core as deployment glue

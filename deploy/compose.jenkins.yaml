@@ -6,13 +6,18 @@
 # Jenkins is configured entirely by configuration-as-code baked into the image
 # (AgilePlanner.Plugins.Jenkins/casc.yaml): no setup wizard, no local accounts, pipeline and
 # Gitea plugins preinstalled, and a seeded demo job. Nothing here needs a database.
+#
+# The companion's IMAGE is published rather than built here. Its Dockerfile lives with the plugin
+# it belongs to, in the AgilePlanner.Plugins repository, and a `build:` context pointing there made
+# deploying from a checkout of this repository alone fail with "path ... not found".
+#
+# AGP_COMPANION_PREFIX is the registry the images were published to, with a trailing slash
+# (e.g. "registry.example.com/agileplanner/"). Leave it empty only if the images are already
+# present locally under these names.
 
 services:
   jenkins:
-    build:
-      context: ../../AgilePlanner.Plugins/jenkins
-      dockerfile: DockerFile
-    image: agileplanner-jenkins:${AGP_TAG:-local}
+    image: ${AGP_COMPANION_PREFIX:-}agileplanner-jenkins:${AGP_COMPANION_TAG:-1.0.0}
     restart: unless-stopped
     environment:
       # Read by casc.yaml for the Jenkins location, which is what build links and webhook

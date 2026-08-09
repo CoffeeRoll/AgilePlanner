@@ -8,6 +8,14 @@
 #
 # There is no data volume on purpose: Wiki.js 2 keeps pages, uploads and configuration in
 # Postgres, so the database backup is the whole backup.
+#
+# The companion's IMAGE is published rather than built here. Its Dockerfile lives with the plugin
+# it belongs to, in the AgilePlanner.Plugins repository, and a `build:` context pointing there made
+# deploying from a checkout of this repository alone fail with "path ... not found".
+#
+# AGP_COMPANION_PREFIX is the registry the images were published to, with a trailing slash
+# (e.g. "registry.example.com/agileplanner/"). Leave it empty only if the images are already
+# present locally under these names.
 
 services:
   wikijs-db:
@@ -25,10 +33,7 @@ services:
         condition: service_healthy
 
   wikijs:
-    build:
-      context: ../../AgilePlanner.Plugins/wikijs
-      dockerfile: DockerFile
-    image: agileplanner-wikijs:${AGP_TAG:-local}
+    image: ${AGP_COMPANION_PREFIX:-}agileplanner-wikijs:${AGP_COMPANION_TAG:-1.0.0}
     restart: unless-stopped
     environment:
       DB_TYPE: postgres
@@ -61,7 +66,7 @@ services:
       ADMIN_PASSWORD: ${WIKIJS_ADMIN_PASSWORD:?set by install.sh}
       SITE_URL: ${WIKIJS_PUBLIC_URL}
     volumes:
-      - ../../AgilePlanner.Plugins/wikijs/setup.sh:/setup.sh:ro
+      - ./companions/wikijs-setup.sh:/setup.sh:ro
     depends_on:
       wikijs:
         condition: service_started
@@ -87,7 +92,7 @@ services:
       OIDC_CLIENT_ID: wikijs
       OIDC_CLIENT_SECRET: ${WIKIJS_OIDC_SECRET:?set by install.sh}
     volumes:
-      - ../../AgilePlanner.Plugins/wikijs/oidc-setup.sh:/oidc-setup.sh:ro
+      - ./companions/wikijs-oidc-setup.sh:/oidc-setup.sh:ro
     depends_on:
       wikijs-setup:
         condition: service_completed_successfully
