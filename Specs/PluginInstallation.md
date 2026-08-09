@@ -5,6 +5,9 @@ understands what state the system is in afterwards.
 
 Design only. Nothing here is implemented; the pieces it builds on are.
 
+The five questions this spec originally left open have been answered and are folded into the
+sections below — version choice, unreachable catalogs, upgrades, and what the confirmation says.
+
 ## Where this starts from
 
 Phase 5 of `Specs/FrontendPlugins.md` landed the mechanism:
@@ -64,10 +67,14 @@ different questions and should not be the same thing.
       "icon": "gitea.svg",
       "homepage": "https://…",
       "source": "https://…",                  // where the code is, for anyone who wants to look
-      "versions": [
+      "versions": [                         // every published version, newest first
         {
           "version": "1.0.0",
           "sdk": "^1",                        // checked before install, not after
+          "license": {                        // shown on the pane AND in the confirmation
+            "expression": "MIT",              // SPDX id where there is one
+            "url": "https://…/LICENSE"
+          },
           "published": "2026-08-09T14:55:00Z",
           "feed": "default",                  // which configured feed holds it
           "integrity": "sha384-…",            // of the .nupkg
@@ -99,6 +106,14 @@ that was just pushed, `ownsTables` from whether it references `AgilePlanner.Plug
 
 That makes the release step: build → pack → push → regenerate catalog → publish catalog. If the
 catalog is generated from what was actually pushed, it cannot describe something that is not there.
+
+**One thing it cannot derive today.** The plugin packages carry no license metadata — the nuspec
+`scripts/pack-plugins.mjs` writes has an id, version, authors, description and tags, and nothing
+else. Since the confirmation below must state the license, the packaging has to set it first
+(`<license type="expression">` in the nuspec, from a property in `Directory.Build.props`). A
+catalog cannot generate a field the package does not have, and a licence field that is sometimes
+absent is worse than one that is always present, because the confirmation would have to say
+nothing on exactly the occasions it matters.
 
 ### Where it lives
 
@@ -214,6 +229,8 @@ returns to where you were.
 | `Plugins:Catalogs` configuration and a catalog reader | Fetch, parse, cache, tolerate one bad catalog |
 | Merge installed + available into one view | Keyed on package id; drives the badges |
 | Integrity verification before unpacking | The gap named above |
+| License metadata in the plugin packages | The confirmation states it; the nuspec has no license field today |
+| Server-side compatibility evaluation per version | So the rule lives in one place, not also in the browser |
 | `DELETE /api/v1/system/plugins/{id}` | Uninstall |
 | The two sections and the install flow in the UI | The part a person touches |
 
@@ -231,26 +248,86 @@ returns to where you were.
 - **Uninstalling never deletes plugin data.**
 - **No new repository** — the catalog belongs with the plugins that produce it, until it describes
   more than one publisher's.
+- **Every version is listed**, latest shown by default. Incompatible versions are visible but not
+  installable, with the reason given — hiding them looks like a broken catalog.
+- **Compatibility is decided by the server.** The browser re-deriving it would put one rule in two
+  places, and the copy in the browser is the one that can be wrong unnoticed.
+- **Install defaults to the latest COMPATIBLE version**, not the latest.
+- **An unreachable catalog stays visible**, with its error and a retry. Silently showing fewer
+  plugins is indistinguishable from a plugin being withdrawn.
+- **An upgrade that adds a required setting says so**, rather than leaving the plugin installed
+  and quietly misconfigured.
+- **Every plugin confirms identically** — permissions and license, first-party or not. A
+  confirmation that varies by publisher teaches people that some installs need no reading.
 
-## Open questions
+## Choosing a version
 
-1. **Does the catalog list every version, or only the latest?** Every version is more useful (an
-   administrator pinning after a bad release) and makes the document grow without bound. Probably:
-   the latest per major, plus whatever is currently installed anywhere.
+The catalog lists **every published version**, and the UI shows the latest by default with the
+rest available behind a "show all versions" control. Showing only the latest is right until
+something goes wrong, which is exactly when an administrator needs to see what else exists and to
+pin — and hiding history also hides that a version was withdrawn.
 
-2. **What happens when a catalog is unreachable?** Silently showing fewer plugins is the wrong
-   answer — it looks like the plugin was withdrawn. The Available list should say which catalog
-   could not be read.
+**Compatibility is computed by the server, not the client.** The API knows its own SDK version;
+having the browser re-derive compatibility from an `sdk` range would put the same rule in two
+places, and the one in the browser is the one that can be wrong without anyone noticing. Each
+version in the response carries a `compatible` flag and, when false, a reason.
 
-3. **Should install offer a version, or always take the latest?** Latest is right for the common
-   case; pinning matters exactly when something has gone wrong, which is when a UI is least
-   welcome. Possibly an advanced control rather than a required choice.
+An incompatible version is **shown and not installable**, with the reason stated:
 
-4. **Upgrades and settings.** A plugin that adds a required setting in a new version is, after
-   upgrade, installed and misconfigured. The settings form already distinguishes unset-and-required;
-   whether upgrade should surface that proactively is open.
+> **1.4.0** — requires plugin SDK 2, this server provides 1. Upgrade AgilePlanner to install this
+> version.
 
-5. **Where do third-party plugins get their capabilities approved?** Installing already implies
-   consent for the required set (`Specs/PluginDataAccess.md` §C). A plugin from an unfamiliar
-   catalog is arguably a different case, and might warrant approval as a separate step from
-   installation.
+Hiding it would be worse: an administrator looking for a version they know exists would conclude
+the catalog was broken. Showing it greyed out with a reason answers the question they actually
+have, which is *why can I not have this*.
+
+**Install offers the latest COMPATIBLE version by default** — not the latest, which may be
+unusable — while every version stays visible so the contents of the catalog are never a mystery.
+
+## When a catalog cannot be read
+
+A configured catalog that fails to load is **shown as configured and unreadable**, never omitted.
+Quietly showing fewer plugins is indistinguishable from a plugin having been withdrawn, and sends
+the administrator looking in the wrong place.
+
+The Available section lists each catalog with its state, and an unreadable one carries the error
+and a **Retry** control. Most failures here are transient or environmental — a typo in a URL, a
+service still starting, a network the API cannot reach — so the useful affordance is to try again
+without a restart. One unreadable catalog never prevents the others from being listed.
+
+## Upgrades
+
+An upgrade is an install of a newer version of something already present, and behaves identically
+— same confirmation, same restart semantics.
+
+One case gets explicit handling: **a new version that adds a required setting**. After the upgrade
+the plugin is installed and misconfigured, and nothing about the plugin list would say so. The
+settings store already distinguishes "required and unset" from "unset", so the upgrade result
+states it and links straight to the plugin's settings:
+
+> **Gitea upgraded to 1.2.0.** It needs a value for **Webhook secret** before it will work.
+
+Proactive rather than discovered, because the alternative is an administrator concluding the
+upgrade broke the plugin.
+
+## What the confirmation says
+
+**Every plugin is treated the same**, first-party or not. A confirmation that varies by publisher
+teaches people that some installs do not need reading, which is the habit that makes the dangerous
+one slip through.
+
+Before anything is downloaded, the confirmation states:
+
+- **What** — plugin, version, publisher, and which catalog it came from.
+- **Permissions** — the capabilities it requires, in the same words the approval UI already uses,
+  with the plugin's own rationale. Plus whether it asks to act with no user present, which is the
+  one that deserves its own line.
+- **License** — the SPDX expression and a link to the full text. Installing is accepting it, and
+  an administrator cannot accept something they were never shown.
+- **Consequence** — that the API must be restarted, and that the plugin will run with the server's
+  permissions.
+
+Only then, an **Install** button.
+
+This is also why the license has to be in the package: the confirmation cannot have a field that
+is sometimes blank without training people to ignore it.
