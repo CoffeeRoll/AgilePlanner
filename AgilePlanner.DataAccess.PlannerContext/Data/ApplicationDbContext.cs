@@ -1,5 +1,6 @@
 ﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using System.Threading;
@@ -7,8 +8,28 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.DataAccess.PlannerContext.Data
 {
-    public class ApplicationDbContext : DbContext
+    public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
     {
+        /// <summary>
+        /// The Data Protection keyring, kept in the database rather than on disk.
+        ///
+        /// <para>
+        /// Without this, ASP.NET writes keys to <c>~/.aspnet/DataProtection-Keys</c> inside the
+        /// container and warns that they "may not be persisted outside of the container". That is
+        /// harmless while nothing durable is protected — and becomes data loss the moment plugin
+        /// secrets are encrypted with it, because an upgrade replaces the container and every
+        /// stored secret becomes undecryptable ciphertext. Specs/FrontendPlugins.md calls this a
+        /// prerequisite of plugin settings rather than a nicety, which is why it lands first.
+        /// </para>
+        ///
+        /// <para>
+        /// The database rather than a volume: the Helm chart can run more than one API replica,
+        /// and replicas that cannot read each other's keys fail in the worst possible way — they
+        /// work, until a request happens to land on the instance that did not write the value.
+        /// </para>
+        /// </summary>
+        public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
+
         /// <summary>
         /// Who is responsible for the changes this context saves. Set once per request (see the
         /// host's audit middleware) and overridden around a plugin's writes, so every

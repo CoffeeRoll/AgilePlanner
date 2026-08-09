@@ -8,6 +8,7 @@ using AgilePlanner.PluginSdk;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.Profiles;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -52,6 +53,19 @@ public partial class Program
             options.AddPolicy(SpaCorsPolicy, policy =>
                 policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
         });
+
+        // Data Protection keys go in the database, not the container filesystem.
+        //
+        // The default writes them to ~/.aspnet/DataProtection-Keys and logs that they "may not be
+        // persisted outside of the container" — true and harmless while nothing durable is
+        // protected, and data loss the moment plugin secrets are (Specs/FrontendPlugins.md).
+        //
+        // SetApplicationName is deliberate: it is the purpose string every key derives from, so
+        // leaving it to default to the entry assembly name means a rename silently orphans every
+        // secret already stored.
+        builder.Services.AddDataProtection()
+            .SetApplicationName("AgilePlanner")
+            .PersistKeysToDbContext<ApplicationDbContext>();
 
         // Add AutoMapper and register profiles from the Profiles assembly.
         // Using typeof(CardProfile).Assembly ensures that all profiles in the same assembly as CardProfile are registered.
