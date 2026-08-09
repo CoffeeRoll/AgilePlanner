@@ -30,6 +30,7 @@ import {
 import type { PluginStateDto, UserDto } from "../types";
 import LinkTypesSettings from "../components/LinkTypesSettings";
 import PluginSettingsForm from "../components/PluginSettingsForm";
+import PluginInstallSection from "../components/PluginInstallSection";
 import UserAvatar from "../components/UserAvatar";
 
 /**
@@ -133,6 +134,15 @@ function Plugins({ enabled }: { enabled: boolean }) {
             </Paper>
           ))}
         </Stack>
+      )}
+
+      {/* Installing joins this tab rather than adding a page: an administrator managing plugins
+          should not have to know which of two screens a given plugin is on. Admin-gated by the
+          endpoints themselves, and this whole tab is already behind the system-admin check. */}
+      {enabled && (
+        <Box sx={{ mt: 3, pt: 2, borderTop: 1, borderColor: "divider" }}>
+          <PluginInstallSection />
+        </Box>
       )}
     </Box>
   );

@@ -32,6 +32,7 @@ import type {
   UpdateTestPlanDto,
   CreateRequirementDto,
   UpdateRequirementDto,
+  AvailablePluginsDto,
   PluginSettingsDto,
   PluginStateDto,
   ResourceContentDto,
@@ -107,7 +108,7 @@ export const api = createApi({
   // into this slice (see each plugin's endpoints.ts). RTK Query requires a tag to be declared
   // on the base slice before an injected endpoint may use it, so a plugin can own its requests
   // but not yet its cache vocabulary — open question 3 in Specs/FrontendPlugins.md.
-  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "PluginSettings", "Programs", "SystemUsers", "CardTypes"],
+  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "PluginSettings", "AvailablePlugins", "Programs", "SystemUsers", "CardTypes"],
   endpoints: (build) => ({
     // ---- Projects ----
     getProjects: build.query<ProjectDto[], void>({
@@ -519,6 +520,24 @@ export const api = createApi({
       // Toggling changes which providers exist and how references resolve/search.
       invalidatesTags: ["SystemPlugins", "Providers", "Resources"],
     }),
+    // ---- Installing plugins (Specs/PluginInstallation.md) --------------------------------
+    // What the configured catalogs offer, merged with what is installed. One query rather than
+    // two, because every interesting state is a relation between them.
+    getAvailablePlugins: build.query<AvailablePluginsDto, void>({
+      query: () => "system/plugins/available",
+      providesTags: ["AvailablePlugins"],
+    }),
+    installPlugin: build.mutation<
+      { installed: boolean; version?: string; message: string; restartRequired?: boolean },
+      { packageId: string; version?: string }
+    >({
+      query: (body) => ({ url: "system/plugins/install", method: "POST", body }),
+      // The frontend half is live immediately (the manifest endpoint reads the directory per
+      // request), so the plugin list and the providers change without a restart. The backend
+      // half does not — which is what the response says and the banner keeps saying.
+      invalidatesTags: ["AvailablePlugins", "SystemPlugins", "Providers", "Resources"],
+    }),
+
     // ---- Plugin settings (Specs/FrontendPlugins.md) --------------------------------------
     // Named ...SettingValues, not ...Settings: setProjectPluginSettings above already exists
     // and means something else entirely (which capabilities a project withholds from a
@@ -861,6 +880,8 @@ export const {
   useSetProjectPluginSettingsMutation,
   // Declared plugin settings (Specs/FrontendPlugins.md). "SettingValues" to keep them apart from
   // useSetProjectPluginSettingsMutation above, which is capability narrowing.
+  useGetAvailablePluginsQuery,
+  useInstallPluginMutation,
   useGetSystemPluginSettingValuesQuery,
   useSetSystemPluginSettingValuesMutation,
   useResetSystemPluginSettingValueMutation,

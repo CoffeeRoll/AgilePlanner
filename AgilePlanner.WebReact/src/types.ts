@@ -667,6 +667,58 @@ export interface SetUserPermissionsDto {
 }
 
 /** A dynamically loaded backend plugin and its enablement (System settings page). */
+/** A configured plugin catalog, and whether it could be read. */
+export interface PluginCatalogSourceDto {
+  url: string;
+  name?: string | null;
+  publisher?: string | null;
+  read: boolean;
+  /** Why not. Shown so an administrator can fix it rather than guess. */
+  error?: string | null;
+}
+
+/** One version of an available plugin, as the install confirmation must describe it. */
+export interface PluginVersionDto {
+  version: string;
+  sdk: string;
+  /** Decided by the server, which knows its own SDK version. Never re-derived here. */
+  compatible: boolean;
+  incompatibleReason?: string | null;
+  license?: string | null;
+  licenseUrl?: string | null;
+  hasFrontend: boolean;
+  ownsTables: boolean;
+  deprecated: boolean;
+  requiredCapabilities: string[];
+  optionalCapabilities: string[];
+  requiresSystemActor: boolean;
+  capabilityRationale?: string | null;
+}
+
+/** A plugin a catalog offers, merged with what is installed. */
+export interface AvailablePluginDto {
+  id: string;
+  name: string;
+  summary: string;
+  source?: string | null;
+  catalogName: string;
+  publisher?: string | null;
+  installed: boolean;
+  installedVersion?: string | null;
+  updateAvailable: boolean;
+  /** What an install defaults to — the newest USABLE version, not the newest. */
+  latestCompatibleVersion?: string | null;
+  /** Every version, newest first, including incompatible ones. */
+  versions: PluginVersionDto[];
+}
+
+export interface AvailablePluginsDto {
+  sources: PluginCatalogSourceDto[];
+  plugins: AvailablePluginDto[];
+  /** Installed but not loaded: awaiting a restart, or failing to load. */
+  pendingRestart: string[];
+}
+
 /** One configurable field of a plugin, with its declaration and current effective value. */
 export interface PluginSettingFieldDto {
   key: string;

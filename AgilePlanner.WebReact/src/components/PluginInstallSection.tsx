@@ -1,0 +1,346 @@
+import { useState } from "react";
+import {
+  Alert,
+  AlertTitle,
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Link,
+  MenuItem,
+  Paper,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import { useGetAvailablePluginsQuery, useInstallPluginMutation } from "../store/api";
+import type { AvailablePluginDto, PluginVersionDto } from "../types";
+
+/**
+ * Installing plugins from the configured catalogs (Specs/PluginInstallation.md).
+ *
+ * Lives inside the existing System settings → Plugins tab rather than on a page of its own: an
+ * administrator managing plugins should not have to know which of two screens a plugin is on.
+ */
+export default function PluginInstallSection() {
+  const { data, isLoading, isError, refetch, isFetching } = useGetAvailablePluginsQuery();
+  const [pending, setPending] = useState<{ plugin: AvailablePluginDto; version: PluginVersionDto } | null>(null);
+
+  if (isLoading) {
+    return null;
+  }
+  if (isError || !data) {
+    return <Alert severity="error">The plugin catalogs couldn't be read.</Alert>;
+  }
+
+  return (
+    <Box>
+      <RestartBanner pending={data.pendingRestart} />
+      <Sources sources={data.sources} onRetry={() => void refetch()} retrying={isFetching} />
+
+      <Typography variant="subtitle2" sx={{ mt: 2, mb: 1 }}>
+        Available
+      </Typography>
+
+      {data.plugins.length === 0 ? (
+        <Typography variant="body2" color="text.secondary">
+          No plugins are on offer. Configure a catalog with <code>Plugins__Catalogs__0</code>.
+        </Typography>
+      ) : (
+        <Stack spacing={1}>
+          {data.plugins.map((plugin) => (
+            <AvailablePlugin key={plugin.id} plugin={plugin} onInstall={(v) => setPending({ plugin, version: v })} />
+          ))}
+        </Stack>
+      )}
+
+      <ConfirmInstall pending={pending} onClose={() => setPending(null)} />
+    </Box>
+  );
+}
+
+/**
+ * Plugins on disk that produced no loaded plugin.
+ *
+ * The app cannot restart the API — nor should it be able to. So it says what to do, and because
+ * the condition is computed rather than remembered, this clears itself once the restart happens
+ * and STAYS if a plugin fails to load, instead of the plugin quietly never appearing.
+ */
+function RestartBanner({ pending }: { pending: string[] }) {
+  if (pending.length === 0) {
+    return null;
+  }
+  return (
+    <Alert severity="warning" sx={{ mb: 2 }}>
+      <AlertTitle>Restart the API to finish installing</AlertTitle>
+      <Typography variant="body2" gutterBottom>
+        {pending.join(", ")} {pending.length === 1 ? "is" : "are"} installed but not loaded. Pages
+        contributed by a plugin work already; anything it does on the server starts after a restart.
+      </Typography>
+      <Typography variant="caption" component="pre" sx={{ m: 0 }}>
+        docker compose restart api
+      </Typography>
+    </Alert>
+  );
+}
+
+/**
+ * The configured catalogs and their state.
+ *
+ * An unreadable one is shown rather than dropped: fewer plugins in the list is indistinguishable
+ * from a plugin having been withdrawn, and sends an administrator looking in the wrong place.
+ */
+function Sources({
+  sources,
+  onRetry,
+  retrying,
+}: {
+  sources: { url: string; name?: string | null; publisher?: string | null; read: boolean; error?: string | null }[];
+  onRetry: () => void;
+  retrying: boolean;
+}) {
+  if (sources.length === 0) {
+    return null;
+  }
+  const failed = sources.filter((s) => !s.read);
+
+  return (
+    <Stack spacing={0.5}>
+      {sources.map((source) => (
+        <Stack key={source.url} direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+          <Chip
+            size="small"
+            variant="outlined"
+            color={source.read ? "default" : "error"}
+            label={source.name ?? source.url}
+          />
+          <Typography variant="caption" color="text.secondary" sx={{ wordBreak: "break-all" }}>
+            {source.url}
+          </Typography>
+          {!source.read && (
+            <Typography variant="caption" color="error">
+              {source.error}
+            </Typography>
+          )}
+        </Stack>
+      ))}
+      {failed.length > 0 && (
+        <Box>
+          <Button size="small" onClick={onRetry} disabled={retrying}>
+            {retrying ? "Retrying…" : "Retry"}
+          </Button>
+        </Box>
+      )}
+    </Stack>
+  );
+}
+
+function AvailablePlugin({
+  plugin,
+  onInstall,
+}: {
+  plugin: AvailablePluginDto;
+  onInstall: (version: PluginVersionDto) => void;
+}) {
+  // Defaults to the newest COMPATIBLE version, not the newest — which may need a server upgrade.
+  const [selected, setSelected] = useState(plugin.latestCompatibleVersion ?? plugin.versions[0]?.version ?? "");
+  const [showAll, setShowAll] = useState(false);
+  const version = plugin.versions.find((v) => v.version === selected);
+
+  return (
+    <Paper variant="outlined" sx={{ px: 1.5, py: 1 }}>
+      <Stack direction="row" alignItems="flex-start" spacing={1.5} flexWrap="wrap" useFlexGap>
+        <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Typography fontWeight={600}>{plugin.name}</Typography>
+            {plugin.installed && <Chip size="small" label={`Installed ${plugin.installedVersion ?? ""}`} />}
+            {plugin.updateAvailable && <Chip size="small" color="info" label="Update available" />}
+          </Stack>
+          <Typography variant="body2" color="text.secondary">
+            {plugin.summary}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {plugin.publisher ? `${plugin.publisher} · ` : ""}
+            from {plugin.catalogName}
+          </Typography>
+        </Box>
+
+        <Stack direction="row" spacing={1} alignItems="center">
+          {showAll ? (
+            <TextField
+              select
+              size="small"
+              label="Version"
+              value={selected}
+              onChange={(e) => setSelected(e.target.value)}
+              sx={{ minWidth: 190 }}
+            >
+              {plugin.versions.map((v) => (
+                // Incompatible versions are LISTED and disabled. Hiding them makes an
+                // administrator looking for a version they know exists think the catalog is broken.
+                <MenuItem key={v.version} value={v.version} disabled={!v.compatible}>
+                  {v.version}
+                  {!v.compatible ? " — incompatible" : ""}
+                  {v.deprecated ? " — deprecated" : ""}
+                </MenuItem>
+              ))}
+            </TextField>
+          ) : (
+            <Button size="small" onClick={() => setShowAll(true)} disabled={plugin.versions.length <= 1}>
+              {selected || "—"} ▾
+            </Button>
+          )}
+
+          <Tooltip title={version && !version.compatible ? (version.incompatibleReason ?? "") : ""}>
+            <span>
+              <Button
+                variant="contained"
+                size="small"
+                disabled={!version?.compatible}
+                onClick={() => version && onInstall(version)}
+              >
+                {plugin.updateAvailable ? "Update" : plugin.installed ? "Reinstall" : "Install"}
+              </Button>
+            </span>
+          </Tooltip>
+        </Stack>
+      </Stack>
+
+      {version && !version.compatible && (
+        <Typography variant="caption" color="error" display="block" sx={{ mt: 0.5 }}>
+          {version.version} {version.incompatibleReason}
+        </Typography>
+      )}
+    </Paper>
+  );
+}
+
+/**
+ * What an administrator agrees to.
+ *
+ * Every plugin confirms identically, first-party or not: a dialog that varies by publisher teaches
+ * people that some installs need no reading, which is the habit that lets the dangerous one
+ * through. Shown before anything is downloaded.
+ */
+function ConfirmInstall({
+  pending,
+  onClose,
+}: {
+  pending: { plugin: AvailablePluginDto; version: PluginVersionDto } | null;
+  onClose: () => void;
+}) {
+  const [install, { isLoading, data: result, error, reset }] = useInstallPluginMutation();
+
+  const close = () => {
+    reset();
+    onClose();
+  };
+
+  if (!pending) {
+    return null;
+  }
+  const { plugin, version } = pending;
+  const capabilities = [...version.requiredCapabilities, ...version.optionalCapabilities];
+
+  return (
+    <Dialog open onClose={close} maxWidth="sm" fullWidth>
+      <DialogTitle>
+        Install {plugin.name} {version.version}?
+      </DialogTitle>
+      <DialogContent dividers>
+        {result?.installed ? (
+          <Alert severity="success">
+            <AlertTitle>{result.message}</AlertTitle>
+          </Alert>
+        ) : (
+          <Stack spacing={2}>
+            {error != null && (
+              <Alert severity="error">
+                {(error as { data?: { message?: string } })?.data?.message ?? "The plugin couldn't be installed."}
+              </Alert>
+            )}
+
+            <Box>
+              <Typography variant="subtitle2">From</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {plugin.publisher ? `${plugin.publisher}, via ` : ""}
+                {plugin.catalogName}
+              </Typography>
+            </Box>
+
+            <Box>
+              <Typography variant="subtitle2">Permissions</Typography>
+              {capabilities.length === 0 && !version.requiresSystemActor ? (
+                <Typography variant="body2" color="text.secondary">
+                  Reads and writes nothing in AgilePlanner.
+                </Typography>
+              ) : (
+                <>
+                  {version.capabilityRationale && (
+                    <Typography variant="body2" color="text.secondary" gutterBottom>
+                      {version.capabilityRationale}
+                    </Typography>
+                  )}
+                  <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                    {capabilities.map((c) => (
+                      <Chip
+                        key={c}
+                        size="small"
+                        variant="outlined"
+                        color={version.requiredCapabilities.includes(c) ? "warning" : "default"}
+                        label={c}
+                      />
+                    ))}
+                  </Stack>
+                  {/* Its own line: acting with no user present is a different kind of ask. */}
+                  {version.requiresSystemActor && (
+                    <Typography variant="body2" color="warning.main" sx={{ mt: 1 }}>
+                      Asks to act with no user present. Off until a project turns it on.
+                    </Typography>
+                  )}
+                </>
+              )}
+            </Box>
+
+            <Box>
+              <Typography variant="subtitle2">License</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {version.license ?? "Not stated"}
+                {version.licenseUrl && (
+                  <>
+                    {" — "}
+                    <Link href={version.licenseUrl} target="_blank" rel="noopener noreferrer">
+                      full text
+                    </Link>
+                  </>
+                )}
+              </Typography>
+            </Box>
+
+            <Alert severity="info">
+              Runs with the server's permissions. Its pages work as soon as it is installed; anything
+              it does on the server starts after the API is restarted.
+              {version.ownsTables && " It creates its own database tables on first start."}
+            </Alert>
+          </Stack>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={close}>{result?.installed ? "Close" : "Cancel"}</Button>
+        {!result?.installed && (
+          <Button
+            variant="contained"
+            disabled={isLoading}
+            onClick={() => void install({ packageId: plugin.id, version: version.version })}
+          >
+            {isLoading ? "Installing…" : "Install"}
+          </Button>
+        )}
+      </DialogActions>
+    </Dialog>
+  );
+}
