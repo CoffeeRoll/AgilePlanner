@@ -6,6 +6,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -46,7 +48,12 @@ public sealed class PluginInstaller(
     /// Downloads a plugin package and unpacks it. The directory is named after the package id,
     /// because that is what the loader keys on — <c>&lt;name&gt;/&lt;name&gt;.dll</c>.
     /// </summary>
-    public async Task<InstallResult> InstallAsync(string packageId, string? version, CancellationToken ct)
+    /// <param name="expectedIntegrity">
+    /// The sha384 the catalog says this package has. Verified before anything is unpacked —
+    /// a hash that is carried and not checked looks like a guarantee and is not one.
+    /// </param>
+    public async Task<InstallResult> InstallAsync(
+        string packageId, string? version, string? expectedIntegrity, CancellationToken ct)
     {
         // The CALLER'S INPUT is validated before the configuration, deliberately. The id becomes a
         // directory name and a URL segment, so a separator in it is a path traversal carried out
@@ -95,6 +102,25 @@ public sealed class PluginInstaller(
         {
             _logger.LogError(ex, "Could not download {Url}", url);
             return new(false, $"Could not download {packageId} {version} from the feed.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(expectedIntegrity))
+        {
+            var actual = "sha384-" + Convert.ToBase64String(SHA384.HashData(payload));
+            if (!CryptographicOperations.FixedTimeEquals(
+                    Encoding.UTF8.GetBytes(actual), Encoding.UTF8.GetBytes(expectedIntegrity)))
+            {
+                // The bytes are not the ones the catalog describes. That is either a corrupted
+                // download or a feed serving something else, and both mean this must not be
+                // unpacked — the whole point of showing an administrator a plugin's permissions
+                // is that the thing installed is the thing they were shown.
+                _logger.LogError(
+                    "Integrity mismatch for {Package} {Version}: catalog says {Expected}, download is {Actual}",
+                    packageId, version, expectedIntegrity, actual);
+                return new(false,
+                    $"{packageId} {version} does not match what the catalog describes and was not " +
+                    $"installed. The feed may be serving a different package.");
+            }
         }
 
         try

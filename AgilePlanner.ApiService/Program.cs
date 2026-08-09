@@ -146,6 +146,7 @@ public partial class Program
         // slow or unreachable feed cannot exhaust the pool the providers share.
         builder.Services.AddHttpClient("plugin-installer", c => c.Timeout = TimeSpan.FromSeconds(60));
         builder.Services.AddScoped<PluginInstaller>();
+        builder.Services.AddScoped<PluginCatalogReader>();
 
         // Plugin settings (Specs/FrontendPlugins.md). Scoped, not singleton: resolution reads the
         // database, and a value changed in the UI has to apply on the next request — which is the

@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -64,7 +64,7 @@ public class PluginInstallerTests
         try
         {
             var result = await NewInstaller(dir).InstallAsync(
-                "AgilePlanner.Plugins.Gitea", version: null, CancellationToken.None);
+                "AgilePlanner.Plugins.Gitea", version: null, expectedIntegrity: null, CancellationToken.None);
 
             Assert.True(result.Installed, result.Message);
 
@@ -98,7 +98,7 @@ public class PluginInstallerTests
         try
         {
             var installer = NewInstaller(dir);
-            await installer.InstallAsync("AgilePlanner.Plugins.Gitea", null, CancellationToken.None);
+            await installer.InstallAsync("AgilePlanner.Plugins.Gitea", null, expectedIntegrity: null, CancellationToken.None);
 
             // A file from a previous version that the new one no longer ships. Merging would leave
             // it behind forever — and for a content-hashed web bundle that means the directory
@@ -106,7 +106,7 @@ public class PluginInstallerTests
             var stale = Path.Combine(dir, "AgilePlanner.Plugins.Gitea", "web", "plugin-STALE.js");
             File.WriteAllText(stale, "// left over");
 
-            await installer.InstallAsync("AgilePlanner.Plugins.Gitea", null, CancellationToken.None);
+            await installer.InstallAsync("AgilePlanner.Plugins.Gitea", null, expectedIntegrity: null, CancellationToken.None);
 
             Assert.False(File.Exists(stale));
             Assert.True(File.Exists(Path.Combine(dir, "AgilePlanner.Plugins.Gitea", "web", "plugin.json")));
@@ -132,6 +132,33 @@ public class PluginInstallerTests
     }
 
     [Fact]
+    public async Task RefusesAPackageWhoseBytesDoNotMatchTheCatalog()
+    {
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(Feed), "AGP_TEST_PLUGIN_FEED is not set.");
+        var dir = TempDir();
+        try
+        {
+            // A hash that is carried and never checked looks like a guarantee and is not one.
+            // The point of showing an administrator a plugin's permissions is that what gets
+            // installed is what they were shown, and only this check enforces that.
+            var result = await NewInstaller(dir).InstallAsync(
+                "AgilePlanner.Plugins.Gitea", null,
+                expectedIntegrity: "sha384-thisIsNotTheHashOfAnyRealPackageAtAll==",
+                CancellationToken.None);
+
+            Assert.False(result.Installed);
+            Assert.Contains("does not match what the catalog describes", result.Message);
+            // And nothing was written: a refused package must not leave a directory behind for
+            // the loader to find at the next restart.
+            Assert.Empty(Directory.GetDirectories(dir));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task RefusesAPackageIdThatCouldEscapeThePluginsDirectory()
     {
         // No feed needed: the id is rejected before anything is fetched. It becomes a directory
@@ -141,7 +168,7 @@ public class PluginInstallerTests
         {
             foreach (var bad in new[] { "../evil", "..\\evil", "a/b", "C:\\evil" })
             {
-                var result = await NewInstaller(dir).InstallAsync(bad, null, CancellationToken.None);
+                var result = await NewInstaller(dir).InstallAsync(bad, null, expectedIntegrity: null, CancellationToken.None);
                 Assert.False(result.Installed);
                 Assert.Contains("not a valid package id", result.Message);
             }

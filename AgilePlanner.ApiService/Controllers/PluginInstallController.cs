@@ -1,44 +1,109 @@
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
+using AgilePlanner.Dtos.Account;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Controllers;
 
 /// <summary>
-/// Browsing and installing plugins from the configured feed (Specs/FrontendPlugins.md phase 5).
+/// Browsing and installing plugins from the configured catalogs
+/// (Specs/PluginInstallation.md).
 ///
 /// <para>
 /// <b>System administrators only, and not merely for tidiness.</b> Installing a plugin puts an
 /// assembly on disk that the API loads into its own process at the next restart, with the host's
-/// permissions. That is the most consequential thing this API can be asked to do, so it sits
-/// behind the same check that approves what a plugin may touch — and the feed it installs from is
-/// deployment configuration, never something a caller supplies.
+/// permissions. That is the most consequential thing this API can be asked to do.
+/// </para>
+///
+/// <para>
+/// The catalogs are the trust boundary: an administrator trusts a catalog, and the plugins in it
+/// inherit that. So nothing outside a configured catalog can be installed, however well-formed
+/// the request — and the catalog URLs are deployment configuration a caller cannot supply.
 /// </para>
 /// </summary>
 [ApiController]
 [Authorize]
 [Route("api/v1/system/plugins")]
-public class PluginInstallController(PluginInstaller _installer) : PlannerControllerBase
+public class PluginInstallController(
+    PluginInstaller _installer,
+    PluginCatalogReader _catalog) : PlannerControllerBase
 {
-    /// <summary>What the feed offers, and which of it is already installed.</summary>
+    /// <summary>
+    /// What the catalogs offer, merged with what is already installed.
+    ///
+    /// One call rather than two, because every interesting state is a RELATION between them:
+    /// update-available, installed-but-not-loaded, installed-from-a-catalog-that-is-now-gone.
+    /// </summary>
     [HttpGet("available")]
-    public async Task<IActionResult> Available([FromQuery] string? q, CancellationToken ct)
+    public async Task<IActionResult> Available(CancellationToken ct)
     {
         if (!SystemAdmin.IsSystemAdmin(User))
         {
             return Forbid();
         }
-        return Ok(await _installer.SearchAsync(q, ct));
+
+        var catalog = await _catalog.ReadAsync(ct);
+
+        // Installed by package id, which is the directory name the loader keys on — the same
+        // string the catalog uses as `id`.
+        var installedIds = PluginCatalog.Plugins
+            .Select(p => Path.GetFileName(p.Directory))
+            .Where(n => !string.IsNullOrEmpty(n))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // A plugin whose directory exists but which the catalog has no entry for is INSTALLED AND
+        // NOT LOADED — either awaiting the restart, or failed to load. Computed rather than
+        // remembered, so it clears itself and so a plugin that never loads stays visible.
+        var pending = PendingRestart(installedIds);
+
+        var plugins = catalog.Plugins.Select(p =>
+        {
+            var installedVersion = InstalledVersion(p.Id);
+            var latest = p.LatestCompatible;
+            return new AvailablePluginDto
+            {
+                Id = p.Id,
+                Name = p.Name,
+                Summary = p.Summary,
+                Source = p.Source,
+                CatalogName = p.CatalogName,
+                Publisher = p.Publisher,
+                Installed = installedIds.Contains(p.Id) || installedVersion is not null,
+                InstalledVersion = installedVersion,
+                UpdateAvailable = installedVersion is not null && latest is not null
+                                  && !string.Equals(installedVersion, latest.Version, StringComparison.Ordinal),
+                LatestCompatibleVersion = latest?.Version,
+                Versions = [.. p.Versions.Select(ToDto)],
+            };
+        }).ToList();
+
+        return Ok(new AvailablePluginsDto
+        {
+            Sources = [.. catalog.Sources.Select(s => new PluginCatalogSourceDto
+            {
+                Url = s.Url,
+                Name = s.Name,
+                Publisher = s.Publisher,
+                Read = s.Read,
+                Error = s.Error,
+            })],
+            Plugins = plugins,
+            PendingRestart = pending,
+        });
     }
 
     /// <summary>
     /// Installs a plugin, or upgrades one already present.
     ///
-    /// Returns 200 with what happened rather than 201: the interesting part is not that a resource
-    /// was created but that the frontend works now and the backend works after a restart, and the
+    /// 200 with what happened rather than 201: the interesting part is not that something was
+    /// created but that the frontend works now and the backend works after a restart, and the
     /// caller has to be told the second half.
     /// </summary>
     [HttpPost("install")]
@@ -53,17 +118,121 @@ public class PluginInstallController(PluginInstaller _installer) : PlannerContro
             return BadRequest(new { message = "A package id is required." });
         }
 
-        var result = await _installer.InstallAsync(request.PackageId, request.Version, ct);
+        // Resolved through the catalog, never straight from the feed. The catalog is what carries
+        // the integrity hash and what an administrator was shown before agreeing — installing
+        // something it does not describe would install something nobody approved.
+        var found = await _catalog.FindAsync(request.PackageId, request.Version, ct);
+        if (found is null)
+        {
+            return BadRequest(new
+            {
+                installed = false,
+                message = request.Version is null
+                    ? $"No configured catalog offers '{request.PackageId}'."
+                    : $"No configured catalog offers '{request.PackageId}' {request.Version}.",
+            });
+        }
+
+        var (plugin, version) = found.Value;
+        if (!version.Compatible)
+        {
+            // Shown in the list but refused here, which is the same rule stated twice on purpose:
+            // the list explains why it is greyed out, and this stops a hand-made request bypassing
+            // the explanation.
+            return BadRequest(new
+            {
+                installed = false,
+                message = $"{plugin.Name} {version.Version} {version.IncompatibleReason}",
+            });
+        }
+
+        var result = await _installer.InstallAsync(
+            plugin.Id, version.Version, version.Integrity, ct);
+
         return result.Installed
-            ? Ok(new { installed = true, version = result.Version, message = result.Message, restartRequired = true })
+            ? Ok(new
+            {
+                installed = true,
+                version = result.Version,
+                message = result.Message,
+                restartRequired = true,
+            })
             : BadRequest(new { installed = false, message = result.Message });
+    }
+
+    private static PluginCatalogReader.CatalogVersion ToDtoSource(PluginCatalogReader.CatalogVersion v) => v;
+
+    private static PluginVersionDto ToDto(PluginCatalogReader.CatalogVersion v) => new()
+    {
+        Version = v.Version,
+        Sdk = v.Sdk,
+        Compatible = v.Compatible,
+        IncompatibleReason = v.IncompatibleReason,
+        License = v.License,
+        LicenseUrl = v.LicenseUrl,
+        HasFrontend = v.HasFrontend,
+        OwnsTables = v.OwnsTables,
+        Deprecated = v.Deprecated,
+        RequiredCapabilities = [.. v.Capabilities.Required],
+        OptionalCapabilities = [.. v.Capabilities.Optional],
+        RequiresSystemActor = v.Capabilities.RequiresSystemActor,
+        CapabilityRationale = v.Capabilities.Rationale,
+    };
+
+    /// <summary>The version recorded in an installed plugin's own web manifest, when it has one.
+    /// The backend half carries no version of its own that survives publishing.</summary>
+    private string? InstalledVersion(string packageId)
+    {
+        var directory = PluginCatalog.Plugins
+            .FirstOrDefault(p => string.Equals(Path.GetFileName(p.Directory), packageId, StringComparison.OrdinalIgnoreCase))
+            ?.Directory;
+        if (directory is null)
+        {
+            return null;
+        }
+
+        var manifest = Path.Combine(directory, "web", "plugin.json");
+        if (!System.IO.File.Exists(manifest))
+        {
+            return null;
+        }
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(manifest));
+            return document.RootElement.TryGetProperty("version", out var v) ? v.GetString() : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Plugin directories that exist but produced no loaded plugin — installed, awaiting a restart,
+    /// or broken. The condition is computable, so the banner it drives clears itself and a plugin
+    /// that never loads stays visibly stuck rather than quietly absent.
+    /// </summary>
+    private List<string> PendingRestart(HashSet<string> loadedIds)
+    {
+        var directory = _installer.InstallDirectory;
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+        {
+            return [];
+        }
+
+        return [.. Directory.GetDirectories(directory)
+            .Select(Path.GetFileName)
+            .Where(name => !string.IsNullOrEmpty(name)
+                           && !name!.EndsWith(".installing", StringComparison.Ordinal)
+                           && !loadedIds.Contains(name))
+            .Select(name => name!)];
     }
 
     public sealed class InstallPluginRequest
     {
         public string PackageId { get; set; } = string.Empty;
 
-        /// <summary>Omit for the newest the feed has.</summary>
+        /// <summary>Omit for the newest compatible version the catalogs offer.</summary>
         public string? Version { get; set; }
     }
 }
