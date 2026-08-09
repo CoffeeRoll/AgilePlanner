@@ -1,12 +1,15 @@
-# Packs the contract packages to ./local-feed so a plugin can be built OUT OF TREE against them,
-# which is the gate described in Specs/PluginPublishing.md: it either passes or names the hole.
+# Packs the contract packages to the SHARED workspace feed, so a plugin can be built out of tree
+# against them — the gate described in Specs/PluginPublishing.md.
 #
-# Not a publish. The feed is a folder, gitignored, and regenerated whenever the contract changes.
-# See ../AgilePlanner.Plugin.Template for the consumer, and its nuget.config for how it points here.
+# ../local-feed is outside every repository on purpose: the plugins repo and the template repo
+# consume it exactly as a third party will consume a real feed, rather than reaching into this
+# one. Not a publish; regenerate it whenever the contract changes.
 $ErrorActionPreference = "Stop"
-Remove-Item -Recurse -Force ./local-feed -ErrorAction SilentlyContinue
+$feed = "../local-feed/nuget"
+New-Item -ItemType Directory -Force $feed | Out-Null
+Remove-Item -Force "$feed/*.nupkg" -ErrorAction SilentlyContinue
 foreach ($p in "AgilePlanner.Dtos", "AgilePlanner.PluginSdk", "AgilePlanner.PluginSdk.Data") {
-    dotnet pack "$p/$p.csproj" -c Release -o ./local-feed --nologo
+    dotnet pack "$p/$p.csproj" -c Release -o $feed --nologo
     if ($LASTEXITCODE -ne 0) { throw "pack failed for $p" }
 }
-Get-ChildItem ./local-feed
+Get-ChildItem $feed
