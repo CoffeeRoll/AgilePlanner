@@ -282,9 +282,23 @@ Ordered so each step leaves the repo working and none of it requires the split t
    trips on, both correctly required rather than defaulted: `IResourceProvider.Priority` and
    `ResourceDescriptor.Provider`. The template documents both.
 
-   **The named remaining hole is the frontend half.** `@agileplanner/plugin-sdk` is still core
-   source resolved through a Vite alias, not a published npm package, so a plugin's React bundle
-   cannot yet be built out of tree. Until it is, this gate covers backend-only plugins.
+   **The frontend half now passes too.** `@agileplanner/plugin-sdk` is a real package built from
+   core's own SDK source (`packages/plugin-sdk`, `npm run pack:sdk`), and the template's `web/`
+   builds against the packed tarball with no path back into this repository. Every bare import it
+   emits — `react`, `react/jsx-runtime`, `@mui/material`, both emotion packages, the SDK — was
+   checked against the host's generated import map.
+
+   That half found its own defect, and one only an out-of-tree install could: the SDK declared a
+   peer on `react` alone, so npm resolved react-dom 19 through MUI against a host serving 18 and
+   refused to install with a conflict no plugin author could act on. Peers now mirror
+   `SHARED_MODULES` exactly, so a wrong major is reported at install time.
+
+   Two notes on the package's shape, both deliberate. Its `.` entry ships a JavaScript **stub that
+   throws** — the SDK is a host-provided runtime, and shipping an implementation would put a second
+   `api` slice, wired to no store, one bundler mistake away. And its declarations ship as a tree
+   rather than one rolled-up file: `rollupTypes` needs api-extractor and would not produce an entry
+   for this graph, while narrowing the emit produced declarations whose references dangled. The
+   tree is types-only, and the `exports` map is what prevents deep imports.
 7. **Create the repos and move**, plugins and template together.
 8. **Publish the SDKs publicly** — last, once four plugins and a template have shaped the surface.
 

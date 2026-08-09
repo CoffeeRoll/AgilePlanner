@@ -149,6 +149,7 @@ compiles cleanly. The load-time gate already covers them.
    `AgilePlanner.Dtos` having *no* dependencies is what removing the unused Roslyn reference
    bought — it would otherwise have been listed there.
 
-4. Package the frontend SDK as npm, which is the hole the gate named. Until then a plugin's React
-   bundle cannot be built out of tree.
-5. Publish, once four plugins and a template have shaped the surface.
+4. ~~Package the frontend SDK as npm, which is the hole the gate named.~~ Done — `packages/plugin-sdk`,
+   packed by `npm run pack:sdk`. The template now has both halves and both build out of tree.
+5. Publish, once four plugins and a template have shaped the surface. Nothing else is in the way:
+   the remaining work is choosing a registry and a release process, not contract work.
