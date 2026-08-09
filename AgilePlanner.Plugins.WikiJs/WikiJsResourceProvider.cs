@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System;
@@ -23,6 +23,7 @@ namespace AgilePlanner.Plugins.WikiJs;
 /// </summary>
 public class WikiJsResourceProvider(
     IOptions<WikiJsOptions> _options,
+    IPluginSettings<WikiJsPlugin> _settings,
     IHttpClientFactory _httpFactory,
     ILogger<WikiJsResourceProvider> _logger) : IResourceProvider
 {
@@ -40,7 +41,35 @@ public class WikiJsResourceProvider(
     public IReadOnlyList<string> Kinds => ["page"];
     public string InputHint => "A Wiki.js page URL";
 
-    private ProviderEndpointOptions Config => _options.Value;
+    /// <summary>
+    /// Configuration as stored settings resolve it, once <see cref="PrepareAsync"/> has run. Null
+    /// until then, with the bound options as the fallback — so a path that reaches a synchronous
+    /// member without preparing behaves as this provider did before settings existed.
+    /// </summary>
+    private WikiJsOptions? _resolved;
+
+    private ProviderEndpointOptions Config => _resolved ?? _options.Value;
+
+    /// <summary>Reads this plugin's settings for the request. The schema declares a
+    /// ConfigurationKey per field, so an install that never opens the settings page is
+    /// unaffected.</summary>
+    public async Task PrepareAsync(CancellationToken ct)
+    {
+        if (_resolved is not null)
+        {
+            return; // once per request; this is a scoped service
+        }
+
+        var values = await _settings.GetAllAsync(ct: ct);
+        _resolved = new WikiJsOptions
+        {
+            BaseUrl = values.GetValueOrDefault("baseUrl"),
+            PublicUrl = values.GetValueOrDefault("publicUrl"),
+            Token = values.GetValueOrDefault("token"),
+            Username = values.GetValueOrDefault("username"),
+            Password = values.GetValueOrDefault("password"),
+        };
+    }
 
     public string? PublicBaseUrl => (Config.PublicUrl ?? Config.BaseUrl)?.TrimEnd('/');
 
@@ -48,6 +77,7 @@ public class WikiJsResourceProvider(
 
     public async Task<ResourceDescriptor?> ResolveAsync(string input, long projectId, CancellationToken ct)
     {
+        await PrepareAsync(ct);
         if (!TryParse(input, out var path, out var url))
         {
             return null;
@@ -58,6 +88,7 @@ public class WikiJsResourceProvider(
 
     public async Task<ResourceDescriptor?> RefreshAsync(ResourceRefSnapshot current, CancellationToken ct)
     {
+        await PrepareAsync(ct);
         return current.Url is not null && TryParse(current.Url, out var path, out var url)
             ? await TryEnrichAsync(path, url, ct)
             : null;
@@ -107,6 +138,7 @@ public class WikiJsResourceProvider(
     /// requirement doc showing its wiki page inline).</summary>
     public async Task<ResourceContent?> GetContentAsync(ResourceRefSnapshot current, CancellationToken ct)
     {
+        await PrepareAsync(ct);
         if (string.IsNullOrWhiteSpace(current.ExternalId))
         {
             return null;
@@ -150,6 +182,7 @@ public class WikiJsResourceProvider(
     /// </summary>
     public async Task<WikiPageLink?> EnsurePageAsync(string path, string title, string markdown, CancellationToken ct)
     {
+        await PrepareAsync(ct);
         if (PublicBaseUrl is not string publicBase)
         {
             return null;

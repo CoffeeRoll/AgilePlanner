@@ -510,10 +510,19 @@ plugin entry point to the `PluginHost` factory. Core no longer imports any plugi
 build-time discovery. The contract shape is settled here because every later phase builds on it.
 
 **2b — Settings.** The `PluginSetting` table, the declared schema, the generic form in both
-settings pages, `IPluginSettings`, and the four providers migrated off `IOptions<T>`. Independent
+settings pages, `IPluginSettings`, and the providers migrated off `IOptions<T>`. Independent
 of the loading work and shippable on its own — it makes today's plugins configurable without
 editing `.env`, which is worth having whether or not anything is ever installed at runtime.
 Carries one prerequisite: **persist the Data Protection keyring** before storing any secret.
+*Done.* Gitea, Jenkins and Wiki.js declare schemas and read through `IPluginSettings`; Mattermost
+stays on deployment configuration, because it implements the older `IAgilePlannerPlugin` and so
+has no host-issued identity to scope settings by.
+
+One thing the design did not anticipate: `IResourceProvider.PublicBaseUrl` and `CanResolve` are
+**synchronous**, and settings are read from the database. Rather than make every provider async,
+the SDK gained `PrepareAsync` with a default no-op — the host awaits it before touching those
+members, providers still on bound `IOptions` are unaffected, and a provider that is never prepared
+falls back to deployment configuration rather than to nothing.
 
 **3 — Move the code.** Relocate each plugin's web folder into its plugin project, with its own
 `package.json` and library build. Core builds them through npm workspaces and still bundles the

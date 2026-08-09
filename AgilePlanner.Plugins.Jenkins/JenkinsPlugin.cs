@@ -1,4 +1,4 @@
-using AgilePlanner.Plugins.Jenkins.Pipelines;
+﻿using AgilePlanner.Plugins.Jenkins.Pipelines;
 using AgilePlanner.Plugins.Jenkins.Pipelines.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Configuration;
@@ -20,7 +20,8 @@ public sealed class JenkinsOptions : ProviderEndpointOptions
 /// api/v1/resources/pipelines, discovered via application parts). Core knows none of it; the plugin
 /// consumes only SDK contracts (IPluginData, IProjectAccess, IPluginGate).
 /// </summary>
-public sealed class JenkinsPlugin : IAgilePlannerPluginWithContext, IPluginCapabilityDeclaration
+public sealed class JenkinsPlugin
+    : IAgilePlannerPluginWithContext, IPluginCapabilityDeclaration, IPluginSettingsDeclaration
 {
     public string Name => "Jenkins";
 
@@ -36,6 +37,31 @@ public sealed class JenkinsPlugin : IAgilePlannerPluginWithContext, IPluginCapab
         Rationale = "Reads each pipeline's CI-job status from the graph and attaches references to pipelines.",
     };
 
+    /// <summary>
+    /// What an administrator can configure without editing <c>.env</c> or restarting. Each field
+    /// names the deployment key it falls back to, so an existing install sees no change until
+    /// somebody overrides a value here (Specs/FrontendPlugins.md).
+    /// </summary>
+    public PluginSettingsSchema Settings => new()
+    {
+        Fields =
+        [
+            new("baseUrl", "Base URL", PluginSettingKind.Url, PluginSettingScope.System,
+                Required: true,
+                Help: "Where the API reaches the service. Pasted links are matched against it.",
+                ConfigurationKey: "ResourceProviders:Jenkins:BaseUrl"),
+            new("publicUrl", "Public URL", PluginSettingKind.Url, PluginSettingScope.System,
+                Help: "Browser-facing address, if it differs from the one above.",
+                ConfigurationKey: "ResourceProviders:Jenkins:PublicUrl"),
+            new("token", "API token", PluginSettingKind.Secret, PluginSettingScope.System,
+                ConfigurationKey: "ResourceProviders:Jenkins:Token"),
+            new("username", "Service account", PluginSettingKind.Text, PluginSettingScope.System,
+                ConfigurationKey: "ResourceProviders:Jenkins:Username"),
+            new("password", "Service account password", PluginSettingKind.Secret, PluginSettingScope.System,
+                ConfigurationKey: "ResourceProviders:Jenkins:Password"),
+        ],
+    };
+
     public void ConfigureServices(PluginSetupContext context)
     {
         var services = context.Services;
@@ -45,6 +71,7 @@ public sealed class JenkinsPlugin : IAgilePlannerPluginWithContext, IPluginCapab
         services.AddHttpClient("resource-provider", client => client.Timeout = TimeSpan.FromSeconds(4));
         services.AddScoped<IResourceProvider, JenkinsResourceProvider>();
         services.AddPluginData<JenkinsPlugin>(context.Identity);
+        services.AddPluginSettings<JenkinsPlugin>(context.Identity);
         // CI capability: triggering builds of linked Jenkins jobs. The trigger client is
         // COOKIE-LESS on purpose (Jenkins session cookies are carried per attempt by the
         // runner itself — crumbs are session-bound — and a shared cookie container would

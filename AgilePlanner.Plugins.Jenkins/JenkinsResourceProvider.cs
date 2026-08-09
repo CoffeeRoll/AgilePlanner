@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System;
@@ -24,6 +24,7 @@ namespace AgilePlanner.Plugins.Jenkins;
 /// </summary>
 public class JenkinsResourceProvider(
     IOptions<JenkinsOptions> _options,
+    IPluginSettings<JenkinsPlugin> _settings,
     IHttpClientFactory _httpFactory,
     ILogger<JenkinsResourceProvider> _logger) : IResourceProvider
 {
@@ -35,7 +36,35 @@ public class JenkinsResourceProvider(
     public IReadOnlyList<string> Kinds => ["job", "build"];
     public string InputHint => "A Jenkins job or build URL";
 
-    private ProviderEndpointOptions Config => _options.Value;
+    /// <summary>
+    /// Configuration as stored settings resolve it, once <see cref="PrepareAsync"/> has run. Null
+    /// until then, with the bound options as the fallback — so a path that reaches a synchronous
+    /// member without preparing behaves as this provider did before settings existed.
+    /// </summary>
+    private JenkinsOptions? _resolved;
+
+    private ProviderEndpointOptions Config => _resolved ?? _options.Value;
+
+    /// <summary>Reads this plugin's settings for the request. The schema declares a
+    /// ConfigurationKey per field, so an install that never opens the settings page is
+    /// unaffected.</summary>
+    public async Task PrepareAsync(CancellationToken ct)
+    {
+        if (_resolved is not null)
+        {
+            return; // once per request; this is a scoped service
+        }
+
+        var values = await _settings.GetAllAsync(ct: ct);
+        _resolved = new JenkinsOptions
+        {
+            BaseUrl = values.GetValueOrDefault("baseUrl"),
+            PublicUrl = values.GetValueOrDefault("publicUrl"),
+            Token = values.GetValueOrDefault("token"),
+            Username = values.GetValueOrDefault("username"),
+            Password = values.GetValueOrDefault("password"),
+        };
+    }
 
     public string? PublicBaseUrl => (Config.PublicUrl ?? Config.BaseUrl)?.TrimEnd('/');
 
@@ -43,6 +72,7 @@ public class JenkinsResourceProvider(
 
     public async Task<ResourceDescriptor?> ResolveAsync(string input, long projectId, CancellationToken ct)
     {
+        await PrepareAsync(ct);
         if (!TryParse(input, out var parsed))
         {
             return null;
@@ -53,6 +83,7 @@ public class JenkinsResourceProvider(
 
     public async Task<ResourceDescriptor?> RefreshAsync(ResourceRefSnapshot current, CancellationToken ct)
     {
+        await PrepareAsync(ct);
         return current.Url is not null && TryParse(current.Url, out var parsed)
             ? await TryEnrichAsync(parsed, ct)
             : null;
