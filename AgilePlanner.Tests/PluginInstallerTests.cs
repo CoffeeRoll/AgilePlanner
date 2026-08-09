@@ -28,6 +28,7 @@ namespace AgilePlanner.Tests;
 public class PluginInstallerTests
 {
     private static readonly string? Feed = Environment.GetEnvironmentVariable("AGP_TEST_PLUGIN_FEED");
+    private static readonly string? Catalog = Environment.GetEnvironmentVariable("AGP_TEST_PLUGIN_CATALOG");
 
     private static PluginInstaller NewInstaller(string installDir)
     {
@@ -129,6 +130,64 @@ public class PluginInstallerTests
         // The SDK packages share the feed and are not installable — offering them would produce a
         // directory the loader then reports as having no entry point.
         Assert.DoesNotContain(available, p => p.Id.Contains("PluginSdk", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task InstallsWhatARealCatalogDescribes()
+    {
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(Feed) || string.IsNullOrWhiteSpace(Catalog),
+            "AGP_TEST_PLUGIN_FEED and AGP_TEST_PLUGIN_CATALOG are not set.");
+
+        var dir = TempDir();
+        try
+        {
+            // The whole pipeline, with nothing stubbed: a catalog generated from published
+            // packages, served over HTTP, describing a hash that the installer then verifies the
+            // downloaded bytes against. Every piece of this was built separately, and this is the
+            // only thing that proves they agree.
+            var services = new ServiceCollection();
+            services.AddHttpClient("plugin-installer", c => c.Timeout = TimeSpan.FromSeconds(60));
+            var provider = services.BuildServiceProvider();
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Plugins:Directory"] = dir,
+                    ["Plugins:Feed"] = Feed,
+                    ["Plugins:Catalogs:0"] = Catalog,
+                })
+                .Build();
+
+            var reader = new PluginCatalogReader(
+                provider.GetRequiredService<IHttpClientFactory>(), configuration,
+                NullLogger<PluginCatalogReader>.Instance);
+
+            var found = await reader.FindAsync("AgilePlanner.Plugins.Gitea", null, CancellationToken.None);
+            Assert.NotNull(found);
+            var (plugin, version) = found!.Value;
+
+            // What the confirmation dialog will show. If any of it is missing, the dialog has a
+            // blank field and the administrator is agreeing to something unstated.
+            Assert.True(version.Compatible, version.IncompatibleReason);
+            Assert.False(string.IsNullOrWhiteSpace(version.License));
+            Assert.False(string.IsNullOrWhiteSpace(version.Integrity));
+            Assert.NotEmpty(version.Capabilities.Required);
+
+            var installer = new PluginInstaller(
+                provider.GetRequiredService<IHttpClientFactory>(), configuration,
+                NullLogger<PluginInstaller>.Instance);
+
+            var result = await installer.InstallAsync(
+                plugin.Id, version.Version, version.Integrity, CancellationToken.None);
+
+            Assert.True(result.Installed, result.Message);
+            var installed = Path.Combine(dir, plugin.Id);
+            Assert.True(File.Exists(Path.Combine(installed, plugin.Id + ".dll")));
+            Assert.True(File.Exists(Path.Combine(installed, "web", "plugin.json")));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]
