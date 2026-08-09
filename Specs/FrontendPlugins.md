@@ -3,7 +3,9 @@
 How a plugin's UI comes to live with its backend, ship as its own artifact, and load into a
 core build that knew nothing about it.
 
-Design only. Nothing here is implemented yet.
+Phases 1–4 and 2b are implemented; phase 5 (installing a plugin without touching the volume by
+hand) is not. Sections describing what was built have been corrected where reality differed from
+the design — the notes under each phase in "Sequencing" are the record of what it taught us.
 
 ## Goal
 
