@@ -26,12 +26,19 @@ import {
 import type { AvailablePluginDto, PluginCatalogSourceDto, PluginVersionDto } from "../types";
 
 /**
- * Installing plugins from the configured catalogs (Specs/PluginInstallation.md).
+ * The plugin sources, and the list of what they offer.
  *
- * Lives inside the existing System settings → Plugins tab rather than on a page of its own: an
- * administrator managing plugins should not have to know which of two screens a plugin is on.
+ * Rendered by PluginBrowsePage, which owns the search box and the filter — this keeps the fetch
+ * and the states around it (unreachable sources, pending restart, the install dialog) in one
+ * place, while the page decides what slice of the list is on screen.
  */
-export default function PluginInstallSection() {
+export default function PluginInstallSection({
+  query = "",
+  filter = "all",
+}: {
+  query?: string;
+  filter?: "all" | "available" | "installed" | "updates";
+} = {}) {
   const { data, isLoading, isError, refetch, isFetching } = useGetAvailablePluginsQuery();
   const [pending, setPending] = useState<{ plugin: AvailablePluginDto; version: PluginVersionDto } | null>(null);
 
@@ -42,24 +49,39 @@ export default function PluginInstallSection() {
     return <Alert severity="error">The plugin catalogs couldn't be read.</Alert>;
   }
 
+  const needle = query.trim().toLowerCase();
+  const matching = data.plugins.filter((p) => {
+    if (filter === "available" && p.installed) return false;
+    if (filter === "installed" && !p.installed) return false;
+    if (filter === "updates" && !p.updateAvailable) return false;
+    if (needle.length === 0) return true;
+    // Name and summary only. Matching on the package id would surface a plugin for a search that
+    // never appears on screen, which reads as a wrong result rather than a clever one.
+    return p.name.toLowerCase().includes(needle) || p.summary.toLowerCase().includes(needle);
+  });
+
   return (
     <Box>
       <RestartBanner pending={data.pendingRestart} />
       <Sources sources={data.sources} onRetry={() => void refetch()} retrying={isFetching} />
 
-      <Typography variant="subtitle2" sx={{ mt: 2, mb: 1 }}>
-        Available
-      </Typography>
-
-      {data.plugins.length === 0 ? (
-        <EmptyState sources={data.sources} />
-      ) : (
-        <Stack spacing={1}>
-          {data.plugins.map((plugin) => (
-            <AvailablePlugin key={plugin.id} plugin={plugin} onInstall={(v) => setPending({ plugin, version: v })} />
-          ))}
-        </Stack>
-      )}
+      <Box sx={{ mt: 2 }}>
+        {data.plugins.length === 0 ? (
+          <EmptyState sources={data.sources} />
+        ) : matching.length === 0 ? (
+          // Distinct from having nothing at all: the sources are fine, the search excluded
+          // everything, and the fix is to change the search rather than the configuration.
+          <Alert severity="info" variant="outlined">
+            No plugins match. {data.plugins.length} available in total.
+          </Alert>
+        ) : (
+          <Stack spacing={1}>
+            {matching.map((plugin) => (
+              <AvailablePlugin key={plugin.id} plugin={plugin} onInstall={(v) => setPending({ plugin, version: v })} />
+            ))}
+          </Stack>
+        )}
+      </Box>
 
       <ConfirmInstall pending={pending} onClose={() => setPending(null)} />
     </Box>

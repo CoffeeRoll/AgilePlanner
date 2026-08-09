@@ -3,8 +3,12 @@
 # Everything behind one hostname and one certificate: Caddy terminates TLS and routes
 # /auth/* to Keycloak and everything else to the SPA, which proxies /api to the API.
 #
-# Run it through ./install.sh, which writes the .env this file reads. `docker compose up -d`
-# works too once that exists.
+# Run it through ./install.sh, which writes the .env this file reads and BUILDS the images.
+#
+# `docker compose up -d` works too once that exists — but it reuses whatever image already carries
+# the tag below rather than rebuilding, so after changing any code it starts the old one. That
+# failure is silent and looks like the change not working: use `docker compose up -d --build`, or
+# ./install.sh --upgrade, after pulling.
 
 name: agileplanner
 

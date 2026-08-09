@@ -29,6 +29,7 @@ const SearchPage = lazy(() => import("./pages/SearchPage"));
 const CardDetailPage = lazy(() => import("./pages/CardDetailPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const SystemSettingsPage = lazy(() => import("./pages/SystemSettingsPage"));
+const PluginBrowsePage = lazy(() => import("./pages/PluginBrowsePage"));
 
 function PageLoading() {
   return (
@@ -78,6 +79,8 @@ export default function App() {
             <Route path="/cards/:cardRef" element={<CardDetailPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/system" element={<SystemSettingsPage />} />
+            {/* Browsing plugins is its own task, and needs room for search and filters. */}
+            <Route path="/system/plugins" element={<PluginBrowsePage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
