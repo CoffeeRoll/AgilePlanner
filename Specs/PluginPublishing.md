@@ -115,11 +115,12 @@ cost, that every DTO change becomes a version event for plugins, is bounded by p
 additive changes are safe, renames and removals need a major, and the load-time gate refuses skew
 at startup.
 
-Related: the SDK pins `Microsoft.EntityFrameworkCore` 10.0.9 and
-`Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.0 so data-owning plugins can build their EF model. As
-a package those become declared dependencies, and both are host-deferred at runtime — so a plugin
-resolving different versions from the host is a skew that compiles cleanly and fails later. The
-version gate above should cover the data stack, not just the SDK.
+Related, and now resolved: the SDK pinned `Microsoft.EntityFrameworkCore` and
+`Npgsql.EntityFrameworkCore.PostgreSQL` so data-owning plugins could build their EF model, which as
+a package would have made them declared dependencies of every plugin — including the three that own
+no tables. Those helpers moved to **`AgilePlanner.PluginSdk.Data`**, so the contract package carries
+no database dependency at all. Both are still host-deferred at runtime, and the version gate covers
+the data stack as well as the SDK.
 
 ## Repositories to create
 
@@ -127,7 +128,7 @@ Three, and the third is the one that is easy to skip and shouldn't be.
 
 | Repo | Holds | Why separate |
 | --- | --- | --- |
-| `agileplanner` (this one) | Core app, both SDKs, `deploy/`, the Helm chart | Owns the contract |
+| `agileplanner` (this one) | Core app, the SDKs (`PluginSdk`, `PluginSdk.Data`, and the frontend one), `deploy/`, the Helm chart | Owns the contract |
 | `agileplanner-plugins` | All first-party plugins, one directory each | First-party plugins share a release cadence and track SDK changes in lockstep |
 | `agileplanner-plugin-template` | One minimal plugin, both halves, built only against published artifacts | The only thing that will actually catch the contract leaking |
 

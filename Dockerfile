@@ -25,6 +25,7 @@ COPY AgilePlanner.Dtos/AgilePlanner.Dtos.csproj AgilePlanner.Dtos/
 COPY AgilePlanner.Profiles/AgilePlanner.Profiles.csproj AgilePlanner.Profiles/
 COPY AgilePlanner.ServiceDefaults/AgilePlanner.ServiceDefaults.csproj AgilePlanner.ServiceDefaults/
 COPY AgilePlanner.PluginSdk/AgilePlanner.PluginSdk.csproj AgilePlanner.PluginSdk/
+COPY AgilePlanner.PluginSdk.Data/AgilePlanner.PluginSdk.Data.csproj AgilePlanner.PluginSdk.Data/
 COPY AgilePlanner.Plugins.Gitea/AgilePlanner.Plugins.Gitea.csproj AgilePlanner.Plugins.Gitea/
 COPY AgilePlanner.Plugins.WikiJs/AgilePlanner.Plugins.WikiJs.csproj AgilePlanner.Plugins.WikiJs/
 COPY AgilePlanner.Plugins.Jenkins/AgilePlanner.Plugins.Jenkins.csproj AgilePlanner.Plugins.Jenkins/

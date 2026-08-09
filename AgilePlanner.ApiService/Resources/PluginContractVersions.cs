@@ -38,6 +38,10 @@ public static class PluginContractVersions
     public static readonly string[] Gated =
     [
         "AgilePlanner.PluginSdk",
+        // The data helpers, split out of the SDK so plugins that own no tables do not carry EF
+        // Core (Specs/DtoContractPackaging.md). Versioned in lockstep with the SDK and deferred to
+        // the host the same way, so skew here is just as silent.
+        "AgilePlanner.PluginSdk.Data",
         "AgilePlanner.Dtos",
         // The data stack. A plugin owning tables compiles against EF Core and Npgsql to build its
         // model, and both resolve from the host at runtime so DbContext and provider types unify —

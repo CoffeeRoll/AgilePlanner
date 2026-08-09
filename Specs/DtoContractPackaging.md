@@ -1,7 +1,7 @@
 # Packaging the contracts a plugin compiles against
 
-**Status:** the `AgilePlanner.Dtos` question is **decided** (below). The SDK split at the end is
-open and worth costing before the first publish.
+**Status:** both questions are settled. `AgilePlanner.Dtos` ships whole; the SDK is split into a
+contract package and a data package. Implemented.
 **Relates to:** Specs/PluginPublishing.md, which owns the publishing sequence.
 
 ## The forcing constraint
@@ -71,7 +71,7 @@ no source file in the repository uses `Microsoft.CodeAnalysis` at all. It is als
 the repeated `NU1608` warnings about `Workspaces.Common`. Only the `Dtos` one mattered for
 packaging; the rest is a tidy-up.
 
-## Open: splitting the SDK, not the DTOs
+## Done: splitting the SDK, not the DTOs
 
 There *is* a split worth making, and it is inside `AgilePlanner.PluginSdk` rather than anywhere
 near `AgilePlanner.Dtos`.
@@ -91,22 +91,42 @@ declared dependencies of **every** plugin. But most plugins own no tables:
 Three of five reference no `DbContext` at all, so a plugin that only implements `IResourceProvider`
 would restore the entire EF stack and use none of it.
 
-The shape that follows:
+The shape, as built:
 
 - **`AgilePlanner.PluginSdk`** — the contract. `IAgilePlannerPlugin`, `IResourceProvider`,
   `PluginIdentity`, `PluginCapabilityManifest`, `PluginSettingsSchema`, `IPluginData`,
   `IPluginSettings`. Depends on `AgilePlanner.Dtos` and the ASP.NET framework reference, and
   nothing else.
-- **`AgilePlanner.PluginSdk.Data`** (name open) — the data helpers. `AddPluginDbContext`,
-  `PluginSchema`, `PluginSchemaMigrator`. Depends on the first, plus EF Core and Npgsql.
+- **`AgilePlanner.PluginSdk.Data`** — the data helpers: `PluginDatabase` (`AddPluginDbContext`,
+  `PluginReadiness`, `PluginSchemaMigrator`) and `PluginSchema`. Depends on the first, plus EF Core
+  and Npgsql. Versioned in lockstep, since the two are one contract split for dependency reasons.
 
-This moves code out of the SDK, not out of `AgilePlanner.Dtos`, so it is compatible with the
-decision above.
+Two files moved, and only out of the SDK — nothing left `AgilePlanner.Dtos`, per the decision
+above. Both keep the `AgilePlanner.PluginSdk` namespace, so not a single `using` changed anywhere.
 
-Against it: a third package to version, and a plugin author has to know which one they need —
-though the answer ("do you own tables?") is not subtle. It is also the kind of change that is easy
-now and awkward once anyone outside this repository depends on the package, which is the argument
-for costing it before the first publish rather than after.
+The measured effect:
+
+| | EF/Npgsql packages before | after |
+| --- | --- | --- |
+| Gitea, Wiki.js, Mattermost | inherited from the SDK | **0** |
+| Jenkins, Planning Poker | declared directly | unchanged |
+
+`PluginLoadContext` defers the new assembly to the host alongside the SDK, and
+`PluginContractVersions` gates it, so skew is refused at load like everything else on the
+contract. The host references it without using it, because deferring to an assembly that is not
+present fails at load.
+
+Verified in the built image rather than assumed: all five plugins load, and the two data-owning
+ones create their per-plugin Postgres schemas — which exercises `PluginSchema` and
+`AddPluginDbContext` across the load boundary from their new assembly. `dotnet ef migrations list`
+still resolves the design-time model for both.
+
+`PluginSdkPackagingTests` pins the property afterwards, because the way this erodes is somebody
+adding a `PackageReference` to the contract project to fix a compile error: it builds cleanly and
+quietly puts EF back into every plugin's graph.
+
+The cost accepted: a third package to version, and a plugin author has to know which one they
+need — though the question ("do you own tables?") is not subtle.
 
 Related, and unaffected by whichever way this goes: both EF packages are host-deferred at runtime
 by `PluginLoadContext`, so a plugin resolving a different version from the host is skew that
@@ -115,8 +135,8 @@ compiles cleanly. The load-time gate already covers them.
 ## Sequence
 
 1. ~~Remove the unused Roslyn reference from `AgilePlanner.Dtos`.~~ Done.
-2. Decide the SDK split above.
-3. `dotnet pack` both (or all three) to a local folder feed and build the template plugin out of
-   tree against them — the gate described in Specs/PluginPublishing.md. It either passes or names
-   the remaining hole.
+2. ~~Decide and make the SDK split.~~ Done.
+3. `dotnet pack` all three to a local folder feed and build the template plugin out of tree against
+   them — the gate described in Specs/PluginPublishing.md. It either passes or names the remaining
+   hole. **This is the next step.**
 4. Publish, once four plugins and a template have shaped the surface.

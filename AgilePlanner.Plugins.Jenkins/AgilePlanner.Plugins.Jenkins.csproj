@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -13,6 +13,10 @@
          (the DbContext derives its schema via PluginSchema). Safe at runtime — PluginLoadContext
          defers AgilePlanner.PluginSdk to the host, so the host's copy is the one loaded. -->
     <ProjectReference Include="..\AgilePlanner.PluginSdk\AgilePlanner.PluginSdk.csproj" />
+    <!-- This plugin owns tables, so it needs the data helpers (AddPluginDbContext, PluginSchema).
+         A separate package from the contract because most plugins do not — see
+         Specs/DtoContractPackaging.md. Deferred to the host at runtime like the SDK itself. -->
+    <ProjectReference Include="..\AgilePlanner.PluginSdk.Data\AgilePlanner.PluginSdk.Data.csproj" />
     <!-- Shared wire DTOs (graph shapes) — deferred to the host at runtime like the SDK. -->
     <ProjectReference Include="..\AgilePlanner.Dtos\AgilePlanner.Dtos.csproj" />
   </ItemGroup>
