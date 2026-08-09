@@ -2,6 +2,7 @@
   "name": "agileplanner",
   "private": true,
   "workspaces": [
+    "packages/*",
     "AgilePlanner.WebReact",
     "AgilePlanner.Plugins.*/web"
   ],
@@ -13,6 +14,8 @@
     "lint": "npm run lint -w agileplanner-web-react",
     "typecheck": "npm run typecheck -w agileplanner-web-react",
     "postinstall": "node scripts/ensure-native-bindings.mjs",
-    "verify:plugins": "node scripts/verify-plugin-contract.mjs"
+    "verify:plugins": "node scripts/verify-plugin-contract.mjs",
+    "build:sdk": "npm run build -w @agileplanner/plugin-sdk",
+    "pack:sdk": "npm run build:sdk && npm pack -w @agileplanner/plugin-sdk --pack-destination ./local-feed-npm"
   }
 }
