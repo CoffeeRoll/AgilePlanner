@@ -6,6 +6,9 @@ using AgilePlanner.ApiService.Services;
 using AgilePlanner.Dtos.Account;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -37,7 +40,8 @@ namespace AgilePlanner.ApiService.Controllers;
 public class PluginInstallController(
     PluginInstaller _installer,
     PluginCatalogReader _catalog,
-    ApplicationDbContext _db) : PlannerControllerBase
+    ApplicationDbContext _db,
+    IConfiguration _configuration) : PlannerControllerBase
 {
     /// <summary>
     /// What the catalogs offer, merged with what is already installed.
@@ -101,6 +105,9 @@ public class PluginInstallController(
             })],
             Plugins = plugins,
             PendingRestart = pending,
+            // Whether the Restart now button is offered at all. Presenting it where nothing would
+            // bring the API back would turn one click into an outage.
+            CanRestart = _configuration.GetValue("Plugins:RestartSupervised", false),
         });
     }
 
@@ -299,6 +306,67 @@ public class PluginInstallController(
         _db.PluginCatalogSources.Remove(row);
         await _db.SaveChangesAsync(ct);
         return await Available(ct);
+    }
+
+    /// <summary>
+    /// Removes an installed plugin. Its data, settings and capability grants are kept.
+    /// </summary>
+    [HttpDelete("{packageId}")]
+    public IActionResult Uninstall(string packageId)
+    {
+        if (!SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
+
+        var result = _installer.Uninstall(packageId);
+        return result.Installed
+            ? Ok(new { removed = true, message = result.Message, restartRequired = true })
+            : BadRequest(new { removed = false, message = result.Message });
+    }
+
+    /// <summary>
+    /// Stops the API so its supervisor starts it again, which is how a plugin's server half comes
+    /// into effect.
+    ///
+    /// <para>
+    /// The app cannot restart itself; it can only exit and rely on something else to bring it
+    /// back. That is true in the shipped compose file and under Kubernetes, and false for a bare
+    /// `dotnet run` — where this would simply stop the API with nothing to recover it. So it is
+    /// refused unless the deployment states that restarts are supervised, and the button is not
+    /// offered otherwise.
+    /// </para>
+    /// </summary>
+    [HttpPost("restart")]
+    public IActionResult Restart([FromServices] IHostApplicationLifetime lifetime,
+                                 [FromServices] IConfiguration configuration,
+                                 [FromServices] ILogger<PluginInstallController> logger)
+    {
+        if (!SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
+        if (!configuration.GetValue("Plugins:RestartSupervised", false))
+        {
+            return BadRequest(new
+            {
+                message = "This server is not set up to restart itself. Restart the API the way " +
+                          "your deployment normally does.",
+            });
+        }
+
+        logger.LogWarning("Restart requested by {User} to apply plugin changes.", CurrentUser);
+
+        // Answer first. StopApplication begins a graceful shutdown, and a response written after
+        // it has started is a response nobody receives — the caller would see a network error for
+        // an operation that in fact worked.
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            lifetime.StopApplication();
+        });
+
+        return Ok(new { restarting = true, message = "Restarting. This page will reconnect in a few seconds." });
     }
 
     public sealed class AddCatalogRequest

@@ -219,6 +219,13 @@ public partial class Program
 
         var app = builder.Build();
 
+        // An uninstall that could not delete a loaded plugin's files renamed them aside instead.
+        // Nothing holds them now, so this is the moment they can go.
+        using (var startup = app.Services.CreateScope())
+        {
+            startup.ServiceProvider.GetRequiredService<PluginInstaller>().PurgeRemoved();
+        }
+
         // Configure the HTTP request pipeline.
         app.UseExceptionHandler();
 

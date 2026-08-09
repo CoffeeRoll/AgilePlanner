@@ -97,5 +97,9 @@ namespace AgilePlanner.Dtos.Account
         /// <summary>Package ids present on disk that produced no loaded plugin: installed and
         /// awaiting a restart, or installed and failing to load. Drives the banner.</summary>
         public List<string> PendingRestart { get; set; } = new();
+
+        /// <summary>Whether this deployment supervises the API process, and so whether restarting
+        /// it from here would bring it back. False means the button is not offered at all.</summary>
+        public bool CanRestart { get; set; }
     }
 }

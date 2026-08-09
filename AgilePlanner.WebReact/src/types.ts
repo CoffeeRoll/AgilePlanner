@@ -719,6 +719,8 @@ export interface AvailablePluginsDto {
   plugins: AvailablePluginDto[];
   /** Installed but not loaded: awaiting a restart, or failing to load. */
   pendingRestart: string[];
+  /** Whether this deployment supervises the API, and so whether restarting from here works. */
+  canRestart: boolean;
 }
 
 /** One configurable field of a plugin, with its declaration and current effective value. */

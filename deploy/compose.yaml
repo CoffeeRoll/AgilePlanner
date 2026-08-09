@@ -187,6 +187,11 @@ services:
       # inherit that — so nothing outside one can be installed.
       Plugins__Feed: ${AGP_PLUGIN_FEED:-}
       Plugins__Catalogs__0: ${AGP_PLUGIN_CATALOG:-}
+      # This service has `restart: unless-stopped`, so exiting brings it straight back — which is
+      # what lets the app offer a Restart button to apply a newly installed plugin's server half.
+      # It would be a lie anywhere the process is not supervised, so it is opt-in rather than a
+      # default, and the button is hidden when it is off.
+      Plugins__RestartSupervised: "true"
     volumes:
       # A plugin is one install unit — assembly and web bundle together — so dropping
       # <Project>/ in here and restarting the API is the whole install. Named rather than a

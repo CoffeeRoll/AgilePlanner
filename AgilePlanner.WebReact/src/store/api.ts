@@ -538,6 +538,19 @@ export const api = createApi({
       invalidatesTags: ["AvailablePlugins", "SystemPlugins", "Providers", "Resources"],
     }),
 
+    uninstallPlugin: build.mutation<{ removed: boolean; message: string }, { packageId: string }>({
+      query: ({ packageId }) => ({
+        url: `system/plugins/${encodeURIComponent(packageId)}`,
+        method: "DELETE",
+      }),
+      // The frontend half disappears at once, so the providers and the plugin list change now
+      // even though the server half runs until the restart.
+      invalidatesTags: ["AvailablePlugins", "SystemPlugins", "Providers", "Resources"],
+    }),
+    restartApi: build.mutation<{ restarting: boolean; message: string }, void>({
+      query: () => ({ url: "system/plugins/restart", method: "POST" }),
+    }),
+
     // Adding a catalog decides which publishers this server offers code from. A system-admin
     // action, but not a new power — installing a plugin is already arbitrary code execution here.
     addPluginCatalog: build.mutation<AvailablePluginsDto, { url: string }>({
@@ -896,6 +909,8 @@ export const {
   // useSetProjectPluginSettingsMutation above, which is capability narrowing.
   useGetAvailablePluginsQuery,
   useInstallPluginMutation,
+  useUninstallPluginMutation,
+  useRestartApiMutation,
   useAddPluginCatalogMutation,
   useRemovePluginCatalogMutation,
   useGetSystemPluginSettingValuesQuery,

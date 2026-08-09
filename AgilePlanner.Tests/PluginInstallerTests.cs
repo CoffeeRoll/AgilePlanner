@@ -219,6 +219,95 @@ public class PluginInstallerTests
     }
 
     [Fact]
+    public void UninstallRemovesThePluginDirectory()
+    {
+        var dir = TempDir();
+        try
+        {
+            var installed = Path.Combine(dir, "AgilePlanner.Plugins.Gitea");
+            Directory.CreateDirectory(Path.Combine(installed, "web"));
+            File.WriteAllText(Path.Combine(installed, "AgilePlanner.Plugins.Gitea.dll"), "x");
+
+            var result = NewInstaller(dir).Uninstall("AgilePlanner.Plugins.Gitea");
+
+            Assert.True(result.Installed, result.Message);
+            Assert.False(Directory.Exists(installed));
+            // The caller has to be told the server half keeps running until the restart, because
+            // nothing else will say so and the plugin will visibly still work.
+            Assert.Contains("restart", result.Message, StringComparison.OrdinalIgnoreCase);
+            // And that what it stored is still there, since that is the question anyone hesitates
+            // over before clicking Remove.
+            Assert.Contains("kept", result.Message, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void UninstallRefusesAnIdThatCouldEscapeThePluginsDirectory()
+    {
+        var dir = TempDir();
+        try
+        {
+            // The id becomes a directory name here too, and this one DELETES rather than writes.
+            foreach (var bad in new[] { "../evil", "..\evil", "a/b" })
+            {
+                var result = NewInstaller(dir).Uninstall(bad);
+                Assert.False(result.Installed);
+                Assert.Contains("not a valid package id", result.Message);
+            }
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void UninstallSaysSoWhenThereIsNothingToRemove()
+    {
+        var dir = TempDir();
+        try
+        {
+            var result = NewInstaller(dir).Uninstall("AgilePlanner.Plugins.NotHere");
+
+            Assert.False(result.Installed);
+            // Points at the other possibility rather than just failing: a plugin that shipped with
+            // the server is removed on the server, and this is where somebody would look first.
+            Assert.Contains("not installed here", result.Message);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void StartupClearsDirectoriesAnEarlierUninstallCouldOnlyRenameAside()
+    {
+        var dir = TempDir();
+        try
+        {
+            // What an uninstall leaves on Windows, where a loaded assembly's file cannot be
+            // deleted. Nothing holds it at startup, so that is when it goes.
+            Directory.CreateDirectory(Path.Combine(dir, "AgilePlanner.Plugins.Gitea.removed"));
+            Directory.CreateDirectory(Path.Combine(dir, "AgilePlanner.Plugins.Jenkins"));
+
+            NewInstaller(dir).PurgeRemoved();
+
+            Assert.False(Directory.Exists(Path.Combine(dir, "AgilePlanner.Plugins.Gitea.removed")));
+            // And leaves everything else alone.
+            Assert.True(Directory.Exists(Path.Combine(dir, "AgilePlanner.Plugins.Jenkins")));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task RefusesAPackageIdThatCouldEscapeThePluginsDirectory()
     {
         // No feed needed: the id is rejected before anything is fetched. It becomes a directory

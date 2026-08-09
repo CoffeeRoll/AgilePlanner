@@ -22,6 +22,8 @@ import {
   useGetAvailablePluginsQuery,
   useInstallPluginMutation,
   useRemovePluginCatalogMutation,
+  useRestartApiMutation,
+  useUninstallPluginMutation,
 } from "../store/api";
 import type { AvailablePluginDto, PluginCatalogSourceDto, PluginVersionDto } from "../types";
 
@@ -62,7 +64,7 @@ export default function PluginInstallSection({
 
   return (
     <Box>
-      <RestartBanner pending={data.pendingRestart} />
+      <RestartBanner pending={data.pendingRestart} canRestart={data.canRestart} />
       <Sources sources={data.sources} onRetry={() => void refetch()} retrying={isFetching} />
 
       <Box sx={{ mt: 2 }}>
@@ -132,20 +134,43 @@ function EmptyState({ sources }: { sources: { read: boolean }[] }) {
  * the condition is computed rather than remembered, this clears itself once the restart happens
  * and STAYS if a plugin fails to load, instead of the plugin quietly never appearing.
  */
-function RestartBanner({ pending }: { pending: string[] }) {
+function RestartBanner({ pending, canRestart }: { pending: string[]; canRestart: boolean }) {
+  const [restart, { isLoading, isSuccess, error }] = useRestartApiMutation();
+
   if (pending.length === 0) {
     return null;
   }
+
   return (
     <Alert severity="warning" sx={{ mb: 2 }}>
-      <AlertTitle>Restart the API to finish installing</AlertTitle>
+      <AlertTitle>Restart the API to finish</AlertTitle>
       <Typography variant="body2" gutterBottom>
-        {pending.join(", ")} {pending.length === 1 ? "is" : "are"} installed but not loaded. Pages
-        contributed by a plugin work already; anything it does on the server starts after a restart.
+        {pending.join(", ")} {pending.length === 1 ? "is" : "are"} waiting for a restart. Pages
+        contributed by a plugin already work; anything a plugin does on the server starts — or
+        stops, if it was removed — once the API restarts.
       </Typography>
-      <Typography variant="caption" component="pre" sx={{ m: 0 }}>
-        docker compose restart api
-      </Typography>
+
+      {isSuccess ? (
+        <Typography variant="body2">Restarting. Reload this page in a few seconds.</Typography>
+      ) : canRestart ? (
+        <Stack direction="row" spacing={1} alignItems="center">
+          <Button size="small" variant="outlined" color="inherit" disabled={isLoading}
+                  onClick={() => void restart()}>
+            {isLoading ? "Restarting…" : "Restart now"}
+          </Button>
+          <Typography variant="caption">Takes a few seconds. Anyone using AgilePlanner will see it reconnect.</Typography>
+          {error != null && (
+            <Typography variant="caption" color="error">
+              {(error as { data?: { message?: string } })?.data?.message ?? "The restart couldn't be started."}
+            </Typography>
+          )}
+        </Stack>
+      ) : (
+        // Not offered where nothing would bring the API back: one click would be an outage.
+        <Typography variant="caption" component="pre" sx={{ m: 0 }}>
+          docker compose restart api
+        </Typography>
+      )}
     </Alert>
   );
 }
@@ -308,6 +333,8 @@ function AvailablePlugin({
               </Button>
             </span>
           </Tooltip>
+
+          {plugin.installed && <RemoveButton plugin={plugin} />}
         </Stack>
       </Stack>
 
@@ -317,6 +344,52 @@ function AvailablePlugin({
         </Typography>
       )}
     </Paper>
+  );
+}
+
+/**
+ * Removing an installed plugin.
+ *
+ * Confirmed, because it is destructive-looking and people hesitate over exactly one question —
+ * whether their data goes with it. It does not, and saying so in the prompt is the difference
+ * between a decision and a gamble.
+ */
+function RemoveButton({ plugin }: { plugin: AvailablePluginDto }) {
+  const [uninstall, { isLoading }] = useUninstallPluginMutation();
+  const [asking, setAsking] = useState(false);
+
+  return (
+    <>
+      <Button size="small" color="error" disabled={isLoading} onClick={() => setAsking(true)}>
+        {isLoading ? "Removing…" : "Remove"}
+      </Button>
+      <Dialog open={asking} onClose={() => setAsking(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Remove {plugin.name}?</DialogTitle>
+        <DialogContent dividers>
+          <Typography variant="body2" gutterBottom>
+            Its pages disappear straight away. Anything it does on the server keeps working until
+            the API is restarted.
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Anything it has stored is kept — its settings, its permissions, and any data of its own.
+            Installing it again picks up where you left off.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setAsking(false)}>Cancel</Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => {
+              void uninstall({ packageId: plugin.id });
+              setAsking(false);
+            }}
+          >
+            Remove
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
   );
 }
 

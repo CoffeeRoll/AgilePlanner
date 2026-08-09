@@ -139,6 +139,104 @@ public sealed class PluginInstaller(
     }
 
     /// <summary>
+    /// Removes an installed plugin's directory.
+    ///
+    /// <para>
+    /// Its DATA is deliberately untouched. A data-owning plugin's schema stays exactly where it
+    /// is, and so do its settings and capability grants, which are keyed on the plugin name.
+    /// Uninstalling is frequently a step in troubleshooting or upgrading, and a product that drops
+    /// a schema because someone removed a plugin for ten minutes has destroyed something it cannot
+    /// give back.
+    /// </para>
+    ///
+    /// <para>
+    /// The assembly stays loaded until the API restarts — there is no safe way to unload one
+    /// mid-flight — so the plugin keeps working until then. The caller is told, and the pending
+    /// list computes the same fact independently.
+    /// </para>
+    /// </summary>
+    public InstallResult Uninstall(string packageId)
+    {
+        // Same rejection as install, and for the same reason: the id becomes a directory name, so
+        // a separator in it deletes something other than a plugin.
+        if (packageId.Any(c => c is '/' or '\\' or ':') || packageId.Contains(".."))
+        {
+            return new(false, $"'{packageId}' is not a valid package id.");
+        }
+        if (string.IsNullOrWhiteSpace(InstallDirectory))
+        {
+            return new(false, "No plugins directory is configured, so nothing can be removed.");
+        }
+
+        var directory = Path.Combine(InstallDirectory!, packageId);
+        if (!Directory.Exists(directory))
+        {
+            return new(false, $"{packageId} is not installed here. Plugins that came with the server are removed on the server.");
+        }
+
+        try
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+        catch (IOException ex)
+        {
+            // Windows locks the file backing a loaded assembly; Linux lets it be unlinked while
+            // open, which is why the container is unaffected and a developer's machine is not.
+            // Renaming out of the way is the next best thing: the loader ignores it (the entry
+            // assembly no longer matches the folder name), and the next start can clear it.
+            try
+            {
+                Directory.Move(directory, directory + ".removed");
+                _logger.LogWarning(ex,
+                    "Could not delete {Directory} because it is in use; renamed it instead.", directory);
+                return new(true,
+                    $"{packageId} has been removed and stops working when the API restarts. Its " +
+                    $"files are still on disk because they are in use, and are cleared on restart.");
+            }
+            catch (Exception moveFailed)
+            {
+                _logger.LogError(moveFailed, "Could not remove {Directory}", directory);
+                return new(false,
+                    $"{packageId} could not be removed: its files are in use and could not be " +
+                    $"moved aside. Restart the API and try again.");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not remove {Directory}", directory);
+            return new(false, $"{packageId} could not be removed: {ex.Message}");
+        }
+
+        return new(true,
+            $"{packageId} removed. Its pages are gone now; anything it does on the server stops " +
+            $"when the API restarts. Its data and settings are kept.");
+    }
+
+    /// <summary>
+    /// Clears directories a previous uninstall could only rename, because the assembly was still
+    /// loaded. Called at startup, when nothing holds them.
+    /// </summary>
+    public void PurgeRemoved()
+    {
+        if (string.IsNullOrWhiteSpace(InstallDirectory) || !Directory.Exists(InstallDirectory))
+        {
+            return;
+        }
+        foreach (var stale in Directory.GetDirectories(InstallDirectory, "*.removed"))
+        {
+            try
+            {
+                Directory.Delete(stale, recursive: true);
+                _logger.LogInformation("Cleared {Directory}, left by an earlier uninstall.", stale);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not clear {Directory}", stale);
+            }
+        }
+    }
+
+    /// <summary>
     /// Writes the package's <c>plugin/</c> folder out as the install directory.
     ///
     /// Unpacked to a temporary directory first and swapped in, so a download that turns out to be
