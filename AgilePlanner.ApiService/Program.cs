@@ -9,6 +9,7 @@ using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.Profiles;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
+using System;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -141,6 +142,11 @@ public partial class Program
         // Authorized plugin data access (Specs/PluginDataAccess.md). Every plugin data operation
         // funnels through PluginAuthorizer — the single implementation of the enforcement rule.
         builder.Services.AddScoped<IPluginEnablement, PluginEnablementAdapter>();
+        // Installing plugins from a feed (Specs/FrontendPlugins.md phase 5). Its own client so a
+        // slow or unreachable feed cannot exhaust the pool the providers share.
+        builder.Services.AddHttpClient("plugin-installer", c => c.Timeout = TimeSpan.FromSeconds(60));
+        builder.Services.AddScoped<PluginInstaller>();
+
         // Plugin settings (Specs/FrontendPlugins.md). Scoped, not singleton: resolution reads the
         // database, and a value changed in the UI has to apply on the next request — which is the
         // entire reason these exist rather than IOptions<T>.

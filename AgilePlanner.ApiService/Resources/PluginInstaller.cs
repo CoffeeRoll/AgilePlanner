@@ -1,0 +1,260 @@
+﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AgilePlanner.ApiService.Resources;
+
+/// <summary>
+/// Installs a plugin from a NuGet feed into the plugins directory
+/// (Specs/FrontendPlugins.md phase 5).
+///
+/// <para>
+/// A plugin package is not a library — nothing compiles against it. It carries the plugin's
+/// publish output and its web bundle under <c>plugin/</c>, so installing one is downloading it and
+/// unpacking that single folder. Using NuGet rather than inventing an archive format means
+/// versioning, discovery and hosting already exist.
+/// </para>
+///
+/// <para>
+/// The backend half needs a restart to take effect: assemblies load once at startup into their own
+/// context, and unloading one safely mid-flight is a different problem. The frontend half does
+/// not — the manifest endpoint reads the directory per request, so a page refresh picks it up.
+/// </para>
+/// </summary>
+public sealed class PluginInstaller(
+    IHttpClientFactory _httpFactory,
+    IConfiguration _configuration,
+    ILogger<PluginInstaller> _logger)
+{
+    /// <summary>Where installed plugins go — the same directory the loader probes first.</summary>
+    public string? InstallDirectory => _configuration["Plugins:Directory"];
+
+    /// <summary>The v3 service index of the feed plugins are installed from.</summary>
+    private string? FeedIndex => _configuration["Plugins:Feed"];
+
+    public sealed record InstallResult(bool Installed, string Message, string? Version = null);
+
+    /// <summary>
+    /// Downloads a plugin package and unpacks it. The directory is named after the package id,
+    /// because that is what the loader keys on — <c>&lt;name&gt;/&lt;name&gt;.dll</c>.
+    /// </summary>
+    public async Task<InstallResult> InstallAsync(string packageId, string? version, CancellationToken ct)
+    {
+        // The CALLER'S INPUT is validated before the configuration, deliberately. The id becomes a
+        // directory name and a URL segment, so a separator in it is a path traversal carried out
+        // with the API's own permissions — and that should be named as such whatever the server
+        // happens to be configured with. Checking configuration first answered a caller probing
+        // for traversal with "no feed is configured", which is both a worse answer and a worse
+        // test: it made the rejection depend on the environment.
+        //
+        // A rejection rather than a sanitisation: no legitimate package id contains a separator.
+        if (packageId.Any(c => c is '/' or '\\' or ':') || packageId.Contains(".."))
+        {
+            return new(false, $"'{packageId}' is not a valid package id.");
+        }
+        if (string.IsNullOrWhiteSpace(InstallDirectory))
+        {
+            return new(false, "No plugins directory is configured (Plugins:Directory), so there is nowhere to install to.");
+        }
+        if (string.IsNullOrWhiteSpace(FeedIndex))
+        {
+            return new(false, "No plugin feed is configured (Plugins:Feed).");
+        }
+
+        var client = _httpFactory.CreateClient("plugin-installer");
+        var flatContainer = await ResolveFlatContainerAsync(client, FeedIndex!, ct);
+        if (flatContainer is null)
+        {
+            return new(false, $"Could not read the plugin feed at {FeedIndex}.");
+        }
+
+        var lower = packageId.ToLowerInvariant();
+        version ??= await LatestVersionAsync(client, flatContainer, lower, ct);
+        if (version is null)
+        {
+            return new(false, $"'{packageId}' was not found in the feed.");
+        }
+
+        var url = $"{flatContainer}{lower}/{version}/{lower}.{version}.nupkg";
+        _logger.LogInformation("Installing plugin {Package} {Version} from {Url}", packageId, version, url);
+
+        byte[] payload;
+        try
+        {
+            payload = await client.GetByteArrayAsync(url, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not download {Url}", url);
+            return new(false, $"Could not download {packageId} {version} from the feed.");
+        }
+
+        try
+        {
+            Unpack(payload, Path.Combine(InstallDirectory!, packageId));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not unpack {Package}", packageId);
+            return new(false, $"{packageId} {version} downloaded but could not be unpacked: {ex.Message}");
+        }
+
+        return new(true,
+            $"{packageId} {version} installed. Its pages appear after a refresh; the server half " +
+            $"starts working after the API restarts.", version);
+    }
+
+    /// <summary>
+    /// Writes the package's <c>plugin/</c> folder out as the install directory.
+    ///
+    /// Unpacked to a temporary directory first and swapped in, so a download that turns out to be
+    /// corrupt cannot leave a half-written plugin behind for the loader to trip over on the next
+    /// restart.
+    /// </summary>
+    private static void Unpack(byte[] package, string destination)
+    {
+        var staging = destination + ".installing";
+        Directory.CreateDirectory(staging);
+        try
+        {
+            using (var archive = new ZipArchive(new MemoryStream(package), ZipArchiveMode.Read))
+            {
+                var entries = archive.Entries
+                    .Where(e => e.FullName.StartsWith("plugin/", StringComparison.OrdinalIgnoreCase)
+                                && !e.FullName.EndsWith('/'))
+                    .ToList();
+                if (entries.Count == 0)
+                {
+                    throw new InvalidOperationException(
+                        "the package has no plugin/ folder, so it is not an AgilePlanner plugin package");
+                }
+
+                foreach (var entry in entries)
+                {
+                    var relative = entry.FullName["plugin/".Length..];
+                    var target = Path.GetFullPath(Path.Combine(staging, relative));
+                    // Zip entries are attacker-controlled names; a "../" would otherwise write
+                    // anywhere the process can reach.
+                    if (!target.StartsWith(Path.GetFullPath(staging), StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException($"the package tries to write outside its directory ({entry.FullName})");
+                    }
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    entry.ExtractToFile(target, overwrite: true);
+                }
+            }
+
+            // Replace rather than merge: leftovers from a previous version — an old hashed bundle,
+            // a dependency since dropped — would otherwise accumulate forever.
+            if (Directory.Exists(destination))
+            {
+                Directory.Delete(destination, recursive: true);
+            }
+            Directory.Move(staging, destination);
+        }
+        finally
+        {
+            if (Directory.Exists(staging))
+            {
+                Directory.Delete(staging, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>Everything in the feed tagged as an AgilePlanner plugin.</summary>
+    public async Task<IReadOnlyList<AvailablePlugin>> SearchAsync(string? query, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(FeedIndex))
+        {
+            return [];
+        }
+
+        var client = _httpFactory.CreateClient("plugin-installer");
+        var search = await ResolveResourceAsync(client, FeedIndex!, "SearchQueryService", ct);
+        if (search is null)
+        {
+            return [];
+        }
+
+        try
+        {
+            // Query by id prefix rather than by the agileplanner-plugin tag: not every feed
+            // indexes tags — this one does not — and the prefix is what the filter below uses
+            // anyway, so the two agree by construction.
+            var url = $"{search}?q={Uri.EscapeDataString(query ?? "AgilePlanner.Plugins")}";
+            using var document = JsonDocument.Parse(await client.GetStringAsync(url, ct));
+            var results = new List<AvailablePlugin>();
+            foreach (var item in document.RootElement.GetProperty("data").EnumerateArray())
+            {
+                var id = item.GetProperty("id").GetString() ?? "";
+                // The feed holds the SDK packages too, and those are not installable.
+                if (!id.StartsWith("AgilePlanner.Plugins.", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                results.Add(new AvailablePlugin(
+                    id,
+                    item.GetProperty("version").GetString() ?? "",
+                    item.TryGetProperty("description", out var d) ? d.GetString() : null,
+                    PluginCatalog.Plugins.Any(p =>
+                        string.Equals(Path.GetFileName(p.Directory), id, StringComparison.OrdinalIgnoreCase))));
+            }
+            return results;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not search the plugin feed.");
+            return [];
+        }
+    }
+
+    public sealed record AvailablePlugin(string Id, string Version, string? Description, bool Installed);
+
+    private async Task<string?> ResolveFlatContainerAsync(HttpClient client, string index, CancellationToken ct)
+        => await ResolveResourceAsync(client, index, "PackageBaseAddress", ct);
+
+    /// <summary>The feed's own service index tells us where things are; nothing is hard-coded.</summary>
+    private async Task<string?> ResolveResourceAsync(
+        HttpClient client, string index, string type, CancellationToken ct)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(await client.GetStringAsync(index, ct));
+            foreach (var resource in document.RootElement.GetProperty("resources").EnumerateArray())
+            {
+                if (resource.GetProperty("@type").GetString()?.StartsWith(type, StringComparison.Ordinal) == true)
+                {
+                    return resource.GetProperty("@id").GetString();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not read the plugin feed index at {Index}", index);
+        }
+        return null;
+    }
+
+    private async Task<string?> LatestVersionAsync(
+        HttpClient client, string flatContainer, string lowerId, CancellationToken ct)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(
+                await client.GetStringAsync($"{flatContainer}{lowerId}/index.json", ct));
+            return document.RootElement.GetProperty("versions").EnumerateArray().LastOrDefault().GetString();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+}

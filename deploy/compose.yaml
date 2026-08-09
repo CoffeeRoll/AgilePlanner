@@ -1,4 +1,4 @@
-# AgilePlanner — single-host deployment (Specs/Deployments.md, option 1).
+﻿# AgilePlanner — single-host deployment (Specs/Deployments.md, option 1).
 #
 # Everything behind one hostname and one certificate: Caddy terminates TLS and routes
 # /auth/* to Keycloak and everything else to the SPA, which proxies /api to the API.
@@ -172,14 +172,18 @@ services:
       # here is safe precisely because the hop never leaves the compose network; the tokens
       # themselves are still validated against the public issuer.
       Authentication__Schemes__Bearer__RequireHttpsMetadata: "false"
-      # Where plugins installed AFTER this image was built are looked for. Deliberately not a
-      # mount over /app/plugins, which would hide every plugin that ships in the image.
+      # Where plugins live. The image ships none — they are installed here, which is the same
+      # path a third-party plugin takes.
       Plugins__Directory: /plugins
+      # The feed the System settings page installs from. Deployment configuration, never
+      # something a caller supplies: it decides what code this API will run.
+      Plugins__Feed: ${AGP_PLUGIN_FEED:-}
     volumes:
       # A plugin is one install unit — assembly and web bundle together — so dropping
       # <Project>/ in here and restarting the API is the whole install. Named rather than a
       # host path so it survives `docker compose down` and needs no directory on the host.
-      - plugin-data:/plugins:ro
+      # Writable: installing a plugin writes here. The API otherwise only reads from disk.
+      - plugin-data:/plugins
     depends_on:
       migrations:
         condition: service_completed_successfully
