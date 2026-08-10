@@ -1,4 +1,4 @@
-﻿namespace AgilePlanner.Dtos.Account
+﻿namespace AgilePlanner.Dtos.Plugins
 {
     /// <summary>
     /// A plugin's frontend bundle, as the app needs it to load one at runtime

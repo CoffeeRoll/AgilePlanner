@@ -1,5 +1,5 @@
 ﻿using AgilePlanner.ApiService.Resources;
-using AgilePlanner.Dtos.Account;
+using AgilePlanner.Dtos.Plugins;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Logging;

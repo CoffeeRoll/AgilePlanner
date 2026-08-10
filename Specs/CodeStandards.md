@@ -248,7 +248,61 @@ sync; delete both once npm/cli#4828 is fixed.
 
 ## 4. Source files
 
-### 4.1 One type per file
+### 4.1 Namespaces and folders
+
+**A type's folder and namespace match, and both name the subject the type is about.** Getting into
+the right project (section 1) is half the decision; the other half is landing in the right namespace
+inside it.
+
+**Use an existing namespace when the type is another instance of what that namespace already means.**
+A new user-account DTO joins `AgilePlanner.Dtos.Account`, because that is what the namespace is for.
+
+**Create a new one when you are adding the second type of a genuinely different subject.** The test
+is whether you can say what a namespace holds in a single phrase with no "and" in it. "User account
+types" is a namespace. "User account types and plugin installation and capability grants" is three
+namespaces sharing a folder.
+
+The second type is the trigger deliberately. A namespace created for one speculative type is
+overhead; a namespace created on the second is a pattern being recognised at the moment it appears.
+
+#### The example this rule exists for
+
+`AgilePlanner.Dtos.Account` was created to hold user account types. By the time it was noticed it
+held 16, of which 11 were about plugins:
+
+| Subject | Types | Now in |
+|---|---|---|
+| User accounts | `UserDto`, `CreateUserDto`, `UpdateUserDto`, `UpdateProfileDto`, `SetUserPermissionsDto` | `Dtos.Account` |
+| Plugin catalog and install | `AvailablePluginDto`, `AvailablePluginsDto`, `PluginVersionDto`, `PluginCatalogSourceDto` | `Dtos.Plugins` |
+| Plugin settings | `PluginSettingsDto`, `PluginSettingFieldDto`, `SetPluginSettingsDto` | `Dtos.Plugins` |
+| Plugin state and capability grants | `PluginStateDto`, `SetPluginEnabledDto`, `SetPluginGrantsDto` | `Dtos.Plugins` |
+| Plugin frontends | `FrontendPluginDto` | `Dtos.Plugins` |
+
+The subject the namespace was named for had become the minority of what it contained. No single
+commit did this: each plugin DTO was individually defensible, because "it is administrative, and
+administration is in Account" is a reason, and `Account` was the closest existing folder with room
+in it. That is how every misfiled namespace happens, which is why the rule is about the second type
+rather than about anyone's judgement in the moment.
+
+The tell was visible in the imports before anyone read the folder. Five files imported
+`AgilePlanner.Dtos.Account` while referencing no account type at all, only plugin ones. **A file
+importing a namespace whose name has nothing to do with what it takes from it is the symptom of
+this**, and it is worth noticing, because the compiler never will.
+
+**Do not file a type by proximity.** "Nearest existing folder", "where the related controller
+already imports from", and "somewhere administrative" are not subjects. If nothing in the project
+names the subject you are adding, that is the signal to create the namespace, not to round to the
+nearest one.
+
+Name namespaces for the subject rather than the shape: `Plugins`, `Account`, `Planner`, not
+`Models`, `Types`, `Helpers`, or `Common`. A namespace whose contents you have to explain is
+misnamed, and a namespace called `Common` cannot be misfiled into because it means nothing.
+
+Moving a type between namespaces in the same project is cheap and worth doing on sight: for DTOs it
+changes `using` lines only. The JSON on the wire is unaffected, because serialization never sees the
+namespace.
+
+### 4.2 One type per file
 
 **Prefer one type per file, named for the type it holds.** `CardService` is in `CardService.cs`.
 Someone looking for a type should find it by its name, without grepping and without knowing which
@@ -272,7 +326,7 @@ Some are not, and are worth splitting when next touched:
 This is a direction of travel, not a description of the code as it stands. Do not open a sweeping
 split as its own change; do it to the file you are already in.
 
-### 4.2 Characters in source files
+### 4.3 Characters in source files
 
 **Source files are ASCII.** Code, identifiers, and comments use plain ASCII characters and nothing
 else. This covers em-dashes, en-dashes, curly quotes, ellipsis characters, arrows, middots,
@@ -323,7 +377,7 @@ Documentation that ships to someone outside this repository needs to make sense 
 standing. The SDK's package description pointed plugin authors at `PLUGINS.md`, a file that is not
 beside a package consumer.
 
-The ASCII rule in 4.2 covers source files, not Markdown. Existing specs and READMEs use typographic
+The ASCII rule in 4.3 covers source files, not Markdown. Existing specs and READMEs use typographic
 characters throughout, and rewriting them would be churn against no reader. New prose should prefer
 ASCII anyway, for the same grep reason.
 

@@ -3,7 +3,7 @@ using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using Microsoft.EntityFrameworkCore;
 using AgilePlanner.ApiService.Services;
-using AgilePlanner.Dtos.Account;
+using AgilePlanner.Dtos.Plugins;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

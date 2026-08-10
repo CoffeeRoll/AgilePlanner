@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 
-namespace AgilePlanner.Dtos.Account
+namespace AgilePlanner.Dtos.Plugins
 {
     /// <summary>
     /// One configurable field, with its declaration and its current effective value, for the

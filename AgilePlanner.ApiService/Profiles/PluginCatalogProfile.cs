@@ -1,5 +1,5 @@
-using AgilePlanner.ApiService.Resources;
-using AgilePlanner.Dtos.Account;
+﻿using AgilePlanner.ApiService.Resources;
+using AgilePlanner.Dtos.Plugins;
 using AutoMapper;
 
 namespace AgilePlanner.ApiService.Profiles;

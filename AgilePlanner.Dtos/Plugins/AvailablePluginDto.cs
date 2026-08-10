@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 
-namespace AgilePlanner.Dtos.Account
+namespace AgilePlanner.Dtos.Plugins
 {
     /// <summary>One configured catalog and whether it could be read.</summary>
     /// <remarks>

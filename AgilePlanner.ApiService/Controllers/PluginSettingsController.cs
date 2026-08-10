@@ -1,6 +1,6 @@
 ﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
-using AgilePlanner.Dtos.Account;
+using AgilePlanner.Dtos.Plugins;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

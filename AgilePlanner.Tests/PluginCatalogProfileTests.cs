@@ -1,6 +1,6 @@
 ﻿using AgilePlanner.ApiService.Profiles;
 using AgilePlanner.ApiService.Resources;
-using AgilePlanner.Dtos.Account;
+using AgilePlanner.Dtos.Plugins;
 using AutoMapper;
 using System.Collections.Generic;
 

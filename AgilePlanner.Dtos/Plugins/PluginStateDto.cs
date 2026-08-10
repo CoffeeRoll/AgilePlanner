@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 
-namespace AgilePlanner.Dtos.Account
+namespace AgilePlanner.Dtos.Plugins
 {
     /// <summary>A dynamically loaded plugin and its enablement, for the System settings page.</summary>
     public class PluginStateDto
