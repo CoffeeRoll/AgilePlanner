@@ -30,8 +30,8 @@
 
          Versions match the host's; at runtime the host's copies are used, since PluginLoadContext
          defers Microsoft.* and Npgsql* to it so DbContext and provider types unify. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.9" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.10" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
   </ItemGroup>
 
 </Project>

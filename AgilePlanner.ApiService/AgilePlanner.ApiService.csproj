@@ -29,8 +29,13 @@
     <PackageReference Include="Aspire.Keycloak.Authentication" Version="13.4.6-preview.1.26319.6" />
     <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="13.4.6" />
     <PackageReference Include="MagicMapper" Version="14.0.1" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.9" />
-    <PackageReference Include="Microsoft.CodeAnalysis" Version="5.3.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
+    <!-- Deliberately 2.x, not the newest. Microsoft.AspNetCore.OpenApi builds against
+         Microsoft.OpenApi 2.x, and its XML-comment source generator assigns
+         IOpenApiMediaType.Example, which 3.x made read-only - so 3.x fails the build in
+         generated code. This reference is still needed: without it resolution falls back
+         to the 2.0.0 floor, which has a published advisory. Revisit when ASP.NET Core
+         itself moves to Microsoft.OpenApi 3. -->
     <PackageReference Include="Microsoft.OpenApi" Version="2.10.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
