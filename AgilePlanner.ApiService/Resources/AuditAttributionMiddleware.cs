@@ -29,11 +29,3 @@ public sealed class AuditAttributionMiddleware(RequestDelegate _next)
         await _next(context);
     }
 }
-
-public static class AuditAttributionMiddlewareExtensions
-{
-    /// <summary>Must run AFTER authentication (the principal has to exist) and BEFORE anything that
-    /// writes.</summary>
-    public static IApplicationBuilder UseAuditAttribution(this IApplicationBuilder app)
-        => app.UseMiddleware<AuditAttributionMiddleware>();
-}

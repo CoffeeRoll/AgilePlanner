@@ -7,50 +7,6 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>Who a plugin call is acting as. Constructed by the data accessor, never by plugins.</summary>
-public sealed record PluginCaller(PluginActorKind Kind, ClaimsPrincipal? Principal)
-{
-    public static PluginCaller User(ClaimsPrincipal principal) => new(PluginActorKind.User, principal);
-    public static PluginCaller Plugin() => new(PluginActorKind.Plugin, null);
-
-    /// <summary>
-    /// The acting person's name, however the token spells it - null when no user is acting.
-    /// </summary>
-    /// <remarks>Defined once because the audit trail and the denial log disagreeing about who
-    /// someone is helps nobody: bearer tokens often carry no <c>Identity.Name</c>, and reading only
-    /// that made denials report an authenticated user as unidentified.</remarks>
-    public string? UserName =>
-        Principal?.Identity?.Name ?? Principal?.FindFirst("preferred_username")?.Value;
-}
-
-/// <summary>Whether a plugin is switched on for a project. Narrow interface over
-/// <see cref="PluginGate"/> so the authorizer is unit-testable without a DbContext.</summary>
-public interface IPluginEnablement
-{
-    bool IsEnabledForProject(string pluginName, long projectId);
-}
-
-public sealed class PluginEnablementAdapter(PluginGate _gate) : IPluginEnablement
-{
-    public bool IsEnabledForProject(string pluginName, long projectId)
-        => _gate.IsPluginEnabledForProject(pluginName, projectId);
-}
-
-/// <summary>
-/// The capability grants and system-actor opt-ins an administrator has made.
-/// </summary>
-/// <remarks>Implemented by <see cref="PluginGrantStore"/>: system-tier approval in SystemSettings,
-/// per-project narrowing and the system-actor opt-in in Project.PluginConfig.</remarks>
-public interface IPluginGrantStore
-{
-    /// <summary>Whether this plugin may use the capability in this project.</summary>
-    Task<bool> HasCapabilityAsync(string pluginName, long projectId, string capability, CancellationToken ct);
-
-    /// <summary>Whether this PROJECT has opted in to letting the plugin act with no user present.
-    /// Default off - see D1/D2.</summary>
-    Task<bool> IsSystemActorAllowedAsync(string pluginName, long projectId, CancellationToken ct);
-}
-
 /// <summary>
 /// The single place plugin data access is authorized. Everything a plugin can reach funnels through
 /// <see cref="EnsureAsync"/>, so there is exactly one implementation of the rule to review - and one
