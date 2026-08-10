@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
 
@@ -24,11 +24,29 @@ namespace AgilePlanner.Profiles
                 .ForMember(d => d.TypeColor, o => o.Ignore())
                 // JsonDocument -> raw JSON string for the wire.
                 .ForMember(d => d.PluginState, o => o.MapFrom(
-                    c => c.PluginState != null ? c.PluginState.RootElement.GetRawText() : null));
-            CreateMap<CreateCardDto, Card>()
-                .ForMember(d => d.CardTypeId, o => o.MapFrom(s => (long)s.Type));
-            CreateMap<UpdateCardDto, Card>()
-                .ForMember(d => d.CardTypeId, o => o.MapFrom(s => (long)s.Type));
+                    c => c.PluginState != null ? c.PluginState.RootElement.GetRawText() : null))
+                // Card type behaviour comes from the type catalog, not the row.
+                .ForMember(d => d.Schedulable, o => o.Ignore())
+                .ForMember(d => d.TimelineMarker, o => o.Ignore())
+                .ForMember(d => d.CanContainChildren, o => o.Ignore())
+                // Rolled up from children, and the deletion attribution from the audit trail.
+                .ForMember(d => d.ItemCount, o => o.Ignore())
+                .ForMember(d => d.DoneItemCount, o => o.Ignore())
+                .ForMember(d => d.TotalPoints, o => o.Ignore())
+                .ForMember(d => d.DonePoints, o => o.Ignore())
+                .ForMember(d => d.DeletedByName, o => o.Ignore())
+                .ForMember(d => d.DeletedAt, o => o.Ignore());
+            // Type is consumed by the CardTypeId expression above; source validation does not
+            // follow a MapFrom onto a differently named member, so it is excused by hand.
+            CreateMap<CreateCardDto, Card>(MemberList.Source)
+                .ForMember(d => d.CardTypeId, o => o.MapFrom(s => (long)s.Type))
+                .ForSourceMember(s => s.Type, o => o.DoNotValidate());
+            // PluginFields is applied by CardService, which validates it against each plugin's
+            // declared fields before writing - a straight copy here would bypass that.
+            CreateMap<UpdateCardDto, Card>(MemberList.Source)
+                .ForMember(d => d.CardTypeId, o => o.MapFrom(s => (long)s.Type))
+                .ForSourceMember(s => s.Type, o => o.DoNotValidate())
+                .ForSourceMember(s => s.PluginFields, o => o.DoNotValidate());
         }
     }
 }

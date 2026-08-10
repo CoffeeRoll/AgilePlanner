@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
 
@@ -9,8 +9,8 @@ namespace AgilePlanner.Profiles
         public SwimlaneProfile()
         {
             CreateMap<Swimlane, SwimlaneDto>();
-            CreateMap<CreateSwimlaneDto, Swimlane>();
-            CreateMap<UpdateSwimlaneDto, Swimlane>();
+            CreateMap<CreateSwimlaneDto, Swimlane>(MemberList.Source);
+            CreateMap<UpdateSwimlaneDto, Swimlane>(MemberList.Source);
         }
     }
 }

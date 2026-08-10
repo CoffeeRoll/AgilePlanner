@@ -22,15 +22,7 @@ namespace AgilePlanner.Tests;
 public class ProfileConfigurationTests
 {
     [Fact]
-    public void TheConvertedProfilesAreValid() =>
-        new MapperConfiguration(c =>
-        {
-            c.AddProfile<CardTypeDefinitionProfile>();
-            c.AddProfile<LinkTypeProfile>();
-            c.AddProfile<ProjectMemberProfile>();
-            c.AddProfile<RequirementProfile>();
-            c.AddProfile<ResourceProfile>();
-            c.AddProfile<TestPlanProfile>();
-            c.AddProfile<TestStepTemplateProfile>();
-        }).AssertConfigurationIsValid();
+    public void EveryProfileIsValid() =>
+        new MapperConfiguration(c => c.AddMaps(typeof(CardProfile).Assembly))
+            .AssertConfigurationIsValid();
 }

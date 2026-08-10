@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
 
@@ -9,8 +9,8 @@ namespace AgilePlanner.Profiles
         public ColumnProfile()
         {
             CreateMap<BoardColumn, BoardColumnDto>();
-            CreateMap<CreateBoardColumnDto, BoardColumn>();
-            CreateMap<UpdateBoardColumnDto, BoardColumn>();
+            CreateMap<CreateBoardColumnDto, BoardColumn>(MemberList.Source);
+            CreateMap<UpdateBoardColumnDto, BoardColumn>(MemberList.Source);
         }
     }
 }
