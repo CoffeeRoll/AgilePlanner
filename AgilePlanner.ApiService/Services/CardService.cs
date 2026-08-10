@@ -284,40 +284,6 @@ public class CardService(
         CompletedAt = card.CompletedAt,
     };
 
-    /// <summary>Merges values into the card's PluginState under the given plugin key. Null
-    /// values remove the entry; other plugins' sections are untouched.</summary>
-    private static void MergePluginState(Card card, string pluginKey, IReadOnlyDictionary<string, object?> values)
-    {
-        var root = card.PluginState is null
-            ? new JsonObject()
-            : JsonNode.Parse(card.PluginState.RootElement.GetRawText()) as JsonObject ?? new JsonObject();
-
-        JsonObject section;
-        if (root[pluginKey] is JsonObject existing)
-        {
-            root.Remove(pluginKey); // detach so it can be re-added below
-            section = existing;
-        }
-        else
-        {
-            section = new JsonObject();
-        }
-
-        foreach (var pair in values)
-        {
-            if (pair.Value is null)
-            {
-                section.Remove(pair.Key);
-            }
-            else
-            {
-                section[pair.Key] = JsonSerializer.SerializeToNode(pair.Value);
-            }
-        }
-
-        root[pluginKey] = section;
-        card.PluginState = JsonDocument.Parse(root.ToJsonString());
-    }
 
     /// <summary>
     /// Fans a lifecycle event out to plugin hooks (filtered per project through the plugin
@@ -339,7 +305,7 @@ public class CardService(
                 var data = await hook.OnCardEventAsync(lifecycleEvent, Snapshot(card), CancellationToken.None);
                 if (data is { Count: > 0 } && lifecycleEvent != CardLifecycleEvent.Deleted)
                 {
-                    MergePluginState(card, hook.Key, data);
+                    card.PluginState = PluginStateWriter.Merge(card.PluginState, hook.Key, data);
                     wroteData = true;
                 }
             }
@@ -371,13 +337,10 @@ public class CardService(
                 _logger.LogWarning("Ignored plugin fields for '{Key}': no enabled contributor", pair.Key);
                 continue;
             }
-            var known = contributor.Fields.Select(f => f.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var accepted = pair.Value
-                .Where(kv => known.Contains(kv.Key))
-                .ToDictionary(kv => kv.Key, kv => (object?)(string.IsNullOrWhiteSpace(kv.Value) ? null : kv.Value.Trim()));
+            var accepted = PluginStateWriter.AcceptDeclared(contributor.Fields, pair.Value);
             if (accepted.Count > 0)
             {
-                MergePluginState(card, contributor.Key, accepted);
+                card.PluginState = PluginStateWriter.Merge(card.PluginState, contributor.Key, accepted);
             }
         }
     }

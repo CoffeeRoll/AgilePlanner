@@ -100,7 +100,20 @@ public class Card : AuditableEntity
     /// <summary>The user this card is assigned to, if any.</summary>
     public Guid? AssignedUserId { get; set; }
 
-    public JsonDocument? CustomFields { get; set; }
+    /// <summary>
+    /// Arbitrary per-card data owned by plugins, namespaced by contributor key:
+    /// <c>{ "triage": { "severity": "High" }, "otherplugin": { } }</c>.
+    /// </summary>
+    /// <remarks>
+    /// This is the reason a plugin can add fields to a work item without a migration, and the
+    /// reason core never interprets what is in here. Two writers, both in CardService and both
+    /// merging rather than replacing, so one plugin's section can never clobber another's:
+    /// values a user typed into contributed fields (ICardFieldContributor), and values returned
+    /// by a lifecycle hook (ICardLifecycleHook).
+    ///
+    /// Keys are filtered against what the contributor declared before anything is written, so a
+    /// crafted request cannot store arbitrary JSON here.
+    /// </remarks>
     public JsonDocument? PluginState { get; set; }
 }
 

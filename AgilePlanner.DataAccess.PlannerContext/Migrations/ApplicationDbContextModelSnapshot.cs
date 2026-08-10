@@ -334,9 +334,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<long>("CreatedByUserId")
                         .HasColumnType("bigint");
 
-                    b.Property<JsonDocument>("CustomFields")
-                        .HasColumnType("jsonb");
-
                     b.Property<string>("Description")
                         .HasColumnType("text");
 

@@ -7,6 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- So tests can reach internal helpers that are implementation detail rather than API
+         surface, without widening them to public just to be testable. -->
+    <InternalsVisibleTo Include="AgilePlanner.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AgilePlanner.DataAccess.PlannerContext\AgilePlanner.DataAccess.PlannerContext.csproj" />
     <ProjectReference Include="..\AgilePlanner.Dtos\AgilePlanner.Dtos.csproj" />
     <ProjectReference Include="..\AgilePlanner.PluginSdk\AgilePlanner.PluginSdk.csproj" />
