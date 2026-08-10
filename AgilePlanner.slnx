@@ -10,4 +10,7 @@
   <Project Path="AgilePlanner.Profiles/AgilePlanner.Profiles.csproj" Id="193a60d4-1bfb-4548-b412-c6bb52c36a9c" />
   <Project Path="AgilePlanner.ServiceDefaults/AgilePlanner.ServiceDefaults.csproj" />
   <Project Path="AgilePlanner.Tests/AgilePlanner.Tests.csproj" />
+  <!-- Builds with everything else so it cannot rot unnoticed, but is run on its own: it starts
+       real containers through the AppHost and takes minutes. -->
+  <Project Path="AgilePlanner.IntegrationTests/AgilePlanner.IntegrationTests.csproj" />
 </Solution>

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Separate from AgilePlanner.Tests on purpose. These start real containers (Keycloak, Postgres,
+    Redis) through the AppHost, so they need a container runtime and take minutes rather than
+    milliseconds. Folding them in would mean `dotnet test` starts failing on machines that are
+    perfectly capable of building the code.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Testing" Version="13.4.6" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />
+    <PackageReference Include="xunit.v3" Version="4.0.0-pre.128" />
+    <PackageReference Include="xunit.v3.runner.inproc.console" Version="4.0.0-pre.128" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AgilePlanner.AppHost\AgilePlanner.AppHost.csproj" />
+    <ProjectReference Include="..\AgilePlanner.Dtos\AgilePlanner.Dtos.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Aspire.Hosting.Testing" />
+  </ItemGroup>
+
+</Project>
