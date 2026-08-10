@@ -13,7 +13,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import LockIcon from "@mui/icons-material/Lock";
 import { useAddLinkTypeMutation, useDeleteLinkTypeMutation, useGetLinkTypesQuery } from "../store/api";
 
@@ -83,7 +83,9 @@ export default function LinkTypesSettings() {
         <Typography variant="subtitle2" sx={{ mt: 1 }}>
           Add a link type
         </Typography>
-        <Stack direction={{ xs: "column", sm: "row" }} spacing={1} mt={1}>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{
+          mt: 1
+        }}>
           <TextField
             size="small"
             label="Forward label"
@@ -104,7 +106,13 @@ export default function LinkTypesSettings() {
             Add
           </Button>
         </Stack>
-        <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            display: "block",
+            mt: 1
+          }}>
           Leave the reverse label empty for symmetric relations (like "Relates to").
         </Typography>
       </CardContent>

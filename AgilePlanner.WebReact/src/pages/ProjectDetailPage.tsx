@@ -275,7 +275,11 @@ export default function ProjectDetailPage() {
       });
   };
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   // Programs have no backlog, sprints, or boards - their main editor is the program
   // timeline, so every "open the project" entry point (sidebar switcher, dashboard links)
@@ -286,12 +290,28 @@ export default function ProjectDetailPage() {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
-        <Stack direction="row" alignItems="center" spacing={1}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 2
+        }}>
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
           <Typography variant="h4">{project.name}</Typography>
           <Chip label={projectTypeLabel(project.type)} />
         </Stack>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           <FormControlLabel
             control={<Switch size="small" checked={hideCompleted} onChange={(_, v) => setHideCompleted(v)} />}
             label="Hide completed"
@@ -348,7 +368,12 @@ export default function ProjectDetailPage() {
       >
         {visible.includes("backlog") && (
           <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
-            <Typography fontWeight={600} sx={{ flexShrink: 0, mb: 1 }}>
+            <Typography
+              sx={{
+                fontWeight: 600,
+                flexShrink: 0,
+                mb: 1
+              }}>
               Backlog
             </Typography>
             <BacklogBucket
@@ -369,8 +394,17 @@ export default function ProjectDetailPage() {
 
         {visible.includes("sprints") && (
           <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
-            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flexShrink: 0, mb: 1 }}>
-              <Typography fontWeight={600}>{usesSprints ? "Sprints" : "Boards"}</Typography>
+            <Stack
+              direction="row"
+              spacing={0.5}
+              sx={{
+                alignItems: "center",
+                flexShrink: 0,
+                mb: 1
+              }}>
+              <Typography sx={{
+                fontWeight: 600
+              }}>{usesSprints ? "Sprints" : "Boards"}</Typography>
               <Tooltip title={allSprintsExpanded ? "Collapse all" : "Expand all"}>
                 <IconButton
                   size="small"
@@ -408,7 +442,9 @@ export default function ProjectDetailPage() {
                         Add
                       </Button>
                     </Stack>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{
+                      color: "text.secondary"
+                    }}>
                       {usesSprints
                         ? "New sprints default to having no start and end dates. Dates must be set before activating a sprint"
                         : "A board is its own workspace with its own columns — drag items here to group them."}
@@ -441,7 +477,9 @@ export default function ProjectDetailPage() {
 
                 {planningSprints.length === 0 && (
                   <Paper variant="outlined" sx={{ p: 2, textAlign: "center" }}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {usesSprints ? "No open sprints." : "No boards yet."}{" "}
                       {isAdmin ? "Create one above." : "Ask a project admin to create one."}
                     </Typography>
@@ -454,8 +492,17 @@ export default function ProjectDetailPage() {
 
         {visible.includes("epics") && (
           <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
-            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flexShrink: 0, mb: 1 }}>
-              <Typography fontWeight={600}>Epics</Typography>
+            <Stack
+              direction="row"
+              spacing={0.5}
+              sx={{
+                alignItems: "center",
+                flexShrink: 0,
+                mb: 1
+              }}>
+              <Typography sx={{
+                fontWeight: 600
+              }}>Epics</Typography>
               <Tooltip title={allEpicsExpanded ? "Collapse all" : "Expand all"}>
                 <IconButton
                   size="small"
@@ -518,7 +565,9 @@ export default function ProjectDetailPage() {
                 ))}
 
                 {epics.length === 0 && (
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     No epics yet{canEdit ? " — create one above to start breaking down work." : "."}
                   </Typography>
                 )}

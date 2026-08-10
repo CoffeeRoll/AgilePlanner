@@ -20,7 +20,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
+import HelpOutlineIcon from "@mui/icons-material/HelpOutlined";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
@@ -120,32 +120,63 @@ export default function EpicsPage() {
     );
   };
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   const hasUnassigned = (data?.unassignedItemCount ?? 0) > 0;
 
   return (
     <Box sx={{ maxWidth: 1100 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          mb: 1,
+          flexWrap: "wrap",
+          gap: 1
+        }}>
         <Typography variant="h4">Epics</Typography>
-        <Stack direction="row" spacing={1.5} alignItems="center">
+        <Stack direction="row" spacing={1.5} sx={{
+          alignItems: "center"
+        }}>
           <MeasureToggle value={measure} onChange={setMeasure} />
           <Button startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${projectId}`}>
             Plan work
           </Button>
         </Stack>
       </Stack>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         Themes of work. Create epics and assign work to them on the planning page.
       </Typography>
 
       {isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : epics.length === 0 && !hasUnassigned ? (
-        <Typography color="text.secondary">No epics yet — create one on the planning page.</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>No epics yet — create one on the planning page.</Typography>
       ) : (
         <>
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap mb={1.5} alignItems="center">
+          <Stack
+            direction="row"
+            spacing={1}
+            useFlexGap
+            sx={{
+              flexWrap: "wrap",
+              mb: 1.5,
+              alignItems: "center"
+            }}>
             <TextField
               size="small"
               placeholder="Search epics…"
@@ -213,16 +244,27 @@ export default function EpicsPage() {
           </Stack>
 
           {/* Health strip - clickable quick-filters. */}
-          <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={2} alignItems="baseline">
-            <Typography variant="body2" color="text.secondary">
+          <Stack
+            direction="row"
+            spacing={2}
+            useFlexGap
+            sx={{
+              flexWrap: "wrap",
+              mb: 2,
+              alignItems: "baseline"
+            }}>
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {health.total} epic{health.total === 1 ? "" : "s"}
             </Typography>
             <Typography
               variant="body2"
-              color="text.secondary"
-              sx={{ cursor: "pointer" }}
               onClick={() => setStatus(status === "open" ? "any" : "open")}
-            >
+              sx={{
+                color: "text.secondary",
+                cursor: "pointer"
+              }}>
               {health.open} open
             </Typography>
             <Typography
@@ -245,7 +287,9 @@ export default function EpicsPage() {
 
           {shown.length === 0 && !hasUnassigned ? (
             <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-              <Typography color="text.secondary" gutterBottom>
+              <Typography gutterBottom sx={{
+                color: "text.secondary"
+              }}>
                 {narrowed ? "No epics match these filters." : "No epics to show."}
               </Typography>
               {narrowed && (
@@ -308,13 +352,20 @@ export default function EpicsPage() {
                         </TableCell>
                         <TableCell align="right">{e.itemCount}</TableCell>
                         <TableCell sx={{ minWidth: 140 }}>
-                          <Stack direction="row" spacing={1} alignItems="center">
+                          <Stack direction="row" spacing={1} sx={{
+                            alignItems: "center"
+                          }}>
                             <LinearProgress
                               variant="determinate"
                               value={epicProgress(e, measure) * 100}
                               sx={{ flexGrow: 1, height: 6, borderRadius: 3 }}
                             />
-                            <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                color: "text.secondary",
+                                whiteSpace: "nowrap"
+                              }}>
                               {done}/{total} {unit}
                             </Typography>
                           </Stack>
@@ -368,7 +419,13 @@ function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; 
         "&:hover": { borderColor: "primary.main" },
       }}
     >
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          minWidth: 0
+        }}>
         <Chip
           size="small"
           color={epic.color ? undefined : "primary"}
@@ -379,7 +436,9 @@ function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; 
         <Chip size="small" variant="outlined" label={epic.state} />
       </Stack>
 
-      <Typography fontWeight={600} noWrap>
+      <Typography noWrap sx={{
+        fontWeight: 600
+      }}>
         {epic.title}
       </Typography>
 
@@ -392,18 +451,27 @@ function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; 
 
       <Box sx={{ flexGrow: 1 }} />
 
-      <Stack direction="row" spacing={1} alignItems="center">
+      <Stack direction="row" spacing={1} sx={{
+        alignItems: "center"
+      }}>
         <LinearProgress
           variant="determinate"
           value={epicProgress(epic, measure) * 100}
           sx={{ flexGrow: 1, height: 6, borderRadius: 3 }}
         />
-        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            whiteSpace: "nowrap"
+          }}>
           {epic.itemCount === 0 ? "empty" : `${done}/${total} ${unit}`}
         </Typography>
       </Stack>
 
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         {epic.itemCount} item{epic.itemCount === 1 ? "" : "s"}
       </Typography>
     </Paper>
@@ -437,28 +505,43 @@ function NoEpicCard({
         "&:hover": { borderColor: "primary.main" },
       }}
     >
-      <Stack direction="row" spacing={1} alignItems="center">
+      <Stack direction="row" spacing={1} sx={{
+        alignItems: "center"
+      }}>
         <HelpOutlineIcon fontSize="small" color="disabled" />
-        <Typography fontWeight={600}>No epic</Typography>
+        <Typography sx={{
+          fontWeight: 600
+        }}>No epic</Typography>
       </Stack>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         Work not assigned to any epic
       </Typography>
 
       <Box sx={{ flexGrow: 1 }} />
 
-      <Stack direction="row" spacing={1} alignItems="center">
+      <Stack direction="row" spacing={1} sx={{
+        alignItems: "center"
+      }}>
         <LinearProgress
           variant="determinate"
           value={total > 0 ? (done / total) * 100 : 0}
           sx={{ flexGrow: 1, height: 6, borderRadius: 3 }}
         />
-        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            whiteSpace: "nowrap"
+          }}>
           {done}/{total} {unit}
         </Typography>
       </Stack>
 
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         {itemCount} item{itemCount === 1 ? "" : "s"}
       </Typography>
     </Paper>

@@ -28,16 +28,19 @@ export default function PluginSettingsTab({ enabled }: { enabled: boolean }) {
   }
   if (plugins.length === 0) {
     return (
-      <Typography variant="body2" color="text.secondary">
-        No plugins are installed, so there is nothing to configure.
-      </Typography>
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>No plugins are installed, so there is nothing to configure.
+              </Typography>
     );
   }
 
   const current = selected ?? plugins[0].name;
 
   return (
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems="flex-start">
+    <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{
+      alignItems: "flex-start"
+    }}>
       <Paper variant="outlined" sx={{ minWidth: 200, flexShrink: 0 }}>
         <List dense disablePadding>
           {plugins.map((plugin) => (
@@ -75,7 +78,13 @@ function PluginSettings({ name, enabled }: { name: string; enabled: boolean }) {
   return (
     <Box>
       <Typography variant="subtitle1">{name}</Typography>
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1.5 }}>
+      <Typography
+        variant="caption"
+        sx={{
+          color: "text.secondary",
+          display: "block",
+          mb: 1.5
+        }}>
         These override deployment configuration and apply on the next request — no restart needed.
       </Typography>
 

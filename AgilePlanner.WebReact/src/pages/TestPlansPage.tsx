@@ -149,14 +149,20 @@ export default function TestPlansPage() {
     );
   };
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   const filtered = testPlans.length > 0 && shown.length === 0;
 
   return (
     <Box>
       <Typography variant="h4">Test plans</Typography>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         Step-by-step procedures — run them and record every step's outcome.
       </Typography>
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ borderBottom: 1, borderColor: "divider", mt: 1, mb: 2 }}>
@@ -169,7 +175,12 @@ export default function TestPlansPage() {
       ) : (
         <>
           {canEdit && (
-            <Stack direction="row" justifyContent="flex-end" mb={1.5}>
+            <Stack
+              direction="row"
+              sx={{
+                justifyContent: "flex-end",
+                mb: 1.5
+              }}>
               <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingOpen(true)}>
                 New test plan
               </Button>
@@ -183,17 +194,29 @@ export default function TestPlansPage() {
           )}
 
           {isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : testPlans.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-          <Typography color="text.secondary">
+          <Typography sx={{
+            color: "text.secondary"
+          }}>
             No test plans yet.{canEdit ? " Create the first one to start recording test procedures." : ""}
           </Typography>
         </Paper>
       ) : (
         <>
           {/* Filter / sort bar */}
-          <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center" mb={1.5}>
+          <Stack
+            direction="row"
+            spacing={1.5}
+            useFlexGap
+            sx={{
+              flexWrap: "wrap",
+              alignItems: "center",
+              mb: 1.5
+            }}>
             <TextField
               size="small"
               placeholder="Search plans…"
@@ -250,8 +273,17 @@ export default function TestPlansPage() {
           </Stack>
 
           {/* Health strip - clickable quick-filters. */}
-          <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={2}>
-            <Typography variant="body2" color="text.secondary">
+          <Stack
+            direction="row"
+            spacing={2}
+            useFlexGap
+            sx={{
+              flexWrap: "wrap",
+              mb: 2
+            }}>
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {testPlans.length} plan{testPlans.length === 1 ? "" : "s"}
             </Typography>
             <Typography
@@ -264,17 +296,20 @@ export default function TestPlansPage() {
             </Typography>
             <Typography
               variant="body2"
-              color="text.secondary"
-              sx={{ cursor: "pointer" }}
               onClick={() => setLastRunFilter(lastRunFilter === "never" ? "all" : "never")}
-            >
+              sx={{
+                color: "text.secondary",
+                cursor: "pointer"
+              }}>
               {neverRunCount} never run
             </Typography>
           </Stack>
 
           {filtered ? (
             <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-              <Typography color="text.secondary" gutterBottom>
+              <Typography gutterBottom sx={{
+                color: "text.secondary"
+              }}>
                 No plans match these filters.
               </Typography>
               <Button
@@ -381,26 +416,52 @@ function PlanCard({
   return (
     <Card variant="outlined" sx={{ display: "flex", flexDirection: "column" }}>
       <CardContent sx={{ flexGrow: 1, cursor: "pointer" }} onClick={onOpen}>
-        <Stack direction="row" spacing={1} alignItems="center" mb={0.5}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            mb: 0.5
+          }}>
           <Chip size="small" variant="outlined" label={plan.refCode} />
-          <Typography fontWeight={600} noWrap>
+          <Typography noWrap sx={{
+            fontWeight: 600
+          }}>
             {plan.title}
           </Typography>
         </Stack>
         <Typography
           variant="body2"
-          color="text.secondary"
-          sx={{ mb: 1.5, minHeight: 40, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
-        >
+          sx={{
+            color: "text.secondary",
+            mb: 1.5,
+            minHeight: 40,
+            display: "-webkit-box",
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden"
+          }}>
           {desc || "No description yet."}
         </Typography>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap mb={0.5}>
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap",
+            mb: 0.5
+          }}>
           <Chip size="small" color={status.color} label={status.label} />
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             {plan.stepCount} step{plan.stepCount === 1 ? "" : "s"}
           </Typography>
         </Stack>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           {plan.lastRunStatus && plan.lastRunAt
             ? `${runStatusInfo(plan.lastRunStatus).label} · ${timeAgo(plan.lastRunAt)}`
             : "Never run"}
@@ -490,20 +551,28 @@ function PlanTableRow({
       <TableCell align="right">{plan.stepCount}</TableCell>
       <TableCell sx={{ whiteSpace: "nowrap" }}>
         {plan.lastRunStatus && plan.lastRunAt ? (
-          <Stack direction="row" spacing={0.75} alignItems="center">
+          <Stack direction="row" spacing={0.75} sx={{
+            alignItems: "center"
+          }}>
             <Chip size="small" color={runStatusInfo(plan.lastRunStatus).color} label={runStatusInfo(plan.lastRunStatus).label} />
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               {timeAgo(plan.lastRunAt)}
             </Typography>
           </Stack>
         ) : (
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             Never run
           </Typography>
         )}
       </TableCell>
       <TableCell sx={{ whiteSpace: "nowrap" }}>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           {timeAgo(plan.updatedAt)}
         </Typography>
       </TableCell>
@@ -578,7 +647,9 @@ function CreatePlanDialog({
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>New test plan</DialogTitle>
       <DialogContent>
-        <Stack spacing={2} mt={0.5}>
+        <Stack spacing={2} sx={{
+          mt: 0.5
+        }}>
           <TextField
             autoFocus
             size="small"

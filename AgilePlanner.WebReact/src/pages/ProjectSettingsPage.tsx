@@ -24,7 +24,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import {
   useAddMemberMutation,
@@ -197,7 +197,11 @@ export default function ProjectSettingsPage() {
     });
 
 
-  if (isLoading) return <Typography color="text.secondary">Loading…</Typography>;
+  if (isLoading) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
   if (!project) return <Typography>Project not found.</Typography>;
   if (!isAdmin)
     return (
@@ -211,7 +215,9 @@ export default function ProjectSettingsPage() {
 
   return (
     <Box sx={{ maxWidth: 860 }}>
-      <Typography variant="h4" mb={1}>
+      <Typography variant="h4" sx={{
+        mb: 1
+      }}>
         {project.name} — settings
       </Typography>
 
@@ -312,7 +318,12 @@ export default function ProjectSettingsPage() {
       {/* Features */}
       {tab === 1 && (
         <Box sx={{ maxWidth: 520 }}>
-          <Typography variant="body2" color="text.secondary" mb={1}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mb: 1
+            }}>
             The project type ({projectTypeLabel(project.type)}) only chose the starting configuration —
             these switches are the live settings.
           </Typography>
@@ -334,7 +345,14 @@ export default function ProjectSettingsPage() {
                   control={<Switch checked={feat[f.key]} onChange={(_, v) => setFeat({ ...feat, [f.key]: v })} />}
                   label={f.label}
                 />
-                <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 5.75, mt: -1 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: "text.secondary",
+                    display: "block",
+                    ml: 5.75,
+                    mt: -1
+                  }}>
                   {f.hint}
                 </Typography>
               </Box>
@@ -357,9 +375,16 @@ export default function ProjectSettingsPage() {
           </TextField>
 
           {projectPlugins.length > 0 && (
-            <Box mt={3}>
+            <Box sx={{
+              mt: 3
+            }}>
               <Typography variant="subtitle1">Integrations</Typography>
-              <Typography variant="body2" color="text.secondary" mb={0.5}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "text.secondary",
+                  mb: 0.5
+                }}>
                 Plugins enabled on this server. Turning one off here hides its references,
                 search results, and actions in this project only.
               </Typography>
@@ -392,7 +417,9 @@ export default function ProjectSettingsPage() {
             </Box>
           )}
 
-          <Box mt={3}>
+          <Box sx={{
+            mt: 3
+          }}>
             <Button variant="contained" onClick={saveFeatures} disabled={!featuresDirty || savingBehavior}>
               {savingBehavior ? "Saving…" : "Save"}
             </Button>
@@ -416,7 +443,9 @@ export default function ProjectSettingsPage() {
               {members.map((m) => (
                 <TableRow key={m.userId}>
                   <TableCell>
-                    <Stack direction="row" spacing={1} alignItems="center">
+                    <Stack direction="row" spacing={1} sx={{
+                      alignItems: "center"
+                    }}>
                       <UserAvatar name={m.displayName} imageUrl={m.profileImageUrl} size={26} tooltip={false} />
                       <span>{m.displayName}</span>
                     </Stack>
@@ -451,7 +480,9 @@ export default function ProjectSettingsPage() {
           <Typography variant="subtitle2" sx={{ mt: 3 }}>
             Add a member
           </Typography>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} mt={1}>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{
+            mt: 1
+          }}>
             <Autocomplete
               size="small"
               sx={{ flex: 1, minWidth: 220 }}
@@ -466,11 +497,18 @@ export default function ProjectSettingsPage() {
               noOptionsText="No matching users"
               renderOption={(props, u) => (
                 <li {...props} key={u.id}>
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <UserAvatar name={userLabel(u)} imageUrl={u.profileImageUrl} size={26} tooltip={false} />
                     <Box>
                       <Typography variant="body2">{userLabel(u)}</Typography>
-                      <Typography variant="caption" color="text.secondary" display="block">
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          color: "text.secondary",
+                          display: "block"
+                        }}>
                         {u.email}
                       </Typography>
                     </Box>
@@ -507,7 +545,13 @@ export default function ProjectSettingsPage() {
               Add
             </Button>
           </Stack>
-          <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: "text.secondary",
+              display: "block",
+              mt: 1
+            }}>
             A user can't see this project until you add them here. Observers can view everything but change nothing.
           </Typography>
         </Box>
@@ -522,11 +566,23 @@ export default function ProjectSettingsPage() {
       {/* Danger zone */}
       {tab === 5 && (
         <Box sx={{ maxWidth: 520, border: 1, borderColor: "error.light", borderRadius: 1, p: 2 }}>
-          <Typography variant="body2" color="text.secondary" mb={1.5}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mb: 1.5
+            }}>
             Deleting a project permanently removes its boards, tasks, sprints, and history.
           </Typography>
           {confirmDelete ? (
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Stack
+              direction="row"
+              spacing={1}
+              useFlexGap
+              sx={{
+                alignItems: "center",
+                flexWrap: "wrap"
+              }}>
               <Typography variant="body2" color="error">
                 Delete "{project.name}" and all of its work?
               </Typography>
@@ -602,7 +658,12 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
 
   return (
     <Box sx={{ maxWidth: 520 }}>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         The states tasks move through, per task type. Board columns map to these states.
       </Typography>
 
@@ -662,7 +723,13 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
           Add
         </Button>
       </Stack>
-      <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+      <Typography
+        variant="caption"
+        sx={{
+          color: "text.secondary",
+          display: "block",
+          mt: 1
+        }}>
         Deleting a state never touches its tasks — they appear in the board's "Off-board tasks" list until
         they're dragged into a column.
       </Typography>
@@ -736,7 +803,9 @@ function UnattendedToggle({ projectId, plugin }: { projectId: number; plugin: Pr
         label={
           <Box>
             <Typography variant="body2">Allow this plugin to act on its own, without a user</Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               Needed for background automation. Anything it does is recorded as done by the plugin.
               {plugin.effectiveCapabilities.length > 0 &&
                 ` It may: ${plugin.effectiveCapabilities.join(", ")}.`}

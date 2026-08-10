@@ -237,7 +237,9 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
   if (groups.length === 0 && loose.length === 0 && milestones.length === 0 && milestoneSubLanes.every((l) => l.items.length === 0)) {
     return (
       <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-        <Typography color="text.secondary">{emptyText}</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>{emptyText}</Typography>
       </Paper>
     );
   }
@@ -359,14 +361,35 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
             <Box sx={{ width: chartW, flexShrink: 0 }}>
               <Box sx={{ display: "flex", height: 20 }}>
                 {months.map((m, i) => (
-                  <Typography key={i} variant="caption" fontWeight={600} sx={{ width: m.days * DAY_W, flexShrink: 0, pl: 0.5, borderLeft: i > 0 ? 1 : 0, borderColor: "divider", whiteSpace: "nowrap", overflow: "hidden" }}>
+                  <Typography
+                    key={i}
+                    variant="caption"
+                    sx={{
+                      fontWeight: 600,
+                      width: m.days * DAY_W,
+                      flexShrink: 0,
+                      pl: 0.5,
+                      borderLeft: i > 0 ? 1 : 0,
+                      borderColor: "divider",
+                      whiteSpace: "nowrap",
+                      overflow: "hidden"
+                    }}>
                     {m.label}
                   </Typography>
                 ))}
               </Box>
               <Box sx={{ display: "flex", height: HEADER_H - 20 }}>
                 {Array.from({ length: totalDays }, (_, i) => (
-                  <Typography key={i} variant="caption" color="text.secondary" sx={{ width: DAY_W, flexShrink: 0, textAlign: "center", fontSize: 10 }}>
+                  <Typography
+                    key={i}
+                    variant="caption"
+                    sx={{
+                      color: "text.secondary",
+                      width: DAY_W,
+                      flexShrink: 0,
+                      textAlign: "center",
+                      fontSize: 10
+                    }}>
                     {addDays(chartStart, i).getDate()}
                   </Typography>
                 ))}
@@ -390,7 +413,13 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
                       {laneExpanded ? <ExpandMoreIcon fontSize="small" /> : <ChevronRightIcon fontSize="small" />}
                     </IconButton>
                   )}
-                  <Typography variant="caption" fontWeight={600} color="text.secondary" sx={{ flexShrink: 0 }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: 600,
+                      color: "text.secondary",
+                      flexShrink: 0
+                    }}>
                     Milestones
                   </Typography>
                   {unscheduledChips(mainLaneItems)}
@@ -417,7 +446,13 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
                   }}
                 >
                   <Box sx={{ ...laneLabelSx, pl: 3.5 }}>
-                    <Typography variant="caption" color="text.secondary" noWrap sx={{ flexShrink: 0 }}>
+                    <Typography
+                      variant="caption"
+                      noWrap
+                      sx={{
+                        color: "text.secondary",
+                        flexShrink: 0
+                      }}>
                       {lane.label}
                     </Typography>
                     {unscheduledChips(lane.items)}
@@ -483,7 +518,12 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
               {groups.length > 0 && (
                 <Box sx={{ display: "flex", height: 28, borderTop: 1, borderColor: "divider" }}>
                   <Box sx={{ width: LABEL_W, flexShrink: 0, position: "sticky", left: 0, zIndex: 2, bgcolor: "board.cell", px: 1.5, display: "flex", alignItems: "center", borderRight: 1, borderColor: "divider" }}>
-                    <Typography variant="caption" fontWeight={600} color="text.secondary">
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        fontWeight: 600,
+                        color: "text.secondary"
+                      }}>
                       {looseLabel}
                     </Typography>
                   </Box>
@@ -596,17 +636,20 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
           />
         )}
         <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-          <Typography variant="body2" fontWeight={epicLike && depth === 0 ? 600 : 400} noWrap>
+          <Typography variant="body2" noWrap sx={{
+            fontWeight: epicLike && depth === 0 ? 600 : 400
+          }}>
             {item.title}
           </Typography>
           <Typography
             variant="caption"
             color={overdue ? "error.main" : "text.secondary"}
-            fontWeight={overdue ? 600 : 400}
             noWrap
-            display="block"
-            sx={{ lineHeight: 1 }}
-          >
+            sx={{
+              fontWeight: overdue ? 600 : 400,
+              display: "block",
+              lineHeight: 1
+            }}>
             {dateLabel}
             {item.progress && item.progress.total > 0 ? ` · ${item.progress.done}/${item.progress.total} done` : ""}
             {overdue ? " · OVERDUE" : ""}

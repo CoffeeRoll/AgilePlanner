@@ -77,7 +77,12 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
   return (
     <Box>
       {canEdit && (
-        <Stack direction="row" justifyContent="flex-end" mb={1.5}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "flex-end",
+            mb: 1.5
+          }}>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({})}>
             New set
           </Button>
@@ -91,10 +96,14 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
       )}
 
       {isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : sets.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-          <Typography color="text.secondary">
+          <Typography sx={{
+            color: "text.secondary"
+          }}>
             No reusable sets yet.{canEdit ? " Create one, or save a plan's steps as a set from the plan editor." : ""}
           </Typography>
         </Paper>
@@ -278,7 +287,9 @@ function SetEditorDialog({
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>{set ? `Edit ${set.refCode}` : "New step set"}</DialogTitle>
       <DialogContent>
-        <Stack spacing={2} mt={0.5}>
+        <Stack spacing={2} sx={{
+          mt: 0.5
+        }}>
           {set && set.usedByPlanCount > 0 && (
             <Alert severity="info">Saving updates the {usedBy(set.usedByPlanCount)} that reference this set.</Alert>
           )}

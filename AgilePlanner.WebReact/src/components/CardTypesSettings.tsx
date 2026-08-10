@@ -13,7 +13,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import EditIcon from "@mui/icons-material/Edit";
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
@@ -113,7 +113,12 @@ export default function CardTypesSettings({
 
   return (
     <Box sx={{ maxWidth: 560 }}>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         The card types available in this project. Custom types are inherited by every project under
         this one in the program hierarchy.
       </Typography>
@@ -121,7 +126,14 @@ export default function CardTypesSettings({
       <Typography variant="subtitle2" gutterBottom>
         Built-in types
       </Typography>
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap mb={3}>
+      <Stack
+        direction="row"
+        spacing={1}
+        useFlexGap
+        sx={{
+          flexWrap: "wrap",
+          mb: 3
+        }}>
         {builtins.map((t) => (
           <CardTypeChip key={t.type} card={{ type: t.type, typeName: t.name, typeColor: t.color }} />
         ))}
@@ -131,7 +143,9 @@ export default function CardTypesSettings({
         Custom types
       </Typography>
       {customs.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           No custom types yet.
         </Typography>
       ) : (
@@ -194,7 +208,14 @@ export default function CardTypesSettings({
       <Typography variant="subtitle2" gutterBottom>
         Add a type
       </Typography>
-      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+      <Stack
+        direction="row"
+        spacing={1}
+        useFlexGap
+        sx={{
+          alignItems: "center",
+          flexWrap: "wrap"
+        }}>
         <ColorSwatch value={color} onChange={setColor} />
         <TextField
           size="small"
@@ -222,7 +243,13 @@ export default function CardTypesSettings({
           Add
         </Button>
       </Stack>
-      <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
+      <Typography
+        variant="caption"
+        sx={{
+          color: "text.secondary",
+          display: "block",
+          mt: 0.5
+        }}>
         {KINDS.find((k) => k.value === kind)?.hint}
       </Typography>
     </Box>

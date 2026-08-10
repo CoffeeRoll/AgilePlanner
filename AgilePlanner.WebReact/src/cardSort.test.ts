@@ -4,7 +4,7 @@ import { CardType, type CardDto } from "./types";
 
 /** Minimal card: only the fields the comparator reads actually matter here. */
 const card = (id: number, over: Partial<CardDto> = {}): CardDto =>
-  ({
+  (({
     id,
     projectId: 1,
     number: id,
@@ -14,8 +14,8 @@ const card = (id: number, over: Partial<CardDto> = {}): CardDto =>
     isFlagged: false,
     isBlocked: false,
     commentCount: 0,
-    ...over,
-  }) as CardDto;
+    ...over
+  }) as CardDto);
 
 const ids = (cards: CardDto[]) => cards.map((c) => c.id);
 

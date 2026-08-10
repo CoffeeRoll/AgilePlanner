@@ -80,13 +80,23 @@ export default function DashboardPage() {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1} mb={2}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 2
+        }}>
         <Box>
           <Typography variant="h4">
             {greeting()}
             {firstName ? `, ${firstName}` : ""}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
           </Typography>
         </Box>
@@ -111,7 +121,9 @@ export default function DashboardPage() {
           <List dense disablePadding>
             <ListItemButton selected={selectedId === "all"} onClick={() => setSelectedId("all")} sx={{ py: 1 }}>
               <ListItemText
-                primary={<Typography fontWeight={600}>All projects</Typography>}
+                primary={<Typography sx={{
+                  fontWeight: 600
+                }}>All projects</Typography>}
                 secondary={`Your work across ${myProjects.length} project${myProjects.length === 1 ? "" : "s"}`}
               />
             </ListItemButton>
@@ -230,7 +242,13 @@ function ProjectGroup({
         {label}
       </ListSubheader>
       {projects.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            px: 2,
+            py: 1
+          }}>
           {emptyText}
         </Typography>
       ) : (
@@ -240,7 +258,9 @@ function ProjectGroup({
             disablePadding
             // Sits outside the button so starring or opening doesn't also select the row.
             secondaryAction={
-              <Stack direction="row" spacing={0.25} alignItems="center">
+              <Stack direction="row" spacing={0.25} sx={{
+                alignItems: "center"
+              }}>
                 <FavoriteToggle project={p} />
                 <Tooltip title="Open project">
                   <IconButton
@@ -259,9 +279,13 @@ function ProjectGroup({
             <ListItemButton selected={selectedId === p.id} onClick={() => onSelect(p.id)} sx={{ py: 1 }}>
               <ListItemText
                 primary={
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <Chip size="small" variant="outlined" label={p.key} />
-                    <Typography fontWeight={600} noWrap>
+                    <Typography noWrap sx={{
+                      fontWeight: 600
+                    }}>
                       {p.name}
                     </Typography>
                   </Stack>
@@ -310,7 +334,9 @@ function AllProjectsSummary({
             Your assigned tasks
           </Typography>
           {myOpen.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               Nothing is assigned to you right now.
             </Typography>
           ) : (
@@ -329,7 +355,13 @@ function AllProjectsSummary({
                   <ListItem key={c.id} disablePadding disableGutters>
                     <ListItemButton onClick={() => openCard(c)} sx={{ py: 0.25 }}>
                       <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
-                      <Typography variant="caption" color="text.secondary" sx={{ mr: 1, whiteSpace: "nowrap" }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          color: "text.secondary",
+                          mr: 1,
+                          whiteSpace: "nowrap"
+                        }}>
                         {cardRef(c)}
                       </Typography>
                       <ListItemText
@@ -367,9 +399,22 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
   return (
     <Stack spacing={2}>
       <Paper variant="outlined" sx={{ p: 2.5 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            flexWrap: "wrap",
+            gap: 1
+          }}>
           <Box sx={{ minWidth: 0 }}>
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+            <Stack
+              direction="row"
+              spacing={1}
+              sx={{
+                alignItems: "center",
+                flexWrap: "wrap"
+              }}>
               <Typography variant="h5" sx={{ overflowWrap: "anywhere" }}>
                 {project.name}
               </Typography>
@@ -380,11 +425,18 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
               {project.myRole == null && <Chip size="small" label="Read-only" />}
             </Stack>
             {project.description && (
-              <Typography variant="body2" color="text.secondary" mt={0.5}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "text.secondary",
+                  mt: 0.5
+                }}>
                 {project.description}
               </Typography>
             )}
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               Created {new Date(project.createdAt).toLocaleDateString()}
             </Typography>
           </Box>
@@ -412,7 +464,9 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
           {activeSprint ? (
             <ActiveSprintProgress sprint={activeSprint} />
           ) : (
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               No active sprint — start one from the Sprints page.
             </Typography>
           )}
@@ -430,7 +484,13 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
                 <ListItem key={c.id} disablePadding disableGutters>
                   <ListItemButton component={RouterLink} to={cardPath(c)} sx={{ py: 0.25 }}>
                     <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
-                    <Typography variant="caption" color="text.secondary" sx={{ mr: 1, whiteSpace: "nowrap" }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: "text.secondary",
+                        mr: 1,
+                        whiteSpace: "nowrap"
+                      }}>
                       {cardRef(c)}
                     </Typography>
                     <ListItemText primary={c.title} slotProps={{ primary: { variant: "body2", noWrap: true } }} />
@@ -447,12 +507,16 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
         <Typography variant="subtitle2" gutterBottom>
           Members
         </Typography>
-        <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+        <Stack direction="row" spacing={0.75} useFlexGap sx={{
+          flexWrap: "wrap"
+        }}>
           {members.map((m) => (
             <UserAvatar key={m.userId} name={m.displayName} imageUrl={m.profileImageUrl} size={30} />
           ))}
           {members.length === 0 && (
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               No members yet.
             </Typography>
           )}
@@ -465,7 +529,9 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Paper variant="outlined" sx={{ px: 2, py: 1 }}>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         {label}
       </Typography>
       <Typography variant="h6">{value}</Typography>

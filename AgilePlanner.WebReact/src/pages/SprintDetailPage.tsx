@@ -69,7 +69,11 @@ export default function SprintDetailPage() {
 
   const backToBrowse = `/projects/${projectId}/sprints`;
 
-  if (isLoading) return <Typography color="text.secondary">Loading…</Typography>;
+  if (isLoading) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
   if (isError || !sprint) {
     return (
       <Box>
@@ -125,7 +129,15 @@ export default function SprintDetailPage() {
 
   return (
     <Box sx={{ maxWidth: 1100 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={1}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 1
+        }}>
         <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse}>
           Sprints
         </Button>
@@ -138,24 +150,51 @@ export default function SprintDetailPage() {
         </Alert>
       )}
 
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          flexWrap: "wrap",
+          gap: 1
+        }}>
         <Box sx={{ minWidth: 0 }}>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+              alignItems: "center",
+              flexWrap: "wrap"
+            }}>
             <Typography variant="h4" sx={{ overflowWrap: "anywhere" }}>
               {sprint.name}
             </Typography>
             {statusChip(sprint)}
             {daysLeft && (
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>
                 {daysLeft}
               </Typography>
             )}
           </Stack>
-          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: "text.secondary",
+              display: "block",
+              mt: 0.5
+            }}>
             {dates} · {cards.length} item{cards.length === 1 ? "" : "s"}
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           {isAdmin && !isDone && (
             <Button size="small" startIcon={<EditIcon />} onClick={() => setEditing({ sprint, forActivation: false })}>
               Edit
@@ -191,23 +230,54 @@ export default function SprintDetailPage() {
       </Stack>
 
       {sprint.goal && (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mt: 1,
+            overflowWrap: "anywhere",
+            whiteSpace: "pre-wrap"
+          }}>
           {sprint.goal}
         </Typography>
       )}
 
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 2 }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          mt: 2
+        }}>
         <LinearProgress variant="determinate" value={pct} sx={{ flexGrow: 1, height: 8, borderRadius: 4 }} />
-        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            whiteSpace: "nowrap"
+          }}>
           {Math.round(pct)}%
         </Typography>
       </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mt: 0.75
+        }}>
         {done}/{total} {unit} done
       </Typography>
 
       {(byState.size > 0 || assignees.length > 0) && (
-        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
+        <Stack
+          direction="row"
+          spacing={0.75}
+          useFlexGap
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap",
+            mt: 1.5
+          }}>
           {[...byState].map(([state, count]) => (
             <Chip key={state} size="small" variant="outlined" label={`${count} ${state}`} />
           ))}
@@ -220,7 +290,12 @@ export default function SprintDetailPage() {
 
       <Divider sx={{ my: 2 }} />
 
-      <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+      <Typography
+        variant="subtitle2"
+        sx={{
+          color: "text.secondary",
+          mb: 1
+        }}>
         Contents ({cards.length})
       </Typography>
       <WorkItemBrowser

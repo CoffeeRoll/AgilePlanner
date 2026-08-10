@@ -39,18 +39,35 @@ export default function ProgramDashboardPage() {
     return { done, total, pct: total > 0 ? Math.round((done / total) * 100) : 0 };
   }, [programEpics]);
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
   if (project.type !== ProjectType.Program) return <Alert severity="info">This page is only for programs.</Alert>;
 
   return (
     <Box sx={{ maxWidth: 1000 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          mb: 1,
+          flexWrap: "wrap",
+          gap: 1
+        }}>
         <Typography variant="h4">{project.name} dashboard</Typography>
         <Button size="small" variant="outlined" startIcon={<ViewTimelineIcon />} component={RouterLink} to={`/projects/${programId}/timeline`}>
           Timeline
         </Button>
       </Stack>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         Progress across the program, by tasks completed. {children.length} direct child
         {children.length === 1 ? "" : "ren"}.
       </Typography>
@@ -58,22 +75,35 @@ export default function ProgramDashboardPage() {
       {isError ? (
         <Alert severity="warning">You don't have access to this program.</Alert>
       ) : isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : (
         <Stack spacing={2}>
           {/* Overall */}
           <Paper variant="outlined" sx={{ p: 2.5 }}>
-            <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+            <Typography variant="subtitle2" gutterBottom sx={{
+              color: "text.secondary"
+            }}>
               Overall progress
             </Typography>
-            <Stack direction="row" spacing={1} alignItems="center">
+            <Stack direction="row" spacing={1} sx={{
+              alignItems: "center"
+            }}>
               <LinearProgress variant="determinate" value={totals.pct} sx={{ flexGrow: 1, height: 10, borderRadius: 5 }} />
               <Typography variant="body2" sx={{ whiteSpace: "nowrap" }}>
                 {totals.done}/{totals.total} tasks ({totals.pct}%)
               </Typography>
             </Stack>
             {children.length > 0 && (
-              <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
+              <Stack
+                direction="row"
+                spacing={0.75}
+                useFlexGap
+                sx={{
+                  flexWrap: "wrap",
+                  mt: 1.5
+                }}>
                 {children.map((c) => (
                   <Chip
                     key={c.projectId}
@@ -92,11 +122,15 @@ export default function ProgramDashboardPage() {
 
           {/* Program epics */}
           <Paper variant="outlined" sx={{ p: 2.5 }}>
-            <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+            <Typography variant="subtitle2" gutterBottom sx={{
+              color: "text.secondary"
+            }}>
               Program Epics ({programEpics.length})
             </Typography>
             {programEpics.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 No Program Epics yet.
               </Typography>
             ) : (
@@ -111,7 +145,9 @@ export default function ProgramDashboardPage() {
           {/* Milestones */}
           {milestones.length > 0 && (
             <Paper variant="outlined" sx={{ p: 2.5 }}>
-              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+              <Typography variant="subtitle2" gutterBottom sx={{
+                color: "text.secondary"
+              }}>
                 Milestones
               </Typography>
               <Stack spacing={1}>
@@ -119,12 +155,16 @@ export default function ProgramDashboardPage() {
                   .slice()
                   .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"))
                   .map((m) => (
-                    <Stack key={m.cardId} direction="row" spacing={1} alignItems="center">
+                    <Stack key={m.cardId} direction="row" spacing={1} sx={{
+                      alignItems: "center"
+                    }}>
                       <FlagIcon fontSize="small" sx={{ color: m.color ?? "text.secondary" }} />
                       <Typography variant="body2" sx={{ flexGrow: 1 }}>
                         {m.title}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary">
+                      <Typography variant="caption" sx={{
+                        color: "text.secondary"
+                      }}>
                         {fmtCalendarDay(m.dueDate)}
                       </Typography>
                     </Stack>
@@ -142,18 +182,43 @@ function EpicRow({ item }: { item: ProgramTimelineItemDto }) {
   const pct = item.totalTasks > 0 ? Math.round((item.doneTasks / item.totalTasks) * 100) : 0;
   return (
     <Box>
-      <Stack direction="row" spacing={1} alignItems="center" mb={0.5}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          mb: 0.5
+        }}>
         <Chip size="small" label={`${item.projectKey}-${item.number}`} sx={{ bgcolor: item.color ?? "#5E35B1", color: "#fff" }} />
-        <Typography variant="body2" fontWeight={600} noWrap sx={{ flexGrow: 1, minWidth: 0 }}>
+        <Typography
+          variant="body2"
+          noWrap
+          sx={{
+            fontWeight: 600,
+            flexGrow: 1,
+            minWidth: 0
+          }}>
           {item.title}
         </Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            whiteSpace: "nowrap"
+          }}>
           {fmtCalendarDay(item.startDate)} – {fmtCalendarDay(item.dueDate)}
         </Typography>
       </Stack>
-      <Stack direction="row" spacing={1} alignItems="center">
+      <Stack direction="row" spacing={1} sx={{
+        alignItems: "center"
+      }}>
         <LinearProgress variant="determinate" value={pct} sx={{ flexGrow: 1, height: 8, borderRadius: 4 }} />
-        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            whiteSpace: "nowrap"
+          }}>
           {item.doneTasks}/{item.totalTasks} tasks
         </Typography>
       </Stack>

@@ -38,7 +38,9 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
-        <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
           <CardTypeChip card={card} />
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             {card.title}
@@ -50,7 +52,9 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
       </DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
-          <Stack direction="row" spacing={3} flexWrap="wrap" useFlexGap>
+          <Stack direction="row" spacing={3} useFlexGap sx={{
+            flexWrap: "wrap"
+          }}>
             <Meta label="Item" value={cardRef(card)} />
             <Meta label="Points" value={card.storyPoints != null ? String(card.storyPoints) : "—"} />
             <Meta
@@ -58,11 +62,18 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
               value={card.completedAt ? new Date(card.completedAt).toLocaleString() : "Not completed"}
             />
             <Box>
-              <Typography variant="caption" color="text.secondary" display="block">
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  display: "block"
+                }}>
                 Assignee
               </Typography>
               {card.assignedUserName ? (
-                <Stack direction="row" spacing={1} alignItems="center">
+                <Stack direction="row" spacing={1} sx={{
+                  alignItems: "center"
+                }}>
                   <UserAvatar name={card.assignedUserName} imageUrl={card.assignedUserImageUrl} size={20} />
                   <Typography variant="body2">{card.assignedUserName}</Typography>
                 </Stack>
@@ -73,7 +84,12 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
           </Stack>
 
           <Box>
-            <Typography variant="caption" color="text.secondary" display="block">
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                display: "block"
+              }}>
               Description
             </Typography>
             {card.description ? (
@@ -81,7 +97,9 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
                 {card.description}
               </Typography>
             ) : (
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 <em>No description.</em>
               </Typography>
             )}
@@ -90,14 +108,18 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
           <Divider />
           <Typography variant="subtitle2">Comments</Typography>
           {comments.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               No comments.
             </Typography>
           ) : (
             <Stack spacing={1}>
               {comments.map((c) => (
                 <Box key={c.id} sx={{ borderLeft: 3, borderColor: "primary.main", pl: 1 }}>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     <b>{c.authorName}</b> · {new Date(c.createdAt).toLocaleString()}
                   </Typography>
                   <MarkdownView>{c.body}</MarkdownView>
@@ -122,7 +144,12 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
 function Meta({ label, value }: { label: string; value: string }) {
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary" display="block">
+      <Typography
+        variant="caption"
+        sx={{
+          color: "text.secondary",
+          display: "block"
+        }}>
         {label}
       </Typography>
       <Typography variant="body2">{value}</Typography>

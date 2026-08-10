@@ -75,7 +75,9 @@ export default function EditSprintDialog({ sprint, activationNote, requireDates 
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>{requireDates ? "Edit sprint" : "Edit board"}</DialogTitle>
       <DialogContent dividers>
-        <Stack spacing={2} mt={0.5}>
+        <Stack spacing={2} sx={{
+          mt: 0.5
+        }}>
           {activationNote && (
             <Alert severity="info">Start and end dates are required before this sprint can be activated.</Alert>
           )}

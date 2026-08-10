@@ -164,10 +164,17 @@ export default function SearchPage() {
 
   return (
     <Box>
-      <Typography variant="h4" mb={1}>
+      <Typography variant="h4" sx={{
+        mb: 1
+      }}>
         Search
       </Typography>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         Everything you have access to. Combine the text search (title or a ref like AGP-42)
         with filters, and sort the results.
       </Typography>
@@ -190,7 +197,14 @@ export default function SearchPage() {
               },
             }}
           />
-          <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center">
+          <Stack
+            direction="row"
+            spacing={1.5}
+            useFlexGap
+            sx={{
+              flexWrap: "wrap",
+              alignItems: "center"
+            }}>
             <TextField select size="small" label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} sx={{ minWidth: 180 }}>
               <MenuItem value="">All projects</MenuItem>
               {projects.map((p) => (
@@ -225,7 +239,12 @@ export default function SearchPage() {
         </Stack>
       </Paper>
 
-      <Typography variant="body2" color="text.secondary" mb={1}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 1
+        }}>
         {isFetching ? "Searching…" : `${total} result${total === 1 ? "" : "s"}`}
       </Typography>
 
@@ -267,7 +286,14 @@ export default function SearchPage() {
                   <CardTypeChip card={c} />
                 </TableCell>
                 <TableCell>
-                  <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                  <Stack
+                    direction="row"
+                    spacing={0.75}
+                    useFlexGap
+                    sx={{
+                      alignItems: "center",
+                      flexWrap: "wrap"
+                    }}>
                     <Typography variant="body2">{c.title}</Typography>
                     {(c.tags ?? []).map((t) => (
                       <Chip key={t} size="small" variant="outlined" label={t} sx={{ height: 18, fontSize: 11 }} />
@@ -277,26 +303,38 @@ export default function SearchPage() {
                 <TableCell sx={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.state}</TableCell>
                 <TableCell sx={{ whiteSpace: "nowrap" }}>
                   {c.priority != null ? (
-                    <Stack direction="row" spacing={0.5} alignItems="center">
+                    <Stack direction="row" spacing={0.5} sx={{
+                      alignItems: "center"
+                    }}>
                       <PriorityIcon value={c.priority} />
                       <Typography variant="body2">{priorityLabel(c.priority)}</Typography>
                     </Stack>
                   ) : (
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{
+                      color: "text.secondary"
+                    }}>
                       —
                     </Typography>
                   )}
                 </TableCell>
                 <TableCell>
                   {c.assignedUserName ? (
-                    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
+                    <Stack
+                      direction="row"
+                      spacing={0.75}
+                      sx={{
+                        alignItems: "center",
+                        minWidth: 0
+                      }}>
                       <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={22} tooltip={false} />
                       <Typography variant="body2" noWrap>
                         {c.assignedUserName}
                       </Typography>
                     </Stack>
                   ) : (
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{
+                      color: "text.secondary"
+                    }}>
                       —
                     </Typography>
                   )}
@@ -309,7 +347,13 @@ export default function SearchPage() {
             {results.length === 0 && !isFetching && (
               <TableRow>
                 <TableCell colSpan={COLUMNS.length}>
-                  <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: "center" }}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: "text.secondary",
+                      py: 2,
+                      textAlign: "center"
+                    }}>
                     No matching items.
                   </Typography>
                 </TableCell>

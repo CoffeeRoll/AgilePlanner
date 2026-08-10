@@ -51,9 +51,10 @@ export default function PluginSettingsForm({
 
   if (fields.length === 0) {
     return (
-      <Typography variant="body2" color="text.secondary">
-        This plugin has no settings.
-      </Typography>
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>This plugin has no settings.
+              </Typography>
     );
   }
 
@@ -106,9 +107,19 @@ export default function PluginSettingsForm({
               </TextField>
             )}
 
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }} flexWrap="wrap" useFlexGap>
+            <Stack
+              direction="row"
+              spacing={1}
+              useFlexGap
+              sx={{
+                alignItems: "center",
+                flexWrap: "wrap",
+                mt: 0.5
+              }}>
               {field.help && (
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{
+                  color: "text.secondary"
+                }}>
                   {field.help}
                 </Typography>
               )}

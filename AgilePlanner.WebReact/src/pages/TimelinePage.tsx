@@ -46,7 +46,11 @@ export default function TimelinePage() {
   const projectId = Number(useParams().projectId);
   const { data: project } = useGetProjectQuery(projectId);
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
   return project.type === ProjectType.Program ? (
     <ProgramTimeline project={project} />
   ) : (
@@ -137,9 +141,23 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          mb: 1,
+          flexWrap: "wrap",
+          gap: 1
+        }}>
         <Typography variant="h4">Timeline</Typography>
-        <Stack direction="row" spacing={1} flexWrap="wrap" alignItems="center">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            flexWrap: "wrap",
+            alignItems: "center"
+          }}>
           <TextField
             select
             size="small"
@@ -161,7 +179,12 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
           </Button>
         </Stack>
       </Stack>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         Gantt-style planning: drag a bar to move it, drag its edges to change the start or due date,
         click it to open the item. Milestones live on the pinned lane below the dates.
       </Typography>
@@ -224,9 +247,19 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          mb: 1,
+          flexWrap: "wrap",
+          gap: 1
+        }}>
         <Typography variant="h4">Program timeline</Typography>
-        <Stack direction="row" spacing={1} flexWrap="wrap">
+        <Stack direction="row" spacing={1} sx={{
+          flexWrap: "wrap"
+        }}>
           <Button size="small" startIcon={<SpaceDashboardIcon />} component={RouterLink} to={`/projects/${programId}/dashboard`}>
             Dashboard
           </Button>
@@ -242,7 +275,12 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
           )}
         </Stack>
       </Stack>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         The master timeline for {project.name}. Program Epics show progress by tasks completed
         across their child epics; use a Program Epic's{" "}
         <PlaylistAddCheckIcon fontSize="inherit" sx={{ verticalAlign: "text-bottom" }} /> button to
@@ -258,7 +296,9 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
       {isError ? (
         <Alert severity="warning">This program's timeline couldn't be loaded.</Alert>
       ) : isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : (
         <TimelineChart
           groups={groups}

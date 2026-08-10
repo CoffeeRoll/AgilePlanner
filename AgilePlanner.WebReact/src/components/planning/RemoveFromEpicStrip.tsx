@@ -25,7 +25,9 @@ export default function RemoveFromEpicStrip({ onDropHere }: { onDropHere: () => 
         bgcolor: over ? "board.highlight" : "transparent",
       }}
     >
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         Drop here to remove the task from its epic
       </Typography>
     </Paper>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Box, Button, Checkbox, IconButton, LinearProgress, Stack, TextField, Tooltip, Typography } from "@mui/material";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import {
   useCreateCardMutation,
   useDeleteCardMutation,
@@ -45,10 +45,18 @@ export default function CardSubtasks({
 
   return (
     <Box>
-      <Stack direction="row" alignItems="center" spacing={1} mb={0.5}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          mb: 0.5
+        }}>
         <Typography variant="subtitle2">Subtasks</Typography>
         {subtasks.length > 0 && (
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             {done}/{subtasks.length} done
           </Typography>
         )}
@@ -66,7 +74,9 @@ export default function CardSubtasks({
         {subtasks.map((s) => {
           const isDone = s.completedAt != null;
           return (
-            <Stack key={s.id} direction="row" alignItems="center" spacing={0.5}>
+            <Stack key={s.id} direction="row" spacing={0.5} sx={{
+              alignItems: "center"
+            }}>
               <Checkbox
                 size="small"
                 checked={isDone}
@@ -74,7 +84,12 @@ export default function CardSubtasks({
                 onChange={() => setState({ id: s.id, state: isDone ? OPEN : CLOSED })}
                 sx={{ p: 0.5 }}
               />
-              <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  whiteSpace: "nowrap"
+                }}>
                 {cardRef(s)}
               </Typography>
               <Typography
@@ -96,7 +111,9 @@ export default function CardSubtasks({
       </Stack>
 
       {canEdit && (
-        <Stack direction="row" spacing={1} mt={1}>
+        <Stack direction="row" spacing={1} sx={{
+          mt: 1
+        }}>
           <TextField
             size="small"
             fullWidth

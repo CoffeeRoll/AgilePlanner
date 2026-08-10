@@ -81,11 +81,23 @@ export default function ArchivePage() {
   // The deleted count drives the tab badge, so it is fetched whichever tab is open. It is small.
   const { data: deleted = [] } = useGetArchiveQuery({ projectId, scope: "deleted" });
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   return (
     <Box sx={{ maxWidth: 1100 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          mb: 1,
+          flexWrap: "wrap",
+          gap: 1
+        }}>
         <Typography variant="h4">Archive</Typography>
         {project.enableReports && (
           <Button startIcon={<BarChartIcon />} component={RouterLink} to={`/projects/${projectId}/reports`}>
@@ -93,7 +105,12 @@ export default function ArchivePage() {
           </Button>
         )}
       </Stack>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         Work that has left the board — and what can be brought back.
       </Typography>
 
@@ -157,7 +174,9 @@ function ArchiveList({
 
   if (cards.length === 0) {
     return (
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>
         {emptyMessage}
       </Typography>
     );
@@ -165,7 +184,14 @@ function ArchiveList({
 
   return (
     <Box>
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap mb={1.5}>
+      <Stack
+        direction="row"
+        spacing={1}
+        useFlexGap
+        sx={{
+          flexWrap: "wrap",
+          mb: 1.5
+        }}>
         <TextField
           size="small"
           placeholder="Search…"
@@ -232,17 +258,28 @@ function ArchiveList({
         </TextField>
       </Stack>
 
-      <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={2} alignItems="baseline">
-        <Typography variant="body2" color="text.secondary">
+      <Stack
+        direction="row"
+        spacing={2}
+        useFlexGap
+        sx={{
+          flexWrap: "wrap",
+          mb: 2,
+          alignItems: "baseline"
+        }}>
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           {health.total} item{health.total === 1 ? "" : "s"}
           {isFiltering(o) && ` · showing ${shown.length}`}
         </Typography>
         <Typography
           variant="body2"
-          color="text.secondary"
-          sx={{ cursor: "pointer" }}
           onClick={() => set({ when: o.when === "month" ? "any" : "month" })}
-        >
+          sx={{
+            color: "text.secondary",
+            cursor: "pointer"
+          }}>
           {health.recent} this month
         </Typography>
         {showSprintColumn && (
@@ -259,7 +296,9 @@ function ArchiveList({
 
       {shown.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-          <Typography color="text.secondary" gutterBottom>
+          <Typography gutterBottom sx={{
+            color: "text.secondary"
+          }}>
             None of the {cards.length} item{cards.length === 1 ? "" : "s"} match these filters.
           </Typography>
           <Button size="small" onClick={() => setO(emptyArchiveOptions)}>
@@ -329,7 +368,11 @@ function ClosedTab({ projectId, canEdit }: { projectId: number; canEdit: boolean
     }
   };
 
-  if (isLoading) return <Typography color="text.secondary">Loading…</Typography>;
+  if (isLoading) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   return (
     <>
@@ -487,9 +530,17 @@ function SprintsTab({ projectId }: { projectId: number }) {
       .sort((a, b) => (Date.parse(b.completedAt ?? b.endDate ?? "") || 0) - (Date.parse(a.completedAt ?? a.endDate ?? "") || 0));
   }, [sprints, search]);
 
-  if (isLoading) return <Typography color="text.secondary">Loading…</Typography>;
+  if (isLoading) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
   if (sprints.filter((s) => s.status === SprintStatus.Completed).length === 0) {
-    return <Typography color="text.secondary">No completed sprints yet.</Typography>;
+    return (
+      <Typography sx={{
+        color: "text.secondary"
+      }}>No completed sprints yet.</Typography>
+    );
   }
 
   return (
@@ -502,7 +553,9 @@ function SprintsTab({ projectId }: { projectId: number }) {
         sx={{ minWidth: 220, mb: 2 }}
       />
       {completed.length === 0 ? (
-        <Typography color="text.secondary">No completed sprints match that search.</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>No completed sprints match that search.</Typography>
       ) : (
         <Paper variant="outlined">
           <List dense disablePadding>
@@ -531,7 +584,7 @@ function SprintRow({ sprint, onOpen }: { sprint: SprintDto; onOpen: () => void }
           secondary={[range, `${sprint.itemCount} item${sprint.itemCount === 1 ? "" : "s"}`, sprint.goal]
             .filter(Boolean)
             .join(" · ")}
-          slotProps={{ primary: { fontWeight: 600 }, secondary: { variant: "caption" } }}
+          slotProps={{ primary: { sx: { fontWeight: 600 } }, secondary: { variant: "caption" } }}
         />
         <Chip size="small" variant="outlined" label={`${done}/${total} ${unit}`} />
       </ListItemButton>

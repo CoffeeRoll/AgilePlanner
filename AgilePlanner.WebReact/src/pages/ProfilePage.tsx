@@ -89,7 +89,9 @@ export default function ProfilePage() {
 
   return (
     <Box sx={{ maxWidth: 560 }}>
-      <Typography variant="h4" mb={2}>
+      <Typography variant="h4" sx={{
+        mb: 2
+      }}>
         Settings
       </Typography>
 
@@ -109,7 +111,13 @@ export default function ProfilePage() {
             </Alert>
           )}
 
-          <Stack direction="row" spacing={3} alignItems="center" mb={3}>
+          <Stack
+            direction="row"
+            spacing={3}
+            sx={{
+              alignItems: "center",
+              mb: 3
+            }}>
             <UserAvatar name={displayName} imageUrl={image} size={96} tooltip={false} />
             <Box>
               <Button
@@ -131,7 +139,13 @@ export default function ProfilePage() {
                 hidden
                 onChange={(e) => pickFile(e.target.files?.[0])}
               />
-              <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  display: "block",
+                  mt: 1
+                }}>
                 {me?.username} - {me?.email}
               </Typography>
             </Box>

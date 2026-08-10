@@ -59,7 +59,11 @@ export default function EpicDetailPage() {
   const backToBrowse = `/projects/${projectId}/epics`;
   const epic = epicsResult?.epics.find((e) => e.id === epicId);
 
-  if (epicsLoading || cardsLoading) return <Typography color="text.secondary">Loading…</Typography>;
+  if (epicsLoading || cardsLoading) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   // Someone edited the URL, or the card's type changed so it is no longer a container. Rendering an
   // epic page around a task would be a lie; hand off to the card view instead.
@@ -92,7 +96,15 @@ export default function EpicDetailPage() {
 
   return (
     <Box sx={{ maxWidth: 1100 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={1}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 1
+        }}>
         <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse}>
           Epics
         </Button>
@@ -105,9 +117,23 @@ export default function EpicDetailPage() {
         </Alert>
       )}
 
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1} flexWrap="wrap">
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: 1,
+          flexWrap: "wrap"
+        }}>
         <Box sx={{ minWidth: 0 }}>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ minWidth: 0 }}>
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+              alignItems: "center",
+              flexWrap: "wrap",
+              minWidth: 0
+            }}>
             {epic ? (
               <>
                 <Chip
@@ -125,7 +151,13 @@ export default function EpicDetailPage() {
               <Typography variant="h4">No epic</Typography>
             )}
           </Stack>
-          <Typography variant="caption" color={late ? "error.main" : "text.secondary"} display="block" sx={{ mt: 0.5 }}>
+          <Typography
+            variant="caption"
+            color={late ? "error.main" : "text.secondary"}
+            sx={{
+              display: "block",
+              mt: 0.5
+            }}>
             {isUnassigned
               ? "Work not assigned to any epic"
               : [dates, late ? "overdue" : null, `${cards.length} item${cards.length === 1 ? "" : "s"}`]
@@ -146,23 +178,54 @@ export default function EpicDetailPage() {
       </Stack>
 
       {epic?.description && (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mt: 1,
+            overflowWrap: "anywhere",
+            whiteSpace: "pre-wrap"
+          }}>
           {epic.description}
         </Typography>
       )}
 
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 2 }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          mt: 2
+        }}>
         <LinearProgress variant="determinate" value={pct} sx={{ flexGrow: 1, height: 8, borderRadius: 4 }} />
-        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            whiteSpace: "nowrap"
+          }}>
           {Math.round(pct)}%
         </Typography>
       </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mt: 0.75
+        }}>
         {done}/{total} {unit} done
       </Typography>
 
       {(byState.size > 0 || assignees.length > 0) && (
-        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
+        <Stack
+          direction="row"
+          spacing={0.75}
+          useFlexGap
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap",
+            mt: 1.5
+          }}>
           {[...byState].map(([state, count]) => (
             <Chip key={state} size="small" variant="outlined" label={`${count} ${state}`} />
           ))}
@@ -175,7 +238,12 @@ export default function EpicDetailPage() {
 
       <Divider sx={{ my: 2 }} />
 
-      <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+      <Typography
+        variant="subtitle2"
+        sx={{
+          color: "text.secondary",
+          mb: 1
+        }}>
         {isUnassigned ? "Unassigned work" : "Work in this epic"} ({cards.length})
       </Typography>
       <WorkItemBrowser

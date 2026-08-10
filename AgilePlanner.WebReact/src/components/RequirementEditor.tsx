@@ -11,7 +11,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import type { RequirementDto } from "../types";
 import { REQUIREMENT_STATUSES } from "../requirementStatus";
 import MarkdownView from "./MarkdownView";
@@ -82,7 +82,13 @@ export default function RequirementEditor({
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>
       <Stack spacing={2}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           <Chip variant="outlined" label={requirement.refCode} />
           <TextField
             fullWidth
@@ -110,7 +116,14 @@ export default function RequirementEditor({
           </TextField>
         </Stack>
 
-        <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 1
+          }}>
           <ToggleButtonGroup
             size="small"
             exclusive
@@ -132,7 +145,9 @@ export default function RequirementEditor({
               </ToggleButton>
             ))}
           </ToggleButtonGroup>
-          <Stack direction="row" spacing={1} alignItems="center">
+          <Stack direction="row" spacing={1} sx={{
+            alignItems: "center"
+          }}>
             {requirementActions.map(({ key, Action }) => (
               <Action key={key} requirement={requirement} canEdit={canEdit} />
             ))}
@@ -156,7 +171,9 @@ export default function RequirementEditor({
             {body.trim() ? (
               <MarkdownView>{body}</MarkdownView>
             ) : (
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 Nothing written yet.
               </Typography>
             )}
@@ -164,13 +181,23 @@ export default function RequirementEditor({
         )}
 
         {canEdit && (
-          <Stack direction="row" spacing={1} justifyContent="space-between" alignItems="center">
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+              justifyContent: "space-between",
+              alignItems: "center"
+            }}>
             <Button color="error" size="small" startIcon={<DeleteOutlineIcon />} onClick={onDelete}>
               Delete
             </Button>
-            <Stack direction="row" spacing={1.5} alignItems="center">
+            <Stack direction="row" spacing={1.5} sx={{
+              alignItems: "center"
+            }}>
               {dirty && (
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{
+                  color: "text.secondary"
+                }}>
                   Unsaved changes
                 </Typography>
               )}
@@ -190,7 +217,12 @@ export default function RequirementEditor({
 
         <Divider />
         <Typography variant="subtitle1">References</Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ mt: -1.5 }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            mt: -1.5
+          }}>
           Link the pages that elaborate this requirement and the work items / PRs that implement it.
         </Typography>
         <ReferencesPanel
@@ -200,7 +232,9 @@ export default function RequirementEditor({
           readOnly={!canEdit}
         />
 
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           Created {new Date(requirement.createdAt).toLocaleDateString()} by {requirement.createdByName} · Work items
           can reference this as {requirement.refCode}.
         </Typography>

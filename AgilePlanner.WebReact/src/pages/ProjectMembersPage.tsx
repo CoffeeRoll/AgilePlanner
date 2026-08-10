@@ -87,14 +87,28 @@ export default function ProjectMembersPage() {
     setCopied(true);
   };
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 2
+        }}>
         <Box>
           <Typography variant="h4">Team</Typography>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             Everyone on {project.name}, and how to reach them.
           </Typography>
         </Box>
@@ -112,13 +126,19 @@ export default function ProjectMembersPage() {
       {isError ? (
         <Alert severity="warning">You need to be a member of this project to view its team.</Alert>
       ) : isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : members.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-          <Typography color="text.secondary">This project has no members yet.</Typography>
+          <Typography sx={{
+            color: "text.secondary"
+          }}>This project has no members yet.</Typography>
         </Paper>
       ) : shown.length === 0 ? (
-        <Typography color="text.secondary">No one matches “{filter}”.</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>No one matches “{filter}”.</Typography>
       ) : (
         <Box
           sx={{
@@ -164,16 +184,28 @@ function MemberCard({
   const role = roleInfo(member.role);
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
-      <Stack direction="row" spacing={1.5} alignItems="center">
+      <Stack direction="row" spacing={1.5} sx={{
+        alignItems: "center"
+      }}>
         <UserAvatar name={member.displayName} imageUrl={member.profileImageUrl} size={48} tooltip={false} />
         <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Typography fontWeight={600} noWrap>
+          <Stack direction="row" spacing={1} sx={{
+            alignItems: "center"
+          }}>
+            <Typography noWrap sx={{
+              fontWeight: 600
+            }}>
               {member.displayName}
             </Typography>
             {isMe && <Chip size="small" variant="outlined" label="You" />}
           </Stack>
-          <Typography variant="caption" color="text.secondary" noWrap display="block">
+          <Typography
+            variant="caption"
+            noWrap
+            sx={{
+              color: "text.secondary",
+              display: "block"
+            }}>
             @{member.username}
           </Typography>
         </Box>
@@ -182,7 +214,9 @@ function MemberCard({
 
       <Divider sx={{ my: 1.5 }} />
 
-      <Stack direction="row" spacing={1} alignItems="center">
+      <Stack direction="row" spacing={1} sx={{
+        alignItems: "center"
+      }}>
         <EmailIcon fontSize="small" color="action" />
         <MuiLink href={`mailto:${member.email}`} noWrap sx={{ flexGrow: 1, minWidth: 0 }} title={member.email}>
           {member.email}
@@ -196,7 +230,14 @@ function MemberCard({
 
       {/* Live handles on external services (Mattermost ...); a rename there updates here. */}
       {contacts.map((c) => (
-        <Stack key={`${c.provider}-${c.handle}`} direction="row" spacing={1} alignItems="center" mt={1}>
+        <Stack
+          key={`${c.provider}-${c.handle}`}
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            mt: 1
+          }}>
           <ForumIcon fontSize="small" color="action" />
           {c.url ? (
             <Tooltip title={`Message on ${c.providerName}`}>
@@ -209,7 +250,9 @@ function MemberCard({
               @{c.handle}
             </Typography>
           )}
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             {c.providerName}
           </Typography>
         </Stack>

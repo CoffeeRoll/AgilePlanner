@@ -53,14 +53,24 @@ export default function EpicBucket({
       hideFooterWhenCollapsed
       {...rest}
       title={
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           <Chip
             size="small"
             color={epic.color ? undefined : "primary"}
             label={cardRef(epic)}
             sx={epic.color ? { bgcolor: epic.color, color: "#fff" } : undefined}
           />
-          <Typography fontWeight={600} sx={{ overflowWrap: "anywhere" }}>
+          <Typography
+            sx={{
+              fontWeight: 600,
+              overflowWrap: "anywhere"
+            }}>
             {epic.title}
           </Typography>
         </Stack>
@@ -77,16 +87,29 @@ export default function EpicBucket({
         ) : undefined
       }
       subtitle={
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ maxWidth: 420 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            maxWidth: 420
+          }}>
           <LinearProgress variant="determinate" value={pct} sx={{ flexGrow: 1, height: 6, borderRadius: 3 }} />
-          <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: "text.secondary",
+              whiteSpace: "nowrap"
+            }}>
             {donePoints}/{totalPoints} pts · {cards.length} item{cards.length === 1 ? "" : "s"}
           </Typography>
         </Stack>
       }
       footer={
         rest.canEdit && onAddTask ? (
-          <Stack direction="row" spacing={1} mt={1.5}>
+          <Stack direction="row" spacing={1} sx={{
+            mt: 1.5
+          }}>
             <TextField
               size="small"
               fullWidth

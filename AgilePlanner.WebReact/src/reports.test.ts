@@ -3,7 +3,7 @@ import { buildBurn, completedAmount, sprintTotal } from "./reports";
 import type { CardDto, SprintDto, SprintScopeEventDto } from "./types";
 
 const sprint = (over: Partial<SprintDto> = {}): SprintDto =>
-  ({
+  (({
     id: 1,
     projectId: 1,
     name: "S1",
@@ -11,12 +11,12 @@ const sprint = (over: Partial<SprintDto> = {}): SprintDto =>
     status: 1,
     startDate: "2026-07-01T00:00:00Z",
     endDate: "2026-07-05T00:00:00Z",
-    ...over,
-  }) as SprintDto;
+    ...over
+  }) as SprintDto);
 
 let nextId = 1;
 const card = (over: Partial<CardDto> = {}): CardDto =>
-  ({
+  (({
     id: nextId++,
     projectId: 1,
     number: nextId,
@@ -31,8 +31,8 @@ const card = (over: Partial<CardDto> = {}): CardDto =>
     createdAt: "2026-06-01T00:00:00Z",
     updatedAt: "2026-06-01T00:00:00Z",
     createdByName: "t",
-    ...over,
-  }) as CardDto;
+    ...over
+  }) as CardDto);
 
 describe("sprintTotal / completedAmount", () => {
   it("sums points, or counts tasks, by measure", () => {

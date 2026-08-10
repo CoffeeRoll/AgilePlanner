@@ -45,9 +45,19 @@ export default function SprintBucket({
   return (
     <BucketShell
       title={
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           {sprint.isActive && <Chip size="small" color="warning" label="Active" />}
-          <Typography fontWeight={600} sx={{ overflowWrap: "anywhere" }}>
+          <Typography
+            sx={{
+              fontWeight: 600,
+              overflowWrap: "anywhere"
+            }}>
             {sprint.name}
           </Typography>
         </Stack>
@@ -58,8 +68,16 @@ export default function SprintBucket({
       onToggleCollapse={onToggleCollapse}
       {...rest}
       subtitle={
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          <Typography variant="caption" color="text.secondary">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             {dates ? `${dates} · ` : ""}
             {donePoints}/{totalPoints} pts done
           </Typography>
@@ -67,7 +85,9 @@ export default function SprintBucket({
       }
       headerAction={
         rest.canEdit ? (
-          <Stack direction="row" spacing={0.5} alignItems="center">
+          <Stack direction="row" spacing={0.5} sx={{
+            alignItems: "center"
+          }}>
             {onEdit && (
               <Tooltip title={usesSprints ? "Edit sprint" : "Edit board"}>
                 <IconButton size="small" onClick={onEdit} aria-label="Edit sprint">

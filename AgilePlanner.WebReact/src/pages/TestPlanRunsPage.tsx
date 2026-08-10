@@ -22,7 +22,7 @@ import {
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import {
   useDeleteTestRunMutation,
   useGetProjectQuery,
@@ -70,7 +70,11 @@ export default function TestPlanRunsPage() {
       .catch(fail);
   };
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   return (
     <Box>
@@ -83,7 +87,15 @@ export default function TestPlanRunsPage() {
         {plan ? `${plan.refCode} ${plan.title}` : "Test plan"}
       </Button>
 
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 2
+        }}>
         <Typography variant="h5">Runs</Typography>
         {canEdit && (
           <Tooltip title={hasSteps ? "" : "Add steps before running"}>
@@ -103,10 +115,14 @@ export default function TestPlanRunsPage() {
       )}
 
       {isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : runs.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-          <Typography color="text.secondary">Never run — start one to record step-by-step outcomes.</Typography>
+          <Typography sx={{
+            color: "text.secondary"
+          }}>Never run — start one to record step-by-step outcomes.</Typography>
         </Paper>
       ) : (
         <Paper variant="outlined" sx={{ overflowX: "auto" }}>

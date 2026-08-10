@@ -12,7 +12,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import {
   useCreateCardMutation,
   useDeleteCardMutation,
@@ -129,13 +129,20 @@ export default function TimelineItemDialog({
       <DialogTitle>
         {isCreate ? `New ${label}` : card?.title}
         {!isCreate && (
-          <Typography variant="caption" color="text.secondary" display="block">
+          <Typography
+            variant="caption"
+            sx={{
+              color: "text.secondary",
+              display: "block"
+            }}>
             {card?.projectKey}-{card?.number} · {label}
           </Typography>
         )}
       </DialogTitle>
       <DialogContent>
-        <Stack spacing={2} mt={1}>
+        <Stack spacing={2} sx={{
+          mt: 1
+        }}>
           <TextField
             label="Title"
             value={title}
@@ -204,7 +211,9 @@ export default function TimelineItemDialog({
         {!isCreate && !readOnly && (
           <Box sx={{ mr: "auto" }}>
             {confirmingDelete ? (
-              <Stack direction="row" spacing={1} alignItems="center">
+              <Stack direction="row" spacing={1} sx={{
+                alignItems: "center"
+              }}>
                 <Typography variant="body2">Delete?</Typography>
                 <Button size="small" color="error" onClick={remove}>
                   Yes

@@ -153,7 +153,9 @@ function RestartBanner({ pending, canRestart }: { pending: string[]; canRestart:
       {isSuccess ? (
         <Typography variant="body2">Restarting. Reload this page in a few seconds.</Typography>
       ) : canRestart ? (
-        <Stack direction="row" spacing={1} alignItems="center">
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
           <Button size="small" variant="outlined" color="inherit" disabled={isLoading}
                   onClick={() => void restart()}>
             {isLoading ? "Restarting…" : "Restart now"}
@@ -201,14 +203,28 @@ function Sources({
       <Typography variant="subtitle2">Plugin sources</Typography>
 
       {sources.map((source) => (
-        <Stack key={source.url} direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+        <Stack
+          key={source.url}
+          direction="row"
+          spacing={1}
+          useFlexGap
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           <Chip
             size="small"
             variant="outlined"
             color={source.read ? "default" : "error"}
             label={source.name ?? source.url}
           />
-          <Typography variant="caption" color="text.secondary" sx={{ wordBreak: "break-all", flexGrow: 1 }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: "text.secondary",
+              wordBreak: "break-all",
+              flexGrow: 1
+            }}>
             {source.url}
           </Typography>
           {!source.read && (
@@ -236,7 +252,9 @@ function Sources({
         </Alert>
       )}
 
-      <Stack direction="row" spacing={1} alignItems="flex-start">
+      <Stack direction="row" spacing={1} sx={{
+        alignItems: "flex-start"
+      }}>
         <TextField
           size="small"
           fullWidth
@@ -279,23 +297,45 @@ function AvailablePlugin({
 
   return (
     <Paper variant="outlined" sx={{ px: 1.5, py: 1 }}>
-      <Stack direction="row" alignItems="flex-start" spacing={1.5} flexWrap="wrap" useFlexGap>
+      <Stack
+        direction="row"
+        spacing={1.5}
+        useFlexGap
+        sx={{
+          alignItems: "flex-start",
+          flexWrap: "wrap"
+        }}>
         <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-            <Typography fontWeight={600}>{plugin.name}</Typography>
+          <Stack
+            direction="row"
+            spacing={1}
+            useFlexGap
+            sx={{
+              alignItems: "center",
+              flexWrap: "wrap"
+            }}>
+            <Typography sx={{
+              fontWeight: 600
+            }}>{plugin.name}</Typography>
             {plugin.installed && <Chip size="small" label={`Installed ${plugin.installedVersion ?? ""}`} />}
             {plugin.updateAvailable && <Chip size="small" color="info" label="Update available" />}
           </Stack>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {plugin.summary}
           </Typography>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             {plugin.publisher ? `${plugin.publisher} · ` : ""}
             from {plugin.catalogName}
           </Typography>
         </Box>
 
-        <Stack direction="row" spacing={1} alignItems="center">
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
           {showAll ? (
             <TextField
               select
@@ -339,7 +379,13 @@ function AvailablePlugin({
       </Stack>
 
       {version && !version.compatible && (
-        <Typography variant="caption" color="error" display="block" sx={{ mt: 0.5 }}>
+        <Typography
+          variant="caption"
+          color="error"
+          sx={{
+            display: "block",
+            mt: 0.5
+          }}>
           {version.version} {version.incompatibleReason}
         </Typography>
       )}
@@ -370,7 +416,9 @@ function RemoveButton({ plugin }: { plugin: AvailablePluginDto }) {
             Its pages disappear straight away. Anything it does on the server keeps working until
             the API is restarted.
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             Anything it has stored is kept — its settings, its permissions, and any data of its own.
             Installing it again picks up where you left off.
           </Typography>
@@ -440,7 +488,9 @@ function ConfirmInstall({
 
             <Box>
               <Typography variant="subtitle2">From</Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 {plugin.publisher ? `${plugin.publisher}, via ` : ""}
                 {plugin.catalogName}
               </Typography>
@@ -449,17 +499,23 @@ function ConfirmInstall({
             <Box>
               <Typography variant="subtitle2">Permissions</Typography>
               {capabilities.length === 0 && !version.requiresSystemActor ? (
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   Reads and writes nothing in AgilePlanner.
                 </Typography>
               ) : (
                 <>
                   {version.capabilityRationale && (
-                    <Typography variant="body2" color="text.secondary" gutterBottom>
+                    <Typography variant="body2" gutterBottom sx={{
+                      color: "text.secondary"
+                    }}>
                       {version.capabilityRationale}
                     </Typography>
                   )}
-                  <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                  <Stack direction="row" spacing={0.5} useFlexGap sx={{
+                    flexWrap: "wrap"
+                  }}>
                     {capabilities.map((c) => (
                       <Chip
                         key={c}
@@ -472,7 +528,12 @@ function ConfirmInstall({
                   </Stack>
                   {/* Its own line: acting with no user present is a different kind of ask. */}
                   {version.requiresSystemActor && (
-                    <Typography variant="body2" color="warning.main" sx={{ mt: 1 }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "warning.main",
+                        mt: 1
+                      }}>
                       Asks to act with no user present. Off until a project turns it on.
                     </Typography>
                   )}
@@ -482,7 +543,9 @@ function ConfirmInstall({
 
             <Box>
               <Typography variant="subtitle2">License</Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 {version.license ?? "Not stated"}
                 {version.licenseUrl && (
                   <>

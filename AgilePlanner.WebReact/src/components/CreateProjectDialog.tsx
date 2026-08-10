@@ -63,14 +63,22 @@ export default function CreateProjectDialog({
       </DialogTitle>
       <DialogContent>
         {asProgram && (
-          <Typography variant="body2" color="text.secondary" mb={1.5} mt={1}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mb: 1.5,
+              mt: 1
+            }}>
             A program is a planning and visibility environment. It parents projects and other
             programs, plans Program Epics and Milestones on a master timeline, and rolls up child
             progress on its dashboard.
           </Typography>
         )}
         {step === "type" ? (
-          <Stack spacing={1} mt={1}>
+          <Stack spacing={1} sx={{
+            mt: 1
+          }}>
             {PROJECT_TYPE_INFO.map((info) => (
               <Paper
                 key={info.type}
@@ -84,23 +92,35 @@ export default function CreateProjectDialog({
                   bgcolor: type === info.type ? "board.highlight" : undefined,
                 }}
               >
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Typography fontWeight={600}>{info.title}</Typography>
+                <Stack direction="row" spacing={1} sx={{
+                  alignItems: "center"
+                }}>
+                  <Typography sx={{
+                    fontWeight: 600
+                  }}>{info.title}</Typography>
                   {info.type === ProjectType.Generic && <Chip size="small" label="Recommended default" />}
                 </Stack>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   {info.description}
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{
+                  color: "text.secondary"
+                }}>
                   {info.features}
                 </Typography>
               </Paper>
             ))}
           </Stack>
         ) : (
-          <Stack spacing={2} mt={1}>
+          <Stack spacing={2} sx={{
+            mt: 1
+          }}>
             {!asProgram && (
-              <Stack direction="row" spacing={1} alignItems="center">
+              <Stack direction="row" spacing={1} sx={{
+                alignItems: "center"
+              }}>
                 <Chip size="small" label={projectTypeLabel(type)} />
                 <Button size="small" onClick={() => setStep("type")}>
                   Change type
@@ -117,7 +137,9 @@ export default function CreateProjectDialog({
               slotProps={{ htmlInput: { maxLength: 6 } }}
             />
             <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} multiline />
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               {asProgram
                 ? "You'll add child projects and plan the timeline once it's created."
                 : "A board with starter columns for this type is created automatically. The type is a starting template — every feature can be toggled later in Settings."}

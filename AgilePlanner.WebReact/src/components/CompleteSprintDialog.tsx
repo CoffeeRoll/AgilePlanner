@@ -8,7 +8,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import ReplayIcon from "@mui/icons-material/Replay";
 import { useGetCardsBySprintQuery, useGetProjectQuery } from "../store/api";
 import { projectFeatures } from "../features";
@@ -38,7 +38,9 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
       <DialogTitle>Complete “{sprint.name}”?</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
-          <Stack direction="row" spacing={1} alignItems="flex-start">
+          <Stack direction="row" spacing={1} sx={{
+            alignItems: "flex-start"
+          }}>
             <CheckCircleOutlineIcon color="success" fontSize="small" sx={{ mt: 0.25 }} />
             <Typography variant="body2">
               <b>
@@ -48,7 +50,9 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
             </Typography>
           </Stack>
 
-          <Stack direction="row" spacing={1} alignItems="flex-start">
+          <Stack direction="row" spacing={1} sx={{
+            alignItems: "flex-start"
+          }}>
             <ReplayIcon color="warning" fontSize="small" sx={{ mt: 0.25 }} />
             <Typography variant="body2">
               <b>
@@ -59,7 +63,9 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
           </Stack>
 
           {open.length > 0 && (
-            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            <Stack direction="row" spacing={1} useFlexGap sx={{
+              flexWrap: "wrap"
+            }}>
               {open.map((c) => (
                 <Chip
                   key={c.id}
@@ -73,7 +79,9 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
             </Stack>
           )}
 
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             The {noun}'s committed scope ({pts(cards)} pts) is recorded for reports. This can't be undone.
           </Typography>
         </Stack>

@@ -55,7 +55,12 @@ export default function SystemSettingsPage() {
   return (
     <Box sx={{ maxWidth: 860 }}>
       <Typography variant="h4">System settings</Typography>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         Instance-wide administration — visible to system administrators only.
       </Typography>
 
@@ -92,18 +97,27 @@ function Plugins({ enabled }: { enabled: boolean }) {
 
   return (
     <Box>
-      <Typography variant="body2" color="text.secondary" mb={1.5}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 1.5
+        }}>
         Dynamically loaded integrations. Disabling a plugin takes effect immediately: its reference
         providers stop resolving, searching, and enriching, and its UI actions disappear. Existing
         references are kept (they just stop refreshing).
       </Typography>
 
       {isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : isError ? (
         <Alert severity="error">The plugin list couldn't be loaded.</Alert>
       ) : plugins.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           No plugins are loaded. Drop plugin folders into the API's <code>plugins/</code> directory
           and restart — see PLUGINS.md.
         </Typography>
@@ -111,7 +125,13 @@ function Plugins({ enabled }: { enabled: boolean }) {
         <Stack spacing={1}>
           {plugins.map((p) => (
             <Paper key={p.name} variant="outlined" sx={{ px: 1.5, py: 1 }}>
-              <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap">
+              <Stack
+                direction="row"
+                spacing={1.5}
+                sx={{
+                  alignItems: "center",
+                  flexWrap: "wrap"
+                }}>
                 <Switch
                   checked={p.enabled}
                   disabled={saving}
@@ -119,12 +139,18 @@ function Plugins({ enabled }: { enabled: boolean }) {
                   slotProps={{ input: { "aria-label": `Enable ${p.name}` } }}
                 />
                 <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                  <Typography fontWeight={600}>{p.name}</Typography>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography sx={{
+                    fontWeight: 600
+                  }}>{p.name}</Typography>
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     {p.assemblyName}
                   </Typography>
                 </Box>
-                <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                <Stack direction="row" spacing={0.5} useFlexGap sx={{
+                  flexWrap: "wrap"
+                }}>
                   {p.providerKeys.map((key) => (
                     <Chip key={key} size="small" variant="outlined" label={key} />
                   ))}
@@ -170,11 +196,18 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
 
   return (
     <Box>
-      <Typography variant="body2" color="text.secondary" mb={1.5}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 1.5
+        }}>
         Who can create projects and programs. System admins can always create both.
       </Typography>
       {isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : isError ? (
         <Alert severity="error">The user list couldn't be loaded.</Alert>
       ) : (
@@ -190,13 +223,17 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
             {users.map((u) => (
               <TableRow key={u.id}>
                 <TableCell>
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <UserAvatar name={displayName(u)} imageUrl={u.profileImageUrl} size={28} tooltip={false} />
                     <Box sx={{ minWidth: 0 }}>
                       <Typography variant="body2" noWrap>
                         {displayName(u)}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary" noWrap>
+                      <Typography variant="caption" noWrap sx={{
+                        color: "text.secondary"
+                      }}>
                         {u.email}
                       </Typography>
                     </Box>
@@ -274,8 +311,18 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
 
   return (
     <Box sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: "divider" }}>
-      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap mb={0.5}>
-        <Typography variant="caption" color="text.secondary">
+      <Stack
+        direction="row"
+        spacing={1}
+        useFlexGap
+        sx={{
+          alignItems: "center",
+          flexWrap: "wrap",
+          mb: 0.5
+        }}>
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           Core data access
         </Typography>
         {plugin.autoGranted && (
@@ -298,12 +345,20 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
       </Stack>
 
       {plugin.capabilityRationale && (
-        <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            display: "block",
+            mb: 0.5
+          }}>
           {plugin.capabilityRationale}
         </Typography>
       )}
 
-      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+      <Stack direction="row" spacing={0.5} useFlexGap sx={{
+        flexWrap: "wrap"
+      }}>
         {requested.map((cap) => {
           const required = plugin.requiredCapabilities.includes(cap);
           const on = granted.has(cap);
@@ -332,7 +387,13 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
       </Stack>
 
       {plugin.requiresSystemActor && (
-        <Typography variant="caption" color="text.secondary" display="block" mt={0.75}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            display: "block",
+            mt: 0.75
+          }}>
           Also asks to act on its own, without a user. That is decided per project by each
           project's admin, and is off until they turn it on.
         </Typography>

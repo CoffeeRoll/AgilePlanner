@@ -92,7 +92,9 @@ export function StepRow({
       <TableCell sx={{ verticalAlign: "top", minWidth: 140 }}>{cell(step.notes, (v) => onPatch({ notes: v }), "—")}</TableCell>
       <TableCell sx={{ verticalAlign: "top" }}>
         {step.imageDataUrl ? (
-          <Stack spacing={0.5} alignItems="flex-start">
+          <Stack spacing={0.5} sx={{
+            alignItems: "flex-start"
+          }}>
             <Box
               component="img"
               src={step.imageDataUrl}
@@ -201,12 +203,22 @@ export function RefSetHeaderRow({
         <BookmarksIcon fontSize="small" />
       </TableCell>
       <TableCell colSpan={4} sx={{ verticalAlign: "middle" }}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           {template ? (
             <>
               <Chip size="small" variant="outlined" label={template.refCode} />
-              <Typography fontWeight={600}>{template.name}</Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography sx={{
+                fontWeight: 600
+              }}>{template.name}</Typography>
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>
                 {setStepCount} step{setStepCount === 1 ? "" : "s"}
               </Typography>
             </>
@@ -266,12 +278,22 @@ export function RefStepRow({ step, stepNo, canEdit }: { step: DraftStep; stepNo:
         </Typography>
       </TableCell>
       <TableCell sx={{ verticalAlign: "top" }}>
-        <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-wrap" }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            whiteSpace: "pre-wrap"
+          }}>
           {step.expectedResult}
         </Typography>
       </TableCell>
       <TableCell sx={{ verticalAlign: "top" }}>
-        <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-wrap" }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            whiteSpace: "pre-wrap"
+          }}>
           {step.notes}
         </Typography>
       </TableCell>
@@ -330,7 +352,9 @@ export default function StepsGrid({
   return (
     <>
       {steps.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           No steps yet.{canEdit ? " Add one below." : ""}
         </Typography>
       ) : (

@@ -26,7 +26,7 @@ import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
+import PersonOutlineIcon from "@mui/icons-material/PersonOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
@@ -457,14 +457,26 @@ export default function BoardPage() {
 
   // In sprint scope the columns come from the sprint's own board, provisioned on first view.
   if (!board || (scopeSprintId != null && !activeBoardId))
-    return <Typography color="text.secondary">Loading board…</Typography>;
+    return (
+      <Typography sx={{
+        color: "text.secondary"
+      }}>Loading board…</Typography>
+    );
 
   return (
     <Box>
       {/* Project board only: pull each active sprint's columns so the display can union them. */}
       {scopeSprintId == null &&
         activeSprints.map((s) => <SprintColumns key={s.id} sprintId={s.id} onLoaded={reportSprintColumns} />)}
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 2
+        }}>
         <Box>
           <TextField
             select
@@ -482,11 +494,23 @@ export default function BoardPage() {
               </MenuItem>
             ))}
           </TextField>
-          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: "text.secondary",
+              display: "block",
+              mt: 0.5
+            }}>
             {scopeLabel(scopeSprint, activeSprints, usesSprints)}
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           <ToggleButtonGroup size="small" exclusive value={laneMode} onChange={changeLaneMode} aria-label="Swimlane mode">
             <ToggleButton value="configured" sx={{ px: 1.5, textTransform: "none" }}>
               Swimlanes
@@ -529,11 +553,15 @@ export default function BoardPage() {
       )}
 
       {orderedColumns.length === 0 ? (
-        <Typography color="text.secondary">
+        <Typography sx={{
+          color: "text.secondary"
+        }}>
           This board has no columns yet. {isAdmin ? "Add one to get started." : "An admin needs to add columns."}
         </Typography>
       ) : (
-        <Stack direction="row" spacing={2} alignItems="flex-start">
+        <Stack direction="row" spacing={2} sx={{
+          alignItems: "flex-start"
+        }}>
         {/* The board is its own scroll container (capped to the viewport) so the column
             headers can stick to its top while scrolling down. */}
         <Box sx={{ overflow: "auto", pb: 2, flexGrow: 1, minWidth: 0, maxHeight: { md: "calc(100vh - 180px)" } }}>
@@ -556,44 +584,61 @@ export default function BoardPage() {
                   <Stack
                     key={col.id}
                     direction="row"
-                    justifyContent="space-between"
-                    alignItems="center"
                     sx={{
+                      justifyContent: "space-between",
+                      alignItems: "center",
                       width: COL_WIDTH,
                       flexShrink: 0,
                       px: 1,
                       py: 0.5,
                       borderBottom: 2,
                       borderColor: "divider",
-                      ...(from ? { borderTop: 3, borderTopColor: "secondary.main", bgcolor: "action.hover" } : {}),
-                    }}
-                  >
+                      ...(from ? { borderTop: 3, borderTopColor: "secondary.main", bgcolor: "action.hover" } : {})
+                    }}>
                     <Box sx={{ minWidth: 0 }}>
-                      <Stack direction="row" alignItems="center" spacing={0.5} sx={{ minWidth: 0 }}>
+                      <Stack
+                        direction="row"
+                        spacing={0.5}
+                        sx={{
+                          alignItems: "center",
+                          minWidth: 0
+                        }}>
                         {from && (
                           <Tooltip title={`Not on every board in this combined view — only defined on: ${from.join(", ")}`}>
                             <AltRouteIcon fontSize="inherit" color="secondary" />
                           </Tooltip>
                         )}
-                        <Typography fontWeight={600} noWrap>
+                        <Typography noWrap sx={{
+                          fontWeight: 600
+                        }}>
                           {col.name}
                         </Typography>
                       </Stack>
                       {from ? (
                         <Tooltip title={from.join(", ")}>
-                          <Typography variant="caption" color="secondary" noWrap display="block">
+                          <Typography variant="caption" color="secondary" noWrap sx={{
+                            display: "block"
+                          }}>
                             Only on: {from.join(", ")}
                           </Typography>
                         </Tooltip>
                       ) : (
                         columnState(col) !== col.name && (
-                          <Typography variant="caption" color="text.secondary" noWrap display="block">
+                          <Typography
+                            variant="caption"
+                            noWrap
+                            sx={{
+                              color: "text.secondary",
+                              display: "block"
+                            }}>
                             State: {columnState(col)}
                           </Typography>
                         )
                       )}
                     </Box>
-                    <Stack direction="row" alignItems="center" spacing={0.5}>
+                    <Stack direction="row" spacing={0.5} sx={{
+                      alignItems: "center"
+                    }}>
                       <Tooltip
                         title={
                           col.wipLimit != null
@@ -659,273 +704,303 @@ export default function BoardPage() {
               const laneCollapsed = lane.name != null && collapsedLanes.has(lane.key);
               const laneCount = laneCollapsed ? cards.filter((c) => inLane(c, lane)).length : 0;
               return (
-              <Box key={lane.key}>
-                {lane.name && (
-                  <Stack
-                    direction="row"
-                    alignItems="center"
-                    spacing={1}
-                    onClick={() => toggleLane(lane.key)}
-                    sx={{
-                      mt: 1,
-                      py: 0.5,
-                      borderTop: 1,
-                      borderColor: "divider",
-                      cursor: "pointer",
-                      "&:hover": { bgcolor: "action.hover" },
-                    }}
-                  >
-                    <IconButton size="small" sx={{ p: 0 }} aria-label={laneCollapsed ? "Expand swimlane" : "Collapse swimlane"}>
-                      {laneCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
-                    </IconButton>
-                    {laneMode === "assignee" ? (
-                      lane.userId ? (
-                        <UserAvatar name={lane.name} imageUrl={lane.imageUrl} size={22} tooltip={false} />
-                      ) : (
-                        <PersonOutlineIcon fontSize="small" color="action" />
-                      )
-                    ) : (
-                      <ViewWeekIcon fontSize="small" color="action" />
-                    )}
-                    <Typography fontWeight={600} color="text.secondary">
-                      {lane.name}
-                    </Typography>
-                    {laneCollapsed && (
-                      <Chip size="small" label={`${laneCount} item${laneCount === 1 ? "" : "s"}`} />
-                    )}
-                    {/* Always deletable - the implicit General lane keeps the board from
-                        ever going laneless. */}
-                    {laneMode === "configured" && isAdmin && lane.laneId != null && (
-                      <IconButton
-                        size="small"
-                        title="Delete swimlane"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void run(() => deleteSwimlane(lane.laneId!).unwrap());
-                        }}
-                      >
-                        <CloseIcon fontSize="inherit" />
+                <Box key={lane.key}>
+                  {lane.name && (
+                    <Stack
+                      direction="row"
+                      spacing={1}
+                      onClick={() => toggleLane(lane.key)}
+                      sx={{
+                        alignItems: "center",
+                        mt: 1,
+                        py: 0.5,
+                        borderTop: 1,
+                        borderColor: "divider",
+                        cursor: "pointer",
+                        "&:hover": { bgcolor: "action.hover" }
+                      }}>
+                      <IconButton size="small" sx={{ p: 0 }} aria-label={laneCollapsed ? "Expand swimlane" : "Collapse swimlane"}>
+                        {laneCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
                       </IconButton>
-                    )}
-                  </Stack>
-                )}
-                <Expandable open={!laneCollapsed}>
-                {/* Cells stretch to the tallest column in the row so every column is an
-                    equally tall drop target, not just the fullest one. */}
-                <Stack direction="row" spacing={2} alignItems="stretch">
-                  {orderedColumns.map((col) => {
-                    const cells = cardsInCell(col.id, lane);
-                    const key = cellKey(col.id, lane);
-                    return (
-                      <Paper
-                        key={col.id}
-                        variant="outlined"
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          if (dragged == null) return;
-                          if (hoverCell !== key) setHoverCell(key);
-                          // The insertion gap only shows for same-cell reorders - cross-cell
-                          // drops keep the card's rank, so a positional preview would lie.
-                          if (!isSameCell(col.id, lane)) {
-                            if (dropHint != null) setDropHint(null);
-                            return;
-                          }
-                          // Resolve the insertion point from the cursor position against card
-                          // midpoints - gaps, margins, and cell background all resolve to a
-                          // stable slot instead of bouncing it around.
-                          const els = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-card-id]"));
-                          let before: number | "end" = "end";
-                          for (const el of els) {
-                            const r = el.getBoundingClientRect();
-                            if (e.clientY < r.top + r.height / 2) {
-                              before = Number(el.dataset.cardId);
-                              break;
-                            }
-                          }
-                          if (before === dragged) {
-                            if (dropHint != null) setDropHint(null);
-                            return;
-                          }
-                          const b = before === "end" ? null : before;
-                          if (dropHint?.key !== key || dropHint.before !== b) {
-                            setDropHint({ key, before: b });
-                          }
-                        }}
-                        onDragLeave={(e) => {
-                          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                            if (dropHint?.key === key) setDropHint(null);
-                            if (hoverCell === key) setHoverCell(null);
-                          }
-                        }}
-                        onDrop={() => {
-                          if (!isSameCell(col.id, lane)) {
-                            // Cross-cell: move the card, keeping its current sort order.
-                            onDropInCell(col.id, lane);
-                          } else if (dropHint?.key === key) {
-                            // Same-cell reorder lands where the gap was shown.
-                            onDropInCell(col.id, lane, dropHint.before ?? undefined);
-                          } else {
-                            // Same cell, no position indicated -> nothing to do.
-                            setDragged(null);
-                            setDropHint(null);
-                            setHoverCell(null);
-                          }
-                        }}
+                      {laneMode === "assignee" ? (
+                        lane.userId ? (
+                          <UserAvatar name={lane.name} imageUrl={lane.imageUrl} size={22} tooltip={false} />
+                        ) : (
+                          <PersonOutlineIcon fontSize="small" color="action" />
+                        )
+                      ) : (
+                        <ViewWeekIcon fontSize="small" color="action" />
+                      )}
+                      <Typography
                         sx={{
-                          width: COL_WIDTH,
-                          flexShrink: 0,
-                          p: 1,
-                          mb: 1.5,
-                          bgcolor: hoverCell === key ? "board.highlight" : "board.cell",
-                          // Outline (not border) so the highlight doesn't shift the layout.
-                          outline: (t) => (hoverCell === key ? `2px solid ${t.palette.primary.main}` : "none"),
-                          outlineOffset: "-2px",
-                          // Room for at least one full card (or its drop slot) even when empty.
-                          minHeight: CARD_HEIGHT + 16,
-                        }}
-                      >
-                        {cells.map((card) => (
-                          <Fragment key={card.id}>
-                          {dragged != null && dropHint?.key === key && dropHint.before === card.id && (
-                            <DropSlot height={CARD_HEIGHT} onDropHere={() => onDropInCell(col.id, lane, card.id)} />
-                          )}
-                          <Paper
-                            data-card-id={card.id}
-                            draggable={canEdit}
-                            onDragStart={() => setDragged(card.id)}
-                            onDragEnd={() => {
+                          fontWeight: 600,
+                          color: "text.secondary"
+                        }}>
+                        {lane.name}
+                      </Typography>
+                      {laneCollapsed && (
+                        <Chip size="small" label={`${laneCount} item${laneCount === 1 ? "" : "s"}`} />
+                      )}
+                      {/* Always deletable - the implicit General lane keeps the board from
+                          ever going laneless. */}
+                      {laneMode === "configured" && isAdmin && lane.laneId != null && (
+                        <IconButton
+                          size="small"
+                          title="Delete swimlane"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void run(() => deleteSwimlane(lane.laneId!).unwrap());
+                          }}
+                        >
+                          <CloseIcon fontSize="inherit" />
+                        </IconButton>
+                      )}
+                    </Stack>
+                  )}
+                  <Expandable open={!laneCollapsed}>
+                  {/* Cells stretch to the tallest column in the row so every column is an
+                      equally tall drop target, not just the fullest one. */}
+                  <Stack direction="row" spacing={2} sx={{
+                    alignItems: "stretch"
+                  }}>
+                    {orderedColumns.map((col) => {
+                      const cells = cardsInCell(col.id, lane);
+                      const key = cellKey(col.id, lane);
+                      return (
+                        <Paper
+                          key={col.id}
+                          variant="outlined"
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            if (dragged == null) return;
+                            if (hoverCell !== key) setHoverCell(key);
+                            // The insertion gap only shows for same-cell reorders - cross-cell
+                            // drops keep the card's rank, so a positional preview would lie.
+                            if (!isSameCell(col.id, lane)) {
+                              if (dropHint != null) setDropHint(null);
+                              return;
+                            }
+                            // Resolve the insertion point from the cursor position against card
+                            // midpoints - gaps, margins, and cell background all resolve to a
+                            // stable slot instead of bouncing it around.
+                            const els = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-card-id]"));
+                            let before: number | "end" = "end";
+                            for (const el of els) {
+                              const r = el.getBoundingClientRect();
+                              if (e.clientY < r.top + r.height / 2) {
+                                before = Number(el.dataset.cardId);
+                                break;
+                              }
+                            }
+                            if (before === dragged) {
+                              if (dropHint != null) setDropHint(null);
+                              return;
+                            }
+                            const b = before === "end" ? null : before;
+                            if (dropHint?.key !== key || dropHint.before !== b) {
+                              setDropHint({ key, before: b });
+                            }
+                          }}
+                          onDragLeave={(e) => {
+                            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                              if (dropHint?.key === key) setDropHint(null);
+                              if (hoverCell === key) setHoverCell(null);
+                            }
+                          }}
+                          onDrop={() => {
+                            if (!isSameCell(col.id, lane)) {
+                              // Cross-cell: move the card, keeping its current sort order.
+                              onDropInCell(col.id, lane);
+                            } else if (dropHint?.key === key) {
+                              // Same-cell reorder lands where the gap was shown.
+                              onDropInCell(col.id, lane, dropHint.before ?? undefined);
+                            } else {
+                              // Same cell, no position indicated -> nothing to do.
                               setDragged(null);
                               setDropHint(null);
                               setHoverCell(null);
-                            }}
-                            onClick={() => setSelected(card)}
-                            onContextMenu={(e) => openCardMenu(e, card)}
-                            {...cardMenuData(card)}
-                            sx={{
-                              px: 1,
-                              py: 0.75,
-                              mb: 0.75,
-                              height: CARD_HEIGHT,
-                              cursor: "pointer",
-                              display: "flex",
-                              flexDirection: "column",
-                              overflow: "hidden",
-                              opacity: dragged === card.id ? 0.4 : 1,
-                              bgcolor: card.isFlagged ? "board.flagged" : undefined,
-                              borderLeft: (t) => (card.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
-                              "&:hover": { boxShadow: 3 },
-                            }}
-                          >
-                            {/* Fixed-size card: three stable rows; overflowing content is
-                                clipped/ellipsized so every card has the same footprint. */}
-                            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flexShrink: 0 }}>
-                              <CardTypeChip card={card} />
-                              <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
-                                {cardRef(card)}
-                              </Typography>
-                              <CardMarkers card={card} />
-                              <Box sx={{ flexGrow: 1 }} />
-                              {card.assignedUserName && (
-                                <UserAvatar name={card.assignedUserName} imageUrl={card.assignedUserImageUrl} size={22} />
-                              )}
-                            </Stack>
-                            <Typography
-                              variant="body2"
-                              fontWeight={500}
+                            }
+                          }}
+                          sx={{
+                            width: COL_WIDTH,
+                            flexShrink: 0,
+                            p: 1,
+                            mb: 1.5,
+                            bgcolor: hoverCell === key ? "board.highlight" : "board.cell",
+                            // Outline (not border) so the highlight doesn't shift the layout.
+                            outline: (t) => (hoverCell === key ? `2px solid ${t.palette.primary.main}` : "none"),
+                            outlineOffset: "-2px",
+                            // Room for at least one full card (or its drop slot) even when empty.
+                            minHeight: CARD_HEIGHT + 16,
+                          }}
+                        >
+                          {cells.map((card) => (
+                            <Fragment key={card.id}>
+                            {dragged != null && dropHint?.key === key && dropHint.before === card.id && (
+                              <DropSlot height={CARD_HEIGHT} onDropHere={() => onDropInCell(col.id, lane, card.id)} />
+                            )}
+                            <Paper
+                              data-card-id={card.id}
+                              draggable={canEdit}
+                              onDragStart={() => setDragged(card.id)}
+                              onDragEnd={() => {
+                                setDragged(null);
+                                setDropHint(null);
+                                setHoverCell(null);
+                              }}
+                              onClick={() => setSelected(card)}
+                              onContextMenu={(e) => openCardMenu(e, card)}
+                              {...cardMenuData(card)}
                               sx={{
-                                mt: 0.5,
-                                flexGrow: 1,
-                                lineHeight: 1.3,
+                                px: 1,
+                                py: 0.75,
+                                mb: 0.75,
+                                height: CARD_HEIGHT,
+                                cursor: "pointer",
+                                display: "flex",
+                                flexDirection: "column",
                                 overflow: "hidden",
-                                display: "-webkit-box",
-                                WebkitLineClamp: 2,
-                                WebkitBoxOrient: "vertical",
-                                overflowWrap: "anywhere",
+                                opacity: dragged === card.id ? 0.4 : 1,
+                                bgcolor: card.isFlagged ? "board.flagged" : undefined,
+                                borderLeft: (t) => (card.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
+                                "&:hover": { boxShadow: 3 },
                               }}
                             >
-                              {card.title}
-                            </Typography>
-                            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flexShrink: 0, overflow: "hidden", minHeight: 24 }}>
-                              {card.epicTitle && (
-                                <Chip
-                                  size="small"
-                                  variant="outlined"
-                                  color={card.epicColor ? undefined : "primary"}
-                                  label={card.epicTitle}
+                              {/* Fixed-size card: three stable rows; overflowing content is
+                                  clipped/ellipsized so every card has the same footprint. */}
+                              <Stack
+                                direction="row"
+                                spacing={0.5}
+                                sx={{
+                                  alignItems: "center",
+                                  flexShrink: 0
+                                }}>
+                                <CardTypeChip card={card} />
+                                <Typography
+                                  variant="caption"
                                   sx={{
-                                    maxWidth: 120,
-                                    ...(card.epicColor ? { borderColor: card.epicColor, color: card.epicColor } : {}),
-                                  }}
-                                  clickable
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    navigate(`/projects/${card.projectId}/epics`);
-                                  }}
-                                />
-                              )}
-                              {card.storyPoints != null && (
-                                <Chip size="small" variant="outlined" label={`${card.storyPoints}`} title="Story points" />
-                              )}
-                              {card.commentCount > 0 && (
-                                <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
-                                  💬{card.commentCount}
+                                    color: "text.secondary",
+                                    whiteSpace: "nowrap"
+                                  }}>
+                                  {cardRef(card)}
                                 </Typography>
-                              )}
-                            </Stack>
-                          </Paper>
-                          </Fragment>
-                        ))}
+                                <CardMarkers card={card} />
+                                <Box sx={{ flexGrow: 1 }} />
+                                {card.assignedUserName && (
+                                  <UserAvatar name={card.assignedUserName} imageUrl={card.assignedUserImageUrl} size={22} />
+                                )}
+                              </Stack>
+                              <Typography
+                                variant="body2"
+                                sx={{
+                                  fontWeight: 500,
+                                  mt: 0.5,
+                                  flexGrow: 1,
+                                  lineHeight: 1.3,
+                                  overflow: "hidden",
+                                  display: "-webkit-box",
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: "vertical",
+                                  overflowWrap: "anywhere"
+                                }}>
+                                {card.title}
+                              </Typography>
+                              <Stack
+                                direction="row"
+                                spacing={0.5}
+                                sx={{
+                                  alignItems: "center",
+                                  flexShrink: 0,
+                                  overflow: "hidden",
+                                  minHeight: 24
+                                }}>
+                                {card.epicTitle && (
+                                  <Chip
+                                    size="small"
+                                    variant="outlined"
+                                    color={card.epicColor ? undefined : "primary"}
+                                    label={card.epicTitle}
+                                    sx={{
+                                      maxWidth: 120,
+                                      ...(card.epicColor ? { borderColor: card.epicColor, color: card.epicColor } : {}),
+                                    }}
+                                    clickable
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      navigate(`/projects/${card.projectId}/epics`);
+                                    }}
+                                  />
+                                )}
+                                {card.storyPoints != null && (
+                                  <Chip size="small" variant="outlined" label={`${card.storyPoints}`} title="Story points" />
+                                )}
+                                {card.commentCount > 0 && (
+                                  <Typography
+                                    variant="caption"
+                                    sx={{
+                                      color: "text.secondary",
+                                      whiteSpace: "nowrap"
+                                    }}>
+                                    💬{card.commentCount}
+                                  </Typography>
+                                )}
+                              </Stack>
+                            </Paper>
+                            </Fragment>
+                          ))}
 
-                        {dragged != null && dropHint?.key === key && dropHint.before === null && (
-                          <DropSlot height={CARD_HEIGHT} onDropHere={() => onDropInCell(col.id, lane)} />
-                        )}
+                          {dragged != null && dropHint?.key === key && dropHint.before === null && (
+                            <DropSlot height={CARD_HEIGHT} onDropHere={() => onDropInCell(col.id, lane)} />
+                          )}
 
-                        {addCell === key ? (
-                          <Box>
-                            <TextField
+                          {addCell === key ? (
+                            <Box>
+                              <TextField
+                                size="small"
+                                fullWidth
+                                multiline
+                                autoFocus
+                                placeholder="What needs to be done?"
+                                value={newTitle}
+                                onChange={(e) => setNewTitle(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" && !e.shiftKey) {
+                                    e.preventDefault();
+                                    addCard(col.id, lane);
+                                  }
+                                }}
+                              />
+                              <Stack direction="row" spacing={1} sx={{
+                                mt: 0.5
+                              }}>
+                                <Button size="small" variant="contained" onClick={() => addCard(col.id, lane)}>
+                                  Add
+                                </Button>
+                                <Button size="small" onClick={() => setAddCell(null)}>
+                                  Cancel
+                                </Button>
+                              </Stack>
+                            </Box>
+                          ) : canEdit ? (
+                            <Button
                               size="small"
                               fullWidth
-                              multiline
-                              autoFocus
-                              placeholder="What needs to be done?"
-                              value={newTitle}
-                              onChange={(e) => setNewTitle(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" && !e.shiftKey) {
-                                  e.preventDefault();
-                                  addCard(col.id, lane);
-                                }
+                              startIcon={<AddIcon />}
+                              sx={{ justifyContent: "flex-start" }}
+                              onClick={() => {
+                                setAddCell(key);
+                                setNewTitle("");
                               }}
-                            />
-                            <Stack direction="row" spacing={1} mt={0.5}>
-                              <Button size="small" variant="contained" onClick={() => addCard(col.id, lane)}>
-                                Add
-                              </Button>
-                              <Button size="small" onClick={() => setAddCell(null)}>
-                                Cancel
-                              </Button>
-                            </Stack>
-                          </Box>
-                        ) : canEdit ? (
-                          <Button
-                            size="small"
-                            fullWidth
-                            startIcon={<AddIcon />}
-                            sx={{ justifyContent: "flex-start" }}
-                            onClick={() => {
-                              setAddCell(key);
-                              setNewTitle("");
-                            }}
-                          >
-                            Add a card
-                          </Button>
-                        ) : null}
-                      </Paper>
-                    );
-                  })}
-                </Stack>
-                </Expandable>
-              </Box>
+                            >
+                              Add a card
+                            </Button>
+                          ) : null}
+                        </Paper>
+                      );
+                    })}
+                  </Stack>
+                  </Expandable>
+                </Box>
               );
             })}
           </Box>
@@ -945,8 +1020,16 @@ export default function BoardPage() {
               overflowY: "auto",
             }}
           >
-            <Typography fontWeight={600}>Off-board tasks</Typography>
-            <Typography variant="caption" color="text.secondary" display="block" mb={1}>
+            <Typography sx={{
+              fontWeight: 600
+            }}>Off-board tasks</Typography>
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                display: "block",
+                mb: 1
+              }}>
               These tasks are in a state no column shows. Drag one into a column to bring it back.
             </Typography>
             <Stack spacing={0.75}>
@@ -966,14 +1049,29 @@ export default function BoardPage() {
                     "&:hover": { boxShadow: 2 },
                   }}
                 >
-                  <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap" useFlexGap>
+                  <Stack
+                    direction="row"
+                    spacing={0.5}
+                    useFlexGap
+                    sx={{
+                      alignItems: "center",
+                      flexWrap: "wrap"
+                    }}>
                     <CardTypeChip card={card} />
                     <Chip size="small" variant="outlined" color="warning" label={card.state} />
                   </Stack>
-                  <Typography variant="body2" fontWeight={500} sx={{ mt: 0.5, overflowWrap: "anywhere" }}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      fontWeight: 500,
+                      mt: 0.5,
+                      overflowWrap: "anywhere"
+                    }}>
                     {card.title}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     {cardRef(card)}
                   </Typography>
                 </Paper>

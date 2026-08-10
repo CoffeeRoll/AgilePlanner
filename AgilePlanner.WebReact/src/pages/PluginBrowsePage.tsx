@@ -60,16 +60,29 @@ export default function PluginBrowsePage() {
         <Link component={RouterLink} to="/system" underline="hover" color="inherit">
           System settings
         </Link>
-        <Typography color="text.primary">Plugins</Typography>
+        <Typography sx={{
+          color: "text.primary"
+        }}>Plugins</Typography>
       </Breadcrumbs>
 
       <Typography variant="h4">Browse plugins</Typography>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         Add features to AgilePlanner. Everything here comes from a plugin source you have added —
         installing one runs its code on this server, so each install states what it can do first.
       </Typography>
 
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mb: 2 }} alignItems="center">
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          mb: 2
+        }}>
         <TextField
           size="small"
           fullWidth

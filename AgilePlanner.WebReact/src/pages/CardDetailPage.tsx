@@ -34,12 +34,22 @@ export default function CardDetailPage() {
     return <Alert severity="warning">This item couldn't be loaded — it may not exist, or you may not have access.</Alert>;
   }
   if (isLoading || !card) {
-    return <Typography color="text.secondary">Loading…</Typography>;
+    return (
+      <Typography sx={{
+        color: "text.secondary"
+      }}>Loading…</Typography>
+    );
   }
 
   return (
     <Box sx={{ maxWidth: 1100 }}>
-      <Stack direction="row" spacing={1} alignItems="center" mb={2}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          mb: 2
+        }}>
         <Button size="small" startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)}>
           Back
         </Button>

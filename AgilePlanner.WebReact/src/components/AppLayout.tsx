@@ -84,13 +84,22 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <Stack
             direction="row"
             spacing={1}
-            alignItems="center"
             component={RouterLink}
             to="/"
-            sx={{ color: "inherit", textDecoration: "none", flexShrink: 0, mr: 1 }}
-          >
+            sx={{
+              alignItems: "center",
+              color: "inherit",
+              textDecoration: "none",
+              flexShrink: 0,
+              mr: 1
+            }}>
             <ViewKanbanIcon />
-            <Typography variant="h6" fontWeight={600} sx={{ display: { xs: "none", sm: "block" } }}>
+            <Typography
+              variant="h6"
+              sx={{
+                fontWeight: 600,
+                display: { xs: "none", sm: "block" }
+              }}>
               AgilePlanner
             </Typography>
           </Stack>
@@ -259,7 +268,9 @@ function UserMenu() {
       >
         <Box sx={{ px: 2, py: 1 }}>
           <Typography variant="subtitle2">{displayName}</Typography>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             {me?.email}
           </Typography>
         </Box>
@@ -364,7 +375,9 @@ function SidebarContent({
                   <Typography variant="subtitle2" noWrap>
                     {current.name}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary" noWrap>
+                  <Typography variant="caption" noWrap sx={{
+                    color: "text.secondary"
+                  }}>
                     {current.key}
                     {current.myRole == null ? " · read-only" : ""}
                   </Typography>

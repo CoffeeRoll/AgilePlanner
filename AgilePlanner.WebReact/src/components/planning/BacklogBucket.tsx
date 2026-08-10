@@ -71,7 +71,9 @@ export default function BacklogBucket({
       onDropOnCard={dropOnCard}
       footer={
         rest.canEdit ? (
-          <Stack direction="row" spacing={1} mt={1.5}>
+          <Stack direction="row" spacing={1} sx={{
+            mt: 1.5
+          }}>
             <TextField
               size="small"
               fullWidth

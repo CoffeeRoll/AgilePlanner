@@ -108,14 +108,24 @@ export default function ReferencesPanel({
   return (
     <>
       {references.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           No references. Paste a Gitea PR/issue, a wiki page, any URL, or a ref like AGP-42 / REQ-7.
         </Typography>
       ) : (
         <Stack spacing={0.75}>
           {references.map((l: ResourceLinkDto) => (
-            <Stack key={l.id} direction="row" alignItems="center" spacing={1}>
-              <Typography variant="body2" color="text.secondary" sx={{ minWidth: 140, flexShrink: 0 }}>
+            <Stack key={l.id} direction="row" spacing={1} sx={{
+              alignItems: "center"
+            }}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "text.secondary",
+                  minWidth: 140,
+                  flexShrink: 0
+                }}>
                 {l.direction === "outgoing" ? l.relation : `referenced by`}
               </Typography>
               <Chip
@@ -187,7 +197,14 @@ export default function ReferencesPanel({
             getOptionLabel={(o) => (typeof o === "string" ? o : o.input)}
             renderOption={(props, o: ResourceSearchResultDto) => (
               <li {...props} key={`${o.resource.provider}:${o.resource.uri}`}>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0, width: "100%" }}>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    alignItems: "center",
+                    minWidth: 0,
+                    width: "100%"
+                  }}>
                   <Chip
                     size="small"
                     variant="outlined"

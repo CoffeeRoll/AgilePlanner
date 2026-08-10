@@ -33,7 +33,7 @@ import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloneCardButton from "./CloneCardButton";
 import ConfirmCloseDialog from "./ConfirmCloseDialog";
 import CardSubtasks from "./CardSubtasks";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 import SendIcon from "@mui/icons-material/Send";
 import {
@@ -190,11 +190,18 @@ function TypeColorPopover({
         {typeLocked ? (
           // A container's type is fixed: switching it would strand everything parented to it.
           <Box sx={{ mb: 1.5 }}>
-            <Typography variant="caption" color="text.secondary" display="block">
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                display: "block"
+              }}>
               Type
             </Typography>
             <Typography variant="body2">{typeName}</Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               A {typeName.toLowerCase()} groups other items, so its type can't be changed.
             </Typography>
           </Box>
@@ -219,10 +226,23 @@ function TypeColorPopover({
             its type, and a picker there would break that consistency. */}
         {colorable && (
           <>
-            <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                display: "block",
+                mb: 0.5
+              }}>
               Color
             </Typography>
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Stack
+              direction="row"
+              spacing={1}
+              useFlexGap
+              sx={{
+                alignItems: "center",
+                flexWrap: "wrap"
+              }}>
               {EPIC_COLORS.map((c) => (
                 <Box
                   key={c}
@@ -618,7 +638,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   return (
     <Shell embedded={embedded} onClose={requestClose}>
       <DialogTitle>
-        <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
           {override && (
             <IconButton size="small" title="Back" onClick={() => guard(() => setOverride(null))}>
               <ArrowBackIcon />
@@ -709,7 +731,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <MenuItem value="">Unassigned</MenuItem>
               {members.map((m) => (
                 <MenuItem key={m.userId} value={m.userId}>
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <UserAvatar name={m.displayName} imageUrl={m.profileImageUrl} size={22} tooltip={false} />
                     <span>{m.displayName}</span>
                   </Stack>
@@ -817,7 +841,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             const over = (used ?? 0) > alloc;
             return (
               <Box>
-                <Stack direction="row" spacing={1} alignItems="center">
+                <Stack direction="row" spacing={1} sx={{
+                  alignItems: "center"
+                }}>
                   <LinearProgress
                     variant="determinate"
                     value={Math.min(pct, 100)}
@@ -873,15 +899,18 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             </TextField>
           )}
 
-          <Autocomplete
+          {/* Explicit generics because options is empty: MUI infers Value from it, which used to
+              fall back to the value prop and now infers never. Order is Value, Multiple,
+              DisableClearable, FreeSolo. renderTags/getTagProps are now renderValue/getItemProps. */}
+          <Autocomplete<string, true, false, true>
             multiple
             freeSolo
             options={[]}
             value={tags}
             onChange={(_, v) => setTags(v as string[])}
             disabled={readOnly}
-            renderTags={(value, getTagProps) =>
-              value.map((tag, index) => <Chip size="small" label={tag} {...getTagProps({ index })} />)
+            renderValue={(value, getItemProps) =>
+              value.map((tag, index) => <Chip size="small" label={tag} {...getItemProps({ index })} />)
             }
             renderInput={(params) => (
               <TextField {...params} label="Tags" placeholder={readOnly ? undefined : "Type a tag and press Enter"} />
@@ -905,7 +934,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <MenuItem value="">None</MenuItem>
               {PRIORITIES.map((p) => (
                 <MenuItem key={p.value} value={String(p.value)}>
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <PriorityIcon value={p.value} />
                     <span>{p.label}</span>
                   </Stack>
@@ -926,7 +957,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               )}
               {members.map((m) => (
                 <MenuItem key={m.userId} value={m.displayName}>
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <UserAvatar name={m.displayName} imageUrl={m.profileImageUrl} size={22} tooltip={false} />
                     <span>{m.displayName}</span>
                   </Stack>
@@ -940,10 +973,17 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               stored in the card's plugin state namespaced by contributor. */}
           {cardFields.map((contributor) => (
             <Box key={contributor.provider}>
-              <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+              <Typography
+                variant="subtitle2"
+                sx={{
+                  color: "text.secondary",
+                  mb: 1
+                }}>
                 {contributor.providerName}
               </Typography>
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={2} flexWrap="wrap" useFlexGap>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2} useFlexGap sx={{
+                flexWrap: "wrap"
+              }}>
                 {contributor.fields.map((f) =>
                   f.type === "select" ? (
                     <TextField
@@ -989,8 +1029,16 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           ))}
 
           <Box>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.75}>
-              <Typography variant="subtitle2" color="text.secondary">
+            <Stack
+              direction="row"
+              sx={{
+                justifyContent: "space-between",
+                alignItems: "center",
+                mb: 0.75
+              }}>
+              <Typography variant="subtitle2" sx={{
+                color: "text.secondary"
+              }}>
                 Description
               </Typography>
               <ToggleButtonGroup
@@ -1024,7 +1072,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 {description.trim() ? (
                   <MarkdownView>{description}</MarkdownView>
                 ) : (
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     No description yet.
                   </Typography>
                 )}
@@ -1037,7 +1087,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           <Divider />
           <Typography variant="subtitle1">Linked work</Typography>
           {links.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               No linked items.
             </Typography>
           ) : (
@@ -1045,8 +1097,16 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               {links.map((l) => {
                 const { relationLabel, other } = linkParts(l);
                 return (
-                  <Stack key={l.id} direction="row" alignItems="center" spacing={1}>
-                    <Typography variant="body2" color="text.secondary" sx={{ minWidth: 140, flexShrink: 0 }}>
+                  <Stack key={l.id} direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "text.secondary",
+                        minWidth: 140,
+                        flexShrink: 0
+                      }}>
                       {relationLabel}
                     </Typography>
                     <MuiLink
@@ -1125,14 +1185,18 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           <Divider />
           <Typography variant="subtitle1">Comments</Typography>
           {comments.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               No comments yet.
             </Typography>
           ) : (
             <Stack spacing={1}>
               {comments.map((c) => (
                 <Box key={c.id} sx={{ borderLeft: 3, borderColor: "primary.main", pl: 1 }}>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     <b>{c.authorName}</b> · {new Date(c.createdAt).toLocaleString()}
                   </Typography>
                   {/* Comments render markdown, same as descriptions. */}
@@ -1142,8 +1206,16 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             </Stack>
           )}
           <Box>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.5}>
-              <Typography variant="caption" color="text.secondary">
+            <Stack
+              direction="row"
+              sx={{
+                justifyContent: "space-between",
+                alignItems: "center",
+                mb: 0.5
+              }}>
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>
                 Markdown supported · Ctrl+Enter to post
               </Typography>
               <ToggleButtonGroup
@@ -1187,7 +1259,12 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             )}
             {/* The explicit action sits under the composer (the multiline field needs the
                 full width); Ctrl/Cmd+Enter does the same thing. */}
-            <Stack direction="row" justifyContent="flex-end" mt={1}>
+            <Stack
+              direction="row"
+              sx={{
+                justifyContent: "flex-end",
+                mt: 1
+              }}>
               <Button
                 variant="contained"
                 size="small"
@@ -1247,7 +1324,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       <Dialog open={confirmingDelete} onClose={() => setConfirmingDelete(false)} maxWidth="xs" fullWidth>
         <DialogTitle>Delete {cardRef(active)}?</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             “{active.title}” will be deleted — depending on the project's settings it is archived
             (recoverable from the Archive page) or removed permanently along with its comments and
             links.
@@ -1272,7 +1351,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       <Dialog open={pendingNav != null} onClose={() => setPendingNav(null)} maxWidth="xs" fullWidth>
         <DialogTitle>Discard unsaved changes?</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             You have unsaved edits on {cardRef(active)}. They'll be lost if you continue.
           </Typography>
         </DialogContent>

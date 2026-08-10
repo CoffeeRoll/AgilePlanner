@@ -136,8 +136,24 @@ export default function BucketShell({
       }}
     >
       {!hideTitle && (
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1} mb={1} sx={{ flexShrink: 0 }}>
-          <Stack direction="row" alignItems="flex-start" spacing={0.5} sx={{ minWidth: 0, flexGrow: 1 }}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            flexWrap: "wrap",
+            gap: 1,
+            mb: 1,
+            flexShrink: 0
+          }}>
+          <Stack
+            direction="row"
+            spacing={0.5}
+            sx={{
+              alignItems: "flex-start",
+              minWidth: 0,
+              flexGrow: 1
+            }}>
             {collapsible && (
               <IconButton
                 size="small"
@@ -149,7 +165,9 @@ export default function BucketShell({
               </IconButton>
             )}
             <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-              {typeof title === "string" ? <Typography fontWeight={600}>{title}</Typography> : title}
+              {typeof title === "string" ? <Typography sx={{
+                fontWeight: 600
+              }}>{title}</Typography> : title}
               {subtitle}
             </Box>
           </Stack>
@@ -221,27 +239,30 @@ export default function BucketShell({
               >
                 {!epicRow && <PriorityIcon value={c.priority} />}
                 <CardTypeChip card={c} />
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{
+                  color: "text.secondary"
+                }}>
                   {cardRef(c)}
                 </Typography>
                 <CardMarkers card={c} />
                 <Typography
                   variant="body2"
-                  fontWeight={500}
                   sx={{
+                    fontWeight: 500,
                     flexGrow: 1,
                     minWidth: epicRow ? 120 : 200,
                     overflowWrap: "anywhere",
-                    ...(c.completedAt ? { textDecoration: "line-through", color: "text.secondary" } : {}),
-                  }}
-                >
+                    ...(c.completedAt ? { textDecoration: "line-through", color: "text.secondary" } : {})
+                  }}>
                   {c.title}
                 </Typography>
                 {(c.tags ?? []).slice(0, 3).map((t) => (
                   <Chip key={t} size="small" variant="outlined" label={t} sx={{ height: 18, fontSize: 11 }} />
                 ))}
                 {(c.tags ?? []).length > 3 && (
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     +{(c.tags ?? []).length - 3}
                   </Typography>
                 )}
@@ -261,7 +282,9 @@ export default function BucketShell({
                 )}
                 {epicRow && c.completedAt && <Chip size="small" color="success" variant="outlined" label="Done" />}
                 {!epicRow && c.commentCount > 0 && (
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     💬 {c.commentCount}
                   </Typography>
                 )}
@@ -284,7 +307,14 @@ export default function BucketShell({
           </Stack>
   
           {shown.length === 0 && (
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 0.5, py: 1.5 }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                display: "block",
+                px: 0.5,
+                py: 1.5
+              }}>
               {hideCompleted && cards.length > 0 ? `All ${emptyNoun} here are complete.` : `Drop ${emptyNoun} here`}
             </Typography>
           )}

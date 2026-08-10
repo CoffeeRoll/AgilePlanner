@@ -73,7 +73,11 @@ export default function RequirementEditorPage() {
       });
   };
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   return (
     <Box>
@@ -88,7 +92,9 @@ export default function RequirementEditorPage() {
       )}
 
       {isLoading || !requirement ? (
-        <Typography color="text.secondary">{isLoading ? "Loading…" : "Requirement not found."}</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>{isLoading ? "Loading…" : "Requirement not found."}</Typography>
       ) : (
         <RequirementEditor
           requirement={requirement}

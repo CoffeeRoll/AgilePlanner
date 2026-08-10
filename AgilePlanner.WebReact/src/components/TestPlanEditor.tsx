@@ -27,7 +27,7 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import BookmarksIcon from "@mui/icons-material/Bookmarks";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import {
   useCreateTestStepTemplateMutation,
@@ -233,12 +233,22 @@ export default function TestPlanEditor({
       .catch(onError);
   };
 
-  if (!full) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!full) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>
       <Stack spacing={2}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           <Chip variant="outlined" label={full.refCode} />
           <TextField
             fullWidth
@@ -292,7 +302,9 @@ export default function TestPlanEditor({
         />
 
         {/* Steps grid */}
-        <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
           <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
             Steps
           </Typography>
@@ -308,7 +320,9 @@ export default function TestPlanEditor({
         </Stack>
 
         {steps.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             No steps yet.{canEdit ? " Add one below, or insert a reusable set." : ""}
           </Typography>
         ) : (
@@ -379,7 +393,9 @@ export default function TestPlanEditor({
         )}
 
         {canEdit && (
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Stack direction="row" spacing={1} useFlexGap sx={{
+            flexWrap: "wrap"
+          }}>
             <Button size="small" startIcon={<AddIcon />} onClick={() => insertAt(steps.length)}>
               Add step
             </Button>
@@ -390,7 +406,9 @@ export default function TestPlanEditor({
         )}
 
         {canEdit && (
-          <Stack direction="row" spacing={1} justifyContent="space-between">
+          <Stack direction="row" spacing={1} sx={{
+            justifyContent: "space-between"
+          }}>
             <Button color="error" size="small" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmingDelete(true)}>
               Delete
             </Button>
@@ -402,7 +420,9 @@ export default function TestPlanEditor({
 
         {/* Recent runs - the full history lives on the runs page. */}
         <Divider />
-        <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
           <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
             Recent runs
           </Typography>
@@ -413,7 +433,9 @@ export default function TestPlanEditor({
           )}
         </Stack>
         {runs.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             Never run.{canEdit ? " Save the plan, then click Run to execute it step by step." : ""}
           </Typography>
         ) : (
@@ -422,10 +444,14 @@ export default function TestPlanEditor({
               <ListItemButton key={r.id} onClick={() => navigate(`/projects/${plan.projectId}/testruns/${r.id}`)}>
                 <ListItemText
                   primary={
-                    <Stack direction="row" spacing={1} alignItems="center">
+                    <Stack direction="row" spacing={1} sx={{
+                      alignItems: "center"
+                    }}>
                       <Chip size="small" variant="outlined" label={r.refCode} />
                       <Chip size="small" color={runStatusInfo(r.status).color} label={runStatusInfo(r.status).label} />
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {new Date(r.startedAt).toLocaleString()} · {r.createdByName}
                       </Typography>
                     </Stack>
@@ -438,12 +464,19 @@ export default function TestPlanEditor({
 
         <Divider />
         <Typography variant="subtitle1">References</Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ mt: -1.5 }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            mt: -1.5
+          }}>
           Link the requirements this plan verifies and the work items / PRs it exercises.
         </Typography>
         <ReferencesPanel subject="testplans" subjectId={full.id} projectId={full.projectId} readOnly={!canEdit} />
 
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           Created {new Date(full.createdAt).toLocaleDateString()} by {full.createdByName} · Work items can
           reference this as {full.refCode}, and each run as its RUN-n ref.
         </Typography>
@@ -515,12 +548,19 @@ function SetPickerDialog({
       <DialogTitle>Insert a reusable set</DialogTitle>
       <DialogContent>
         {library.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             No sets yet. Save a step (or a whole plan's steps) to the library to reuse it here.
           </Typography>
         ) : (
           <>
-            <Typography variant="body2" color="text.secondary" mb={1.5}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                mb: 1.5
+              }}>
               <b>Copy in</b> adds editable steps you can change per plan. <b>Reference</b> links the set —
               its steps stay read-only here and any later edits to the set apply to every plan that uses it.
             </Typography>
@@ -532,7 +572,9 @@ function SetPickerDialog({
                     key={t.id}
                     disableGutters
                     secondaryAction={
-                      <Stack direction="row" spacing={1} alignItems="center">
+                      <Stack direction="row" spacing={1} sx={{
+                        alignItems: "center"
+                      }}>
                         <Button size="small" onClick={() => onInsert(t, "copy")}>
                           Copy in
                         </Button>
@@ -544,10 +586,16 @@ function SetPickerDialog({
                   >
                     <ListItemText
                       primary={
-                        <Stack direction="row" spacing={1} alignItems="center">
+                        <Stack direction="row" spacing={1} sx={{
+                          alignItems: "center"
+                        }}>
                           <Chip size="small" variant="outlined" label={t.refCode} />
-                          <Typography fontWeight={600}>{t.name}</Typography>
-                          <Typography variant="caption" color="text.secondary">
+                          <Typography sx={{
+                            fontWeight: 600
+                          }}>{t.name}</Typography>
+                          <Typography variant="caption" sx={{
+                            color: "text.secondary"
+                          }}>
                             {count} step{count === 1 ? "" : "s"}
                           </Typography>
                         </Stack>
@@ -590,7 +638,12 @@ function SaveSetDialog({
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>Save as reusable set</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" color="text.secondary" mb={2}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mb: 2
+          }}>
           Saves {count} step{count === 1 ? "" : "s"} to the project's library for reuse in any test plan.
         </Typography>
         <TextField
