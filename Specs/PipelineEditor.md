@@ -106,6 +106,8 @@ Test plans store their runs (`TestRun` rows) and a plan's last-run status is a v
   the CI server. The equivalent of test plans' "View runs" is **"Open in CI"**: a link out to the
   linked job's `url`. (If we ever persist trigger records — who ran it, when, the returned build URL
   — a lightweight in-app history becomes possible; that's a separate feature, noted at the end.)
+  **Revisited:** see "Live run visibility" at the end of this document, which keeps runs on Jenkins
+  but stops treating "we do not own it" as "we cannot show it".
 - **Run stays plugin-triggered** but goes through the core `pipelines/{id}/run` endpoint, so the
   browse can offer **Run** on a row when a runnable job is linked, without embedding Jenkins-specific
   UI in the list.
@@ -491,3 +493,166 @@ Per-pipeline jobs make status *correct*, not *fresh*, so a freshness pass was ad
 - **Live stage references** — make `ST-n` links expand live like test-set references (edit once,
   every pipeline updates) instead of the copy-with-back-link model. A bigger model change; the
   current push/pull is intentional for CI definitions.
+
+---
+
+# Live run visibility
+
+## Status
+
+Design. Nothing below is implemented. This section revisits the decision recorded above under "The
+key difference: pipeline runs are external", which concluded there should be **no in-app run history
+and no Runs page** because builds live on Jenkins.
+
+That conclusion was right about ownership and wrong about consequence. Jenkins does own the run, and
+nothing here changes that. But "we do not own it" was allowed to mean "we cannot show it", and those
+are different claims. The goal is that **a user never opens the Jenkins UI unless they choose to** -
+not that AgilePlanner becomes a CI server.
+
+## Why
+
+Today the pipelines feature ends at the moment it becomes interesting. A user edits stages in our
+editor, presses Run, and is handed a link out. Everything they actually wanted to know - which stage
+is executing, which failed, how long it took, what it printed - is on the far side of a context
+switch into a tool with a different navigation model, a different permission prompt, and no idea
+what a pipeline means to this project.
+
+The editor already makes stages a first-class concept in our UI. A run is those same stages with
+state attached, so showing it is not a new mental model; it is the one we already taught.
+
+## What makes this feasible now
+
+The Jenkins image already installs **`pipeline-stage-view`** (see `jenkins/plugins.txt`), which
+exposes the Workflow API. That resolves the whole design constraint: per-stage status is available
+over HTTP without adding anything to Jenkins, changing the Jenkinsfile, or asking a user to
+configure something.
+
+| Endpoint | Gives |
+|---|---|
+| `{jobUrl}/wfapi/runs` | Recent runs: id, name, status, start time, duration |
+| `{jobUrl}/{n}/wfapi/describe` | One run's stages: name, status, duration, per-stage links |
+| stage `_links.log` from `describe` | That stage's log text |
+
+Status values are Jenkins' own vocabulary (`SUCCESS`, `FAILED`, `IN_PROGRESS`, `NOT_EXECUTED`,
+`ABORTED`, `UNSTABLE`, `PAUSED_PENDING_INPUT`) and are mapped once, in the plugin, rather than
+leaking into the UI.
+
+## Scope
+
+**In:** a live stage view for the current or most recent run, a short list of recent runs, per-stage
+status and duration, per-stage logs, and an explicit "could not reach CI" state.
+
+**Out, deliberately:** approving input steps, aborting, replaying, artifacts, and anything else that
+writes to a build. Those are where Jenkins' own UI is genuinely better and where getting permissions
+subtly wrong has real consequences. "Open in Jenkins" stays for them.
+
+## Where this lives
+
+**Entirely in `AgilePlanner.Plugins.Jenkins`.** Core gains no endpoint, no table, and no awareness
+that stages exist. A feature this visible landing wholly inside a plugin is the claim the plugin
+architecture makes, so this is a fair test of it.
+
+It also means the run view exists only where the plugin is installed and enabled, which is correct:
+a project with no CI should not have a pipeline run view at all.
+
+## Data flow
+
+Read-through, not stored. **No new database tables in v1.**
+
+```
+browser -> GET api/v1/pipelines/{id}/runs                              (plugin controller)
+           GET api/v1/pipelines/{id}/runs/{buildNumber}
+           GET api/v1/pipelines/{id}/runs/{buildNumber}/stages/{stageId}/log
+        -> resolve the pipeline's linked `job` reference (existing resource graph)
+        -> Jenkins wfapi
+        -> mapped DTOs
+```
+
+Storing run history would mean owning a synchronisation problem - runs aged out by Jenkins'
+retention, renumbered jobs, a build that finishes while nobody is looking - to gain nothing a user
+asked for. Jenkins is the source of truth and it is online; read it.
+
+**Trigger records are the one thing worth persisting later.** The earlier section notes that
+recording who pressed Run, when, and the returned build URL would enable real in-app history. That
+stays out of v1, but it is the natural second step and the only part that genuinely cannot be
+recovered from Jenkins afterwards.
+
+## Identity
+
+Reuse what `TriggerAsync` already does: forward the caller's SSO bearer token, since Jenkins runs
+against the same Keycloak realm, and fall back to the plugin's own credentials only when absent.
+
+**A user who cannot see a job in Jenkins must not see its stages here.** Authorization belongs to
+Jenkins, and proxying every read through a service account would quietly launder it. Project-level
+access is still checked first, in our controller, exactly as the existing pipeline endpoints do.
+
+## Freshness
+
+Polling, not push. A build is a minutes-long thing and does not warrant a socket.
+
+- **While a run is in progress:** poll every 3 seconds.
+- **When the newest run has finished:** stop. Do not poll a page that cannot change.
+- **On mount:** fetch once, so opening the page is immediate rather than up to one interval stale.
+- **After three consecutive failures:** stop and show the unreachable state with a manual retry. A
+  CI outage must not turn every open tab into a request generator.
+
+RTK Query's `pollingInterval` supports this directly. The interval is a function of "is anything
+running", not a constant.
+
+## Degradation
+
+The failure that matters is Jenkins being unreachable or slow, and it must never take the pipeline
+page down with it.
+
+- Stage data is **additive**: the editor and the pipeline list render fully without it.
+- Unreachable CI shows a stated, non-alarming empty state naming what could not be read, plus retry.
+  Not a spinner that never resolves, and not an error dialog.
+- A pipeline with no linked job shows "not linked to CI", as today.
+- A Jenkins without `pipeline-stage-view` degrades to the build-level status we already have, with a
+  note saying so. **Detect that; do not assume the endpoint exists.**
+
+## UI
+
+**On the editor page**, beneath the stage editor: a horizontal strip of the current run's stages in
+definition order, each showing name, state and duration. The strip aligns with the stages above it,
+so the same row means the same thing whether you are editing or watching.
+
+**Stage states** must read at a glance and must not rely on colour alone: pending, running,
+succeeded, failed, skipped, aborted. Running gets motion; failed gets the only strong colour on the
+page.
+
+**Clicking a stage opens its log inline** - a drawer or expanding panel, not a new page, and not a
+modal that hides the strip. This is the single feature that decides whether the Jenkins UI is
+optional, because "which stage failed" is always immediately followed by "why".
+
+**A runs list** shows the last handful for this pipeline: number, trigger time, who triggered it
+where known, result, duration. Selecting one switches the strip to that run. Deliberately small -
+orientation, not an audit log.
+
+**"Open in Jenkins" stays**, less prominently. The goal is that it stops being the first thing
+anyone clicks, not that it disappears.
+
+## Testing
+
+The existing suites are the wrong shape for this, and it needs three layers:
+
+- **Status mapping** is a pure function over Jenkins' vocabulary. Table-driven tests in the plugin's
+  own test project, including the values easiest to forget: `NOT_EXECUTED`,
+  `PAUSED_PENDING_INPUT`, and an unrecognised string, which must map to something rather than throw.
+- **The controller** wants what the plugin admin endpoints just got: an unauthenticated caller
+  refused, a caller without project access refused, and a pipeline with no linked job answered
+  cleanly rather than with a 500.
+- **The unreachable path must be exercised deliberately.** A stubbed runner that times out, and an
+  assertion that the page still renders. This is the branch most likely to be written once and never
+  executed, and behaving well on a bad day is its entire purpose.
+
+## Open questions
+
+1. **Are `wfapi` stage ids stable within a run?** The log endpoint keys off them. Confirm before
+   building navigation on them.
+2. **How much log?** Stage logs can be enormous. Proposal: tail the last N KB with an explicit
+   "open the full log in Jenkins", rather than streaming megabytes into a drawer.
+3. **Does the strip follow the definition or the run?** They disagree when the Jenkinsfile changed
+   after a run started. Proposal: the run, always, with the definition's stages used only for the
+   not-yet-run case. A view of history must not be rewritten by an edit.
+4. **Multi-branch and parameterised jobs** are not addressed here and likely need their own pass.
