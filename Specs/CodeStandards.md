@@ -289,6 +289,14 @@ The tell was visible in the imports before anyone read the folder. Five files im
 importing a namespace whose name has nothing to do with what it takes from it is the symptom of
 this**, and it is worth noticing, because the compiler never will.
 
+`Dtos.Planner` is the same story at a larger scale, and is being unpicked rather than left. The
+reference graph moved to `Dtos.Resources` and test plans and runs to `Dtos.TestManagement`, which
+took 21 types out of it; 14 files that imported `Dtos.Planner` then stopped needing it altogether,
+having only ever wanted resources or tests from it. What remains - cards, boards, sprints, projects,
+programs, requirements - is genuinely one interrelated planning domain, and splitting it further
+would mostly add `using` lines. Being a large namespace is not the problem; being several subjects
+is.
+
 **Do not file a type by proximity.** "Nearest existing folder", "where the related controller
 already imports from", and "somewhere administrative" are not subjects. If nothing in the project
 names the subject you are adding, that is the signal to create the namespace, not to round to the

@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using AutoMapper;
 
 namespace AgilePlanner.ApiService.Services;
 
@@ -21,7 +22,8 @@ public class ProjectMemberService(
     IUserRepository _users,
     IProjectRepository _projects,
     ProjectGraphCache _projectGraph,
-    ILogger<ProjectMemberService> _logger) : IProjectMemberService
+    ILogger<ProjectMemberService> _logger,
+    IMapper _mapper) : IProjectMemberService
 {
     /// <summary>
     /// Resolves the application user id for the signed-in principal. Tries the Keycloak
@@ -265,7 +267,7 @@ public class ProjectMemberService(
     public async Task<IReadOnlyList<ProjectMemberDto>> ListAsync(long projectId)
     {
         var members = await _members.GetByProjectAsync(projectId);
-        return members.Select(ToDto).ToList();
+        return _mapper.Map<List<ProjectMemberDto>>(members);
     }
 
     public async Task<ProjectMemberDto?> AddAsync(long projectId, AddProjectMemberDto dto)
@@ -282,7 +284,7 @@ public class ProjectMemberService(
             existing.Role = (ProjectRole)dto.Role;
             await _members.UpdateAsync(existing);
             existing.User = user;
-            return ToDto(existing);
+            return _mapper.Map<ProjectMemberDto>(existing);
         }
 
         var member = await _members.AddAsync(new ProjectMember
@@ -292,7 +294,7 @@ public class ProjectMemberService(
             Role = (ProjectRole)dto.Role,
         });
         member.User = user;
-        return ToDto(member);
+        return _mapper.Map<ProjectMemberDto>(member);
     }
 
     public async Task<bool> UpdateRoleAsync(long projectId, Guid userId, int role)
@@ -330,25 +332,4 @@ public class ProjectMemberService(
         return await _members.RemoveAsync(projectId, userId);
     }
 
-    private static ProjectMemberDto ToDto(ProjectMember m) => new()
-    {
-        ProjectId = m.ProjectId,
-        UserId = m.UserId,
-        Username = m.User?.Username ?? "",
-        Email = m.User?.Email ?? "",
-        DisplayName = DisplayName(m.User),
-        ProfileImageUrl = m.User?.ProfileImageUrl,
-        Role = (int)m.Role,
-    };
-
-    private static string DisplayName(DataAccess.PlannerContext.Entities.Account.User? u)
-    {
-        if (u is null)
-        {
-            return "";
-        }
-
-        var full = $"{u.FirstName} {u.LastName}".Trim();
-        return string.IsNullOrWhiteSpace(full) ? u.Username : full;
-    }
 }

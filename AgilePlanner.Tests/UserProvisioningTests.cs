@@ -30,7 +30,8 @@ public class UserProvisioningTests : IDisposable
         new UserRepository(_db),
         new ProjectRepository(_db),
         new ProjectGraphCache(new ProjectRepository(_db)),
-        NullLogger<ProjectMemberService>.Instance);
+        NullLogger<ProjectMemberService>.Instance,
+        TestMapper.Instance);
 
     private static ClaimsPrincipal Principal(params (string Type, string Value)[] claims) =>
         new(new ClaimsIdentity(claims.Select(c => new Claim(c.Type, c.Value)), "test"));

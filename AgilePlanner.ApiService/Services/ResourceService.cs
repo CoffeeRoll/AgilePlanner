@@ -4,13 +4,14 @@ using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Resources.Providers;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
-using AgilePlanner.Dtos.Planner;
+using AgilePlanner.Dtos.Resources;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AutoMapper;
 
 namespace AgilePlanner.ApiService.Services;
 
@@ -30,7 +31,8 @@ public class ResourceService(
     IRequirementRepository _requirements,
     ITestPlanRepository _testPlans,
     ResourceProviderRegistry _registry,
-    ILogger<ResourceService> _logger) : IResourceService, IResourceGraph
+    ILogger<ResourceService> _logger,
+    IMapper _mapper) : IResourceService, IResourceGraph
 {
     public async Task<long?> GetProjectIdForCardAsync(long cardId)
         => (await _cards.GetByIdAsync(cardId))?.ProjectId;
@@ -139,7 +141,7 @@ public class ResourceService(
         long projectId, IReadOnlyCollection<string> urls, CancellationToken ct)
     {
         var refs = await _resources.GetRefsByUrlsAsync(projectId, urls);
-        return refs.ToDictionary(kv => kv.Key, kv => ToDto(kv.Value));
+        return refs.ToDictionary(kv => kv.Key, kv => _mapper.Map<ResourceRefDto>(kv.Value));
     }
 
     /// <summary>Shared edge listing for any subject node (card, requirement, future types).</summary>
@@ -176,7 +178,7 @@ public class ResourceService(
                 Id = link.Id,
                 Relation = link.Relation,
                 Direction = outgoing ? "outgoing" : "incoming",
-                Resource = ToDto(other),
+                Resource = _mapper.Map<ResourceRefDto>(other),
             });
         }
         return result;
@@ -220,7 +222,7 @@ public class ResourceService(
             Id = link.Id,
             Relation = link.Relation,
             Direction = "outgoing",
-            Resource = ToDto(targetRef),
+            Resource = _mapper.Map<ResourceRefDto>(targetRef),
         };
     }
 
@@ -229,7 +231,7 @@ public class ResourceService(
     public async Task<ResourceRefDto?> ResolveAsync(long projectId, string input, CancellationToken ct)
     {
         var descriptor = await _registry.ResolveAsync(input, projectId, ct);
-        return descriptor is null ? null : ToDto(descriptor, projectId);
+        return descriptor is null ? null : Preview(descriptor, projectId);
     }
 
     public async Task<ResourceRefDto?> RefreshAsync(long refId, CancellationToken ct)
@@ -247,7 +249,7 @@ public class ResourceService(
             ApplyDescriptor(reference, descriptor);
             reference = await _resources.UpdateRefAsync(reference);
         }
-        return ToDto(reference);
+        return _mapper.Map<ResourceRefDto>(reference);
     }
 
     public async Task<ResourceContentDto?> GetContentAsync(long refId, CancellationToken ct)
@@ -299,7 +301,7 @@ public class ResourceService(
         return hits.Select(h => new ResourceSearchResultDto
         {
             Input = h.Input,
-            Resource = ToDto(h.Descriptor, projectId),
+            Resource = Preview(h.Descriptor, projectId),
         }).ToList();
     }
 
@@ -383,35 +385,18 @@ public class ResourceService(
         }
     }
 
-    private static ResourceRefDto ToDto(ResourceRef r) => new()
+    /// <summary>
+    /// A descriptor the resolve endpoint has not persisted, as a DTO.
+    /// </summary>
+    /// <remarks>
+    /// The profile leaves ProjectId alone because a descriptor does not carry one: it is the
+    /// caller's context, supplied by whoever asked for the resolve.
+    /// </remarks>
+    private ResourceRefDto Preview(ResourceDescriptor descriptor, long projectId)
     {
-        Id = r.Id,
-        ProjectId = r.ProjectId,
-        Provider = r.Provider,
-        Kind = r.Kind,
-        Uri = r.Uri,
-        Url = r.Url,
-        ExternalId = r.ExternalId,
-        Title = r.Title,
-        Status = r.Status,
-        MetadataJson = r.MetadataJson,
-        LastSyncedAt = r.LastSyncedAt,
-    };
-
-    /// <summary>Preview DTO for an unpersisted descriptor (resolve endpoint).</summary>
-    private static ResourceRefDto ToDto(ResourceDescriptor d, long projectId) => new()
-    {
-        Id = 0,
-        ProjectId = projectId,
-        Provider = d.Provider,
-        Kind = d.Kind,
-        Uri = d.Uri,
-        Url = d.Url,
-        ExternalId = d.ExternalId,
-        Title = d.Title,
-        Status = d.Status,
-        MetadataJson = d.MetadataJson,
-        LastSyncedAt = d.Synced ? DateTime.UtcNow : null,
-    };
+        var dto = _mapper.Map<ResourceRefDto>(descriptor);
+        dto.ProjectId = projectId;
+        return dto;
+    }
 }
 #pragma warning restore CS0618

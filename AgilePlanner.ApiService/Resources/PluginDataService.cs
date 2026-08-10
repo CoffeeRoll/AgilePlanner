@@ -3,6 +3,7 @@ using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
+using AgilePlanner.Dtos.Resources;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
 using System;

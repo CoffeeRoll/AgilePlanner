@@ -1,7 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
-namespace AgilePlanner.Dtos.Planner
+namespace AgilePlanner.Dtos.Resources
 {
     /// <summary>A node in the reference graph: any addressable resource, internal or external.</summary>
     public class ResourceRefDto

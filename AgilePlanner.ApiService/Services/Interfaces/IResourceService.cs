@@ -1,4 +1,4 @@
-﻿using AgilePlanner.Dtos.Planner;
+﻿using AgilePlanner.Dtos.Resources;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
