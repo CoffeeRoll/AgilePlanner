@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -41,7 +41,7 @@ public sealed class CardTypeInfo
 
     public string Name { get; init; } = string.Empty;
 
-    /// <summary>Chip color as a hex string. Not yet wired to rendering — the frontend still uses
+    /// <summary>Chip color as a hex string. Not yet wired to rendering - the frontend still uses
     /// its semantic palette until the custom-type step turns this on.</summary>
     public string Color { get; init; } = "#757575";
 
@@ -69,7 +69,7 @@ public sealed class CardTypeInfo
 
 /// <summary>
 /// The built-in card types, in code, as the single source of truth for their capabilities.
-/// Built-ins are immutable, so they don't need a table yet — the custom-type step introduces
+/// Built-ins are immutable, so they don't need a table yet - the custom-type step introduces
 /// persistence and folds these in as seeded rows. Keep this in sync with Specs/CardTypes.md.
 /// </summary>
 public static class BuiltInCardTypes

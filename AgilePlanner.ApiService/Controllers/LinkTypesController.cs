@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Controllers;
 
-/// <summary>Application-level link relations — one shared pool for every project. Reading is
+/// <summary>Application-level link relations - one shared pool for every project. Reading is
 /// open to all users (editors need the labels); managing the pool is a system-admin concern
 /// (the System settings page).</summary>
 [ApiController]

@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -13,7 +13,7 @@ namespace AgilePlanner.ApiService.Services;
 
 /// <summary>
 /// Program hierarchy management (attach/detach children) and the program master timeline.
-/// Progress at the program level is measured in TASKS COMPLETED — story points are
+/// Progress at the program level is measured in TASKS COMPLETED - story points are
 /// deliberately not considered (Specs/Programs.md).
 /// </summary>
 public class ProgramService(

@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using Microsoft.EntityFrameworkCore;
@@ -53,7 +53,7 @@ namespace AgilePlanner.ApiService.Repositories
             return await _dbSet.Include(u => u.Projects).ToListAsync();
         }
 
-        /// <summary>Typeahead search by name, username, or email — capped, so user dropdowns
+        /// <summary>Typeahead search by name, username, or email - capped, so user dropdowns
         /// never pull the whole user table.</summary>
         public async Task<IReadOnlyList<User>> SearchAsync(string term, int limit)
         {

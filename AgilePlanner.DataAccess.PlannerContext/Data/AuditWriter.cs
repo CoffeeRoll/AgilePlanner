@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using System;
@@ -11,7 +11,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data;
 
 /// <summary>
 /// Turns EF's change tracker into <see cref="AuditEntry"/> rows. Sits at the single chokepoint every
-/// write already passes through, so the trail cannot be bypassed by forgetting to call something —
+/// write already passes through, so the trail cannot be bypassed by forgetting to call something -
 /// which is the whole point of doing it here rather than in each service.
 /// </summary>
 internal static class AuditWriter
@@ -92,7 +92,7 @@ internal static class AuditWriter
         }
     }
 
-    /// <summary>All current values — used for creates and deletes, where "what changed" is
+    /// <summary>All current values - used for creates and deletes, where "what changed" is
     /// "everything".</summary>
     private static JsonObject DescribeCurrent(EntityEntry entry)
     {
@@ -180,12 +180,12 @@ internal static class AuditWriter
     }
 
     /// <summary>Whether a property's VALUE must never be recorded. Keyed off the property NAME, so
-    /// it holds for entities that don't exist yet — no core entity has a matching property today,
+    /// it holds for entities that don't exist yet - no core entity has a matching property today,
     /// which is precisely why this must not quietly stop working.</summary>
     internal static bool IsSensitive(string propertyName)
         => SensitiveNameFragments.Any(f => propertyName.Contains(f, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Values are stored as JSON, with sensitive ones redacted rather than recorded —
+    /// <summary>Values are stored as JSON, with sensitive ones redacted rather than recorded -
     /// an audit log is read by more people than the table it describes.</summary>
     private static JsonNode? ToNode(string propertyName, object? value)
     {

@@ -1,4 +1,4 @@
-using AgilePlanner.Dtos.Planner;
+﻿using AgilePlanner.Dtos.Planner;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -10,11 +10,11 @@ namespace AgilePlanner.PluginSdk;
 /// Host-implemented, subject-agnostic access to the reference graph, so a feature plugin's entities
 /// can be first-class graph nodes without the host knowing the entity type. The subject is always
 /// identified by its canonical URI (e.g. <c>agileplanner://myfeature/{id}</c>) or a full
-/// <see cref="ResourceDescriptor"/> — never by a per-entity core method.
+/// <see cref="ResourceDescriptor"/> - never by a per-entity core method.
 /// </summary>
 /// <remarks>
 /// Superseded for plugins by <see cref="IGraphData"/> (via <see cref="IPluginData{TPlugin}"/>). The
-/// difference is not ergonomics: this interface performs NO permission check of its own — it was
+/// difference is not ergonomics: this interface performs NO permission check of its own - it was
 /// written to trust the calling plugin's controller to have done it. That is exactly the assumption
 /// Specs/PluginDataAccess.md exists to remove.
 /// </remarks>
@@ -31,7 +31,7 @@ public interface IResourceGraph
 
     /// <summary>Same as <see cref="AttachAsync(long, ResourceDescriptor, AttachResourceDto, string, CancellationToken)"/>,
     /// but the SUBJECT is itself resolved from raw input (a ref like "REQ-7", a URL, …) through the
-    /// provider registry — so a plugin can link subjects owned elsewhere without describing them.
+    /// provider registry - so a plugin can link subjects owned elsewhere without describing them.
     /// Null when either side fails to resolve.</summary>
     Task<ResourceLinkDto?> AttachAsync(
         long projectId, string subjectInput, AttachResourceDto input, string createdBy, CancellationToken ct);
@@ -48,7 +48,7 @@ public interface IResourceGraph
     /// current build status). Null when the ref doesn't exist.</summary>
     Task<ResourceRefDto?> RefreshAsync(long refId, CancellationToken ct);
 
-    /// <summary>The refs whose browser <c>Url</c> is one of <paramref name="urls"/>, keyed by url —
+    /// <summary>The refs whose browser <c>Url</c> is one of <paramref name="urls"/>, keyed by url -
     /// a batched lookup for list enrichment (e.g. each row's linked external resource by stored url).</summary>
     Task<IReadOnlyDictionary<string, ResourceRefDto>> GetRefsByUrlsAsync(
         long projectId, IReadOnlyCollection<string> urls, CancellationToken ct);

@@ -1,4 +1,4 @@
-using AgilePlanner.Dtos.Planner;
+﻿using AgilePlanner.Dtos.Planner;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -10,7 +10,7 @@ namespace AgilePlanner.PluginSdk;
 /// Host-implemented, READ-ONLY access to work items for plugins whose feature references them
 /// (e.g. an estimation ceremony pointing a card). Always project-scoped: a plugin passes the
 /// project it has already authorized the caller for, and the host returns the item only if it
-/// actually belongs there — so a crafted request can never reach across projects.
+/// actually belongs there - so a crafted request can never reach across projects.
 /// </summary>
 /// <remarks>
 /// Returns the app's canonical work-item wire shape (<see cref="CardDto"/> from
@@ -30,7 +30,7 @@ public interface IWorkItemAccess
 }
 
 /// <summary>
-/// Host-implemented, NARROW estimate write — deliberately the only mutation of core work items
+/// Host-implemented, NARROW estimate write - deliberately the only mutation of core work items
 /// exposed to plugins. Scoped to the story-points field so a plugin can never touch anything else
 /// on a card, and project-scoped for the same reason as <see cref="IWorkItemAccess"/>.
 /// </summary>
@@ -45,7 +45,7 @@ public interface IEstimateWriter
 }
 
 /// <summary>A user's display identity, as plugins may see it.</summary>
-/// <remarks>Presentation only — deliberately NO email, role, or account state. A plugin that
+/// <remarks>Presentation only - deliberately NO email, role, or account state. A plugin that
 /// legitimately needs emails gets them from the client, which already holds them (the pattern the
 /// member-contacts flow uses).</remarks>
 public sealed record UserSummary(Guid Id, string DisplayName, string? ProfileImageUrl);

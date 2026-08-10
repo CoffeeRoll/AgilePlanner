@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 
@@ -16,7 +16,7 @@ public class PluginSetting
 {
     public long Id { get; set; }
 
-    /// <summary>The plugin's <c>IAgilePlannerPlugin.Name</c> — the same string the enable switch
+    /// <summary>The plugin's <c>IAgilePlannerPlugin.Name</c> - the same string the enable switch
     /// and capability grants key on.</summary>
     public string PluginName { get; set; } = string.Empty;
 
@@ -29,7 +29,7 @@ public class PluginSetting
     /// plugin does not discard its configuration.</summary>
     public string Key { get; set; } = string.Empty;
 
-    /// <summary>The stored value. Ciphertext when <see cref="IsSecret"/> — see PluginSettingsStore,
+    /// <summary>The stored value. Ciphertext when <see cref="IsSecret"/> - see PluginSettingsStore,
     /// which is the only thing that should read this property directly.</summary>
     public string Value { get; set; } = string.Empty;
 

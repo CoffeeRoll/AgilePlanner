@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Services;
 
 /// <summary>Card-to-card associations (dependencies and related work), including links across
-/// projects — the caller's project visibility is enforced when listing.</summary>
+/// projects - the caller's project visibility is enforced when listing.</summary>
 public class CardLinkService(
     ICardLinkRepository _links,
     ICardRepository _cards,
@@ -52,7 +52,7 @@ public class CardLinkService(
 
     /// <summary>Creates a link; returns null when invalid (missing cards, self-link,
     /// unknown/invisible link type, or a duplicate in either direction). Cross-project links
-    /// are allowed — the controller verifies the caller can see the target project.</summary>
+    /// are allowed - the controller verifies the caller can see the target project.</summary>
     public async Task<CardLinkDto?> AddAsync(CreateCardLinkDto dto)
     {
         if (dto.SourceCardId == dto.TargetCardId)

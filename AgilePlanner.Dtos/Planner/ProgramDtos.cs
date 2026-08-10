@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
@@ -59,7 +59,7 @@ namespace AgilePlanner.Dtos.Planner
         public int DoneTasks { get; set; }
         public int TotalTasks { get; set; }
 
-        /// <summary>The card itself is completed (its workflow state is Closed) — drives
+        /// <summary>The card itself is completed (its workflow state is Closed) - drives
         /// milestone check-off and overdue detection on the timeline.</summary>
         public bool Completed { get; set; }
     }

@@ -1,4 +1,4 @@
-namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 /// <summary>
 /// The workflow style of a project. Drives which board template (default columns)
@@ -23,7 +23,7 @@ public enum ProjectType
 
     /// <summary>
     /// An enterprise program: a pure planning/visibility environment that parents other
-    /// projects and programs. No boards, sprints, or backlog — its work items are Program
+    /// projects and programs. No boards, sprints, or backlog - its work items are Program
     /// Epics and Milestones planned on the program timeline, and its dashboard rolls up
     /// child project progress (by tasks completed).
     /// </summary>

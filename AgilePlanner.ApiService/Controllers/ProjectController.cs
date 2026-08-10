@@ -65,7 +65,7 @@ public class ProjectController(
 
     // ---- Favorites ----
     // A personal star that pins the project to the top of the caller's dashboard. Gated on
-    // read access, so you can only star what you can actually see — and a project that later
+    // read access, so you can only star what you can actually see - and a project that later
     // turns private drops the stars of everyone who loses access (see ProjectService).
 
     [HttpPut("{id:long}/favorite")]
@@ -184,7 +184,7 @@ public class ProjectController(
 
     /// <summary>
     /// A project admin narrowing what a plugin may do here, and deciding whether it may act with
-    /// NO USER present. The latter is off by default and is this project's call alone — system-level
+    /// NO USER present. The latter is off by default and is this project's call alone - system-level
     /// approval says the plugin may do a thing somewhere, not that it may do it here unattended
     /// (Specs/PluginDataAccess.md D1).
     /// </summary>

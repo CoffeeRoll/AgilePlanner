@@ -14,7 +14,7 @@ namespace AgilePlanner.Tests;
 /// Worth testing precisely because both ways of getting it wrong look the same from a green build:
 /// a gate that never fires leaves the silent-skew failure it was written to prevent, and a gate
 /// that fires too eagerly refuses working plugins over a patch difference. Neither shows up until
-/// a plugin built elsewhere meets a host built here — which is the situation the gate exists for
+/// a plugin built elsewhere meets a host built here - which is the situation the gate exists for
 /// and the one that is hardest to reproduce.
 /// </remarks>
 public class PluginContractVersionTests
@@ -100,17 +100,17 @@ public class PluginContractVersionTests
     public void ARealAssemblyOnTheContractPassesAgainstTheRealHost()
     {
         // Guards the guard. Every assertion above uses invented versions, so all of them would
-        // still pass if `Gated` named assemblies nothing actually references — and the gate would
+        // still pass if `Gated` named assemblies nothing actually references - and the gate would
         // be inert. This runs it over a real reference table, against this host's real versions.
         //
         // The subject used to be a first-party plugin; those live in their own repository now, so
-        // this uses the SDK's data half — a genuine consumer of the gated set, in the same
+        // this uses the SDK's data half - a genuine consumer of the gated set, in the same
         // relationship to it a plugin has.
         var referenced = typeof(PluginDatabase).Assembly.GetReferencedAssemblies();
 
         // At least one GATED name must appear, or this proves nothing. Not AgilePlanner.PluginSdk
         // specifically: the compiler omits a reference whose types are never used, and the data
-        // helpers happen not to use any — so naming it would assert something about the compiler
+        // helpers happen not to use any - so naming it would assert something about the compiler
         // rather than about the gate.
         Assert.Contains(referenced, r => PluginContractVersions.Gated.Contains(r.Name));
         Assert.Null(PluginContractVersions.FindSkew(referenced, PluginContractVersions.HostVersionOf));

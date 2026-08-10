@@ -23,7 +23,7 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<IReadOnlyList<CardDto>> GetByProjectAsync(long projectId);
 
         /// <summary>
-        /// The project's CONTAINER cards (epics, and any custom type that can hold children —
+        /// The project's CONTAINER cards (epics, and any custom type that can hold children -
         /// never timeline markers), each enriched with its contents roll-up.
         /// </summary>
         /// <remarks>
@@ -33,14 +33,14 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// </remarks>
         Task<EpicsResultDto> GetEpicsAsync(long projectId);
 
-        /// <summary>The work inside one epic — or, with a null epicId, the work in no epic at all
+        /// <summary>The work inside one epic - or, with a null epicId, the work in no epic at all
         /// (the bucket where things go missing). Same predicate as the roll-up.</summary>
         Task<IReadOnlyList<CardDto>> GetEpicItemsAsync(long projectId, long? epicId);
 
         /// <summary>The project's archive: soft-deleted cards, or closed work.</summary>
         Task<IReadOnlyList<CardDto>> GetArchivedAsync(long projectId, bool deleted);
 
-        /// <summary>The project owning a DELETED card — the permission gate for restore, which by
+        /// <summary>The project owning a DELETED card - the permission gate for restore, which by
         /// definition acts on rows every other lookup hides (so <c>GetProjectIdAsync</c> returns
         /// null for them and would refuse every restore).</summary>
         Task<long?> GetDeletedProjectIdAsync(long id);
@@ -57,7 +57,7 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<CardDto?> RestoreAsync(long id);
         Task<IReadOnlyList<CardDto>> GetBySprintAsync(long sprintId);
         Task<long?> GetProjectIdAsync(long cardId);
-        /// <summary>The card's project id and built-in type only — for permission gates, which
+        /// <summary>The card's project id and built-in type only - for permission gates, which
         /// don't need the enriched DTO. The type is null for a custom type.</summary>
         Task<(long ProjectId, CardType? BuiltInType)?> GetProjectAndTypeAsync(long cardId);
         Task<CardDto?> GetDtoAsync(long id);

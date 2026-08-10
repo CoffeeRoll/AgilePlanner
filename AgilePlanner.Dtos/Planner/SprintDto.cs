@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace AgilePlanner.Dtos.Planner
 {
@@ -21,7 +21,7 @@ namespace AgilePlanner.Dtos.Planner
         /// browse list never fetches a sprint's cards just to draw a progress bar.</summary>
         public int ItemCount { get; set; }
 
-        /// <summary>How many of those items are complete — the "tasks" measure's numerator.</summary>
+        /// <summary>How many of those items are complete - the "tasks" measure's numerator.</summary>
         public int DoneItemCount { get; set; }
 
         /// <summary>Live story-point sum, and how much of it is complete. Raw numbers on purpose:

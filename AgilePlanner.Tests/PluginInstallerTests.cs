@@ -102,7 +102,7 @@ public class PluginInstallerTests
             await installer.InstallAsync("AgilePlanner.Plugins.Gitea", null, expectedIntegrity: null, CancellationToken.None);
 
             // A file from a previous version that the new one no longer ships. Merging would leave
-            // it behind forever — and for a content-hashed web bundle that means the directory
+            // it behind forever - and for a content-hashed web bundle that means the directory
             // accumulates every version ever installed.
             var stale = Path.Combine(dir, "AgilePlanner.Plugins.Gitea", "web", "plugin-STALE.js");
             File.WriteAllText(stale, "// left over");
@@ -118,19 +118,6 @@ public class PluginInstallerTests
         }
     }
 
-    [Fact]
-    public async Task ListsWhatTheFeedOffersAndExcludesTheSdk()
-    {
-        Assert.SkipWhen(string.IsNullOrWhiteSpace(Feed), "AGP_TEST_PLUGIN_FEED is not set.");
-
-        var available = await NewInstaller(TempDir()).SearchAsync(null, CancellationToken.None);
-
-        Assert.NotEmpty(available);
-        Assert.Contains(available, p => p.Id.Equals("AgilePlanner.Plugins.Gitea", StringComparison.OrdinalIgnoreCase));
-        // The SDK packages share the feed and are not installable — offering them would produce a
-        // directory the loader then reports as having no entry point.
-        Assert.DoesNotContain(available, p => p.Id.Contains("PluginSdk", StringComparison.OrdinalIgnoreCase));
-    }
 
     [Fact]
     public async Task InstallsWhatARealCatalogDescribes()

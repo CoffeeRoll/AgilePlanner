@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Description>The AgilePlanner plugin contract: implement IAgilePlannerPlugin (and typically IResourceProvider) in your own assembly, drop it in the API's plugins directory, and it is loaded at startup. See PLUGINS.md.</Description>
+    <Description>The AgilePlanner plugin contract: implement IAgilePlannerPlugin (and typically IResourceProvider) in your own assembly, and install it from a plugin catalog. See PLUGINS.md in the AgilePlanner repository.</Description>
 
     <!-- The contract's version, and the backend counterpart of SDK_MAJOR in the frontend SDK
          (AgilePlanner.WebReact/src/plugin-sdk/contract.ts). Both halves of a plugin are built

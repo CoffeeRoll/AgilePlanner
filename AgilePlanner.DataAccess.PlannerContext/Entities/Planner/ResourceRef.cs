@@ -1,10 +1,10 @@
-using System;
+﻿using System;
 
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 /// <summary>
 /// The common asset node of the reference graph: a project-scoped handle to *anything
-/// addressable* — an internal card, an external tool's resource, a plain URL, or any
+/// addressable* - an internal card, an external tool's resource, a plain URL, or any
 /// resource a plugin provider understands. Nodes are deduplicated per project by canonical
 /// <see cref="Uri"/>, and <see cref="ResourceLink"/> edges connect them, so "task AGP-12
 /// references PR mytool://team/app/pull/7" and future relations all live in one graph.
@@ -14,7 +14,7 @@ public class ResourceRef
     public long Id { get; set; }
 
     /// <summary>Owning project. The same external resource referenced from two projects is two
-    /// nodes — this keeps permissions and caching strictly project-scoped.</summary>
+    /// nodes - this keeps permissions and caching strictly project-scoped.</summary>
     public long ProjectId { get; set; }
 
     /// <summary>Key of the provider plugin that resolved (and can refresh) this resource,

@@ -18,7 +18,7 @@ namespace AgilePlanner.Tests;
 /// </summary>
 /// <remarks>
 /// Served over real HTTP from an in-process listener rather than mocked, because the behaviour
-/// worth pinning is what happens to a catalog that does not answer — and a mock that is told to
+/// worth pinning is what happens to a catalog that does not answer - and a mock that is told to
 /// throw proves only that the code handles the exception it was told to throw.
 /// </remarks>
 public class PluginCatalogReaderTests : IDisposable
@@ -157,7 +157,7 @@ public class PluginCatalogReaderTests : IDisposable
         var newest = plugin.Versions.First();
         Assert.False(newest.Compatible);
         Assert.Contains("requires plugin SDK 99", newest.IncompatibleReason);
-        // An incompatible version is still LISTED — hiding it makes an administrator looking for a
+        // An incompatible version is still LISTED - hiding it makes an administrator looking for a
         // version they know exists conclude the catalog is broken.
         Assert.Equal(2, plugin.Versions.Count);
 

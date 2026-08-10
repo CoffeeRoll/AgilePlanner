@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Data;
+﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using System;
@@ -11,7 +11,7 @@ namespace AgilePlanner.Tests;
 /// </summary>
 /// <remarks>
 /// This is the prerequisite plugin settings rest on (Specs/FrontendPlugins.md): secrets are
-/// encrypted with this keyring, and the default keeps it in the container filesystem — so an
+/// encrypted with this keyring, and the default keeps it in the container filesystem - so an
 /// upgrade that replaces the container turns every stored secret into undecryptable ciphertext.
 ///
 /// The failure is nasty because encrypting and decrypting both work perfectly within one process,
@@ -45,7 +45,7 @@ public class DataProtectionPersistenceTests
                 .CreateProtector("PluginSettings").Protect(secret);
         }
 
-        // A different provider over the same database — what a replaced container, or a second
+        // A different provider over the same database - what a replaced container, or a second
         // replica, actually is.
         using var second = NewHost(db);
         var recovered = second.GetDataProtectionProvider()
@@ -81,7 +81,7 @@ public class DataProtectionPersistenceTests
 
         // Why Program.cs sets the application name explicitly. It is part of every key's purpose
         // chain, so letting it default to the entry assembly name means renaming the assembly
-        // orphans every secret already stored — with the keyring still sitting right there.
+        // orphans every secret already stored - with the keyring still sitting right there.
         var services = new ServiceCollection();
         services.AddSingleton(db);
         services.AddDataProtection()

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -13,7 +13,7 @@ namespace AgilePlanner.PluginSdk;
 
 /// <summary>
 /// Whether a plugin's schema finished migrating. Its controllers should 503 until <see cref="Ready"/>,
-/// and a failed migration is surfaced via <see cref="Error"/> — so a broken plugin disables only
+/// and a failed migration is surfaced via <see cref="Error"/> - so a broken plugin disables only
 /// itself, never the host. Generic on the context type so several data plugins each get their own.
 /// </summary>
 public sealed class PluginReadiness<TContext> where TContext : DbContext
@@ -24,7 +24,7 @@ public sealed class PluginReadiness<TContext> where TContext : DbContext
 }
 
 /// <summary>
-/// Gives a plugin its OWN PostgreSQL schema with self-run migrations, in one call — no central
+/// Gives a plugin its OWN PostgreSQL schema with self-run migrations, in one call - no central
 /// migrator, no schema string, no core edits. See Specs/PluginArchitecture.md (§A/§D).
 /// </summary>
 public static class PluginDatabase
@@ -33,7 +33,7 @@ public static class PluginDatabase
     /// Registers <typeparamref name="TContext"/> against an <b>auto-derived, per-plugin schema</b>
     /// (see <see cref="PluginSchema"/>) with an isolated migrations-history table, plus a startup
     /// service that migrates it under a Postgres advisory lock (with N API instances exactly one
-    /// migrates and the rest no-op), flips <see cref="PluginReadiness{TContext}"/>, and — on failure —
+    /// migrates and the rest no-op), flips <see cref="PluginReadiness{TContext}"/>, and - on failure -
     /// disables just this plugin. The connection is read from configuration by name (Aspire's
     /// <c>postgresdb</c> by default), so the plugin never handles the connection string itself.
     /// </summary>
@@ -57,7 +57,7 @@ public static class PluginDatabase
     }
 
     /// <summary>Stable 63-bit FNV-1a for the advisory-lock key. Deliberately NOT
-    /// <see cref="string.GetHashCode()"/> — that is randomized per process, so replicas would derive
+    /// <see cref="string.GetHashCode()"/> - that is randomized per process, so replicas would derive
     /// different keys and never serialize against each other.</summary>
     internal static long AdvisoryKey(string s)
     {
@@ -72,7 +72,7 @@ public static class PluginDatabase
 }
 
 /// <summary>Runs <typeparamref name="TContext"/>'s migrations once at startup, serialized across
-/// instances by a Postgres advisory lock, and marks the plugin ready — or, on failure, disabled
+/// instances by a Postgres advisory lock, and marks the plugin ready - or, on failure, disabled
 /// (host and other plugins keep running). See the "first-run log noise" note in the spec: the very
 /// first migration logs a benign history-table probe error that EF catches and recovers from.</summary>
 public sealed class PluginSchemaMigrator<TContext>(

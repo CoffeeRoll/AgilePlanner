@@ -19,7 +19,7 @@ namespace AgilePlanner.ApiService.Resources;
 /// (Specs/FrontendPlugins.md phase 5).
 ///
 /// <para>
-/// A plugin package is not a library — nothing compiles against it. It carries the plugin's
+/// A plugin package is not a library - nothing compiles against it. It carries the plugin's
 /// publish output and its web bundle under <c>plugin/</c>, so installing one is downloading it and
 /// unpacking that single folder. Using NuGet rather than inventing an archive format means
 /// versioning, discovery and hosting already exist.
@@ -28,7 +28,7 @@ namespace AgilePlanner.ApiService.Resources;
 /// <para>
 /// The backend half needs a restart to take effect: assemblies load once at startup into their own
 /// context, and unloading one safely mid-flight is a different problem. The frontend half does
-/// not — the manifest endpoint reads the directory per request, so a page refresh picks it up.
+/// not - the manifest endpoint reads the directory per request, so a page refresh picks it up.
 /// </para>
 /// </summary>
 public sealed class PluginInstaller(
@@ -36,7 +36,7 @@ public sealed class PluginInstaller(
     IConfiguration _configuration,
     ILogger<PluginInstaller> _logger)
 {
-    /// <summary>Where installed plugins go — the same directory the loader probes first.</summary>
+    /// <summary>Where installed plugins go - the same directory the loader probes first.</summary>
     public string? InstallDirectory => _configuration["Plugins:Directory"];
 
     /// <summary>The v3 service index of the feed plugins are installed from.</summary>
@@ -46,10 +46,10 @@ public sealed class PluginInstaller(
 
     /// <summary>
     /// Downloads a plugin package and unpacks it. The directory is named after the package id,
-    /// because that is what the loader keys on — <c>&lt;name&gt;/&lt;name&gt;.dll</c>.
+    /// because that is what the loader keys on - <c>&lt;name&gt;/&lt;name&gt;.dll</c>.
     /// </summary>
     /// <param name="expectedIntegrity">
-    /// The sha384 the catalog says this package has. Verified before anything is unpacked —
+    /// The sha384 the catalog says this package has. Verified before anything is unpacked -
     /// a hash that is carried and not checked looks like a guarantee and is not one.
     /// </param>
     public async Task<InstallResult> InstallAsync(
@@ -57,7 +57,7 @@ public sealed class PluginInstaller(
     {
         // The CALLER'S INPUT is validated before the configuration, deliberately. The id becomes a
         // directory name and a URL segment, so a separator in it is a path traversal carried out
-        // with the API's own permissions — and that should be named as such whatever the server
+        // with the API's own permissions - and that should be named as such whatever the server
         // happens to be configured with. Checking configuration first answered a caller probing
         // for traversal with "no feed is configured", which is both a worse answer and a worse
         // test: it made the rejection depend on the environment.
@@ -112,7 +112,7 @@ public sealed class PluginInstaller(
             {
                 // The bytes are not the ones the catalog describes. That is either a corrupted
                 // download or a feed serving something else, and both mean this must not be
-                // unpacked — the whole point of showing an administrator a plugin's permissions
+                // unpacked - the whole point of showing an administrator a plugin's permissions
                 // is that the thing installed is the thing they were shown.
                 _logger.LogError(
                     "Integrity mismatch for {Package} {Version}: catalog says {Expected}, download is {Actual}",
@@ -150,8 +150,8 @@ public sealed class PluginInstaller(
     /// </para>
     ///
     /// <para>
-    /// The assembly stays loaded until the API restarts — there is no safe way to unload one
-    /// mid-flight — so the plugin keeps working until then. The caller is told, and the pending
+    /// The assembly stays loaded until the API restarts - there is no safe way to unload one
+    /// mid-flight - so the plugin keeps working until then. The caller is told, and the pending
     /// list computes the same fact independently.
     /// </para>
     /// </summary>
@@ -276,8 +276,8 @@ public sealed class PluginInstaller(
                 }
             }
 
-            // Replace rather than merge: leftovers from a previous version — an old hashed bundle,
-            // a dependency since dropped — would otherwise accumulate forever.
+            // Replace rather than merge: leftovers from a previous version - an old hashed bundle,
+            // a dependency since dropped - would otherwise accumulate forever.
             if (Directory.Exists(destination))
             {
                 Directory.Delete(destination, recursive: true);
@@ -293,54 +293,6 @@ public sealed class PluginInstaller(
         }
     }
 
-    /// <summary>Everything in the feed tagged as an AgilePlanner plugin.</summary>
-    public async Task<IReadOnlyList<AvailablePlugin>> SearchAsync(string? query, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(FeedIndex))
-        {
-            return [];
-        }
-
-        var client = _httpFactory.CreateClient("plugin-installer");
-        var search = await ResolveResourceAsync(client, FeedIndex!, "SearchQueryService", ct);
-        if (search is null)
-        {
-            return [];
-        }
-
-        try
-        {
-            // Query by id prefix rather than by the agileplanner-plugin tag: not every feed
-            // indexes tags — this one does not — and the prefix is what the filter below uses
-            // anyway, so the two agree by construction.
-            var url = $"{search}?q={Uri.EscapeDataString(query ?? "AgilePlanner.Plugins")}";
-            using var document = JsonDocument.Parse(await client.GetStringAsync(url, ct));
-            var results = new List<AvailablePlugin>();
-            foreach (var item in document.RootElement.GetProperty("data").EnumerateArray())
-            {
-                var id = item.GetProperty("id").GetString() ?? "";
-                // The feed holds the SDK packages too, and those are not installable.
-                if (!id.StartsWith("AgilePlanner.Plugins.", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-                results.Add(new AvailablePlugin(
-                    id,
-                    item.GetProperty("version").GetString() ?? "",
-                    item.TryGetProperty("description", out var d) ? d.GetString() : null,
-                    PluginCatalog.Plugins.Any(p =>
-                        string.Equals(Path.GetFileName(p.Directory), id, StringComparison.OrdinalIgnoreCase))));
-            }
-            return results;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Could not search the plugin feed.");
-            return [];
-        }
-    }
-
-    public sealed record AvailablePlugin(string Id, string Version, string? Description, bool Installed);
 
     private async Task<string?> ResolveFlatContainerAsync(HttpClient client, string index, CancellationToken ct)
         => await ResolveResourceAsync(client, index, "PackageBaseAddress", ct);

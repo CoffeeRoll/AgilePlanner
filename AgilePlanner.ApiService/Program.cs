@@ -58,7 +58,7 @@ public partial class Program
         // Data Protection keys go in the database, not the container filesystem.
         //
         // The default writes them to ~/.aspnet/DataProtection-Keys and logs that they "may not be
-        // persisted outside of the container" — true and harmless while nothing durable is
+        // persisted outside of the container" - true and harmless while nothing durable is
         // protected, and data loss the moment plugin secrets are (Specs/FrontendPlugins.md).
         //
         // SetApplicationName is deliberate: it is the purpose string every key derives from, so
@@ -70,7 +70,9 @@ public partial class Program
 
         // Add AutoMapper and register profiles from the Profiles assembly.
         // Using typeof(CardProfile).Assembly ensures that all profiles in the same assembly as CardProfile are registered.
-        builder.Services.AddAutoMapper(typeof(CardProfile).Assembly);
+        // Both assemblies: the shared profiles, plus the API's own for types that belong to it
+        // (the plugin catalog shapes, which AgilePlanner.Profiles cannot see).
+        builder.Services.AddAutoMapper(typeof(CardProfile).Assembly, typeof(Program).Assembly);
 
         // Register repositories with the dependency injection container.
         builder.Services.AddScoped<ICardRepository, CardRepository>();
@@ -124,7 +126,7 @@ public partial class Program
         builder.Services.AddScoped<ResourceService>();
         builder.Services.AddScoped<IResourceService>(sp => sp.GetRequiredService<ResourceService>());
         // IResourceGraph is now what IPluginData's Graph area calls THROUGH, after authorizing.
-        // Still injectable directly for out-of-tree plugins mid-migration — see its [Obsolete].
+        // Still injectable directly for out-of-tree plugins mid-migration - see its [Obsolete].
 #pragma warning disable CS0618
         builder.Services.AddScoped<IResourceGraph>(sp => sp.GetRequiredService<ResourceService>());
 #pragma warning restore CS0618
@@ -140,7 +142,7 @@ public partial class Program
         builder.Services.AddScoped<IEstimateWriter, EstimateWriterAdapter>();
 #pragma warning restore CS0618
         // Authorized plugin data access (Specs/PluginDataAccess.md). Every plugin data operation
-        // funnels through PluginAuthorizer — the single implementation of the enforcement rule.
+        // funnels through PluginAuthorizer - the single implementation of the enforcement rule.
         builder.Services.AddScoped<IPluginEnablement, PluginEnablementAdapter>();
         // Installing plugins from a feed (Specs/FrontendPlugins.md phase 5). Its own client so a
         // slow or unreachable feed cannot exhaust the pool the providers share.
@@ -149,7 +151,7 @@ public partial class Program
         builder.Services.AddScoped<PluginCatalogReader>();
 
         // Plugin settings (Specs/FrontendPlugins.md). Scoped, not singleton: resolution reads the
-        // database, and a value changed in the UI has to apply on the next request — which is the
+        // database, and a value changed in the UI has to apply on the next request - which is the
         // entire reason these exist rather than IOptions<T>.
         builder.Services.AddScoped<PluginSettingsStore>();
         builder.Services.AddScoped<IPluginSettingsFactory, PluginSettingsFactory>();
@@ -179,7 +181,7 @@ public partial class Program
 
         // NOTE: whole features can live in FEATURE PLUGINS (see Specs/PluginArchitecture.md): their
         // repositories, services, controllers, resource providers, and database schemas live in the
-        // plugin assembly and register themselves — nothing to wire here.
+        // plugin assembly and register themselves - nothing to wire here.
 
         // Add service defaults & Aspire client integrations.
         builder.AddServiceDefaults();
@@ -187,16 +189,16 @@ public partial class Program
         // Add services to the container.
         builder.Services.AddProblemDetails();
 
-        // Add controllers to the container — INCLUDING controllers contributed by plugins. Plugin
+        // Add controllers to the container - INCLUDING controllers contributed by plugins. Plugin
         // assemblies load in their own AssemblyLoadContext (see PluginLoader) and aren't auto-
         // discovered by MVC, so register each loaded plugin assembly as an application part. This is
         // a generic, one-time seam: any plugin that ships controllers is picked up with no core edit.
-        // A plugin that can't contribute a part is logged and skipped — one bad plugin never breaks
+        // A plugin that can't contribute a part is logged and skipped - one bad plugin never breaks
         // the host (matching the loader's own contract).
         var mvcBuilder = builder.Services.AddControllers(options =>
         {
             // A plugin refusal is a 403 (or a 429), not a 500. Registered here rather than per
-            // controller because plugin controllers arrive as application parts below — anything
+            // controller because plugin controllers arrive as application parts below - anything
             // they have to opt into is something one of them will miss.
             options.Filters.Add<PluginExceptionFilter>();
         });

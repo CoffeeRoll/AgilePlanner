@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text.Json;
 
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
@@ -9,7 +9,7 @@ public static class AuditSource
     /// <summary>A person acting through the app.</summary>
     public const string User = "user";
 
-    /// <summary>A plugin acting on a user's behalf, or on its own — see
+    /// <summary>A plugin acting on a user's behalf, or on its own - see
     /// <see cref="AuditEntry.PluginName"/> and <see cref="AuditEntry.UserId"/>.</summary>
     public const string Plugin = "plugin";
 
@@ -24,14 +24,14 @@ public static class AuditAction
     public const string Updated = "Updated";
 
     /// <summary>Covers both a hard delete and a soft delete (IsDeleted flipped true), because
-    /// the distinction is an implementation detail — the record left the user's world either way.</summary>
+    /// the distinction is an implementation detail - the record left the user's world either way.</summary>
     public const string Deleted = "Deleted";
 }
 
 /// <summary>
 /// One recorded change to one record. Written automatically for EVERY mutation that goes through
 /// <c>ApplicationDbContext</c>, whoever caused it, so "who changed this and when" always has an
-/// answer — and so a plugin acting on core data is attributable (Specs/PluginDataAccess.md §F).
+/// answer - and so a plugin acting on core data is attributable (Specs/PluginDataAccess.md §F).
 /// </summary>
 public class AuditEntry
 {
@@ -40,7 +40,7 @@ public class AuditEntry
     /// <summary>CLR type name of the record ("Card", "Sprint", …).</summary>
     public string EntityName { get; set; } = string.Empty;
 
-    /// <summary>The record's key when it is a single long — 0 for anything else
+    /// <summary>The record's key when it is a single long - 0 for anything else
     /// (see <see cref="EntityKey"/>, which is always populated).</summary>
     public long EntityId { get; set; }
 
@@ -52,7 +52,7 @@ public class AuditEntry
     public string Action { get; set; } = string.Empty;
 
     /// <summary>The acting user's name, or "system" when nobody was present. For a plugin acting
-    /// on a user's behalf this is still the USER — <see cref="PluginName"/> says which software
+    /// on a user's behalf this is still the USER - <see cref="PluginName"/> says which software
     /// carried it out.</summary>
     public string UserId { get; set; } = string.Empty;
 
@@ -62,7 +62,7 @@ public class AuditEntry
     /// <summary>The plugin that performed the change, when one did. Null for direct user action.</summary>
     public string? PluginName { get; set; }
 
-    /// <summary>The owning project, when the record has one — the practical way to read an audit
+    /// <summary>The owning project, when the record has one - the practical way to read an audit
     /// trail ("what happened in this project?").</summary>
     public long? ProjectId { get; set; }
 

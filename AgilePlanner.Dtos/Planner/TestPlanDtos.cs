@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
@@ -19,7 +19,7 @@ namespace AgilePlanner.Dtos.Planner
         /// "imageDataUrl":"…"}, …]); opaque to the server.</summary>
         public string StepsJson { get; set; } = "[]";
 
-        /// <summary>Number of test plans that REFERENCE this set (live links — copied-in uses
+        /// <summary>Number of test plans that REFERENCE this set (live links - copied-in uses
         /// don't count). The blast radius when editing the set. Enriched on LIST responses.</summary>
         public int UsedByPlanCount { get; set; }
 
@@ -123,7 +123,7 @@ namespace AgilePlanner.Dtos.Planner
     }
 
     /// <summary>Replaces a plan's step list: existing ids are updated, missing ids removed,
-    /// null ids added — the editor always saves the whole ordered list.</summary>
+    /// null ids added - the editor always saves the whole ordered list.</summary>
     public class SaveTestPlanStepsDto
     {
         public List<SaveTestPlanStepDto> Steps { get; set; } = new();

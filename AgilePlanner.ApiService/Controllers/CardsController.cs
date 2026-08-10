@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
@@ -33,7 +33,7 @@ public class CardsController(
     }
 
     /// <summary>Program-level planning rights on someone else's card: editors of an ANCESTOR
-    /// PROGRAM may schedule epic-level items and assign Program Epic parents — nothing else.</summary>
+    /// PROGRAM may schedule epic-level items and assign Program Epic parents - nothing else.</summary>
     private async Task<bool> CanPlanCardViaProgram(long cardId)
     {
         var card = await svc.GetProjectAndTypeAsync(cardId);
@@ -89,7 +89,7 @@ public class CardsController(
     }
 
     /// <summary>
-    /// The work inside one epic. Omit <paramref name="epicId"/> for the "no epic" bucket — work
+    /// The work inside one epic. Omit <paramref name="epicId"/> for the "no epic" bucket - work
     /// belonging to no container, which is where things go missing.
     /// </summary>
     [HttpGet("epics/items")]
@@ -501,7 +501,7 @@ public class CardsController(
 
     /// <summary>
     /// The project's archive: closed work, or soft-deleted cards. Reading it needs project access
-    /// only — an archived card is ordinary project data, not a privileged record.
+    /// only - an archived card is ordinary project data, not a privileged record.
     /// </summary>
     [HttpGet("archive")]
     public async Task<IActionResult> GetArchive([FromQuery] long projectId, [FromQuery] string? scope)
@@ -515,7 +515,7 @@ public class CardsController(
     }
 
     /// <summary>
-    /// Brings a deleted card back, to the backlog — the recovery the settings page and the delete
+    /// Brings a deleted card back, to the backlog - the recovery the settings page and the delete
     /// dialog have always promised.
     /// </summary>
     /// <remarks>The gate resolves the project from the DELETED row: the usual card lookup filters

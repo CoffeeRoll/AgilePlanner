@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text;
 
 namespace AgilePlanner.PluginSdk;
@@ -7,17 +7,17 @@ namespace AgilePlanner.PluginSdk;
 /// Derives a plugin's PostgreSQL schema name AUTOMATICALLY from its assembly identity, so plugin
 /// authors never pick a schema string and cannot collide with another plugin. The result is:
 /// <list type="bullet">
-///   <item><b>stable</b> — derived from the (immutable) assembly name, not a per-process random,
+///   <item><b>stable</b> - derived from the (immutable) assembly name, not a per-process random,
 ///     so it survives restarts and never orphans the plugin's data;</item>
-///   <item><b>unique</b> — a readable, sanitized prefix (identifiable in psql) plus a stable
+///   <item><b>unique</b> - a readable, sanitized prefix (identifiable in psql) plus a stable
 ///     short hash of the full assembly name, so even names that sanitize alike stay distinct;</item>
-///   <item><b>a valid PG identifier</b> — lowercase, letter-led, ≤63 chars.</item>
+///   <item><b>a valid PG identifier</b> - lowercase, letter-led, ≤63 chars.</item>
 /// </list>
 /// e.g. <c>AgilePlanner.Plugins.MyFeature</c> → <c>agileplanner_plugins_myfeature_1a2b3c4d</c>.
 /// Always derive it from the <b>concrete DbContext type</b> (never <c>GetType()</c>, which may be an
-/// EF proxy in a different assembly), so the three call sites that must agree — OnModelCreating's
+/// EF proxy in a different assembly), so the three call sites that must agree - OnModelCreating's
 /// <c>HasDefaultSchema</c>, the design-time factory, and <see cref="PluginDatabase.AddPluginDbContext{T}"/>
-/// — compute the identical name. The name is baked into generated migrations, so they MUST match.
+/// - compute the identical name. The name is baked into generated migrations, so they MUST match.
 /// </summary>
 public static class PluginSchema
 {
@@ -53,7 +53,7 @@ public static class PluginSchema
         return $"{prefix}_{hash}";
     }
 
-    /// <summary>Stable 32-bit FNV-1a as 8 hex chars — deterministic across processes (unlike
+    /// <summary>Stable 32-bit FNV-1a as 8 hex chars - deterministic across processes (unlike
     /// <see cref="string.GetHashCode()"/>). Must stay byte-stable: it is baked into migrations.</summary>
     private static string ShortHash(string s)
     {

@@ -14,7 +14,7 @@ public sealed record PluginCaller(PluginActorKind Kind, ClaimsPrincipal? Princip
     public static PluginCaller Plugin() => new(PluginActorKind.Plugin, null);
 
     /// <summary>
-    /// The acting person's name, however the token spells it — null when no user is acting.
+    /// The acting person's name, however the token spells it - null when no user is acting.
     /// </summary>
     /// <remarks>Defined once because the audit trail and the denial log disagreeing about who
     /// someone is helps nobody: bearer tokens often carry no <c>Identity.Name</c>, and reading only
@@ -47,13 +47,13 @@ public interface IPluginGrantStore
     Task<bool> HasCapabilityAsync(string pluginName, long projectId, string capability, CancellationToken ct);
 
     /// <summary>Whether this PROJECT has opted in to letting the plugin act with no user present.
-    /// Default off — see D1/D2.</summary>
+    /// Default off - see D1/D2.</summary>
     Task<bool> IsSystemActorAllowedAsync(string pluginName, long projectId, CancellationToken ct);
 }
 
 /// <summary>
 /// The single place plugin data access is authorized. Everything a plugin can reach funnels through
-/// <see cref="EnsureAsync"/>, so there is exactly one implementation of the rule to review — and one
+/// <see cref="EnsureAsync"/>, so there is exactly one implementation of the rule to review - and one
 /// place a future operation can forget to call, which is why the data accessor never touches a core
 /// service directly.
 /// </summary>
@@ -91,7 +91,7 @@ public sealed class PluginAuthorizer(
     }
 
     /// <summary>
-    /// The same rule, answered rather than thrown — for scoping a search, where "you can't see that
+    /// The same rule, answered rather than thrown - for scoping a search, where "you can't see that
     /// project" means *exclude it*, not *fail the search*. Explicitly naming a project still uses
     /// <see cref="EnsureAsync"/>, so an explicit ask still gets an explicit refusal.
     /// </summary>

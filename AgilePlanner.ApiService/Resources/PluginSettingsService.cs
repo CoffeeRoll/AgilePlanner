@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -17,7 +17,7 @@ public sealed class PluginSettingsFactory(PluginSettingsStore _store) : IPluginS
 ///
 /// <para>
 /// The identity is supplied by the host, and the schema is looked up from the catalog by that
-/// identity — so a plugin reads its own declared keys and nothing else. The isolation is not a
+/// identity - so a plugin reads its own declared keys and nothing else. The isolation is not a
 /// check that could be forgotten; there is simply no way to name another plugin.
 /// </para>
 /// </summary>

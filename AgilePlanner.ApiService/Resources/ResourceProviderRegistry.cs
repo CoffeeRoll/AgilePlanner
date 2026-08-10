@@ -23,7 +23,7 @@ public class ResourceProviderRegistry(
 
     public IReadOnlyList<IResourceProvider> All => _ordered;
 
-    /// <summary>Providers available to one project — the system set minus plugins the
+    /// <summary>Providers available to one project - the system set minus plugins the
     /// project's admins turned off in project settings.</summary>
     public IReadOnlyList<IResourceProvider> ForProject(long projectId) =>
         _ordered.Where(p => gate.IsEnabledForProject(p, projectId)).ToList();
@@ -61,7 +61,7 @@ public class ResourceProviderRegistry(
     }
 
     /// <summary>Typeahead search across every provider plugin, in priority order. A failing
-    /// provider is skipped — search must never break because one backing service is down.</summary>
+    /// provider is skipped - search must never break because one backing service is down.</summary>
     public async Task<IReadOnlyList<ResourceSearchHit>> SearchAsync(
         string query, long projectId, int limit, CancellationToken ct)
     {

@@ -20,7 +20,14 @@ import type {
  * the empty array it imported.
  */
 
-/** Plugins that loaded and constructed successfully, in a deterministic order. */
+/**
+ * Plugins that loaded and constructed successfully, in a deterministic order.
+ *
+ * Nothing in the app reads this - every slot consumes one of the derived collections below. It is
+ * exported because it is the natural handle for "what is actually loaded", which is what a
+ * diagnostic or a future plugin-facing API would want, and because registerPlugins builds it
+ * anyway. Not load-bearing: deleting it would break nothing today.
+ */
 export const frontendPlugins: FrontendPlugin[] = [];
 
 /** Chip colors contributed by plugins, keyed by provider key. */

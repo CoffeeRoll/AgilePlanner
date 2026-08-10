@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Security.Claims;
 using System.Threading.Tasks;
 
@@ -18,7 +18,7 @@ public interface IProjectAccess
     /// another member's leftover state).</summary>
     Task<bool> IsAdminAsync(long projectId, ClaimsPrincipal? principal);
 
-    /// <summary>The caller's stable user id — needed by plugins whose own rows are keyed per
+    /// <summary>The caller's stable user id - needed by plugins whose own rows are keyed per
     /// user (ownership, per-user state). Null when the principal can't be resolved.</summary>
     Task<Guid?> ResolveUserIdAsync(ClaimsPrincipal? principal);
 }

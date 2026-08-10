@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -27,7 +27,7 @@ public class ProjectMemberService(
     /// Resolves the application user id for the signed-in principal. Tries the Keycloak
     /// subject id (the JWT 'sub', which some handlers remap to NameIdentifier) first, then
     /// falls back to matching the preferred_username/name against the seeded app users.
-    /// Creates the profile on first sight — see <see cref="ProvisionAsync"/>.
+    /// Creates the profile on first sight - see <see cref="ProvisionAsync"/>.
     /// </summary>
     public async Task<Guid?> ResolveUserIdAsync(ClaimsPrincipal? principal)
     {
@@ -75,8 +75,8 @@ public class ProjectMemberService(
     /// <para>
     /// The realm IS the user directory: an account exists there or it does not, and there is
     /// no second place to enrol people. Without this, a user added in Keycloak authenticates
-    /// successfully and then has no profile — invisible in the member picker, unassignable,
-    /// and served a 404 from "users/me" — with nothing in the product to fix it.
+    /// successfully and then has no profile - invisible in the member picker, unassignable,
+    /// and served a 404 from "users/me" - with nothing in the product to fix it.
     /// </para>
     /// <para>
     /// This grants no access. A new profile has no project memberships and neither creator
@@ -148,7 +148,7 @@ public class ProjectMemberService(
 
     /// <summary>Read access: any member, any signed-in user when the project is public, or
     /// any member of an ancestor PROGRAM (program membership sees the whole subtree). A
-    /// PROGRAM is additionally readable by members of every project in its subtree — they
+    /// PROGRAM is additionally readable by members of every project in its subtree - they
     /// must see its plan to parent their epics to its Program Epics. Neither hierarchy
     /// grant ever conveys edit rights.</summary>
     public async Task<bool> CanAccessAsync(long projectId, ClaimsPrincipal? principal)
@@ -223,7 +223,7 @@ public class ProjectMemberService(
         return member?.Role == ProjectRole.Admin;
     }
 
-    /// <summary>Member or Admin — Observers see everything but cannot change anything.</summary>
+    /// <summary>Member or Admin - Observers see everything but cannot change anything.</summary>
     public async Task<bool> CanEditAsync(long projectId, ClaimsPrincipal? principal)
     {
         var userId = await ResolveUserIdAsync(principal);
@@ -303,7 +303,7 @@ public class ProjectMemberService(
             return false;
         }
 
-        // Don't allow demoting the last admin — a project must always have one.
+        // Don't allow demoting the last admin - a project must always have one.
         if (member.Role == ProjectRole.Admin && (ProjectRole)role != ProjectRole.Admin
             && await _members.CountAdminsAsync(projectId) <= 1)
         {

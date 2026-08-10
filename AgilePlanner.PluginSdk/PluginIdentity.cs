@@ -1,11 +1,11 @@
-using Microsoft.Extensions.Configuration;
+﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 
 namespace AgilePlanner.PluginSdk;
 
 /// <summary>
-/// The host's handle for one loaded plugin — the key its grants are stored under and the actor
+/// The host's handle for one loaded plugin - the key its grants are stored under and the actor
 /// recorded against everything it does.
 /// </summary>
 /// <remarks>
@@ -22,7 +22,7 @@ public sealed class PluginIdentity
         AssemblyName = assemblyName;
     }
 
-    /// <summary>The plugin's display name — also the key used by the enable/disable switches and
+    /// <summary>The plugin's display name - also the key used by the enable/disable switches and
     /// the capability grants.</summary>
     public string Name { get; }
 
@@ -56,7 +56,7 @@ public sealed class PluginSetupContext
 /// <summary>
 /// Optional richer entry point: implement this instead of (well, as well as)
 /// <see cref="IAgilePlannerPlugin.ConfigureServices"/> to receive the plugin's identity, which is
-/// required for core data access. Plugins that don't need data access can ignore it entirely — the
+/// required for core data access. Plugins that don't need data access can ignore it entirely - the
 /// loader falls back to the original method.
 /// </summary>
 public interface IAgilePlannerPluginWithContext : IAgilePlannerPlugin

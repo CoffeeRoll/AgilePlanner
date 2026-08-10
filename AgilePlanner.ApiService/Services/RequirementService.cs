@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -40,7 +40,7 @@ public class RequirementService(
             return [];
         }
 
-        // "Is anything implementing/documenting this?" — one batched graph query for the whole
+        // "Is anything implementing/documenting this?" - one batched graph query for the whole
         // list, never per requirement.
         var counts = await _resources.GetLinkCountsForSubjectsAsync(
             projectId, requirements.Select(r => SubjectUri(r.Id)).ToList());

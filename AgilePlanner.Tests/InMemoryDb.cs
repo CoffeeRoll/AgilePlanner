@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Data;
+﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using System.Text.Json;
@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// The real <see cref="ApplicationDbContext"/> on EF's in-memory provider — enough for anything whose
+/// The real <see cref="ApplicationDbContext"/> on EF's in-memory provider - enough for anything whose
 /// behaviour lives in the change tracker rather than in SQL.
 /// </summary>
 public static class InMemoryDb

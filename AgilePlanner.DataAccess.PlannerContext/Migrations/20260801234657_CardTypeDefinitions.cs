@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
@@ -41,7 +41,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                 table: "CardTypeDefinitions",
                 column: "ProjectId");
 
-            // 2) Seed the eight built-ins — keep in sync with BuiltInCardTypes. Kind: 0=WorkItem,
+            // 2) Seed the eight built-ins - keep in sync with BuiltInCardTypes. Kind: 0=WorkItem,
             //    1=Container, 2=Marker. Ids equal the CardType enum values.
             migrationBuilder.InsertData(
                 table: "CardTypeDefinitions",
@@ -102,7 +102,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                 name: "IX_Cards_CardTypeId",
                 table: "Cards");
 
-            // Narrow back to the int enum column (custom type ids beyond the enum would be lost —
+            // Narrow back to the int enum column (custom type ids beyond the enum would be lost -
             // this migration is forward-only in practice).
             migrationBuilder.AlterColumn<int>(
                 name: "CardTypeId", table: "Cards", type: "integer", nullable: false,

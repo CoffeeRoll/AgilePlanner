@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -38,7 +38,7 @@ public class TestPlanService(
             return null;
         }
         var dto = ToDto(plan);
-        // Steps ride on single-plan GETs only — they carry images and would bloat lists.
+        // Steps ride on single-plan GETs only - they carry images and would bloat lists.
         dto.Steps = (await _testPlans.GetStepsAsync(id)).Select(ToStepDto).ToList();
         return dto;
     }
@@ -59,7 +59,7 @@ public class TestPlanService(
             var template = await _stepTemplates.GetByIdAsync(templateId);
             if (template is null)
             {
-                continue; // the set was deleted — nothing to run for this entry
+                continue; // the set was deleted - nothing to run for this entry
             }
             foreach (var c in ParseSet(template.StepsJson))
             {

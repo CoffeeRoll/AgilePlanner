@@ -23,7 +23,7 @@ namespace AgilePlanner.Dtos.Planner
         /// decide and the toggle is not shown.</summary>
         public bool RequiresSystemActor { get; set; }
 
-        /// <summary>Whether THIS project lets the plugin act without a user. Default false — it is
+        /// <summary>Whether THIS project lets the plugin act without a user. Default false - it is
         /// an affirmative, per-project decision (Specs/PluginDataAccess.md D1).</summary>
         public bool SystemActorAllowed { get; set; }
     }

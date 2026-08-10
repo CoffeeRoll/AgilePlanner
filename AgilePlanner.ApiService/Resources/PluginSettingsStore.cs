@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Data;
+﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.DataProtection;
@@ -41,7 +41,7 @@ public sealed class PluginSettingsStore(
         Unset,
         /// <summary>The plugin's declared default.</summary>
         Default,
-        /// <summary>Deployment configuration — environment variables, appsettings.</summary>
+        /// <summary>Deployment configuration - environment variables, appsettings.</summary>
         Configuration,
         /// <summary>A stored system-scope row.</summary>
         System,
@@ -56,7 +56,7 @@ public sealed class PluginSettingsStore(
     /// Resolution runs project row → system row → deployment configuration → declared default.
     /// Deployment configuration sits UNDER the stored values on purpose: existing installs
     /// configure through environment variables and must keep working, but if environment won an
-    /// admin would change a value in the UI and watch nothing happen — the UI would be a lie.
+    /// admin would change a value in the UI and watch nothing happen - the UI would be a lie.
     /// </para>
     /// </summary>
     public async Task<IReadOnlyList<ResolvedSetting>> ResolveAsync(
@@ -104,7 +104,7 @@ public sealed class PluginSettingsStore(
 
     /// <summary>
     /// Stores values for one scope. Keys not in <paramref name="values"/> are left alone, so a form
-    /// can submit only what changed — and, critically, so a secret the client never received can be
+    /// can submit only what changed - and, critically, so a secret the client never received can be
     /// left untouched by omission rather than blanked.
     /// </summary>
     /// <returns>Keys that were rejected because the schema does not declare them at this scope.</returns>
@@ -135,7 +135,7 @@ public sealed class PluginSettingsStore(
 
             var existing = rows.FirstOrDefault(r => r.Key == key && r.ProjectId == projectId);
 
-            // Null means "leave it alone" — how a form submits without echoing back a secret it
+            // Null means "leave it alone" - how a form submits without echoing back a secret it
             // was never given. Clearing a value is DELETE, which returns it to inheriting.
             if (value is null)
             {
@@ -171,7 +171,7 @@ public sealed class PluginSettingsStore(
     }
 
     /// <summary>
-    /// Deletes a stored value, returning the setting to whatever it inherits — a system row, then
+    /// Deletes a stored value, returning the setting to whatever it inherits - a system row, then
     /// deployment configuration, then the default. This is "Reset", and it is a different operation
     /// from setting it to empty, which would mean "deliberately blank".
     /// </summary>

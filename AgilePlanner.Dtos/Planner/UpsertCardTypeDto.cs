@@ -1,4 +1,4 @@
-namespace AgilePlanner.Dtos.Planner
+﻿namespace AgilePlanner.Dtos.Planner
 {
     /// <summary>Create/edit payload for a project's custom card type. On create, the base
     /// <see cref="Kind"/> presets the type's capabilities (D4); on edit only the name and color
@@ -10,7 +10,7 @@ namespace AgilePlanner.Dtos.Planner
         /// <summary>Chip color as a hex string (e.g. "#5C6BC0").</summary>
         public string? Color { get; set; }
 
-        /// <summary>"WorkItem" | "Container" | "Marker" — used on create to preset capabilities.</summary>
+        /// <summary>"WorkItem" | "Container" | "Marker" - used on create to preset capabilities.</summary>
         public string? Kind { get; set; }
     }
 }

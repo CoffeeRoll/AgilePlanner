@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -65,8 +65,8 @@ public sealed class PluginSettingsSchema
 
 /// <summary>
 /// Implemented by a plugin that has settings. Declared rather than coded, for the same reason
-/// capabilities are: core renders the form, so a plugin installed from a market — or one with no
-/// frontend at all, as Mattermost is today — can still be configured.
+/// capabilities are: core renders the form, so a plugin installed from a market - or one with no
+/// frontend at all, as Mattermost is today - can still be configured.
 /// </summary>
 public interface IPluginSettingsDeclaration
 {
@@ -100,7 +100,7 @@ public interface IPluginSettings
     Task<string?> GetAsync(string key, long? projectId = null, CancellationToken ct = default);
 
     /// <summary>
-    /// Every declared key, resolved as <see cref="GetAsync"/> does. Includes secrets in the clear —
+    /// Every declared key, resolved as <see cref="GetAsync"/> does. Includes secrets in the clear -
     /// this is the plugin's own configuration, on the server, which is the one place they are
     /// legitimately readable.
     /// </summary>

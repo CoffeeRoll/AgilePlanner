@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using System;
 using System.Linq;
 
@@ -9,7 +9,7 @@ namespace AgilePlanner.Tests;
 /// </summary>
 /// <remarks>
 /// These assert a PACKAGING property, which nothing else can. The split exists so a plugin that
-/// owns no tables does not restore the EF stack — and the way that erodes is somebody adding a
+/// owns no tables does not restore the EF stack - and the way that erodes is somebody adding a
 /// PackageReference to the contract project to fix a compile error, which builds cleanly and
 /// quietly puts EF back into every plugin's dependency graph. Three of the five plugins here own
 /// no tables, so the cost lands on the majority.
@@ -55,7 +55,7 @@ public class PluginSdkPackagingTests
     public void BothHalvesOfTheSdkShipTheSameVersion()
     {
         // They are one contract split for dependency reasons, not two things that evolve
-        // separately, and PluginContractVersions gates them independently — so versions that
+        // separately, and PluginContractVersions gates them independently - so versions that
         // drift would start refusing plugins for a difference that means nothing.
         Assert.Equal(
             typeof(IAgilePlannerPlugin).Assembly.GetName().Version,

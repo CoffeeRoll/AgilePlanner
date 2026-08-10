@@ -20,7 +20,7 @@ public class Project : AuditableEntity
 
     /// <summary>The workflow style of the project. Acts as a starting template: it drives the
     /// default board columns and seeds the feature flags below at creation. The flags are the
-    /// live configuration afterwards — admins can toggle them in project settings.</summary>
+    /// live configuration afterwards - admins can toggle them in project settings.</summary>
     public ProjectType Type { get; set; } = ProjectType.Kanban;
 
     public bool EnableSprints { get; set; } = true;

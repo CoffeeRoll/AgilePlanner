@@ -1,4 +1,4 @@
-namespace AgilePlanner.Dtos.Account
+﻿namespace AgilePlanner.Dtos.Account
 {
     /// <summary>
     /// A plugin's frontend bundle, as the app needs it to load one at runtime
@@ -7,7 +7,7 @@ namespace AgilePlanner.Dtos.Account
     /// </summary>
     public class FrontendPluginDto
     {
-        /// <summary>The plugin's id, lowercased — what the host scopes its state and settings by.</summary>
+        /// <summary>The plugin's id, lowercased - what the host scopes its state and settings by.</summary>
         public string Id { get; set; } = string.Empty;
 
         /// <summary>Absolute URL of the bundle to import. Built from the plugin's directory, so a
@@ -18,7 +18,7 @@ namespace AgilePlanner.Dtos.Account
         /// Subresource integrity of the entry, straight from the manifest: the identity of the
         /// exact bundle the plugin's build produced.
         /// <para>
-        /// NOT enforced by the loader today, and it cannot be — dynamic <c>import()</c> has no
+        /// NOT enforced by the loader today, and it cannot be - dynamic <c>import()</c> has no
         /// integrity option, and routing the bundle through a verified blob URL would break the
         /// relative imports of its own code-split chunks. It is carried because it is the plugin's
         /// identity: what a signed release, and eventually the plugin market, verify against.

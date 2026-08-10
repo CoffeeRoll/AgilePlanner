@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.Dtos.Account;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
@@ -15,7 +15,7 @@ namespace AgilePlanner.ApiService.Controllers;
 /// (Specs/FrontendPlugins.md phase 4).
 ///
 /// Deliberately NOT [Authorize]. The app loads its plugins while booting, before anyone has
-/// signed in, and these are static assets of the same kind as the SPA's own JavaScript — which
+/// signed in, and these are static assets of the same kind as the SPA's own JavaScript - which
 /// the web container already serves to anyone. What it discloses is which plugins are installed
 /// and enabled; that is the same thing the login page's appearance discloses once they load.
 /// Plugin DATA stays behind the plugin's own authorized endpoints, which are unaffected.
@@ -36,7 +36,7 @@ public class PluginAssetsController(PluginGate gate, ILogger<PluginAssetsControl
 
     /// <summary>
     /// Every installed, enabled plugin that ships a frontend. Read at page load rather than baked
-    /// into the app's build — which is the whole point: a plugin can be added to the volume and
+    /// into the app's build - which is the whole point: a plugin can be added to the volume and
     /// picked up on the next refresh, with no rebuild of the app.
     /// </summary>
     [HttpGet("frontend")]
@@ -46,7 +46,7 @@ public class PluginAssetsController(PluginGate gate, ILogger<PluginAssetsControl
 
         foreach (var plugin in PluginCatalog.Plugins)
         {
-            // A backend-only plugin is normal — Mattermost has no frontend half.
+            // A backend-only plugin is normal - Mattermost has no frontend half.
             var manifestPath = Path.Combine(WebDir(plugin), ManifestName);
             if (!System.IO.File.Exists(manifestPath))
             {

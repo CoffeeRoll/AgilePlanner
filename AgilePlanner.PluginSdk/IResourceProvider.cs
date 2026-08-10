@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -8,8 +8,9 @@ namespace AgilePlanner.PluginSdk;
 /// The plugin seam of the reference graph. A provider owns one class of resources: it
 /// recognizes raw user input, resolves it into a normalized <see cref="ResourceDescriptor"/>,
 /// and optionally refreshes cached metadata, searches, or serves content. Register
-/// implementations from your plugin's <see cref="IAgilePlannerPlugin.ConfigureServices"/> —
-/// the registry, API, and UI pick them up automatically. See PLUGINS.md.
+/// implementations from your plugin's <see cref="IAgilePlannerPlugin.ConfigureServices"/> -
+/// the registry, API, and UI pick them up automatically. See PLUGINS.md in the AgilePlanner
+/// repository (this type ships as a package, so that file is not beside your plugin).
 /// </summary>
 public interface IResourceProvider
 {
@@ -27,7 +28,7 @@ public interface IResourceProvider
     /// <summary>Human hint describing what input this provider understands.</summary>
     string InputHint { get; }
 
-    /// <summary>Cheap syntactic check — no I/O. The registry only calls
+    /// <summary>Cheap syntactic check - no I/O. The registry only calls
     /// <see cref="ResolveAsync"/> on providers that claim the input.</summary>
     bool CanResolve(string input);
 
@@ -52,7 +53,7 @@ public interface IResourceProvider
     ///
     /// <para>
     /// Settings are read from the database per request (<c>IPluginSettings</c>), which is async,
-    /// while <see cref="PublicBaseUrl"/> and <see cref="CanResolve"/> are not — and cannot become
+    /// while <see cref="PublicBaseUrl"/> and <see cref="CanResolve"/> are not - and cannot become
     /// async without changing every provider. The host awaits this first, so a provider backed by
     /// settings has its values by the time those members are called.
     /// </para>
@@ -75,7 +76,7 @@ public interface IResourceProvider
         => Task.FromResult<IReadOnlyList<ResourceSearchHit>>([]);
 
     /// <summary>
-    /// Fetches the resource's live BODY (not just metadata) for in-app rendering — e.g. the
+    /// Fetches the resource's live BODY (not just metadata) for in-app rendering - e.g. the
     /// a documentation provider returns a page's markdown so in-app views can render the
     /// page inline. Null when the provider has no content concept or it is unavailable (the
     /// default).

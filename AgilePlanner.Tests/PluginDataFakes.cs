@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
@@ -17,7 +17,7 @@ internal sealed class FakeCardService : ICardService
 {
     private readonly Dictionary<long, CardDto> _cards = [];
 
-    /// <summary>Set by a test to run inside the card update — the way a lifecycle hook would.</summary>
+    /// <summary>Set by a test to run inside the card update - the way a lifecycle hook would.</summary>
     public Func<Task>? DuringUpdate { get; set; }
 
     public List<string> Calls { get; } = [];
@@ -237,7 +237,7 @@ internal sealed class FakeSprintService : ISprintService
     public Task<SprintDto?> UpdateAsync(long id, UpdateSprintDto dto) => throw new NotSupportedException();
 }
 
-/// <summary>A membership service that answers from explicit sets — the scenario, not the real logic.</summary>
+/// <summary>A membership service that answers from explicit sets - the scenario, not the real logic.</summary>
 internal sealed class FakeMemberService : IProjectMemberService
 {
     public HashSet<long> CanRead { get; init; } = [];
@@ -259,7 +259,7 @@ internal sealed class FakeMemberService : IProjectMemberService
     public Task<bool> UpdateRoleAsync(long projectId, Guid userId, int role) => throw new NotSupportedException();
 }
 
-/// <summary>Records what reached the unauthorized graph seam — the point of the tests is that
+/// <summary>Records what reached the unauthorized graph seam - the point of the tests is that
 /// nothing does unless the authorizer allowed it first.</summary>
 #pragma warning disable CS0618 // Deliberately implementing the obsolete seam under test.
 internal sealed class FakeResourceGraph : IResourceGraph

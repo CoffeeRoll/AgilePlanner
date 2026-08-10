@@ -16,7 +16,7 @@ namespace AgilePlanner.Dtos.Account
         public bool Read { get; set; }
 
         /// <summary>Configured by the deployment rather than added here, so it cannot be removed
-        /// from this page — the operator's baseline.</summary>
+        /// from this page - the operator's baseline.</summary>
         public bool Locked { get; set; }
 
         /// <summary>Why it could not be read. Shown so the administrator can fix it rather than
@@ -58,7 +58,7 @@ namespace AgilePlanner.Dtos.Account
         public List<string> RequiredCapabilities { get; set; } = new();
         public List<string> OptionalCapabilities { get; set; } = new();
 
-        /// <summary>Whether it asks to act with no user present — the one that deserves its own
+        /// <summary>Whether it asks to act with no user present - the one that deserves its own
         /// line in the confirmation.</summary>
         public bool RequiresSystemActor { get; set; }
 
@@ -81,7 +81,7 @@ namespace AgilePlanner.Dtos.Account
         public string? InstalledVersion { get; set; }
         public bool UpdateAvailable { get; set; }
 
-        /// <summary>What an install defaults to — the newest USABLE version, not the newest.</summary>
+        /// <summary>What an install defaults to - the newest USABLE version, not the newest.</summary>
         public string? LatestCompatibleVersion { get; set; }
 
         /// <summary>Every version, newest first, including incompatible ones.</summary>

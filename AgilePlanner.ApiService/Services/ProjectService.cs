@@ -84,7 +84,7 @@ public class ProjectService(
     }
 
     /// <summary>Seeds the feature flags from the project type. The type is only a starting
-    /// template — admins can toggle every feature afterwards in project settings.</summary>
+    /// template - admins can toggle every feature afterwards in project settings.</summary>
     private static void ApplyFeatureTemplate(Project project)
     {
         switch (project.Type)
@@ -198,7 +198,7 @@ public class ProjectService(
         }
 
         // Parenting is managed exclusively through the program child endpoints (admin of both
-        // sides required) — a project can no longer choose its own parent here. And a project
+        // sides required) - a project can no longer choose its own parent here. And a project
         // can't morph into/out of a Program after creation (boards, cards, and children all
         // assume the kind is stable).
         var newType = (ProjectType)dto.Type;
@@ -278,7 +278,7 @@ public class ProjectService(
 
     /// <summary>
     /// A project just turned private, so anyone who starred it while it was public but can't
-    /// see it any more loses the star — a favorite should never point at something the user
+    /// see it any more loses the star - a favorite should never point at something the user
     /// can no longer open. Access, not bare membership, is the test: a user who still reaches
     /// the project through an ancestor program keeps theirs.
     /// </summary>

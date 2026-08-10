@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json;
@@ -21,7 +21,7 @@ public class Card : AuditableEntity
     public long? EpicId { get; set; }
 
     /// <summary>
-    /// Parent card for a subtask — a same-project schedulable container (a Task). Distinct from
+    /// Parent card for a subtask - a same-project schedulable container (a Task). Distinct from
     /// <see cref="EpicId"/> (epic membership) and <see cref="ProgramEpicId"/> (cross-project
     /// program planning); this is the work-item decomposition hierarchy. See Specs/CardTypes.md.
     /// </summary>
@@ -30,7 +30,7 @@ public class Card : AuditableEntity
     /// <summary>
     /// For Epic cards in a project under a Program (and ProgramEpic cards in a program under
     /// another Program): the parent ProgramEpic card, which lives in the PARENT program's
-    /// project. Cross-project by design — validated up the program chain, never rendered by
+    /// project. Cross-project by design - validated up the program chain, never rendered by
     /// the same-project epic queries.
     /// </summary>
     public long? ProgramEpicId { get; set; }
@@ -52,7 +52,7 @@ public class Card : AuditableEntity
     /// casting this back to the enum.</summary>
     public long CardTypeId { get; set; } = (long)CardType.Task;
 
-    /// <summary>The built-in enum this card is, or null when it is a custom type. Not mapped —
+    /// <summary>The built-in enum this card is, or null when it is a custom type. Not mapped -
     /// a convenience for the epic/program/milestone logic that is specific to a particular
     /// built-in. A custom-typed card returns null, so it correctly fails every "is this a
     /// Milestone/Epic/ProgramEpic" check.</summary>
@@ -61,7 +61,7 @@ public class Card : AuditableEntity
         BuiltInCardTypes.IsBuiltInId(CardTypeId) ? (CardType)CardTypeId : null;
 
     /// <summary>Workflow state name. Every card starts in "New" and is complete exactly when
-    /// in "Closed" — independent of board structure, so editing columns can't corrupt
+    /// in "Closed" - independent of board structure, so editing columns can't corrupt
     /// completion. Board columns map to states (BoardColumn.MappedState); a card whose state
     /// no board column maps to is shown in the board's orphan list.</summary>
     public string State { get; set; } = WorkflowState.NewName;
@@ -120,6 +120,6 @@ public enum CardType
     Milestone = 6,
 
     /// <summary>A child item decomposing a Task (via <see cref="Card.ParentId"/>). Not
-    /// schedulable on its own — managed under its parent, not on the backlog/board.</summary>
+    /// schedulable on its own - managed under its parent, not on the backlog/board.</summary>
     Subtask = 7,
 }

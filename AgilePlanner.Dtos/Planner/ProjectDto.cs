@@ -13,7 +13,7 @@ namespace AgilePlanner.Dtos.Planner
         public string Key { get; set; } = string.Empty;
 
         /// <summary>Workflow style: 0=Kanban, 1=Scrum, 2=Waterfall, 3=IssueTracker, 4=Generic.
-        /// A starting template — the feature flags below are the live configuration.</summary>
+        /// A starting template - the feature flags below are the live configuration.</summary>
         public int Type { get; set; }
 
         public bool EnableSprints { get; set; }

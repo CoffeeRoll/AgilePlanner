@@ -13,11 +13,11 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<ProjectMemberDto?> AddAsync(long projectId, AddProjectMemberDto dto);
         Task<bool> CanAccessAsync(long projectId, ClaimsPrincipal? principal);
 
-        /// <summary>The same read check for an already-resolved user — used where there is no
+        /// <summary>The same read check for an already-resolved user - used where there is no
         /// request principal to hand (e.g. pruning favorites after a visibility change).</summary>
         Task<bool> CanAccessAsync(long projectId, Guid userId);
         Task<bool> CanEditAsync(long projectId, ClaimsPrincipal? principal);
-        /// <summary>True when the caller can edit an ancestor PROGRAM of the project —
+        /// <summary>True when the caller can edit an ancestor PROGRAM of the project -
         /// grants program-level planning of the project's epics from the program timeline
         /// (scheduling and Program Epic assignment).</summary>
         Task<bool> CanPlanViaProgramAsync(long projectId, ClaimsPrincipal? principal);

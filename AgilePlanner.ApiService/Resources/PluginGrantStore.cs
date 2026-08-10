@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Data;
+﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -27,7 +27,7 @@ public sealed record PluginProjectSettings(IReadOnlyList<string> Withheld, bool 
 /// Reads and writes plugin capability grants (Specs/PluginDataAccess.md §C). Two tiers that can only
 /// narrow:
 /// <list type="bullet">
-///   <item><b>System</b> (<c>SystemSettings</c>): may this plugin ever use this capability — the ceiling.</item>
+///   <item><b>System</b> (<c>SystemSettings</c>): may this plugin ever use this capability - the ceiling.</item>
 ///   <item><b>Project</b> (<c>Project.PluginConfig</c>): withhold capabilities the system granted, and
 ///     the <b>system-actor opt-in</b>, which is off unless this project says otherwise.</item>
 /// </list>
@@ -42,7 +42,7 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     /// <summary>Key under which a plugin's settings live inside a project's PluginConfig blob.</summary>
     private const string ProjectConfigRoot = "plugins";
 
-    // Grants don't change mid-request, and a single scoped query authorizes once per project — which
+    // Grants don't change mid-request, and a single scoped query authorizes once per project - which
     // without this is two round trips per project, every time. Scoped lifetime, so the memo lives and
     // dies with the request; writes below clear it.
     private readonly Dictionary<string, PluginSystemGrant> _systemGrants = new(StringComparer.Ordinal);
@@ -59,7 +59,7 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     public async Task<bool> IsSystemActorAllowedAsync(string pluginName, long projectId, CancellationToken ct)
     {
         // The plugin must have DECLARED it (otherwise the toggle is meaningless) and the project
-        // must have opted in. Default is off — see D1.
+        // must have opted in. Default is off - see D1.
         var manifest = PluginCatalog.FindByName(pluginName)?.Capabilities;
         if (manifest?.RequiresSystemActor != true)
         {
@@ -70,14 +70,14 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     }
 
     /// <summary>
-    /// What the SYSTEM tier allows this plugin — the ceiling a project can only narrow. The one
+    /// What the SYSTEM tier allows this plugin - the ceiling a project can only narrow. The one
     /// definition of it, so the authorizer and the settings page can't tell different stories.
     /// </summary>
     /// <remarks>
     /// <para>
     /// A plugin nobody has reviewed gets <see cref="PluginCapabilityManifest.GrantedOnInstall"/>:
     /// installing it is the consent (Specs/PluginDataAccess.md D3). Plugins are enabled the moment
-    /// they load — routes, own database schema, in-process code — so withholding "may read a card"
+    /// they load - routes, own database schema, in-process code - so withholding "may read a card"
     /// from something already trusted with all that protected nothing and broke working features.
     /// </para>
     /// <para>
@@ -89,7 +89,7 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     /// Intersecting with the current manifest is what makes an upgrade safe: a newly-declared
     /// capability is simply absent from a stored grant, so it stays denied until approved, while
     /// everything already consented to keeps working. (The old rule zeroed the entire grant on any
-    /// manifest change — so adding one capability revoked all the others, which is how four working
+    /// manifest change - so adding one capability revoked all the others, which is how four working
     /// plugins went dark at once.)
     /// </para>
     /// </remarks>

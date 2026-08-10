@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using Microsoft.EntityFrameworkCore;
@@ -68,7 +68,7 @@ public sealed class ProvisionerWorker(
             await SeedApplicationUserAsync(scope.ServiceProvider, adminId, options.DefaultUser, stoppingToken);
 
             // Non-admin member users for testing the normal and multi-user workflows. No admin
-            // role, no project memberships — a project admin must add them before they can
+            // role, no project memberships - a project admin must add them before they can
             // access anything. Opt-in: their passwords are literals in KeycloakOptions.
             if (!options.SeedMemberUsers)
             {
@@ -138,7 +138,7 @@ public sealed class ProvisionerWorker(
     /// Mattermost Team Edition's only SSO is its GitLab provider, which requires a NUMERIC id
     /// plus username and login in the OAuth user object. Keycloak's subject is a UUID and it
     /// has no numeric per-user identifier, so those claims can only come from attributes this
-    /// provisioner computes — which means a user added directly in Keycloak has none of them,
+    /// provisioner computes - which means a user added directly in Keycloak has none of them,
     /// authenticates successfully, and is then rejected by Mattermost with "Could not parse
     /// auth data out of gitlab user object". The realm is the user directory, so anyone in it
     /// needs to work, not only the accounts that happened to be seeded.
@@ -203,7 +203,7 @@ public sealed class ProvisionerWorker(
     /// The substitute is "siteadmin" because that is the local Gitea administrator the
     /// companion's oidc-setup.sh creates, with this same user's email. Signing in then fails
     /// creation with "already exists" rather than "name is reserved", which is the difference
-    /// between Gitea linking the two accounts and returning a 500 — it only attempts the link
+    /// between Gitea linking the two accounts and returning a 500 - it only attempts the link
     /// after the former. Rename it in one place and the other stops working, so the two are
     /// deliberately spelled the same and cross-referenced.
     /// </para>

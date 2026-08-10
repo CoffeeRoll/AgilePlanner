@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
@@ -46,7 +46,7 @@ public partial class CardResourceProvider(ApplicationDbContext _db) : IResourceP
             .FirstOrDefaultAsync(p => p.Id == projectId && !p.IsDeleted, ct);
         if (project is null || !string.Equals(project.Key, key, StringComparison.OrdinalIgnoreCase))
         {
-            return null; // unknown key or cross-project ref — let other providers try
+            return null; // unknown key or cross-project ref - let other providers try
         }
 
         var card = await _db.Cards.AsNoTracking()

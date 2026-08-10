@@ -1,11 +1,11 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
 {
     /// <summary>One plugin's contributed card fields (see ICardFieldContributor in the SDK).</summary>
     public class CardFieldContributorDto
     {
-        /// <summary>Contributor key — namespaces values in the card's plugin state.</summary>
+        /// <summary>Contributor key - namespaces values in the card's plugin state.</summary>
         public string Provider { get; set; } = string.Empty;
 
         /// <summary>Section heading for the editor (the contributing plugin's display name).</summary>

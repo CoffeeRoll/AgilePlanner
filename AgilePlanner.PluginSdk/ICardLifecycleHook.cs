@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -41,7 +41,7 @@ public sealed class CardSnapshot
 /// AFTER the core operation succeeds. A hook may return data to persist: it is merged into
 /// the card's plugin state under the hook's <see cref="Key"/> (ignored for
 /// <see cref="CardLifecycleEvent.Deleted"/>). Hooks must be fast and MUST NOT throw for
-/// expected failures — a throwing hook is logged and skipped, never failing the operation.
+/// expected failures - a throwing hook is logged and skipped, never failing the operation.
 /// </summary>
 public interface ICardLifecycleHook
 {

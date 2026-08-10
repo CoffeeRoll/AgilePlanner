@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -261,14 +261,14 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
 
     /// <summary>
     /// Mappers for the Gitea SSO client. Gitea is configured to take the account name from the
-    /// "nickname" claim, which Keycloak does not emit by default — without one it falls back to
+    /// "nickname" claim, which Keycloak does not emit by default - without one it falls back to
     /// the realm username, and for the seeded admin that is "admin", a RESERVED name in Gitea.
     /// <para>
     /// That combination is a 500, not a graceful failure: Gitea only falls back to linking an
     /// existing account by email once creation has failed with "already exists" or "email in
     /// use". "Name is reserved" is neither, so it never reaches the link path and renders its
-    /// error with an empty template. Pointing the claim at the "gitea_username" attribute —
-    /// which the provisioner sets to the local Gitea admin's name for that one user — makes
+    /// error with an empty template. Pointing the claim at the "gitea_username" attribute -
+    /// which the provisioner sets to the local Gitea admin's name for that one user - makes
     /// creation fail with "already exists" instead, and the account links as intended.
     /// </para>
     /// </summary>
@@ -421,7 +421,7 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         var attributes = rep["attributes"] as JsonObject ?? new JsonObject();
         if (attributes[key] is JsonArray existing && existing.Count > 0)
         {
-            return false; // already assigned — leave it stable
+            return false; // already assigned - leave it stable
         }
         attributes[key] = new JsonArray(value);
         rep["attributes"] = attributes;
@@ -541,7 +541,7 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
     /// <summary>
     /// A protocol mapper that copies a per-user attribute into a token claim. Used where a
     /// companion service needs a claim the realm does not already emit, or needs a DIFFERENT
-    /// value than the realm's own — see the Gitea and Mattermost clients, both of which reserve
+    /// value than the realm's own - see the Gitea and Mattermost clients, both of which reserve
     /// the name "admin" for their own routes.
     /// </summary>
     private static JsonObject UserAttributeMapper(

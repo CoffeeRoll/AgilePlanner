@@ -1,11 +1,11 @@
-namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 /// <summary>
 /// A card type as a persisted row: the source of truth that <see cref="Card.CardTypeId"/> points
 /// at. The eight built-ins are seeded with fixed ids equal to their <see cref="CardType"/> enum
-/// value (0..7, <see cref="IsBuiltIn"/> true, undeletable — the <c>LinkType</c> precedent);
+/// value (0..7, <see cref="IsBuiltIn"/> true, undeletable - the <c>LinkType</c> precedent);
 /// project admins add custom types (their <see cref="ProjectId"/> set, inherited down the program
-/// chain). Behavior is driven by the capability flags, mirroring <see cref="CardTypeInfo"/> — keep
+/// chain). Behavior is driven by the capability flags, mirroring <see cref="CardTypeInfo"/> - keep
 /// the seeded built-in rows in sync with <see cref="BuiltInCardTypes"/>.
 /// </summary>
 public class CardTypeDefinition

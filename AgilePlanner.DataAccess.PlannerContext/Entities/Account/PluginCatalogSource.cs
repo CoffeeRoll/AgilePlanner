@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 
@@ -8,7 +8,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 ///
 /// <para>
 /// Catalogs configured by the deployment (<c>Plugins:Catalogs</c>) are NOT stored here. They are
-/// the operator's baseline and cannot be removed from the app — the same shape plugin settings
+/// the operator's baseline and cannot be removed from the app - the same shape plugin settings
 /// use, where deployment configuration is the floor and stored values sit on top.
 /// </para>
 ///

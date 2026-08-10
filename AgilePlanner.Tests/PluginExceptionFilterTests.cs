@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +11,7 @@ namespace AgilePlanner.Tests;
 
 /// <summary>
 /// Plugin refusals must reach the client as the answers they are. Left unhandled, a
-/// <see cref="PluginAccessDeniedException"/> becomes a 500 — the app telling someone "something went
+/// <see cref="PluginAccessDeniedException"/> becomes a 500 - the app telling someone "something went
 /// wrong" when nothing did: the system declined, correctly, and an approval fixes it. That shipped
 /// once; these keep it from shipping again.
 /// </summary>
@@ -60,7 +60,7 @@ public class PluginExceptionFilterTests
     [Fact]
     public void A_quota_breach_becomes_a_429_because_it_is_a_different_answer()
     {
-        // "Slow down" is not "you may not" — a client that can't tell them apart can't retry sensibly.
+        // "Slow down" is not "you may not" - a client that can't tell them apart can't retry sensibly.
         var context = ContextFor(new PluginQuotaExceededException("Auto triage", "writes per request", 200));
 
         Filter().OnException(context);

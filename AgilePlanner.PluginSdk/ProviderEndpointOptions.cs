@@ -1,4 +1,4 @@
-namespace AgilePlanner.PluginSdk;
+﻿namespace AgilePlanner.PluginSdk;
 
 /// <summary>
 /// Common configuration shape for providers backed by an external service. Plugins typically
@@ -10,7 +10,7 @@ public class ProviderEndpointOptions
     /// <summary>API-reachable base URL of the service (used for metadata enrichment).</summary>
     public string? BaseUrl { get; set; }
 
-    /// <summary>Browser-facing base URL, when it differs from <see cref="BaseUrl"/> —
+    /// <summary>Browser-facing base URL, when it differs from <see cref="BaseUrl"/> -
     /// pasted links are matched against both.</summary>
     public string? PublicUrl { get; set; }
 

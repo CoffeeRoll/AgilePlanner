@@ -1,5 +1,14 @@
 # AgilePlanner extensibility
 
+> **Where plugins live.** The first-party plugins moved to the `AgilePlanner.Plugins` repository
+> and are built against the published `AgilePlanner.PluginSdk` packages. This repository holds the
+> contract, not the plugins. Sections below that name a path like `AgilePlanner.Plugins.Gitea/`
+> are describing the shape of a plugin, not a directory in this repo.
+>
+> A plugin reaches a deployment as a NuGet package installed from a catalog (see
+> `Specs/PluginInstallation.md`), not by being built into the image.
+
+
 AgilePlanner is built to grow into a Jira-class tool through plugins rather than core changes.
 This document describes the extension points that exist today and the direction they're headed.
 
@@ -314,13 +323,13 @@ project through the plugin gate, so controllers and UIs stay provider-agnostic:
   service account and resolves each member email to its Mattermost username on every call, so a
   username change on the service shows up on the next Team-page fetch. Members with no account on
   the service simply have no chip; a down service degrades to no chips (never throws). The
-  companion Mattermost container (`AgilePlanner.Plugins.Mattermost/DockerFile`) bootstraps the
+  companion Mattermost container (`mattermost/DockerFile` in the plugins repository) bootstraps the
   `AgilePlanner` team every SSO user auto-joins, plus the lookup service account.
 
 ## Frontend plugins
 
 The React app mirrors the pattern with an auto-discovered plugin registry: every
-`src/plugins/<name>/index.tsx` default-exporting a `FrontendPlugin` is picked up at startup
+`web/src/index.tsx` default-exporting a `FrontendPlugin` FACTORY is loaded at runtime
 via Vite's glob import — adding frontend support for a provider is adding a folder, with no
 core edits. A frontend plugin decorates its backend provider (reference chip color) and can
 contribute UI slots: the requirements editor exposes **header actions** (the wikijs

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Account
@@ -20,7 +20,7 @@ namespace AgilePlanner.Dtos.Account
         public string? ProfileImageUrl { get; set; }
 
         /// <summary>True when the caller holds the Keycloak realm role "admin" (set only on
-        /// the /users/me response — it describes the requesting principal, not the row).</summary>
+        /// the /users/me response - it describes the requesting principal, not the row).</summary>
         public bool IsSystemAdmin { get; set; }
 
         /// <summary>Creator permissions, assigned by system admins on the System page.

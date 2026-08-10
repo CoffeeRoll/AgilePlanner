@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 namespace AgilePlanner.ApiService.Services;
 
@@ -11,8 +11,8 @@ public static class CardHierarchy
 {
     /// <summary>
     /// Whether <paramref name="child"/> may be parented (as a subtask) under
-    /// <paramref name="parent"/>. The parent must be a <b>schedulable container</b> — i.e. a
-    /// work item that can hold children (a Task) — which is what keeps subtasks off epics and
+    /// <paramref name="parent"/>. The parent must be a <b>schedulable container</b> - i.e. a
+    /// work item that can hold children (a Task) - which is what keeps subtasks off epics and
     /// markers (they aren't schedulable, so epic membership stays on EpicId). Level-monotonic:
     /// the child must sit strictly below the parent, so a task can't be a subtask of a task.
     /// </summary>

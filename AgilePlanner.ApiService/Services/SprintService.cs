@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -69,7 +69,7 @@ public class SprintService(
         var sprints = await _sprintRepository.GetByProjectAsync(projectId);
 
         // One grouped query for every sprint's contents. The browse list used to fetch each
-        // sprint's cards separately to draw its progress bar — a project with 26 sprints issued 27
+        // sprint's cards separately to draw its progress bar - a project with 26 sprints issued 27
         // requests and pulled every card of every sprint it had ever run.
         var rollups = await _cardRepository.GetSprintRollupsAsync(projectId);
 

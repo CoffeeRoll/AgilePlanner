@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 namespace AgilePlanner.DataAccess.PlannerContext.Data;
 
@@ -20,7 +20,7 @@ public sealed record AuditActor(string UserId, string Source, string? PluginName
     /// <summary>A person acting through the app.</summary>
     public static AuditActor User(string userName) => new(userName, AuditSource.User);
 
-    /// <summary>A plugin acting on a person's behalf — both are recorded, because both are true.</summary>
+    /// <summary>A plugin acting on a person's behalf - both are recorded, because both are true.</summary>
     public static AuditActor PluginForUser(string pluginName, string userName)
         => new(userName, AuditSource.Plugin, pluginName);
 

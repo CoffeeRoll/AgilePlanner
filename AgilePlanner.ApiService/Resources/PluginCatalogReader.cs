@@ -18,7 +18,7 @@ namespace AgilePlanner.ApiService.Resources;
 ///
 /// <para>
 /// A catalog describes what is available; the feed stores the bytes. Searching the feed instead
-/// was a naming convention doing the work of a contract — it could not say who published a
+/// was a naming convention doing the work of a contract - it could not say who published a
 /// plugin, what it would be able to do, or which versions are usable, and its results depended on
 /// how a particular registry happens to index things.
 /// </para>
@@ -26,7 +26,7 @@ namespace AgilePlanner.ApiService.Resources;
 /// <para>
 /// Catalogs come from two places: the deployment's configuration, which is the operator's
 /// baseline and cannot be removed from the app, and ones a system administrator added. The second
-/// is allowed because it grants no capability they did not already have — anyone who can install
+/// is allowed because it grants no capability they did not already have - anyone who can install
 /// a plugin can already run arbitrary code on this server, and every install is confirmed with
 /// its permissions and licence first.
 /// </para>
@@ -103,7 +103,7 @@ public sealed class PluginCatalogReader(
         string CatalogName, string? Publisher,
         IReadOnlyList<CatalogVersion> Versions)
     {
-        /// <summary>Newest usable version, which is what an install should default to — not the
+        /// <summary>Newest usable version, which is what an install should default to - not the
         /// newest, which may need a server upgrade first.</summary>
         public CatalogVersion? LatestCompatible => Versions.FirstOrDefault(v => v.Compatible && !v.Deprecated);
     }
@@ -125,7 +125,7 @@ public sealed class PluginCatalogReader(
 
         var deployment = DeploymentCatalogUrls.Where(u => !string.IsNullOrWhiteSpace(u)).ToList();
         // Deployment first, and added ones that repeat a deployment URL are ignored rather than
-        // listed twice — otherwise every plugin in that catalog would appear twice.
+        // listed twice - otherwise every plugin in that catalog would appear twice.
         var all = deployment
             .Concat((await AddedCatalogUrlsAsync(ct)).Where(u => !deployment.Contains(u, StringComparer.OrdinalIgnoreCase)))
             .ToList();
@@ -251,7 +251,7 @@ public sealed class PluginCatalogReader(
     /// sentence saying why.
     ///
     /// The reason travels with the answer because the UI shows incompatible versions rather than
-    /// hiding them — an administrator looking for a version they know exists would otherwise
+    /// hiding them - an administrator looking for a version they know exists would otherwise
     /// conclude the catalog was broken.
     /// </summary>
     private static (bool Compatible, string? Reason) EvaluateCompatibility(string sdk)

@@ -1,8 +1,8 @@
-using AgilePlanner.ApiService.Services;
+﻿using AgilePlanner.ApiService.Services;
 
 namespace AgilePlanner.Tests;
 
-/// <summary>Tag normalization applied on every card create/update. Pure logic — no database.</summary>
+/// <summary>Tag normalization applied on every card create/update. Pure logic - no database.</summary>
 public class CardTagsTests
 {
     [Fact]

@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories.Interfaces
 {
-    /// <summary>Filters for the advanced card search. ProjectIds is the ACCESS SCOPE — the
+    /// <summary>Filters for the advanced card search. ProjectIds is the ACCESS SCOPE - the
     /// caller must have resolved it to projects the user may read before querying.</summary>
     public sealed class CardQuery
     {
@@ -48,32 +48,32 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         /// are absent (callers read that as empty).</summary>
         Task<IReadOnlyDictionary<long, ContainerCounts>> GetSprintRollupsAsync(long projectId);
 
-        /// <summary>The WORK inside one epic, or — with a null epicId — the work belonging to no
+        /// <summary>The WORK inside one epic, or - with a null epicId - the work belonging to no
         /// epic at all. Uses the same predicate as the roll-up, so the list and the count agree.</summary>
         Task<IReadOnlyList<Card>> GetEpicItemsAsync(long projectId, long? epicId);
 
         /// <summary>
-        /// Soft-deleted cards — the archive. <b>The only queries in this repository that do not
+        /// Soft-deleted cards - the archive. <b>The only queries in this repository that do not
         /// filter <c>IsDeleted</c>.</b>
         /// </summary>
         /// <remarks>
         /// Two named methods rather than an <c>includeDeleted</c> flag threaded through the existing
         /// ones: every other query MUST keep filtering, and a flag is a thing someone eventually
-        /// passes true to by accident. Deliberately narrow — deleted cards are reachable from the
+        /// passes true to by accident. Deliberately narrow - deleted cards are reachable from the
         /// Archive page and from restore, and nowhere else.
         /// </remarks>
         Task<IReadOnlyList<Card>> GetDeletedByProjectAsync(long projectId);
 
         /// <summary>A deleted card by id, for restore. Null when it does not exist or is not
-        /// deleted — a live card is not something restore should touch.</summary>
+        /// deleted - a live card is not something restore should touch.</summary>
         Task<Card?> GetDeletedByIdAsync(long id);
 
-        /// <summary>Closed work: completed, not deleted, and not a container or marker — the same
+        /// <summary>Closed work: completed, not deleted, and not a container or marker - the same
         /// notion of "work" the epic roll-up uses, so "closed" means one thing across pages.</summary>
         Task<IReadOnlyList<Card>> GetClosedByProjectAsync(long projectId);
 
         /// <summary>Per-epic roll-ups for one project, in ONE grouped query. The <b>0 key</b> is the
-        /// "no epic" bucket — work belonging to no container — which comes from the same pass so it
+        /// "no epic" bucket - work belonging to no container - which comes from the same pass so it
         /// cannot disagree with the epic rows.</summary>
         Task<IReadOnlyDictionary<long, ContainerCounts>> GetEpicRollupsAsync(long projectId);
 
@@ -92,9 +92,9 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<IReadOnlyList<Card>> GetByProjectsAsync(IReadOnlyCollection<long> projectIds);
         /// <summary>Cards (any project) whose ProgramEpicId points at the given ProgramEpic.</summary>
         Task<IReadOnlyList<Card>> GetByProgramEpicAsync(long programEpicId);
-        /// <summary>An epic's child cards (same project) — its EpicId members.</summary>
+        /// <summary>An epic's child cards (same project) - its EpicId members.</summary>
         Task<IReadOnlyList<Card>> GetByEpicAsync(long epicId);
-        /// <summary>A card's subtasks — its ParentId children (same project), sorted.</summary>
+        /// <summary>A card's subtasks - its ParentId children (same project), sorted.</summary>
         Task<IReadOnlyList<Card>> GetByParentAsync(long parentId);
         Task<IReadOnlyList<Card>> GetBySprintAsync(long sprintId);
         Task<int> GetMaxNumberAsync(long projectId);
@@ -103,7 +103,7 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task SaveChangesAsync();
         Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, long? typeId, int limit);
         Task<IReadOnlyList<Card>> SearchAcrossAsync(IReadOnlyCollection<long> projectIds, string term, long? typeId, int limit);
-        /// <summary>Any card (including soft-deleted) of the given type — the custom-type delete guard.</summary>
+        /// <summary>Any card (including soft-deleted) of the given type - the custom-type delete guard.</summary>
         Task<bool> AnyOfTypeAsync(long cardTypeId);
     }
 }

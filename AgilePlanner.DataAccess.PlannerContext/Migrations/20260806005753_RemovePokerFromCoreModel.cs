@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -7,7 +7,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
     /// <summary>
     /// Removes planning poker from CORE (Specs/PlanningPoker.md). Two distinct jobs:
     ///
-    /// <para><b>1. The poker TABLES are left alone — deliberately.</b> EF scaffolded
+    /// <para><b>1. The poker TABLES are left alone - deliberately.</b> EF scaffolded
     /// <c>DropTable("PokerVotes"/"PokerSessions")</c> because the entities left core's model; that
     /// was replaced with nothing, because the AgilePlanner.Plugins.PlanningPoker plugin's baseline
     /// migration ADOPTS those tables into its own schema (<c>SET SCHEMA</c>) or creates them fresh.
@@ -19,12 +19,12 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
     /// plugin switch (<c>Project.DisabledPlugins</c>, which <c>PluginGate</c> already honours), so
     /// core carries no poker-shaped column. Projects that had poker turned off get "Planning poker"
     /// appended to their disabled-plugins list first, so the user-visible setting survives the move
-    /// — it just lives under Plugins now instead of Features. The transform is idempotent (it skips
+    /// - it just lives under Plugins now instead of Features. The transform is idempotent (it skips
     /// projects already listing the plugin) and runs BEFORE the column is dropped.</para>
     /// </summary>
     public partial class RemovePokerFromCoreModel : Migration
     {
-        /// <summary>Must match <c>PlanningPokerPlugin.PluginName</c> — the plugin's display name is
+        /// <summary>Must match <c>PlanningPokerPlugin.PluginName</c> - the plugin's display name is
         /// the key <c>PluginGate</c> matches against <c>DisabledPlugins</c>.</summary>
         private const string PluginName = "Planning poker";
 
@@ -49,7 +49,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                 name: "EnablePoker",
                 table: "Projects");
 
-            // NOTE: no DropTable for PokerSessions / PokerVotes — see the class summary.
+            // NOTE: no DropTable for PokerSessions / PokerVotes - see the class summary.
         }
 
         /// <inheritdoc />

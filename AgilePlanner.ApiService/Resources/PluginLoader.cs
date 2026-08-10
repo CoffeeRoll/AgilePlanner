@@ -12,7 +12,7 @@ namespace AgilePlanner.ApiService.Resources;
 
 /// <summary>
 /// Loads AgilePlanner plugins at startup. Each plugin lives in its own subfolder of a
-/// "plugins" directory (probed in the content root — where the dev inner loop drops builds —
+/// "plugins" directory (probed in the content root - where the dev inner loop drops builds -
 /// and next to the binary, for deployments) and is loaded into its own
 /// <see cref="AssemblyLoadContext"/>, so plugins can carry their own dependencies without
 /// clashing with the host or each other. Every <see cref="IAgilePlannerPlugin"/> found gets
@@ -26,13 +26,13 @@ public static class PluginLoader
         var logger = loggerFactory.CreateLogger("PluginLoader");
 
         // Plugins:Directory (env Plugins__Directory) is where plugins INSTALLED after the image
-        // was built live — a mounted volume in the deployment. It is a separate location rather
+        // was built live - a mounted volume in the deployment. It is a separate location rather
         // than a mount over the built-in one on purpose: mounting a volume at /app/plugins would
         // hide every plugin that shipped in the image, which looks like the product losing half
         // its features the moment someone installs an extra plugin.
         //
         // Probed FIRST, so an installed plugin can supersede a shipped one of the same name
-        // (`seen` below keeps the first of each) — which is how a fix ships ahead of the image.
+        // (`seen` below keeps the first of each) - which is how a fix ships ahead of the image.
         var configured = builder.Configuration["Plugins:Directory"];
         var probeDirs = new[]
         {
@@ -144,7 +144,7 @@ internal sealed class PluginLoadContext(string pluginPath)
     protected override Assembly? Load(AssemblyName assemblyName)
     {
         // The SDK, the framework (Microsoft.*/System.*), and the shared data stack must come from
-        // the host's context — a plugin-local copy would create distinct Type identities and break
+        // the host's context - a plugin-local copy would create distinct Type identities and break
         // casts. EF Core is Microsoft.* (already covered); Npgsql* is the Npgsql driver + its EF
         // provider, which a data-owning plugin references so `dotnet ef` can build its model, but
         // which must resolve from the host at runtime so DbContext/provider types unify.

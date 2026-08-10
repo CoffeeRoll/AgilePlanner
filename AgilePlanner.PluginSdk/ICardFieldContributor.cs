@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace AgilePlanner.PluginSdk;
 
@@ -25,7 +25,7 @@ public sealed class CardFieldDefinition
 /// <summary>
 /// Optional plugin capability: contribute extra fields to work items. The card editor renders
 /// the fields generically (no frontend plugin code needed) and stores their values in the
-/// card's plugin state, namespaced by <see cref="Key"/> — the core Card schema is untouched.
+/// card's plugin state, namespaced by <see cref="Key"/> - the core Card schema is untouched.
 /// The host advertises fields per project through the plugin gate, so disabling a plugin
 /// hides its fields (stored values are kept, just no longer shown).
 /// </summary>
@@ -38,6 +38,6 @@ public interface ICardFieldContributor
     /// <summary>Section heading in the card editor ("My tool").</summary>
     string DisplayName { get; }
 
-    /// <summary>The contributed fields. Static per contributor — computed once at startup.</summary>
+    /// <summary>The contributed fields. Static per contributor - computed once at startup.</summary>
     IReadOnlyList<CardFieldDefinition> Fields { get; }
 }

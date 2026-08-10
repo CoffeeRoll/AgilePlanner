@@ -16,7 +16,7 @@ namespace AgilePlanner.ApiService.Services;
 
 /// <summary>
 /// The reference graph: cards (and, later, other entities) reference any resource a provider
-/// plugin can resolve — internal cards, external tool resources, plain URLs.
+/// plugin can resolve - internal cards, external tool resources, plain URLs.
 /// Nodes are upserted per (project, canonical URI); edges are labeled and idempotent.
 /// Also implements the SDK's <see cref="IResourceGraph"/>, the subject-agnostic surface feature
 /// plugins use to join the graph without any per-entity core code.
@@ -148,7 +148,7 @@ public class ResourceService(
         var subjectRef = await _resources.GetRefByUriAsync(projectId, subjectUri);
         if (subjectRef is null)
         {
-            return []; // never referenced anything — no node yet
+            return []; // never referenced anything - no node yet
         }
 
         var links = await _resources.GetLinksForRefAsync(subjectRef.Id);

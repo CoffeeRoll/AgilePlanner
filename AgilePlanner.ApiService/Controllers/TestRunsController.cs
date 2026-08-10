@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -110,7 +110,7 @@ public class TestRunsController(
         {
             return Forbid();
         }
-        // Step results are part of the finished record — an admin has to reopen the run first.
+        // Step results are part of the finished record - an admin has to reopen the run first.
         if (await svc.IsStepRunCompletedAsync(stepId))
         {
             return Conflict("This test run is complete. Reopen it before changing step results.");

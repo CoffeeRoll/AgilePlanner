@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using System.Collections.Generic;
 
 namespace AgilePlanner.ApiService.Services;
@@ -39,8 +39,8 @@ public static class ProjectHierarchy
     /// <summary>
     /// First explicit ConfirmDirectClose setting up the chain; default is ASK (true).
     /// </summary>
-    /// <remarks>Default on because closing stamps CompletedAt — which drives burndown, velocity and
-    /// epic roll-up — and reopening clears it, so a mis-click is not cleanly reversible. The people
+    /// <remarks>Default on because closing stamps CompletedAt - which drives burndown, velocity and
+    /// epic roll-up - and reopening clears it, so a mis-click is not cleanly reversible. The people
     /// who find the prompt annoying are the ones who will find the setting.</remarks>
     public static bool ResolveConfirmDirectClose(long projectId, IReadOnlyDictionary<long, Project> all)
     {

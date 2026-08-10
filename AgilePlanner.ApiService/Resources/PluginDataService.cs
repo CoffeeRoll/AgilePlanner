@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Resources;
 
 /// <summary>
-/// Resolves the OWNING project of a record — the authority boundary for every plugin operation
+/// Resolves the OWNING project of a record - the authority boundary for every plugin operation
 /// (Specs/PluginDataAccess.md §B). Deliberately TOTAL: a record whose owner cannot be resolved is
 /// reported as unknown and the caller denies, never default-allows.
 /// </summary>
@@ -45,7 +45,7 @@ public sealed class OwningProjectResolver(
 
 /// <summary>
 /// What one plugin has spent while serving the current request. Shared by every scope and area the
-/// plugin obtains, because the ceilings are per plugin per request — not per accessor, which a
+/// plugin obtains, because the ceilings are per plugin per request - not per accessor, which a
 /// runaway loop would simply keep minting.
 /// </summary>
 public sealed class PluginCallBudget
@@ -58,7 +58,7 @@ public sealed class PluginCallBudget
     public void EnterWrite(string pluginName)
     {
         // A write fires lifecycle hooks; a hook that writes fires more. Nesting past the limit is a
-        // cycle, and a cycle is a bug — better a clean, logged error than a project rewritten twice.
+        // cycle, and a cycle is a bug - better a clean, logged error than a project rewritten twice.
         if (_depth >= PluginDataLimits.MaxWriteDepth)
         {
             throw new PluginQuotaExceededException(pluginName, "write nesting depth", PluginDataLimits.MaxWriteDepth);
@@ -163,7 +163,7 @@ public sealed class PluginDataService(PluginIdentity _identity, PluginDataDepend
 /// <summary>
 /// One plugin acting as one actor. Every operation in every area goes through
 /// <see cref="AuthorizeAsync"/> or <see cref="WriteAsync{T}"/>, so there is one place the checks,
-/// the attribution, and the ceilings are applied — and one place to look when asking whether an
+/// the attribution, and the ceilings are applied - and one place to look when asking whether an
 /// operation is safe.
 /// </summary>
 internal sealed class PluginCallContext(
@@ -177,7 +177,7 @@ internal sealed class PluginCallContext(
     public PluginIdentity Identity { get; } = identity;
     public PluginCaller Caller { get; } = caller;
 
-    /// <summary>Whose name lands in CreatedByName — the acting user, or the plugin when it acts
+    /// <summary>Whose name lands in CreatedByName - the acting user, or the plugin when it acts
     /// alone, so the UI never implies a person did something a robot did.</summary>
     public string AuthorName { get; } = authorName;
 
@@ -199,7 +199,7 @@ internal sealed class PluginCallContext(
         return Deps.Authorizer.EnsureAsync(Identity, Caller, capability, projectId, isWrite, ct);
     }
 
-    /// <summary>The same question, answered rather than thrown — for narrowing a search scope.</summary>
+    /// <summary>The same question, answered rather than thrown - for narrowing a search scope.</summary>
     public Task<bool> MayAsync(string capability, long projectId, CancellationToken ct)
         => Deps.Authorizer.IsAllowedAsync(Identity, Caller, capability, projectId, isWrite: false, ct);
 
@@ -237,7 +237,7 @@ internal sealed class PluginCallContext(
     }
 
     /// <summary>The projects this actor may search. <c>AsUser</c> gets the user's own; a plugin
-    /// acting alone gets nothing implicitly — it must name where it is working.</summary>
+    /// acting alone gets nothing implicitly - it must name where it is working.</summary>
     public async Task<IReadOnlyList<long>> SearchableProjectsAsync(CancellationToken ct)
     {
         if (Caller.Kind != PluginActorKind.User)
@@ -258,7 +258,7 @@ internal sealed class PluginCallContext(
 /// a record from a program, a public project, or a graph link never confers authority over it.
 /// </summary>
 /// <remarks>
-/// Writes go through <see cref="ICardService"/>, never the repository — that is what keeps workflow
+/// Writes go through <see cref="ICardService"/>, never the repository - that is what keeps workflow
 /// validity, card-type rules, sprint scope events, program planning rules, ref-number sequencing and
 /// the lifecycle-hook fan-out intact (Specs/PluginDataAccess.md §E).
 /// </remarks>
@@ -269,7 +269,7 @@ internal sealed class WorkItemData(PluginCallContext _ctx) : IWorkItemData
         var projectId = await _ctx.Owners.OfWorkItemAsync(cardId);
         if (projectId is null)
         {
-            return null; // doesn't exist — a different answer from "not allowed"
+            return null; // doesn't exist - a different answer from "not allowed"
         }
         await _ctx.AuthorizeAsync(PluginCapabilities.WorkItemsRead, projectId.Value, isWrite: false, ct);
         return await _ctx.Cards.GetDtoAsync(cardId);
@@ -306,7 +306,7 @@ internal sealed class WorkItemData(PluginCallContext _ctx) : IWorkItemData
     /// <summary>
     /// Which projects the search actually runs over. Naming projects narrows and is checked
     /// strictly; naming none searches everything the caller can already see, silently excluding
-    /// what it can't — a search is scoped, not refused.
+    /// what it can't - a search is scoped, not refused.
     /// </summary>
     private async Task<IReadOnlyList<long>> ResolveScopeAsync(WorkItemQuery query, CancellationToken ct)
     {
@@ -431,7 +431,7 @@ internal sealed class WorkItemData(PluginCallContext _ctx) : IWorkItemData
         await _ctx.AuthorizeAsync(PluginCapabilities.WorkItemsTransition, projectId.Value, isWrite: true, ct);
 
         // SetStateAsync validates the state against the project's workflow and returns null when it
-        // isn't reachable — an invalid state is a bad request, not a denial.
+        // isn't reachable - an invalid state is a bad request, not a denial.
         return await _ctx.WriteAsync(() => _ctx.Cards.SetStateAsync(cardId, state)) is not null;
     }
 
@@ -460,7 +460,7 @@ internal sealed class WorkItemData(PluginCallContext _ctx) : IWorkItemData
     /// <summary>
     /// Folds the patch onto the card's current values. <see cref="ICardService.UpdateAsync"/> takes a
     /// whole DTO and replaces what it's given, so anything the plugin didn't set has to be carried
-    /// across explicitly — this method is the only thing standing between "set the estimate" and
+    /// across explicitly - this method is the only thing standing between "set the estimate" and
     /// "blank the description".
     /// </summary>
     private static UpdateCardDto Merge(CardDto current, UpdateWorkItem command) => new()
@@ -505,7 +505,7 @@ internal sealed class CommentData(PluginCallContext _ctx) : ICommentData
         {
             return null;
         }
-        // Reading an item's comments is reading the item — no separate read capability to grant.
+        // Reading an item's comments is reading the item - no separate read capability to grant.
         await _ctx.AuthorizeAsync(PluginCapabilities.WorkItemsRead, projectId.Value, isWrite: false, ct);
         return await _ctx.Comments.GetByCardAsync(cardId);
     }
@@ -562,7 +562,7 @@ internal sealed class SprintData(PluginCallContext _ctx) : ISprintData
         await _ctx.AuthorizeAsync(PluginCapabilities.SprintsWrite, projectId.Value, isWrite: true, ct);
 
         // A sprint from another project would move the item across a boundary the caller was never
-        // authorized for — check the sprint's owner, not just the item's.
+        // authorized for - check the sprint's owner, not just the item's.
         if (sprintId is not null)
         {
             var sprintProjectId = await _ctx.Owners.OfSprintAsync(sprintId.Value);
@@ -578,7 +578,7 @@ internal sealed class SprintData(PluginCallContext _ctx) : ISprintData
 
 /// <summary>
 /// The reference graph, authorized per call. The underlying <see cref="IResourceGraph"/> attaches
-/// links with no permission check at all — it was written to trust the calling plugin's controller.
+/// links with no permission check at all - it was written to trust the calling plugin's controller.
 /// This is the seam that stops trusting it.
 /// </summary>
 internal sealed class GraphData(PluginCallContext _ctx) : IGraphData
@@ -598,7 +598,7 @@ internal sealed class GraphData(PluginCallContext _ctx) : IGraphData
 
     public async Task<ResourceRefDto?> RefreshAsync(long refId, CancellationToken ct)
     {
-        // A ref id carries no project, so resolve the owner before deciding anything — the same rule
+        // A ref id carries no project, so resolve the owner before deciding anything - the same rule
         // as everywhere else: authority follows the record, not the caller's context.
         var projectId = await _ctx.Owners.OfResourceRefAsync(refId);
         if (projectId is null)

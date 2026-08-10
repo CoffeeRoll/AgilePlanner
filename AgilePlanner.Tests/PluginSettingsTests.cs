@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.DataProtection;
@@ -145,7 +145,7 @@ public class PluginSettingsTests
         Assert.True(row.IsSecret);
         Assert.DoesNotContain("hunter2", row.Value);
 
-        // The plugin itself still reads the plaintext — that is the point of encrypting at rest
+        // The plugin itself still reads the plaintext - that is the point of encrypting at rest
         // rather than hashing.
         Assert.Equal("hunter2", (await ResolveOne(store, "password")).Value);
     }
@@ -179,7 +179,7 @@ public class PluginSettingsTests
         var rejected = await store.WriteAsync(Plugin, Schema, null,
             new Dictionary<string, string?> { ["notAThing"] = "x" }, "admin", Ct);
 
-        // Stored, it would be invisible in the UI and unreadable by the plugin — a save that
+        // Stored, it would be invisible in the UI and unreadable by the plugin - a save that
         // appeared to work and changed nothing.
         Assert.Equal(["notAThing"], rejected);
         Assert.Empty(db.PluginSettings.ToList());

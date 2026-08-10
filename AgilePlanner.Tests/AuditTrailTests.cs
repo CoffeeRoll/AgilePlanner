@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Data;
+﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
@@ -8,7 +8,7 @@ namespace AgilePlanner.Tests;
 /// <summary>
 /// The universal audit trail: every mutation through ApplicationDbContext is recorded and
 /// attributed, whether a person, a plugin, or the system caused it. Run against EF's in-memory
-/// provider — enough to exercise the change-tracker logic, which is where the behaviour lives.
+/// provider - enough to exercise the change-tracker logic, which is where the behaviour lives.
 /// </summary>
 public class AuditTrailTests
 {
@@ -56,7 +56,7 @@ public class AuditTrailTests
 
         var update = (await db.AuditEntries.ToListAsync()).Single(e => e.Action == AuditAction.Updated);
         var changes = Changes(update);
-        // Only Name — an audit row listing every column would bury the actual change.
+        // Only Name - an audit row listing every column would bury the actual change.
         Assert.Equal(1, changes.EnumerateObject().Count());
         Assert.Equal("Demo", changes.GetProperty("Name").GetProperty("from").GetString());
         Assert.Equal("Renamed", changes.GetProperty("Name").GetProperty("to").GetString());
@@ -71,7 +71,7 @@ public class AuditTrailTests
         db.Projects.Add(project);
         await db.SaveChangesAsync();
 
-        // Mark it modified without actually altering anything — EF flags the properties, but there
+        // Mark it modified without actually altering anything - EF flags the properties, but there
         // is no change to record.
         db.Projects.Update(project);
         await db.SaveChangesAsync();
@@ -106,7 +106,7 @@ public class AuditTrailTests
         db.Projects.Add(project);
         await db.SaveChangesAsync();
 
-        // The key doesn't exist until the insert lands, so the row is completed in a second pass —
+        // The key doesn't exist until the insert lands, so the row is completed in a second pass -
         // an audit entry pointing at id 0 would be useless.
         var entry = Assert.Single(await db.AuditEntries.ToListAsync());
         Assert.NotEqual(0, project.Id);

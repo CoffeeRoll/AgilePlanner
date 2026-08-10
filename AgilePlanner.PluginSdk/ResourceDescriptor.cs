@@ -1,4 +1,4 @@
-namespace AgilePlanner.PluginSdk;
+﻿namespace AgilePlanner.PluginSdk;
 
 /// <summary>Normalized result of resolving user input: everything the reference graph needs
 /// to create or update a resource node.</summary>
@@ -7,7 +7,7 @@ public sealed class ResourceDescriptor
     public required string Provider { get; init; }
     public required string Kind { get; init; }
 
-    /// <summary>Canonical identity URI — the per-project dedupe key.</summary>
+    /// <summary>Canonical identity URI - the per-project dedupe key.</summary>
     public required string Uri { get; init; }
 
     public required string Title { get; init; }

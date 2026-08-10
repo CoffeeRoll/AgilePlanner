@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.Dtos.Account;
 using AgilePlanner.PluginSdk;
@@ -16,7 +16,7 @@ namespace AgilePlanner.ApiService.Controllers;
 ///
 /// <para>
 /// One controller for both, because they are the same operation with a different scope and the
-/// rules that matter — secrets never leave, undeclared keys are refused — must not be implemented
+/// rules that matter - secrets never leave, undeclared keys are refused - must not be implemented
 /// twice. What differs is who may write: system admins for the instance, project admins for a
 /// project.
 /// </para>

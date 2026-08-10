@@ -3,7 +3,10 @@
 How plugins get built, versioned and distributed once they no longer live in this repository —
 what gets published, where each file ends up, and what has to change before any of it can move.
 
-Design only. Nothing here is implemented yet.
+Implemented. Both SDKs are packaged and published, AgilePlanner.Dtos ships whole, the plugins live
+in their own repository, the companion images are published, and the out-of-tree gate passed
+against a template plugin built from the published artifacts. What remains is a public feed rather
+than the development one, which is a decision rather than work.
 
 Companion documents: `Specs/FrontendPlugins.md` (how a frontend plugin is structured and loaded),
 `Specs/PluginArchitecture.md` (the backend contract), `Specs/PluginDataAccess.md` (capabilities and

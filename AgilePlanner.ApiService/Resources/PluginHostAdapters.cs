@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using AgilePlanner.PluginSdk;
@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Resources;
 
 /// <summary>
-/// Host implementations of the SDK's host-context contracts (Specs/PluginArchitecture.md §C) —
+/// Host implementations of the SDK's host-context contracts (Specs/PluginArchitecture.md §C) -
 /// thin adapters over existing core services, registered once so every plugin gets them with no
 /// per-plugin core edits.
 /// </summary>
@@ -47,7 +47,7 @@ public sealed class WorkItemAccessAdapter(ICardService _cards) : IWorkItemAccess
 }
 
 /// <summary>The one core mutation plugins may perform: writing an agreed estimate onto a work
-/// item. Deliberately a field-level update — nothing else on the card is touched.</summary>
+/// item. Deliberately a field-level update - nothing else on the card is touched.</summary>
 /// <remarks>Note what this does NOT do, and why it is superseded: it writes through the repository,
 /// so it bypasses the card service's invariants and lifecycle hooks, and it takes the actor as a
 /// STRING with no principal to check anything against.</remarks>

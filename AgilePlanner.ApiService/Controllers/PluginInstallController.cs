@@ -4,6 +4,7 @@ using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using Microsoft.EntityFrameworkCore;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.Dtos.Account;
+using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
@@ -31,7 +32,7 @@ namespace AgilePlanner.ApiService.Controllers;
 /// <para>
 /// The catalogs are the trust boundary: an administrator trusts a catalog, and the plugins in it
 /// inherit that. So nothing outside a configured catalog can be installed, however well-formed
-/// the request — and the catalog URLs are deployment configuration a caller cannot supply.
+/// the request - and the catalog URLs are deployment configuration a caller cannot supply.
 /// </para>
 /// </summary>
 [ApiController]
@@ -41,7 +42,8 @@ public class PluginInstallController(
     PluginInstaller _installer,
     PluginCatalogReader _catalog,
     ApplicationDbContext _db,
-    IConfiguration _configuration) : PlannerControllerBase
+    IConfiguration _configuration,
+    IMapper _mapper) : PlannerControllerBase
 {
     /// <summary>
     /// What the catalogs offer, merged with what is already installed.
@@ -59,7 +61,7 @@ public class PluginInstallController(
 
         var catalog = await _catalog.ReadAsync(ct);
 
-        // Installed by package id, which is the directory name the loader keys on — the same
+        // Installed by package id, which is the directory name the loader keys on - the same
         // string the catalog uses as `id`.
         var installedIds = PluginCatalog.Plugins
             .Select(p => Path.GetFileName(p.Directory))
@@ -67,7 +69,7 @@ public class PluginInstallController(
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // A plugin whose directory exists but which the catalog has no entry for is INSTALLED AND
-        // NOT LOADED — either awaiting the restart, or failed to load. Computed rather than
+        // NOT LOADED - either awaiting the restart, or failed to load. Computed rather than
         // remembered, so it clears itself and so a plugin that never loads stays visible.
         var pending = PendingRestart(installedIds);
 
@@ -88,21 +90,13 @@ public class PluginInstallController(
                 UpdateAvailable = installedVersion is not null && latest is not null
                                   && !string.Equals(installedVersion, latest.Version, StringComparison.Ordinal),
                 LatestCompatibleVersion = latest?.Version,
-                Versions = [.. p.Versions.Select(ToDto)],
+                Versions = _mapper.Map<List<PluginVersionDto>>(p.Versions),
             };
         }).ToList();
 
         return Ok(new AvailablePluginsDto
         {
-            Sources = [.. catalog.Sources.Select(s => new PluginCatalogSourceDto
-            {
-                Url = s.Url,
-                Name = s.Name,
-                Publisher = s.Publisher,
-                Read = s.Read,
-                Error = s.Error,
-                Locked = s.Locked,
-            })],
+            Sources = _mapper.Map<List<PluginCatalogSourceDto>>(catalog.Sources),
             Plugins = plugins,
             PendingRestart = pending,
             // Whether the Restart now button is offered at all. Presenting it where nothing would
@@ -131,7 +125,7 @@ public class PluginInstallController(
         }
 
         // Resolved through the catalog, never straight from the feed. The catalog is what carries
-        // the integrity hash and what an administrator was shown before agreeing — installing
+        // the integrity hash and what an administrator was shown before agreeing - installing
         // something it does not describe would install something nobody approved.
         var found = await _catalog.FindAsync(request.PackageId, request.Version, ct);
         if (found is null)
@@ -172,24 +166,7 @@ public class PluginInstallController(
             : BadRequest(new { installed = false, message = result.Message });
     }
 
-    private static PluginCatalogReader.CatalogVersion ToDtoSource(PluginCatalogReader.CatalogVersion v) => v;
 
-    private static PluginVersionDto ToDto(PluginCatalogReader.CatalogVersion v) => new()
-    {
-        Version = v.Version,
-        Sdk = v.Sdk,
-        Compatible = v.Compatible,
-        IncompatibleReason = v.IncompatibleReason,
-        License = v.License,
-        LicenseUrl = v.LicenseUrl,
-        HasFrontend = v.HasFrontend,
-        OwnsTables = v.OwnsTables,
-        Deprecated = v.Deprecated,
-        RequiredCapabilities = [.. v.Capabilities.Required],
-        OptionalCapabilities = [.. v.Capabilities.Optional],
-        RequiresSystemActor = v.Capabilities.RequiresSystemActor,
-        CapabilityRationale = v.Capabilities.Rationale,
-    };
 
     /// <summary>The version recorded in an installed plugin's own web manifest, when it has one.
     /// The backend half carries no version of its own that survives publishing.</summary>
@@ -220,7 +197,7 @@ public class PluginInstallController(
     }
 
     /// <summary>
-    /// Plugin directories that exist but produced no loaded plugin — installed, awaiting a restart,
+    /// Plugin directories that exist but produced no loaded plugin - installed, awaiting a restart,
     /// or broken. The condition is computable, so the banner it drives clears itself and a plugin
     /// that never loads stays visibly stuck rather than quietly absent.
     /// </summary>
@@ -242,7 +219,7 @@ public class PluginInstallController(
 
     /// <summary>
     /// Adds a catalog. A system-admin action because it decides which publishers this server will
-    /// offer code from — though not a new power: installing a plugin is already arbitrary code
+    /// offer code from - though not a new power: installing a plugin is already arbitrary code
     /// execution here, and each install is confirmed with its permissions and licence.
     /// </summary>
     [HttpPost("catalogs")]
@@ -276,7 +253,7 @@ public class PluginInstallController(
         await _db.SaveChangesAsync(ct);
 
         // Returns the merged view, so the caller sees immediately whether the new catalog could
-        // actually be read — which is the question they have.
+        // actually be read - which is the question they have.
         return await Available(ct);
     }
 
@@ -332,7 +309,7 @@ public class PluginInstallController(
     /// <para>
     /// The app cannot restart itself; it can only exit and rely on something else to bring it
     /// back. That is true in the shipped compose file and under Kubernetes, and false for a bare
-    /// `dotnet run` — where this would simply stop the API with nothing to recover it. So it is
+    /// `dotnet run` - where this would simply stop the API with nothing to recover it. So it is
     /// refused unless the deployment states that restarts are supervised, and the button is not
     /// offered otherwise.
     /// </para>
@@ -358,7 +335,7 @@ public class PluginInstallController(
         logger.LogWarning("Restart requested by {User} to apply plugin changes.", CurrentUser);
 
         // Answer first. StopApplication begins a graceful shutdown, and a response written after
-        // it has started is a response nobody receives — the caller would see a network error for
+        // it has started is a response nobody receives - the caller would see a network error for
         // an operation that in fact worked.
         _ = Task.Run(async () =>
         {

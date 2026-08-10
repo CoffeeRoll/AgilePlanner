@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Account
 {
@@ -22,7 +22,7 @@ namespace AgilePlanner.Dtos.Account
         public List<string> Options { get; set; } = new();
 
         /// <summary>
-        /// The effective value — EXCEPT for secrets, which are always null. A secret that has been
+        /// The effective value - EXCEPT for secrets, which are always null. A secret that has been
         /// set is advertised by <see cref="HasValue"/> alone, so the form can show a filled
         /// placeholder without the value ever leaving the server.
         /// </summary>
@@ -53,7 +53,7 @@ namespace AgilePlanner.Dtos.Account
 
     /// <summary>
     /// Values to store. A key that is absent is left alone, and a key whose value is null is left
-    /// alone too — which is how a form can be submitted without echoing back a secret it never
+    /// alone too - which is how a form can be submitted without echoing back a secret it never
     /// received. Clearing a value is DELETE (reset to inherited), not an empty string.
     /// </summary>
     public class SetPluginSettingsDto

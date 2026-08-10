@@ -16,7 +16,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         /// <para>
         /// Without this, ASP.NET writes keys to <c>~/.aspnet/DataProtection-Keys</c> inside the
         /// container and warns that they "may not be persisted outside of the container". That is
-        /// harmless while nothing durable is protected — and becomes data loss the moment plugin
+        /// harmless while nothing durable is protected - and becomes data loss the moment plugin
         /// secrets are encrypted with it, because an upgrade replaces the container and every
         /// stored secret becomes undecryptable ciphertext. Specs/FrontendPlugins.md calls this a
         /// prerequisite of plugin settings rather than a nicety, which is why it lands first.
@@ -24,7 +24,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         ///
         /// <para>
         /// The database rather than a volume: the Helm chart can run more than one API replica,
-        /// and replicas that cannot read each other's keys fail in the worst possible way — they
+        /// and replicas that cannot read each other's keys fail in the worst possible way - they
         /// work, until a request happens to land on the instance that did not write the value.
         /// </para>
         /// </summary>
@@ -42,7 +42,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         /// <summary>
         /// Records every mutation as it is saved. This override is the reason the trail is
         /// complete: services and plugins alike already funnel through here, so no caller has to
-        /// remember to audit — and none can opt out.
+        /// remember to audit - and none can opt out.
         /// </summary>
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
@@ -190,7 +190,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 .IsUnique();
 
             // One value per plugin, key and scope. ProjectId null is the system-wide row, which
-            // Postgres treats as distinct from every other null — so this constraint does NOT stop
+            // Postgres treats as distinct from every other null - so this constraint does NOT stop
             // a second system row for the same key, and the filtered index below is what does.
             modelBuilder.Entity<PluginSetting>()
                 .HasIndex(s => new { s.PluginName, s.ProjectId, s.Key })
@@ -208,7 +208,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             // The identity provider's subject is a user's real identity here; the Guid primary
             // key is ours. Unique because a second row for one Keycloak account would be a
             // second person as far as the app is concerned, splitting their memberships and
-            // assignments — and because it is what makes first-sign-in provisioning safe: two
+            // assignments - and because it is what makes first-sign-in provisioning safe: two
             // simultaneous requests from a new user both try to insert, and the loser is
             // rejected by the database rather than quietly duplicating them.
             modelBuilder.Entity<User>()

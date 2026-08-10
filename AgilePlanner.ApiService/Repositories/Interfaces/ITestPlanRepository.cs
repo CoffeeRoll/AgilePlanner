@@ -1,10 +1,10 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories.Interfaces
 {
-    /// <summary>A plan step's plan + reusable-set reference, without the image payload — for
+    /// <summary>A plan step's plan + reusable-set reference, without the image payload - for
     /// cheap browse-list enrichment (effective step counts, set usage).</summary>
     public record TestPlanStepRef(long TestPlanId, long? TestStepTemplateId);
 
@@ -21,7 +21,7 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         /// <summary>The plan's steps in position order.</summary>
         Task<IReadOnlyList<TestPlanStep>> GetStepsAsync(long testPlanId);
 
-        /// <summary>Lightweight (plan, set-ref) pairs across many plans — for list enrichment,
+        /// <summary>Lightweight (plan, set-ref) pairs across many plans - for list enrichment,
         /// without loading the step images.</summary>
         Task<IReadOnlyList<TestPlanStepRef>> GetStepRefsForPlansAsync(IReadOnlyCollection<long> planIds);
 

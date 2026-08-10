@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using System;
 
@@ -6,7 +6,7 @@ namespace AgilePlanner.ApiService.Services;
 
 /// <summary>
 /// Pure program-planning rules shared by the card validation and reporting paths (and unit
-/// tested directly — keep these free of repositories and I/O).
+/// tested directly - keep these free of repositories and I/O).
 /// </summary>
 public static class ProgramPlanning
 {
@@ -25,7 +25,7 @@ public static class ProgramPlanning
     /// <summary>
     /// Folds one card into a program-report row: non-epic, non-milestone types count as
     /// tasks; Epics and ProgramEpics as epics; Milestones track completion/overdue counts
-    /// and elect the EARLIEST incomplete dated milestone as "next" (even when overdue —
+    /// and elect the EARLIEST incomplete dated milestone as "next" (even when overdue -
     /// that's exactly the one that needs attention).
     /// </summary>
     public static void Apply(ProgramReportRowDto row, Card card, DateTime today)

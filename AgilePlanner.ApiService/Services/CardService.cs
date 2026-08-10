@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories;
+﻿using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Interfaces;
@@ -60,7 +60,7 @@ public class CardService(
     /// card (date defaulting, milestone date mirroring, clearing inapplicable ProgramEpicId)
     /// and throws <see cref="InvalidOperationException"/> with a user-presentable message on
     /// violations (controllers surface it as 400).
-    /// Parenting to a Program Epic is OPTIONAL — the schedule constraints (date defaulting
+    /// Parenting to a Program Epic is OPTIONAL - the schedule constraints (date defaulting
     /// and containment) apply only when a parent is set.
     /// </summary>
     private async Task ValidateProgramRulesAsync(Card card)
@@ -76,7 +76,7 @@ public class CardService(
 
         // Type gating: programs plan ONLY program-level types; ProgramEpics exist only in
         // programs. Milestones are timeline markers available everywhere. (A custom type has a
-        // null BuiltInType, so it is neither — rejected in a program, unconstrained elsewhere.)
+        // null BuiltInType, so it is neither - rejected in a program, unconstrained elsewhere.)
         if (isProgram && card.BuiltInType is not (CardType.ProgramEpic or CardType.Milestone))
         {
             throw new InvalidOperationException("Programs only plan Program Epics and Milestones.");
@@ -156,7 +156,7 @@ public class CardService(
     private static string Day(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "open";
 
     /// <summary>
-    /// Records scope changes for ACTIVE sprints — a card entering or leaving one mid-flight
+    /// Records scope changes for ACTIVE sprints - a card entering or leaving one mid-flight
     /// is exactly what "scope change" means on the sprint report. Inactive sprints record
     /// nothing (planning a future sprint isn't a scope change), and sprint COMPLETION
     /// carryover bypasses this path entirely (it edits cards via the repository). Title and
@@ -197,8 +197,8 @@ public class CardService(
     }
 
     /// <summary>Resolves the workflow state a column maps to (defaulting to the column's name),
-    /// plus the board it belongs to. Completion is driven purely by the "Closed" state — never
-    /// by column position — so restructuring a board can't corrupt completion.</summary>
+    /// plus the board it belongs to. Completion is driven purely by the "Closed" state - never
+    /// by column position - so restructuring a board can't corrupt completion.</summary>
     private async Task<(string? MappedState, long? BoardId)> ResolveColumnAsync(long? columnId)
     {
         if (columnId is null)
@@ -260,7 +260,7 @@ public class CardService(
         var newState = CardRollup.ResolveState(children.Select(c => c.State).ToList(), parent.State);
         if (newState is null)
         {
-            return; // already in the right state — nothing to do (and no needless recursion)
+            return; // already in the right state - nothing to do (and no needless recursion)
         }
 
         parent.State = newState;
@@ -321,7 +321,7 @@ public class CardService(
 
     /// <summary>
     /// Fans a lifecycle event out to plugin hooks (filtered per project through the plugin
-    /// gate) AFTER the core operation succeeded. A failing hook is logged and skipped —
+    /// gate) AFTER the core operation succeeded. A failing hook is logged and skipped -
     /// plugins never break card operations. Returns true when a hook wrote data into the
     /// card's plugin state (the caller persists it; ignored for deletes).
     /// </summary>
@@ -397,11 +397,11 @@ public class CardService(
         return assignedUserId;
     }
 
-    /// <summary>The card's project id only — for permission gates, which don't need the
+    /// <summary>The card's project id only - for permission gates, which don't need the
     /// enriched DTO (that costs several queries per call).</summary>
     public Task<long?> GetProjectIdAsync(long cardId) => _cardRepository.GetProjectIdAsync(cardId);
 
-    /// <summary>The card's project id and built-in type only — same scalar-lookup rule as above.
+    /// <summary>The card's project id and built-in type only - same scalar-lookup rule as above.
     /// The type is null for a custom type (never an epic-like program item).</summary>
     public async Task<(long ProjectId, CardType? BuiltInType)?> GetProjectAndTypeAsync(long cardId)
     {
@@ -459,7 +459,7 @@ public class CardService(
             return cards;
         }
 
-        // Who deleted each of these, in one batched lookup over the audit trail — which has been
+        // Who deleted each of these, in one batched lookup over the audit trail - which has been
         // recording exactly this since the universal-audit work and had no reader until now.
         var stamps = await _audit.LatestAsync(
             nameof(Card), AuditAction.Deleted, [.. cards.Select(c => c.Id)]);
@@ -493,7 +493,7 @@ public class CardService(
 
         // Back to the BACKLOG, never to where it was. Its sprint may be over, its column may have
         // been renamed or removed, and a card reappearing mid-board is a surprise nobody asked for.
-        // The backlog is the one destination that is always valid — the same reason sprint
+        // The backlog is the one destination that is always valid - the same reason sprint
         // completion carries unfinished work there.
         card.SprintId = null;
         card.ColumnId = null;
@@ -514,7 +514,7 @@ public class CardService(
             card.ProgramEpicId = null;
         }
 
-        // Everything else is left exactly as it was — CompletedAt included. A restored card that was
+        // Everything else is left exactly as it was - CompletedAt included. A restored card that was
         // closed is still closed; restore undoes the deletion, not the work.
         card.UpdatedAt = DateTime.UtcNow;
         card = await _cardRepository.UpdateAsync(card);
@@ -532,7 +532,7 @@ public class CardService(
         var all = await _cardRepository.GetByProjectAsync(projectId);
 
         // Container KIND, not the CanContainChildren flag. That flag means "may hold children", and
-        // the built-in Task sets it because tasks host subtasks — so testing it made every task an
+        // the built-in Task sets it because tasks host subtasks - so testing it made every task an
         // epic, and a project with 100 tasks reported 100 epics. Kind is the question being asked:
         // is this a bucket that groups work, or work itself?
         //
@@ -688,7 +688,7 @@ public class CardService(
         ApplyCompletion(card);
         card.UpdatedAt = DateTime.UtcNow;
 
-        // Plugin-contributed editor fields, then update hooks — both write into the card's
+        // Plugin-contributed editor fields, then update hooks - both write into the card's
         // plugin state and are persisted by the single save below.
         ApplyPluginFields(card, dto.PluginFields);
         await RunLifecycleHooksAsync(CardLifecycleEvent.Updated, card);
@@ -721,7 +721,7 @@ public class CardService(
             .Where(c => c.Id != id)
             .ToList();
 
-        // An explicit index positions the card (same-cell reorder); null preserves its rank —
+        // An explicit index positions the card (same-cell reorder); null preserves its rank -
         // the card slots into the target cell wherever its current SortOrder places it.
         var index = move.TargetIndex is int requested
             ? Math.Clamp(requested, 0, target.Count)
@@ -781,7 +781,7 @@ public class CardService(
             return null;
         }
 
-        // Ties happen (board moves renumber per cell), so break them by Id for determinism —
+        // Ties happen (board moves renumber per cell), so break them by Id for determinism -
         // the same ordering the read queries use.
         var ordered = (await _cardRepository.GetByProjectAsync(card.ProjectId))
             .Where(c => c.Id != id)
@@ -984,7 +984,7 @@ public class CardService(
     public async Task<IReadOnlyList<CardDto>> GetByParentAsync(long parentId)
         => await EnrichAsync(await _cardRepository.GetByParentAsync(parentId));
 
-    /// <summary>Sets ONLY a card's workflow state (used to check a subtask off) — no full-replace,
+    /// <summary>Sets ONLY a card's workflow state (used to check a subtask off) - no full-replace,
     /// so nothing else is touched. Updates completion and rolls up the parent.</summary>
     public async Task<CardDto?> SetStateAsync(long id, string state)
     {
@@ -1047,7 +1047,7 @@ public class CardService(
     /// Program-timeline assignment: change ONLY the card's Program Epic parent (bulk-assign
     /// workflow). The target must be a Program Epic of the card's project's parent program.
     /// Undated epics inherit the parent's window; existing dates are left alone even when
-    /// outside it (forward-only — the next reschedule must land inside the range, and the
+    /// outside it (forward-only - the next reschedule must land inside the range, and the
     /// outlier is obvious on the timeline).
     /// </summary>
     public async Task<CardDto?> AssignToProgramEpicAsync(long id, long? programEpicId)
@@ -1096,7 +1096,7 @@ public class CardService(
             return false;
         }
 
-        // Subtasks can't outlive their parent (they'd be invisible orphans — non-schedulable
+        // Subtasks can't outlive their parent (they'd be invisible orphans - non-schedulable
         // with a dangling ParentId), so remove them first, honoring the project's archive setting.
         foreach (var child in await _cardRepository.GetByParentAsync(id))
         {
@@ -1106,7 +1106,7 @@ public class CardService(
         // Deleting a card out of an active sprint is removed scope.
         await RecordSprintScopeAsync(card, card.SprintId, toSprintId: null);
 
-        // Removing a child changes its container's child set — the remaining ones may now all be
+        // Removing a child changes its container's child set - the remaining ones may now all be
         // closed. Recompute after the delete (the deleted card is excluded from the child query).
         var parentId = card.EpicId ?? card.ProgramEpicId;
 

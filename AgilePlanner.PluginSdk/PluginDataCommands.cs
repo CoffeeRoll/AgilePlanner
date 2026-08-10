@@ -1,4 +1,4 @@
-using AgilePlanner.Dtos.Planner;
+﻿using AgilePlanner.Dtos.Planner;
 using System;
 using System.Collections.Generic;
 
@@ -6,7 +6,7 @@ namespace AgilePlanner.PluginSdk;
 
 /// <summary>
 /// A field that may or may not be part of an update. Distinguishes "leave this alone" (the default)
-/// from "set this to null" — a distinction a plain nullable can't make, and the reason a
+/// from "set this to null" - a distinction a plain nullable can't make, and the reason a
 /// hand-me-the-whole-DTO update API quietly blanks fields nobody meant to touch.
 /// </summary>
 /// <example>
@@ -44,7 +44,7 @@ public sealed class CreateWorkItem
     public required long ProjectId { get; init; }
     public required string Title { get; init; }
 
-    /// <summary>Work item type id — a built-in enum value (0=Task, 1=Bug, 2=Story, 3=Epic,
+    /// <summary>Work item type id - a built-in enum value (0=Task, 1=Bug, 2=Story, 3=Epic,
     /// 4=Feature) or a custom type's row id. Defaults to Task.</summary>
     public int TypeId { get; init; }
 
@@ -64,7 +64,7 @@ public sealed class CreateWorkItem
 /// <remarks>
 /// Workflow state and assignee are deliberately absent: they have their own capabilities
 /// (<see cref="PluginCapabilities.WorkItemsTransition"/>, <see cref="PluginCapabilities.WorkItemsAssign"/>)
-/// because they drive process and reassign people's work — granting "may edit a title" should never
+/// because they drive process and reassign people's work - granting "may edit a title" should never
 /// silently include them.
 /// </remarks>
 public sealed class UpdateWorkItem
@@ -75,14 +75,14 @@ public sealed class UpdateWorkItem
     public Patch<long?> Priority { get; init; }
     public Patch<string?> Color { get; init; }
 
-    /// <summary>Full replacement, as everywhere else in the app — an empty list clears them.</summary>
+    /// <summary>Full replacement, as everywhere else in the app - an empty list clears them.</summary>
     public Patch<IReadOnlyList<string>?> Tags { get; init; }
 
     public Patch<DateTime?> StartDate { get; init; }
     public Patch<DateTime?> DueDate { get; init; }
     public Patch<long?> EpicId { get; init; }
 
-    /// <summary>True when nothing was actually set — a no-op the host can skip without a write.</summary>
+    /// <summary>True when nothing was actually set - a no-op the host can skip without a write.</summary>
     public bool IsEmpty =>
         !Title.IsSet && !Description.IsSet && !StoryPoints.IsSet && !Priority.IsSet && !Color.IsSet
         && !Tags.IsSet && !StartDate.IsSet && !DueDate.IsSet && !EpicId.IsSet;
@@ -116,7 +116,7 @@ public sealed class WorkItemQuery
 
     public int Skip { get; init; }
 
-    /// <summary>Page size. Clamped to <see cref="PluginDataLimits.MaxPageSize"/> — there is no
+    /// <summary>Page size. Clamped to <see cref="PluginDataLimits.MaxPageSize"/> - there is no
     /// "give me every card".</summary>
     public int Take { get; init; } = 50;
 }
@@ -148,7 +148,7 @@ public static class PluginDataLimits
 /// <summary>
 /// Thrown when an operation is refused for being too much, rather than not allowed: too many writes
 /// in one request, a batch that's too large, or writes nesting into a loop. Separate from
-/// <see cref="PluginAccessDeniedException"/> because the answer is different — this one says "slow
+/// <see cref="PluginAccessDeniedException"/> because the answer is different - this one says "slow
 /// down", not "you may not".
 /// </summary>
 public sealed class PluginQuotaExceededException : Exception

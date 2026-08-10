@@ -9,7 +9,7 @@ namespace AgilePlanner.ApiService.Controllers;
 
 /// <summary>
 /// The reference graph API: attach any resolvable resource (work items, external tool resources,
-/// external URLs — extensible via provider plugins) to a card, list a card's
+/// external URLs - extensible via provider plugins) to a card, list a card's
 /// references, and refresh cached external metadata.
 /// </summary>
 [ApiController]
@@ -136,7 +136,7 @@ public class ResourcesController(
     }
 
     // NOTE: subjects owned by feature plugins serve their own graph routes (resources/<subject>/{id}
-    // GET/POST) from their plugin assembly via IResourceGraph — this controller only carries the
+    // GET/POST) from their plugin assembly via IResourceGraph - this controller only carries the
     // core-owned subjects above.
 
     [HttpDelete("links/{linkId:long}")]

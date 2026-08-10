@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -21,7 +21,7 @@ namespace AgilePlanner.ApiService.Resources;
 ///
 /// <para>
 /// No new metadata is needed for this. Every assembly records the version of each assembly it was
-/// compiled against, so the answer is already in the plugin's own reference table — and it is what
+/// compiled against, so the answer is already in the plugin's own reference table - and it is what
 /// the compiler wrote, not something the plugin author maintains and can forget.
 /// </para>
 /// </summary>
@@ -44,7 +44,7 @@ public static class PluginContractVersions
         "AgilePlanner.PluginSdk.Data",
         "AgilePlanner.Dtos",
         // The data stack. A plugin owning tables compiles against EF Core and Npgsql to build its
-        // model, and both resolve from the host at runtime so DbContext and provider types unify —
+        // model, and both resolve from the host at runtime so DbContext and provider types unify -
         // the same trade, and the same silent failure.
         "Microsoft.EntityFrameworkCore",
         "Microsoft.EntityFrameworkCore.Relational",
@@ -71,7 +71,7 @@ public static class PluginContractVersions
             var wanted = reference.Version;
             var have = hostVersion(name);
             // No version recorded, or the host does not carry this assembly at all. The latter is
-            // not skew — it means the plugin brings its own copy, which the load context allows
+            // not skew - it means the plugin brings its own copy, which the load context allows
             // for anything it does not defer, and which fails loudly by itself if it cannot.
             if (wanted is null || have is null)
             {

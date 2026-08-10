@@ -1,0 +1,36 @@
+using AgilePlanner.ApiService.Resources;
+using AgilePlanner.Dtos.Account;
+using AutoMapper;
+
+namespace AgilePlanner.ApiService.Profiles;
+
+/// <summary>
+/// Catalog shapes to their wire DTOs.
+///
+/// <para>
+/// A profile rather than a hand-written method, even though there is only one mapping here, so it
+/// sits where every other conversion in this codebase does. Somebody looking for "how does a
+/// catalog version become the thing the browser sees" should find it by looking where mappings
+/// live, not by reading a controller.
+/// </para>
+///
+/// <para>
+/// It lives in this project rather than AgilePlanner.Profiles because the source type belongs to
+/// the API. Program.cs registers both assemblies for that reason.
+/// </para>
+/// </summary>
+public class PluginCatalogProfile : Profile
+{
+    public PluginCatalogProfile()
+    {
+        // Capabilities are a nested record on the way in and flat on the wire: the browser renders
+        // them as one list of chips, and a shape it has to unwrap first would earn nothing.
+        CreateMap<PluginCatalogReader.CatalogVersion, PluginVersionDto>()
+            .ForMember(d => d.RequiredCapabilities, o => o.MapFrom(v => v.Capabilities.Required))
+            .ForMember(d => d.OptionalCapabilities, o => o.MapFrom(v => v.Capabilities.Optional))
+            .ForMember(d => d.RequiresSystemActor, o => o.MapFrom(v => v.Capabilities.RequiresSystemActor))
+            .ForMember(d => d.CapabilityRationale, o => o.MapFrom(v => v.Capabilities.Rationale));
+
+        CreateMap<PluginCatalogReader.CatalogSource, PluginCatalogSourceDto>();
+    }
+}

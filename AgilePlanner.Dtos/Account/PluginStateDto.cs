@@ -20,14 +20,14 @@ namespace AgilePlanner.Dtos.Account
         /// <summary>Capabilities it uses when available and degrades without.</summary>
         public List<string> OptionalCapabilities { get; set; } = new();
 
-        /// <summary>Whether it asks to act with no user present. Declaring this grants nothing —
+        /// <summary>Whether it asks to act with no user present. Declaring this grants nothing -
         /// each project opts in separately.</summary>
         public bool RequiresSystemActor { get; set; }
 
         /// <summary>Why the plugin says it needs these, shown at approval time.</summary>
         public string? CapabilityRationale { get; set; }
 
-        /// <summary>Capabilities the plugin can currently use — whether an admin approved them or
+        /// <summary>Capabilities the plugin can currently use - whether an admin approved them or
         /// they came from installing it (see <see cref="AutoGranted"/>).</summary>
         public List<string> GrantedCapabilities { get; set; } = new();
 

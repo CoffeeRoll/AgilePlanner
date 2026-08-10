@@ -1,4 +1,4 @@
-using AgilePlanner.Dtos.Planner;
+﻿using AgilePlanner.Dtos.Planner;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
@@ -11,7 +11,7 @@ namespace AgilePlanner.PluginSdk;
 
 /// <summary>
 /// The capability vocabulary a plugin declares and an administrator grants. Coarse and
-/// operation-shaped on purpose — per-field grants are unmanageable and nobody can reason about them.
+/// operation-shaped on purpose - per-field grants are unmanageable and nobody can reason about them.
 /// See Specs/PluginDataAccess.md §C.
 /// </summary>
 public static class PluginCapabilities
@@ -19,7 +19,7 @@ public static class PluginCapabilities
     /// <summary>Read work items and search within permitted projects.</summary>
     public const string WorkItemsRead = "workitems:read";
 
-    /// <summary>Create and update work items — title, description, estimate, dates, tags, colour.
+    /// <summary>Create and update work items - title, description, estimate, dates, tags, colour.
     /// Deliberately NOT state or assignee; those are separate below.</summary>
     public const string WorkItemsWrite = "workitems:write";
 
@@ -40,7 +40,7 @@ public static class PluginCapabilities
     /// <summary>Sprint membership and scheduling.</summary>
     public const string SprintsWrite = "sprints:write";
 
-    /// <summary>Read the reference graph — resolve refs, list a subject's links.</summary>
+    /// <summary>Read the reference graph - resolve refs, list a subject's links.</summary>
     public const string GraphRead = "graph:read";
 
     /// <summary>Attach references. Split from reading for the same reason writing is split
@@ -53,14 +53,14 @@ public static class PluginCapabilities
 
     /// <summary>
     /// Capabilities that are never granted just because a plugin asked. Everything else a plugin
-    /// declares is granted when it first loads — installing it IS the consent (see
-    /// Specs/PluginDataAccess.md D3) — but these two stay off until an administrator says yes.
+    /// declares is granted when it first loads - installing it IS the consent (see
+    /// Specs/PluginDataAccess.md D3) - but these two stay off until an administrator says yes.
     /// </summary>
     /// <remarks>
     /// The line is drawn at <b>recoverability</b>, not at how powerful something sounds. A plugin
     /// that transitions or reassigns the wrong work item makes a mess someone can undo; one that
     /// deletes work items or rewrites project configuration may not. This is a guard against
-    /// accidents, not attacks — an in-process plugin could reach the DbContext regardless — so it
+    /// accidents, not attacks - an in-process plugin could reach the DbContext regardless - so it
     /// buys the thing accidents actually need: a human pause before the irreversible.
     /// </remarks>
     public static readonly string[] RequireExplicitApproval = [WorkItemsDelete, ProjectsAdmin];
@@ -73,7 +73,7 @@ public static class PluginCapabilities
 /// <summary>Who a plugin is acting as for a given call.</summary>
 public enum PluginActorKind
 {
-    /// <summary>A real user — the host caps the call at that user's own rights.</summary>
+    /// <summary>A real user - the host caps the call at that user's own rights.</summary>
     User = 0,
 
     /// <summary>The plugin itself, with no user present (background work). Requires the target
@@ -84,7 +84,7 @@ public enum PluginActorKind
 /// <summary>
 /// Thrown when an operation is refused. Deliberately an exception rather than a false/null return:
 /// a refusal that can be ignored is a refusal that silently corrupts. (Not-found still returns
-/// null/false — that is a different answer.)
+/// null/false - that is a different answer.)
 /// </summary>
 public sealed class PluginAccessDeniedException : Exception
 {
@@ -104,7 +104,7 @@ public sealed class PluginAccessDeniedException : Exception
 }
 
 /// <summary>
-/// Entry point for plugin access to core data. Every call must declare who it acts as — there is no
+/// Entry point for plugin access to core data. Every call must declare who it acts as - there is no
 /// ambient caller, because an implicit one is how permission checks get skipped.
 /// </summary>
 public interface IPluginData
@@ -113,7 +113,7 @@ public interface IPluginData
     /// controllers use, so the plugin can never exceed what this user could do in the UI.</summary>
     IPluginDataScope AsUser(ClaimsPrincipal principal);
 
-    /// <summary>Act as the plugin itself, with no user — for background work. Permitted only in
+    /// <summary>Act as the plugin itself, with no user - for background work. Permitted only in
     /// projects whose admin has opted in to system-actor mode (default off).</summary>
     IPluginDataScope AsPlugin();
 }
@@ -138,7 +138,7 @@ public interface IPluginDataScope
 
 /// <summary>
 /// Work-item reads and writes, authorized per call. Every method resolves the item's OWNING project
-/// first and evaluates rights against that — visibility of a record from somewhere else never grants
+/// first and evaluates rights against that - visibility of a record from somewhere else never grants
 /// authority over it (Specs/PluginDataAccess.md §B).
 /// </summary>
 /// <remarks>
@@ -154,7 +154,7 @@ public interface IWorkItemData
     Task<CardDto?> GetAsync(long cardId, CancellationToken ct);
 
     /// <summary>
-    /// Searches work items. Scoped by the host to what the caller may already see, and capped —
+    /// Searches work items. Scoped by the host to what the caller may already see, and capped -
     /// <c>AsUser</c> searches the user's own projects, <c>AsPlugin</c> searches only projects that
     /// opted in to system-actor mode, never the wider public or program surface.
     /// Requires <see cref="PluginCapabilities.WorkItemsRead"/>.
@@ -170,7 +170,7 @@ public interface IWorkItemData
     Task<CardDto?> UpdateAsync(long cardId, UpdateWorkItem command, CancellationToken ct);
 
     /// <summary>
-    /// The same update applied to several items — one authorized, audited call rather than a
+    /// The same update applied to several items - one authorized, audited call rather than a
     /// thousand. Every item is authorized against its own owning project, so a batch spanning
     /// projects is refused as soon as one of them refuses. Returns the items that existed.
     /// Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.
@@ -221,7 +221,7 @@ public interface ISprintData
 
     /// <summary>The sprint's work items. Null when the sprint does not exist.
     /// Requires <see cref="PluginCapabilities.SprintsRead"/> and
-    /// <see cref="PluginCapabilities.WorkItemsRead"/> — it is both a sprint read and an item read.</summary>
+    /// <see cref="PluginCapabilities.WorkItemsRead"/> - it is both a sprint read and an item read.</summary>
     Task<IReadOnlyList<CardDto>?> GetWorkItemsAsync(long sprintId, CancellationToken ct);
 
     /// <summary>Moves a work item into a sprint, or out of every sprint with null. False when the
@@ -231,7 +231,7 @@ public interface ISprintData
 }
 
 /// <summary>
-/// The reference graph, authorized per call — the same operations as <see cref="IResourceGraph"/>,
+/// The reference graph, authorized per call - the same operations as <see cref="IResourceGraph"/>,
 /// but through a caller context rather than trusting the calling plugin's controller to have checked.
 /// </summary>
 /// <remarks>
@@ -255,7 +255,7 @@ public interface IGraphData
     /// Requires <see cref="PluginCapabilities.GraphRead"/>.</summary>
     Task<ResourceRefDto?> RefreshAsync(long refId, CancellationToken ct);
 
-    /// <summary>Refs by browser URL — a batched lookup for list enrichment.
+    /// <summary>Refs by browser URL - a batched lookup for list enrichment.
     /// Requires <see cref="PluginCapabilities.GraphRead"/>.</summary>
     Task<IReadOnlyDictionary<string, ResourceRefDto>> GetRefsByUrlsAsync(
         long projectId, IReadOnlyCollection<string> urls, CancellationToken ct);
@@ -265,7 +265,7 @@ public interface IGraphData
     Task<ResourceLinkDto?> AttachAsync(
         long projectId, ResourceDescriptor subject, AttachResourceDto input, CancellationToken ct);
 
-    /// <summary>As above, but the SUBJECT is itself resolved from raw input — so a plugin can link
+    /// <summary>As above, but the SUBJECT is itself resolved from raw input - so a plugin can link
     /// subjects owned elsewhere without describing them.
     /// Requires <see cref="PluginCapabilities.GraphWrite"/>.</summary>
     Task<ResourceLinkDto?> AttachAsync(

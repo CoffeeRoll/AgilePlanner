@@ -77,7 +77,7 @@ Keycloak is published on `https://localhost:8080`. The web application's URL is 
 
 ## Extensibility
 
-Integrations are plugins, not core code. The backend defines its contracts in `AgilePlanner.PluginSdk` and loads plugin assemblies dynamically at startup, each in its own load context. The frontend discovers plugin modules under `src/plugins` at build time. The bundled Gitea, Wiki.js, and Jenkins integrations follow exactly the same seams that a third-party plugin would use.
+Integrations are plugins, not core code, and they live in their own repository. The backend defines its contracts in `AgilePlanner.PluginSdk` and loads plugin assemblies at startup, each in its own load context. The frontend fetches a manifest and imports each plugin's bundle at runtime, resolving React, MUI and the SDK through an import map so a plugin shares the app's instances. Gitea, Wiki.js, Jenkins, Mattermost and Planning poker are built against the published SDK packages and installed the same way a third-party plugin is - there is no shortcut they take that anyone else cannot.
 
 See `PLUGINS.md` for the full extension guide, including the resource provider, source control, and pipeline runner interfaces and the frontend slot system.
 
@@ -238,7 +238,7 @@ docker compose exec -T postgres pg_dumpall -U agileplanner > agileplanner-backup
 | `AgilePlanner.Dtos` and `AgilePlanner.Profiles` | Data transfer objects and mapping profiles |
 | `AgilePlanner.IdentityProvisioner` | Seeds the Keycloak realm, clients, and default users |
 | `AgilePlanner.PluginSdk` | Plugin contracts for the backend |
-| `AgilePlanner.Plugins.Gitea`, `.Jenkins`, `.WikiJs` | The bundled integration plugins |
+| `AgilePlanner.PluginSdk`, `.Data` | The plugin contract, published as NuGet packages. Plugins themselves live in the `AgilePlanner.Plugins` repository and are installed at runtime |
 | `AgilePlanner.WebReact` | The React and TypeScript web client |
 | `AgilePlanner.ServiceDefaults` | Shared Aspire service configuration |
 | `AgilePlanner.Tests` | Automated tests |

@@ -1,10 +1,10 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 
 namespace AgilePlanner.ApiService.Resources;
 
 /// <summary>
 /// The host's sole issuer of <see cref="PluginIdentity"/>. Its constructor is internal to the SDK
-/// and made visible to this assembly, so identities can only originate here — a plugin can hand back
+/// and made visible to this assembly, so identities can only originate here - a plugin can hand back
 /// the identity it was given and nothing else (Specs/PluginDataAccess.md §A).
 /// </summary>
 internal static class PluginIdentityIssuer

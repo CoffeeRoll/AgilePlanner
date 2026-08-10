@@ -27,7 +27,7 @@ public sealed record LoadedPlugin(
 
     /// <summary>What this plugin can be configured with, or null when it declares nothing. The
     /// schema is what core renders a form from and what resolution validates against, so a plugin
-    /// with no declaration simply has no settings — not an empty free-for-all.</summary>
+    /// with no declaration simply has no settings - not an empty free-for-all.</summary>
     public PluginSettingsSchema? Settings { get; init; } = Settings;
 }
 

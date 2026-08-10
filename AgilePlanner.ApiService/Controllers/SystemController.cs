@@ -17,7 +17,7 @@ namespace AgilePlanner.ApiService.Controllers;
 
 /// <summary>
 /// System-level administration, restricted to system admins (the Keycloak realm role
-/// "admin" — held by the seeded default admin). Today: dynamically loaded plugins and their
+/// "admin" - held by the seeded default admin). Today: dynamically loaded plugins and their
 /// enable/disable toggles, which take effect immediately (the PluginGate filters per request).
 /// </summary>
 [ApiController]
@@ -38,7 +38,7 @@ public class SystemController(
             Name = plugin.Name,
             AssemblyName = plugin.AssemblyName,
             Enabled = enabled,
-            // The unfiltered provider set — the gate would hide disabled plugins' providers.
+            // The unfiltered provider set - the gate would hide disabled plugins' providers.
             ProviderKeys = allProviders
                 .Where(p => p.GetType().Assembly == plugin.Assembly)
                 .Select(p => p.Key)
@@ -47,7 +47,7 @@ public class SystemController(
             OptionalCapabilities = manifest?.Optional.ToList() ?? [],
             RequiresSystemActor = manifest?.RequiresSystemActor ?? false,
             CapabilityRationale = manifest?.Rationale,
-            // What the plugin can ACTUALLY use, not the raw stored row — an unreviewed plugin holds
+            // What the plugin can ACTUALLY use, not the raw stored row - an unreviewed plugin holds
             // its install grant, and a page that showed those as ungranted would contradict the
             // authorizer.
             GrantedCapabilities = [.. await grants.SystemApprovedAsync(plugin.Name, ct)],
@@ -113,7 +113,7 @@ public class SystemController(
     /// <summary>
     /// Approves what a plugin may do with core data. Approval is recorded against the plugin's
     /// CURRENT capability request, so an upgrade that starts asking for more cannot inherit this
-    /// consent — it needs approving again (Specs/PluginDataAccess.md §C).
+    /// consent - it needs approving again (Specs/PluginDataAccess.md §C).
     /// </summary>
     [HttpPut("plugins/{name}/grants")]
     public async Task<IActionResult> SetPluginGrants(string name, SetPluginGrantsDto dto)

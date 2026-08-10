@@ -1,4 +1,4 @@
-namespace AgilePlanner.Dtos.Planner
+﻿namespace AgilePlanner.Dtos.Planner
 {
     public class WorkflowStateDto
     {
@@ -11,7 +11,7 @@ namespace AgilePlanner.Dtos.Planner
         public string Name { get; set; } = string.Empty;
         public int Position { get; set; }
 
-        /// <summary>True for the built-in "New"/"Closed" states — cannot be edited or deleted.</summary>
+        /// <summary>True for the built-in "New"/"Closed" states - cannot be edited or deleted.</summary>
         public bool IsFixed { get; set; }
     }
 }

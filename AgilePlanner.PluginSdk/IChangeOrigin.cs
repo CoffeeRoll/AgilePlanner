@@ -1,8 +1,8 @@
-namespace AgilePlanner.PluginSdk;
+﻿namespace AgilePlanner.PluginSdk;
 
 /// <summary>
 /// Who caused the change currently in flight. Injectable by lifecycle hooks and field contributors,
-/// which otherwise cannot tell a user's edit from their own plugin's write — and so react to it,
+/// which otherwise cannot tell a user's edit from their own plugin's write - and so react to it,
 /// write again, and loop.
 /// </summary>
 /// <remarks>
@@ -20,6 +20,6 @@ public interface IChangeOrigin
     string? PluginName { get; }
 
     /// <summary>The user the change is attributed to. Present even for plugin writes made
-    /// <c>AsUser</c> — the plugin carried it out, but a person is responsible.</summary>
+    /// <c>AsUser</c> - the plugin carried it out, but a person is responsible.</summary>
     string? UserName { get; }
 }

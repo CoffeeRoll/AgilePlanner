@@ -1,4 +1,4 @@
-﻿// ConfigurationBinder.GetValue — the AppHost has ImplicitUsings off.
+﻿// ConfigurationBinder.GetValue - the AppHost has ImplicitUsings off.
 using Microsoft.Extensions.Configuration;
 
 public partial class Program
@@ -23,17 +23,17 @@ public partial class Program
         // bootstrap script creates it with this password, and the Mattermost plugin logs in with it.
         var mattermostSvcPassword = builder.AddParameter("mattermost-svc-password", "MattermostSvc123!", secret: true);
 
-        // Wiki.js's initial local admin — matches the seeded default admin (admin@agileplanner.local
+        // Wiki.js's initial local admin - matches the seeded default admin (admin@agileplanner.local
         // / Admin123!). Used to auto-finalize Wiki.js's first-run setup below.
         var wikijsAdminPassword = builder.AddParameter("wikijs-admin-password", "Admin123!", secret: true);
 
         // (Jenkins has no local admin: sign-in is Keycloak SSO only, via the oauth2-proxy
-        // gateway in front of it — see the jenkins-proxy container below.)
+        // gateway in front of it - see the jenkins-proxy container below.)
 
         // The Keycloak URL used for the companion services' OIDC login (discovery + browser redirect
         // + the services' token exchange). It must be reachable by BOTH the browser AND the service
         // containers with a matching issuer. `localhost:8080` works for the browser but NOT from
-        // inside containers — on Docker Desktop use e.g. https://host.docker.internal:8080. Single
+        // inside containers - on Docker Desktop use e.g. https://host.docker.internal:8080. Single
         // knob so this can be changed without touching the wiring below.
         var keycloakPublicUrl = builder.AddParameter("keycloak-public-url", "https://localhost:8080");
 
@@ -42,7 +42,7 @@ public partial class Program
         // "localhost" is themselves. Pinning KC_HOSTNAME makes Keycloak advertise the browser
         // URL for frontend endpoints (and stamp it as the token issuer) no matter which host a
         // request arrives on, while KC_HOSTNAME_BACKCHANNEL_DYNAMIC keeps server-to-server
-        // endpoints (token/userinfo/discovery fetches) relative to the address actually used —
+        // endpoints (token/userinfo/discovery fetches) relative to the address actually used -
         // so containers talk to Keycloak's internal endpoint and everything agrees on the issuer.
         var keycloak = builder.AddKeycloak("keycloak", 8080, keycloakAdminUser, keycloakAdminPassword)
             .WithDataVolume()
@@ -80,7 +80,7 @@ public partial class Program
             .WithReference(postgresDb)
             .WithEnvironment("Keycloak__AdminUsername", keycloakAdminUser)
             .WithEnvironment("Keycloak__AdminPassword", keycloakAdminPassword)
-            // The seeded member/alice/bob accounts (needed for the multi-user flows — planning
+            // The seeded member/alice/bob accounts (needed for the multi-user flows - planning
             // poker wants several voters). Opted into HERE rather than defaulted on, because
             // their passwords are literals in KeycloakOptions: harmless on a laptop, three
             // known-credential accounts on a deployed server.
@@ -102,7 +102,7 @@ public partial class Program
         var devCertDir = ExportDevCertificate();
         var giteaPublicUrl = "http://localhost:3000";
         var wikijsPublicUrl = "http://localhost:3001";
-        // Jenkins' public address is its SSO gateway (oauth2-proxy) — native 8080 collides
+        // Jenkins' public address is its SSO gateway (oauth2-proxy) - native 8080 collides
         // with Keycloak on the host, and Jenkins itself stays unpublished behind the proxy.
         var jenkinsPublicUrl = "http://localhost:8090";
         // Mattermost (team chat) on its native port.
@@ -120,10 +120,10 @@ public partial class Program
             // degrade gracefully when the services are down, so no WaitFor here.
             .WithEnvironment("ResourceProviders__Gitea__BaseUrl", giteaPublicUrl)
             // Clone URLs handed to CI steps must be reachable from the JENKINS container, not
-            // the browser — Gitea advertises them on its ROOT_URL (localhost:3000), which is
+            // the browser - Gitea advertises them on its ROOT_URL (localhost:3000), which is
             // Jenkins itself inside a container. Same address the JCasC Gitea server uses.
             .WithEnvironment("ResourceProviders__Gitea__CloneUrlBase", "http://gitea.dev.internal:3000")
-            // Branch creation (and private-repo listing) needs credentials — Gitea's API
+            // Branch creation (and private-repo listing) needs credentials - Gitea's API
             // refuses anonymous writes. The siteadmin account is provisioned by the
             // gitea-oidc-setup sidecar with this same password.
             .WithEnvironment("ResourceProviders__Gitea__Username", "siteadmin")
@@ -137,7 +137,7 @@ public partial class Program
             // Jenkins provider: points at the SSO gateway (jenkins-proxy). Enrichment/search
             // GETs run anonymously (the gateway skips auth on the JSON API GET routes);
             // build triggers forward the clicking user's bearer token, which the gateway
-            // validates against the realm — so runs are attributed to the actual person.
+            // validates against the realm - so runs are attributed to the actual person.
             .WithEnvironment("ResourceProviders__Jenkins__BaseUrl", jenkinsPublicUrl)
             // Mattermost plugin: live member-contact lookups for the Team page. The service
             // account is created by the Mattermost container's bootstrap script with this same
@@ -153,16 +153,16 @@ public partial class Program
         // React/Redux SPA, served by nginx from a container built from AgilePlanner.WebReact/Dockerfile.
         // nginx reverse-proxies /api -> API (the browser can't reach the internal API, and the proxy
         // avoids its dev-cert/CORS issues). The SPA's in-app login does a direct-grant POST to Keycloak
-        // straight from the browser at KEYCLOAK_URL — Keycloak is published on the host at 8080, which
+        // straight from the browser at KEYCLOAK_URL - Keycloak is published on the host at 8080, which
         // the browser can reach, so there is no container->Keycloak hop (that host-gateway path is not
         // reliable under Podman) and the token issuer matches what the API validates.
         //
         // The host ports are PINNED (and configurable) rather than left to Aspire's random
         // assignment: the SPA is an installable PWA, and a service worker's registration,
-        // caches, and install state all belong to an exact origin — a port that changes every
+        // caches, and install state all belong to an exact origin - a port that changes every
         // launch orphans them each time and forces a re-install. Overridable in
         // appsettings.json, or with WebReact__HttpPort / WebReact__HttpsPort env vars, or
-        // `--WebReact:HttpsPort=<n>` on the command line — a fixed port can collide, and the
+        // `--WebReact:HttpsPort=<n>` on the command line - a fixed port can collide, and the
         // override is the escape hatch when it does.
         var webHttpPort = builder.Configuration.GetValue<int>("WebReact:HttpPort", 5100);
         var webHttpsPort = builder.Configuration.GetValue<int>("WebReact:HttpsPort", 5101);
@@ -230,7 +230,7 @@ public partial class Program
             .WithEnvironment("GITEA__server__HTTP_PORT", "3000")
             .WithEnvironment("GITEA__server__DOMAIN", "localhost")
             // Pinned explicitly: gitea's env-to-ini only ADDS/UPDATES app.ini keys, never
-            // removes them — a stale PROTOCOL=https left in the data volume from an earlier
+            // removes them - a stale PROTOCOL=https left in the data volume from an earlier
             // experiment kept the web server from starting once the cert mount was gone.
             .WithEnvironment("GITEA__server__PROTOCOL", "http")
             .WithEnvironment("GITEA__server__ROOT_URL", giteaPublicUrl + "/")
@@ -258,7 +258,7 @@ public partial class Program
             .WithEnvironment("OIDC_CLIENT_ID", "wikijs")
             .WithEnvironment("OIDC_CLIENT_SECRET", wikijsOidcSecret)
             // Only these origins may FRAME the wiki (the app embeds requirement pages).
-            // Emitted as a frame-ancestors CSP by the patched security middleware — see the
+            // Emitted as a frame-ancestors CSP by the patched security middleware - see the
             // DockerFile. localhost:* covers the app's Aspire-assigned dev port; replace with
             // the app's real origin in a production deployment.
             .WithEnvironment("FRAME_ANCESTORS", "'self' https://localhost:* http://localhost:*")
@@ -272,7 +272,7 @@ public partial class Program
         // Keycloak client `mattermost`, provisioned above, carries the extra mappers Mattermost's
         // user API needs (username, login, and a numeric id). Server config is via MM_* env;
         // first-run provisioning (the AgilePlanner team, the contact-lookup service account,
-        // login-button branding) is done by bootstrap.sh baked into the image — see
+        // login-button branding) is done by bootstrap.sh baked into the image - see
         // AgilePlanner.Plugins.Mattermost. The first SSO user to sign in becomes system admin.
         builder.AddDockerfile("mattermost", "../../AgilePlanner.Plugins/mattermost", "DockerFile")
             .WithHttpEndpoint(port: 8065, targetPort: 8065, name: "http")
@@ -309,9 +309,9 @@ public partial class Program
             .WithEnvironment("MM_SQLSETTINGS_DRIVERNAME", "postgres")
             .WithEnvironment("MM_SERVICESETTINGS_SITEURL", mattermostPublicUrl)
             // Local-mode socket for the bootstrap script's mmctl provisioning (team + service
-            // account — see AgilePlanner.Plugins.Mattermost/bootstrap.sh).
+            // account - see AgilePlanner.Plugins.Mattermost/bootstrap.sh).
             .WithEnvironment("MM_SERVICESETTINGS_ENABLELOCALMODE", "true")
-            // No "What's the name of your organization?" wizard for the first admin — the
+            // No "What's the name of your organization?" wizard for the first admin - the
             // AgilePlanner team is provisioned by the bootstrap script instead.
             .WithEnvironment("MM_SERVICESETTINGS_ENABLEONBOARDINGFLOW", "false")
             // Every user is auto-joined to the AgilePlanner team on login and can't leave it,
@@ -346,7 +346,7 @@ public partial class Program
             .WaitForCompletion(identityProvisioner);
 
         // Jenkins CI: file-based (volume), configured entirely by configuration-as-code baked
-        // into the image (Jenkins/casc.yaml) — no setup wizard, pipeline+git+gitea plugins
+        // into the image (Jenkins/casc.yaml) - no setup wizard, pipeline+git+gitea plugins
         // preinstalled, and a seeded "demo-pipeline" job. Jobs reach Gitea container-to-
         // container at http://gitea.dev.internal:3000. Jenkins' own port is NOT published on
         // the host: its reverse-proxy security realm trusts X-Forwarded-* identity headers,
@@ -359,8 +359,8 @@ public partial class Program
             .WithEnvironment("GITEA_INTERNAL_URL", "http://gitea.dev.internal:3000");
 
         // SSO gateway for Jenkins: oauth2-proxy owns the public 8090 port. Browsers get the
-        // Keycloak authorization-code login; API calls carrying a realm bearer token — the
-        // "run pipeline as the user who clicked" path — are validated against the realm's
+        // Keycloak authorization-code login; API calls carrying a realm bearer token - the
+        // "run pipeline as the user who clicked" path - are validated against the realm's
         // JWKS and passed straight through (skip-jwt-bearer-tokens). Either way Jenkins
         // receives the identity as X-Forwarded-* headers via its reverse-proxy realm, so
         // builds are attributed to the actual person.
@@ -373,14 +373,14 @@ public partial class Program
             .WithEnvironment("OAUTH2_PROXY_PROVIDER_DISPLAY_NAME", "Keycloak")
             .WithEnvironment("OAUTH2_PROXY_CLIENT_ID", "jenkins")
             .WithEnvironment("OAUTH2_PROXY_CLIENT_SECRET", jenkinsOidcSecret)
-            // Cookie encryption key — fixed dev value (must be exactly 16/24/32 bytes).
+            // Cookie encryption key - fixed dev value (must be exactly 16/24/32 bytes).
             .WithEnvironment("OAUTH2_PROXY_COOKIE_SECRET", "AgilePlannerJenkinsProxy0123456!")
             .WithEnvironment("OAUTH2_PROXY_COOKIE_SECURE", "false")
             // CRITICAL on localhost: cookies ignore ports, so this proxy's session cookie is
             // sent to EVERY localhost service. The default session embeds the encrypted OIDC
             // tokens (several KB, chunked) and blows other services' header limits (Gitea
-            // answers 431 on sign-in). Minimal sessions keep just the identity — all the
-            // upstream Jenkins needs for its X-Forwarded-* headers — in a few hundred bytes.
+            // answers 431 on sign-in). Minimal sessions keep just the identity - all the
+            // upstream Jenkins needs for its X-Forwarded-* headers - in a few hundred bytes.
             .WithEnvironment("OAUTH2_PROXY_SESSION_COOKIE_MINIMAL", "true")
             .WithEnvironment("OAUTH2_PROXY_EMAIL_DOMAINS", "*")
             .WithEnvironment("OAUTH2_PROXY_REDIRECT_URL", jenkinsPublicUrl + "/oauth2/callback")
@@ -399,7 +399,7 @@ public partial class Program
                 ReferenceExpression.Create($"{keycloak.GetEndpoint("http-internal")}/realms/agileplanner/protocol/openid-connect/certs"))
             // Accept realm bearer tokens on API calls. SPA-issued access tokens carry the
             // realm's default audiences ("account", sometimes the SPA client id), not this
-            // client's — allow those explicitly.
+            // client's - allow those explicitly.
             .WithEnvironment("OAUTH2_PROXY_SKIP_JWT_BEARER_TOKENS", "true")
             .WithEnvironment("OAUTH2_PROXY_OIDC_EXTRA_AUDIENCES", "account,agileplanner-spa")
             .WithEnvironment("OAUTH2_PROXY_INSECURE_OIDC_ALLOW_UNVERIFIED_EMAIL", "true")
@@ -414,7 +414,7 @@ public partial class Program
             .WaitFor(keycloak)
             .WaitForCompletion(identityProvisioner);
 
-        // Wiki.js v2 has no env-based admin seeding — its first-run setup wizard POSTs to
+        // Wiki.js v2 has no env-based admin seeding - its first-run setup wizard POSTs to
         // /finalize. This one-shot waits for Wiki.js's setup server (reached via the Aspire-resolved
         // WIKIJS_URL, not a raw hostname), then finalizes it with the default admin account so the
         // wiki comes up ready to use (login is by email). On a re-run where the wiki is already
@@ -433,12 +433,12 @@ public partial class Program
 
         // ---- Auto-configure Keycloak as an OIDC login provider for both services. ----
 
-        // Gitea: its OAuth2 login sources live in the DB, so there's no env for it — but the CLI
+        // Gitea: its OAuth2 login sources live in the DB, so there's no env for it - but the CLI
         // `gitea admin auth add-oauth` handles it. This one-shot uses the SAME image + the shared
         // gitea-data volume (so it reads the same app.ini / SECRET_KEY + DB config), waits for the
         // schema, then adds (or updates, so it's idempotent) the Keycloak source.
         // NOTE: the image's entrypoint runs this as root, but the gitea CLI refuses to run as
-        // root — every call goes through `su-exec git`. Scopes must be repeated flags (a single
+        // root - every call goes through `su-exec git`. Scopes must be repeated flags (a single
         // space-separated string would be stored as one bogus scope).
         var giteaOidcScript = LoadScript(builder, "../../AgilePlanner.Plugins/gitea/oidc-setup.sh");
 
@@ -456,7 +456,7 @@ public partial class Program
             // The Gitea CONTAINER fetches this at source-creation and login time, so it must be
             // the internal Keycloak endpoint. With KC_HOSTNAME pinned + backchannel dynamic, the
             // discovery doc it returns has browser-facing frontend URLs (authorization endpoint)
-            // and container-facing backchannel URLs (token endpoint) — both sides reachable.
+            // and container-facing backchannel URLs (token endpoint) - both sides reachable.
             .WithEnvironment("OIDC_DISCOVERY_URL",
                 ReferenceExpression.Create($"{keycloak.GetEndpoint("http-internal")}/realms/agileplanner/.well-known/openid-configuration"))
             .WaitFor(gitea);
@@ -477,7 +477,7 @@ public partial class Program
             .WithEnvironment("WIKIJS_URL", wikijs.GetEndpoint("http"))
             .WithEnvironment("WIKI_PUBLIC_URL", wikijsPublicUrl)
             .WithEnvironment("KC_PUBLIC_URL", keycloakPublicUrl)
-            // Resolves to Keycloak's internal plain-http address — reachable from Wiki.js, no TLS.
+            // Resolves to Keycloak's internal plain-http address - reachable from Wiki.js, no TLS.
             .WithEnvironment("KC_INTERNAL_URL", keycloak.GetEndpoint("http-internal"))
             .WithEnvironment("ADMIN_EMAIL", "admin@agileplanner.local")
             .WithEnvironment("ADMIN_PASSWORD", wikijsAdminPassword)

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
@@ -48,12 +48,12 @@ namespace AgilePlanner.Dtos.Planner
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
 
-        /// <summary>The card's type id — a built-in's enum value (0=Task, 1=Bug, 2=Story, 3=Epic,
+        /// <summary>The card's type id - a built-in's enum value (0=Task, 1=Bug, 2=Story, 3=Epic,
         /// 4=Feature, 5=ProgramEpic, 6=Milestone, 7=Subtask) or a custom type's row id. Compare to
         /// the built-in enum values for built-in-specific UI; render with TypeName/TypeColor.</summary>
         public int Type { get; set; }
 
-        /// <summary>The type's display name (enriched) — "Task", "Spike", … Renders the type chip
+        /// <summary>The type's display name (enriched) - "Task", "Spike", … Renders the type chip
         /// so custom types show correctly, not their numeric id.</summary>
         public string TypeName { get; set; } = string.Empty;
 
@@ -61,7 +61,7 @@ namespace AgilePlanner.Dtos.Planner
         public string TypeColor { get; set; } = string.Empty;
 
         // ---- type capabilities (enriched from the card-type catalog) ----
-        // Gate behavior on these, not on the numeric Type — so custom types behave right.
+        // Gate behavior on these, not on the numeric Type - so custom types behave right.
 
         /// <summary>Eligible for the backlog / sprints / board (a real work item).</summary>
         public bool Schedulable { get; set; }
@@ -101,7 +101,7 @@ namespace AgilePlanner.Dtos.Planner
         public int CommentCount { get; set; }
 
         /// <summary>For a CONTAINER card (an epic or custom container): how much work sits inside it.
-        /// Enriched by the epics endpoint only — every other response leaves these at 0, because most
+        /// Enriched by the epics endpoint only - every other response leaves these at 0, because most
         /// cards are not containers and would carry three dead fields.</summary>
         /// <remarks>Direct members only: a subtask belongs to its parent, not to the parent's epic.</remarks>
         public int ItemCount { get; set; }
@@ -111,7 +111,7 @@ namespace AgilePlanner.Dtos.Planner
 
         /// <summary>Who deleted this card and when, read from the audit trail. Enriched by the
         /// archive endpoint only.</summary>
-        /// <remarks>Null for rows deleted before the trail existed — the UI must say "deleted"
+        /// <remarks>Null for rows deleted before the trail existed - the UI must say "deleted"
         /// without a name rather than inventing an actor.</remarks>
         public string? DeletedByName { get; set; }
         public DateTime? DeletedAt { get; set; }

@@ -12,13 +12,13 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
         /// <remarks>
         /// Moves the ASP.NET Data Protection keyring off the container filesystem and into the
         /// database. Nothing durable is encrypted yet, so this migration changes no behaviour
-        /// today — it is a prerequisite of plugin settings (Specs/FrontendPlugins.md), which store
+        /// today - it is a prerequisite of plugin settings (Specs/FrontendPlugins.md), which store
         /// secrets, and it has to land BEFORE the first secret rather than with it: keys written
         /// to the old location do not move themselves, so anything encrypted first would become
         /// undecryptable at the next deployment.
         ///
         /// Applying it early also means the keyring is already shared by the time a second API
-        /// replica exists, which is the failure worth avoiding — replicas with separate keyrings
+        /// replica exists, which is the failure worth avoiding - replicas with separate keyrings
         /// work fine until a request lands on the one that did not write the value.
         /// </remarks>
         protected override void Up(MigrationBuilder migrationBuilder)

@@ -1,4 +1,4 @@
-namespace AgilePlanner.IdentityProvisioner;
+﻿namespace AgilePlanner.IdentityProvisioner;
 
 public class KeycloakOptions
 {
@@ -31,7 +31,7 @@ public class KeycloakOptions
 
     /// <summary>
     /// Whether to seed <see cref="MemberUsers"/>. OFF unless something asks for them, because
-    /// their passwords are the literals below — fine for a development stack on a laptop, and
+    /// their passwords are the literals below - fine for a development stack on a laptop, and
     /// three known-credential accounts on anything reachable. The AppHost opts in; a real
     /// deployment leaves it alone and adds people through Keycloak.
     /// <para>

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
@@ -45,7 +45,7 @@ namespace AgilePlanner.Dtos.Planner
         public int? SpentMinutes { get; set; }
 
         /// <summary>Optional planned start/due dates (timeline planning). Full-replace like
-        /// most fields here — clients must round-trip current values.</summary>
+        /// most fields here - clients must round-trip current values.</summary>
         public DateTime? StartDate { get; set; }
         public DateTime? DueDate { get; set; }
 

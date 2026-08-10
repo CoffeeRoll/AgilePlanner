@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +9,7 @@ namespace AgilePlanner.ApiService.Controllers;
 
 /// <summary>
 /// Program hierarchy and the program master timeline. Attaching/detaching a child requires
-/// being an ADMIN OF BOTH the program and the child project — a program admin can't annex
+/// being an ADMIN OF BOTH the program and the child project - a program admin can't annex
 /// projects they don't administer, and a project can't choose its own parent.
 /// </summary>
 [ApiController]

@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
@@ -53,13 +53,13 @@ namespace AgilePlanner.ApiService.Repositories
 
         /// <summary>
         /// What counts as WORK inside an epic: types whose <b>kind</b> is WorkItem, excluding
-        /// SUBTASKS (ParentId set) — those carry no EpicId and would otherwise all land in the
+        /// SUBTASKS (ParentId set) - those carry no EpicId and would otherwise all land in the
         /// no-epic bucket, reporting work as homeless when it belongs to its parent.
         /// </summary>
         /// <remarks>
         /// <para>
         /// Gated on <see cref="CardTypeKind"/>, NOT on <c>CanContainChildren</c>. That flag means
-        /// "may hold children", and the built-in <b>Task</b> sets it because tasks host subtasks —
+        /// "may hold children", and the built-in <b>Task</b> sets it because tasks host subtasks -
         /// so a <c>!CanContainChildren</c> test silently excluded every Task from every roll-up.
         /// Kind is the question actually being asked: is this a piece of work, a bucket, or a marker?
         /// </para>
@@ -75,7 +75,7 @@ namespace AgilePlanner.ApiService.Repositories
 
         public async Task<IReadOnlyList<Card>> GetDeletedByProjectAsync(long projectId)
         {
-            // No !IsDeleted here, on purpose — see the interface. Newest first: the thing you just
+            // No !IsDeleted here, on purpose - see the interface. Newest first: the thing you just
             // deleted by mistake is the thing you came here for.
             return await _dbSet
                 .Where(c => c.IsDeleted && c.ProjectId == projectId)
@@ -154,7 +154,7 @@ namespace AgilePlanner.ApiService.Repositories
                 .FirstOrDefaultAsync(c => !c.IsDeleted && c.ProjectId == projectId && c.Number == number);
         }
 
-        /// <summary>Scalar lookup for permission gates — one indexed query, no enrichment.</summary>
+        /// <summary>Scalar lookup for permission gates - one indexed query, no enrichment.</summary>
         public async Task<long?> GetProjectIdAsync(long cardId)
         {
             var ids = await _dbSet.AsNoTracking()
@@ -225,12 +225,12 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
-        /// <summary>Backlog = cards in a project not committed to any sprint. Epics are excluded —
-        /// they are containers managed on the epics page, not plannable rows — and so are
+        /// <summary>Backlog = cards in a project not committed to any sprint. Epics are excluded -
+        /// they are containers managed on the epics page, not plannable rows - and so are
         /// Milestones, which live on the timeline only.</summary>
         public async Task<IReadOnlyList<Card>> GetBacklogByProjectAsync(long projectId)
         {
-            // Only schedulable types are plannable rows — this excludes epics/milestones and
+            // Only schedulable types are plannable rows - this excludes epics/milestones and
             // subtasks (managed under their parent), and includes custom work-item types.
             return await _dbSet
                 .Where(c => !c.IsDeleted && c.ProjectId == projectId && c.SprintId == null
@@ -307,7 +307,7 @@ namespace AgilePlanner.ApiService.Repositories
             // direction. Every sortable column in the UI has a case here.
             // The assignee key is the correlated subquery INLINE (a lambda in a local would
             // be a delegate, which EF can't translate) and sorts on first name falling back
-            // to username — the same leading token the table displays.
+            // to username - the same leading token the table displays.
             // TODO: Implement a more robust search/sort system that can handle multiple sort keys, e.g. "sort by state then by due date".
             query = (q.Sort, q.Descending) switch
             {
