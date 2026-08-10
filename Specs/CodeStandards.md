@@ -1,0 +1,244 @@
+# Code standards
+
+How this codebase is put together, so that a change lands where the next person will look for it.
+
+This is a working reference, not aspiration: everything below describes what the code does today.
+Where the code is inconsistent, that is called out rather than smoothed over, because a standard
+that quietly disagrees with the code trains people to ignore it.
+
+Scope is both repositories:
+
+- **`AgilePlanner`** (core) - the API, the web app, the DTOs, the plugin SDK and host.
+- **`AgilePlanner.Plugins`** - the first-party plugins, built against the published SDK exactly as
+  a third party's would be.
+
+---
+
+## 1. Where new code goes
+
+### 1.1 Backend layering
+
+The API is four layers, and a request moves down through them:
+
+| Layer | Project / directory | Owns | Never does |
+|---|---|---|---|
+| Controllers | `AgilePlanner.ApiService/Controllers` | HTTP shape, auth attributes, status codes | Business rules, EF queries |
+| Services | `AgilePlanner.ApiService/Services` | Business rules, orchestration, enrichment | Raw SQL, HTTP concerns |
+| Repositories | `AgilePlanner.ApiService/Repositories` | EF queries, persistence | Business rules, DTOs |
+| Data | `AgilePlanner.DataAccess.PlannerContext` | `ApplicationDbContext`, entities, migrations | Anything above it |
+
+Two rules carry most of the weight:
+
+**Entities do not cross the API boundary; DTOs do.** `AgilePlanner.Dtos` has no reference to the
+entities project, and no repository returns a DTO. That separation is currently clean in both
+directions and is worth keeping clean, because it is the thing that lets the storage model change
+without renegotiating the wire contract.
+
+**Controllers call services, not the DbContext.** 21 of the 23 controllers do. The exceptions are
+`SystemController` and `PluginInstallController`, both of which read system settings directly. If
+either grows past a simple read, extract a service rather than following the precedent.
+
+New code goes in the lowest layer that can own it. A new endpoint is usually a controller action
+plus a service method; it needs a repository only if it introduces a new query shape.
+
+`AgilePlanner.ApiService/Resources` is the plugin host: the load context, catalog, installer,
+settings store, capability grants, and the resource-provider registry. It is infrastructure, not a
+fifth layer, and application features do not belong in it.
+
+### 1.2 Where a feature does *not* go
+
+**Plugin functionality goes in `AgilePlanner.Plugins`, not core.** Core owns the contract; the
+plugins repository owns the implementations. If a feature needs something core does not expose, the
+change is to the SDK surface, and that is a deliberate contract decision rather than an
+import. `PLUGINS.md` is the reference for the extension points.
+
+`AgilePlanner.Plugins/Directory.Build.props` is for shared *settings*, never shared *code*. A helper
+there would be something a genuine third-party plugin cannot have, which defeats the purpose of
+building the first-party five the same way anyone else builds one. Cross-plugin imports are the
+thing to watch for, and `tests/plugin-boundary.test.ts` fails the build when a plugin frontend
+imports past the SDK.
+
+### 1.3 Frontend
+
+Under `AgilePlanner.WebReact/src`:
+
+| Directory | Holds |
+|---|---|
+| `pages/` | Route-level components |
+| `components/` | Everything reusable below a page |
+| `hooks/` | Shared React hooks |
+| `store/` | `api.ts` (RTK Query endpoints) and `store.ts` |
+| `plugin-sdk/` | The contract plugins compile against, plus the build and host halves |
+| *(top level)* | Pure helpers, each next to its own test |
+
+Plugin endpoints are injected by the plugin, not added to core's `store/api.ts`. Core's api.ts
+describes core's API.
+
+### 1.4 Tests
+
+| Kind | Location | Naming |
+|---|---|---|
+| Backend | `AgilePlanner.Tests/` | `<Subject>Tests.cs` |
+| Frontend | Beside the file under test | `<name>.test.ts` |
+| Plugins repo, .NET | `AgilePlanner.Plugins/tests/` | `<Subject>Tests.cs` |
+| Plugins repo, TS | `AgilePlanner.Plugins/tests/` | `<name>.test.ts` |
+
+A test lives with the thing it tests. This is not bookkeeping: `SystemAdminClaimTests` sat inside a
+file about provider URL parsing, travelled to the plugins repository when that file moved, and took
+a test of core's admin gate with it.
+
+**A guard must be shown to fail.** Any test that scans directories, walks imports, or asserts a
+property of the build can pass by finding nothing. Before trusting one, break the thing it protects
+on purpose and watch it go red. `plugin-boundary.test.ts` spent the period after the repository
+split matching directory names that no longer existed: green, and checking nothing.
+
+---
+
+## 2. Converting between types: always AutoMapper
+
+**Every conversion from one type to another goes through an AutoMapper profile.** No hand-written
+`ToDto` methods, no mapping constructors, no per-controller projection helpers, including for a
+one-off conversion used in exactly one place.
+
+The reason is findability. A private `ToDto` on a controller is invisible to anyone who does not
+already know it is there; a profile is where the reader is already looking, so the answer to "how
+does this type become that one" is always the same lookup.
+
+### 2.1 The package is named `MagicMapper`
+
+```xml
+<PackageReference Include="MagicMapper" Version="14.0.1" />
+```
+
+The namespace is still `AutoMapper`, the base class is still `Profile`, and registration is still
+`AddAutoMapper`. Adding the package actually called `AutoMapper` from NuGet is the wrong dependency.
+Only `AgilePlanner.Profiles` and `AgilePlanner.ApiService` reference it.
+
+### 2.2 Where a profile goes
+
+- **`AgilePlanner.Profiles`** - the default. Domain entity to DTO: `CardProfile`, `ProjectProfile`,
+  `UserProfile`, and so on. One profile per subject, named `<Subject>Profile`.
+- **`AgilePlanner.ApiService/Profiles`** - only when the source type belongs to the API rather than
+  the domain. `PluginCatalogProfile` maps `PluginCatalogReader.CatalogVersion`, a type that would
+  drag an API concern into the shared profiles assembly.
+
+Both assemblies are registered, and a new profile in either is picked up automatically:
+
+```csharp
+builder.Services.AddAutoMapper(typeof(CardProfile).Assembly, typeof(Program).Assembly);
+```
+
+### 2.3 What the profile does and does not own
+
+The profile owns the *shape*: flattening, renaming, nested members, and members the destination
+does not have a source for. `PluginCatalogProfile` flattens a capability manifest into four
+DTO members; that is exactly the kind of shape work belonging in a profile.
+
+The profile does not own *enrichment*. Values that require a second query or a service call
+(`CardDto.AssignedUserName`, `CommentCount`) are ignored in the map and filled by the service. A
+profile that reaches for a database is a profile that surprises people.
+
+### 2.4 Every profile is tested
+
+A new profile gets a test class asserting `AssertConfigurationIsValid()`, plus a case for any
+member with real shape work behind it. Configuration validation is the cheap half: it catches an
+unmapped destination member at test time instead of at the first request that touches it.
+
+---
+
+## 3. Dependency versions
+
+### 3.1 There is no central package management
+
+Versions live in each `.csproj`. There is no `Directory.Packages.props` in core, and no Renovate or
+Dependabot in either repository. Updates are manual and deliberate.
+
+That puts the burden on the person making the change: **a package used by more than one project is
+updated in every project at once.** Families move together too, because a partial bump inside one
+is how a build starts failing for reasons unrelated to the change that caused it:
+
+| Family | Version | Projects |
+|---|---|---|
+| `Aspire.*` | `13.4.6` | AppHost, ServiceDefaults, ApiService, Tests |
+| `Microsoft.EntityFrameworkCore.*` | `10.0.9` | DataAccess, PluginSdk.Data, Tests |
+| `Npgsql.EntityFrameworkCore.PostgreSQL` | `10.0.0` | DataAccess |
+| `OpenTelemetry.*` | `1.16.0` | ServiceDefaults |
+| `MagicMapper` | `14.0.1` | Profiles, ApiService |
+
+Everything targets `net10.0`. After any version change, build the full solution and run the tests
+before committing: `dotnet build` then `AgilePlanner.Tests/bin/Debug/net10.0/AgilePlanner.Tests.exe`.
+
+### 3.2 The plugins repository pins to what the host runs
+
+`AgilePlanner.Plugins/Directory.Build.props` holds one copy of each shared version:
+
+| Property | Meaning |
+|---|---|
+| `AgilePlannerSdkVersion` | The SDK contract every first-party plugin builds against |
+| `EfCoreVersion`, `NpgsqlEfVersion` | Must equal core's, exactly |
+| `PluginVersion` | The version every plugin package publishes at |
+| `PluginLicense` | Shown by the installer before an administrator confirms |
+
+The EF pins are the dangerous ones. Data-owning plugins compile against EF so `dotnet ef` can build
+their model, but at runtime the host's copies win. A version here that disagrees with core is skew
+that compiles cleanly and fails somewhere else entirely. **Change core's EF version and you change
+this file in the same breath.**
+
+### 3.3 Publishing a plugin means bumping `PluginVersion`
+
+A registry treats a published version as immutable and answers `409` to a re-push. "Fix it and
+republish 1.0.0" is not a thing that works, so any change to a plugin, however small, bumps
+`PluginVersion` before it is packed. One property feeds both MSBuild and
+`scripts/pack-plugins.mjs`, because a packed version disagreeing with the built one produces a
+package nobody can find.
+
+The SDK version moves in lockstep across all first-party plugins. The host refuses a plugin built
+against a contract version it does not provide, so a single plugin on its own SDK version is a
+plugin that stops loading.
+
+### 3.4 npm
+
+Both repositories are npm workspaces: core over `packages/*` and `AgilePlanner.WebReact`, the
+plugins repository over `*/web`. They declare dependencies in different places, and this is not an
+inconsistency to fix: core's root `package.json` is scripts only, with the app's dependencies in
+`AgilePlanner.WebReact/package.json`, while the plugins repository declares the shared frontend
+stack at its root so that each plugin's own `package.json` carries only what is genuinely its own.
+
+**React and MUI must match core's versions** (currently `react ^18.3.1`, `@mui/material ^6.5.0`).
+At runtime a plugin does not bundle its own; it receives the host's copies through the import map.
+A plugin built against a different major would resolve to the host's anyway, which is a mismatch
+that type-checks locally and breaks in the browser.
+
+**Both repositories run `scripts/ensure-native-bindings.mjs` on `postinstall`.** npm skips optional
+dependencies (npm/cli#4828), and Vitest and Vite build on rolldown, which ships its native binary as
+one. Without the hook, a fresh install fails with `Cannot find native binding` and a suggestion to
+delete `node_modules` that does not help, because the next install skips it again. Linux containers
+land in the script's no-op path, which is why the images build without it. Keep the two copies in
+sync; delete both once npm/cli#4828 is fixed.
+
+---
+
+## 4. Comments and documentation
+
+Comments explain **why**, not what. The code already says what it does.
+
+**A comment that is no longer true is worse than no comment**, because it is believed. When a change
+moves, renames, or repurposes something, the comments and docs describing it are part of that
+change, not a follow-up. The recent pass found `PLUGINS.md` and `README.md` still describing plugins
+as directories in core months after they moved, and two specs still opening with "Design only.
+Nothing here is implemented" after being implemented.
+
+Documentation that ships to someone outside this repository needs to make sense from where they are
+standing. The SDK's package description pointed plugin authors at `PLUGINS.md`, a file that is not
+beside a package consumer.
+
+**No em-dashes in C# files.** Use a spaced hyphen. They are non-standard characters that do not
+belong in source.
+
+---
+
+## 5. Following this
+
+Read this file before adding a project, a profile, or a dependency. When the code and this document
+disagree, one of them is wrong, and deciding which is the work; leaving both in place is not an
+option. Amend it in the same commit that changes the practice.

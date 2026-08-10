@@ -248,6 +248,10 @@ docker compose exec -T postgres pg_dumpall -U agileplanner > agileplanner-backup
 
 ## Development
 
+[`Specs/CodeStandards.md`](Specs/CodeStandards.md) covers where new code belongs, how type
+conversions are done (always an AutoMapper profile), and how dependency versions are kept in step
+across the two repositories. Worth reading before adding a project, a profile, or a package.
+
 Build the backend:
 
 ```
