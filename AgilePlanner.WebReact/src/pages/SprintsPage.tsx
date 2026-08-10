@@ -64,7 +64,7 @@ export function statusChip(sprint: SprintDto) {
 /**
  * Sprints browse hub: search, filter and sort over every sprint, opening one at its own route.
  *
- * Replaces a master–detail page whose list was every sprint the project had ever run, in bucket
+ * Replaces a master-detail page whose list was every sprint the project had ever run, in bucket
  * order with no secondary sort, each row fetching its own cards to draw a progress bar. The counts
  * now arrive with the list (Specs/SprintsPage.md), so this page makes one request.
  */
@@ -214,7 +214,7 @@ export default function SprintsPage() {
             </ToggleButtonGroup>
           </Stack>
 
-          {/* Health strip — clickable quick-filters. */}
+          {/* Health strip - clickable quick-filters. */}
           <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={2} alignItems="baseline">
             <Typography variant="body2" color="text.secondary">
               {sprints.length} sprint{sprints.length === 1 ? "" : "s"}

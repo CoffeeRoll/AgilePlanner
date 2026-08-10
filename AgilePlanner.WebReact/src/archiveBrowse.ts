@@ -6,7 +6,7 @@ import { cardRef } from "./labels";
 export type ArchiveWhen = "any" | "month" | "quarter" | "year";
 export type ArchiveSortKey = "when" | "ref" | "title" | "points" | "assignee";
 
-/** Dates and amounts descend — most recent and biggest first; text ascends. */
+/** Dates and amounts descend - most recent and biggest first; text ascends. */
 export const defaultDescending = (key: ArchiveSortKey) => key === "when" || key === "points";
 
 export interface ArchiveBrowseOptions {
@@ -16,7 +16,7 @@ export interface ArchiveBrowseOptions {
   /** Assignee display name, or "" for anyone. */
   assignee: string;
   when: ArchiveWhen;
-  /** Closed tab only: work that never belonged to a sprint — where ad-hoc fixes accumulate. */
+  /** Closed tab only: work that never belonged to a sprint - where ad-hoc fixes accumulate. */
   neverInSprint?: boolean;
   sort: ArchiveSortKey;
   descending: boolean;
@@ -34,7 +34,7 @@ export const emptyArchiveOptions: ArchiveBrowseOptions = {
 export const isFiltering = (o: ArchiveBrowseOptions) =>
   o.search.trim() !== "" || o.type !== "" || o.assignee !== "" || o.when !== "any" || !!o.neverInSprint;
 
-/** The date this item left the board — deletion if it was deleted, completion otherwise. Both tabs
+/** The date this item left the board - deletion if it was deleted, completion otherwise. Both tabs
  * sort and filter on "when did this happen", and which field carries it depends on the tab. */
 export const archivedAt = (c: CardDto): string | null => c.deletedAt ?? c.completedAt ?? null;
 
@@ -58,7 +58,7 @@ export function filterSortArchive(cards: CardDto[], o: ArchiveBrowseOptions): Ca
     if (since !== null) {
       const at = archivedAt(c);
       // No date means it cannot be shown to fall inside a window. Excluding it is the honest
-      // answer — including it would claim a date the row does not have.
+      // answer - including it would claim a date the row does not have.
       if (at === null || Date.parse(at) < since) return false;
     }
     return true;
@@ -85,7 +85,7 @@ export function filterSortArchive(cards: CardDto[], o: ArchiveBrowseOptions): Ca
 
 const parse = (iso: string | null) => (iso ? Date.parse(iso) : null);
 
-/** Undated rows sort LAST in both directions — the flag has to come in because the comparator's
+/** Undated rows sort LAST in both directions - the flag has to come in because the comparator's
  * result is negated afterwards, so pushing them "high" would put them first as soon as it flips.
  * Same rule as sprintBrowse and epicBrowse. */
 function compareDates(a: number | null, b: number | null, willBeNegated: boolean): number {
@@ -96,7 +96,7 @@ function compareDates(a: number | null, b: number | null, willBeNegated: boolean
   return a - b;
 }
 
-/** Counts for the health strip, from the FULL set — the strip is how you reach a filter, so it has
+/** Counts for the health strip, from the FULL set - the strip is how you reach a filter, so it has
  * to keep telling the truth once one is applied. */
 export function archiveHealth(cards: CardDto[], today = new Date()) {
   const monthAgo = cutoff("month", today)!;

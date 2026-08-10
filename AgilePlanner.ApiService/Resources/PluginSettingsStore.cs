@@ -53,7 +53,7 @@ public sealed class PluginSettingsStore(
     /// Every field in the schema with its effective value, for one scope.
     ///
     /// <para>
-    /// Resolution runs project row → system row → deployment configuration → declared default.
+    /// Resolution runs project row -> system row -> deployment configuration -> declared default.
     /// Deployment configuration sits UNDER the stored values on purpose: existing installs
     /// configure through environment variables and must keep working, but if environment won an
     /// admin would change a value in the UI and watch nothing happen - the UI would be a lie.

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 // vitest/config rather than vite: same defineConfig, plus the types for the `test` block
-// below. Importing from "vite" type-errors on it, which a `vitest run` will not tell you —
+// below. Importing from "vite" type-errors on it, which a `vitest run` will not tell you -
 // only `tsc -b`, i.e. the production build, will.
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
@@ -44,17 +44,17 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Precache the shell only — the entry bundle, styles, icons, and the woff2 faces.
-        // The 100+ lazy route chunks (mermaid, cytoscape, katex… ~4.7 MB) are deliberately
+        // Precache the shell only - the entry bundle, styles, icons, and the woff2 faces.
+        // The 100+ lazy route chunks (mermaid, cytoscape, katex... ~4.7 MB) are deliberately
         // left out so a first install stays near 1 MB instead of pulling the whole app;
         // runtimeCaching below picks each one up the first time its page is opened.
         // shared/*.js is part of the shell, not an extra: React itself now lives there, because
         // the same files plugins import through the import map are the ones the app runs on.
         // Their names are unhashed, which Workbox handles by putting a revision in the precache
-        // manifest — the reason they can be precached at all.
+        // manifest - the reason they can be precached at all.
         globPatterns: ["index.html", "assets/index-*.js", "assets/*.css", "assets/*.woff2", "*.png", "shared/*.js"],
-        // The globs above cannot name the rest of the shell — Rollup splits it into
-        // content-hashed chunks with arbitrary names — so this adds whatever the entry
+        // The globs above cannot name the rest of the shell - Rollup splits it into
+        // content-hashed chunks with arbitrary names - so this adds whatever the entry
         // statically imports. shared/*.js is globbed as well as walked, because plugins need
         // those files even when the app itself does not import them.
         manifestTransforms: [shell.manifestTransform],
@@ -66,20 +66,20 @@ export default defineConfig({
         // answers every same-origin navigation out of the cache, so the request never reaches
         // the server and the address bar changes while the app stays on screen.
         //
-        //  /api  — nginx proxies it to the API; the SW would answer with the SPA shell
+        //  /api  - nginx proxies it to the API; the SW would answer with the SPA shell
         //          instead of letting it 404/401 honestly.
-        //  /auth — the deployment puts Keycloak here (deploy/Caddyfile), so this swallowed
+        //  /auth - the deployment puts Keycloak here (deploy/Caddyfile), so this swallowed
         //          the admin console AND the whole sign-in redirect. Invisible in
         //          development, where Keycloak is a separate origin, and invisible over a
         //          self-signed certificate, which is not a secure context so no service
-        //          worker registers at all — it only appears on a real deployment with a
+        //          worker registers at all - it only appears on a real deployment with a
         //          real certificate. Matches the bare path too, which is what people type.
         navigateFallbackDenylist: [/^\/api\//, /^\/auth(\/|$)/],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
             // Plugin bundles. They sit under /api/ because a plugin is one install unit and the
-            // API serves it from the plugin's own directory — but they are code, not data:
+            // API serves it from the plugin's own directory - but they are code, not data:
             // content-hashed, identical for every user, and needed before the app can render.
             // Must come BEFORE the /api/ rule below, which Workbox would otherwise match first
             // and make every plugin an online-only feature.
@@ -98,13 +98,13 @@ export default defineConfig({
             handler: "NetworkOnly",
           },
           {
-            // Runtime config, re-rendered per container start — always from the network.
+            // Runtime config, re-rendered per container start - always from the network.
             urlPattern: ({ url }) => url.pathname === "/config.js",
             handler: "NetworkOnly",
           },
           {
             // Lazy route chunks. Filenames are content-hashed, so a cache hit can never be
-            // stale — a changed chunk is a different URL. Matched by path rather than
+            // stale - a changed chunk is a different URL. Matched by path rather than
             // request.destination, which varies between module imports and plain fetches
             // (destination-based matching silently missed these).
             urlPattern: ({ url }) => url.pathname.startsWith("/assets/") && url.pathname.endsWith(".js"),
@@ -128,7 +128,7 @@ export default defineConfig({
           },
         ],
       },
-      // Leave `npm run dev` free of a service worker — stale caches during development
+      // Leave `npm run dev` free of a service worker - stale caches during development
       // cause more confusion than the parity is worth.
       devOptions: { enabled: false },
     }),

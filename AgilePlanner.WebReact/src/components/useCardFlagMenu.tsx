@@ -16,7 +16,7 @@ import LaunchIcon from "@mui/icons-material/Launch";
 import { useFlagCardMutation, useLazyGetCardQuery } from "../store/api";
 import type { CardDto } from "../types";
 
-/** Just the fields the flag/blocked menu needs — so it can also be rebuilt from a row's
+/** Just the fields the flag/blocked menu needs - so it can also be rebuilt from a row's
  * data attributes when the card object isn't in hand (repositioning while the menu is open). */
 type FlagMenuCard = Pick<CardDto, "id" | "isFlagged" | "isBlocked" | "title">;
 
@@ -78,7 +78,7 @@ export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
   };
 
   // While the menu is open its backdrop intercepts right-clicks, so the row handlers never
-  // fire — the browser would show its native menu on the next right-click. Handle it here:
+  // fire - the browser would show its native menu on the next right-click. Handle it here:
   // suppress the native menu and move our menu to whatever card is under the cursor.
   useEffect(() => {
     if (!ctx || !canEdit) return;
@@ -86,7 +86,7 @@ export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
       e.preventDefault();
       const card = cardAtPoint(e.clientX, e.clientY);
       if (card) setCtx({ x: e.clientX, y: e.clientY, card });
-      else setCtx(null); // right-clicked away from any card → dismiss
+      else setCtx(null); // right-clicked away from any card -> dismiss
     };
     document.addEventListener("contextmenu", onContextMenu, true);
     return () => document.removeEventListener("contextmenu", onContextMenu, true);

@@ -6,7 +6,7 @@ import { registerSW } from "virtual:pwa-register";
  * Service-worker registration plus the "new version" toast.
  *
  * The SW is registered with `registerType: "prompt"` (see vite.config.ts), so a new build
- * waits rather than taking over mid-session — reloading underneath someone editing a card
+ * waits rather than taking over mid-session - reloading underneath someone editing a card
  * would throw away their unsaved text. This offers the reload instead.
  */
 export default function PwaUpdatePrompt() {
@@ -16,7 +16,7 @@ export default function PwaUpdatePrompt() {
 
   useEffect(() => {
     // registerSW is a no-op in dev (devOptions disabled) and when the browser has no
-    // serviceWorker support — no guard needed here.
+    // serviceWorker support - no guard needed here.
     const updateSW = registerSW({
       onNeedRefresh: () => setNeedRefresh(true),
       onOfflineReady: () => setOfflineReady(true),

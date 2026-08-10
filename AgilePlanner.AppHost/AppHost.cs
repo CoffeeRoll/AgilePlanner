@@ -443,7 +443,7 @@ public partial class Program
         var giteaOidcScript = LoadScript(builder, "../../AgilePlanner.Plugins/gitea/oidc-setup.sh");
 
         builder.AddContainer("gitea-oidc-setup", "gitea/gitea", "1.22")
-            // Same data volume as Gitea → same app.ini (DB config + SECRET_KEY used to encrypt the
+            // Same data volume as Gitea -> same app.ini (DB config + SECRET_KEY used to encrypt the
             // stored client secret). Default entrypoint runs our command as the git user.
             .WithVolume("gitea-data", "/data")
             .WithArgs("/bin/sh", "-c", giteaOidcScript)

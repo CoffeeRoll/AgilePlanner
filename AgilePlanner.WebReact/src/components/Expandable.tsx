@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { Box } from "@mui/material";
 
 /**
- * Animated expand/collapse for arbitrary content. Uses the CSS grid 0fr→1fr transition, so
+ * Animated expand/collapse for arbitrary content. Uses the CSS grid 0fr->1fr transition, so
  * it animates to the content's natural height without measuring it (works for dynamic
- * lists), and the inner wrapper clips with overflow:clip — NOT hidden — because a hidden
+ * lists), and the inner wrapper clips with overflow:clip - NOT hidden - because a hidden
  * overflow would turn the wrapper into a scroll container and break position:sticky
  * children (the timeline's pinned label column). Content stays mounted while collapsed;
  * visibility keeps it out of tab order and hit testing, switching only after the height

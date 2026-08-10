@@ -30,7 +30,7 @@ import type { AvailablePluginDto, PluginCatalogSourceDto, PluginVersionDto } fro
 /**
  * The plugin sources, and the list of what they offer.
  *
- * Rendered by PluginBrowsePage, which owns the search box and the filter — this keeps the fetch
+ * Rendered by PluginBrowsePage, which owns the search box and the filter - this keeps the fetch
  * and the states around it (unreachable sources, pending restart, the install dialog) in one
  * place, while the page decides what slice of the list is on screen.
  */
@@ -130,7 +130,7 @@ function EmptyState({ sources }: { sources: { read: boolean }[] }) {
 /**
  * Plugins on disk that produced no loaded plugin.
  *
- * The app cannot restart the API — nor should it be able to. So it says what to do, and because
+ * The app cannot restart the API - nor should it be able to. So it says what to do, and because
  * the condition is computed rather than remembered, this clears itself once the restart happens
  * and STAYS if a plugin fails to load, instead of the plugin quietly never appearing.
  */
@@ -272,7 +272,7 @@ function AvailablePlugin({
   plugin: AvailablePluginDto;
   onInstall: (version: PluginVersionDto) => void;
 }) {
-  // Defaults to the newest COMPATIBLE version, not the newest — which may need a server upgrade.
+  // Defaults to the newest COMPATIBLE version, not the newest - which may need a server upgrade.
   const [selected, setSelected] = useState(plugin.latestCompatibleVersion ?? plugin.versions[0]?.version ?? "");
   const [showAll, setShowAll] = useState(false);
   const version = plugin.versions.find((v) => v.version === selected);
@@ -350,7 +350,7 @@ function AvailablePlugin({
 /**
  * Removing an installed plugin.
  *
- * Confirmed, because it is destructive-looking and people hesitate over exactly one question —
+ * Confirmed, because it is destructive-looking and people hesitate over exactly one question -
  * whether their data goes with it. It does not, and saying so in the prompt is the difference
  * between a decision and a gamble.
  */

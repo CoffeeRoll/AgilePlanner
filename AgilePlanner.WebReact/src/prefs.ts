@@ -1,6 +1,6 @@
 /**
  * Central registry of persisted UI preferences. Every localStorage key lives here so names
- * never drift between readers and writers (auth token storage stays in auth.ts — it's a
+ * never drift between readers and writers (auth token storage stays in auth.ts - it's a
  * session, not a preference).
  */
 export const prefKeys = {
@@ -8,16 +8,16 @@ export const prefKeys = {
   theme: "agileplanner.theme",
   /** Last project shown in the sidebar's project section. */
   sidebarProject: "agileplanner.sidebar.project",
-  /** "1" | "0" — desktop sidebar collapsed to an icon rail. */
+  /** "1" | "0" - desktop sidebar collapsed to an icon rail. */
   sidebarCollapsed: "agileplanner.sidebar.collapsed",
   /** JSON array of visible planning panels for a project. */
   planningPanels: (projectId: number) => `agileplanner.planning.panels.${projectId}`,
-  /** "1" | "0" — hide completed tasks on the planning page. */
+  /** "1" | "0" - hide completed tasks on the planning page. */
   planningHideCompleted: (projectId: number) => `agileplanner.planning.hideCompleted.${projectId}`,
-  /** "default" | "priority" | "dueDate" — display-only card order on the planning page. */
+  /** "default" | "priority" | "dueDate" - display-only card order on the planning page. */
   planningSort: (projectId: number) => `agileplanner.planning.sort.${projectId}`,
-  /** "default" | "startDate" — project timeline row order (programs are always start-ordered). */
+  /** "default" | "startDate" - project timeline row order (programs are always start-ordered). */
   timelineOrder: (projectId: number) => `agileplanner.timeline.order.${projectId}`,
-  /** "configured" | "assignee" — board lane mode, per board. */
+  /** "configured" | "assignee" - board lane mode, per board. */
   boardLanes: (boardId: number) => `agileplanner.board.lanes.${boardId}`,
 };

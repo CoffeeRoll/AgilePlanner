@@ -55,7 +55,7 @@ export const epicDates = (e: CardDto) =>
  * route, plus the "no epic" bucket.
  *
  * Replaces a page that downloaded every card in the project to find the ~2% that were epics, then
- * recomputed each epic's children on every render — and that filtered on the built-in Epic enum, so
+ * recomputed each epic's children on every render - and that filtered on the built-in Epic enum, so
  * custom container types never appeared at all (Specs/EpicsPage.md).
  */
 export default function EpicsPage() {
@@ -212,7 +212,7 @@ export default function EpicsPage() {
             </ToggleButtonGroup>
           </Stack>
 
-          {/* Health strip — clickable quick-filters. */}
+          {/* Health strip - clickable quick-filters. */}
           <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={2} alignItems="baseline">
             <Typography variant="body2" color="text.secondary">
               {health.total} epic{health.total === 1 ? "" : "s"}
@@ -363,7 +363,7 @@ function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; 
         display: "flex",
         flexDirection: "column",
         gap: 0.75,
-        // The epic's own colour, as on the board and timeline — it was only a chip background here.
+        // The epic's own colour, as on the board and timeline - it was only a chip background here.
         borderLeft: epic.color ? `4px solid ${epic.color}` : undefined,
         "&:hover": { borderColor: "primary.main" },
       }}

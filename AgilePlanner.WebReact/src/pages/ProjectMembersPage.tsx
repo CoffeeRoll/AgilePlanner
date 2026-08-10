@@ -194,7 +194,7 @@ function MemberCard({
         </Tooltip>
       </Stack>
 
-      {/* Live handles on external services (Mattermost …); a rename there updates here. */}
+      {/* Live handles on external services (Mattermost ...); a rename there updates here. */}
       {contacts.map((c) => (
         <Stack key={`${c.provider}-${c.handle}`} direction="row" spacing={1} alignItems="center" mt={1}>
           <ForumIcon fontSize="small" color="action" />

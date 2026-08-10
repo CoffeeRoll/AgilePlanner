@@ -16,7 +16,7 @@ namespace AgilePlanner.ApiService.Resources;
 
 /// <summary>
 /// Resolves the OWNING project of a record - the authority boundary for every plugin operation
-/// (Specs/PluginDataAccess.md §B). Deliberately TOTAL: a record whose owner cannot be resolved is
+/// (Specs/PluginDataAccess.md section B). Deliberately TOTAL: a record whose owner cannot be resolved is
 /// reported as unknown and the caller denies, never default-allows.
 /// </summary>
 public sealed class OwningProjectResolver(
@@ -260,7 +260,7 @@ internal sealed class PluginCallContext(
 /// <remarks>
 /// Writes go through <see cref="ICardService"/>, never the repository - that is what keeps workflow
 /// validity, card-type rules, sprint scope events, program planning rules, ref-number sequencing and
-/// the lifecycle-hook fan-out intact (Specs/PluginDataAccess.md §E).
+/// the lifecycle-hook fan-out intact (Specs/PluginDataAccess.md section E).
 /// </remarks>
 internal sealed class WorkItemData(PluginCallContext _ctx) : IWorkItemData
 {

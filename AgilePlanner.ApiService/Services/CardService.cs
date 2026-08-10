@@ -927,7 +927,7 @@ public class CardService(
 
         card = await _cardRepository.UpdateAsync(card);
         await RecordSprintScopeAsync(card, previousSprintId, card.SprintId);
-        // Reopening a card (Closed → New on return to backlog) can reopen a rolled-up parent.
+        // Reopening a card (Closed -> New on return to backlog) can reopen a rolled-up parent.
         if (wasClosed && card.State != WorkflowState.ClosedName)
         {
             await RollUpParentCompletionAsync(card.EpicId ?? card.ProgramEpicId);
@@ -1002,7 +1002,7 @@ public class CardService(
     }
 
     /// <summary>
-    /// Sets ONLY a card's subtask parent (or clears it). Throws (→ 400) on an illegal pairing so
+    /// Sets ONLY a card's subtask parent (or clears it). Throws (-> 400) on an illegal pairing so
     /// the caller gets a clear reason, rather than silently dropping like the create path.
     /// </summary>
     public async Task<CardDto?> AssignToParentAsync(long id, long? parentId)

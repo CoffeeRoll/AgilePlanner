@@ -24,6 +24,6 @@ public class TestRunStep
     /// "or otherwise" states can be added without a migration.</summary>
     public string Status { get; set; } = "pending";
 
-    /// <summary>Tester's observations for this step (actual result, defect refs, …).</summary>
+    /// <summary>Tester's observations for this step (actual result, defect refs, ...).</summary>
     public string? Notes { get; set; }
 }

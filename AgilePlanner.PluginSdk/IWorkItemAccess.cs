@@ -39,7 +39,7 @@ public interface IWorkItemAccess
     "and records the plugin in the audit trail. See Specs/PluginDataAccess.md.")]
 public interface IEstimateWriter
 {
-    /// <summary>Sets the work item's story points (clamped to ≥ 0), touching no other field.
+    /// <summary>Sets the work item's story points (clamped to >= 0), touching no other field.
     /// False when the item doesn't exist or isn't in <paramref name="projectId"/>.</summary>
     Task<bool> SetStoryPointsAsync(long projectId, long cardId, int points, string actor, CancellationToken ct);
 }

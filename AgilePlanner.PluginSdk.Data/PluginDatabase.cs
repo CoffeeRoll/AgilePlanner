@@ -25,7 +25,7 @@ public sealed class PluginReadiness<TContext> where TContext : DbContext
 
 /// <summary>
 /// Gives a plugin its OWN PostgreSQL schema with self-run migrations, in one call - no central
-/// migrator, no schema string, no core edits. See Specs/PluginArchitecture.md (§A/§D).
+/// migrator, no schema string, no core edits. See Specs/PluginArchitecture.md (section A/section D).
 /// </summary>
 public static class PluginDatabase
 {

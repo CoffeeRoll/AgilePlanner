@@ -23,7 +23,7 @@ import { isEpicOverdue } from "../epicBrowse";
 import { epicDates } from "./EpicsPage";
 
 /**
- * One epic, at its own URL — or, at `/epics/none`, the work belonging to no epic at all.
+ * One epic, at its own URL - or, at `/epics/none`, the work belonging to no epic at all.
  *
  * Deliberately NOT an editor: an epic is a card, and cards already have one. This page is for
  * reviewing what is inside an epic; "Open card" hands off to the editor that already exists rather

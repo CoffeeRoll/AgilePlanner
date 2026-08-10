@@ -53,7 +53,7 @@ namespace AgilePlanner.Dtos.Planner
         /// the built-in enum values for built-in-specific UI; render with TypeName/TypeColor.</summary>
         public int Type { get; set; }
 
-        /// <summary>The type's display name (enriched) - "Task", "Spike", … Renders the type chip
+        /// <summary>The type's display name (enriched) - "Task", "Spike", ... Renders the type chip
         /// so custom types show correctly, not their numeric id.</summary>
         public string TypeName { get; set; } = string.Empty;
 

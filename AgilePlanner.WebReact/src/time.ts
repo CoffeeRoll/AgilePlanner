@@ -1,4 +1,4 @@
-/** Duration parsing/formatting for time tracking ("2h 30m" ⇄ 150 minutes). */
+/** Duration parsing/formatting for time tracking ("2h 30m" <-> 150 minutes). */
 
 /**
  * Parses a human duration into whole minutes. Accepts hour/minute chunks in any order
@@ -9,7 +9,7 @@ export function parseDuration(input: string): number | null | undefined {
   const s = input.trim().toLowerCase();
   if (!s) return null;
 
-  // A bare number means hours — the natural unit for allocations.
+  // A bare number means hours - the natural unit for allocations.
   if (/^\d+(\.\d+)?$/.test(s)) return Math.round(Number(s) * 60);
 
   let minutes = 0;

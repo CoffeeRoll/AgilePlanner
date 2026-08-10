@@ -33,7 +33,7 @@ public class PluginGate(ApplicationDbContext _db)
         }
         catch
         {
-            return []; // settings unreadable → fail open, everything enabled
+            return []; // settings unreadable -> fail open, everything enabled
         }
     }
 
@@ -68,7 +68,7 @@ public class PluginGate(ApplicationDbContext _db)
         }
         catch
         {
-            set = []; // unreadable → fail open
+            set = []; // unreadable -> fail open
         }
         _projectDisabled[projectId] = set;
         return set;

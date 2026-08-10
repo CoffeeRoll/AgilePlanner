@@ -70,7 +70,7 @@ describe("buildBurn", () => {
 
   it("raises the scope line when work is created mid-sprint", () => {
     const cards = [
-      card({ storyPoints: 2 }), // created before the sprint → counted from day one
+      card({ storyPoints: 2 }), // created before the sprint -> counted from day one
       card({ storyPoints: 3, createdAt: "2026-07-03T09:00:00Z" }), // added mid-sprint
     ];
     const burn = buildBurn(sprint(), cards, "points")!;

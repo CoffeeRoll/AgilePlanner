@@ -28,8 +28,8 @@ import { fmtCalendarDay } from "../components/timeline/dates";
 const pct = (done: number, total: number) => (total > 0 ? Math.round((done / total) * 100) : 0);
 
 /**
- * Program reports: one health row per child project (aggregated over its whole subtree) —
- * task progress, epic/milestone completion, overdue counts, and the next milestone — so
+ * Program reports: one health row per child project (aggregated over its whole subtree) -
+ * task progress, epic/milestone completion, overdue counts, and the next milestone - so
  * anything behind schedule is visible at a glance.
  */
 export default function ProgramReportsPage() {

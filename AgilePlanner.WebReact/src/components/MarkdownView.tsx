@@ -66,7 +66,7 @@ function MermaidDiagram({ code }: { code: string }) {
 
 /**
  * The app's shared rich-text renderer: GitHub-flavored markdown (tables, task lists,
- * strikethrough) plus LaTeX math ($…$ / $$…$$ via KaTeX) and ```mermaid diagrams — used by
+ * strikethrough) plus LaTeX math ($...$ / $$...$$ via KaTeX) and ```mermaid diagrams - used by
  * requirement docs, the inline wiki view, and task descriptions. Links open in a new tab so
  * reading flows aren't lost.
  */

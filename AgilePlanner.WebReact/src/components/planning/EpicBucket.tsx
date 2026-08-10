@@ -19,7 +19,7 @@ export interface EpicBucketProps extends BucketProps {
 
 /**
  * One epic's bucket: header with the epic chip + progress bar, the standard card rows (epic
- * variant), and an add-task footer. A thin wrapper over BucketShell — the drag/reorder
+ * variant), and an add-task footer. A thin wrapper over BucketShell - the drag/reorder
  * machinery lives there.
  */
 export default function EpicBucket({
@@ -48,7 +48,7 @@ export default function EpicBucket({
       rowVariant="epic"
       emptyNoun="tasks"
       // Dragging an epic member shows the "remove from epic" strip above the buckets, which
-      // shifts layout — the deferred drag start keeps the browser from cancelling the drag.
+      // shifts layout - the deferred drag start keeps the browser from cancelling the drag.
       deferDragStart
       hideFooterWhenCollapsed
       {...rest}

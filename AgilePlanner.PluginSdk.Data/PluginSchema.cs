@@ -11,9 +11,9 @@ namespace AgilePlanner.PluginSdk;
 ///     so it survives restarts and never orphans the plugin's data;</item>
 ///   <item><b>unique</b> - a readable, sanitized prefix (identifiable in psql) plus a stable
 ///     short hash of the full assembly name, so even names that sanitize alike stay distinct;</item>
-///   <item><b>a valid PG identifier</b> - lowercase, letter-led, ≤63 chars.</item>
+///   <item><b>a valid PG identifier</b> - lowercase, letter-led, <=63 chars.</item>
 /// </list>
-/// e.g. <c>AgilePlanner.Plugins.MyFeature</c> → <c>agileplanner_plugins_myfeature_1a2b3c4d</c>.
+/// e.g. <c>AgilePlanner.Plugins.MyFeature</c> -> <c>agileplanner_plugins_myfeature_1a2b3c4d</c>.
 /// Always derive it from the <b>concrete DbContext type</b> (never <c>GetType()</c>, which may be an
 /// EF proxy in a different assembly), so the three call sites that must agree - OnModelCreating's
 /// <c>HasDefaultSchema</c>, the design-time factory, and <see cref="PluginDatabase.AddPluginDbContext{T}"/>

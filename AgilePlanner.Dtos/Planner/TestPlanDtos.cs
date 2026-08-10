@@ -15,8 +15,8 @@ namespace AgilePlanner.Dtos.Planner
 
         public string Name { get; set; } = string.Empty;
 
-        /// <summary>Steps as JSON ([{"description":"…","expectedResult":"…","notes":"…",
-        /// "imageDataUrl":"…"}, …]); opaque to the server.</summary>
+        /// <summary>Steps as JSON ([{"description":"...","expectedResult":"...","notes":"...",
+        /// "imageDataUrl":"..."}, ...]); opaque to the server.</summary>
         public string StepsJson { get; set; } = "[]";
 
         /// <summary>Number of test plans that REFERENCE this set (live links - copied-in uses

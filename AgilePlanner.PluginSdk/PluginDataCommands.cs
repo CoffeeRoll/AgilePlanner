@@ -90,7 +90,7 @@ public sealed class UpdateWorkItem
 
 /// <summary>
 /// A search across the projects the caller may already see. The scope is set by the host and cannot
-/// be widened: <see cref="ProjectIds"/> only ever narrows it (Specs/PluginDataAccess.md §D).
+/// be widened: <see cref="ProjectIds"/> only ever narrows it (Specs/PluginDataAccess.md section D).
 /// </summary>
 public sealed class WorkItemQuery
 {

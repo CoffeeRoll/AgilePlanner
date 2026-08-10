@@ -10,8 +10,8 @@ import type {
  * The frontend plugin registry: what plugins have contributed, in the shape each slot consumes.
  *
  * Every collection here is FILLED IN by `registerPlugins`, not computed at import. Discovery is
- * asynchronous now — in production the app fetches a manifest and imports bundles over the
- * network (see plugin-loader.ts) — and an exported `const` computed at module scope cannot
+ * asynchronous now - in production the app fetches a manifest and imports bundles over the
+ * network (see plugin-loader.ts) - and an exported `const` computed at module scope cannot
  * represent something that is not known yet.
  *
  * They are filled in place rather than reassigned, which is the reason none of the consumers had
@@ -57,7 +57,7 @@ export const pluginRoutes: PluginRoute[] = [];
 /**
  * Publishes a set of constructed plugins into the slots above.
  *
- * Replaces rather than appends, so calling it twice is a reload and not a duplication — which
+ * Replaces rather than appends, so calling it twice is a reload and not a duplication - which
  * matters because a failed load followed by a retry must not leave two of everything.
  */
 export function registerPlugins(plugins: FrontendPlugin[]): void {

@@ -47,7 +47,7 @@ import { PLAN_STATUSES } from "../testPlanStatus";
 import { type DraftStep, blankStep, parseSetSteps, refEntry, serializeSteps, stepsKey } from "../testSteps";
 
 /**
- * The test plan editor: procedures as an ordered GRID of steps (one row each — description,
+ * The test plan editor: procedures as an ordered GRID of steps (one row each - description,
  * expected result, notes, optional image), with a preamble and lifecycle status. Steps can be
  * inserted anywhere and saved to / inserted from the project's reusable step library. Plans
  * run as test runs (each snapshots the steps and records per-step outcomes); plans (TST-n) and
@@ -131,7 +131,7 @@ export default function TestPlanEditor({
 
   const effectiveCount = renderRows.filter((r) => r.kind !== "ref-header").length;
 
-  /** Reference entries expanded to their set's steps — for "save as set" (no nested refs). */
+  /** Reference entries expanded to their set's steps - for "save as set" (no nested refs). */
   const expandForLibrary = (entries: DraftStep[]): DraftStep[] =>
     entries.flatMap((s) => {
       if (s.templateId == null) return [s];
@@ -202,7 +202,7 @@ export default function TestPlanEditor({
       return next;
     });
 
-  /** Insert steps at a position (blank when none given) — powers insert-anywhere. */
+  /** Insert steps at a position (blank when none given) - powers insert-anywhere. */
   const insertAt = (index: number, newSteps: DraftStep[] = [blankStep()]) =>
     setSteps((prev) => {
       const next = [...prev];
@@ -400,7 +400,7 @@ export default function TestPlanEditor({
           </Stack>
         )}
 
-        {/* Recent runs — the full history lives on the runs page. */}
+        {/* Recent runs - the full history lives on the runs page. */}
         <Divider />
         <Stack direction="row" alignItems="center" spacing={1}>
           <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
@@ -449,7 +449,7 @@ export default function TestPlanEditor({
         </Typography>
       </Stack>
 
-      {/* Reusable-set picker (manage sets — edit/delete — in the Step sets tab) */}
+      {/* Reusable-set picker (manage sets - edit/delete - in the Step sets tab) */}
       <SetPickerDialog
         open={pickerAt != null}
         library={library}

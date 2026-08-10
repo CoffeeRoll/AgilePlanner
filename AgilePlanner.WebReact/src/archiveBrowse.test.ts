@@ -47,7 +47,7 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString
 describe("archivedAt", () => {
   it("prefers the deletion date, falling back to completion", () => {
     // The two tabs ask "when did this leave the board"; which field carries it depends on how.
-    // A card can be closed AND then deleted — the deletion is the more recent departure.
+    // A card can be closed AND then deleted - the deletion is the more recent departure.
     const deleted = "2026-03-01T00:00:00Z";
     const completed = "2026-01-01T00:00:00Z";
 

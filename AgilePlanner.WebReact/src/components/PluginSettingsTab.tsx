@@ -17,7 +17,7 @@ import PluginSettingsForm from "./PluginSettingsForm";
  * and what it is allowed to do.
  *
  * Only the selected plugin's settings are fetched, so this stays one request rather than one per
- * plugin — which is what the inline version cost on every visit.
+ * plugin - which is what the inline version cost on every visit.
  */
 export default function PluginSettingsTab({ enabled }: { enabled: boolean }) {
   const { data: plugins = [], isLoading } = useGetSystemPluginsQuery();

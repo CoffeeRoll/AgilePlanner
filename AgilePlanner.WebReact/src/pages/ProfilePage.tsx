@@ -132,7 +132,7 @@ export default function ProfilePage() {
                 onChange={(e) => pickFile(e.target.files?.[0])}
               />
               <Typography variant="caption" color="text.secondary" display="block" mt={1}>
-                {me?.username} · {me?.email}
+                {me?.username} - {me?.email}
               </Typography>
             </Box>
           </Stack>
@@ -144,7 +144,7 @@ export default function ProfilePage() {
             <TextField label="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
             <Box>
               <Button variant="contained" onClick={save} disabled={!dirty || saving}>
-                {saving ? "Saving…" : "Save changes"}
+                {saving ? "Saving..." : "Save changes"}
               </Button>
             </Box>
           </Stack>

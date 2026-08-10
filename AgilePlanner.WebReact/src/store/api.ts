@@ -75,7 +75,7 @@ import type {
 } from "../types";
 
 const rawBaseQuery = fetchBaseQuery({
-  // apiUrl="" → "/api/v1" (same-origin via the container's nginx proxy); full URL in dev.
+  // apiUrl="" -> "/api/v1" (same-origin via the container's nginx proxy); full URL in dev.
   baseUrl: `${config.apiUrl}/api/v1`,
   prepareHeaders: async (headers) => {
     const token = await getAccessToken();
@@ -85,8 +85,8 @@ const rawBaseQuery = fetchBaseQuery({
 });
 
 // A 401 usually just means the access token lapsed mid-request (or was rejected for clock skew).
-// Force one refresh and retry before giving up: only a SECOND 401 — i.e. the refresh itself
-// couldn't produce a usable token — drops the session and bounces back to the login form. This
+// Force one refresh and retry before giving up: only a SECOND 401 - i.e. the refresh itself
+// couldn't produce a usable token - drops the session and bounces back to the login form. This
 // keeps a single expired request from logging the user out.
 const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (args, apiCtx, extra) => {
   let result = await rawBaseQuery(args, apiCtx, extra);
@@ -107,7 +107,7 @@ export const api = createApi({
   // "Poker", "Pipelines" and "StageTemplates" belong to plugins, whose endpoints are injected
   // into this slice (see each plugin's endpoints.ts). RTK Query requires a tag to be declared
   // on the base slice before an injected endpoint may use it, so a plugin can own its requests
-  // but not yet its cache vocabulary — open question 3 in Specs/FrontendPlugins.md.
+  // but not yet its cache vocabulary - open question 3 in Specs/FrontendPlugins.md.
   tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Poker", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Pipelines", "StageTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "PluginSettings", "AvailablePlugins", "Programs", "SystemUsers", "CardTypes"],
   endpoints: (build) => ({
     // ---- Projects ----
@@ -191,7 +191,7 @@ export const api = createApi({
       providesTags: ["Boards"],
     }),
     // (Boards are created/removed server-side: the default project board at project
-    // creation and each sprint's board on first view — the client never does either.)
+    // creation and each sprint's board on first view - the client never does either.)
 
     // ---- Columns ----
     getColumns: build.query<BoardColumnDto[], number>({
@@ -269,7 +269,7 @@ export const api = createApi({
       query: ({ projectId, scope }) => `cards/archive?projectId=${projectId}&scope=${scope}`,
       providesTags: ["Cards"],
     }),
-    // Brings a deleted card back, to the backlog — the recovery the settings page has always
+    // Brings a deleted card back, to the backlog - the recovery the settings page has always
     // promised and which had no implementation until now.
     restoreCard: build.mutation<CardDto, number>({
       query: (id) => ({ url: `cards/${id}/restore`, method: "POST" }),
@@ -340,7 +340,7 @@ export const api = createApi({
       query: ({ id, parentId }) => ({ url: `cards/${id}/parent`, method: "PUT", body: { parentId } }),
       invalidatesTags: ["Cards"],
     }),
-    // Narrow state-only update (e.g. checking a subtask off) — avoids a full-replace update.
+    // Narrow state-only update (e.g. checking a subtask off) - avoids a full-replace update.
     setCardState: build.mutation<CardDto, { id: number; state: string }>({
       query: ({ id, state }) => ({ url: `cards/${id}/state`, method: "PUT", body: { state } }),
       invalidatesTags: ["Cards"],
@@ -402,7 +402,7 @@ export const api = createApi({
     }),
     // Ensure + link the requirement's wiki page (seeded with its markdown, under the
     // project's root node); returns view/edit URLs. Served by the Wiki.js plugin's own
-    // controller — the client supplies the document content it is already editing.
+    // controller - the client supplies the document content it is already editing.
 
     // ---- Requirements ----
     getRequirements: build.query<RequirementDto[], number>({
@@ -433,7 +433,7 @@ export const api = createApi({
       query: (projectId) => `testplans?projectId=${projectId}`,
       providesTags: ["TestPlans"],
     }),
-    // Single plan WITH its steps (the list omits them — steps carry images).
+    // Single plan WITH its steps (the list omits them - steps carry images).
     getTestPlan: build.query<TestPlanDto, number>({
       query: (id) => `testplans/${id}`,
       providesTags: ["TestPlans"],
@@ -534,7 +534,7 @@ export const api = createApi({
       query: (body) => ({ url: "system/plugins/install", method: "POST", body }),
       // The frontend half is live immediately (the manifest endpoint reads the directory per
       // request), so the plugin list and the providers change without a restart. The backend
-      // half does not — which is what the response says and the banner keeps saying.
+      // half does not - which is what the response says and the banner keeps saying.
       invalidatesTags: ["AvailablePlugins", "SystemPlugins", "Providers", "Resources"],
     }),
 
@@ -552,7 +552,7 @@ export const api = createApi({
     }),
 
     // Adding a catalog decides which publishers this server offers code from. A system-admin
-    // action, but not a new power — installing a plugin is already arbitrary code execution here.
+    // action, but not a new power - installing a plugin is already arbitrary code execution here.
     addPluginCatalog: build.mutation<AvailablePluginsDto, { url: string }>({
       query: (body) => ({ url: "system/plugins/catalogs", method: "POST", body }),
       invalidatesTags: ["AvailablePlugins"],
@@ -748,7 +748,7 @@ export const api = createApi({
       providesTags: ["Members"],
     }),
     // Live external-service handles keyed by member email, served by the Mattermost plugin's
-    // own endpoint — the Team page supplies the emails it already holds from the members list.
+    // own endpoint - the Team page supplies the emails it already holds from the members list.
     // Deliberately short-lived cache: a rename on the service should show on the next visit.
     getMemberContacts: build.query<MemberContactDto[], { projectId: number; emails: string[] }>({
       query: (body) => ({ url: "mattermost/contacts", method: "POST", body }),

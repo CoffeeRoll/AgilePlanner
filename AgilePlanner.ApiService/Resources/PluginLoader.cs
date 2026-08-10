@@ -97,7 +97,7 @@ public static class PluginLoader
                 var plugin = (IAgilePlannerPlugin)Activator.CreateInstance(type)!;
 
                 // The loader is the ONLY issuer of plugin identities: a plugin that could mint its
-                // own could borrow another's grants (Specs/PluginDataAccess.md §A). Plugins needing
+                // own could borrow another's grants (Specs/PluginDataAccess.md section A). Plugins needing
                 // core data access implement IAgilePlannerPluginWithContext to receive it; the rest
                 // keep the original entry point.
                 if (plugin is IAgilePlannerPluginWithContext withContext)

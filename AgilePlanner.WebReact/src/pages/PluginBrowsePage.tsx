@@ -22,13 +22,13 @@ type Filter = "all" | "available" | "installed" | "updates";
 /**
  * Browsing and installing plugins, on a page of its own.
  *
- * This began as a section inside System settings → Plugins, which was fine for five plugins and
+ * This began as a section inside System settings -> Plugins, which was fine for five plugins and
  * wrong for a catalog: browsing is a task you arrive at wanting to look around, and it was sharing
  * a tab with the on/off switches and capability approvals for what is already installed. A page
  * also gives searching and filtering somewhere to live without crowding that tab further.
  *
- * System administrators only, like everything it calls. The check here is presentation — the
- * endpoints enforce it — but a page that renders empty and unexplained is its own kind of bug.
+ * System administrators only, like everything it calls. The check here is presentation - the
+ * endpoints enforce it - but a page that renders empty and unexplained is its own kind of bug.
  */
 export default function PluginBrowsePage() {
   const { data: me } = useGetMeQuery();
@@ -78,7 +78,7 @@ export default function PluginBrowsePage() {
           onChange={(e) => setQuery(e.target.value)}
           slotProps={{ input: { startAdornment: <SearchIcon fontSize="small" sx={{ mr: 1, opacity: 0.6 }} /> } }}
         />
-        {/* Counts on the buttons, so "nothing here" is distinguishable from "nothing matched" —
+        {/* Counts on the buttons, so "nothing here" is distinguishable from "nothing matched" -
             and so an update waiting to be applied is visible without hunting for it. */}
         <ToggleButtonGroup
           size="small"

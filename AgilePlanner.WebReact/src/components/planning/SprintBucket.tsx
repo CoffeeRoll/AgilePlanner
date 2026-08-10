@@ -8,7 +8,7 @@ import BucketShell, { type BucketProps } from "./BucketShell";
 
 /**
  * One sprint's bucket on the planning page (or a dateless "board" when the project has
- * sprints disabled — only the labels differ). Collapsible; grows to fit its cards (the
+ * sprints disabled - only the labels differ). Collapsible; grows to fit its cards (the
  * sprints column itself scrolls).
  */
 export default function SprintBucket({
@@ -25,7 +25,7 @@ export default function SprintBucket({
   usesSprints: boolean;
   onActivate: () => void;
   onComplete: () => void;
-  /** Opens the sprint editor (name, goal, dates) — admins only, like the epic edit button. */
+  /** Opens the sprint editor (name, goal, dates) - admins only, like the epic edit button. */
   onEdit?: () => void;
   collapsed?: boolean;
   onToggleCollapse?: () => void;

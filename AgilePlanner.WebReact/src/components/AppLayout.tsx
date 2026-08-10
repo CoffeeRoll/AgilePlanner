@@ -115,7 +115,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           ModalProps={{ keepMounted: true }}
           sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: DRAWER_WIDTH } }}
         >
-          {/* Mobile drawer is never the icon rail — full labels always. */}
+          {/* Mobile drawer is never the icon rail - full labels always. */}
           <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
         </Drawer>
         <Drawer
@@ -215,7 +215,7 @@ function NavRow({
   );
 }
 
-/** Instance administration, to the right of the account menu — realm admins only (the
+/** Instance administration, to the right of the account menu - realm admins only (the
  * server enforces it too). */
 function SystemSettingsButton() {
   const { data: me } = useGetMeQuery();
@@ -330,7 +330,7 @@ function SidebarContent({
   const current = projects.find((p) => p.id === currentId) ?? null;
 
   // Projects live on the dashboard now, and System sits in the top bar beside the account
-  // menu — so this is just the one entry.
+  // menu - so this is just the one entry.
   const items = [
     { label: "Dashboard", icon: <SpaceDashboardIcon />, to: "/", selected: location.pathname === "/" },
   ];
@@ -358,7 +358,7 @@ function SidebarContent({
                 )
               }
             >
-              {/* The selected project — a static label now, not a switcher. */}
+              {/* The selected project - a static label now, not a switcher. */}
               {!collapsed && (
                 <Box sx={{ px: 2, pb: 1, minWidth: 0 }}>
                   <Typography variant="subtitle2" noWrap>

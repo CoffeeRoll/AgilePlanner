@@ -22,9 +22,9 @@ import { requirementActions, requirementTabs } from "../plugin-registry";
  * One requirement document: title, status, markdown body (Write / Preview / plugin views), and the
  * references that connect it to the docs elaborating it and the work implementing it.
  *
- * Extracted from the old single-page master–detail editor so it can live on its own route
+ * Extracted from the old single-page master-detail editor so it can live on its own route
  * (Specs/Requirements.md). `onDirtyChange` lets the hosting page warn before navigating away with
- * unsaved edits — the hazard that silently discarded work when the old page switched selection.
+ * unsaved edits - the hazard that silently discarded work when the old page switched selection.
  */
 export default function RequirementEditor({
   requirement,

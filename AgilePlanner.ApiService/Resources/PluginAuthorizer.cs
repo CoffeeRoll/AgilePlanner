@@ -58,11 +58,12 @@ public interface IPluginGrantStore
 /// service directly.
 /// </summary>
 /// <remarks>
-/// The rule (Specs/PluginDataAccess.md §B):
+/// The rule (Specs/PluginDataAccess.md section B):
 /// <code>
-/// effective = capability granted ∩ plugin enabled for that project ∩
-///             ( AsUser  → the acting user's own rights
-///             | AsPlugin → project opted in to system-actor )
+/// effective = capability granted
+///             AND plugin enabled for that project
+///             AND ( AsUser  -> the acting user's own rights
+///                 | AsPlugin -> project opted in to system-actor )
 /// </code>
 /// Authority always follows the record's OWNING project: seeing a record from elsewhere (a program
 /// subtree, a public project, a graph link) never confers rights over it.

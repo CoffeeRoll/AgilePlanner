@@ -8,7 +8,7 @@ interface Props {
   tooltip?: boolean;
 }
 
-/** Hash the name to a hue so each user gets an arbitrary but stable color —
+/** Hash the name to a hue so each user gets an arbitrary but stable color -
  * the same person looks the same on every card, list, and poker table. */
 function avatarColor(name?: string | null): string | undefined {
   if (!name) return undefined;

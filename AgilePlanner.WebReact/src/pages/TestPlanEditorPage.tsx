@@ -6,7 +6,7 @@ import { useDeleteTestPlanMutation, useGetProjectQuery, useGetTestPlanQuery } fr
 import { canEditProject } from "../permissions";
 import TestPlanEditor from "../components/TestPlanEditor";
 
-/** One test plan on its own route — the editor (read-only for observers). Reached from the
+/** One test plan on its own route - the editor (read-only for observers). Reached from the
  * Browse page (a card / Edit) and after creating a plan. */
 export default function TestPlanEditorPage() {
   const projectId = Number(useParams().projectId);

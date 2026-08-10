@@ -40,9 +40,9 @@ export const toTimelineItem = (it: ProgramTimelineItemDto): TimelineItem => ({
 
 /**
  * Groups a program timeline for the chart. Own Program Epics become groups (sorted by
- * start) with their parented child items nested beneath; every other child item — including
+ * start) with their parented child items nested beneath; every other child item - including
  * epics that predate the parenting and keep a null parent, or point at a Program Epic that
- * is no longer on this timeline — stays visible in the loose section, so nothing silently
+ * is no longer on this timeline - stays visible in the loose section, so nothing silently
  * disappears. Own milestones ride the main lane; each direct child's milestones fill that
  * project's sub-lane.
  */
@@ -75,7 +75,7 @@ export function buildProgramTimeline(
 }
 
 /**
- * Behind schedule for a timeline item. The rule itself lives in `overdue.ts` — the Epics page asks
+ * Behind schedule for a timeline item. The rule itself lives in `overdue.ts` - the Epics page asks
  * the same question about a card, and one definition of "late" is the point.
  */
 export function isOverdue(item: TimelineItem, today: Date = startOfDay(new Date())): boolean {

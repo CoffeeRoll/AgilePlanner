@@ -28,7 +28,7 @@ public sealed class CardSnapshot
     /// <summary>Work item type: 0=Task, 1=Bug, 2=Story, 3=Epic, 4=Feature.</summary>
     public required int Type { get; init; }
 
-    /// <summary>Workflow state name ("New" … "Closed").</summary>
+    /// <summary>Workflow state name ("New" ... "Closed").</summary>
     public required string State { get; init; }
 
     public Guid? AssignedUserId { get; init; }

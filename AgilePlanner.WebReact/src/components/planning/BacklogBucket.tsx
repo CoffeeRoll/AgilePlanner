@@ -6,7 +6,7 @@ import BucketShell, { type BucketProps } from "./BucketShell";
 
 /**
  * The backlog column's bucket: cards with no sprint, with list reordering and a pinned
- * add-item footer. Not collapsible — the backlog is the column.
+ * add-item footer. Not collapsible - the backlog is the column.
  */
 export default function BacklogBucket({
   projectId,

@@ -33,7 +33,7 @@ import UserAvatar from "../components/UserAvatar";
 
 /**
  * System-level administration, visible only to system admins (the Keycloak realm role
- * "admin" — held by the seeded default admin).
+ * "admin" - held by the seeded default admin).
  *
  * Split across tabs because the three areas are unrelated: which integrations are loaded and what
  * they may touch, who may create projects and programs, and the shared link vocabulary. Stacking
@@ -249,9 +249,9 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
 
 /**
  * What a plugin asks to do with core data, and what it may actually use
- * (Specs/PluginDataAccess.md §C, D3).
+ * (Specs/PluginDataAccess.md section C, D3).
  *
- * A plugin nobody has reviewed holds its install-time grant — installing it was the consent, since
+ * A plugin nobody has reviewed holds its install-time grant - installing it was the consent, since
  * it was already running in-process with its own schema. That shows as "not reviewed" rather than
  * silently reading as approval. Once an admin touches it, their decision stands, and a plugin that
  * later asks for MORE keeps what it had while the new request waits for a yes.
@@ -261,7 +261,7 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
   const requested = [...plugin.requiredCapabilities, ...plugin.optionalCapabilities];
 
   if (requested.length === 0 && !plugin.requiresSystemActor) {
-    return null; // asks for nothing — nothing to approve
+    return null; // asks for nothing - nothing to approve
   }
 
   const granted = new Set(plugin.grantedCapabilities);
@@ -308,7 +308,7 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
           const required = plugin.requiredCapabilities.includes(cap);
           const on = granted.has(cap);
           // Destructive capabilities are never granted on install, so a required one showing as off
-          // is the policy working — say that, or it reads as a bug.
+          // is the policy working - say that, or it reads as a bug.
           const needsApproval = plugin.capabilitiesNeedingApproval.includes(cap);
           return (
             <Chip

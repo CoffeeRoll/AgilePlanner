@@ -46,14 +46,14 @@ function greeting(): string {
   return "Good evening";
 }
 
-/** Containers and markers aren't "work items" for the purposes of a count — driven by the
+/** Containers and markers aren't "work items" for the purposes of a count - driven by the
  * type's capability so custom types are counted correctly. */
 const isWorkItem = (c: CardDto) => c.schedulable;
 
 /**
  * Home: the project list on the left (starting with an "All projects" summary of your own
  * work), and the selected project's stats on the right with one button into it. This is
- * also where projects and programs are created — there's no separate Projects page.
+ * also where projects and programs are created - there's no separate Projects page.
  */
 export default function DashboardPage() {
   const { data: me } = useGetMeQuery();
@@ -75,7 +75,7 @@ export default function DashboardPage() {
   const favorites = projects.filter((p) => p.isFavorite);
   const myProjects = projects.filter((p) => p.myRole != null);
   const myUnstarred = myProjects.filter((p) => !p.isFavorite);
-  // Public projects you can read but aren't a member of — visible, but not "yours".
+  // Public projects you can read but aren't a member of - visible, but not "yours".
   const otherProjects = projects.filter((p) => p.myRole == null && !p.isFavorite);
 
   return (
@@ -106,7 +106,7 @@ export default function DashboardPage() {
 
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "300px minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
         {/* Project list: the personal summary, then your projects, then anything else
-            visible — so "All projects" reads as the heading for the group under it. */}
+            visible - so "All projects" reads as the heading for the group under it. */}
         <Paper variant="outlined" sx={{ maxHeight: { md: "calc(100vh - 200px)" }, overflowY: "auto" }}>
           <List dense disablePadding>
             <ListItemButton selected={selectedId === "all"} onClick={() => setSelectedId("all")} sx={{ py: 1 }}>
@@ -389,7 +389,7 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
             </Typography>
           </Box>
           {/* One way in: programs redirect from here to their timeline, projects land on
-              planning — so a single link is right for both. */}
+              planning - so a single link is right for both. */}
           <Button
             variant="contained"
             startIcon={<LaunchIcon />}

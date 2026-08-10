@@ -13,7 +13,7 @@ export const defaultDescending = (key: EpicSortKey) => key !== "ref" && key !== 
 
 export interface EpicBrowseOptions {
   search: string;
-  /** "open" (default) · "any" · a specific workflow state name. */
+  /** "open" (default) - "any" - a specific workflow state name. */
   status: EpicStatusFilter;
   contents: EpicContentsFilter;
   sort: EpicSortKey;
@@ -22,7 +22,7 @@ export interface EpicBrowseOptions {
   overdueOnly?: boolean;
 }
 
-/** An epic is closed when it has a completion timestamp — the same signal the board and timeline
+/** An epic is closed when it has a completion timestamp - the same signal the board and timeline
  * use, rather than string-matching a state name that a project may have renamed. */
 export const isClosed = (e: CardDto) => e.completedAt != null;
 
@@ -40,7 +40,7 @@ export const epicAmounts = (e: CardDto, measure: "points" | "tasks") => ({
 });
 
 /** Behind schedule, using the app's single definition of "late" (see overdue.ts) with the epic's
- * own roll-up as its progress — an epic whose work is all done is not late, whatever its state. */
+ * own roll-up as its progress - an epic whose work is all done is not late, whatever its state. */
 export const isEpicOverdue = (e: CardDto, today?: Date): boolean =>
   isOverdueOn(e.dueDate, isClosed(e), { done: e.donePoints, total: e.totalPoints }, today);
 
@@ -55,7 +55,7 @@ const matchesContents = (e: CardDto, filter: EpicContentsFilter): boolean => {
     case "empty":
       return e.itemCount === 0;
     case "work":
-      // Has work still to do — the useful reading of "has open work", not merely "is non-empty".
+      // Has work still to do - the useful reading of "has open work", not merely "is non-empty".
       return e.itemCount > 0 && e.doneItemCount < e.itemCount;
     default:
       return true;
@@ -88,7 +88,7 @@ export function filterSortEpics(epics: CardDto[], o: EpicBrowseOptions): CardDto
       case "updated":
         return Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
       default:
-        // Undated epics sort LAST in both directions — "no due date" is not "due first".
+        // Undated epics sort LAST in both directions - "no due date" is not "due first".
         return compareDates(time(a.dueDate), time(b.dueDate), o.descending);
     }
   };
@@ -106,7 +106,7 @@ function compareDates(a: number | null, b: number | null, willBeNegated: boolean
   return a - b;
 }
 
-/** Counts for the health strip. Computed from the full set, not the filtered one — the strip is how
+/** Counts for the health strip. Computed from the full set, not the filtered one - the strip is how
  * you get TO a filter, so it has to keep telling the truth once one is applied. */
 export function epicHealth(epics: CardDto[]) {
   return {

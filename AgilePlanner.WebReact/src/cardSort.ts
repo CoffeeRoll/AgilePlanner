@@ -1,7 +1,7 @@
 import type { CardDto } from "./types";
 
 /**
- * Display-only ordering for the planning columns. This is a pure view concern — the server's
+ * Display-only ordering for the planning columns. This is a pure view concern - the server's
  * rank (the manual drag order) is never written or read differently because of it, so
  * switching back to "default" restores exactly the order the backlog/sprint/epic had.
  */
@@ -17,7 +17,7 @@ export const isCardSort = (v: string | null): v is CardSort =>
   CARD_SORTS.some((s) => s.value === v);
 
 /**
- * Sorts a copy of `cards` for display. "default" returns the input order untouched — the
+ * Sorts a copy of `cards` for display. "default" returns the input order untouched - the
  * server already ranked it. Cards missing the sort field always sink to the bottom rather
  * than sorting as zero, so an unprioritized or undated item never outranks a real value.
  */
@@ -41,6 +41,6 @@ export function sortCards(cards: CardDto[], sort: CardSort): CardDto[] {
     if (ka == null) return 1;
     if (kb == null) return -1;
     if (ka !== kb) return (ka - kb) * direction;
-    return 0; // ties keep their incoming (server-ranked) order — Array.sort is stable
+    return 0; // ties keep their incoming (server-ranked) order - Array.sort is stable
   });
 }

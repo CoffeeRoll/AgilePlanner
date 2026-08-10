@@ -12,7 +12,7 @@ namespace AgilePlanner.ApiService.Resources;
 /// <remarks>
 /// <para>
 /// <see cref="PluginAccessDeniedException"/> is thrown rather than returned so a refusal can't be
-/// ignored (Specs/PluginDataAccess.md §D). Left unhandled it reaches the exception handler and
+/// ignored (Specs/PluginDataAccess.md section D). Left unhandled it reaches the exception handler and
 /// becomes a <b>500</b> - telling the user "something went wrong" when nothing went wrong: the
 /// system declined, correctly, and the fix is an approval away.
 /// </para>

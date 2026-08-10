@@ -5,7 +5,7 @@ import AppLayout from "./components/AppLayout";
 import { pluginRoutes } from "./plugin-registry";
 
 // Every page is its own chunk: the initial load ships only the shell + the visited page,
-// instead of one bundle with every feature (charts, gantt, pipelines…) up front.
+// instead of one bundle with every feature (charts, gantt, pipelines...) up front.
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const ProjectDetailPage = lazy(() => import("./pages/ProjectDetailPage"));
 const ProjectMembersPage = lazy(() => import("./pages/ProjectMembersPage"));

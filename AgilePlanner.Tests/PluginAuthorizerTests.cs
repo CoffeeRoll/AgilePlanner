@@ -9,7 +9,7 @@ using System.Security.Claims;
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// The plugin data-access enforcement rule (Specs/PluginDataAccess.md §B). These pin the two
+/// The plugin data-access enforcement rule (Specs/PluginDataAccess.md section B). These pin the two
 /// properties the whole design rests on:
 /// <list type="number">
 ///   <item>a plugin acting AS A USER can never exceed that user's own rights;</item>

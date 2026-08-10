@@ -19,7 +19,7 @@ public class TestStepTemplate : AuditableEntity
     public string Name { get; set; } = string.Empty;
 
     /// <summary>The steps as JSON (same shape the plan editor uses:
-    /// [{"description":"…","expectedResult":"…","notes":"…","imageDataUrl":"…"}, …]);
+    /// [{"description":"...","expectedResult":"...","notes":"...","imageDataUrl":"..."}, ...]);
     /// opaque to the server.</summary>
     public string StepsJson { get; set; } = "[]";
 }

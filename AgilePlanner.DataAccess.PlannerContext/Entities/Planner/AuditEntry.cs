@@ -31,13 +31,13 @@ public static class AuditAction
 /// <summary>
 /// One recorded change to one record. Written automatically for EVERY mutation that goes through
 /// <c>ApplicationDbContext</c>, whoever caused it, so "who changed this and when" always has an
-/// answer - and so a plugin acting on core data is attributable (Specs/PluginDataAccess.md §F).
+/// answer - and so a plugin acting on core data is attributable (Specs/PluginDataAccess.md section F).
 /// </summary>
 public class AuditEntry
 {
     public long Id { get; set; }
 
-    /// <summary>CLR type name of the record ("Card", "Sprint", …).</summary>
+    /// <summary>CLR type name of the record ("Card", "Sprint", ...).</summary>
     public string EntityName { get; set; } = string.Empty;
 
     /// <summary>The record's key when it is a single long - 0 for anything else

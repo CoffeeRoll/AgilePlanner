@@ -18,7 +18,7 @@ import type { PluginSettingFieldDto } from "../types";
  * Renders a plugin's declared settings.
  *
  * Generic on purpose (Specs/FrontendPlugins.md): the plugin declares a schema and core draws the
- * form, so a plugin installed at runtime — or one with no frontend at all, as Mattermost is —
+ * form, so a plugin installed at runtime - or one with no frontend at all, as Mattermost is -
  * can still be configured. Nothing here knows what any particular plugin's fields mean.
  */
 export default function PluginSettingsForm({
@@ -37,7 +37,7 @@ export default function PluginSettingsForm({
   onSave: (values: Record<string, string | null>) => void;
   onReset: (key: string) => void;
 }) {
-  // Edits only. A key absent from here is a key the server should not touch — which is what keeps
+  // Edits only. A key absent from here is a key the server should not touch - which is what keeps
   // a secret the client never received from being blanked when the form around it is saved.
   const [edits, setEdits] = useState<Record<string, string>>({});
 
@@ -152,7 +152,7 @@ export default function PluginSettingsForm({
  *
  * Worth showing rather than just displaying the value: a field filled in from an environment
  * variable looks identical to one stored here, and the difference decides whether editing a file
- * will silently override what someone typed — or whether Reset does anything at all.
+ * will silently override what someone typed - or whether Reset does anything at all.
  */
 function SourceChip({ field }: { field: PluginSettingFieldDto }) {
   const [label, tooltip] =

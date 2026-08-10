@@ -8,7 +8,7 @@
 /// <remarks>
 /// The host sets this for the duration of a plugin's write and restores it afterwards, so outside a
 /// plugin operation <see cref="PluginName"/> is null. It reflects the SAME actor the audit trail
-/// records (Specs/PluginDataAccess.md §F), which is the point: what a hook sees and what the trail
+/// records (Specs/PluginDataAccess.md section F), which is the point: what a hook sees and what the trail
 /// says can't drift apart.
 /// <code>
 /// if (origin.PluginName == Key) return null; // don't react to our own writes

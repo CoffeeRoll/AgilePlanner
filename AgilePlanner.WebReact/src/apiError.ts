@@ -1,14 +1,14 @@
 /**
  * Turns whatever a failed API call threw into something worth showing a person.
  *
- * RTK Query rejects with `{ status, data }` — NOT an `Error` — so the common
+ * RTK Query rejects with `{ status, data }` - NOT an `Error` - so the common
  * `e instanceof Error ? e.message : "Something went wrong."` silently discards everything the
- * server said. That is how a precise 403 ("Plugin 'Planning poker' was denied 'workitems:read' …
+ * server said. That is how a precise 403 ("Plugin 'Planning poker' was denied 'workitems:read' ...
  * the capability has not been granted") reached the user as "Something went wrong."
  *
  * Handles the three shapes the API actually returns:
  *  - a plain string body (rule violations: board minimums, WIP limits, program rules);
- *  - RFC 7807 ProblemDetails (`detail`, falling back to `title`) — plugin refusals, quota breaches;
+ *  - RFC 7807 ProblemDetails (`detail`, falling back to `title`) - plugin refusals, quota breaches;
  *  - a real `Error` (network failure, thrown client-side).
  */
 export function apiErrorMessage(e: unknown, fallback = "Something went wrong."): string {

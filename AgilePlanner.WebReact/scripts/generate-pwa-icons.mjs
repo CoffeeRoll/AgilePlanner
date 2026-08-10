@@ -3,7 +3,7 @@
  *
  * Committed so the icons are reproducible rather than opaque binaries: re-run with
  * `node scripts/generate-pwa-icons.mjs` after changing BRAND or the glyph. Uses only Node
- * built-ins (zlib) — no image dependency is added to the build.
+ * built-ins (zlib) - no image dependency is added to the build.
  */
 import { deflateSync } from "node:zlib";
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 
-/** theme.ts palette.primary.main (light) — keep in sync with the app. */
+/** theme.ts palette.primary.main (light) - keep in sync with the app. */
 const BRAND = [0x1b, 0x6e, 0xc2];
 const GLYPH = [0xff, 0xff, 0xff];
 
@@ -97,7 +97,7 @@ const blend = (buf, i, [r, g, b], a) => {
  *
  * `fullBleed` squares off the background for maskable icons (the platform applies its own
  * mask, and a pre-rounded tile would get clipped twice). `glyphScale` shrinks the columns
- * so they stay inside the maskable safe zone — the centered circle of 80% diameter.
+ * so they stay inside the maskable safe zone - the centered circle of 80% diameter.
  */
 function drawIcon(size, { fullBleed, glyphScale }) {
   const buf = Buffer.alloc(size * size * 4);

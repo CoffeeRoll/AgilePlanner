@@ -25,7 +25,7 @@ import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 
 /**
  * Add/remove a program's child projects and programs. Attaching requires the caller to be an
- * admin of BOTH sides — the candidate list is therefore projects the user administers that
+ * admin of BOTH sides - the candidate list is therefore projects the user administers that
  * aren't already parented and aren't this program itself.
  */
 export default function ProgramChildrenManager({ programId }: { programId: number }) {

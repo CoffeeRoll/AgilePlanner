@@ -249,7 +249,7 @@ export default function TestPlansPage() {
             </ToggleButtonGroup>
           </Stack>
 
-          {/* Health strip — clickable quick-filters. */}
+          {/* Health strip - clickable quick-filters. */}
           <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={2}>
             <Typography variant="body2" color="text.secondary">
               {testPlans.length} plan{testPlans.length === 1 ? "" : "s"}

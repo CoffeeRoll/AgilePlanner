@@ -18,7 +18,7 @@ import { login } from "../auth";
 
 /**
  * Landing page for unauthenticated users: what the app does, how to get started, and the
- * sign-in form. Self-registration is intentionally not offered — accounts are provisioned
+ * sign-in form. Self-registration is intentionally not offered - accounts are provisioned
  * by an administrator.
  */
 export default function WelcomePage() {

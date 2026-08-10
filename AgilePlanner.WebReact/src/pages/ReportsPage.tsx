@@ -331,7 +331,7 @@ function SprintReportsPage() {
             </Card>
           </Box>
 
-          {/* Scope changes: cards added to / removed from the sprint while it was ACTIVE —
+          {/* Scope changes: cards added to / removed from the sprint while it was ACTIVE -
               the raw record behind the burnup's scope line. */}
           <Card>
             <CardContent>

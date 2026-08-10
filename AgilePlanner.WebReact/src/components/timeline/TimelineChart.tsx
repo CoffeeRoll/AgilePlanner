@@ -129,7 +129,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
     }
   }, [collapseInitialized, groups]);
 
-  // The bar for an item: missing one date → single-day bar on the other; the in-flight drag
+  // The bar for an item: missing one date -> single-day bar on the other; the in-flight drag
   // is applied live so the bar follows the cursor in whole-day steps.
   const barOf = (it: TimelineItem): { start: Date; due: Date } | null => {
     let start = it.startDate ? parseDay(it.startDate) : null;
@@ -398,7 +398,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
                 {renderLaneChart(mainLaneItems)}
               </Box>
               {/* Per-project rows animate open by height (they must stay DIRECT children of
-                  the scroll content — wrapping them would break their sticky pinning). */}
+                  the scroll content - wrapping them would break their sticky pinning). */}
               {milestoneSubLanes.map((lane, i) => (
                 <Box
                   key={lane.key}

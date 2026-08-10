@@ -11,7 +11,7 @@ import { registerPlugins } from "./plugin-registry";
  * separately and may have been installed after the app was built. Making development go through
  * the network path would mean building four plugins before every `npm run dev`.
  *
- * The seam is narrow on purpose — both paths produce the same `FrontendPlugin[]` and hand it to
+ * The seam is narrow on purpose - both paths produce the same `FrontendPlugin[]` and hand it to
  * the same registry, so nothing downstream can tell them apart.
  */
 
@@ -28,7 +28,7 @@ interface FrontendPluginManifest {
  * Whether this app can run a plugin built against `range`.
  *
  * Majors only, and only the shape the build writes ("^1"). A plugin built for an SDK the app no
- * longer speaks must be refused HERE, with its id and both versions named — the alternative is a
+ * longer speaks must be refused HERE, with its id and both versions named - the alternative is a
  * TypeError from inside the plugin's own render, attributed to the plugin.
  *
  * Exported for its test. It is two lines, but they are the gate every plugin passes through:
@@ -50,7 +50,7 @@ function construct(id: string, module: unknown, source: string): FrontendPlugin 
   }
   try {
     // The host handle is scoped to the plugin, and its id comes from the manifest in production
-    // and the directory name in development — the same string either way.
+    // and the directory name in development - the same string either way.
     return factory({ id });
   } catch (error) {
     console.error(`Plugin ${source} threw while constructing; skipping.`, error);
@@ -61,12 +61,12 @@ function construct(id: string, module: unknown, source: string): FrontendPlugin 
 /**
  * Development: plugin sources in the workspace, compiled by Vite.
  *
- * `import.meta.env.DEV` is statically true or false, so this whole branch — and with it every
- * plugin's source — is eliminated from a production build. That elimination is what keeps a
+ * `import.meta.env.DEV` is statically true or false, so this whole branch - and with it every
+ * plugin's source - is eliminated from a production build. That elimination is what keeps a
  * development convenience from becoming a build dependency on a sibling checkout.
  */
 function loadFromWorkspace(): FrontendPlugin[] {
-  // Plugins live in a SIBLING REPOSITORY now, so this reaches outside core — deliberately, and
+  // Plugins live in a SIBLING REPOSITORY now, so this reaches outside core - deliberately, and
   // only here. It is development convenience: `npm run dev` compiles plugin sources with hot
   // reload if that checkout is present, and finds nothing if it is not, which is a working app
   // with no plugins rather than a broken one. Production never takes this path.
@@ -115,7 +115,7 @@ async function loadFromServer(): Promise<FrontendPlugin[]> {
         return null;
       }
       try {
-        // @vite-ignore: the URL is only known at runtime, which is the entire point — Vite must
+        // @vite-ignore: the URL is only known at runtime, which is the entire point - Vite must
         // not try to resolve or bundle it.
         const module: unknown = await import(/* @vite-ignore */ `${config.apiUrl}${manifest.entry}`);
         return construct(manifest.id, module, manifest.id);

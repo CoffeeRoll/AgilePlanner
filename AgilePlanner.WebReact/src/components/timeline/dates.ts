@@ -1,6 +1,6 @@
 /**
  * Calendar-day helpers for the planning surfaces. Start/due dates are calendar days stored
- * at UTC midnight — ALWAYS parse the date part only (`parseDay`), never `new Date(iso)`
+ * at UTC midnight - ALWAYS parse the date part only (`parseDay`), never `new Date(iso)`
  * straight into a local formatter, or negative-offset timezones render the previous day.
  */
 

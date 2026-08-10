@@ -203,7 +203,7 @@ export default function BoardPage() {
 
   const lanes = useMemo<Lane[]>(() => {
     if (laneMode === "assignee") {
-      // Only people with cards in the current board scope get a lane — a big team on a
+      // Only people with cards in the current board scope get a lane - a big team on a
       // small board would otherwise be mostly empty rows. (Assign someone new via the
       // card editor; their lane appears with the card.)
       const assignedIds = new Set(cards.map((c) => c.assignedUserId).filter((id): id is string => id != null));
@@ -273,7 +273,7 @@ export default function BoardPage() {
     const borrowed = new Set(extras.map((c) => c.id));
 
     // Scope designators: EVERY column that isn't on every board of this combined view gets
-    // marked with the boards that define it — borrowed sprint columns AND columns that exist
+    // marked with the boards that define it - borrowed sprint columns AND columns that exist
     // only on the project board. Skipped until every active sprint's columns have loaded, so
     // half-loaded data can't mislabel columns.
     const scopes: Record<number, string[]> = {};
@@ -300,7 +300,7 @@ export default function BoardPage() {
 
   // The board places cards by workflow STATE: a card shows in the column whose mapped state
   // matches its state. Cards whose state no column maps to go to the orphan panel instead
-  // of being guessed into a column — so board edits can never mislabel work.
+  // of being guessed into a column - so board edits can never mislabel work.
   const columnState = (col: BoardColumnDto): string => col.mappedState ?? col.name;
   const cardColumn = (c: CardDto): number | null =>
     orderedColumns.find((col) => columnState(col) === c.state)?.id ?? null;
@@ -337,7 +337,7 @@ export default function BoardPage() {
       await fn();
     } catch (e) {
       // Server rule violations (board minimums, WIP, program rules) come back as a plain
-      // string body — show that instead of a generic message.
+      // string body - show that instead of a generic message.
       const data = (e as { data?: unknown })?.data;
       setError(typeof data === "string" ? data : e instanceof Error ? e.message : "Something went wrong.");
     }
@@ -352,7 +352,7 @@ export default function BoardPage() {
     if (idx < 0 || target < 0 || target >= baseOrder.length) return;
     const next = [...baseOrder];
     [next[idx], next[target]] = [next[target], next[idx]];
-    // Normalize every position to its index while swapping — legacy boards can carry
+    // Normalize every position to its index while swapping - legacy boards can carry
     // duplicate positions that would otherwise make the swap a no-op.
     void run(async () => {
       await Promise.all(
@@ -693,7 +693,7 @@ export default function BoardPage() {
                     {laneCollapsed && (
                       <Chip size="small" label={`${laneCount} item${laneCount === 1 ? "" : "s"}`} />
                     )}
-                    {/* Always deletable — the implicit General lane keeps the board from
+                    {/* Always deletable - the implicit General lane keeps the board from
                         ever going laneless. */}
                     {laneMode === "configured" && isAdmin && lane.laneId != null && (
                       <IconButton
@@ -724,14 +724,14 @@ export default function BoardPage() {
                           e.preventDefault();
                           if (dragged == null) return;
                           if (hoverCell !== key) setHoverCell(key);
-                          // The insertion gap only shows for same-cell reorders — cross-cell
+                          // The insertion gap only shows for same-cell reorders - cross-cell
                           // drops keep the card's rank, so a positional preview would lie.
                           if (!isSameCell(col.id, lane)) {
                             if (dropHint != null) setDropHint(null);
                             return;
                           }
                           // Resolve the insertion point from the cursor position against card
-                          // midpoints — gaps, margins, and cell background all resolve to a
+                          // midpoints - gaps, margins, and cell background all resolve to a
                           // stable slot instead of bouncing it around.
                           const els = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-card-id]"));
                           let before: number | "end" = "end";
@@ -765,7 +765,7 @@ export default function BoardPage() {
                             // Same-cell reorder lands where the gap was shown.
                             onDropInCell(col.id, lane, dropHint.before ?? undefined);
                           } else {
-                            // Same cell, no position indicated → nothing to do.
+                            // Same cell, no position indicated -> nothing to do.
                             setDragged(null);
                             setDropHint(null);
                             setHoverCell(null);

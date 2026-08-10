@@ -1,5 +1,5 @@
 /** Shared status vocabularies for test runs (freeform strings server-side, so unknown
- * values still render — they just get a default chip). */
+ * values still render - they just get a default chip). */
 
 type ChipColor = "default" | "info" | "success" | "warning" | "error";
 

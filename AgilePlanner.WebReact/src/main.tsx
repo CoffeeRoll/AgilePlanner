@@ -13,7 +13,7 @@ import { loadPlugins } from "./plugin-loader";
 // with no loading state to thread through components that have nothing to do with plugins.
 //
 // The cost is that the app waits on them, so the loader never rejects and never hangs on a
-// single plugin — a failure there is one missing feature, not a blank page.
+// single plugin - a failure there is one missing feature, not a blank page.
 void loadPlugins().then(() => {
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
@@ -23,7 +23,7 @@ void loadPlugins().then(() => {
             <App />
           </AuthGate>
           {/* Outside AuthGate on purpose: the service worker (and installability) belong to
-              the app shell, not to a signed-in session — inside, it would never register
+              the app shell, not to a signed-in session - inside, it would never register
               for a signed-out visitor, which is exactly when the install prompt appears. */}
           <PwaUpdatePrompt />
         </ThemeModeProvider>

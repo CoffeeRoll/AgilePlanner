@@ -14,6 +14,34 @@ Scope is both repositories:
 
 ---
 
+## The bar
+
+**Code must be maintainable by a person who has no prior knowledge of how this repository was
+built.** Not a person who was in the room, not a person who can ask, and not the person who wrote
+it three months ago. Someone new, reading it cold.
+
+That is the standard every rule below is derived from, and it is the tie-breaker whenever two
+approaches are otherwise reasonable. It has a cost, and the cost is accepted deliberately: **a
+feature may take longer to implement in order to leave the codebase organized and sensible.** That
+trade is not a judgement call to be re-litigated per feature. Shipping something faster by putting
+it in the wrong place, giving it a name only its author understands, or threading it through an
+existing type because that was the shortest edit, is not shipping faster. It is borrowing against
+everyone who reads the file next.
+
+In practice this means:
+
+- **If it needs explaining, explain it in the code**, not in a commit message, a chat thread, or a
+  spec someone has to know exists. Non-obvious decisions get a comment saying why.
+- **Prefer the boring structure that matches its neighbours** over a clever one that saves lines. A
+  reader who has understood one service should have understood all of them.
+- **Name things for what they are to a caller**, not for how they happen to be implemented.
+- **If the right place for something does not exist yet, create it.** A new directory or project is
+  cheaper than the wrong thing in a familiar file.
+- **Leaving a thing where it does not belong is a decision**, and it needs to be a stated one. The
+  cost of finding it later is paid by someone who does not know it is there.
+
+---
+
 ## 1. Where new code goes
 
 ### 1.1 Backend layering
@@ -218,7 +246,70 @@ sync; delete both once npm/cli#4828 is fixed.
 
 ---
 
-## 4. Comments and documentation
+## 4. Source files
+
+### 4.1 One type per file
+
+**Prefer one type per file, named for the type it holds.** `CardService` is in `CardService.cs`.
+Someone looking for a type should find it by its name, without grepping and without knowing which
+grab-bag file it was convenient to add it to at the time.
+
+The test is **behaviour**. A type with logic - a service, controller, repository, profile, store,
+loader - gets its own file, always. Data-only types with no behaviour may share one file when they
+form a single family, and the file is named for the family: `TestPlanDtos.cs`,
+`ProgramDtos.cs`, `ResourceDtos.cs`. A request record used by exactly one controller can stay with
+that controller.
+
+47 of 374 C# files currently declare more than one type. Many are the acceptable family case above.
+Some are not, and are worth splitting when next touched:
+
+| File | Types | Why it is not the family case |
+|---|---|---|
+| `Resources/PluginDataService.cs` | 11 | Services, factories, and a budget, not one family |
+| `Resources/PluginAuthorizer.cs` | 5 | Interfaces and adapters alongside the authorizer |
+| `Resources/PluginHostAdapters.cs` | 5 | Five unrelated adapters, one per host capability |
+
+This is a direction of travel, not a description of the code as it stands. Do not open a sweeping
+split as its own change; do it to the file you are already in.
+
+### 4.2 Characters in source files
+
+**Source files are ASCII.** Code, identifiers, and comments use plain ASCII characters and nothing
+else. This covers em-dashes, en-dashes, curly quotes, ellipsis characters, arrows, middots,
+box-drawing, and mathematical symbols.
+
+| Instead of | Write |
+|---|---|
+| `—` `–` | `-` |
+| `…` | `...` |
+| `→` | `->` |
+| `“ ” ‘ ’` | `" "` `' '` |
+| `≥` `≤` | `>=` `<=` |
+| `§C` | `section C` |
+| `∩` | `and` / `intersected with` |
+| `─ └ ·` in comment diagrams | ASCII art, or prose |
+
+They are invisible in review, they break on a terminal or an editor with the wrong encoding, they
+are not typeable on a normal keyboard, and they turn a grep for a phrase into a guess about which
+dash was used.
+
+**When a character is functionally required, write it as an escape sequence.** Some values genuinely
+have to be non-ASCII, and an escape keeps the source ASCII while making the intent explicit, which a
+literal does not. `"\uffff"` reads as a deliberate sort sentinel; the raw character renders as an
+empty box in most editors and looks like corruption someone should clean up. `archiveBrowse.ts` and
+`workItemBrowse.ts` use it to sort unassigned items last, and `csv.ts` writes a `"\ufeff"`
+byte-order mark so Excel reads the export as UTF-8. All three are escapes for this reason.
+
+Two things are explicitly **not** violations:
+
+- **The UTF-8 byte order mark.** Most `.cs` files here start with one. It is an encoding artifact
+  written by the tooling, not a character anybody typed, and stripping it across the solution would
+  be a large diff with no reader-facing benefit.
+- **User-facing display strings**, where a character is doing real typographic work that ASCII
+  cannot: the `·` separating a key from a title in resource providers, the `…` marking a truncated
+  URL. These are deliberate and few. Everything a developer reads, rather than a user, is ASCII.
+
+## 5. Comments and documentation
 
 Comments explain **why**, not what. The code already says what it does.
 
@@ -232,12 +323,13 @@ Documentation that ships to someone outside this repository needs to make sense 
 standing. The SDK's package description pointed plugin authors at `PLUGINS.md`, a file that is not
 beside a package consumer.
 
-**No em-dashes in C# files.** Use a spaced hyphen. They are non-standard characters that do not
-belong in source.
+The ASCII rule in 4.2 covers source files, not Markdown. Existing specs and READMEs use typographic
+characters throughout, and rewriting them would be churn against no reader. New prose should prefer
+ASCII anyway, for the same grep reason.
 
 ---
 
-## 5. Following this
+## 6. Following this
 
 Read this file before adding a project, a profile, or a dependency. When the code and this document
 disagree, one of them is wrong, and deciding which is the work; leaving both in place is not an

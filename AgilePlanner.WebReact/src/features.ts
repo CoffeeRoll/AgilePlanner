@@ -1,7 +1,7 @@
 import { CardType, ProjectType, type ProjectDto } from "./types";
 
 /**
- * A project's enabled feature set. The project TYPE is only a starting template — it seeds
+ * A project's enabled feature set. The project TYPE is only a starting template - it seeds
  * these flags server-side at creation; admins can toggle each feature afterwards in project
  * settings. UI-level gating; the API allows all operations.
  */
@@ -12,7 +12,7 @@ export interface ProjectFeatures {
   epics: boolean;
   /** Story-point estimation (and the points field on cards). */
   storyPoints: boolean;
-  /** Sprint-based reports (burndown/velocity — requires sprints). */
+  /** Sprint-based reports (burndown/velocity - requires sprints). */
   reports: boolean;
   /** Enforce WIP limits on the board: drops over the limit are blocked, not just flagged. */
   hardWip: boolean;

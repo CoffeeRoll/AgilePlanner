@@ -15,7 +15,7 @@ const OPEN = "New";
 
 /**
  * The subtasks of a container card (a Task): a lightweight checklist you can add to, check off,
- * and remove. Subtasks are real cards of type Subtask parented via ParentId — non-schedulable, so
+ * and remove. Subtasks are real cards of type Subtask parented via ParentId - non-schedulable, so
  * they live here under the parent rather than on the backlog/board.
  */
 export default function CardSubtasks({

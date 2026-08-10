@@ -6,7 +6,7 @@ namespace AgilePlanner.Tests;
 
 /// <summary>
 /// The capability manifest and the pieces of grant resolution that don't need a database
-/// (Specs/PluginDataAccess.md §C): the fingerprint that forces re-approval when a plugin changes
+/// (Specs/PluginDataAccess.md section C): the fingerprint that forces re-approval when a plugin changes
 /// what it asks for, and the project-settings blob that must fail CLOSED when it is unreadable.
 /// </summary>
 public class PluginCapabilityManifestTests

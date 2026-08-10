@@ -12,7 +12,7 @@ namespace AgilePlanner.PluginSdk;
 /// <summary>
 /// The capability vocabulary a plugin declares and an administrator grants. Coarse and
 /// operation-shaped on purpose - per-field grants are unmanageable and nobody can reason about them.
-/// See Specs/PluginDataAccess.md §C.
+/// See Specs/PluginDataAccess.md section C.
 /// </summary>
 public static class PluginCapabilities
 {
@@ -139,7 +139,7 @@ public interface IPluginDataScope
 /// <summary>
 /// Work-item reads and writes, authorized per call. Every method resolves the item's OWNING project
 /// first and evaluates rights against that - visibility of a record from somewhere else never grants
-/// authority over it (Specs/PluginDataAccess.md §B).
+/// authority over it (Specs/PluginDataAccess.md section B).
 /// </summary>
 /// <remarks>
 /// Two return conventions, and the difference matters: <b>not found</b> is null/false, <b>not
@@ -179,7 +179,7 @@ public interface IWorkItemData
     Task<IReadOnlyList<CardDto>> UpdateManyAsync(
         IReadOnlyList<long> cardIds, UpdateWorkItem command, CancellationToken ct);
 
-    /// <summary>Shorthand for an estimate-only update. Points are clamped to ≥ 0.
+    /// <summary>Shorthand for an estimate-only update. Points are clamped to >= 0.
     /// Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.</summary>
     Task<bool> SetStoryPointsAsync(long cardId, int points, CancellationToken ct);
 
@@ -241,7 +241,7 @@ public interface ISprintData
 /// </remarks>
 public interface IGraphData
 {
-    /// <summary>Resolves raw input (a ref like "REQ-7", a URL, …) to a preview without persisting
+    /// <summary>Resolves raw input (a ref like "REQ-7", a URL, ...) to a preview without persisting
     /// anything. Null when no provider claims it.
     /// Requires <see cref="PluginCapabilities.GraphRead"/>.</summary>
     Task<ResourceRefDto?> ResolveAsync(long projectId, string input, CancellationToken ct);

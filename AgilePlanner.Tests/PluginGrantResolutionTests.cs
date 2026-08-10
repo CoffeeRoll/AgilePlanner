@@ -6,7 +6,7 @@ using AgilePlanner.PluginSdk;
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// What the system tier actually allows a plugin (Specs/PluginDataAccess.md §C, D3).
+/// What the system tier actually allows a plugin (Specs/PluginDataAccess.md section C, D3).
 /// </summary>
 /// <remarks>
 /// Installing a plugin is the consent event: it is already enabled, serving routes and owning a

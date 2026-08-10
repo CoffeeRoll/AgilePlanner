@@ -9,7 +9,7 @@ namespace AgilePlanner.PluginSdk;
 
 /// <summary>
 /// What a plugin says it needs from core data, so an administrator can see it and decide.
-/// Declaring a capability never grants it (Specs/PluginDataAccess.md §C).
+/// Declaring a capability never grants it (Specs/PluginDataAccess.md section C).
 /// </summary>
 public sealed class PluginCapabilityManifest
 {

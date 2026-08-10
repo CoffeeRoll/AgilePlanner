@@ -18,7 +18,7 @@ import { PROJECT_TYPE_INFO } from "../features";
 
 /**
  * Creates a project or a program. Projects start on the type-template picker (the type only
- * seeds the feature flags — everything is toggleable later); programs skip it since there's
+ * seeds the feature flags - everything is toggleable later); programs skip it since there's
  * only one kind.
  */
 export default function CreateProjectDialog({

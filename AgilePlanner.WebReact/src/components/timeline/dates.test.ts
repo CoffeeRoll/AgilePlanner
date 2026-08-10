@@ -4,7 +4,7 @@ import { addDays, daysBetween, fmtCalendarDay, parseDay, startOfDay, toIso } fro
 describe("timeline date helpers", () => {
   it("parseDay reads only the calendar day, ignoring the UTC time part", () => {
     // Stored as UTC midnight; in negative-offset timezones a naive new Date() would land
-    // on the previous local day — parseDay must not.
+    // on the previous local day - parseDay must not.
     const d = parseDay("2026-08-01T00:00:00Z");
     expect([d.getFullYear(), d.getMonth(), d.getDate()]).toEqual([2026, 7, 1]);
   });

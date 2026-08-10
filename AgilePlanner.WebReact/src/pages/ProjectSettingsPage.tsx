@@ -240,7 +240,7 @@ export default function ProjectSettingsPage() {
       {tab === 0 && (
         <Stack spacing={2} sx={{ maxWidth: 520 }}>
           {/* Parenting is managed by programs (a project can only be parented to a program,
-              from the program side) — so this is a read-only notice, not a selector. */}
+              from the program side) - so this is a read-only notice, not a selector. */}
           {project.parentProjectId != null ? (
             <Alert severity="info" icon={<AccountBalanceIcon />}>
               This {isProgram ? "program" : "project"} is part of the{" "}
@@ -379,7 +379,7 @@ export default function ProjectSettingsPage() {
                       }
                       label={p.name}
                     />
-                    {/* Acting with no user is this project's own call — see below. */}
+                    {/* Acting with no user is this project's own call - see below. */}
                     {p.requiresSystemActor && !pluginsOff.includes(p.name) && (
                       <UnattendedToggle projectId={projectId} plugin={p} />
                     )}
@@ -567,7 +567,7 @@ export default function ProjectSettingsPage() {
 /**
  * Admin editor for the per-card-type workflows. "New" and "Closed" are built-in and
  * locked; intermediates can be added and removed. Removing a state never touches its
- * tasks — they surface in the board's orphan list until moved to a mapped state.
+ * tasks - they surface in the board's orphan list until moved to a mapped state.
  */
 function WorkflowSettings({ projectId, onError }: { projectId: number; onError: (message: string) => void }) {
   const [cardType, setCardType] = useState<CardType>(CardType.Task);
@@ -706,7 +706,7 @@ function ProjectPluginSettings({ projectId, name }: { projectId: number; name: s
  *
  * Deliberately separate from the plugin's on/off switch, and off by default: enabling a plugin
  * says "I want its features here", which is bounded by whoever is using it. Letting it act
- * unattended removes that ceiling, so it is its own affirmative decision — and system approval
+ * unattended removes that ceiling, so it is its own affirmative decision - and system approval
  * only says the plugin may do this somewhere, not that it may do it here.
  *
  * Saved immediately rather than with the Save button, because it is a permission rather than a

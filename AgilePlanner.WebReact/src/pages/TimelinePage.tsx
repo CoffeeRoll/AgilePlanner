@@ -65,7 +65,7 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
   const [creatingMilestone, setCreatingMilestone] = useState(false);
 
   // Row order: the project's own card order, or by planned start like a program timeline.
-  // Display-only and remembered per project — nothing is written back to the server.
+  // Display-only and remembered per project - nothing is written back to the server.
   const [order, setOrderState] = useState<TimelineOrder>("default");
   useEffect(() => {
     const stored = localStorage.getItem(prefKeys.timelineOrder(project.id));
@@ -214,7 +214,7 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
 
   // Program items open the light dialog (read-only for a child program's items); child
   // project epics open the full card editor, which turns read-only by itself when the user
-  // can't edit that project. Always fetch the real card — the editors save the whole card.
+  // can't edit that project. Always fetch the real card - the editors save the whole card.
   const openItem = (it: TimelineItem) => {
     fetchCard(it.id)
       .unwrap()

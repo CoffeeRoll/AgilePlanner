@@ -31,8 +31,8 @@ import { canEditProject } from "../permissions";
 import { RUN_STATUSES, STEP_STATUSES, runStatusInfo, stepStatusInfo, suggestRunStatus } from "../testRunStatus";
 
 /**
- * The manual test runner: work through a run's (snapshotted) steps as a grid — one step per
- * row — marking each passed / failed / partial / skipped with notes, then set the overall
+ * The manual test runner: work through a run's (snapshotted) steps as a grid - one step per
+ * row - marking each passed / failed / partial / skipped with notes, then set the overall
  * outcome. Step outcomes save immediately; the overall status saves from the summary card
  * (with a suggestion computed from the steps). Work items can reference this run by its RUN-n.
  */
@@ -89,7 +89,7 @@ export default function TestRunPage() {
   const saveSummary = () =>
     updateRun({ id: run.id, body: { status, notes: notes || null } }).unwrap().catch(fail);
 
-  // Back to "in-progress" — the server clears the completion stamp, unlocking the steps.
+  // Back to "in-progress" - the server clears the completion stamp, unlocking the steps.
   const reopen = () =>
     updateRun({ id: run.id, body: { status: "in-progress", notes: run.notes ?? null } })
       .unwrap()
@@ -127,7 +127,7 @@ export default function TestRunPage() {
         </Alert>
       )}
 
-      {/* Steps grid — one step per row */}
+      {/* Steps grid - one step per row */}
       {steps.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
           This run has no steps — the plan had none when the run started.

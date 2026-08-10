@@ -24,7 +24,7 @@ public sealed record PluginProjectSettings(IReadOnlyList<string> Withheld, bool 
 }
 
 /// <summary>
-/// Reads and writes plugin capability grants (Specs/PluginDataAccess.md §C). Two tiers that can only
+/// Reads and writes plugin capability grants (Specs/PluginDataAccess.md section C). Two tiers that can only
 /// narrow:
 /// <list type="bullet">
 ///   <item><b>System</b> (<c>SystemSettings</c>): may this plugin ever use this capability - the ceiling.</item>
@@ -98,7 +98,7 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
         var manifest = PluginCatalog.FindByName(pluginName)?.Capabilities;
         if (manifest is null)
         {
-            return []; // declared nothing → gets nothing
+            return []; // declared nothing -> gets nothing
         }
 
         var granted = await GetSystemGrantAsync(pluginName, ct);
@@ -116,7 +116,7 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
 
     /// <summary>
     /// The capabilities this plugin may actually use in this project:
-    /// <c>system-approved ∩ not-withheld-by-project</c>.
+    /// <c>system-approved and not-withheld-by-project</c>.
     /// </summary>
     public async Task<IReadOnlyList<string>> EffectiveCapabilitiesAsync(
         string pluginName, long projectId, CancellationToken ct)

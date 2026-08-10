@@ -56,7 +56,7 @@ public sealed class CardTypeInfo
     /// <summary>May hold child cards (epic membership, or a task's subtasks).</summary>
     public bool CanContainChildren { get; init; }
 
-    /// <summary>Completion is derived from its children (all children closed → closed).</summary>
+    /// <summary>Completion is derived from its children (all children closed -> closed).</summary>
     public bool RollUpCompletion { get; init; }
 
     /// <summary>Nesting rank: a type may parent types of a strictly lower level. Null for markers,

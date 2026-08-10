@@ -1,6 +1,6 @@
 /**
  * Client-side image handling. The stack has no file storage, so uploads are stored as
- * resized JPEG data URLs (same pattern as profile avatars) — resizing here keeps them a
+ * resized JPEG data URLs (same pattern as profile avatars) - resizing here keeps them a
  * sane size for the database and the wire.
  */
 

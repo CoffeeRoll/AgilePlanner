@@ -1,7 +1,7 @@
 import type { RequirementDto } from "./types";
 import { REQUIREMENT_STATUSES } from "./requirementStatus";
 
-/** "Is anything implementing/documenting this?" — the requirements analogue of a test plan's
+/** "Is anything implementing/documenting this?" - the requirements analogue of a test plan's
  * last-run outcome. Backed by the requirement's reference-graph link count. */
 export type CoverageFilter = "all" | "linked" | "none";
 export type RequirementSortKey = "ref" | "title" | "status" | "links" | "updated";

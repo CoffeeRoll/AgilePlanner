@@ -22,7 +22,7 @@ public sealed record LoadedPlugin(
 
     /// <summary>What this plugin asks of core data, or null when it asks for nothing. The manifest
     /// is the CEILING for grants: a capability that was never declared can never be granted, even
-    /// if a stale row says otherwise (Specs/PluginDataAccess.md §C).</summary>
+    /// if a stale row says otherwise (Specs/PluginDataAccess.md section C).</summary>
     public PluginCapabilityManifest? Capabilities { get; init; } = Capabilities;
 
     /// <summary>What this plugin can be configured with, or null when it declares nothing. The

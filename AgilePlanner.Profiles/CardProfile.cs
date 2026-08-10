@@ -22,7 +22,7 @@ namespace AgilePlanner.Profiles
                 .ForMember(d => d.Type, o => o.MapFrom(c => (int)c.CardTypeId))
                 .ForMember(d => d.TypeName, o => o.Ignore())
                 .ForMember(d => d.TypeColor, o => o.Ignore())
-                // JsonDocument → raw JSON string for the wire.
+                // JsonDocument -> raw JSON string for the wire.
                 .ForMember(d => d.PluginState, o => o.MapFrom(
                     c => c.PluginState != null ? c.PluginState.RootElement.GetRawText() : null));
             CreateMap<CreateCardDto, Card>()

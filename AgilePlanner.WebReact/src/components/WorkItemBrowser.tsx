@@ -32,7 +32,7 @@ import {
 } from "../workItemBrowse";
 
 /**
- * A filterable, groupable list of work items — the contents of a sprint or of an epic.
+ * A filterable, groupable list of work items - the contents of a sprint or of an epic.
  *
  * One component for both because they are the same list asking the same question ("what's left, and
  * who has it?"). The filter lives in the URL rather than component state, so a narrowed view is
@@ -49,7 +49,7 @@ export default function WorkItemBrowser({
   onCardContextMenu,
 }: {
   cards: CardDto[];
-  /** Which group-by axes make sense here — grouping a sprint by sprint would say nothing. */
+  /** Which group-by axes make sense here - grouping a sprint by sprint would say nothing. */
   groupOptions: { value: WorkItemGroupKey; label: string }[];
   defaultGroup?: WorkItemGroupKey;
   sprintName?: (id: number) => string;

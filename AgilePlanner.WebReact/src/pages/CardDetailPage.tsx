@@ -7,8 +7,8 @@ import { cardPath } from "../labels";
 import CardEditorDialog from "../components/CardEditorDialog";
 
 /**
- * The full task editor as a page: every field the compact modal hides — time tracking,
- * priority, color, plugin fields, linked work, references — with room to breathe, and a
+ * The full task editor as a page: every field the compact modal hides - time tracking,
+ * priority, color, plugin fields, linked work, references - with room to breathe, and a
  * stable URL so any card is linkable. Accepts both the human-readable ref
  * (/cards/LAND-1) and the raw id (/cards/137); id URLs canonicalize to the ref.
  */

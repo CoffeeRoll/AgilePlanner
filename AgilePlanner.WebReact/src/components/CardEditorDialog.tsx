@@ -73,7 +73,7 @@ interface CardOption {
   label: string;
 }
 
-/** The workflow state that means complete — stamping CompletedAt and driving reports. */
+/** The workflow state that means complete - stamping CompletedAt and driving reports. */
 const CLOSED_STATE = "Closed";
 
 const toCardOption = (c: CardDto): CardOption => ({ id: c.id, label: `${cardRef(c)} · ${c.title}` });
@@ -84,7 +84,7 @@ interface Props {
   /** Forced read-only (host page context); the dialog ALSO derives read-only from the active
    * card's own project role, which matters when viewing cross-project linked cards. */
   readOnly?: boolean;
-  /** Render inline (a bordered panel) instead of a modal — for placing the task view in a
+  /** Render inline (a bordered panel) instead of a modal - for placing the task view in a
    * column (the poker room) or on the card detail page. The close X is dropped; in-card
    * navigation (linked items) still works. */
   embedded?: boolean;
@@ -95,7 +95,7 @@ interface Props {
 }
 
 /** Flattens a card's plugin-state JSON into editable string values per plugin key. Complex
- * (object/array) hook data is skipped — only scalar field values are editor-managed. */
+ * (object/array) hook data is skipped - only scalar field values are editor-managed. */
 function parsePluginState(json?: string | null): Record<string, Record<string, string>> {
   if (!json) return {};
   try {
@@ -146,12 +146,12 @@ const COLORABLE_TYPES: CardType[] = [CardType.Epic, CardType.ProgramEpic, CardTy
 export const isColorable = (t: CardType) => COLORABLE_TYPES.includes(t);
 
 /** Container types whose CHANGE would strand the children hanging off them (an epic's tasks,
- * a Program Epic's epics), so their type is fixed once created — only the color is editable.
+ * a Program Epic's epics), so their type is fixed once created - only the color is editable.
  * This also keeps ProgramEpic (which isn't in the type list) out of the select entirely. */
 const TYPE_LOCKED_TYPES: CardType[] = [CardType.Epic, CardType.ProgramEpic];
 const isTypeLocked = (t: CardType) => TYPE_LOCKED_TYPES.includes(t);
 
-/** Type + color pop-out anchored to the title chip — set both without the full editor.
+/** Type + color pop-out anchored to the title chip - set both without the full editor.
  * Containers (epics/Program Epics) show their type read-only; color is offered for the
  * types that carry one. */
 function TypeColorPopover({
@@ -215,7 +215,7 @@ function TypeColorPopover({
             ))}
           </TextField>
         )}
-        {/* Only epics and milestones carry their own color — every other type is colored by
+        {/* Only epics and milestones carry their own color - every other type is colored by
             its type, and a picker there would break that consistency. */}
         {colorable && (
           <>
@@ -364,7 +364,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [chipAnchor, setChipAnchor] = useState<HTMLElement | null>(null);
   const currentType = cardTypes.find((t) => t.type === type);
   const typeName = currentType?.name ?? cardTypeLabel(type);
-  // A container type (a built-in epic or a custom Container) can't be switched — doing so would
+  // A container type (a built-in epic or a custom Container) can't be switched - doing so would
   // strand everything parented to it.
   const typeLocked = isTypeLocked(type) || currentType?.kind === "Container";
   // Only schedulable types can be put in a sprint (enforced server-side too), so the sprint field
@@ -429,7 +429,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     { skip: !card },
   );
 
-  // Server-side typeahead for the epic and link pickers — filtered and capped on the API,
+  // Server-side typeahead for the epic and link pickers - filtered and capped on the API,
   // never the whole card table. When the input still shows the selected label, search with
   // "" so reopening the dropdown lists the first matches instead of an over-specific query.
   const epicTerm = useDebounced(epicSel && epicSearch === epicSel.label ? "" : epicSearch);
@@ -493,7 +493,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
    * Closing from here is the "without using the board" path (Specs/ArchivePage.md): one click in a
    * select, next to eight other fields, that stamps CompletedAt and moves burndown, velocity and
    * epic roll-up. Confirmed on SAVE rather than on the dropdown, because until then nothing has
-   * happened — the dropdown is local editing.
+   * happened - the dropdown is local editing.
    */
   const closing = state === CLOSED_STATE && active.state !== CLOSED_STATE;
   /** Reopening discards CompletedAt, so the original completion date is lost. Warned about
@@ -567,7 +567,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     setCommentMode("write");
   };
 
-  // One dropdown option per relation direction: forward reads source→target, and the reverse
+  // One dropdown option per relation direction: forward reads source->target, and the reverse
   // label (when different) creates the link with source/target swapped.
   const relationOptions = linkTypes.flatMap((lt) => {
     const options = [{ key: `${lt.id}:out`, label: lt.forwardLabel }];
@@ -717,7 +717,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               ))}
             </TextField>
             {/* A "board" on a non-sprint project is just a dateless sprint, so this is the same
-                field relabeled. Only schedulable types belong in a sprint — epics/milestones and
+                field relabeled. Only schedulable types belong in a sprint - epics/milestones and
                 non-schedulable custom types plan their children instead. */}
             {typeSchedulable && (
               <TextField
@@ -748,7 +748,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             )}
           </Stack>
 
-          {/* A milestone is a single point in time — one date, mirrored onto both bounds. */}
+          {/* A milestone is a single point in time - one date, mirrored onto both bounds. */}
           {type === CardType.Milestone ? (
             <TextField
               label="Date"
@@ -837,7 +837,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             );
           })()}
 
-          {/* Hidden when the project has epics off (programs always do — a program milestone
+          {/* Hidden when the project has epics off (programs always do - a program milestone
               has no epics to link to). */}
           {features.epics && type !== CardType.Epic && (
             <Autocomplete
@@ -1232,7 +1232,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         </DialogActions>
       )}
 
-      {/* Closing outside the board, and reopening — see ConfirmCloseDialog for why. */}
+      {/* Closing outside the board, and reopening - see ConfirmCloseDialog for why. */}
       {confirming && (
         <ConfirmCloseDialog
           card={active}

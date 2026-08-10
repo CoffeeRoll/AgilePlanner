@@ -29,7 +29,7 @@ interface Props {
 
 /**
  * Read-only viewer for a card on a completed (archived) sprint. Archived cards are the
- * historical record behind sprint reports, so they aren't editable — re-doing the work
+ * historical record behind sprint reports, so they aren't editable - re-doing the work
  * happens by cloning the card into the backlog as a fresh item.
  */
 export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: Props) {

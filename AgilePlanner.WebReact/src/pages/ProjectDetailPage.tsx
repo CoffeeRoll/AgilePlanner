@@ -49,8 +49,8 @@ import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
 import EditSprintDialog from "../components/EditSprintDialog";
 
-/** The planning page's configurable columns. The "sprints" column plans into sprints, or — when
- * the project has sprints disabled — into dateless "boards" (a sprint IS a board); only the label
+/** The planning page's configurable columns. The "sprints" column plans into sprints, or - when
+ * the project has sprints disabled - into dateless "boards" (a sprint IS a board); only the label
  * changes. */
 type PanelId = "backlog" | "sprints" | "epics";
 
@@ -74,7 +74,7 @@ export default function ProjectDetailPage() {
   const isAdmin = project?.myRole === ProjectRole.Admin;
   const canEdit = canEditProject(project);
   const features = projectFeatures(project);
-  // A "board" on a non-sprint project is a dateless sprint, so both modes plan into sprints —
+  // A "board" on a non-sprint project is a dateless sprint, so both modes plan into sprints -
   // only the labels and the date fields differ.
   const usesSprints = features.sprints;
   const primaryBoard = boards.find((b) => b.sprintId == null) ?? boards[0];
@@ -194,7 +194,7 @@ export default function ProjectDetailPage() {
 
   const addSprint = () => {
     if (!sprintName.trim()) return;
-    // New sprints start dateless — a window is only required when activating one, so
+    // New sprints start dateless - a window is only required when activating one, so
     // planning ahead doesn't force you to guess dates up front.
     createSprint({ projectId, name: sprintName.trim(), goal: null, startDate: null, endDate: null })
       .unwrap()
@@ -222,7 +222,7 @@ export default function ProjectDetailPage() {
   };
 
   // Drop a dragged card into a bucket. Uses the dedicated sprint-assign endpoint so ONLY the
-  // sprint changes — story points, assignee, etc. are preserved server-side.
+  // sprint changes - story points, assignee, etc. are preserved server-side.
   const assignTo = (sprintId: number | null) => {
     const card = dragged;
     setDragged(null);
@@ -236,7 +236,7 @@ export default function ProjectDetailPage() {
     setDragged(null);
     if (!card || card.type === CardType.Epic) return;
     if ((card.epicId ?? null) === epicId) {
-      // Already here: send it to the end of the manual rank — but only when that rank is
+      // Already here: send it to the end of the manual rank - but only when that rank is
       // what's on screen, otherwise the card would jump somewhere the sort hides.
       if (sort !== "default") return;
       const last = childrenOfEpic(epicId).filter((c) => c.id !== card.id).at(-1);
@@ -277,7 +277,7 @@ export default function ProjectDetailPage() {
 
   if (!project) return <Typography color="text.secondary">Loading…</Typography>;
 
-  // Programs have no backlog, sprints, or boards — their main editor is the program
+  // Programs have no backlog, sprints, or boards - their main editor is the program
   // timeline, so every "open the project" entry point (sidebar switcher, dashboard links)
   // lands there instead of this planning page.
   if (project.type === ProjectType.Program) {
@@ -555,7 +555,7 @@ export default function ProjectDetailPage() {
           activationNote={editingSprint.forActivation}
           requireDates={usesSprints}
           onClose={() => setEditingSprint(null)}
-          // Opened to supply the missing dates → finish the activation once they're saved.
+          // Opened to supply the missing dates -> finish the activation once they're saved.
           onSaved={(saved) => {
             if (editingSprint.forActivation) {
               activateSprint(saved.id).unwrap().catch(fail);

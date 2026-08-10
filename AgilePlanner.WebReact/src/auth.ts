@@ -1,6 +1,6 @@
 // In-app authentication using Keycloak's "direct grant" (Resource Owner Password Credentials).
 // The app shows its own login form and exchanges credentials for tokens at Keycloak's token
-// endpoint — reached same-origin through the nginx /auth proxy, so there is no redirect to
+// endpoint - reached same-origin through the nginx /auth proxy, so there is no redirect to
 // Keycloak's hosted login page, no cross-origin call, and no dependency on a browser-reachable
 // Keycloak URL.
 
@@ -31,7 +31,7 @@ function setTokens(next: Tokens | null) {
     if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     else localStorage.removeItem(STORAGE_KEY);
   } catch {
-    /* storage unavailable — keep in memory only */
+    /* storage unavailable - keep in memory only */
   }
   listeners.forEach((l) => l());
   // Renew the background-refresh timer for the new expiry (or cancel it when signed out).
@@ -87,14 +87,14 @@ export async function login(username: string, password: string): Promise<void> {
 const REFRESH_LEAD_MS = 60_000;
 const MIN_REFRESH_DELAY_MS = 5_000;
 
-/** Delay until the next proactive refresh — a minute before expiry, floored so we never spin.
+/** Delay until the next proactive refresh - a minute before expiry, floored so we never spin.
  *  Exported for unit tests. */
 export function refreshDelayMs(expiresAt: number, now: number = Date.now()): number {
   return Math.max(expiresAt - now - REFRESH_LEAD_MS, MIN_REFRESH_DELAY_MS);
 }
 
 // One in-flight refresh shared by every caller. Without this, a burst of requests after the
-// token expires — e.g. returning to an idle tab, where the whole page reloads its data — would
+// token expires - e.g. returning to an idle tab, where the whole page reloads its data - would
 // each fire their own refresh: a needless storm, and a race against Keycloak refresh-token
 // rotation that can invalidate the token and bounce you to the login screen.
 let refreshInFlight: Promise<boolean> | null = null;
@@ -122,14 +122,14 @@ async function doRefresh(): Promise<boolean> {
     );
     return true;
   } catch {
-    // Deliberately do NOT sign out here — the caller decides. A transient failure during a
+    // Deliberately do NOT sign out here - the caller decides. A transient failure during a
     // background refresh should retry, not end the session; only a request that genuinely
     // can't authenticate (getAccessToken, or the 401 retry) tears the session down.
     return false;
   }
 }
 
-/** Forces a refresh regardless of the local expiry clock — used to recover from a 401 (the
+/** Forces a refresh regardless of the local expiry clock - used to recover from a 401 (the
  *  server rejected the token, e.g. clock skew or an early expiry) before dropping the session. */
 export function forceRefresh(): Promise<boolean> {
   return refresh();
@@ -165,8 +165,8 @@ function scheduleProactiveRefresh() {
 async function runProactiveRefresh() {
   refreshTimer = null;
   if (!tokens) return;
-  // On success, applyTokenResponse → setTokens already scheduled the next tick. On a transient
-  // failure keep the session and try again shortly — a genuinely dead session is caught the next
+  // On success, applyTokenResponse -> setTokens already scheduled the next tick. On a transient
+  // failure keep the session and try again shortly - a genuinely dead session is caught the next
   // time a real request calls getAccessToken.
   if (!(await refresh()) && tokens && refreshTimer === null) {
     refreshTimer = setTimeout(runProactiveRefresh, 30_000);
@@ -225,7 +225,7 @@ scheduleProactiveRefresh();
 
 // Top up when the tab becomes visible again: background tabs throttle timers, so a tab left in
 // the background for a few minutes may have missed a scheduled refresh. This is the direct fix
-// for "I left for 5 minutes and got signed out" — on return we refresh immediately if the token
+// for "I left for 5 minutes and got signed out" - on return we refresh immediately if the token
 // is near/after expiry, otherwise just reschedule from the real remaining time.
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {

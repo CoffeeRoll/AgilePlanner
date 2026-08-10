@@ -42,7 +42,7 @@ public class CardRollupTests
     [Fact]
     public void Intermediate_child_states_count_as_open()
     {
-        Assert.Null(CardRollup.ResolveState([Closed, "In Progress"], currentState: New)); // not all closed → stays open
+        Assert.Null(CardRollup.ResolveState([Closed, "In Progress"], currentState: New)); // not all closed -> stays open
         Assert.Equal(New, CardRollup.ResolveState(["In Progress"], currentState: Closed)); // reopen
     }
 }

@@ -27,7 +27,7 @@ export enum CardType {
 /**
  * A card type and its capabilities (from GET projects/{id}/card-types). Built-ins today; custom
  * types arrive later. Behavior should be gated by these flags rather than by checking a specific
- * `CardType` — that's the whole point of the card-types refactor (see Specs/CardTypes.md).
+ * `CardType` - that's the whole point of the card-types refactor (see Specs/CardTypes.md).
  */
 export interface CardTypeDefinitionDto {
   /** Matches CardDto.type. */
@@ -51,7 +51,7 @@ export interface UpsertCardTypeDto {
   name: string;
   /** Chip color as a hex string (e.g. "#5C6BC0"). */
   color?: string | null;
-  /** "WorkItem" | "Container" | "Marker" — used on create to preset capabilities. */
+  /** "WorkItem" | "Container" | "Marker" - used on create to preset capabilities. */
   kind?: "WorkItem" | "Container" | "Marker" | null;
 }
 
@@ -89,9 +89,9 @@ export interface ProjectDto {
   myRole?: ProjectRole | null;
   /** When true, any signed-in user can view the project read-only. */
   isPublic: boolean;
-  /** You starred this project — it pins to the top of your dashboard. */
+  /** You starred this project - it pins to the top of your dashboard. */
   isFavorite: boolean;
-  // Feature flags — seeded from the type template at creation, toggled in settings.
+  // Feature flags - seeded from the type template at creation, toggled in settings.
   enableSprints: boolean;
   enableEpics: boolean;
   enableStoryPoints: boolean;
@@ -156,10 +156,10 @@ export interface CardDto {
   tags: string[];
   title: string;
   description?: string | null;
-  /** The card's type id — a built-in `CardType` value or a custom type's row id. Render the chip
+  /** The card's type id - a built-in `CardType` value or a custom type's row id. Render the chip
    * from `typeName`/`typeColor`; only compare to `CardType` members for built-in-specific UI. */
   type: CardType;
-  /** The type's display name (enriched) — "Task", "Spike", … */
+  /** The type's display name (enriched) - "Task", "Spike", ... */
   typeName: string;
   /** The type's chip color as a hex string (enriched). */
   typeColor: string;
@@ -189,14 +189,14 @@ export interface CardDto {
   assignedUserImageUrl?: string | null;
   commentCount: number;
   /** For a CONTAINER card (epic or custom container): how much work sits inside it. Enriched by
-   * the epics endpoint only — 0 everywhere else. Direct members only, so a subtask counts toward
+   * the epics endpoint only - 0 everywhere else. Direct members only, so a subtask counts toward
    * its parent rather than its parent's epic. See Specs/EpicsPage.md. */
   itemCount: number;
   doneItemCount: number;
   totalPoints: number;
   donePoints: number;
   /** Who deleted this and when, from the audit trail. Enriched by the archive endpoint only;
-   * null for rows deleted before the trail existed — show "deleted" without a name. */
+   * null for rows deleted before the trail existed - show "deleted" without a name. */
   deletedByName?: string | null;
   deletedAt?: string | null;
   createdAt: string;
@@ -300,7 +300,7 @@ export interface RequirementDto {
   createdAt: string;
   updatedAt: string;
   createdByName: string;
-  /** How many resources this requirement links to (both directions) — the "is anything
+  /** How many resources this requirement links to (both directions) - the "is anything
    * implementing/documenting this?" signal. 0 = never referenced anything. LIST responses only. */
   linkCount: number;
 }
@@ -462,7 +462,7 @@ export interface PipelineDto {
   createdByName: string;
   // Linked-CI summary (enriched on list responses; from the linked "job" reference, since
   // pipelines run externally). Null when no CI job is linked.
-  /** The linked CI job's last status ("success" | "failure" | "building" | …). */
+  /** The linked CI job's last status ("success" | "failure" | "building" | ...). */
   lastRunStatus?: string | null;
   /** The linked CI job's browser URL, for "Open in CI". */
   lastRunUrl?: string | null;
@@ -486,13 +486,13 @@ export interface StageTemplateDto {
   id: number;
   projectId: number;
   number: number;
-  /** Display ref, e.g. "ST-2" — also the link marker used in Jenkinsfiles. */
+  /** Display ref, e.g. "ST-2" - also the link marker used in Jenkinsfiles. */
   refCode: string;
   name: string;
-  /** Steps as JSON ([{"type":"sh","text":"…"}, …]). */
+  /** Steps as JSON ([{"type":"sh","text":"..."}, ...]). */
   stepsJson: string;
   /** How many pipelines reference this stage (its "// shared: ST-n" marker). Enriched on list
-   * responses. Informational — a stage link is a copy-with-back-link, not a hard dependency. */
+   * responses. Informational - a stage link is a copy-with-back-link, not a hard dependency. */
   usedByPipelineCount: number;
   createdAt: string;
   updatedAt: string;
@@ -532,7 +532,7 @@ export interface SprintDto {
   isActive: boolean;
   status: SprintStatus;
   committedPoints?: number | null;
-  /** Contents roll-up, enriched on LIST responses only — so the browse list never fetches a
+  /** Contents roll-up, enriched on LIST responses only - so the browse list never fetches a
    * sprint's cards just to draw a progress bar. See Specs/SprintsPage.md. */
   itemCount: number;
   doneItemCount: number;
@@ -572,8 +572,8 @@ export interface ProjectMemberDto {
   role: ProjectRole;
 }
 
-/** A member's handle on an external communication service (Mattermost …), resolved live by
- * email — never persisted, so renames on the service show up on the next fetch. */
+/** A member's handle on an external communication service (Mattermost ...), resolved live by
+ * email - never persisted, so renames on the service show up on the next fetch. */
 export interface MemberContactDto {
   provider: string;
   providerName: string;
@@ -628,7 +628,7 @@ export interface ProgramTimelineItemDto {
   programEpicId?: number | null;
   doneTasks: number;
   totalTasks: number;
-  /** The card's workflow state is Closed — drives check-off and overdue detection. */
+  /** The card's workflow state is Closed - drives check-off and overdue detection. */
   completed: boolean;
 }
 
@@ -708,7 +708,7 @@ export interface AvailablePluginDto {
   installed: boolean;
   installedVersion?: string | null;
   updateAvailable: boolean;
-  /** What an install defaults to — the newest USABLE version, not the newest. */
+  /** What an install defaults to - the newest USABLE version, not the newest. */
   latestCompatibleVersion?: string | null;
   /** Every version, newest first, including incompatible ones. */
   versions: PluginVersionDto[];
@@ -732,11 +732,11 @@ export interface PluginSettingFieldDto {
   required: boolean;
   help?: string | null;
   options: string[];
-  /** Null for secrets, always — their value never leaves the server. */
+  /** Null for secrets, always - their value never leaves the server. */
   value: string | null;
   /** Whether anything supplies a value. The only signal a client gets about a secret. */
   hasValue: boolean;
-  /** "Unset" | "Default" | "Configuration" | "System" | "Project" — where the value came from. */
+  /** "Unset" | "Default" | "Configuration" | "System" | "Project" - where the value came from. */
   source: string;
   /** Whether a stored row exists at THIS scope, and so whether Reset does anything. */
   isOverridden: boolean;
@@ -756,12 +756,12 @@ export interface PluginStateDto {
   requiredCapabilities: string[];
   /** Capabilities it uses when available and degrades without. */
   optionalCapabilities: string[];
-  /** Whether it asks to act with no user present. Declaring this grants nothing — each
+  /** Whether it asks to act with no user present. Declaring this grants nothing - each
    * project opts in separately. */
   requiresSystemActor: boolean;
   /** Why the plugin says it needs these, shown at approval time. */
   capabilityRationale?: string | null;
-  /** Capabilities the plugin can currently use — approved by an admin, or from installing it. */
+  /** Capabilities the plugin can currently use - approved by an admin, or from installing it. */
   grantedCapabilities: string[];
   /** True when nobody has reviewed this plugin yet, so what it holds came from being installed
    * rather than from a decision. Approving or revoking once clears it. */
@@ -857,7 +857,7 @@ export interface UpdateCardDto {
   /** Optional time tracking, in minutes. Full-replace (null clears). */
   allocatedMinutes?: number | null;
   spentMinutes?: number | null;
-  /** Planned start/due dates — full-replace like most fields here; round-trip current values. */
+  /** Planned start/due dates - full-replace like most fields here; round-trip current values. */
   startDate?: string | null;
   dueDate?: string | null;
   assignedUserId?: string | null;
@@ -948,7 +948,7 @@ export interface PokerSessionDto {
   isFacilitator: boolean;
   /** The caller's own vote in the current round. */
   myVote?: string | null;
-  /** The task being pointed — full details for every participant. */
+  /** The task being pointed - full details for every participant. */
   currentCard?: CardDto | null;
   votes: PokerVoterDto[];
 }
@@ -1008,7 +1008,7 @@ export interface ProjectPluginDto {
   withheldCapabilities: string[];
   /** Whether the plugin asks to act without a user; when false there is nothing to decide. */
   requiresSystemActor: boolean;
-  /** Whether THIS project lets it act without a user. Default false — an affirmative,
+  /** Whether THIS project lets it act without a user. Default false - an affirmative,
    * per-project decision. */
   systemActorAllowed: boolean;
 }
@@ -1027,7 +1027,7 @@ export interface WorkflowStateDto {
   cardType: CardType;
   name: string;
   position: number;
-  /** Built-in "New"/"Closed" — cannot be edited or deleted. */
+  /** Built-in "New"/"Closed" - cannot be edited or deleted. */
   isFixed: boolean;
 }
 

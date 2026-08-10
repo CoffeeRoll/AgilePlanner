@@ -39,7 +39,7 @@ const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString() : n
 
 /**
  * One sprint, at its own URL: its progress, its lifecycle actions, and its contents as a
- * filterable list. The route is the point — a sprint used to live in component state, so there was
+ * filterable list. The route is the point - a sprint used to live in component state, so there was
  * no way to link to one even though every card inside it has a ref.
  */
 export default function SprintDetailPage() {

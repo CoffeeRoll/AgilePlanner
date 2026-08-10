@@ -38,7 +38,7 @@ const usedBy = (n: number) => (n > 0 ? `${n} plan${n === 1 ? "" : "s"}` : "unuse
 /**
  * The project's reusable step-set library: browse, create, edit, duplicate, and delete the
  * common workflows (SET-n) that test plans reference. Editing a set updates every plan that
- * live-references it — the "Used by" column and the editor's banner show that blast radius.
+ * live-references it - the "Used by" column and the editor's banner show that blast radius.
  */
 export default function StepSetsLibrary({ projectId, canEdit }: { projectId: number; canEdit: boolean }) {
   const { data: sets = [], isLoading } = useGetTestStepTemplatesQuery(projectId);
@@ -237,7 +237,7 @@ function SetRow({
   );
 }
 
-/** Create or edit a reusable set — its name and steps. Editing a live-referenced set updates
+/** Create or edit a reusable set - its name and steps. Editing a live-referenced set updates
  * every plan that references it, so the blast radius is stated up front. */
 function SetEditorDialog({
   open,

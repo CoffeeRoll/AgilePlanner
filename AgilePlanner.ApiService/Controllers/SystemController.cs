@@ -113,7 +113,7 @@ public class SystemController(
     /// <summary>
     /// Approves what a plugin may do with core data. Approval is recorded against the plugin's
     /// CURRENT capability request, so an upgrade that starts asking for more cannot inherit this
-    /// consent - it needs approving again (Specs/PluginDataAccess.md §C).
+    /// consent - it needs approving again (Specs/PluginDataAccess.md section C).
     /// </summary>
     [HttpPut("plugins/{name}/grants")]
     public async Task<IActionResult> SetPluginGrants(string name, SetPluginGrantsDto dto)

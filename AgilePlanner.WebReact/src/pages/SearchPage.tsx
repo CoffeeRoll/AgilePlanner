@@ -95,7 +95,7 @@ export default function SearchPage() {
   // PREVIOUS arg's result while a new one loads, so when a filter/sort change flips the query
   // key, `data` briefly still holds the old rows. Paired with an as-yet-unreset `offset` (left
   // large by "Show more"), that stale result would get written at the old offset under the new
-  // key — mixing prior rows into the new results. `currentData` is undefined during that
+  // key - mixing prior rows into the new results. `currentData` is undefined during that
   // transition, so nothing stale is stored.
   const { data, currentData, isFetching } = useQueryCardsQuery({
     projectId: projectId ? Number(projectId) : undefined,
@@ -122,8 +122,8 @@ export default function SearchPage() {
     descending,
   ]);
 
-  // Pages keyed BY OFFSET (not appended blindly): re-fetching a page it already holds —
-  // which RTK Query does whenever a card mutation invalidates the cache — overwrites that
+  // Pages keyed BY OFFSET (not appended blindly): re-fetching a page it already holds -
+  // which RTK Query does whenever a card mutation invalidates the cache - overwrites that
   // page instead of duplicating its rows.
   const [loaded, setLoaded] = useState<{ key: string; pages: Record<number, CardDto[]> }>({ key: queryKey, pages: {} });
 
@@ -248,7 +248,7 @@ export default function SearchPage() {
                       active={active}
                       direction={direction}
                       onClick={() => toggleSort(col.field)}
-                      // Every header is sortable, so show a dimmed arrow even when inactive —
+                      // Every header is sortable, so show a dimmed arrow even when inactive -
                       // otherwise the affordance is invisible until you happen to hover.
                       sx={{ "& .MuiTableSortLabel-icon": { opacity: active ? 1 : 0.35 } }}
                     >

@@ -76,7 +76,7 @@ describe("filterSortEpics", () => {
     ];
 
     expect(titles(filterSortEpics(list, opts({ contents: "empty" })))).toEqual(["Empty"]);
-    // "Has open work" means work still to do — not merely "is non-empty".
+    // "Has open work" means work still to do - not merely "is non-empty".
     expect(titles(filterSortEpics(list, opts({ contents: "work" })))).toEqual(["In flight"]);
   });
 

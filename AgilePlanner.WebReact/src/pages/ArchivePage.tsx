@@ -59,7 +59,7 @@ const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString() : n
 /**
  * The Archive: work that has left the board, and what can be brought back.
  *
- * Replaces a page that showed completed sprints and called that the archive — work closed outside a
+ * Replaces a page that showed completed sprints and called that the archive - work closed outside a
  * sprint appeared nowhere, and deleted cards were unreachable by every query in the codebase while
  * the settings page promised they were "recoverable". See Specs/ArchivePage.md.
  */
@@ -70,7 +70,7 @@ export default function ArchivePage() {
 
   const tab = (TABS.includes(params.get("tab") as ArchiveTab) ? params.get("tab") : "closed") as ArchiveTab;
   const setTab = (next: ArchiveTab) => {
-    // Only a non-default tab reaches the URL, so a plain Archive link stays plain — and a link to
+    // Only a non-default tab reaches the URL, so a plain Archive link stays plain - and a link to
     // the Deleted tab survives being pasted into chat.
     const q = new URLSearchParams(params);
     if (next === "closed") q.delete("tab");
@@ -130,7 +130,7 @@ export default function ArchivePage() {
   );
 }
 
-/** Shared toolbar + list for the two card tabs — the same questions asked of the same shape. */
+/** Shared toolbar + list for the two card tabs - the same questions asked of the same shape. */
 function ArchiveList({
   cards,
   emptyMessage,
@@ -144,8 +144,8 @@ function ArchiveList({
   showSprintColumn?: boolean;
   renderAction?: (card: CardDto) => React.ReactNode;
   renderMeta: (card: CardDto) => string;
-  /** How a row opens. Deleted cards have no card page to send anyone to — every ordinary card
-   * query filters them out — so that tab supplies a read-only viewer instead. */
+  /** How a row opens. Deleted cards have no card page to send anyone to - every ordinary card
+   * query filters them out - so that tab supplies a read-only viewer instead. */
   onOpen: (card: CardDto) => void;
 }) {
   const [o, setO] = useState<ArchiveBrowseOptions>(emptyArchiveOptions);
@@ -384,7 +384,7 @@ function DeletedTab({
   canEdit,
   archivingOn,
 }: {
-  // The cards come from the parent, which already fetches them for the tab badge — fetching the
+  // The cards come from the parent, which already fetches them for the tab badge - fetching the
   // same list twice to save passing it down would be a strange trade.
   cards: CardDto[];
   canEdit: boolean;
@@ -472,7 +472,7 @@ function DeletedTab({
 /**
  * An index into the sprint pages, not a copy of their contents. Since Specs/SprintsPage.md a sprint
  * has a real page with its own filters, so listing every card again here would be a second, worse
- * version of it — and would bring back the per-sprint fetch this page used to do.
+ * version of it - and would bring back the per-sprint fetch this page used to do.
  */
 function SprintsTab({ projectId }: { projectId: number }) {
   const { data: sprints = [], isLoading } = useGetSprintsQuery(projectId);

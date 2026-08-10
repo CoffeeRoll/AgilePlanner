@@ -7,7 +7,7 @@ import type { CardDto, PipelineDto, ProjectDto, RequirementDto } from "../types"
  *
  * A major is the promise that everything below keeps working. Once plugins ship separately they
  * are built against a version of this file rather than THIS file, so a plugin can outlive the
- * app it was built for — and the failure, without this check, is a TypeError from somewhere
+ * app it was built for - and the failure, without this check, is a TypeError from somewhere
  * inside the plugin's own render, which reads as the plugin being broken.
  *
  * Raise it when something here changes in a way an existing plugin would not survive.
@@ -19,7 +19,7 @@ export const SDK_MAJOR = 1;
  *
  * Contract rather than Jenkins-internal, because it is the payload of the step-picker slot
  * below and the gitea plugin contributes one ("clone from Gitea"). The Jenkinsfile grammar
- * built on top of this — stages, parsing, generation — belongs to the Jenkins plugin.
+ * built on top of this - stages, parsing, generation - belongs to the Jenkins plugin.
  */
 export interface PipelineStep {
   type: "sh" | "echo" | "checkout" | "custom";
@@ -56,22 +56,22 @@ export interface PipelineStepPickerContext {
 
 /**
  * A project-scoped navigation menu item contributed by a plugin. Core items carry orders
- * 10, 20, 30 … so a plugin can slot anywhere between them; items render sorted by order.
+ * 10, 20, 30 ... so a plugin can slot anywhere between them; items render sorted by order.
  */
 export interface ProjectNavItem {
   label: string;
   /** Instantiated icon element (e.g. <RocketLaunchIcon fontSize="small" />). */
   icon: ReactElement;
-  /** Path relative to the project base, e.g. "/pipelines" → /projects/{id}/pipelines. */
+  /** Path relative to the project base, e.g. "/pipelines" -> /projects/{id}/pipelines. */
   path: string;
-  /** Sort position among nav items (core items use 10, 20, … 120). */
+  /** Sort position among nav items (core items use 10, 20, ... 120). */
   order: number;
   /** Optional visibility check (e.g. behind a project feature flag). Defaults to visible. */
   isVisible?: (project: ProjectDto) => boolean;
 }
 
 /** An extra body view for the requirements editor (rendered as a toggle next to
- * Write/Preview — e.g. the wikijs plugin's live "Wiki page" tab). */
+ * Write/Preview - e.g. the wikijs plugin's live "Wiki page" tab). */
 export interface RequirementTabExtension {
   /** Stable view-mode id (must not collide with "write"/"preview"). */
   id: string;
@@ -89,12 +89,12 @@ export interface RequirementTabExtension {
  * A page a plugin owns, rendered inside the project layout at `/projects/{id}{path}`.
  *
  * A plugin that contributes a `navItems` entry pointing at `/poker` also contributes the route
- * that renders it — before this existed the menu item was the plugin's and the route was
+ * that renders it - before this existed the menu item was the plugin's and the route was
  * core's, which meant core imported the plugin's page and "adding a plugin is adding a folder"
  * was not quite true.
  */
 export interface PluginRoute {
-  /** Project-relative, matching ProjectNavItem.path — "/poker" → /projects/{id}/poker. */
+  /** Project-relative, matching ProjectNavItem.path - "/poker" -> /projects/{id}/poker. */
   path: string;
   /** Rendered inside the project layout. Lazy it yourself if it is heavy. */
   Component: ComponentType;
@@ -104,8 +104,8 @@ export interface PluginRoute {
  * What the host hands a plugin when it constructs it.
  *
  * Deliberately an object rather than a set of imports: it is what lets the host give each
- * plugin something SCOPED to that plugin — its settings, later its logger and its endpoint
- * namespace — without the plugin naming itself every time it asks. Adding to this is how the
+ * plugin something SCOPED to that plugin - its settings, later its logger and its endpoint
+ * namespace - without the plugin naming itself every time it asks. Adding to this is how the
  * host offers plugins more, without another change to how a plugin is declared.
  */
 export interface PluginHost {
@@ -116,7 +116,7 @@ export interface PluginHost {
 /**
  * A frontend plugin module: drop a folder with an `index.tsx` under `src/plugins/` whose
  * default export is a FACTORY taking the host and returning one of these. It is auto-registered
- * at startup — no core edits. Each plugin decorates its backend provider (chip color) and may
+ * at startup - no core edits. Each plugin decorates its backend provider (chip color) and may
  * contribute UI slots.
  *
  * The factory shape matters more than it looks. A plain object could only reach host services

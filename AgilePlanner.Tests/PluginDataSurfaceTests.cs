@@ -9,7 +9,7 @@ using System.Security.Claims;
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// The broadened plugin data surface (Specs/PluginDataAccess.md §D–§G). The enforcement RULE is
+/// The broadened plugin data surface (Specs/PluginDataAccess.md section D-section G). The enforcement RULE is
 /// pinned by <see cref="PluginAuthorizerTests"/>; what these pin is that every operation on the
 /// surface actually applies it, against the right project, with the right capability - and that the
 /// rails hold.

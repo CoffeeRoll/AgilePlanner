@@ -9,7 +9,7 @@ export interface BurnSeries {
   ideal: number[]; // ideal remaining
   remaining: number[]; // actual remaining (burndown)
   completed: number[]; // cumulative completed (burnup)
-  scope: number[]; // scope as of each day — rises when work is added mid-sprint (burnup top line)
+  scope: number[]; // scope as of each day - rises when work is added mid-sprint (burnup top line)
 }
 
 /** A card's contribution: its story points, or 1 when counting tasks. */
@@ -31,7 +31,7 @@ function dayRange(start: Date, end: Date): Date[] {
 export function sprintTotal(sprint: SprintDto, cards: CardDto[], measure: Measure): number {
   if (measure === "tasks") return cards.length;
   // `||` (not ??) on purpose: sprints completed while points were being wiped by a bug have a
-  // captured scope of 0 — fall back to the live card sum so those reports self-heal once
+  // captured scope of 0 - fall back to the live card sum so those reports self-heal once
   // points are (re-)entered on the cards.
   return sprint.committedPoints || cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
 }
@@ -74,7 +74,7 @@ export function buildBurn(
   // Scope as of each day. With a recorded event log (cards added/removed while the sprint
   // was ACTIVE) the line is exact: the baseline is today's scope minus the net of every
   // event (so work planned in before activation is included), and each day applies the
-  // events up to that day — snapshots, so later edits/deletes can't rewrite history. The
+  // events up to that day - snapshots, so later edits/deletes can't rewrite history. The
   // last day folds in any out-of-window events so the line always ends at today's truth.
   // Without events (pre-tracking sprints), approximate from card creation dates: a card
   // counts once its creation day has arrived.

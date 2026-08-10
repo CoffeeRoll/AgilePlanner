@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Resources;
 
 /// <summary>
-/// Host implementations of the SDK's host-context contracts (Specs/PluginArchitecture.md §C) -
+/// Host implementations of the SDK's host-context contracts (Specs/PluginArchitecture.md section C) -
 /// thin adapters over existing core services, registered once so every plugin gets them with no
 /// per-plugin core edits.
 /// </summary>

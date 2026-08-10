@@ -20,7 +20,7 @@ import {
 import { canEditProject } from "../permissions";
 import RequirementEditor from "../components/RequirementEditor";
 
-/** One requirement on its own route — the editor (read-only for observers). Reached from the
+/** One requirement on its own route - the editor (read-only for observers). Reached from the
  * browse page and after creating a requirement, and linkable/bookmarkable on its own. */
 export default function RequirementEditorPage() {
   const projectId = Number(useParams().projectId);
@@ -37,7 +37,7 @@ export default function RequirementEditorPage() {
   const canEdit = canEditProject(project);
 
   // Unsaved-edit guard: the old single-page editor silently discarded changes when you clicked
-  // another requirement. Here navigation is explicit, so a confirm is enough — plus a native
+  // another requirement. Here navigation is explicit, so a confirm is enough - plus a native
   // beforeunload prompt for tab close / reload.
   const [dirty, setDirty] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);

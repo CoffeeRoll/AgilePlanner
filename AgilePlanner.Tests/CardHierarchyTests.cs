@@ -5,7 +5,7 @@ namespace AgilePlanner.Tests;
 
 /// <summary>
 /// The subtask parent-legality rule: a subtask may sit under a schedulable container (a Task),
-/// never under an epic/milestone (not schedulable → epic membership stays on EpicId), and the
+/// never under an epic/milestone (not schedulable -> epic membership stays on EpicId), and the
 /// child must be strictly below the parent in level. See Specs/CardTypes.md.
 /// </summary>
 public class CardHierarchyTests

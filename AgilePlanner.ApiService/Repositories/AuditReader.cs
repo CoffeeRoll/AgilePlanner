@@ -12,7 +12,7 @@ namespace AgilePlanner.ApiService.Repositories;
 public readonly record struct AuditActorStamp(string UserName, DateTime At);
 
 /// <summary>
-/// Reads the universal audit trail (Specs/PluginDataAccess.md §F) for attribution.
+/// Reads the universal audit trail (Specs/PluginDataAccess.md section F) for attribution.
 /// </summary>
 /// <remarks>
 /// Deliberately narrow: one batched question - "who last did X to these records?" - rather than a

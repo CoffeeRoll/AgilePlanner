@@ -127,7 +127,7 @@ describe("groupWorkItems", () => {
   });
 
   it("puts the 'missing' group last", () => {
-    // Unassigned / Backlog / No epic are the absence of a value — they should not lead the list.
+    // Unassigned / Backlog / No epic are the absence of a value - they should not lead the list.
     expect(groupWorkItems(list, "assignee").map((g) => g.label)).toEqual(["alice", "bob", "Unassigned"]);
     expect(groupWorkItems(list, "sprint").map((g) => g.label)).toEqual(["Sprint 27", "Backlog"]);
     expect(groupWorkItems(list, "epic").map((g) => g.label)).toEqual(["Epic 5", "No epic"]);

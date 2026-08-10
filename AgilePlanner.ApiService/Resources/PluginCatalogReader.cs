@@ -38,7 +38,7 @@ public sealed class PluginCatalogReader(
     ILogger<PluginCatalogReader> _logger)
 {
     /// <summary>
-    /// Catalogs the DEPLOYMENT configured (Plugins:Catalogs:0, :1, …).
+    /// Catalogs the DEPLOYMENT configured (Plugins:Catalogs:0, :1, ...).
     ///
     /// The operator's baseline. Not removable from the app, the same way deployment configuration
     /// is the floor for plugin settings rather than something the UI can delete.
