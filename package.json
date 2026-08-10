@@ -11,7 +11,6 @@
     "test": "npm run test -w agileplanner-web-react",
     "lint": "npm run lint -w agileplanner-web-react",
     "typecheck": "npm run typecheck -w agileplanner-web-react",
-    "postinstall": "node scripts/ensure-native-bindings.mjs",
     "build:sdk": "npm run build -w @agileplanner/plugin-sdk",
     "pack:sdk": "npm run build:sdk && npm pack -w @agileplanner/plugin-sdk --pack-destination ../local-feed/npm"
   }

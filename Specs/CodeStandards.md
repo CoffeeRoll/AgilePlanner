@@ -242,40 +242,38 @@ bump. It means a major version of `@agileplanner/plugin-sdk` with its `peerDepen
 every first-party plugin rebuilt and republished at a new `PluginVersion`, and the catalog
 regenerated. The frontend majors and the SDK major travel in one change or the contract lies.
 
-**Both repositories run `scripts/ensure-native-bindings.mjs` on `postinstall`.** npm skips optional
-dependencies (npm/cli#4828), and Vitest and Vite build on rolldown, which ships its native binary as
-one. Without the hook, a fresh install fails with `Cannot find native binding` and a suggestion to
-delete `node_modules` that does not help, because the next install skips it again. Linux containers
-land in the script's no-op path, which is why the images build without it. Keep the two copies in
-sync.
+**TypeScript is pinned to 6.x, not the latest.** `typescript-eslint` requires
+`typescript >=4.8.4 <6.1.0`, and no stable release supports 7 yet, so TypeScript 7 makes the
+dependency tree unresolvable and takes linting with it. This is the one place where "up to date"
+loses to "resolvable"; revisit when typescript-eslint ships support.
+
+That conflict was invisible for a while because an incremental `npm install` does not re-resolve a
+lockfile it can still satisfy. It appeared the moment something forced a clean install. **After any
+major dependency change, delete `node_modules` and the lockfile and install from scratch**, or the
+tree that is committed is not the tree a new clone gets.
 
 ### 3.5 The Node floor
 
-**`AgilePlanner.WebReact/package.json` and the plugins repository declare
-`engines: { node: "^20.19.0 || >=22.12.0" }`.** That is Vite 8's own requirement, restated so it is
-visible at install time.
+**Both repositories declare `engines: { node: "^20.19.0 || >=22.12.0" }`**, which is Vite 8's own
+requirement. The machine this is developed on runs 22.12.0, so the floor is met rather than
+aspirational.
 
-The two symptoms it explains are the same bug wearing different clothes. npm silently skips an
-optional dependency whose `engines` do not match the running Node, and rolldown - which Vite and
-Vitest are built on - ships its native binary as an optional dependency. So on an older Node the
-binding is quietly not installed, and the failure surfaces much later as `Cannot find native
-binding`, with advice to delete `node_modules` that cannot help, because the next install skips it
-again. Separately, Vite itself prints a version warning on every build and carries on.
+It is worth knowing what being below it used to cost, because the symptom never named the cause.
+npm silently skips an optional dependency whose `engines` do not match the running Node, and
+rolldown - which Vite and Vitest are built on - ships its native binary as one. So on an older Node
+the binding was quietly not installed, and the failure arrived much later as `Cannot find native
+binding`, advising a `node_modules` delete that could not help, because the next install skipped it
+again. Both repositories carried a `scripts/ensure-native-bindings.mjs` postinstall hook to force it
+back in, and `AgilePlanner.WebReact` pinned the Windows binding as an optional dependency, which was
+the same workaround wearing a different hat: a platform-specific package hard-coded into a
+cross-platform manifest.
 
-An `engines` field was added here once before and removed again, on the grounds that the postinstall
-hook made the floor untrue. That was right at the time and is wrong now: the hook works around npm's
-skipping, but Vite 8 declares the floor as a hard requirement of a direct dependency. The fact
-changed, not the opinion.
+All three are gone. Above the floor the binding installs on its own, which was verified by removing
+the workarounds first and then installing from scratch, rather than by assuming.
 
-**Declared rather than enforced, deliberately.** `engines` is advisory unless `engine-strict` is
-set, so an older Node still installs and still builds - it just says why. Making it fatal would
-break the machine this is developed on today, which currently runs Node 20.16.0, three patch
-releases below the floor.
-
-**When Node moves to 20.19+ or 22.12+, delete `scripts/ensure-native-bindings.mjs` and its
-`postinstall` entry from both repositories.** The binding installs on its own above the floor, and
-the hook exists only to paper over being below it. That is the one piece of upkeep this section
-creates, and it is worth doing rather than leaving a workaround nobody remembers the reason for.
+**Keep `engines` accurate rather than aspirational.** It is advisory unless `engine-strict` is set,
+so its whole value is being true: a floor nobody meets is noise, and a floor that is met is a
+statement a new machine can act on.
 
 ---
 
