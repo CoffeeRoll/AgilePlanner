@@ -5,6 +5,7 @@ import {
   Box,
   Button,
   Chip,
+  Collapse,
   FormControlLabel,
   Paper,
   Stack,
@@ -16,8 +17,18 @@ import {
   TableHead,
   TableRow,
   Tabs,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import {
+  comparePluginRows,
+  pluginMatches,
+  pluginRowState,
+  type PluginRowState,
+} from "../pluginRows";
 import {
   useGetMeQuery,
   useGetSystemPluginsQuery,
@@ -132,48 +143,189 @@ function Plugins({ enabled }: { enabled: boolean }) {
           and restart — see PLUGINS.md.
         </Typography>
       ) : (
-        <Stack spacing={1}>
-          {plugins.map((p) => (
-            <Paper key={p.name} variant="outlined" sx={{ px: 1.5, py: 1 }}>
-              <Stack
-                direction="row"
-                spacing={1.5}
-                sx={{
-                  alignItems: "center",
-                  flexWrap: "wrap"
-                }}>
-                <Switch
-                  checked={p.enabled}
-                  disabled={saving}
-                  onChange={(_, checked) => void setEnabled({ name: p.name, enabled: checked })}
-                  slotProps={{ input: { "aria-label": `Enable ${p.name}` } }}
-                />
-                <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                  <Typography sx={{
-                    fontWeight: 600
-                  }}>{p.name}</Typography>
-                  <Typography variant="caption" sx={{
-                    color: "text.secondary"
-                  }}>
-                    {p.assemblyName}
-                  </Typography>
-                </Box>
-                <Stack direction="row" spacing={0.5} useFlexGap sx={{
-                  flexWrap: "wrap"
-                }}>
-                  {p.providerKeys.map((key) => (
-                    <Chip key={key} size="small" variant="outlined" label={key} />
-                  ))}
-                </Stack>
-                {!p.enabled && <Chip size="small" color="warning" label="Disabled" />}
-              </Stack>
-              <PluginCapabilities plugin={p} />
-            </Paper>
+        <PluginList
+          plugins={plugins}
+          saving={saving}
+          onToggle={(name, on) => void setEnabled({ name, enabled: on })}
+        />
+      )}
+
+
+    </Box>
+  );
+}
+
+
+const STATE_COLOR: Record<PluginRowState, "success" | "warning" | "default"> = {
+  "Needs approval": "warning",
+  Disabled: "default",
+  Loaded: "success",
+};
+
+function PluginList({
+  plugins,
+  saving,
+  onToggle,
+}: {
+  plugins: PluginStateDto[];
+  saving: boolean;
+  onToggle: (name: string, enabled: boolean) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "enabled" | "disabled" | "attention">("all");
+  // One row open at a time, so the page never becomes a wall of expanded panels.
+  const [open, setOpen] = useState<string | null>(null);
+
+  const rows = plugins
+    .map((p) => ({ plugin: p, state: pluginRowState(p) }))
+    .sort(comparePluginRows);
+
+  const attention = rows.filter((r) => r.state === "Needs approval").length;
+  const disabled = rows.filter((r) => r.state === "Disabled").length;
+
+  const needle = query.trim().toLowerCase();
+  const shown = rows.filter(({ plugin, state }) => {
+    if (filter === "enabled" && !plugin.enabled) return false;
+    if (filter === "disabled" && plugin.enabled) return false;
+    if (filter === "attention" && state !== "Needs approval") return false;
+    return pluginMatches(plugin, needle);
+  });
+
+  return (
+    <Box>
+      {/* The three questions someone arrives with, answered before they read anything else.
+          Counts at zero say nothing rather than showing a zero. */}
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1, flexWrap: "wrap" }}>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          {plugins.length} {plugins.length === 1 ? "plugin" : "plugins"}
+          {disabled > 0 && ` - ${disabled} disabled`}
+        </Typography>
+        {attention > 0 && (
+          <Chip
+            size="small"
+            color="warning"
+            label={`${attention} needs approval`}
+            onClick={() => setFilter("attention")}
+          />
+        )}
+      </Stack>
+
+      <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: "wrap", gap: 1 }}>
+        <TextField
+          size="small"
+          placeholder="Search plugins"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          sx={{ flexGrow: 1, minWidth: 200 }}
+        />
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={filter}
+          onChange={(_, v) => v && setFilter(v)}
+        >
+          <ToggleButton value="all">All</ToggleButton>
+          <ToggleButton value="enabled">Enabled</ToggleButton>
+          <ToggleButton value="disabled">Disabled</ToggleButton>
+          <ToggleButton value="attention">Needs attention</ToggleButton>
+        </ToggleButtonGroup>
+      </Stack>
+
+      {shown.length === 0 ? (
+        // Distinct from having none installed: the fix is to change the search.
+        <Alert severity="info" variant="outlined">
+          No installed plugins match. {plugins.length} installed in total.
+        </Alert>
+      ) : (
+        <Stack spacing={0.5}>
+          {shown.map(({ plugin, state }) => (
+            <PluginRow
+              key={plugin.name}
+              plugin={plugin}
+              state={state}
+              saving={saving}
+              expanded={open === plugin.name}
+              onExpand={() => setOpen(open === plugin.name ? null : plugin.name)}
+              onToggle={onToggle}
+            />
           ))}
         </Stack>
       )}
-
     </Box>
+  );
+}
+
+/**
+ * One plugin, at a FIXED height when collapsed.
+ *
+ * The height is the point rather than a detail: rows that size themselves to their contents make a
+ * list look cluttered however good each row is. It also forces the capability detail off the row,
+ * which is what keeps the state column scannable.
+ */
+function PluginRow({
+  plugin,
+  state,
+  saving,
+  expanded,
+  onExpand,
+  onToggle,
+}: {
+  plugin: PluginStateDto;
+  state: PluginRowState;
+  saving: boolean;
+  expanded: boolean;
+  onExpand: () => void;
+  onToggle: (name: string, enabled: boolean) => void;
+}) {
+  // Two chips, then a count. All of them are in the expansion, so nothing is lost.
+  const shownKeys = plugin.providerKeys.slice(0, 2);
+  const extraKeys = plugin.providerKeys.length - shownKeys.length;
+
+  return (
+    <Paper variant="outlined">
+      <Stack
+        direction="row"
+        spacing={1.5}
+        onClick={onExpand}
+        sx={{ alignItems: "center", height: 48, px: 1.5, cursor: "pointer" }}
+      >
+        <Typography noWrap title={plugin.name} sx={{ fontWeight: 600, flexBasis: 180, flexShrink: 0 }}>
+          {plugin.name}
+        </Typography>
+
+        <Stack direction="row" spacing={0.5} sx={{ flexGrow: 1, minWidth: 0, overflow: "hidden" }}>
+          {shownKeys.map((key) => (
+            <Chip key={key} size="small" variant="outlined" label={key} />
+          ))}
+          {extraKeys > 0 && <Chip size="small" variant="outlined" label={`+${extraKeys}`} />}
+        </Stack>
+
+        {/* Never truncates: this is the column the page is scanned for. */}
+        <Chip size="small" color={STATE_COLOR[state]} label={state} sx={{ flexShrink: 0 }} />
+        <ExpandMoreIcon
+          fontSize="small"
+          sx={{ flexShrink: 0, transform: expanded ? "rotate(180deg)" : undefined }}
+        />
+      </Stack>
+
+      {/* Exempt from the fixed height: someone opened this to read detail. */}
+      <Collapse in={expanded} unmountOnExit>
+        <Box sx={{ px: 1.5, pb: 1.5, pt: 0.5, borderTop: 1, borderColor: "divider" }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 1 }}>
+            <Switch
+              checked={plugin.enabled}
+              disabled={saving}
+              onChange={(_, checked) => onToggle(plugin.name, checked)}
+              slotProps={{ input: { "aria-label": `Enable ${plugin.name}` } }}
+            />
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+              {plugin.enabled ? "Enabled" : "Disabled"} - {plugin.assemblyName}
+            </Typography>
+          </Stack>
+          <PluginCapabilities plugin={plugin} />
+        </Box>
+      </Collapse>
+    </Paper>
   );
 }
 
