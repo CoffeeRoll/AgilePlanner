@@ -111,6 +111,14 @@ public partial class Program
         // Add the API service project and configure a health check endpoint and a reference to the Postgres database.
         var apiService = builder.AddProject<Projects.AgilePlanner_ApiService>("apiservice")
             .WithHttpHealthCheck("/health")
+            // Where the runtime installer puts plugins it downloads from a catalog. Without it
+            // the installer has nowhere to write and refuses every install, which is what the
+            // dev loop looked like after the plugins moved to their own repository: the build
+            // still dropped first-party plugins into this folder, but nothing NEW could be
+            // installed from the UI. Same folder the loader probes, so an installed plugin is
+            // picked up on the next start exactly as a built one is.
+            .WithEnvironment("Plugins__Directory",
+                Path.Combine(builder.AppHostDirectory, "..", "AgilePlanner.ApiService", "plugins"))
             .WithReference(postgresDb)
             .WithReference(keycloak)
             .WithReference(identityProvisioner)
