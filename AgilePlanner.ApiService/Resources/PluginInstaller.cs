@@ -130,6 +130,26 @@ public sealed class PluginInstaller(
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not unpack {Package}", packageId);
+
+            // Remove whatever landed. A half-unpacked folder is worse than no folder: the loader
+            // probes the install directory FIRST, so a directory holding one stray assembly
+            // shadows the complete copy that shipped in the image, and the plugin disappears
+            // instead of merely failing to update.
+            try
+            {
+                var partial = Path.Combine(InstallDirectory!, packageId);
+                if (Directory.Exists(partial))
+                {
+                    Directory.Delete(partial, recursive: true);
+                }
+            }
+            catch (Exception cleanupFailed)
+            {
+                _logger.LogError(cleanupFailed,
+                    "Could not remove the partial install of {Package}; it may shadow the shipped copy.",
+                    packageId);
+            }
+
             return new(false, $"{packageId} {version} downloaded but could not be unpacked: {ex.Message}");
         }
 

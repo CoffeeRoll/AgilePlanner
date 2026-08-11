@@ -47,23 +47,32 @@ public static class PluginLoader
             foreach (var pluginDir in Directory.GetDirectories(pluginsDir))
             {
                 var name = Path.GetFileName(pluginDir);
-                if (!seen.Add(name))
+                if (seen.Contains(name))
                 {
                     continue; // already loaded from an earlier probe dir
                 }
-                LoadPlugin(builder, pluginDir, name, logger);
+                // Only a SUCCESSFUL load claims the name. An installed copy that fails - a partial
+                // download, a build against a contract this host no longer provides - must not
+                // shadow the working one that shipped in the image. Marking the name before
+                // trying meant one bad install made a plugin disappear entirely.
+                if (LoadPlugin(builder, pluginDir, name, logger))
+                {
+                    seen.Add(name);
+                }
             }
         }
     }
 
-    private static void LoadPlugin(WebApplicationBuilder builder, string pluginDir, string name, ILogger logger)
+    /// <summary>Loads one plugin folder. Returns false when it did not load, so the caller can
+    /// fall back to another copy of the same plugin rather than leaving it missing.</summary>
+    private static bool LoadPlugin(WebApplicationBuilder builder, string pluginDir, string name, ILogger logger)
     {
         // Convention: the entry assembly is named after its folder.
         var entryDll = Path.Combine(pluginDir, name + ".dll");
         if (!File.Exists(entryDll))
         {
             logger.LogWarning("Plugin folder {Folder} has no {Dll}; skipped.", pluginDir, name + ".dll");
-            return;
+            return false;
         }
 
         try
@@ -80,7 +89,7 @@ public static class PluginLoader
             {
                 logger.LogError("Plugin {Name} {Skew}; skipped. Rebuild it against this host's SDK.",
                     name, skew);
-                return;
+                return false;
             }
 
             var entryTypes = assembly.GetTypes()
@@ -89,7 +98,7 @@ public static class PluginLoader
             if (entryTypes.Count == 0)
             {
                 logger.LogWarning("Plugin {Name} contains no IAgilePlannerPlugin entry point; skipped.", name);
-                return;
+                return false;
             }
 
             foreach (var type in entryTypes)
@@ -123,11 +132,14 @@ public static class PluginLoader
                     (plugin as IPluginSettingsDeclaration)?.Settings);
                 logger.LogInformation("Loaded plugin '{Plugin}' from {Dir}", plugin.Name, pluginDir);
             }
+            return true;
         }
         catch (Exception ex)
         {
             // One bad plugin must never take the API down.
             logger.LogError(ex, "Failed to load plugin {Name} from {Dir}; skipped.", name, pluginDir);
         }
+
+        return false;
     }
 }
