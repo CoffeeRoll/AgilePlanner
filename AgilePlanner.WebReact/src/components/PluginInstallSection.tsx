@@ -43,6 +43,10 @@ export default function PluginInstallSection({
 } = {}) {
   const { data, isLoading, isError, refetch, isFetching } = useGetAvailablePluginsQuery();
   const [pending, setPending] = useState<{ plugin: AvailablePluginDto; version: PluginVersionDto } | null>(null);
+  // Progress for "update all", so a run of several installs reports where it got to rather than
+  // spinning silently.
+  const [bulk, setBulk] = useState<{ done: number; total: number; failed: string[] } | null>(null);
+  const [installPlugin] = useInstallPluginMutation();
 
   if (isLoading) {
     return null;
@@ -52,6 +56,33 @@ export default function PluginInstallSection({
   }
 
   const needle = query.trim().toLowerCase();
+  // Every installed plugin with a newer COMPATIBLE version. Incompatible ones are excluded by
+  // construction: updateAvailable is computed against the latest compatible version, so "update
+  // all" can never quietly move a plugin to something this host refuses to load.
+  const updatable = data.plugins.filter(
+    (p) => p.updateAvailable && p.latestCompatibleVersion,
+  );
+
+  const updateAll = async () => {
+    setBulk({ done: 0, total: updatable.length, failed: [] });
+    const failed: string[] = [];
+    // Sequential on purpose. These download and unpack into the same directory, and a failure
+    // part way through should leave a clear "3 of 6 updated" rather than an unknown mixture.
+    for (const [index, plugin] of updatable.entries()) {
+      try {
+        const outcome = await installPlugin({
+          packageId: plugin.id,
+          version: plugin.latestCompatibleVersion!,
+        }).unwrap();
+        if (!outcome.installed) failed.push(plugin.name);
+      } catch {
+        failed.push(plugin.name);
+      }
+      setBulk({ done: index + 1, total: updatable.length, failed: [...failed] });
+    }
+    void refetch();
+  };
+
   const matching = data.plugins.filter((p) => {
     if (filter === "available" && p.installed) return false;
     if (filter === "installed" && !p.installed) return false;
@@ -65,6 +96,36 @@ export default function PluginInstallSection({
   return (
     <Box>
       <RestartBanner pending={data.pendingRestart} canRestart={data.canRestart} />
+
+      {updatable.length > 0 && (
+        <Alert
+          severity="info"
+          variant="outlined"
+          sx={{ mb: 1 }}
+          action={
+            <Button size="small" onClick={() => void updateAll()} disabled={bulk !== null}>
+              {bulk ? `Updating ${bulk.done}/${bulk.total}...` : `Update all (${updatable.length})`}
+            </Button>
+          }
+        >
+          {updatable.length === 1
+            ? "1 plugin has a compatible update."
+            : `${updatable.length} plugins have compatible updates.`}
+        </Alert>
+      )}
+
+      {bulk && bulk.done === bulk.total && (
+        <Alert
+          severity={bulk.failed.length > 0 ? "warning" : "success"}
+          variant="outlined"
+          sx={{ mb: 1 }}
+          onClose={() => setBulk(null)}
+        >
+          {bulk.failed.length > 0
+            ? `Updated ${bulk.total - bulk.failed.length} of ${bulk.total}. Failed: ${bulk.failed.join(", ")}.`
+            : `Updated ${bulk.total}. Restart the API to finish.`}
+        </Alert>
+      )}
       <Sources sources={data.sources} onRetry={() => void refetch()} retrying={isFetching} />
 
       <Box sx={{ mt: 2 }}>

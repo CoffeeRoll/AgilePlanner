@@ -76,6 +76,10 @@ public class PluginInstallController(
         var plugins = catalog.Plugins.Select(p =>
         {
             var installedVersion = InstalledVersion(p.Id);
+            // What is on disk can be NEWER than what is loaded: an update writes the new version
+            // beside the running one and takes effect on restart.
+            var onDisk = DiskVersion(p.Id) ?? installedVersion;
+            var awaitingRestart = pending.Contains(p.Id);
             var latest = p.LatestCompatible;
             return new AvailablePluginDto
             {
@@ -85,10 +89,14 @@ public class PluginInstallController(
                 Source = p.Source,
                 CatalogName = p.CatalogName,
                 Publisher = p.Publisher,
-                Installed = installedIds.Contains(p.Id) || installedVersion is not null,
-                InstalledVersion = installedVersion,
-                UpdateAvailable = installedVersion is not null && latest is not null
-                                  && !string.Equals(installedVersion, latest.Version, StringComparison.Ordinal),
+                Installed = installedIds.Contains(p.Id) || onDisk is not null,
+                // The version that will be running after a restart, which is what the user just
+                // chose. Reporting the loaded one made a completed update look like it had not
+                // happened.
+                InstalledVersion = onDisk ?? installedVersion,
+                // An update already applied is not an update still available.
+                UpdateAvailable = !awaitingRestart && onDisk is not null && latest is not null
+                                  && !string.Equals(onDisk, latest.Version, StringComparison.Ordinal),
                 LatestCompatibleVersion = latest?.Version,
                 Versions = _mapper.Map<List<PluginVersionDto>>(p.Versions),
             };
@@ -170,25 +178,61 @@ public class PluginInstallController(
 
     /// <summary>The version recorded in an installed plugin's own web manifest, when it has one.
     /// The backend half carries no version of its own that survives publishing.</summary>
-    private string? InstalledVersion(string packageId)
-    {
-        var directory = PluginCatalog.Plugins
+    /// <summary>The version of the plugin currently LOADED, or null when nothing is loaded for
+    /// this package.</summary>
+    private string? InstalledVersion(string packageId) =>
+        VersionIn(PluginCatalog.Plugins
             .FirstOrDefault(p => string.Equals(Path.GetFileName(p.Directory), packageId, StringComparison.OrdinalIgnoreCase))
-            ?.Directory;
-        if (directory is null)
+            ?.Directory, packageId);
+
+    /// <summary>The version sitting in the install directory, which after an update is NEWER than
+    /// the loaded one until the API restarts.</summary>
+    private string? DiskVersion(string packageId) =>
+        string.IsNullOrWhiteSpace(_installer.InstallDirectory)
+            ? null
+            : VersionIn(Path.Combine(_installer.InstallDirectory!, packageId), packageId);
+
+    /// <summary>
+    /// A plugin folder's version, without loading anything into the process.
+    /// </summary>
+    /// <remarks>
+    /// The frontend manifest first, then the assembly. Not every plugin has a frontend - Triage
+    /// and Mattermost ship none - so reading only web/plugin.json reports "unknown version" for
+    /// exactly the plugins that are hardest to reason about otherwise.
+    /// </remarks>
+    private static string? VersionIn(string? directory, string packageId)
+    {
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
         {
             return null;
         }
 
         var manifest = Path.Combine(directory, "web", "plugin.json");
-        if (!System.IO.File.Exists(manifest))
+        if (System.IO.File.Exists(manifest))
+        {
+            try
+            {
+                using var document = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(manifest));
+                if (document.RootElement.TryGetProperty("version", out var v) && v.GetString() is { } version)
+                {
+                    return version;
+                }
+            }
+            catch
+            {
+                // Fall through to the assembly: a malformed manifest should not hide the version.
+            }
+        }
+
+        var dll = Path.Combine(directory, packageId + ".dll");
+        if (!System.IO.File.Exists(dll))
         {
             return null;
         }
         try
         {
-            using var document = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(manifest));
-            return document.RootElement.TryGetProperty("version", out var v) ? v.GetString() : null;
+            // Reads metadata only; it does not load the assembly into the process.
+            return System.Reflection.AssemblyName.GetAssemblyName(dll).Version?.ToString(3);
         }
         catch
         {
@@ -213,7 +257,12 @@ public class PluginInstallController(
             .Select(Path.GetFileName)
             .Where(name => !string.IsNullOrEmpty(name)
                            && !name!.EndsWith(".installing", StringComparison.Ordinal)
-                           && !loadedIds.Contains(name))
+                           // Nothing loaded for it, OR something loaded at a DIFFERENT version -
+                           // an update writes beside the running copy, so the plugin is still
+                           // loaded and only the version gives it away.
+                           && (!loadedIds.Contains(name)
+                               || !string.Equals(VersionIn(Path.Combine(directory!, name!), name!),
+                                                 InstalledVersion(name!), StringComparison.Ordinal)))
             .Select(name => name!)];
     }
 
