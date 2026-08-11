@@ -132,6 +132,17 @@ The reason is findability. A private `ToDto` on a controller is invisible to any
 already know it is there; a profile is where the reader is already looking, so the answer to "how
 does this type become that one" is always the same lookup.
 
+**This rule is core's, not the plugins repository's.** A plugin ships as a package that a third
+party installs into an assembly load context, so every dependency it carries becomes part of what
+their deployment loads. Taking a mapping library into that, to convert one DTO, is a poor trade -
+and this repository exists so that first-party plugins are built the way anyone else's would be
+(1.2), which means not obliging plugin authors to adopt our mapper.
+
+The findability argument also does not transfer: it is about a large application with conversions
+scattered across many services, not a plugin with one. `AgilePlanner.Plugins.Jenkins` therefore
+keeps a hand-written `ToDto`, deliberately. If a plugin ever grows enough conversions that they are
+hard to find, that is the signal to revisit - for that plugin, not for all of them.
+
 ### 2.1 The package is named `MagicMapper`
 
 ```xml
