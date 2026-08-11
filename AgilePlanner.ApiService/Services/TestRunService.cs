@@ -1,7 +1,7 @@
 ﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
-using AgilePlanner.Dtos.TestManagement;
+using AgilePlanner.Dtos.Planner;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;

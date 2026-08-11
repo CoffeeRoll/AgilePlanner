@@ -331,13 +331,24 @@ The tell was visible in the imports before anyone read the folder. Five files im
 importing a namespace whose name has nothing to do with what it takes from it is the symptom of
 this**, and it is worth noticing, because the compiler never will.
 
-`Dtos.Planner` is the same story at a larger scale, and is being unpicked rather than left. The
-reference graph moved to `Dtos.Resources` and test plans and runs to `Dtos.TestManagement`, which
-took 21 types out of it; 14 files that imported `Dtos.Planner` then stopped needing it altogether,
-having only ever wanted resources or tests from it. What remains - cards, boards, sprints, projects,
-programs, requirements - is genuinely one interrelated planning domain, and splitting it further
-would mostly add `using` lines. Being a large namespace is not the problem; being several subjects
-is.
+`Dtos.Planner` looks like the same story at a larger scale, and an attempt was made to unpick it:
+the reference graph to `Dtos.Resources`, test plans to `Dtos.TestManagement`. **It was reverted, and
+the reason is the important part of this section.**
+
+`AgilePlanner.Dtos` ships as a package and is deferred to the host by the plugin load context, so
+its namespaces are part of the published plugin contract. Moving `ResourceRefDto` and
+`ResourceLinkDto` out of `Dtos.Planner` did not rename a folder; it broke every plugin already
+compiled against them. All three resource-provider plugins failed to load with
+`TypeLoadException`, while the three that do not touch those types loaded fine - a failure that
+appears only at runtime, in an assembly load context, long after a green build.
+
+So: **a namespace in a published contract assembly is not an organisational detail.** Moving one is
+a breaking change that belongs with a major version and a rebuild of every consumer, exactly as
+3.4 says of React and MUI. The same rule was already written down one section away and was not
+applied here, because a namespace felt like tidying rather than a contract change.
+
+Splitting `Dtos.Planner` may still be worth doing. It has to ride with an SDK major, not arrive on
+its own.
 
 **Do not file a type by proximity.** "Nearest existing folder", "where the related controller
 already imports from", and "somewhere administrative" are not subjects. If nothing in the project

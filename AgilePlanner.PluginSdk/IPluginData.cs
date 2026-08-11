@@ -1,5 +1,4 @@
 ﻿using AgilePlanner.Dtos.Planner;
-using AgilePlanner.Dtos.Resources;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;

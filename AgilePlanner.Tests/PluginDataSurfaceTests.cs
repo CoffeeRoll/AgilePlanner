@@ -1,7 +1,7 @@
 ﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
-using AgilePlanner.Dtos.Resources;
+using AgilePlanner.Dtos.Planner;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Security.Claims;

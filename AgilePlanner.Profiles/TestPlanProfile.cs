@@ -1,5 +1,5 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
-using AgilePlanner.Dtos.TestManagement;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+using AgilePlanner.Dtos.Planner;
 using AutoMapper;
 
 namespace AgilePlanner.Profiles

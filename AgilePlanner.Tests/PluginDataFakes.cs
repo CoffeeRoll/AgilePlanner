@@ -3,7 +3,6 @@ using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
-using AgilePlanner.Dtos.Resources;
 using AgilePlanner.PluginSdk;
 using System.Security.Claims;
 

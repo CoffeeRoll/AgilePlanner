@@ -4,7 +4,7 @@ using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Resources.Providers;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
-using AgilePlanner.Dtos.Resources;
+using AgilePlanner.Dtos.Planner;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;

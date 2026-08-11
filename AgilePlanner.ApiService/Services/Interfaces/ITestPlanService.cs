@@ -1,4 +1,4 @@
-﻿using AgilePlanner.Dtos.TestManagement;
+﻿using AgilePlanner.Dtos.Planner;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 

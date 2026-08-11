@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 
-namespace AgilePlanner.Dtos.TestManagement
+namespace AgilePlanner.Dtos.Planner
 {
     /// <summary>A reusable set of test steps from the project's library.</summary>
     public class TestStepTemplateDto

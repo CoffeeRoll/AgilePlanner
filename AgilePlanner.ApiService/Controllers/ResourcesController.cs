@@ -1,5 +1,5 @@
 ﻿using AgilePlanner.ApiService.Services.Interfaces;
-using AgilePlanner.Dtos.Resources;
+using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading;

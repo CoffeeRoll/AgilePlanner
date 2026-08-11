@@ -1,4 +1,4 @@
-using AgilePlanner.Dtos.Resources;
+﻿using AgilePlanner.Dtos.Planner;
 using AgilePlanner.PluginSdk;
 using AutoMapper;
 using System;
