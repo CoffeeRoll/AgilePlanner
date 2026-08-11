@@ -54,9 +54,21 @@ system reads as "12 plugins, all loaded" rather than four counters.
 Matching the install browser so the two feel like one product: a search box over name and provider
 key, plus filters for **All / Enabled / Disabled / Needs attention**.
 
-"Needs attention" is the useful one and means: failed to load, awaiting restart, or has a required
-setting with no value. It is the answer to "is anything waiting on me" and should be reachable in
-one click from the status line.
+"Needs attention" is the useful one and means: failed to load, awaiting restart, has a required
+setting with no value, **or is asking for a capability that has not been granted**. It is the answer
+to "is anything waiting on me" and should be reachable in one click from the status line.
+
+That last case is why capabilities cannot be purely decorative here. The install screen shows what a
+plugin ASKS for; this tab shows what it actually HAS, and the two diverge by design:
+
+- Irreversible capabilities are withheld even after an install is approved, until an administrator
+  grants them explicitly (`An_unreviewed_plugin_is_still_refused_the_irreversible_ones`).
+- An update that asks for MORE has the new capability denied and the rest kept, until someone says
+  yes (`Asking_for_more_denies_the_new_one_and_keeps_the_rest`).
+
+So there is a real decision that exists only on this page. Moving capability detail into the
+expansion is right, but the ROW has to say that a decision is pending, or a plugin quietly runs with
+less than it needs and nothing visible says so.
 
 ### 3. One row per plugin, not one card
 
@@ -70,7 +82,7 @@ on it, which is what gets the permission detail out of the way of the scan. See 
 below for what truncates and what does not.
 
 The state must be a single unambiguous word - **Loaded**, **Disabled**, **Needs restart**,
-**Failed** - not a combination the reader assembles from a switch position and the absence of a
+**Failed**, **Needs approval** - not a combination the reader assembles from a switch position and the absence of a
 chip. A plugin that is enabled but failed to load is currently indistinguishable at a glance from
 one that is working, which is the most consequential thing this layout gets wrong today.
 
