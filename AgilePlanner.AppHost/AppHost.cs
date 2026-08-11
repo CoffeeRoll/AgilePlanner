@@ -124,8 +124,15 @@ public partial class Program
             // still dropped first-party plugins into this folder, but nothing NEW could be
             // installed from the UI. Same folder the loader probes, so an installed plugin is
             // picked up on the next start exactly as a built one is.
+            // A directory of its OWN, never the built-in one. PluginLoader probes this first and
+            // the content root's "plugins" second, and they are separate on purpose: the built-in
+            // folder is MSBuild's output target, so pointing the installer at it puts three
+            // writers on one directory - the plugin build, the installer, and a running API
+            // holding load locks on everything already loaded. On Windows that surfaces as
+            // "Access to the path ... is denied" on install, and as half-copied plugin folders
+            // when a build runs while the API is up.
             .WithEnvironment("Plugins__Directory",
-                Path.Combine(builder.AppHostDirectory, "..", "AgilePlanner.ApiService", "plugins"))
+                Path.Combine(builder.AppHostDirectory, "..", ".plugins-installed"))
             // Where install DOWNLOADS from, which is not the same setting as where the catalog
             // LISTS from. A catalog offers a package id and version; the feed is the v3 index the
             // .nupkg is fetched from. With only the former, the UI truthfully lists plugins it

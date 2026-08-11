@@ -446,3 +446,7 @@ NUL
 # Typescript .tsbuildinfo files
 *.tsbuildinfo
 
+
+# Plugins installed at runtime by the dev loop. Build output goes to
+# AgilePlanner.ApiService/plugins; this is where the installer writes.
+.plugins-installed/
