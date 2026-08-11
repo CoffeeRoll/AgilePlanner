@@ -12,6 +12,13 @@ public partial class Program
         var keycloakAdminUser = builder.AddParameter("keycloak-admin-username", "admin");
         var keycloakAdminPassword = builder.AddParameter("keycloak-admin-password", "Admin123!", secret: true);
 
+        // The plugin feed the runtime installer downloads from. A parameter so a different
+        // deployment can point elsewhere; the default is the development Artifact Keeper, whose
+        // address is already committed in the plugins repository's nuget.config. Read
+        // anonymously, so no credential belongs here.
+        var pluginFeed = builder.AddParameter(
+            "plugin-feed", "http://192.168.0.193:30080/nuget/nuget-local/v3/index.json");
+
         // Shared secrets for the companion-service OIDC clients. The provisioner writes these into
         // Keycloak and the Gitea/Wiki.js containers use the same values, so the two always agree.
         var giteaOidcSecret = builder.AddParameter("gitea-oidc-secret", "GiteaOidc123!", secret: true);
@@ -119,6 +126,11 @@ public partial class Program
             // picked up on the next start exactly as a built one is.
             .WithEnvironment("Plugins__Directory",
                 Path.Combine(builder.AppHostDirectory, "..", "AgilePlanner.ApiService", "plugins"))
+            // Where install DOWNLOADS from, which is not the same setting as where the catalog
+            // LISTS from. A catalog offers a package id and version; the feed is the v3 index the
+            // .nupkg is fetched from. With only the former, the UI truthfully lists plugins it
+            // then refuses to install - which is exactly how this presented.
+            .WithEnvironment("Plugins__Feed", pluginFeed)
             .WithReference(postgresDb)
             .WithReference(keycloak)
             .WithReference(identityProvisioner)
