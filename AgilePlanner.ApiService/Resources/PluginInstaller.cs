@@ -297,12 +297,38 @@ public sealed class PluginInstaller(
             }
 
             // Replace rather than merge: leftovers from a previous version - an old hashed bundle,
-            // a dependency since dropped - would otherwise accumulate forever.
+            // a dependency since dropped - would otherwise accumulate forever. The previous copy
+            // is moved ASIDE rather than deleted, so a move that fails leaves the plugin as it
+            // was instead of removing it and then failing to replace it.
+            var previous = destination + ".previous";
+            if (Directory.Exists(previous))
+            {
+                Directory.Delete(previous, recursive: true);
+            }
             if (Directory.Exists(destination))
             {
-                Directory.Delete(destination, recursive: true);
+                Directory.Move(destination, previous);
             }
-            Directory.Move(staging, destination);
+
+            try
+            {
+                MoveWithRetry(staging, destination);
+            }
+            catch
+            {
+                // Put the old version back. Failing to update is acceptable; losing the installed
+                // plugin because an update failed is not.
+                if (Directory.Exists(previous) && !Directory.Exists(destination))
+                {
+                    Directory.Move(previous, destination);
+                }
+                throw;
+            }
+
+            if (Directory.Exists(previous))
+            {
+                Directory.Delete(previous, recursive: true);
+            }
         }
         finally
         {
@@ -353,4 +379,35 @@ public sealed class PluginInstaller(
             return null;
         }
     }
+
+    /// <summary>
+    /// Moves a freshly written directory, retrying briefly.
+    /// </summary>
+    /// <remarks>
+    /// Windows refuses to move a directory while anything holds a handle inside it, and something
+    /// usually does for a moment after tens of assemblies are written - a virus scanner or the
+    /// indexer reading what just appeared. That shows up as "Access to the path ... is denied" on
+    /// the STAGING directory, which reads like a permissions problem and is really a timing one.
+    /// It hit the plugin with the most files first, which is the tell.
+    /// </remarks>
+    private static void MoveWithRetry(string source, string destination)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(source, destination);
+                return;
+            }
+            catch (IOException) when (attempt < 5)
+            {
+                Thread.Sleep(attempt * 100);
+            }
+            catch (UnauthorizedAccessException) when (attempt < 5)
+            {
+                Thread.Sleep(attempt * 100);
+            }
+        }
+    }
+
 }

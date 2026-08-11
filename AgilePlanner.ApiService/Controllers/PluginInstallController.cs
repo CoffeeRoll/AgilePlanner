@@ -196,32 +196,19 @@ public class PluginInstallController(
     /// A plugin folder's version, without loading anything into the process.
     /// </summary>
     /// <remarks>
-    /// The frontend manifest first, then the assembly. Not every plugin has a frontend - Triage
-    /// and Mattermost ship none - so reading only web/plugin.json reports "unknown version" for
-    /// exactly the plugins that are hardest to reason about otherwise.
+    /// From the ASSEMBLY, which carries PluginVersion - the version the package was published at
+    /// and the one a catalog offers.
+    ///
+    /// Not from web/plugin.json, which was the obvious-looking source and is the wrong one: that
+    /// file carries the frontend npm package's version, which nobody bumps, so every plugin
+    /// reported 0.1.0 and an update to 2.0.0 looked like a rollback. It is also absent entirely
+    /// from plugins that ship no frontend.
     /// </remarks>
     private static string? VersionIn(string? directory, string packageId)
     {
-        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+        if (string.IsNullOrWhiteSpace(directory))
         {
             return null;
-        }
-
-        var manifest = Path.Combine(directory, "web", "plugin.json");
-        if (System.IO.File.Exists(manifest))
-        {
-            try
-            {
-                using var document = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(manifest));
-                if (document.RootElement.TryGetProperty("version", out var v) && v.GetString() is { } version)
-                {
-                    return version;
-                }
-            }
-            catch
-            {
-                // Fall through to the assembly: a malformed manifest should not hide the version.
-            }
         }
 
         var dll = Path.Combine(directory, packageId + ".dll");
