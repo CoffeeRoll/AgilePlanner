@@ -60,8 +60,14 @@ one click from the status line.
 
 ### 3. One row per plugin, not one card
 
-A dense row: name, provider chips, state, and a chevron. Capability approvals and settings move
-into an expansion, closed by default.
+A dense row of FIXED height: name, provider chips, state, version, and a chevron. Capability
+approvals and settings move into an expansion, closed by default.
+
+Fixed height is the point rather than a detail. Rows that size themselves to their contents make a
+list look cluttered however good each row is, and that is most of why this tab reads as busy at six
+plugins. It also forces the useful decision: if the row cannot grow, the capability list cannot live
+on it, which is what gets the permission detail out of the way of the scan. See "Fixed-height rows"
+below for what truncates and what does not.
 
 The state must be a single unambiguous word - **Loaded**, **Disabled**, **Needs restart**,
 **Failed** - not a combination the reader assembles from a switch position and the absence of a
@@ -74,6 +80,122 @@ Default order: **Failed**, then **Needs restart**, then everything else alphabet
 purely alphabetically means a broken plugin hides at position 30 exactly when it matters.
 
 This is a display choice with no state behind it, so it costs nothing and can change freely.
+
+---
+
+## Fixed-height rows
+
+**Every collapsed row is the same height, always.** A list where each item is a different size reads
+as clutter no matter how good the individual item is, and it is the main reason the current tab
+looks busy at six plugins.
+
+That means the row cannot grow to fit its contents, so each part has a rule for what happens when
+there is too much:
+
+| Part | Rule when it does not fit |
+|---|---|
+| Name | Truncate with an ellipsis; full name in a tooltip and in the expansion |
+| Provider chips | Show the first two, then `+3` as a chip; all of them in the expansion |
+| State | Never truncates - it is one word from a fixed set, and it is the reason to scan the list |
+| Version | Never truncates; it is short by construction |
+
+Suggested height is one row of content plus padding - around 48px - the same rhythm as the install
+browser's rows, so the two pages feel like one product.
+
+**The expansion is exempt.** It grows to fit, because that is where someone has deliberately gone to
+read detail. Only the collapsed state is fixed, and only one row expands at a time, so the page
+never becomes a wall of open panels.
+
+## Wireframes
+
+### Collapsed list - the normal case
+
+```
++---------------------------------------------------------------------------+
+| Plugins                                                                    |
+| Dynamically loaded integrations. Disabling one takes effect immediately.   |
+|                                                                            |
+| [ Browse plugins ]                                                         |
+|                                                                            |
+| 12 plugins - 10 loaded, 1 disabled, 1 needs restart                        |
+|                                                                            |
+| [ Search plugins............ ]   ( All )( Enabled )( Disabled )( Needs.. ) |
++---------------------------------------------------------------------------+
+| Jenkins            [jenkins]            Needs restart   2.0.0        v     |
+| Gitea              [gitea]              Loaded          2.0.0        v     |
+| Mattermost         [mattermost]         Loaded          2.0.0        v     |
+| Planning Poker     [poker]              Loaded          2.0.0        v     |
+| Triage             -                    Loaded          2.0.0        v     |
+| Wiki.js            [wikijs] [wiki]      Disabled        2.0.0        v     |
++---------------------------------------------------------------------------+
+```
+
+Every row is the same height. The state column is the one you scan, so it sits in a fixed position
+rather than trailing the content.
+
+### One row expanded
+
+```
+| Gitea              [gitea]              Loaded          2.0.0        ^     |
+|   +---------------------------------------------------------------------+ |
+|   | Enabled  [ ON ]                                     [ Uninstall ]   | |
+|   |                                                                     | |
+|   | Permissions                                                         | |
+|   |   Write to the resource graph                       [ Approved ]    | |
+|   |   Links the branch it created back to the task it came from.        | |
+|   |                                                                     | |
+|   | Settings                                                            | |
+|   |   Base URL          https://gitea.example.com                       | |
+|   |   API token         ........ (set)                                  | |
+|   |   Default org       (not set)                                       | |
+|   |                                                     [ Edit ]        | |
+|   +---------------------------------------------------------------------+ |
+```
+
+Capabilities and settings live here rather than on the row, which is what makes a fixed height
+possible at all.
+
+### Something is wrong
+
+```
+| 12 plugins - 10 loaded, 1 failed, 1 needs restart                          |
+|                                                     [ 1 needs attention ]  |
++---------------------------------------------------------------------------+
+| Jenkins            [jenkins]            Failed          2.0.0        v     |
+|   Could not load: a type it needs is missing from this host's contract.    |
+| Gitea              [gitea]              Loaded          2.0.0        v     |
+```
+
+Failed sorts first. The reason is one plain sentence on the row; the exception and its stack live in
+the expansion, because a stack trace on a list makes the list unreadable and helps nobody scanning
+it.
+
+Note this is the case the current layout cannot express at all: an enabled plugin that failed to
+load looks exactly like a working one.
+
+### Nothing installed
+
+```
++---------------------------------------------------------------------------+
+| No plugins are installed yet.                                              |
+| Plugins add integrations and features - browse a catalog to install one.   |
+|                                                                            |
+| [ Browse plugins ]                                                         |
++---------------------------------------------------------------------------+
+```
+
+Distinct from "the list is filtered to nothing", which keeps the search box and says so.
+
+### Filtered to nothing
+
+```
+| [ Search: mattermos....... ]   ( All )( Enabled )( Disabled )( Needs.. )   |
++---------------------------------------------------------------------------+
+| No installed plugins match. 12 installed in total.                         |
++---------------------------------------------------------------------------+
+```
+
+The fix is to change the search, not the configuration, so the message says which situation it is.
 
 ## Deliberately not doing
 
@@ -99,10 +221,15 @@ This is a display choice with no state behind it, so it costs nothing and can ch
 
 ## Open questions
 
-1. **Does the row need the version?** It is the first thing to want when something misbehaves, and
-   the last thing anyone reads when nothing does. Suggest yes, quietly, at the end of the row.
+1. ~~Does the row need the version?~~ **Yes** - the wireframes include it. It is the first thing
+   anyone wants when a plugin misbehaves, it is short enough to never truncate, and a fixed-height
+   row has space for it precisely because the capabilities moved off.
 2. **Should a failed plugin show its load error inline?** It is the single most useful thing on the
    page when it applies, and it is a stack trace. Suggest a short reason with the detail in the
    expansion.
 3. **Where does uninstall live?** It is on the browser today. Having it in two places is a hazard;
    having it only where you do not happen to be is an annoyance.
+4. **What is the fixed height on a narrow screen?** The row assumes name, chips, state and version
+   fit side by side. Below some width they cannot, and the choice is between wrapping - which gives
+   up the fixed height - and dropping the chips, which are the least load-bearing part. Suggest
+   dropping chips first and keeping the height, since the state column is the reason to scan.
