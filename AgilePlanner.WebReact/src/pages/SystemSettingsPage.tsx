@@ -108,6 +108,16 @@ function Plugins({ enabled }: { enabled: boolean }) {
         references are kept (they just stop refreshing).
       </Typography>
 
+      {/* At the top: finding a new plugin is a thing you arrive here wanting to do, and at the
+          bottom it sat below a list that grows without limit. */}
+      {enabled && (
+        <Box sx={{ mb: 2 }}>
+          <Button component={RouterLink} to="/system/plugins" variant="outlined">
+            Browse plugins
+          </Button>
+        </Box>
+      )}
+
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
@@ -163,15 +173,6 @@ function Plugins({ enabled }: { enabled: boolean }) {
         </Stack>
       )}
 
-      {/* Browsing has its own page. This tab is about what is installed and what it may do;
-          finding something new is a different task and needs room to search. */}
-      {enabled && (
-        <Box sx={{ mt: 3, pt: 2, borderTop: 1, borderColor: "divider" }}>
-          <Button component={RouterLink} to="/system/plugins" variant="outlined">
-            Browse plugins
-          </Button>
-        </Box>
-      )}
     </Box>
   );
 }
