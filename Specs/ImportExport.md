@@ -35,7 +35,12 @@ diffable, greppable and obviously safe to look at before importing.
 {
   "schema": 1,
   "exportedAt": "2026-08-11T09:12:00Z",
-  "exportedFrom": { "projectKey": "AGP", "projectName": "AgilePlanner" },  // provenance only
+  "exportedFrom": { "projectKey": "AGP", "projectName": "AgilePlanner" },  // provenance, and
+                                                                          // identity for replace
+  "mode": "full",                        // or "minimal"
+
+  // What produced the plugin data, so an importer missing one knows what to install.
+  "plugins": [{ "key": "triage", "name": "Triage", "version": "2.0.0", "hasData": true }],
 
   // The vocabulary the items below refer to, so the importer can map rather than guess.
   "definitions": {
@@ -107,26 +112,74 @@ to something safe and appears in the report.
 ## Plugin data
 
 `pluginState` is namespaced by contributor key already, which makes it exportable without core
-knowing what any of it means. Two rules:
+knowing what any of it means. Two rules on the way in:
 
-- **Only for plugins installed AND enabled in the target project.** Writing a section for a plugin
-  that is not there stores data nothing will ever read, and re-enables it invisibly if the plugin is
-  installed later.
+- **Only for plugins installed AND enabled in the target project.**
 - **Filtered against the contributor's declared fields**, exactly as the editor's writes are. An
   import is a client-supplied payload; it must not be a way around the rule that a plugin can only
   store the fields it declared.
 
-Sections for absent plugins are **reported and dropped** in the first pass. Preserving them for a
-later install is defensible and is an open question below.
+**Data for a plugin that is not installed defaults to being dropped, but the user is told and can
+override.** Dropping silently loses work somebody did; keeping silently stores data no installed
+code has declared. Neither is safe as a silent default, so it is a question in the preview with
+"drop" pre-selected. Kept data is still filtered the moment the plugin arrives, so an override
+cannot smuggle in fields the plugin never declared.
+
+### The plugin manifest
+
+Every export carries the plugins that produced its data:
+
+```jsonc
+"plugins": [
+  { "key": "triage",  "name": "Triage",  "version": "2.0.0", "hasData": true  },
+  { "key": "jenkins", "name": "Jenkins", "version": "2.0.0", "hasData": false }
+]
+```
+
+This is what turns "plugin data for jenkins was dropped" into something a person can act on: the
+preview can say *which plugin, at which version*, so they can install it and import again. Without
+it the file knows what it lost and cannot say what would recover it.
+
+`hasData` distinguishes "this plugin was installed where the export came from" from "this plugin
+actually wrote something on these items", which is the difference between a suggestion worth acting
+on and noise.
 
 Resource references are trickier than they look: the URL is portable, but a Gitea branch exported
 from one deployment points at *that* Gitea. Importing keeps the reference and lets it resolve or
 fail on its own - the alternative is dropping the most useful links in the file.
 
+## Export modes
+
+Not every export is a backup. Two modes, because they answer different needs and the difference is
+how many decisions land on whoever imports the file.
+
+### Minimal - "just the tasks"
+
+**Type, title, description, and optionally links.** Nothing else: no sprint, no assignee, no state,
+no plugin data, no comments.
+
+The point is an import with nothing to decide. A minimal file resolves against any project because
+it barely refers to anything - the preview has no "needs attention" section, and the result is a
+list of tasks in the target's default state. This is the right export for seeding a new project,
+handing work to another team, or getting tasks out to edit in bulk.
+
+Type and title are always present in every mode. A task with no title is not a task, and a type is
+required to create one.
+
+### Full - "a backup"
+
+Everything in the schema: state, sprint, epic, parent, assignee, tags, dates, points, comments,
+links, resources and plugin data. This is the mode that restores a project.
+
+### Later: advanced
+
+A field picker - choose exactly which fields and which plugins' data to include. Deferred because
+the two modes above cover the actual needs, and a picker is a lot of UI for the space between them.
+Worth building when someone wants a shape neither mode gives.
+
 ## Scope
 
-**First pass:** title, body, type, state, story points, dates, tags, parent/child, epic, sprint by
-name, assignee by email, comments, card-to-card links, and plugin state for installed plugins.
+**First pass:** the two modes above, over the item data described in this document.
 
 **Not in the first pass**, each for a reason:
 
@@ -139,27 +192,124 @@ name, assignee by email, comments, card-to-card links, and plugin state for inst
   feature; conflating them makes both harder.
 - **Test plans, requirements, pipelines** - separate entities with their own graphs.
 
+## Collisions
+
+An import into a project that already has work has to answer "is this the same thing?" for three
+kinds of item, and the honest answer differs sharply between them.
+
+### Sprints and epics: match by name
+
+Both are **containers with deliberately chosen names**. "Sprint 14" and "Checkout rewrite" are
+named by a person to mean something, and two of them in one project is a mistake rather than a
+coincidence. Matching by name is right, and the default is to **join the existing one** rather than
+create a second.
+
+**Joining an existing sprint changes its scope, and that must be said out loud.** A sprint with 20
+points committed that gains 14 imported points is a different sprint. The preview states the change
+per sprint, and the import records it as a scope event exactly as adding work by hand does - the
+sprint's history should not have a gap where an import happened.
+
+### Tasks: do NOT match by title
+
+This is the one place I would push back on the instinct, because task titles collide honestly.
+"Update documentation", "Fix flaky test", "Add logging" recur across years and are genuinely
+different work. Treating same-title as same-task would silently merge unrelated items, and merging
+is the one mistake here that cannot be undone by deleting something.
+
+So: **tasks default to creating new items**, and matching is opt-in per import with the matched
+pairs shown before anything happens. When a file came from an export of the same project it carries
+`exportedFrom.projectKey` and each item's original `ref`, which is a far better identity than a
+title - and when the target IS that project, matching on it is safe and can be the default.
+
+| Situation | Default |
+|---|---|
+| File exported from THIS project, item ref still exists | Offer replace, pre-selected |
+| File exported elsewhere, title matches an existing task | Create new; matching offered, not assumed |
+| No match | Create new |
+
+### Replace, when chosen
+
+Replace overwrites the fields present in the file and leaves the rest alone, so a minimal export
+used to bulk-edit titles and descriptions does not blank out sprint, assignee and points that it
+never carried. That makes **export, edit, re-import a supported round trip** rather than a
+destructive one.
+
+Comments are appended, never replaced - a comment is a record of someone saying something, and an
+import should not be able to delete it.
+
+## Size, and the export/import asymmetry
+
+A hard cap on import that export can exceed is a trap: the product would produce files it refuses
+to accept. Whatever limit exists has to bind **both ends**, and the export UI has to say when a
+selection will produce something the importer will not take.
+
+The limit should be a **count of items, not a byte size**. Bytes vary with description length and
+comment volume, so a byte cap rejects unpredictably; a count is something the export screen can show
+before the download ("318 items") and a person can reason about.
+
+### Batching, and why the first phase is the interesting one
+
+The suggestion of an interactive, batched import is right, and the natural split is the one the
+format already has:
+
+1. **Definitions and decisions.** Vocabulary, sprints, epics, collision choices, plugin data
+   handling. Small, one request, and the phase where every question is answered. It returns a plan
+   the client holds.
+2. **Items, in batches.** Mechanical - the decisions are already made - so batches carry the plan's
+   id and stream through at whatever size is comfortable. Each batch is its own transaction, and the
+   response says what it created so the client can report progress and resume.
+
+That keeps the interactive part in one place instead of scattering questions through a long upload,
+which is the failure mode of doing it purely chunk-by-chunk: a question arriving at batch ７ of 12
+is a question about work already half-done.
+
+**What phase 2 must not do is leave a half-import with no record.** Either the plan tracks which
+batches landed so an interrupted import can resume or be rolled back, or the whole thing is one
+transaction and the batching is only about request size. The first is more work and the better
+answer for large files; the second is fine at the sizes this will actually see. **Deciding which is
+the largest open question in this document**, and it is worth prototyping before committing.
+
+For a first pass, a single-request import with a generous item cap covers the real cases, and the
+two-phase shape above is what it grows into. Building the plan/batch protocol first would be
+designing for a file nobody has yet.
+
 ## The flows
 
 Export is a download. Import is a **preview and confirm**, matching how plugin installs already
 work here: nothing is written until someone has seen what will happen.
 
-### Export
+### Where export lives
+
+Exporting should never require selecting tasks by hand. Every place that already means "this set of
+work" gets an export action:
+
+| Place | Exports |
+|---|---|
+| Planning tab, `...` menu on a bucket | That bucket: backlog, one sprint, or one epic |
+| Search page | **Every item matching the query**, not the page on screen |
+| Project settings | The whole project |
+
+The search case is the one to get right, and the trap is that the page is paged. Exporting what is
+displayed would produce a file that silently depends on where someone had scrolled to, so the export
+re-runs the query server-side and takes all of it. The button says how many that is before it
+starts.
+
+### Export dialog
 
 ```
 +---------------------------------------------------------------+
-| Export tasks                                                   |
+| Export - Sprint 14                            23 items         |
 |                                                                |
-| Project: AgilePlanner (AGP)                                    |
+| Mode                                                           |
+|   (o) Full           everything, for a backup or a move        |
+|   ( ) Minimal        type, title, description only             |
+|       [x] include links between exported tasks                 |
 |                                                                |
-| What to include                                                |
-|   (o) All open tasks                    142 items              |
-|   ( ) All tasks including closed        318 items              |
-|   ( ) Current sprint only                23 items              |
+| Included (full mode)                                           |
+|   [x] Comments   [x] Links   [x] Plugin data   [x] Resources   |
 |                                                                |
-|   [x] Comments                                                 |
-|   [x] Links between exported tasks                             |
-|   [x] Plugin data                                              |
+| Minimal exports import with nothing to decide. Full exports    |
+| restore a project.                                             |
 |                                                                |
 | The file contains no project assignment, so it can be          |
 | imported into any project.                                     |
@@ -191,28 +341,39 @@ work here: nothing is written until someone has seen what will happen.
 |                                                                |
 | 142 tasks will be created as AGP-319 to AGP-460                |
 |                                                                |
-| Resolved                                                       |
-|   Types        Bug, Story, Task                 matched        |
-|   States       New, In Progress, Closed         matched        |
-|   Sprints      Sprint 14                        matched        |
+| Sprints and epics                                              |
+|   Sprint 14      exists here    join it     +14 pts (20 -> 34) |
+|   Sprint 15      new            create                         |
+|   Checkout       exists here    join it     +6 tasks           |
+|                                     [ change ]                 |
 |                                                                |
-| Needs attention                                        4 items |
-|   ! State "Awaiting QA" is not in this project                 |
-|       -> import as "In Progress" (same category)               |
-|   ! 3 assignees are not members here                           |
-|       -> import unassigned:  sam@..., alex@..., kim@...        |
-|   ! Sprint "Sprint 13" does not exist                          |
-|       -> import without a sprint                               |
-|   ! Plugin data for "jenkins" - plugin not installed           |
-|       -> dropped                                               |
+| Tasks                                                          |
+|   138 new                                                      |
+|     4 have the same title as an existing task                  |
+|       -> creating new copies      [ review these 4 ]           |
 |                                                                |
-| 2 links point at tasks not in this file and will be dropped.   |
+| Plugin data                                                    |
+|   triage     installed 2.0.0     import                        |
+|   jenkins    NOT installed       (o) drop  ( ) keep for later  |
+|              Install Jenkins 2.0.0 to use this data.           |
+|                                                                |
+| Needs attention                                        3 items |
+|   ! State "Awaiting QA" -> "In Progress" (same category)       |
+|   ! 3 assignees are not members here -> unassigned             |
+|   ! 2 links point outside this file -> dropped                 |
 |                                                                |
 |                        [ Cancel ]  [ Import 142 tasks ]        |
 +---------------------------------------------------------------+
 ```
 
-The preview is the feature. An import that silently does its best is one nobody can trust twice.
+Three things this screen is doing that the first draft did not:
+
+- **Sprint scope changes are stated as arithmetic**, not as a note. "+14 pts (20 -> 34)" is the
+  thing a team lead needs to see before agreeing.
+- **Same-title tasks are surfaced but not merged.** The default is visible, the count is small
+  enough to review, and reviewing is one click rather than the price of importing.
+- **The absent plugin names its version**, so "drop" is an informed choice and "install this and try
+  again" is available without leaving to go hunting.
 
 ### Result
 
@@ -232,20 +393,36 @@ An import is a bulk write by one person. Every created item should be attributed
 user in the audit trail, with the original author preserved as text on the item, so the record says
 what actually happened here without pretending someone else did it.
 
+## Decisions taken
+
+Recorded because each one closes a question that was open, and the reasoning matters more than the
+answer:
+
+1. **A second import of the same file is additive**, except where the user chooses replace on a
+   collision. Idempotent-by-default needs a stable external id and a definition of "already
+   imported" that survives editing; additive is predictable and the UI says so plainly.
+2. **Plugin data for absent plugins is dropped by default, with the choice offered** and the plugin
+   named and versioned so the alternative is actionable.
+3. **Export lives in three places**, none of which require selecting tasks by hand: per bucket in
+   planning, over a whole search query, and whole-project in settings.
+4. **No signing or checksum.** Import is an edit-permission action and that is the control. More
+   importantly, **export, edit, re-import is a supported workflow** - a file the product refuses
+   because someone changed it would break the most convenient thing about having files at all.
+5. **Limits bind both ends.** A count of items rather than bytes, enforced on export and import
+   alike, so the product cannot produce a file it will not accept.
+
 ## Open questions
 
-1. **Is a second import of the same file additive or idempotent?** Additive is simpler and matches
-   "restore into a fresh project". Idempotent needs a stable external id per item and a decision
-   about what "already imported" means after someone edits it. Suggest additive first, and say so
-   plainly in the UI, because a surprise duplicate of 142 tasks is a bad afternoon.
-2. **Should plugin data for absent plugins be preserved rather than dropped?** Keeping it would let
-   a later install pick it up, but it means storing data no installed code has declared, which is
-   exactly what the card-fields filter exists to prevent. Leaning towards dropping, with the count
-   reported.
-3. **Where does export live in the UI?** Project settings is the obvious home; a "select tasks ->
-   export" action from the board is the more useful one and is a bigger change.
-4. **Does the exported file need signing or a checksum?** It is an input that creates work items. A
-   checksum catches corruption but not tampering, and the honest answer may be that import is an
-   edit-permission action and that is the control.
-5. **How big is too big?** 142 items is a small file; 50,000 is a different feature. A cap with a
-   clear message beats a request that times out halfway.
+1. **Is a batched import resumable, or is it one transaction?** The largest question here. Resumable
+   needs the plan to track which batches landed; one transaction is simpler and fine at the sizes
+   this will realistically see. Worth prototyping before committing, and worth not building either
+   until a single-request import has been used.
+2. **What is the item cap?** A thousand tasks is roughly one to two megabytes of JSON, which is
+   nothing. The cap exists to stop a pathological file, not to ration normal use, so it should be
+   high enough that nobody meets it by accident and low enough to bound a request.
+3. **Does minimal mode include comments?** Currently no. A comment is content someone wrote, and its
+   absence may surprise people who think of it as part of the task. The counter-argument is that
+   comments carry authorship, which is the thing minimal mode exists to avoid deciding about.
+4. **Should an export from a search remember the query?** Recording it in `exportedFrom` would make
+   the file self-describing and help someone re-run it later. It also embeds a query language in a
+   file format, which is a commitment.
