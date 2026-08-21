@@ -39,6 +39,13 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// <summary>Re-reads live metadata for a ref through its provider.</summary>
         Task<ResourceRefDto?> RefreshAsync(long refId, CancellationToken ct);
 
+        /// <summary>
+        /// Rebuilds the cached titles of a project's card nodes, which quote a card ref
+        /// ("AGP-42 - Login fails") and so go stale the moment the project's key changes.
+        /// Returns how many changed.
+        /// </summary>
+        Task<int> RefreshCardNodeTitlesAsync(long projectId, CancellationToken ct);
+
         /// <summary>The ref's live body via its provider (e.g. external page markdown); null when
         /// the provider has no content concept or it is unavailable.</summary>
         Task<ResourceContentDto?> GetContentAsync(long refId, CancellationToken ct);

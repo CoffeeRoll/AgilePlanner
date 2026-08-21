@@ -109,6 +109,12 @@ public partial class Program
         builder.Services.AddScoped<ILinkTypeService, LinkTypeService>();
         builder.Services.AddScoped<IWorkflowService, WorkflowService>();
 
+        // Task import/export (Specs/ImportExport.md). PluginStateCatalog is shared by both ends:
+        // it decides whose data travels and what a project may store when it comes back.
+        builder.Services.AddScoped<PluginStateCatalog>();
+        builder.Services.AddScoped<ITaskExportService, TaskExportService>();
+        builder.Services.AddScoped<ITaskImportService, TaskImportService>();
+
         // ---- Reference graph + resource provider plugins ----
         // The BUILT-IN providers cover the app's own entities; external integrations (and
         // anything third-party) are PLUGIN ASSEMBLIES loaded dynamically from
@@ -221,11 +227,12 @@ public partial class Program
 
         var app = builder.Build();
 
-        // An uninstall that could not delete a loaded plugin's files renamed them aside instead.
-        // Nothing holds them now, so this is the moment they can go.
+        // Plugin directories nothing points at - a version that was replaced, one an uninstall
+        // unreferenced, one left by an interrupted install. Nothing is loaded from them and nothing
+        // holds them at this moment, so this is when they can go (Specs/PluginActivation.md).
         using (var startup = app.Services.CreateScope())
         {
-            startup.ServiceProvider.GetRequiredService<PluginInstaller>().PurgeRemoved();
+            startup.ServiceProvider.GetRequiredService<PluginInstaller>().CollectGarbage();
         }
 
         // Configure the HTTP request pipeline.

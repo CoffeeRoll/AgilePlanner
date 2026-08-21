@@ -66,7 +66,7 @@ public sealed class PluginSettingsSchema
 /// <summary>
 /// Implemented by a plugin that has settings. Declared rather than coded, for the same reason
 /// capabilities are: core renders the form, so a plugin installed from a market - or one with no
-/// frontend at all, as Mattermost is today - can still be configured.
+/// frontend at all, as Triage is today - can still be configured.
 /// </summary>
 public interface IPluginSettingsDeclaration
 {

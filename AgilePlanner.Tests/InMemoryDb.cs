@@ -23,6 +23,14 @@ public static class InMemoryDb
         {
             base.OnModelCreating(modelBuilder);
 
+            // Second concession: card type ids are CHOSEN, not generated. The built-ins are seeded by
+            // migration with ids equal to their enum values (Task = 0), and a card's CardTypeId is a
+            // FK to those. The in-memory provider treats a key of 0 as "unset" and generates one, so
+            // seeding the built-ins the way the database has them makes Task collide with Bug.
+            modelBuilder.Entity<AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeDefinition>()
+                .Property(t => t.Id)
+                .ValueGeneratedNever();
+
             var asText = new ValueConverter<JsonDocument, string>(
                 d => d.RootElement.GetRawText(),
                 s => JsonDocument.Parse(s, default(JsonDocumentOptions)));

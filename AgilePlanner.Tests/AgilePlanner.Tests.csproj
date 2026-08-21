@@ -32,6 +32,9 @@
   <ItemGroup>
     <ProjectReference Include="..\AgilePlanner.AppHost\AgilePlanner.AppHost.csproj" />
     <ProjectReference Include="..\AgilePlanner.ApiService\AgilePlanner.ApiService.csproj" />
+    <!-- The provisioner decides what exists in the realm, including whether this deployment
+         defines its users at all. Referenced so that decision is testable. -->
+    <ProjectReference Include="..\AgilePlanner.IdentityProvisioner\AgilePlanner.IdentityProvisioner.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -39,10 +39,42 @@ public sealed class PluginInstaller(
     /// <summary>Where installed plugins go - the same directory the loader probes first.</summary>
     public string? InstallDirectory => _configuration["Plugins:Directory"];
 
+    /// <summary>
+    /// Serialises read-modify-write of the pointer file.
+    /// </summary>
+    /// <remarks>
+    /// Static because the pointer is a process-wide resource and this type is resolved per request.
+    /// Installs are administrator-initiated and rare, so a plain lock is the right size of solution.
+    ///
+    /// This covers ONE process. Two API replicas sharing a plugins volume can still lose an entry to
+    /// a concurrent read-modify-write; that needs a lock file, and Specs/PluginActivation.md records
+    /// it as an open question rather than pretending this handles it.
+    /// </remarks>
+    private static readonly object _stateLock = new();
+
     /// <summary>The v3 service index of the feed plugins are installed from.</summary>
     private string? FeedIndex => _configuration["Plugins:Feed"];
 
     public sealed record InstallResult(bool Installed, string Message, string? Version = null);
+
+    /// <summary>What became of a directory passed to <see cref="Discard"/>.</summary>
+    /// <remarks>
+    /// The distinction that matters is <see cref="Deleted"/> versus <see cref="MovedAside"/>: both
+    /// free the path, so an install treats them alike, but only one actually freed the disk - and an
+    /// uninstall has to say so, because "removed" and "removed, and still there until you restart"
+    /// are different answers to the person who clicked the button.
+    /// </remarks>
+    internal enum DiscardOutcome
+    {
+        /// <summary>There was nothing there to begin with.</summary>
+        Absent,
+        /// <summary>Gone.</summary>
+        Deleted,
+        /// <summary>Renamed out of the way; <see cref="PurgeRemoved"/> clears it at the next start.</summary>
+        MovedAside,
+        /// <summary>Neither worked. The path is still occupied.</summary>
+        Failed,
+    }
 
     /// <summary>
     /// Downloads a plugin package and unpacks it. The directory is named after the package id,
@@ -125,31 +157,16 @@ public sealed class PluginInstaller(
 
         try
         {
-            Unpack(payload, Path.Combine(InstallDirectory!, packageId));
+            Activate(packageId, version, payload);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not unpack {Package}", packageId);
 
-            // Remove whatever landed. A half-unpacked folder is worse than no folder: the loader
-            // probes the install directory FIRST, so a directory holding one stray assembly
-            // shadows the complete copy that shipped in the image, and the plugin disappears
-            // instead of merely failing to update.
-            try
-            {
-                var partial = Path.Combine(InstallDirectory!, packageId);
-                if (Directory.Exists(partial))
-                {
-                    Directory.Delete(partial, recursive: true);
-                }
-            }
-            catch (Exception cleanupFailed)
-            {
-                _logger.LogError(cleanupFailed,
-                    "Could not remove the partial install of {Package}; it may shadow the shipped copy.",
-                    packageId);
-            }
-
+            // Nothing is cleaned up here, and now nothing NEEDS to be. The unpack wrote into a new
+            // directory that the pointer does not name, so a failure leaves the running plugin
+            // exactly as it was and leaves behind only an unreferenced directory, which is
+            // collected at the next start. There is no rollback because nothing was taken away.
             return new(false, $"{packageId} {version} downloaded but could not be unpacked: {ex.Message}");
         }
 
@@ -188,154 +205,220 @@ public sealed class PluginInstaller(
             return new(false, "No plugins directory is configured, so nothing can be removed.");
         }
 
-        var directory = Path.Combine(InstallDirectory!, packageId);
-        if (!Directory.Exists(directory))
+        lock (_stateLock)
         {
-            return new(false, $"{packageId} is not installed here. Plugins that came with the server are removed on the server.");
+            var state = PluginState.ReadOrAdopt(InstallDirectory!, out _, _logger);
+            if (state.For(packageId)?.Active is null)
+            {
+                return new(false, $"{packageId} is not installed here. Plugins that came with the server are removed on the server.");
+            }
+
+            // Removing a LINE, not a directory. Nothing on disk is touched, so there is no delete of
+            // a loaded assembly to fail, no rename-aside to get wrong, and no exception type to
+            // catch. The directory becomes unreferenced and is collected at the next start.
+            //
+            // This replaced a Discard() call whose rename-aside path had never once run, because it
+            // was guarded on IOException and deleting a directory holding a loaded assembly raises
+            // UnauthorizedAccessException. That bug is not fixed here so much as deleted.
+            state.Plugins.Remove(packageId);
+            PluginState.Write(InstallDirectory!, state);
         }
 
-        try
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-        catch (IOException ex)
-        {
-            // Windows locks the file backing a loaded assembly; Linux lets it be unlinked while
-            // open, which is why the container is unaffected and a developer's machine is not.
-            // Renaming out of the way is the next best thing: the loader ignores it (the entry
-            // assembly no longer matches the folder name), and the next start can clear it.
-            try
-            {
-                Directory.Move(directory, directory + ".removed");
-                _logger.LogWarning(ex,
-                    "Could not delete {Directory} because it is in use; renamed it instead.", directory);
-                return new(true,
-                    $"{packageId} has been removed and stops working when the API restarts. Its " +
-                    $"files are still on disk because they are in use, and are cleared on restart.");
-            }
-            catch (Exception moveFailed)
-            {
-                _logger.LogError(moveFailed, "Could not remove {Directory}", directory);
-                return new(false,
-                    $"{packageId} could not be removed: its files are in use and could not be " +
-                    $"moved aside. Restart the API and try again.");
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Could not remove {Directory}", directory);
-            return new(false, $"{packageId} could not be removed: {ex.Message}");
-        }
-
+        _logger.LogInformation("Uninstalled {Package}; its directory is now unreferenced.", packageId);
         return new(true,
-            $"{packageId} removed. Its pages are gone now; anything it does on the server stops " +
-            $"when the API restarts. Its data and settings are kept.");
+            $"{packageId} removed. Its pages are gone now; anything it does on the server " +
+            $"stops when the API restarts. Its data and settings are kept.");
     }
 
     /// <summary>
-    /// Clears directories a previous uninstall could only rename, because the assembly was still
-    /// loaded. Called at startup, when nothing holds them.
+    /// Deletes plugin directories nothing points at. Called at startup, when nothing is loaded.
     /// </summary>
-    public void PurgeRemoved()
+    /// <remarks>
+    /// One rule - <b>unreferenced is garbage</b> - replacing the <c>.removed</c> / <c>.previous</c> /
+    /// <c>.installing</c> glob sweep this grew out of. Those suffixes existed to mark directories
+    /// that an operation had failed to remove at the time; with activation as a pointer swap, no
+    /// operation ever needs to remove anything at the time, so the marks have nothing to record.
+    ///
+    /// <para>
+    /// Runs only when the pointer file was actually READ. A synthesised state is a guess about what
+    /// is live, and deleting on a guess would collect a working plugin - so an unreadable or absent
+    /// file means "collect nothing", which is the safe direction to be wrong in.
+    /// </para>
+    /// </remarks>
+    public void CollectGarbage()
     {
         if (string.IsNullOrWhiteSpace(InstallDirectory) || !Directory.Exists(InstallDirectory))
         {
             return;
         }
-        foreach (var stale in Directory.GetDirectories(InstallDirectory, "*.removed"))
+
+        lock (_stateLock)
         {
-            try
+            var state = PluginState.ReadOrAdopt(InstallDirectory!, out var existed, _logger);
+            if (!existed)
             {
-                Directory.Delete(stale, recursive: true);
-                _logger.LogInformation("Cleared {Directory}, left by an earlier uninstall.", stale);
+                return;
             }
-            catch (Exception ex)
+
+            var keep = new HashSet<string>(state.ReferencedDirectories(), StringComparer.OrdinalIgnoreCase);
+            foreach (var directory in Directory.GetDirectories(InstallDirectory!))
             {
-                _logger.LogWarning(ex, "Could not clear {Directory}", stale);
+                var name = Path.GetFileName(directory);
+                if (keep.Contains(name))
+                {
+                    continue;
+                }
+                // Nothing is loaded yet at startup, so this genuinely deletes. A failure is logged
+                // and retried next start: a leftover directory is untidy, never incorrect, because
+                // the loader only ever looks at what the pointer names.
+                if (Discard(directory) is DiscardOutcome.Deleted)
+                {
+                    _logger.LogInformation("Collected {Directory}; nothing referenced it.", directory);
+                }
             }
         }
     }
 
-    /// <summary>
-    /// Writes the package's <c>plugin/</c> folder out as the install directory.
-    ///
-    /// Unpacked to a temporary directory first and swapped in, so a download that turns out to be
-    /// corrupt cannot leave a half-written plugin behind for the loader to trip over on the next
-    /// restart.
-    /// </summary>
-    private static void Unpack(byte[] package, string destination)
+    /// <summary>The directory holding the live copy of a plugin, or null when it is not installed.</summary>
+    /// <remarks>
+    /// The only supported way to answer "where is this plugin". Callers used to compose
+    /// <c>&lt;InstallDirectory&gt;/&lt;packageId&gt;</c>, which stopped being true the moment a
+    /// directory carried its version.
+    /// </remarks>
+    public string? ActiveDirectoryOf(string packageId)
     {
-        var staging = destination + ".installing";
-        Directory.CreateDirectory(staging);
-        try
+        if (string.IsNullOrWhiteSpace(InstallDirectory))
         {
-            using (var archive = new ZipArchive(new MemoryStream(package), ZipArchiveMode.Read))
-            {
-                var entries = archive.Entries
-                    .Where(e => e.FullName.StartsWith("plugin/", StringComparison.OrdinalIgnoreCase)
-                                && !e.FullName.EndsWith('/'))
-                    .ToList();
-                if (entries.Count == 0)
-                {
-                    throw new InvalidOperationException(
-                        "the package has no plugin/ folder, so it is not an AgilePlanner plugin package");
-                }
+            return null;
+        }
+        lock (_stateLock)
+        {
+            var active = PluginState.ReadOrAdopt(InstallDirectory!, out _, _logger).For(packageId)?.Active;
+            return active is null ? null : Path.Combine(InstallDirectory!, active.Dir);
+        }
+    }
 
-                foreach (var entry in entries)
-                {
-                    var relative = entry.FullName["plugin/".Length..];
-                    var target = Path.GetFullPath(Path.Combine(staging, relative));
-                    // Zip entries are attacker-controlled names; a "../" would otherwise write
-                    // anywhere the process can reach.
-                    if (!target.StartsWith(Path.GetFullPath(staging), StringComparison.Ordinal))
-                    {
-                        throw new InvalidOperationException($"the package tries to write outside its directory ({entry.FullName})");
-                    }
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    entry.ExtractToFile(target, overwrite: true);
-                }
-            }
+    /// <summary>Package ids this directory has an active version for.</summary>
+    public IReadOnlyList<string> InstalledPackageIds()
+    {
+        if (string.IsNullOrWhiteSpace(InstallDirectory))
+        {
+            return [];
+        }
+        lock (_stateLock)
+        {
+            var state = PluginState.ReadOrAdopt(InstallDirectory!, out _, _logger);
+            return [.. state.Plugins.Where(p => p.Value.Active is not null).Select(p => p.Key)];
+        }
+    }
 
-            // Replace rather than merge: leftovers from a previous version - an old hashed bundle,
-            // a dependency since dropped - would otherwise accumulate forever. The previous copy
-            // is moved ASIDE rather than deleted, so a move that fails leaves the plugin as it
-            // was instead of removing it and then failing to replace it.
-            var previous = destination + ".previous";
-            if (Directory.Exists(previous))
-            {
-                Directory.Delete(previous, recursive: true);
-            }
-            if (Directory.Exists(destination))
-            {
-                Directory.Move(destination, previous);
-            }
+    /// <summary>
+    /// Unpacks a package into a NEW directory and makes it the live one (Specs/PluginActivation.md).
+    /// </summary>
+    /// <remarks>
+    /// Purely additive up to the last line. The package is written into a directory nothing points
+    /// at, checked, and only then named by the pointer - so every failure before that leaves the
+    /// running plugin untouched and leaves behind nothing but garbage.
+    ///
+    /// <para>
+    /// What is NOT here is the point of it. There is no staging directory, no
+    /// <c>Directory.Move</c> of the unpacked tree, no <c>.previous</c> rename, and no rollback -
+    /// because there is nothing to roll back. The directory move this replaces is the operation that
+    /// failed: Windows refuses to move a directory while anything holds a handle inside it, and
+    /// after writing tens of assemblies something usually does. Retrying it was a probability, and
+    /// the two largest plugins lost the bet.
+    /// </para>
+    /// </remarks>
+    internal void Activate(string packageId, string version, byte[] package)
+    {
+        var root = InstallDirectory!;
+        Directory.CreateDirectory(root);
+        var directoryName = FreeDirectoryName(root, packageId, version);
+        var destination = Path.Combine(root, directoryName);
 
-            try
-            {
-                MoveWithRetry(staging, destination);
-            }
-            catch
-            {
-                // Put the old version back. Failing to update is acceptable; losing the installed
-                // plugin because an update failed is not.
-                if (Directory.Exists(previous) && !Directory.Exists(destination))
-                {
-                    Directory.Move(previous, destination);
-                }
-                throw;
-            }
+        Unpack(package, destination);
 
-            if (Directory.Exists(previous))
+        // The completeness check the `.installing` suffix was reaching for, done properly: the two
+        // files the loader needs must be there before this version is allowed to become live.
+        var entryDll = Path.Combine(destination, packageId + ".dll");
+        if (!File.Exists(entryDll))
+        {
+            throw new InvalidOperationException(
+                $"the package contains no {packageId}.dll, so the loader would never find it");
+        }
+
+        lock (_stateLock)
+        {
+            var state = PluginState.ReadOrAdopt(root, out _, _logger);
+            var entry = state.For(packageId) ?? new PluginStateEntry();
+            // The outgoing version is retained, which is what makes a rollback a pointer swap
+            // rather than a re-download. Garbage collection keeps exactly these two.
+            entry.Previous = entry.Active;
+            entry.Active = new PluginVersionRef(directoryName, version);
+            state.Plugins[packageId] = entry;
+
+            // The install happens HERE, in one atomic file replace, and not before.
+            PluginState.Write(root, state);
+        }
+
+        _logger.LogInformation("Activated {Package} {Version} from {Dir}", packageId, version, directoryName);
+    }
+
+    /// <summary>
+    /// A directory name for this version that is not already taken.
+    /// </summary>
+    /// <remarks>
+    /// Never reuses an existing directory, even an unreferenced one. A leftover from a crashed
+    /// install could otherwise be merged into, producing a mixture of two versions that passes
+    /// every check; and an unreferenced directory may still hold LOADED assemblies from the version
+    /// just replaced, so deleting it to make room is exactly the move that cannot be relied on.
+    /// Installing must always be able to make progress without deleting anything.
+    /// </remarks>
+    private static string FreeDirectoryName(string root, string packageId, string version)
+    {
+        var name = $"{packageId}@{version}";
+        if (!Directory.Exists(Path.Combine(root, name)))
+        {
+            return name;
+        }
+        for (var attempt = 2; ; attempt++)
+        {
+            var candidate = $"{name}+{attempt}";
+            if (!Directory.Exists(Path.Combine(root, candidate)))
             {
-                Directory.Delete(previous, recursive: true);
+                return candidate;
             }
         }
-        finally
+    }
+
+    /// <summary>Writes the package's <c>plugin/</c> folder into a directory of its own.</summary>
+    internal void Unpack(byte[] package, string destination)
+    {
+        Directory.CreateDirectory(destination);
+        using var archive = new ZipArchive(new MemoryStream(package), ZipArchiveMode.Read);
+
+        var entries = archive.Entries
+            .Where(e => e.FullName.StartsWith("plugin/", StringComparison.OrdinalIgnoreCase)
+                        && !e.FullName.EndsWith('/'))
+            .ToList();
+        if (entries.Count == 0)
         {
-            if (Directory.Exists(staging))
+            throw new InvalidOperationException(
+                "the package has no plugin/ folder, so it is not an AgilePlanner plugin package");
+        }
+
+        foreach (var entry in entries)
+        {
+            var relative = entry.FullName["plugin/".Length..];
+            var target = Path.GetFullPath(Path.Combine(destination, relative));
+            // Zip entries are attacker-controlled names; a "../" would otherwise write anywhere
+            // the process can reach.
+            if (!target.StartsWith(Path.GetFullPath(destination), StringComparison.Ordinal))
             {
-                Directory.Delete(staging, recursive: true);
+                throw new InvalidOperationException($"the package tries to write outside its directory ({entry.FullName})");
             }
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            entry.ExtractToFile(target, overwrite: true);
         }
     }
 
@@ -381,33 +464,62 @@ public sealed class PluginInstaller(
     }
 
     /// <summary>
-    /// Moves a freshly written directory, retrying briefly.
+    /// Gets rid of a directory that may hold assemblies this process has loaded. Never throws.
     /// </summary>
     /// <remarks>
-    /// Windows refuses to move a directory while anything holds a handle inside it, and something
-    /// usually does for a moment after tens of assemblies are written - a virus scanner or the
-    /// indexer reading what just appeared. That shows up as "Access to the path ... is denied" on
-    /// the STAGING directory, which reads like a permissions problem and is really a timing one.
-    /// It hit the plugin with the most files first, which is the tell.
+    /// Windows locks the file backing a loaded assembly; Linux lets it be unlinked while open,
+    /// which is why the container is unaffected and a developer's machine is not - the same split
+    /// <see cref="Uninstall"/> already handles. A rename still works when a delete does not, and a
+    /// directory whose name no longer matches its entry assembly is ignored by the loader, so
+    /// moving it aside is safe until <see cref="PurgeRemoved"/> clears it at the next start.
+    ///
+    /// The timestamp keeps repeated attempts from colliding: without it, a second update in one
+    /// session would find its own leftover in the way and have nowhere to put this one.
     /// </remarks>
-    private static void MoveWithRetry(string source, string destination)
+    internal DiscardOutcome Discard(string directory)
     {
-        for (var attempt = 1; ; attempt++)
+        if (!Directory.Exists(directory))
         {
-            try
-            {
-                Directory.Move(source, destination);
-                return;
-            }
-            catch (IOException) when (attempt < 5)
-            {
-                Thread.Sleep(attempt * 100);
-            }
-            catch (UnauthorizedAccessException) when (attempt < 5)
-            {
-                Thread.Sleep(attempt * 100);
-            }
+            return DiscardOutcome.Absent;
+        }
+        try
+        {
+            Directory.Delete(directory, recursive: true);
+            return DiscardOutcome.Deleted;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Both types, because the interesting one is UnauthorizedAccessException: that is what
+            // a loaded assembly raises, and it does not derive from IOException.
+            _logger.LogDebug(ex, "Could not delete {Directory}; moving it aside instead.", directory);
+        }
+
+        try
+        {
+            Directory.Move(directory, $"{directory}.{DateTime.UtcNow:yyyyMMddHHmmssfff}.removed");
+            return DiscardOutcome.MovedAside;
+        }
+        catch (Exception ex)
+        {
+            // Nothing left to try, and nothing worth failing an install over: a leftover directory
+            // is untidy, while refusing an update that has already been written is a broken button.
+            // Uninstall does report it, because there the directory IS the operation.
+            _logger.LogWarning(ex,
+                "Could not remove or rename {Directory}. It is stale and can be deleted by hand.",
+                directory);
+            return DiscardOutcome.Failed;
         }
     }
 
+    // MoveWithRetry used to live here: it moved the freshly unpacked staging directory into place,
+    // retrying five times over about a second because "Windows refuses to move a directory while
+    // anything holds a handle inside it, and something usually does for a moment after tens of
+    // assemblies are written - a virus scanner or the indexer reading what just appeared."
+    //
+    // That comment was correct, and the retry budget was a probability rather than a fix. It lost
+    // the race for the two plugins that ship their own EF Core and Npgsql - nine files instead of
+    // three - while every smaller plugin updated fine, which is why tests using the smallest
+    // package never caught it.
+    //
+    // It is gone rather than lengthened: nothing moves a directory any more. See Activate.
 }

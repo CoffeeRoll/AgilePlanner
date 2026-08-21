@@ -91,6 +91,41 @@ public class ProjectController(
         return NoContent();
     }
 
+    /// <summary>
+    /// What key a project would be created with - the collision resolution the create path has
+    /// always done silently, answered while the dialog is still open.
+    /// </summary>
+    /// <remarks>
+    /// Gated to the people who can act on the answer: someone who may create a project or program,
+    /// or the admin of the project being edited (<paramref name="projectId"/>) - who is not
+    /// necessarily a creator, and would otherwise be refused an answer about their own project.
+    ///
+    /// Keys are globally unique so this necessarily reports on projects the caller cannot see, and
+    /// that is not a new disclosure: creating a project already reveals a key was taken by handing
+    /// back one that is not what was asked for. The gate keeps even that weak signal away from
+    /// everyone with nothing to do with it.
+    /// </remarks>
+    [HttpGet("key-check")]
+    public async Task<IActionResult> CheckKey(
+        [FromQuery] string? key,
+        [FromQuery] string? name,
+        [FromQuery] long? projectId,
+        [FromServices] IUserService users)
+    {
+        if (!Services.SystemAdmin.IsSystemAdmin(User))
+        {
+            var userId = await members.ResolveUserIdAsync(User);
+            var me = userId is null ? null : await users.GetDtoAsync(userId.Value);
+            var canCreate = me?.IsProjectCreator == true || me?.IsProgramCreator == true;
+            var editsThisProject = projectId is long id && await members.IsAdminAsync(id, User);
+            if (!canCreate && !editsThisProject)
+            {
+                return Forbid();
+            }
+        }
+        return Ok(await svc.CheckKeyAsync(key, name, projectId));
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create(CreateProjectDto dto, [FromServices] IUserService users)
     {

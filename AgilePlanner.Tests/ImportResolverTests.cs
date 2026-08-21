@@ -50,6 +50,42 @@ public class ImportResolverTests
     }
 
     [Fact]
+    public void AnUnknownTypeFallsBackToTheProjectDefaultRatherThanBeingDropped()
+    {
+        // The one reference that cannot degrade to nothing: an item with no type cannot be created
+        // at all, so this always answers, and says when it had to.
+        var result = ImportResolver.CardType("Incident", new HashSet<string> { "Task", "Bug" }, "Task");
+
+        Assert.Equal(ImportResolver.Resolution.Substituted, result.Outcome);
+        Assert.Equal("Task", result.Value);
+        Assert.Contains("Incident", result.Note);
+    }
+
+    [Fact]
+    public void AnUnknownLinkTypeKeepsTheLinkAndLosesOnlyItsLabel()
+    {
+        // Losing the label is a far smaller loss than losing the relationship.
+        var result = ImportResolver.LinkType("duplicates", new HashSet<string> { "blocks", "relates to" }, "relates to");
+
+        Assert.Equal(ImportResolver.Resolution.Substituted, result.Outcome);
+        Assert.Equal("relates to", result.Value);
+    }
+
+    [Fact]
+    public void AContainerOfTheSameNameIsJoinedRatherThanDuplicated()
+    {
+        // The deliberate exception to "titles are not identities": "Checkout rewrite" is a decision
+        // somebody made, not a description, and two of them in one project is a mistake.
+        var existing = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Checkout rewrite"] = 42,
+        };
+
+        Assert.Equal(42, ImportResolver.MatchContainer("Checkout rewrite", existing));
+        Assert.Null(ImportResolver.MatchContainer("Something else", existing));
+    }
+
+    [Fact]
     public void AMissingSprintImportsUnassignedRatherThanBeingCreated()
     {
         // Creating it would invent a schedule and a commitment - the project reshaping itself to

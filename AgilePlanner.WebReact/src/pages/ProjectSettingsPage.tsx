@@ -12,6 +12,7 @@ import {
   ListItem,
   ListItemText,
   MenuItem,
+  Snackbar,
   Stack,
   Switch,
   Tab,
@@ -36,6 +37,8 @@ import {
   useSetProjectPluginSettingValuesMutation,
   useSetProjectPluginSettingsMutation,
   useGetProjectQuery,
+  useGetProjectKeyCheckQuery,
+  useGetProjectsQuery,
   useGetUsersQuery,
   useGetWorkflowQuery,
   useGetCardTypesQuery,
@@ -52,6 +55,9 @@ import { useDebounced } from "../hooks/useDebounced";
 import UserAvatar from "../components/UserAvatar";
 import ProgramChildrenManager from "../components/ProgramChildrenManager";
 import CardTypesSettings from "../components/CardTypesSettings";
+import { assignedKeyNotice, duplicateNameNotice, takenKeyNotice } from "../projectIdentity";
+import ExportTasksDialog from "../components/transfer/ExportTasksDialog";
+import ImportTasksDialog from "../components/transfer/ImportTasksDialog";
 
 const userLabel = (u: UserDto) =>
   u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username;
@@ -73,6 +79,8 @@ export default function ProjectSettingsPage() {
 
   const [tab, setTab] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [addUser, setAddUser] = useState<UserDto | null>(null);
   const [userSearch, setUserSearch] = useState("");
   const [addRole, setAddRole] = useState<ProjectRole>(ProjectRole.Member);
@@ -94,10 +102,28 @@ export default function ProjectSettingsPage() {
     testPlans: true,
     defaultCardType: CardType.Task as CardType,
   });
+  // Identity: the name, the key, and the description. Seeded from the project below.
+  const [name, setName] = useState("");
+  const [keyText, setKeyText] = useState("");
+  const [description, setDescription] = useState("");
   // Plugin names this project turned off (a subset of the system-enabled plugins).
   const [pluginsOff, setPluginsOff] = useState<string[]>([]);
   const { data: projectPlugins = [] } = useGetProjectPluginsQuery(projectId, { skip: !isAdmin });
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Same feedback as the create dialog, from the same helpers, so the two cannot describe the same
+  // situation differently. Renaming asks a slightly different question than naming: this project
+  // is not a duplicate of itself, and its own key is not a collision.
+  const debouncedKey = useDebounced(keyText, 300);
+  const keyChanged = project != null && debouncedKey.trim().toUpperCase() !== project.key;
+  const { data: keyCheck } = useGetProjectKeyCheckQuery(
+    { key: debouncedKey, projectId },
+    { skip: !isAdmin || !keyChanged || !debouncedKey.trim() },
+  );
+  const { data: allProjects = [] } = useGetProjectsQuery();
+  const nameNotice = duplicateNameNotice(name, allProjects, projectId);
+  const keyNotice = takenKeyNotice(keyCheck, keyChanged);
 
   useEffect(() => {
     if (project) {
@@ -119,11 +145,19 @@ export default function ProjectSettingsPage() {
         defaultCardType: project.defaultCardType,
       });
       setPluginsOff(project.disabledPlugins ?? []);
+      setName(project.name);
+      setKeyText(project.key);
+      setDescription(project.description ?? "");
     }
   }, [project]);
 
   // Save buttons enable only when something actually changed; after a save the refetched
   // project resets the form, so the button disabling again doubles as the "saved" signal.
+  const identityDirty =
+    project != null &&
+    (name.trim() !== project.name ||
+      keyText.trim().toUpperCase() !== project.key ||
+      description !== (project.description ?? ""));
   const generalDirty =
     project != null &&
     (visibility !== (project.isPublic ? "public" : "members") ||
@@ -180,6 +214,26 @@ export default function ProjectSettingsPage() {
       }).unwrap();
     });
 
+  // The name, key and description. Separate from the behaviour save below because changing a key
+  // is a different kind of act from flipping a toggle - it changes how every task here is
+  // referenced - and it deserves its own button and its own confirmation.
+  const saveIdentity = () =>
+    run(async () => {
+      if (!project) return;
+      const result = await updateProject({
+        id: projectId,
+        body: {
+          name: name.trim(),
+          description: description || null,
+          key: keyText.trim() || null,
+          type: project.type,
+        },
+      }).unwrap();
+      // Same race the create dialog has: a key can be taken while this page sits open, and the
+      // server de-dupes rather than failing. Say so rather than letting the field quietly change.
+      setNotice(assignedKeyNotice(keyText.trim() || null, result.key));
+    });
+
   const saveBehavior = () =>
     run(async () => {
       if (!project) return;
@@ -233,6 +287,7 @@ export default function ProjectSettingsPage() {
         <Tab label="Members" />
         <Tab label="Workflows" />
         <Tab label="Card types" />
+        <Tab label="Import & export" />
         <Tab label="Danger zone" />
       </Tabs>
 
@@ -267,6 +322,46 @@ export default function ProjectSettingsPage() {
               <Box sx={{ borderTop: 1, borderColor: "divider", pt: 2 }} />
             </>
           )}
+
+          <TextField
+            label="Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            helperText={nameNotice ?? " "}
+            slotProps={{ formHelperText: { sx: { color: nameNotice ? "warning.main" : undefined } } }}
+          />
+
+          <TextField
+            label="Key"
+            value={keyText}
+            onChange={(e) => setKeyText(e.target.value.toUpperCase())}
+            slotProps={{
+              htmlInput: { maxLength: 6 },
+              formHelperText: { sx: { color: keyNotice ? "warning.main" : undefined } },
+            }}
+            helperText={
+              keyNotice ??
+              (keyChanged
+                ? `Every task here becomes ${keyText.trim() || "?"}-42 instead of ${project.key}-42. Links written down elsewhere with the old ref will stop resolving.`
+                : "Short code used in task references, e.g. AGP → AGP-42")
+            }
+          />
+
+          <TextField
+            label="Description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            multiline
+          />
+
+          <Box>
+            <Button variant="contained" onClick={saveIdentity} disabled={!identityDirty || !name.trim() || savingBehavior}>
+              {savingBehavior ? "Saving…" : "Save details"}
+            </Button>
+          </Box>
+
+          <Box sx={{ borderTop: 1, borderColor: "divider", pt: 2 }} />
 
           <TextField
             select
@@ -563,8 +658,54 @@ export default function ProjectSettingsPage() {
       {/* Card types */}
       {tab === 4 && <CardTypesSettings projectId={projectId} onError={(m) => setError(m)} />}
 
-      {/* Danger zone */}
+      {/* Import & export: the whole project. The other two places that export - a planning
+          bucket and a search - live where that set of work already is. */}
       {tab === 5 && (
+        <Stack spacing={2} sx={{ maxWidth: 520 }}>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            An export is a JSON file of this project's work items, carrying no project assignment, so
+            it can be imported into any project. An import shows you what it will do before it does
+            anything.
+          </Typography>
+          <Stack direction="row" spacing={1}>
+            <Button variant="outlined" onClick={() => setExporting(true)}>
+              Export tasks
+            </Button>
+            <Button variant="outlined" onClick={() => setImporting(true)}>
+              Import tasks
+            </Button>
+          </Stack>
+        </Stack>
+      )}
+
+      {exporting && (
+        <ExportTasksDialog
+          projectId={projectId}
+          label={project.name}
+          scope={{ kind: "project" }}
+          onClose={() => setExporting(false)}
+        />
+      )}
+      {importing && (
+        <ImportTasksDialog
+          projectId={projectId}
+          projectLabel={`${project.name} (${project.key})`}
+          onClose={() => setImporting(false)}
+        />
+      )}
+
+      {/* Only ever set when the key saved is not the key that was typed - taken in the seconds
+          this page sat open, which the check above cannot rule out. */}
+      <Snackbar
+        open={notice != null}
+        autoHideDuration={6000}
+        onClose={() => setNotice(null)}
+        message={notice}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      />
+
+      {/* Danger zone */}
+      {tab === 6 && (
         <Box sx={{ maxWidth: 520, border: 1, borderColor: "error.light", borderRadius: 1, p: 2 }}>
           <Typography
             variant="body2"

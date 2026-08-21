@@ -1,4 +1,4 @@
-
+﻿
 # AgilePlanner
 
 AgilePlanner is a fully open source DevOps and project management stack that you host yourself. It brings agile planning, requirements, test management, source control, documentation, and continuous integration together behind a single sign-on, and it is built to be extended.
@@ -77,7 +77,7 @@ Keycloak is published on `https://localhost:8080`. The web application's URL is 
 
 ## Extensibility
 
-Integrations are plugins, not core code, and they live in their own repository. The backend defines its contracts in `AgilePlanner.PluginSdk` and loads plugin assemblies at startup, each in its own load context. The frontend fetches a manifest and imports each plugin's bundle at runtime, resolving React, MUI and the SDK through an import map so a plugin shares the app's instances. Gitea, Wiki.js, Jenkins, Mattermost and Planning poker are built against the published SDK packages and installed the same way a third-party plugin is - there is no shortcut they take that anyone else cannot.
+Integrations are plugins, not core code, and they live in their own repository. The backend defines its contracts in `AgilePlanner.PluginSdk` and loads plugin assemblies at startup, each in its own load context. The frontend fetches a manifest and imports each plugin's bundle at runtime, resolving React, MUI and the SDK through an import map so a plugin shares the app's instances. Gitea, Wiki.js, Jenkins and Planning poker are built against the published SDK packages and installed the same way a third-party plugin is - there is no shortcut they take that anyone else cannot.
 
 See `PLUGINS.md` for the full extension guide, including the resource provider, source control, and pipeline runner interfaces and the frontend slot system.
 
@@ -107,26 +107,18 @@ The standard users (`member`, `alice`, `bob`) exist so the multi-user flows — 
 
 ### Adding people
 
-Create them in Keycloak, in the `agileplanner` realm — that realm is the user directory for the planner and for every companion service. Nothing else is needed: AgilePlanner creates their profile from their token the first time they sign in, and the same account signs them into Gitea, Wiki.js, Jenkins and Mattermost.
+Create them in Keycloak, in the `agileplanner` realm — that realm is the user directory for the planner and for every companion service. Nothing else is needed: AgilePlanner creates their profile from their token the first time they sign in, and the same account signs them into Gitea, Wiki.js and Jenkins.
 
 A new account can sign in and see nothing. Project access is separate: a project admin adds them from the project's settings page, where they will appear in the member picker once they have signed in at least once. System administrators are users holding the realm role `admin`.
 
-One extra step if you deployed **Mattermost**. Its only SSO is a GitLab-style provider that requires a numeric user id, which Keycloak has no equivalent for — so the installer computes one per user and stores it as a Keycloak attribute. A user created directly in Keycloak has none yet and Mattermost rejects them with *"Could not parse auth data out of gitlab user object"*. Fill it in for everyone who is missing it:
-
-```bash
-cd deploy && docker compose run --rm identity
-```
-
-That is idempotent and safe to run whenever you have added people. It leaves existing values alone, so a name Mattermost has already recorded never changes underneath it.
-
 ## Deploying to a server
 
-The Aspire command above is for development. To run AgilePlanner on a Linux server there is a one-command installer that brings up the whole stack — PostgreSQL, Keycloak, the API, the web client and a TLS-terminating reverse proxy — with Docker Compose.
+The Aspire command above is for development. To run AgilePlanner on a Linux server there is a one-command installer in the **[AgilePlanner.Deployments](https://github.com/CoffeeRoll/AgilePlanner.Deployments)** repository that brings up the whole stack — PostgreSQL, Keycloak, the API, the web client and a TLS-terminating reverse proxy — with Docker Compose.
 
 Tested on Ubuntu Server. Docker is the only prerequisite, and the installer offers to add it.
 
 ```bash
-git clone https://github.com/CoffeeRoll/AgilePlanner.git && cd AgilePlanner/deploy && ./install.sh
+git clone https://github.com/CoffeeRoll/AgilePlanner.Deployments.git && cd AgilePlanner.Deployments && ./install.sh
 ```
 
 It asks for a hostname, a TLS mode and which companion services you want, generates every password, builds the images, runs the database migrations and identity provisioning in order, and prints the URLs and the administrator password when it finishes. Expect the first run to take several minutes while the images build.
@@ -154,9 +146,9 @@ Everything is served from **one hostname**: the app at `/` and Keycloak at `/aut
 The bundled integrations can be deployed alongside the platform, sharing its PostgreSQL server and its Keycloak realm, so one account signs you into all of them. Pick them at install time, or add them later:
 
 ```bash
-./install.sh --with all                # Gitea, Wiki.js, Jenkins and Mattermost
+./install.sh --with all                # Gitea, Wiki.js, Jenkins and ArtifactKeeper
 ./install.sh --with gitea,jenkins      # or only what you need
-./install.sh --without mattermost      # drop one from a running install
+./install.sh --without wikijs          # drop one from a running install
 ```
 
 | Service | Default URL | What it adds |
@@ -164,15 +156,14 @@ The bundled integrations can be deployed alongside the platform, sharing its Pos
 | Gitea | `https://<host>:3000` | Git hosting, branch creation from a task, repo and PR references |
 | Wiki.js | `https://<host>:3001` | Documentation, publishing requirements to the wiki |
 | Jenkins | `https://<host>:8090` | Pipeline runs triggered from the planner, attributed to the user who clicked |
-| Mattermost | `https://<host>:8065` | Team chat and member-contact lookups |
 
 Each gets its **own port on the same hostname**, behind the same Caddy and the same certificate. Ports rather than paths because Wiki.js 2 cannot run in a subfolder; ports rather than subdomains because those would need a DNS record per service before anything worked at all. Pass `--companion-routing host` to give each its own hostname instead (`git.example.com`, `wiki.`, `ci.`, `chat.`) — which is what anything routing on the Host header, a tunnel included, requires.
 
-Their first-run setup — realm clients, admin accounts, the Wiki.js wizard, the Mattermost team — runs in the background and takes a few minutes after the installer returns. Single sign-on may not be offered on the first page load. Gitea additionally publishes SSH on `2222` for clone URLs, since the host's own `22` is taken.
+Their first-run setup — realm clients, admin accounts, the Wiki.js wizard — runs in the background and takes a few minutes after the installer returns. Single sign-on may not be offered on the first page load. Gitea additionally publishes SSH on `2222` for clone URLs, since the host's own `22` is taken.
 
 Two things to know before you enable them:
 
-- **They multiply the resources needed.** Jenkins and Mattermost are each a JVM or a Go server with its own memory floor. The four together roughly triple the requirement of the base stack.
+- **They multiply the resources needed.** Jenkins alone is a JVM with its own memory floor. Together they roughly triple the requirement of the base stack.
 - **With `--tls internal` your browser warns once per port**, since each origin is separately untrusted. That includes the wiki pages the requirements editor embeds in an iframe, which stay blank until you have visited the wiki directly and accepted its certificate.
 
 Nothing else changes if you skip them: AgilePlanner runs without any of it, and the plugins can equally be pointed at instances you already have by setting `ResourceProviders__<Name>__BaseUrl` on the API.
@@ -189,12 +180,12 @@ The installer separates **the origin users reach** from **what Caddy itself serv
 
 `--public-url` is what everything advertises: Keycloak's issuer, the SPA's login URL, every OAuth redirect URI. Caddy keeps serving plain HTTP on the private hop. Leaving it off is what makes a `--tls off` install advertise `http://` URLs that a browser on an `https://` page then refuses to use.
 
-`--tunnel` adds a `cloudflared` container. [`deploy/cloudflared.md`](deploy/cloudflared.md) has the ingress mapping, how to close the host ports entirely, and the limits a tunnel imposes — notably a 100 MB cap on `git push` over HTTPS, and that git over SSH cannot traverse a tunnel at all.
+`--tunnel` adds a `cloudflared` container. `cloudflared.md` in the deployment bundle has the ingress mapping, how to close the host ports entirely, and the limits a tunnel imposes — notably a 100 MB cap on `git push` over HTTPS, and that git over SSH cannot traverse a tunnel at all.
 
 ### Upgrading
 
 ```bash
-git pull && ./deploy/install.sh --upgrade
+git pull && ./install.sh --upgrade
 ```
 
 Migrations run before the new API starts. `.env` is reused, so passwords and the hostname survive. Note that **rolling back across a database migration is not supported** — the schema moves forward only.
@@ -202,7 +193,7 @@ Migrations run before the new API starts. `.env` is reused, so passwords and the
 ### Day-to-day
 
 ```bash
-cd deploy
+# from the AgilePlanner.Deployments checkout
 docker compose logs -f          # follow logs
 docker compose ps               # what is running
 docker compose down             # stop (data is kept in volumes)
@@ -217,15 +208,15 @@ Nothing is backed up automatically. Two things matter:
 # The database — both AgilePlanner's data and Keycloak's realm live here
 docker compose exec -T postgres pg_dumpall -U agileplanner > agileplanner-backup.sql
 
-# deploy/.env — the passwords. Without it you cannot reach your own database.
+# .env — the passwords. Without it you cannot reach your own database.
 ```
 
 ### Notes
 
-- **`deploy/.env` holds every generated password** and is git-ignored. Back it up with your data.
+- **`.env` holds every generated password** and is git-ignored. Back it up with your data.
 - Keycloak runs in production mode against PostgreSQL, not the `start-dev` in-memory mode used for local development.
-- The installer records your choices in `deploy/.env`, including which compose files make up the stack. After it has run, plain `docker compose` commands in `deploy/` act on exactly what was installed.
-- Other deployment options, including a Helm chart for Kubernetes, are described in [`Specs/Deployments.md`](Specs/Deployments.md) and [`charts/agileplanner`](charts/agileplanner).
+- The installer records your choices in `.env`, including which compose files make up the stack. After it has run, plain `docker compose` commands in that directory act on exactly what was installed.
+- Other deployment options, including a Helm chart for Kubernetes, are described in [`Specs/Deployments.md`](Specs/Deployments.md) and [`Specs/ChartDeployment.md`](Specs/ChartDeployment.md). The chart itself lives in `AgilePlanner.Charts/`.
 
 ## Project layout
 
@@ -243,7 +234,7 @@ docker compose exec -T postgres pg_dumpall -U agileplanner > agileplanner-backup
 | `AgilePlanner.ServiceDefaults` | Shared Aspire service configuration |
 | `AgilePlanner.Tests` | Automated tests |
 | `deploy` | Single-host Docker Compose deployment: installer, stack, reverse proxy |
-| `charts/agileplanner` | Helm chart for Kubernetes deployments |
+| `charts/` | Pointer only — the Helm chart moved to `AgilePlanner.Charts/` |
 | `Gitea`, `Jenkins`, `Wiki.js` | Container build files and configuration for the companion services |
 
 ## Development

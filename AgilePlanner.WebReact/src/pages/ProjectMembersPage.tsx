@@ -16,9 +16,8 @@ import {
 } from "@mui/material";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import EmailIcon from "@mui/icons-material/Email";
-import ForumIcon from "@mui/icons-material/Forum";
-import { useGetMemberContactsQuery, useGetMembersQuery, useGetMeQuery, useGetProjectQuery } from "../store/api";
-import { ProjectRole, type MemberContactDto, type ProjectMemberDto } from "../types";
+import { useGetMembersQuery, useGetMeQuery, useGetProjectQuery } from "../store/api";
+import { ProjectRole, type ProjectMemberDto } from "../types";
 import UserAvatar from "../components/UserAvatar";
 
 /** Role chip styling and a sort rank (admins first, then members, then observers). */
@@ -42,28 +41,6 @@ export default function ProjectMembersPage() {
   const { data: members = [], isLoading, isError } = useGetMembersQuery(projectId, { skip: !projectId });
   // External-service handles, resolved live by email through the owning plugin's endpoint (we
   // supply the emails from the member list we already loaded). Refetch on mount AND on window
-  // focus so a rename on the service shows up without a manual reload.
-  const memberEmails = useMemo(
-    () => members.map((m) => m.email).filter((e) => e.length > 0).sort(),
-    [members],
-  );
-  const { data: contacts = [] } = useGetMemberContactsQuery(
-    { projectId, emails: memberEmails },
-    {
-      skip: !projectId || memberEmails.length === 0,
-      refetchOnMountOrArgChange: true,
-      refetchOnFocus: true,
-    },
-  );
-
-  const contactsByEmail = useMemo(() => {
-    const map = new Map<string, MemberContactDto[]>();
-    for (const c of contacts) {
-      const key = c.email.toLowerCase();
-      map.set(key, [...(map.get(key) ?? []), c]);
-    }
-    return map;
-  }, [contacts]);
 
   const [filter, setFilter] = useState("");
   const [copied, setCopied] = useState(false);
@@ -152,7 +129,6 @@ export default function ProjectMembersPage() {
               key={m.userId}
               member={m}
               isMe={m.userId === me?.id}
-              contacts={contactsByEmail.get(m.email.toLowerCase()) ?? []}
               onCopyEmail={copyEmail}
             />
           ))}
@@ -173,12 +149,10 @@ export default function ProjectMembersPage() {
 function MemberCard({
   member,
   isMe,
-  contacts,
   onCopyEmail,
 }: {
   member: ProjectMemberDto;
   isMe: boolean;
-  contacts: MemberContactDto[];
   onCopyEmail: (email: string) => void;
 }) {
   const role = roleInfo(member.role);
@@ -228,35 +202,6 @@ function MemberCard({
         </Tooltip>
       </Stack>
 
-      {/* Live handles on external services (Mattermost ...); a rename there updates here. */}
-      {contacts.map((c) => (
-        <Stack
-          key={`${c.provider}-${c.handle}`}
-          direction="row"
-          spacing={1}
-          sx={{
-            alignItems: "center",
-            mt: 1
-          }}>
-          <ForumIcon fontSize="small" color="action" />
-          {c.url ? (
-            <Tooltip title={`Message on ${c.providerName}`}>
-              <MuiLink href={c.url} target="_blank" rel="noopener" noWrap sx={{ flexGrow: 1, minWidth: 0 }}>
-                @{c.handle}
-              </MuiLink>
-            </Tooltip>
-          ) : (
-            <Typography variant="body2" noWrap sx={{ flexGrow: 1, minWidth: 0 }}>
-              @{c.handle}
-            </Typography>
-          )}
-          <Typography variant="caption" sx={{
-            color: "text.secondary"
-          }}>
-            {c.providerName}
-          </Typography>
-        </Stack>
-      ))}
     </Paper>
   );
 }

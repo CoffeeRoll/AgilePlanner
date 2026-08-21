@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using AgilePlanner.DataAccess.PlannerContext.Data;
+﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -7,9 +6,15 @@ using Microsoft.Extensions.Options;
 namespace AgilePlanner.IdentityProvisioner;
 
 /// <summary>
-/// Runs once at startup: provisions the Keycloak realm/client/role/default user,
-/// seeds a matching application user row, then exits so dependents can continue.
+/// Runs once at startup: provisions the Keycloak realm, clients, scope and roles, optionally seeds
+/// users and their application rows, then exits so dependents can continue.
 /// </summary>
+/// <remarks>
+/// Seeding users is optional; everything else is not. A realm whose users come from a federated
+/// directory still needs every client, scope, role and per-user companion attribute created here,
+/// so <see cref="KeycloakOptions.SeedUsers"/> turns off the users alone
+/// (Specs/FederatedIdentity.md).
+/// </remarks>
 public sealed class ProvisionerWorker(
     IServiceProvider _serviceProvider,
     IHostApplicationLifetime _lifetime,
@@ -29,7 +34,7 @@ public sealed class ProvisionerWorker(
 
             await keycloak.AuthenticateAsync(options.AdminUsername, options.AdminPassword, stoppingToken);
             await keycloak.EnsureRealmAsync(options.Realm, stoppingToken);
-            // Permit custom user attributes (needed for Mattermost's per-user "mattermost_id").
+            // Permit custom user attributes (needed for Gitea's per-user "gitea_username").
             await keycloak.EnsureUnmanagedUserAttributesAsync(options.Realm, stoppingToken);
 
             var scopeId = await keycloak.EnsureClientScopeAsync(options.Realm, options.WebScope, stoppingToken);
@@ -50,41 +55,59 @@ public sealed class ProvisionerWorker(
                 options.Realm, options.WikiClientId, options.WikiClientSecret, stoppingToken);
             await keycloak.EnsureConfidentialClientAsync(
                 options.Realm, options.JenkinsClientId, options.JenkinsClientSecret, stoppingToken);
-            // Mattermost's SSO client carries extra user-API mappers (see the method).
-            await keycloak.EnsureMattermostClientAsync(
-                options.Realm, options.MattermostClientId, options.MattermostClientSecret, stoppingToken);
+            // ArtifactKeeper needs no mappers: it reads preferred_username, email and name, which
+            // the realm already emits.
+            await keycloak.EnsureConfidentialClientAsync(
+                options.Realm, options.ArtifactKeeperClientId, options.ArtifactKeeperClientSecret, stoppingToken);
 
+            // The role exists whether or not anyone is seeded to hold it. Where users come from a
+            // directory it is granted through a group mapping instead, and that mapping needs
+            // something to point at (Specs/FederatedIdentity.md).
             var adminRole = await keycloak.EnsureRealmRoleAsync(options.Realm, "admin", stoppingToken);
 
-            // Admin user (gets the realm "admin" role).
-            var adminId = await keycloak.EnsureUserAsync(options.DefaultUser, options.Realm, stoppingToken);
-            await keycloak.AssignRealmRoleAsync(options.Realm, adminId, adminRole, stoppingToken);
-            await keycloak.EnsureUserAttributeAsync(
-                options.Realm, adminId, "mattermost_id", MattermostId(options.DefaultUser.Username), stoppingToken);
-            await keycloak.EnsureUserAttributeAsync(
-                options.Realm, adminId, "mattermost_username", MattermostUsername(options.DefaultUser.Username), stoppingToken);
-            await keycloak.EnsureUserAttributeAsync(
-                options.Realm, adminId, "gitea_username", GiteaUsername(options.DefaultUser.Username), stoppingToken);
-            await SeedApplicationUserAsync(scope.ServiceProvider, adminId, options.DefaultUser, stoppingToken);
-
-            // Non-admin member users for testing the normal and multi-user workflows. No admin
-            // role, no project memberships - a project admin must add them before they can
-            // access anything. Opt-in: their passwords are literals in KeycloakOptions.
-            if (!options.SeedMemberUsers)
+            if (!options.SeedUsers)
             {
+                // This realm takes its users from somewhere else - a directory federated into
+                // Keycloak, or another identity provider entirely.
+                //
+                // Seeding here would not merely duplicate them. It creates a LOCAL account with the
+                // same username as a real one but a different subject, and therefore a second
+                // application profile; which of the two a person gets then depends on which account
+                // they happened to sign in as. That is worse than not seeding at all.
+                //
+                // Note what still runs below: the attribute backfill. Every user in a federated
+                // realm arrives without the companion attributes, so it stops being a tidy-up for
+                // stragglers and becomes the only thing between a directory user and a companion
+                // login that fails AFTER authenticating successfully.
                 _logger.LogInformation(
-                    "Skipping the seeded member users; set Keycloak:SeedMemberUsers to add them.");
+                    "Not seeding realm users: Keycloak:SeedUsers is off, so this realm is expected " +
+                    "to take its users from elsewhere. Nobody holds the 'admin' role until it is " +
+                    "granted, by a group mapping or by hand in Keycloak.");
             }
-            foreach (var memberUser in options.SeedMemberUsers ? options.MemberUsers : [])
+            else
             {
-                var memberId = await keycloak.EnsureUserAsync(memberUser, options.Realm, stoppingToken);
+                // Admin user (gets the realm "admin" role).
+                var adminId = await keycloak.EnsureUserAsync(options.DefaultUser, options.Realm, stoppingToken);
+                await keycloak.AssignRealmRoleAsync(options.Realm, adminId, adminRole, stoppingToken);
                 await keycloak.EnsureUserAttributeAsync(
-                    options.Realm, memberId, "mattermost_id", MattermostId(memberUser.Username), stoppingToken);
-                await keycloak.EnsureUserAttributeAsync(
-                    options.Realm, memberId, "mattermost_username", MattermostUsername(memberUser.Username), stoppingToken);
-                await keycloak.EnsureUserAttributeAsync(
-                    options.Realm, memberId, "gitea_username", GiteaUsername(memberUser.Username), stoppingToken);
-                await SeedApplicationUserAsync(scope.ServiceProvider, memberId, memberUser, stoppingToken);
+                    options.Realm, adminId, "gitea_username", GiteaUsername(options.DefaultUser.Username), stoppingToken);
+                await SeedApplicationUserAsync(scope.ServiceProvider, adminId, options.DefaultUser, stoppingToken);
+
+                // Non-admin member users for testing the normal and multi-user workflows. No admin
+                // role, no project memberships - a project admin must add them before they can
+                // access anything. Opt-in: their passwords are literals in KeycloakOptions.
+                if (!options.SeedMemberUsers)
+                {
+                    _logger.LogInformation(
+                        "Skipping the seeded member users; set Keycloak:SeedMemberUsers to add them.");
+                }
+                foreach (var memberUser in options.SeedMemberUsers ? options.MemberUsers : [])
+                {
+                    var memberId = await keycloak.EnsureUserAsync(memberUser, options.Realm, stoppingToken);
+                    await keycloak.EnsureUserAttributeAsync(
+                        options.Realm, memberId, "gitea_username", GiteaUsername(memberUser.Username), stoppingToken);
+                    await SeedApplicationUserAsync(scope.ServiceProvider, memberId, memberUser, stoppingToken);
+                }
             }
 
             await BackfillCompanionAttributesAsync(keycloak, options.Realm, stoppingToken);
@@ -135,17 +158,15 @@ public sealed class ProvisionerWorker(
     /// Gives every user in the realm the per-user attributes the companion SSO clients map into
     /// claims, not just the ones this provisioner created.
     /// <para>
-    /// Mattermost Team Edition's only SSO is its GitLab provider, which requires a NUMERIC id
-    /// plus username and login in the OAuth user object. Keycloak's subject is a UUID and it
-    /// has no numeric per-user identifier, so those claims can only come from attributes this
-    /// provisioner computes - which means a user added directly in Keycloak has none of them,
-    /// authenticates successfully, and is then rejected by Mattermost with "Could not parse
-    /// auth data out of gitlab user object". The realm is the user directory, so anyone in it
-    /// needs to work, not only the accounts that happened to be seeded.
+    /// Gitea reads its account name from the "nickname" claim, which is fed by the computed
+    /// "gitea_username" attribute rather than the realm username - "admin" is reserved for Gitea's
+    /// own routes. A user added directly in Keycloak has no such attribute, authenticates
+    /// successfully, and then cannot be provisioned an account. The realm is the user directory, so
+    /// anyone in it needs to work, not only the accounts that happened to be seeded.
     /// </para>
     /// <para>
     /// Idempotent: <see cref="KeycloakAdminClient.EnsureUserAttributeAsync"/> leaves an existing
-    /// value alone, so a username Mattermost has already recorded never moves underneath it.
+    /// value alone, so a name a companion has already recorded never moves underneath it.
     /// Re-running the provisioner is what picks up users added since the last run.
     /// </para>
     /// </summary>
@@ -156,43 +177,15 @@ public sealed class ProvisionerWorker(
         var filled = 0;
         foreach (var (id, username) in users)
         {
-            if (await keycloak.EnsureUserAttributeAsync(realm, id, "mattermost_id", MattermostId(username), ct))
+            if (await keycloak.EnsureUserAttributeAsync(realm, id, "gitea_username", GiteaUsername(username), ct))
             {
                 filled++;
             }
-            await keycloak.EnsureUserAttributeAsync(realm, id, "mattermost_username", MattermostUsername(username), ct);
-            await keycloak.EnsureUserAttributeAsync(realm, id, "gitea_username", GiteaUsername(username), ct);
         }
         _logger.LogInformation(
             "Companion attributes checked for {Total} realm user(s); {Filled} were missing them.",
             users.Count, filled);
     }
-
-    /// <summary>
-    /// Derives a stable positive numeric id from a username via a 32-bit FNV-1a hash.
-    /// Mattermost's OAuth user API requires an integer id; Keycloak's subject is a UUID,
-    /// so we expose this deterministic value as the per-user "mattermost_id" attribute.
-    /// </summary>
-    private static string MattermostId(string username)
-    {
-        uint hash = 2166136261;
-        foreach (var c in username)
-        {
-            hash ^= c;
-            hash *= 16777619;
-        }
-        return ((long)hash).ToString(CultureInfo.InvariantCulture);
-    }
-
-    /// <summary>
-    /// The username Mattermost should show for a realm user (exposed as the
-    /// "mattermost_username" attribute and mapped into the SSO client's username/login
-    /// claims). Identical to the realm username except for "admin": that's a reserved route
-    /// name in Mattermost, whose signup would fall back to a random string, so the seeded
-    /// admin surfaces as "sysadmin" instead.
-    /// </summary>
-    private static string MattermostUsername(string username) =>
-        string.Equals(username, "admin", StringComparison.OrdinalIgnoreCase) ? "sysadmin" : username;
 
     /// <summary>
     /// The account name Gitea should use for a realm user (exposed as the "gitea_username"

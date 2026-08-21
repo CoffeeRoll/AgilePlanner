@@ -37,6 +37,26 @@ public static class ImportResolver
     public readonly record struct Resolved<T>(T? Value, Resolution Outcome, string? Note = null);
 
     /// <summary>
+    /// A card type, by name, falling back to the project's default.
+    /// </summary>
+    /// <remarks>
+    /// The one reference that cannot be dropped: an item without a type cannot be created at all.
+    /// So this always resolves to something, and says when it had to.
+    /// </remarks>
+    public static Resolved<string> CardType(
+        string? exported, ISet<string> targetTypeNames, string defaultTypeName)
+    {
+        if (!string.IsNullOrWhiteSpace(exported) && targetTypeNames.Contains(exported))
+        {
+            return new(exported, Resolution.Matched);
+        }
+        return new(defaultTypeName, Resolution.Substituted,
+            string.IsNullOrWhiteSpace(exported)
+                ? $"An item carried no type; using \"{defaultTypeName}\"."
+                : $"Type \"{exported}\" is not in this project; using \"{defaultTypeName}\".");
+    }
+
+    /// <summary>
     /// A workflow state, by name, then by category.
     /// </summary>
     /// <remarks>
@@ -117,6 +137,25 @@ public static class ImportResolver
     public static bool LinkSurvives(ExportLinkDto link, ISet<string> refsInFile) =>
         !string.IsNullOrWhiteSpace(link.To) && refsInFile.Contains(link.To);
 
+    /// <summary>
+    /// A link's relation, by its forward name, falling back to a plain relates-to link.
+    /// </summary>
+    /// <remarks>
+    /// Link types are application-level here, so a mismatch means the file came from another
+    /// deployment. The relationship between the two items is real either way; only its label is
+    /// unavailable, and losing the label is a far smaller loss than losing the link.
+    /// </remarks>
+    public static Resolved<string> LinkType(
+        string? exportedForward, ISet<string> targetForwardLabels, string fallbackLabel)
+    {
+        if (!string.IsNullOrWhiteSpace(exportedForward) && targetForwardLabels.Contains(exportedForward))
+        {
+            return new(exportedForward, Resolution.Matched);
+        }
+        return new(fallbackLabel, Resolution.Substituted,
+            $"Link type \"{exportedForward}\" is not in this deployment; using \"{fallbackLabel}\".");
+    }
+
     /// <summary>How an incoming item relates to what is already in the target project.</summary>
     public enum Collision
     {
@@ -162,6 +201,28 @@ public static class ImportResolver
         return !string.IsNullOrWhiteSpace(item.Title) && existingTitles.Contains(item.Title)
             ? Collision.SameTitle
             : Collision.New;
+    }
+
+    /// <summary>
+    /// The existing container an incoming one JOINS rather than duplicating, by name.
+    /// </summary>
+    /// <remarks>
+    /// The deliberate exception to "titles are not identities". A container - an epic, or any
+    /// custom type that groups work - is named by a person to mean something: "Checkout rewrite" is
+    /// a decision, not a description, and two of them in one project is a mistake rather than a
+    /// coincidence. Joining is also the recoverable direction: an item can be moved out of an epic,
+    /// whereas two epics half-full of the same work have to be merged by hand.
+    ///
+    /// Tasks get the opposite answer for the opposite reason - see <see cref="Classify"/>.
+    /// </remarks>
+    public static long? MatchContainer(
+        string? title, IReadOnlyDictionary<string, long> existingContainersByTitle)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return null;
+        }
+        return existingContainersByTitle.TryGetValue(title, out var id) ? id : null;
     }
 
     /// <summary>

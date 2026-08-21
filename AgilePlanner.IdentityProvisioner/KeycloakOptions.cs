@@ -24,13 +24,35 @@ public class KeycloakOptions
     public string WikiClientSecret { get; set; } = "wikijs-dev-secret";
     public string JenkinsClientId { get; set; } = "jenkins";
     public string JenkinsClientSecret { get; set; } = "jenkins-dev-secret";
-    public string MattermostClientId { get; set; } = "mattermost";
-    public string MattermostClientSecret { get; set; } = "mattermost-dev-secret";
+    /// <summary>The package registry AgilePlanner installs its plugins from
+    /// (Specs/ArtifactKeeperDeployment.md). Deployed by the Compose bundle rather than the
+    /// AppHost, so in development this client exists and nothing signs in against it.</summary>
+    public string ArtifactKeeperClientId { get; set; } = "artifactkeeper";
+    public string ArtifactKeeperClientSecret { get; set; } = "artifactkeeper-dev-secret";
 
     public DefaultUserOptions DefaultUser { get; set; } = new();
 
     /// <summary>
-    /// Whether to seed <see cref="MemberUsers"/>. OFF unless something asks for them, because
+    /// Whether this deployment defines the realm's users at all. ON by default, which is the
+    /// bundled-Keycloak demo: <see cref="DefaultUser"/> is created and given the "admin" role.
+    /// <para>
+    /// Turn it OFF for a realm backed by anything else - a federated directory, or an existing
+    /// Keycloak somebody already runs. Seeding into such a realm creates a LOCAL account with the
+    /// same username as a real one but a different subject, so the two produce different
+    /// application profiles and which one a person gets depends on where they signed in
+    /// (Specs/FederatedIdentity.md).
+    /// </para>
+    /// <para>
+    /// Distinct from <see cref="SeedMemberUsers"/>, which only governs the extra test accounts.
+    /// This one governs all of them, the admin included; there was previously no way to decline
+    /// that account.
+    /// </para>
+    /// </summary>
+    public bool SeedUsers { get; set; } = true;
+
+    /// <summary>
+    /// Whether to seed <see cref="MemberUsers"/>. Requires <see cref="SeedUsers"/>. OFF unless
+    /// something asks for them, because
     /// their passwords are the literals below - fine for a development stack on a laptop, and
     /// three known-credential accounts on anything reachable. The AppHost opts in; a real
     /// deployment leaves it alone and adds people through Keycloak.

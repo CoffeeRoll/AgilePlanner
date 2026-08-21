@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import {
   Alert,
   Box,
@@ -18,7 +18,7 @@ import type { PluginSettingFieldDto } from "../types";
  * Renders a plugin's declared settings.
  *
  * Generic on purpose (Specs/FrontendPlugins.md): the plugin declares a schema and core draws the
- * form, so a plugin installed at runtime - or one with no frontend at all, as Mattermost is -
+ * form, so a plugin installed at runtime - or one with no frontend at all, as Triage is -
  * can still be configured. Nothing here knows what any particular plugin's fields mean.
  */
 export default function PluginSettingsForm({

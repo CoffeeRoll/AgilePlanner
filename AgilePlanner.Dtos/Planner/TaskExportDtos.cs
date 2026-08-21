@@ -40,6 +40,40 @@ namespace AgilePlanner.Dtos.Planner
         public List<TaskExportItemDto> Items { get; set; } = new();
     }
 
+    /// <summary>
+    /// What an export carries, as chosen in the export dialog.
+    /// </summary>
+    /// <remarks>
+    /// Two modes rather than a field picker, because they answer different needs: MINIMAL is an
+    /// import with nothing to decide (type, title, description, optionally links), and FULL is a
+    /// backup. The include flags refine full mode only - in minimal mode everything except links
+    /// is off by definition, and honoring a "comments" flag there would produce a third shape
+    /// nobody asked for.
+    /// </remarks>
+    public class TaskExportOptionsDto
+    {
+        /// <summary>"full" (the default) or "minimal".</summary>
+        public string Mode { get; set; } = "full";
+
+        public bool Comments { get; set; } = true;
+
+        /// <summary>Links between exported tasks. The one inclusion that applies in BOTH modes.</summary>
+        public bool Links { get; set; } = true;
+
+        public bool PluginData { get; set; } = true;
+        public bool Resources { get; set; } = true;
+    }
+
+    /// <summary>How many items a scope would export, and whether that is more than an import will
+    /// accept. The export screen shows this before anyone downloads anything, because a limit that
+    /// only binds on the way back in is a limit that produces files the product refuses.</summary>
+    public class TaskExportCountDto
+    {
+        public int Count { get; set; }
+        public int Limit { get; set; }
+        public bool WithinLimit { get; set; }
+    }
+
     public class ExportOriginDto
     {
         public string ProjectKey { get; set; } = string.Empty;

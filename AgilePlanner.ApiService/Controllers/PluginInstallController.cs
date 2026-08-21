@@ -61,17 +61,16 @@ public class PluginInstallController(
 
         var catalog = await _catalog.ReadAsync(ct);
 
-        // Installed by package id, which is the directory name the loader keys on - the same
-        // string the catalog uses as `id`.
-        var installedIds = PluginCatalog.Plugins
-            .Select(p => Path.GetFileName(p.Directory))
-            .Where(n => !string.IsNullOrEmpty(n))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var loadedIds = LoadedPackageIds(PluginCatalog.Plugins);
 
-        // A plugin whose directory exists but which the catalog has no entry for is INSTALLED AND
-        // NOT LOADED - either awaiting the restart, or failed to load. Computed rather than
+        // Installed but not live - awaiting the restart, or failed to load. Computed rather than
         // remembered, so it clears itself and so a plugin that never loads stays visible.
-        var pending = PendingRestart(installedIds);
+        var pending = PendingRestart(
+            _installer.InstalledPackageIds().Select(id => new PluginLiveness(
+                PackageId: id,
+                Loaded: loadedIds.Contains(id),
+                OnDiskVersion: DiskVersion(id),
+                LoadedVersion: InstalledVersion(id))));
 
         var plugins = catalog.Plugins.Select(p =>
         {
@@ -89,7 +88,7 @@ public class PluginInstallController(
                 Source = p.Source,
                 CatalogName = p.CatalogName,
                 Publisher = p.Publisher,
-                Installed = installedIds.Contains(p.Id) || onDisk is not null,
+                Installed = loadedIds.Contains(p.Id) || onDisk is not null,
                 // The version that will be running after a restart, which is what the user just
                 // chose. Reporting the loaded one made a completed update look like it had not
                 // happened.
@@ -181,16 +180,19 @@ public class PluginInstallController(
     /// <summary>The version of the plugin currently LOADED, or null when nothing is loaded for
     /// this package.</summary>
     private string? InstalledVersion(string packageId) =>
+        // Matched on the ASSEMBLY name, not the folder name. A plugin directory now carries its
+        // version (Specs/PluginActivation.md), so the folder is no longer called after the package;
+        // the assembly inside it always is.
         VersionIn(PluginCatalog.Plugins
-            .FirstOrDefault(p => string.Equals(Path.GetFileName(p.Directory), packageId, StringComparison.OrdinalIgnoreCase))
+            .FirstOrDefault(p => string.Equals(p.AssemblyName, packageId, StringComparison.OrdinalIgnoreCase))
             ?.Directory, packageId);
 
     /// <summary>The version sitting in the install directory, which after an update is NEWER than
     /// the loaded one until the API restarts.</summary>
     private string? DiskVersion(string packageId) =>
-        string.IsNullOrWhiteSpace(_installer.InstallDirectory)
-            ? null
-            : VersionIn(Path.Combine(_installer.InstallDirectory!, packageId), packageId);
+        // Asks the installer where the plugin is rather than composing the path, because which
+        // directory is live is now a fact recorded in the pointer file, not a naming convention.
+        VersionIn(_installer.ActiveDirectoryOf(packageId), packageId);
 
     /// <summary>
     /// A plugin folder's version, without loading anything into the process.
@@ -228,30 +230,62 @@ public class PluginInstallController(
     }
 
     /// <summary>
-    /// Plugin directories that exist but produced no loaded plugin - installed, awaiting a restart,
-    /// or broken. The condition is computable, so the banner it drives clears itself and a plugin
-    /// that never loads stays visibly stuck rather than quietly absent.
+    /// The package ids of the plugins currently loaded into this process.
     /// </summary>
-    private List<string> PendingRestart(HashSet<string> loadedIds)
-    {
-        var directory = _installer.InstallDirectory;
-        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
-        {
-            return [];
-        }
+    /// <remarks>
+    /// From the ASSEMBLY name, never from the directory name. A plugin directory is now
+    /// <c>&lt;id&gt;@&lt;version&gt;</c> (Specs/PluginActivation.md), so the folder is no longer
+    /// called after the package and the assembly inside it always is. Reading the folder here
+    /// yielded ids like <c>AgilePlanner.Plugins.Jenkins@1.2.0</c>, which match no package id at
+    /// all - so every installed plugin compared as not-loaded and the Plugins page said a restart
+    /// was needed forever.
+    ///
+    /// <para>
+    /// A named function rather than a LINQ chain inside <see cref="Available"/> so the choice of
+    /// source is testable without a controller, a database, and the static plugin catalog. It went
+    /// wrong silently precisely because both strings are on <see cref="LoadedPlugin"/> and the
+    /// wrong one still looks like an identifier.
+    /// </para>
+    /// </remarks>
+    internal static HashSet<string> LoadedPackageIds(IEnumerable<LoadedPlugin> loaded) =>
+        loaded.Select(p => p.AssemblyName)
+              .Where(n => !string.IsNullOrEmpty(n))
+              .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        return [.. Directory.GetDirectories(directory)
-            .Select(Path.GetFileName)
-            .Where(name => !string.IsNullOrEmpty(name)
-                           && !name!.EndsWith(".installing", StringComparison.Ordinal)
-                           // Nothing loaded for it, OR something loaded at a DIFFERENT version -
-                           // an update writes beside the running copy, so the plugin is still
-                           // loaded and only the version gives it away.
-                           && (!loadedIds.Contains(name)
-                               || !string.Equals(VersionIn(Path.Combine(directory!, name!), name!),
-                                                 InstalledVersion(name!), StringComparison.Ordinal)))
-            .Select(name => name!)];
-    }
+    /// <summary>
+    /// One installed plugin, as the pending-restart question needs to see it: is it loaded, and is
+    /// what is loaded the same version as what is on disk.
+    /// </summary>
+    /// <remarks>
+    /// Every field is keyed by PACKAGE ID. Stated in the type because the defect this replaced was
+    /// precisely a vocabulary mismatch - directory names compared against package ids, which never
+    /// matched and left the restart banner permanently on.
+    /// </remarks>
+    internal sealed record PluginLiveness(
+        string PackageId,
+        bool Loaded,
+        string? OnDiskVersion,
+        string? LoadedVersion);
+
+    /// <summary>
+    /// Installed plugins that are not yet the running ones - awaiting a restart, or broken. The
+    /// condition is computable, so the banner it drives clears itself and a plugin that never loads
+    /// stays visibly stuck rather than quietly absent.
+    /// </summary>
+    /// <remarks>
+    /// Takes what it needs rather than reaching for it, so the rule can be tested without a
+    /// controller, a database and the static plugin catalog. The caller asks the POINTER which
+    /// plugins are installed rather than listing directories - that listing now contains retained
+    /// previous versions and not-yet-collected garbage, none of which is pending anything.
+    /// </remarks>
+    internal static List<string> PendingRestart(IEnumerable<PluginLiveness> installed) =>
+        [.. installed
+            .Where(p => !p.Loaded
+                        // Or something IS loaded, at a different version: an update writes beside
+                        // the running copy, so the plugin is still loaded and only the version
+                        // gives it away.
+                        || !string.Equals(p.OnDiskVersion, p.LoadedVersion, StringComparison.Ordinal))
+            .Select(p => p.PackageId)];
 
     /// <summary>
     /// Adds a catalog. A system-admin action because it decides which publishers this server will

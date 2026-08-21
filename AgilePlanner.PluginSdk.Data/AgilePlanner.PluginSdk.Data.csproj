@@ -25,7 +25,7 @@
   <ItemGroup>
     <!-- The whole reason this project exists. These were on AgilePlanner.PluginSdk, which made
          them declared dependencies of EVERY plugin once it is packaged — and most plugins own no
-         tables at all (Gitea, Wiki.js and Mattermost reference no DbContext), so they restored
+         tables at all (Gitea and Wiki.js reference no DbContext), so they restored
          the entire EF stack to use none of it. See Specs/DtoContractPackaging.md.
 
          Versions match the host's; at runtime the host's copies are used, since PluginLoadContext

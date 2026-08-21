@@ -34,22 +34,57 @@ public static class PluginLoader
         // Probed FIRST, so an installed plugin can supersede a shipped one of the same name
         // (`seen` below keeps the first of each) - which is how a fix ships ahead of the image.
         var configured = builder.Configuration["Plugins:Directory"];
-        var probeDirs = new[]
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // The INSTALL directory is read from its pointer file rather than by listing directories
+        // (Specs/PluginActivation.md). The pointer names which directory is live for each plugin,
+        // which is what allows a directory to carry its version - and what makes every other
+        // directory in there invisible. That removes the old hazard where a leftover holding one
+        // stray assembly could shadow the copy that shipped in the image: an unreferenced directory
+        // is now simply not looked at.
+        if (!string.IsNullOrWhiteSpace(configured) && Directory.Exists(configured))
         {
-            configured,
+            var state = PluginState.ReadOrAdopt(configured!, out _, logger);
+            foreach (var (packageId, entry) in state.Plugins)
+            {
+                if (entry.Active is not { } active || seen.Contains(packageId))
+                {
+                    continue;
+                }
+                var pluginDir = Path.Combine(configured!, active.Dir);
+                if (!Directory.Exists(pluginDir))
+                {
+                    // Pointed at something that is not there: an interrupted deployment, or a volume
+                    // restored without its contents. Said out loud, because the plugin is otherwise
+                    // just silently missing.
+                    logger.LogWarning(
+                        "{Package} points at {Dir}, which does not exist; skipped.", packageId, pluginDir);
+                    continue;
+                }
+                if (LoadPlugin(builder, pluginDir, packageId, logger))
+                {
+                    seen.Add(packageId);
+                }
+            }
+        }
+
+        // The plugins that shipped in the image, still found by listing: they have no pointer and
+        // need none, because nothing installs or updates them at runtime. An installed plugin of
+        // the same name has already claimed the name above, which is how a fix ships ahead of the
+        // image.
+        var shippedDirs = new[]
+        {
             Path.Combine(builder.Environment.ContentRootPath, "plugins"),
             Path.Combine(AppContext.BaseDirectory, "plugins"),
-        }.Where(d => !string.IsNullOrWhiteSpace(d)).Select(d => d!);
-
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var pluginsDir in probeDirs.Where(Directory.Exists))
+        };
+        foreach (var pluginsDir in shippedDirs.Where(Directory.Exists))
         {
             foreach (var pluginDir in Directory.GetDirectories(pluginsDir))
             {
                 var name = Path.GetFileName(pluginDir);
                 if (seen.Contains(name))
                 {
-                    continue; // already loaded from an earlier probe dir
+                    continue; // already loaded from the install directory or an earlier probe
                 }
                 // Only a SUCCESSFUL load claims the name. An installed copy that fails - a partial
                 // download, a build against a contract this host no longer provides - must not

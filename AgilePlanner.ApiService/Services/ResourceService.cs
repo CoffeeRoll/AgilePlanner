@@ -252,6 +252,51 @@ public class ResourceService(
         return _mapper.Map<ResourceRefDto>(reference);
     }
 
+    /// <summary>
+    /// Rebuilds the cached titles of a project's CARD nodes. Returns how many changed.
+    /// </summary>
+    /// <remarks>
+    /// A card node's title is built as "AGP-42 - Login fails", so renaming a project's key leaves
+    /// every one of them quoting a ref that no longer exists. The title is a CACHE of what the
+    /// provider would say, and this is the ordinary refresh - the same call the refresh button
+    /// makes - rather than a second place that knows how a card title is spelled.
+    ///
+    /// Cards only, deliberately: requirement and test-plan nodes are prefixed REQ- and TST-, which
+    /// no rename touches. If a provider ever embeds the project key too, it joins this method.
+    /// </remarks>
+    public async Task<int> RefreshCardNodeTitlesAsync(long projectId, CancellationToken ct)
+    {
+        var provider = _registry.Find(Resources.Providers.CardResourceProvider.ProviderKey);
+        if (provider is null)
+        {
+            // The card provider is a built-in, so this means it was disabled. Nothing to do, and
+            // not an error worth failing a rename over.
+            return 0;
+        }
+
+        var nodes = await _resources.GetRefsByProviderAsync(
+            projectId, Resources.Providers.CardResourceProvider.ProviderKey);
+        var changed = 0;
+        foreach (var node in nodes)
+        {
+            var descriptor = await provider.RefreshAsync(ToSnapshot(node), ct);
+            if (descriptor is null || descriptor.Title == node.Title)
+            {
+                continue;
+            }
+            ApplyDescriptor(node, descriptor);
+            await _resources.UpdateRefAsync(node);
+            changed++;
+        }
+
+        if (changed > 0)
+        {
+            _logger.LogInformation(
+                "Re-titled {Count} card node(s) in project {ProjectId} after its key changed", changed, projectId);
+        }
+        return changed;
+    }
+
     public async Task<ResourceContentDto?> GetContentAsync(long refId, CancellationToken ct)
     {
         var reference = await _resources.GetRefByIdAsync(refId);

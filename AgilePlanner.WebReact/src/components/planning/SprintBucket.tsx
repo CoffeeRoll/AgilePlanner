@@ -4,6 +4,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { useGetCardsBySprintQuery } from "../../store/api";
 import type { SprintDto } from "../../types";
+import ExportBucketMenu from "../transfer/ExportBucketMenu";
 import BucketShell, { type BucketProps } from "./BucketShell";
 
 /**
@@ -84,10 +85,17 @@ export default function SprintBucket({
         </Stack>
       }
       headerAction={
-        rest.canEdit ? (
-          <Stack direction="row" spacing={0.5} sx={{
-            alignItems: "center"
-          }}>
+        <Stack direction="row" spacing={0.5} sx={{
+          alignItems: "center"
+        }}>
+          {/* Export needs read only, so it is offered whether or not this person can plan. */}
+          <ExportBucketMenu
+            projectId={sprint.projectId}
+            label={sprint.name}
+            scope={{ kind: "sprint", sprintId: sprint.id }}
+          />
+          {rest.canEdit && (
+            <>
             {onEdit && (
               <Tooltip title={usesSprints ? "Edit sprint" : "Edit board"}>
                 <IconButton size="small" onClick={onEdit} aria-label="Edit sprint">
@@ -105,8 +113,9 @@ export default function SprintBucket({
                 Complete
               </Button>
             )}
-          </Stack>
-        ) : undefined
+            </>
+          )}
+        </Stack>
       }
     />
   );

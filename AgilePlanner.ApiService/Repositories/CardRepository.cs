@@ -388,6 +388,16 @@ namespace AgilePlanner.ApiService.Repositories
 
         public async Task SaveChangesAsync() => await _context.SaveChangesAsync();
 
+        public async Task AddRangeAsync(IReadOnlyCollection<Card> cards)
+        {
+            if (cards.Count == 0)
+            {
+                return;
+            }
+            await _dbSet.AddRangeAsync(cards);
+            await _context.SaveChangesAsync();
+        }
+
         /// <summary>Permanently removes the card row (used when the project opts out of archiving).</summary>
         public async Task HardDeleteAsync(Card card)
         {

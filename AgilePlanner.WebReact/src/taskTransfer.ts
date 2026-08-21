@@ -1,0 +1,91 @@
+/**
+ * Exporting a set of work items as a file (Specs/ImportExport.md).
+ *
+ * Exporting never requires selecting tasks by hand: every place that already means "this set of
+ * work" - a planning bucket, a search, a project - is a scope here. The search case is the one to
+ * get right, because the results page is PAGED: exporting what is on screen would produce a file
+ * that silently depended on where somebody had scrolled to, so the query travels instead and the
+ * server re-runs it.
+ */
+
+import { getAccessToken } from "./auth";
+import { config } from "./config";
+import type { TaskExportOptions } from "./types";
+
+export type ExportScope =
+  | { kind: "project" }
+  | { kind: "backlog" }
+  | { kind: "sprint"; sprintId: number }
+  | { kind: "epic"; epicId: number }
+  /** The search itself, not its current page. Values are the same filters the search page sends. */
+  | { kind: "search"; query: Record<string, string | number | undefined | null> };
+
+/** The scope as query parameters, shared by the count call and the download. */
+export function exportScopeParams(scope: ExportScope): Record<string, string> {
+  switch (scope.kind) {
+    case "sprint":
+      return { scope: "sprint", sprintId: String(scope.sprintId) };
+    case "epic":
+      return { scope: "epic", epicId: String(scope.epicId) };
+    case "backlog":
+      return { scope: "backlog" };
+    case "search": {
+      const params: Record<string, string> = { scope: "search" };
+      for (const [key, value] of Object.entries(scope.query)) {
+        if (value != null && value !== "") params[key] = String(value);
+      }
+      return params;
+    }
+    default:
+      return { scope: "project" };
+  }
+}
+
+/** The export options as query parameters. */
+export function exportOptionParams(options: TaskExportOptions): Record<string, string> {
+  return {
+    mode: options.mode,
+    comments: String(options.comments),
+    links: String(options.links),
+    pluginData: String(options.pluginData),
+    resources: String(options.resources),
+  };
+}
+
+/**
+ * Downloads the export.
+ *
+ * A plain link would not carry the bearer token, so this fetches the file and hands the browser a
+ * blob - the same shape as the CSV report downloads. The filename comes from the server, which is
+ * the only place that knows the project key and the date the file describes.
+ */
+export async function downloadTaskExport(
+  projectId: number,
+  scope: ExportScope,
+  options: TaskExportOptions,
+): Promise<void> {
+  const params = new URLSearchParams({ ...exportScopeParams(scope), ...exportOptionParams(options) });
+  const token = await getAccessToken();
+  const response = await fetch(
+    `${config.apiUrl}/api/v1/projects/${projectId}/tasks/export?${params}`,
+    { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+  );
+  if (!response.ok) {
+    throw new Error((await response.text()) || "The export could not be produced.");
+  }
+
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filenameFrom(response.headers.get("content-disposition")) ?? "agileplanner-tasks.json";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** The server's filename out of the Content-Disposition header, when it sent one. */
+export function filenameFrom(header: string | null): string | null {
+  if (!header) return null;
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header);
+  return match ? decodeURIComponent(match[1]) : null;
+}

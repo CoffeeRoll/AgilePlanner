@@ -13,7 +13,7 @@ More than it looks like from the outside:
 | --- | --- |
 | `Dockerfile` (repo root) | **Done.** One SDK stage, three targets — `api` (with plugins published into `plugins/<AssemblyName>/`), `migrations`, `identity` |
 | `AgilePlanner.WebReact/Dockerfile` | **Done.** Vite build → nginx, with a startup script that renders `config.js` and the `/api` proxy from env vars |
-| `charts/agileplanner` | **Mostly done.** API + web Deployments, migration and identity Helm hook Jobs, optional bundled Postgres and Keycloak, Traefik `Ingress`/`IngressRoute`, generated secrets, probes |
+| `AgilePlanner.Charts/agileplanner` | **Mostly done.** API + web Deployments, migration and identity Helm hook Jobs, optional bundled Postgres and Keycloak, Traefik `Ingress`/`IngressRoute`, generated secrets, probes |
 | Compose / bare-metal | **Nothing.** No `compose.yaml`, no install script |
 
 So the gap is not "how do we containerise this" — it is **"how does someone who does not already
@@ -158,6 +158,11 @@ means knowing `kubectl`. Worth it if Kubernetes is where this is heading; overki
 (`values-single-host.yaml`) and the same two production fixes as Option 1 — Keycloak in production
 mode with a real database, and a TLS story beyond self-signed.
 
+> **Options 2 and 3 are being reworked.** One chart covering the whole stack - companions,
+> ArtifactKeeper and Cloudflare Tunnel included - is designed in
+> [ChartDeployment.md](ChartDeployment.md), and lives in `AgilePlanner.Charts/`. The sections below
+> describe the chart as it is today: core services only.
+
 ## Option 3 — Helm into an existing cluster
 
 What the chart is already for. Remaining work is small and mostly documentation:
@@ -184,6 +189,50 @@ times the size of the Compose one and would need re-testing on every Ubuntu rele
 The honest case for it: a host where Docker is not permitted. If that comes up, it should be built
 against this same contract — but it should not be the default path, and it should not be the first
 one built.
+
+## One node, one replica
+
+**Assume a single node and a single replica of every service.** Decided deliberately, and it is the
+assumption new features may build on.
+
+The chart's purpose is that somebody can stand the whole stack up with little effort, not that it
+scales out. Everything runs on one node, `api.replicaCount` and `web.replicaCount` are 1, and
+Postgres and Keycloak already were.
+
+### Why one, specifically for the API
+
+- **Load is not the constraint.** A planning tool's request rate is nowhere near what one .NET pod
+  handles, and Postgres is the shared bottleneck in either case.
+- **Rolling upgrades already work from one replica.** The API Deployment has no `strategy` block, so
+  it takes Kubernetes' default RollingUpdate - `maxSurge: 1, maxUnavailable: 0` at one replica,
+  which starts the new pod before stopping the old. The usual reason to run two does not apply.
+- **The API holds process-local plugin state**: which assemblies are loaded, and which version each
+  process loaded them from. That is what makes a second replica expensive rather than free.
+
+### What this assumption pays for
+
+Three designs get materially simpler, and this is the point of writing it down:
+
+| Where | With 2 replicas | With 1 |
+|---|---|---|
+| Plugin install ([PluginActivation.md](PluginActivation.md)) | `state.json` needs cross-process locking; a concurrent read-modify-write can lose an entry | A process-wide lock is sufficient, which is what is implemented |
+| Restart to load plugins ([LivePluginLoading.md](LivePluginLoading.md)) | Every replica must converge on the pointer independently, with stagger and crash-loop guards | The one process exits and comes back |
+| Server-sent events ([SSE.md](SSE.md)) | A connection lives on one replica; events raised on another never reach it, so a Redis backplane becomes a new dependency for every install | One of that document's three obstacles disappears |
+
+### If this changes
+
+Not a one-way door, and the work is known rather than open-ended:
+
+1. A lock file around `state.json` so two processes cannot both rewrite the pointer.
+2. Convergence on restart - each replica noticing the pointer changed and cycling itself, with a
+   stagger and a minimum uptime.
+3. A backplane before anything pushes events, or per-replica upstream reads.
+4. An audit of anything holding per-process state; `PluginGate` is scoped per request today, which
+   is the shape that survives.
+
+**Until then, a chart running more than one API replica is not supported**, and the plugin
+installation path is the specific reason. Say so where somebody would change the value - the comment
+in `values.yaml` does.
 
 ## Cross-cutting concerns
 

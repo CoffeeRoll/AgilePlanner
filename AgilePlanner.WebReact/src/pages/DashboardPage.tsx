@@ -13,6 +13,7 @@ import {
   ListItemText,
   ListSubheader,
   Paper,
+  Snackbar,
   Stack,
   Tooltip,
   Typography,
@@ -64,6 +65,8 @@ export default function DashboardPage() {
   const canCreateProject = me?.isSystemAdmin || me?.isProjectCreator;
   const canCreateProgram = me?.isSystemAdmin || me?.isProgramCreator;
   const [creating, setCreating] = useState<"project" | "program" | null>(null);
+  // Survives the create dialog, which closes before this can be shown.
+  const [notice, setNotice] = useState<string | null>(null);
 
   // "all" is the personal summary; otherwise a specific project's detail.
   const [selectedId, setSelectedId] = useState<number | "all">("all");
@@ -167,9 +170,23 @@ export default function DashboardPage() {
         <CreateProjectDialog
           asProgram={creating === "program"}
           onClose={() => setCreating(null)}
-          onCreated={(id) => setSelectedId(id)}
+          onCreated={(id, notice) => {
+            setSelectedId(id);
+            setNotice(notice);
+          }}
         />
       )}
+
+      {/* Shown here rather than in the dialog, which closes the moment this is known. Only ever
+          set when the project did not get the key that was asked for - a key taken in the seconds
+          the dialog was open, which the check inside it cannot rule out. */}
+      <Snackbar
+        open={notice != null}
+        autoHideDuration={6000}
+        onClose={() => setNotice(null)}
+        message={notice}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      />
     </Box>
   );
 }

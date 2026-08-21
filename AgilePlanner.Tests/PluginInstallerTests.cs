@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Linq;
+using System.Runtime.Loader;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -69,9 +70,11 @@ public class PluginInstallerTests
 
             Assert.True(result.Installed, result.Message);
 
-            // The loader finds a plugin by <directory>/<directory>.dll, so this exact shape is the
-            // contract between installing and loading.
-            var installed = Path.Combine(dir, "AgilePlanner.Plugins.Gitea");
+            // The loader finds a plugin by asking the pointer which directory is live and then
+            // loading <that directory>/<packageId>.dll, so this is the contract between installing
+            // and loading. The directory's NAME is no longer part of it.
+            var installed = NewInstaller(dir).ActiveDirectoryOf("AgilePlanner.Plugins.Gitea")!;
+            Assert.NotNull(installed);
             Assert.True(File.Exists(Path.Combine(installed, "AgilePlanner.Plugins.Gitea.dll")));
             Assert.True(File.Exists(Path.Combine(installed, "AgilePlanner.Plugins.Gitea.deps.json")));
 
@@ -104,13 +107,19 @@ public class PluginInstallerTests
             // A file from a previous version that the new one no longer ships. Merging would leave
             // it behind forever - and for a content-hashed web bundle that means the directory
             // accumulates every version ever installed.
-            var stale = Path.Combine(dir, "AgilePlanner.Plugins.Gitea", "web", "plugin-STALE.js");
+            var first = installer.ActiveDirectoryOf("AgilePlanner.Plugins.Gitea")!;
+            var stale = Path.Combine(first, "web", "plugin-STALE.js");
             File.WriteAllText(stale, "// left over");
 
             await installer.InstallAsync("AgilePlanner.Plugins.Gitea", null, expectedIntegrity: null, CancellationToken.None);
 
-            Assert.False(File.Exists(stale));
-            Assert.True(File.Exists(Path.Combine(dir, "AgilePlanner.Plugins.Gitea", "web", "plugin.json")));
+            // Now structural rather than enforced: a reinstall never writes into the directory it
+            // is replacing, so there is nothing to merge WITH. The live directory is a different
+            // one, containing only what the package shipped.
+            var second = installer.ActiveDirectoryOf("AgilePlanner.Plugins.Gitea")!;
+            Assert.NotEqual(first, second);
+            Assert.False(File.Exists(Path.Combine(second, "web", "plugin-STALE.js")));
+            Assert.True(File.Exists(Path.Combine(second, "web", "plugin.json")));
         }
         finally
         {
@@ -118,6 +127,74 @@ public class PluginInstallerTests
         }
     }
 
+
+    /// <summary>
+    /// Updating a plugin whose assembly this process has ALREADY LOADED - the case that was broken.
+    /// </summary>
+    /// <remarks>
+    /// The reported symptom was "access denied ... could not be unpacked", and then the same failure
+    /// on every retry until the API was restarted. The cause was not permissions: Windows locks the
+    /// file backing a loaded assembly, so the tidy-up delete of the copy being replaced threw, the
+    /// install's error path treated a COMPLETED install as a failure and deleted it, and the locked
+    /// leftover made the next attempt fail at its first step.
+    ///
+    /// The unit-level pieces are covered without a feed in <see cref="PluginInstallerDiscardTests"/>.
+    /// This is here because only the whole path - real feed, real package, real load - reproduces
+    /// what was actually reported.
+    /// </remarks>
+    /// <remarks>
+    /// Every first-party plugin, not one of them. Updating worked for the four SMALL plugins and
+    /// failed for the two that ship their own EF Core and Npgsql - which a single-plugin test using
+    /// the smallest package could never have shown.
+    /// </remarks>
+    [Theory]
+    [InlineData("AgilePlanner.Plugins.Gitea")]
+    [InlineData("AgilePlanner.Plugins.WikiJs")]
+    [InlineData("AgilePlanner.Plugins.Triage")]
+    [InlineData("AgilePlanner.Plugins.Jenkins")]
+    [InlineData("AgilePlanner.Plugins.PlanningPoker")]
+    public async Task UpdatingAPluginThisProcessHasLoadedSucceeds(string packageId)
+    {
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(Feed), "AGP_TEST_PLUGIN_FEED is not set.");
+        var dir = TempDir();
+        try
+        {
+            var installer = NewInstaller(dir);
+            var first = await installer.InstallAsync(
+                packageId, version: null, expectedIntegrity: null, CancellationToken.None);
+            Assert.True(first.Installed, first.Message);
+
+            // Load it the way the host does: the plugin's entry assembly AND everything beside it,
+            // because that is what a plugin with its own dependencies actually does at runtime. The
+            // whole directory then holds locks, not just one file - which is the condition the two
+            // nine-file plugins were failing under.
+            var firstDir = installer.ActiveDirectoryOf(packageId)!;
+            var context = new AssemblyLoadContext($"installed-{packageId}", isCollectible: false);
+            foreach (var dll in Directory.GetFiles(firstDir, "*.dll"))
+            {
+                try { context.LoadFromAssemblyPath(dll); } catch (BadImageFormatException) { }
+            }
+
+            var second = await installer.InstallAsync(
+                packageId, version: null, expectedIntegrity: null, CancellationToken.None);
+
+            Assert.True(second.Installed, second.Message);
+
+            // The update went to a NEW directory and the pointer moved to it; the loaded one was
+            // never renamed or deleted, which is why this no longer depends on winning a race.
+            var secondDir = installer.ActiveDirectoryOf(packageId)!;
+            Assert.NotEqual(firstDir, secondDir);
+            Assert.True(File.Exists(Path.Combine(secondDir, $"{packageId}.dll")));
+            Assert.True(File.Exists(Path.Combine(secondDir, $"{packageId}.deps.json")));
+            Assert.True(File.Exists(Path.Combine(firstDir, $"{packageId}.dll")));
+        }
+        finally
+        {
+            // Best effort: the loaded assemblies make this undeletable on Windows, which is the
+            // condition under test. This is a temp directory and the OS clears it.
+            try { Directory.Delete(dir, recursive: true); } catch (Exception) { }
+        }
+    }
 
     [Fact]
     public async Task InstallsWhatARealCatalogDescribes()
@@ -206,19 +283,29 @@ public class PluginInstallerTests
     }
 
     [Fact]
-    public void UninstallRemovesThePluginDirectory()
+    public void UninstallUnreferencesThePluginWithoutTouchingItsFiles()
     {
         var dir = TempDir();
         try
         {
+            // A flat directory with no pointer file, which is what an upgrade from the old layout
+            // looks like. It is adopted as the active version, so uninstall must handle it.
             var installed = Path.Combine(dir, "AgilePlanner.Plugins.Gitea");
             Directory.CreateDirectory(Path.Combine(installed, "web"));
             File.WriteAllText(Path.Combine(installed, "AgilePlanner.Plugins.Gitea.dll"), "x");
 
-            var result = NewInstaller(dir).Uninstall("AgilePlanner.Plugins.Gitea");
+            var installer = NewInstaller(dir);
+            var result = installer.Uninstall("AgilePlanner.Plugins.Gitea");
 
             Assert.True(result.Installed, result.Message);
-            Assert.False(Directory.Exists(installed));
+            // No longer installed as far as anything that asks is concerned...
+            Assert.Null(installer.ActiveDirectoryOf("AgilePlanner.Plugins.Gitea"));
+            Assert.Empty(installer.InstalledPackageIds());
+            // ...but nothing was deleted. That is the whole change: there is no delete of a loaded
+            // assembly to fail, so uninstall cannot fail the way it used to. The directory goes at
+            // the next startup, when nothing holds it.
+            Assert.True(Directory.Exists(installed));
+
             // The caller has to be told the server half keeps running until the restart, because
             // nothing else will say so and the plugin will visibly still work.
             Assert.Contains("restart", result.Message, StringComparison.OrdinalIgnoreCase);
@@ -272,21 +359,38 @@ public class PluginInstallerTests
     }
 
     [Fact]
-    public void StartupClearsDirectoriesAnEarlierUninstallCouldOnlyRenameAside()
+    public void StartupCollectsDirectoriesNothingPointsAt()
     {
         var dir = TempDir();
         try
         {
-            // What an uninstall leaves on Windows, where a loaded assembly's file cannot be
-            // deleted. Nothing holds it at startup, so that is when it goes.
-            Directory.CreateDirectory(Path.Combine(dir, "AgilePlanner.Plugins.Gitea.removed"));
-            Directory.CreateDirectory(Path.Combine(dir, "AgilePlanner.Plugins.Jenkins"));
+            // One live plugin, one version it replaced, and one left by an install that died before
+            // it could point anywhere. Only the first is referenced.
+            var installer = NewInstaller(dir);
+            Directory.CreateDirectory(Path.Combine(dir, "AgilePlanner.Plugins.Jenkins@2.2.0"));
+            Directory.CreateDirectory(Path.Combine(dir, "AgilePlanner.Plugins.Jenkins@2.1.0"));
+            Directory.CreateDirectory(Path.Combine(dir, "AgilePlanner.Plugins.Gitea@1.0.0"));
+            PluginState.Write(dir, new PluginState
+            {
+                Plugins =
+                {
+                    ["AgilePlanner.Plugins.Jenkins"] = new PluginStateEntry
+                    {
+                        Active = new PluginVersionRef("AgilePlanner.Plugins.Jenkins@2.2.0", "2.2.0"),
+                        Previous = new PluginVersionRef("AgilePlanner.Plugins.Jenkins@2.1.0", "2.1.0"),
+                    },
+                },
+            });
 
-            NewInstaller(dir).PurgeRemoved();
+            installer.CollectGarbage();
 
-            Assert.False(Directory.Exists(Path.Combine(dir, "AgilePlanner.Plugins.Gitea.removed")));
-            // And leaves everything else alone.
-            Assert.True(Directory.Exists(Path.Combine(dir, "AgilePlanner.Plugins.Jenkins")));
+            Assert.True(Directory.Exists(Path.Combine(dir, "AgilePlanner.Plugins.Jenkins@2.2.0")));
+            // The retained previous version stays: it is what makes a rollback a pointer swap
+            // rather than a re-download.
+            Assert.True(Directory.Exists(Path.Combine(dir, "AgilePlanner.Plugins.Jenkins@2.1.0")));
+            // Referenced by nothing, so it is garbage - whatever it happens to be named. The old
+            // sweep matched three suffixes and would have kept this forever.
+            Assert.False(Directory.Exists(Path.Combine(dir, "AgilePlanner.Plugins.Gitea@1.0.0")));
         }
         finally
         {

@@ -652,7 +652,538 @@ The existing suites are the wrong shape for this, and it needs three layers:
    building navigation on them.
 2. **How much log?** Stage logs can be enormous. Proposal: tail the last N KB with an explicit
    "open the full log in Jenkins", rather than streaming megabytes into a drawer.
-3. **Does the strip follow the definition or the run?** They disagree when the Jenkinsfile changed
-   after a run started. Proposal: the run, always, with the definition's stages used only for the
-   not-yet-run case. A view of history must not be rewritten by an edit.
+3. ~~**Does the strip follow the definition or the run?**~~ Answered in "The run graph" below: the
+   skeleton comes from the definition, every state comes from the run, and the definition is dropped
+   entirely when it is newer than the run. A view of history must not be rewritten by an edit.
 4. **Multi-branch and parameterised jobs** are not addressed here and likely need their own pass.
+
+# The run graph
+
+## Status
+
+**Implemented**, in `AgilePlanner.Plugins.Jenkins`, with one part unverified against a real Jenkins -
+see "Parallel stages" below.
+
+| Piece | Where |
+|---|---|
+| Outline parsing and the merge (pure) | `jenkins/web/src/runGraph.ts` (+ `runGraph.test.ts`) |
+| The drawing | `jenkins/web/src/StageGraph.tsx` |
+| Polling, states, log panel | `jenkins/web/src/PipelineRunView.tsx` (was `RunStageStrip`) |
+
+No backend change was needed: the definition and the run are both already on the page, so the merge
+happens in the browser exactly as this proposed. Core was not touched.
+
+This finishes what "Live run visibility" started, and answers its open question 3 - showing a stage
+*before* it runs is precisely what that question was about.
+
+## Why
+
+The strip shipped, and it stops where the interest starts. A stage appears **only once Jenkins has
+reached it**, because it is rendered from `wfapi/describe`, and that endpoint describes what has
+happened rather than what is about to. So a run in its first thirty seconds is one tile in an empty
+row, and the two questions anyone actually has - *how far along is this* and *what is left* - have no
+answer on screen.
+
+The shape people expect is Jenkins' own Blue Ocean view: the whole pipeline laid out left to right,
+every stage present from the start, each node changing state in place. That is worth copying, and it
+is unusually cheap to copy here for one reason: **we already know the whole pipeline.** The
+Jenkinsfile is ours - `Pipeline.Definition`, generated from and parsed back into an ordered stage
+list by `web/src/jenkinsfile.ts`. Blue Ocean has to discover a pipeline's shape from a running build;
+we have had it since before anyone pressed Run.
+
+## What changes
+
+| | Today | Proposed |
+|---|---|---|
+| Stages shown | Only those the run has reached | Every stage, from the moment the run starts |
+| Not-yet-run stages | Absent | Present, dimmed, "pending" |
+| Layout | A wrapping row of tiles | Left-to-right graph with connectors |
+| Parallel | Flattened into the same row | Drawn as branches - conditions below |
+| Source of truth for state | The run | Unchanged. The run, always |
+
+## The rule: skeleton from the definition, truth from the run
+
+The two lists answer different questions. The definition knows every stage and their order and
+nothing about what happened; the run knows what happened and nothing about what has not started.
+
+So: lay out the definition, and overlay the run onto it. A definition stage with no run counterpart
+is **pending**. A run stage with no definition counterpart is shown anyway, appended - the run is
+never edited to fit the drawing.
+
+**Never let the definition rewrite history.** The two disagree the moment somebody edits a
+Jenkinsfile while a build is running, and then the skeleton describes a pipeline that build never
+had. There is a cheap test for that, using data both sides already carry:
+
+> If `pipeline.updatedAt` is later than `run.startedAt`, the definition did not produce this run.
+> Fall back to the run's stages alone - today's behaviour - and say so quietly: "the pipeline was
+> edited after this run started".
+
+It covers the common case exactly and fails toward showing less rather than showing a plausible lie.
+It is not airtight: an edit touching only a step's text also trips it, and being occasionally
+over-cautious is the right direction for a fallback.
+
+**Matching is by name, positionally.** Names repeat in real pipelines ("Test" once per branch), so
+the merge walks both lists in order and consumes each run stage once. A dictionary keyed by name
+would attach the second "Test" result to the first node.
+
+## Where the merge happens
+
+**In the browser, in the plugin's frontend.** The editor page already holds both halves - the parsed
+`PipelineModel` and the run - and `jenkinsfile.ts` already does the parsing. Merging there needs no
+new endpoint, no new DTO, and no backend change at all for the linear case.
+
+The runs list page holds only the run. Run-only is a legitimate answer there: a list of historical
+runs is about what happened.
+
+## Parallel stages
+
+Wanted, and the one part of this that is not free. Two obstacles, in order.
+
+### 1. The editor cannot express parallel - SOLVED, by not asking it to
+
+`jenkinsfile.ts` parses the canonical shape it generates and **returns null on `parallel`**, dropping
+the editor into code-only mode.
+
+**Built as a second, separate reader**: `parseStageOutline` in `runGraph.ts`, which extracts stage
+names and parallel groupings and nothing else. `parseJenkinsfile` is untouched, so the editor still
+refuses to round-trip what it cannot regenerate - a parser that accepts more than the generator can
+write back is a parser that silently rewrites somebody's file. Drawing has no such constraint,
+because it never writes.
+
+One thing the tests caught immediately: in `stage('Verify') { parallel { ... } }` the wrapping stage
+**runs nothing itself**. Drawn as its own column it sat there permanently pending, because no run
+ever reports it. It labels the branch group instead.
+
+**Authoring** parallel in the editor turns the stage list from a sequence into a tree and touches the
+library, the reordering controls and the generator - so it got the separate spec this predicted:
+["Authoring parallel stages"](#authoring-parallel-stages) at the end of this document.
+
+### 2. What the run data says about branches - ANSWERED by a real build
+
+Settled by running one, which is the only way it could have been:
+
+**`wfapi` reports the branches as distinct, flat stages named after each branch, AND it reports the
+container stage alongside them.** So of the three rows below, it is the second - with a wrinkle
+nobody predicted, which is the container appearing in the same flat list as its own branches.
+
+| If `describe` gives | Then |
+|---|---|
+| Branches as distinct stages with a parent or grouping field | Draw from it directly. Best case, nothing to add to Jenkins |
+| **Branches as distinct stages, flat, no grouping** | **What happens.** Group them using the DEFINITION's structure, matching by name within each branch |
+| Nothing usable | Draw branches from the definition and attach state only where a name matches |
+
+### An unfinished stage is reported as SUCCESS
+
+The second thing the captured payload showed, and the more dangerous one. Mid-flight, `wfapi`
+describes a stage that has **not finished** like this:
+
+```json
+{ "name": "Test", "status": "SUCCESS", "durationMillis": -28, "pauseDurationMillis": -28 }
+```
+
+while the run itself is `IN_PROGRESS`. The status is simply wrong until the stage ends. Taken at
+face value it meant every branch of a parallel group turned green the moment the FIRST one finished,
+then corrected itself later - which is exactly how it was reported.
+
+**The negative duration is the signal, not the status.** A finished stage never has one, so keying on
+it cannot misfire on a stage that really did succeed, and it is checked in `WorkflowApiReader` where
+Jenkins' vocabulary is already the only thing allowed to leak. The status is overridden only while
+the run can still change; on a finished run a negative duration is clock nonsense, and what Jenkins
+reported is still the best answer available.
+
+Elapsed time for a running stage is computed from **Jenkins' own clock** - the run's start plus its
+reported duration - never from this server's, which drifts against it.
+
+Pinned by `InFlightStageTests`, built from the captured payload rather than a constructed one.
+
+### The container appearing in the list
+
+The container being reported caused a separate bug, worth recording because the two halves were each
+individually right:
+
+- `parseStageOutline` REMOVES the container from the columns and makes it the group's label, because
+  a container runs nothing and drawn as its own column it sat permanently pending.
+- `buildRunGraph` appends any run stage the definition does not have, because a post step or a stage
+  from a shared library should not vanish.
+
+Together, the container matched no column, fell through to the append rule, and was drawn as an
+extra stage **after** everything else - so a pipeline looked like it had one more stage than it did
+and had run out of order. The merge now consumes container names explicitly, after the columns have
+resolved so a real stage sharing a name still gets first claim, and before the append sweep. Pinned
+by `runGraph.test.ts`, "the container stage a run reports".
+
+**Blue Ocean's own REST API is not available.** It exposes exactly the node graph this wants, but the
+`blueocean` plugin is **not installed** - `plugins.txt` carries `workflow-aggregator` and
+`pipeline-stage-view` only. Adding it means a heavier Jenkins image and a new dependency for every
+deployment, to draw a diagram. Revisit only if the captured payload shows `wfapi` cannot express
+branches at all.
+
+## Drawing it
+
+**No graph library.** A pipeline is a series of columns that sometimes splits into rows, not a
+general graph, and this repository pins its dependency tree deliberately (CodeStandards 3.4). CSS
+grid for layout, inline SVG for the connectors.
+
+```
+   +---------+    +---------+    +---------+    +---------+
+   | Build   |--->| Test    |--->| Package |--->| Deploy  |
+   |  ok 42s |    |  .. 1m12|    |  pending|    |  pending|
+   +---------+    +---------+    +---------+    +---------+
+
+   with a parallel block:
+
+                  +----------------+
+             +--->| Unit     ok 30s|----+
+   +--------+|    +----------------+    |    +---------+
+   |Build ok|+                          +--->| Package |
+   +--------+|    +----------------+    |    +---------+
+             +--->| Integration ..|-----+
+                  +----------------+
+```
+
+- **State is never colour alone**: every node carries a glyph and a text label, as the strip already
+  does. Failed is the only strong colour on the page.
+- **Running gets motion**, and is the only thing that moves.
+- **The graph does not reflow as stages complete.** Every node exists from the first render, so
+  progress reads as state changing in place rather than tiles appearing - which is the whole point.
+- **Long pipelines scroll horizontally** in their own container, with the running stage scrolled into
+  view once, on first sight. Not on every poll: yanking the viewport every three seconds while
+  somebody is reading a log is worse than being slightly out of view.
+- **Clicking a node opens its log below**, exactly as today. That is what makes the Jenkins UI
+  optional and it does not change.
+
+## Scope
+
+**In:** the full-skeleton graph for linear pipelines, pending state, the merge and its staleness
+fallback, parallel *rendering* subject to the investigation above, horizontal scrolling, and the
+existing log panel unchanged.
+
+**Out:** authoring parallel in the editor (its own spec), parallel nested inside parallel (draw the
+outer level, flat list within), matrix builds, and anything that writes to a build - still Jenkins'.
+
+## Testing
+
+- **The merge is a pure function** over (definition stages, run stages) and should be written as one,
+  beside `jenkinsfile.ts` with its own test file, as `pipelineBrowse.ts` already is. The cases that
+  matter: no run yet, run shorter than the definition, run longer than the definition, repeated stage
+  names, and the stale-definition fallback.
+- **The parallel parser gets the captured payload** as a fixture, matching how `WorkflowApiReader` is
+  already tested offline.
+- **The empty and unreachable states keep their tests.** This turns "nothing has started yet" from a
+  blank into a rendered skeleton, which is a new path for a state that used to show nothing.
+
+## Open questions
+
+1. ~~**What does `wfapi/describe` say about parallel branches?**~~ **Answered by a real build:**
+   branches come back as flat, distinct stages named after each branch, and the container stage comes
+   back beside them. See "What the run data says about branches" above.
+2. **Is `pipeline.updatedAt` a good enough staleness signal?** It moves when a step's text changes,
+   not only when the stage list does, so it will sometimes suppress the skeleton unnecessarily. A
+   stage-list hash recorded with the run would be exact - and needs somewhere to store it, which v1
+   deliberately does not have.
+3. **Does the runs list page get the graph too?** Proposal: yes for the selected run, run-only, since
+   a historical run's shape is whatever it was.
+4. **How wide is too wide?** A twelve-stage pipeline on a laptop is a scrollbar. Decide whether nodes
+   shrink, wrap, or scroll before somebody reports it.
+
+---
+
+# Authoring parallel stages
+
+## Status
+
+**Implemented.** The model, generator and parser are in `jenkinsfile.ts`; the node operations are in
+`pipelineNodes.ts` (pure, tested separately from the UI); the editor renders and edits groups in
+`PipelineEditor.tsx`; the browse count follows the leaf rule in `PipelinesPage.tsx`.
+
+This is the spec the "Parallel stages" section above deferred when it said authoring "turns the stage
+list from a sequence into a tree" and needs its own document.
+
+## Why
+
+Two stages that do not depend on each other should not queue behind one another. Lint and unit tests,
+or the same suite on two platforms, are the ordinary cases, and on a pipeline of any size they are
+most of the wall-clock time. Today the only way to express that here is to abandon the visual editor
+and hand-write Groovy, which is a cliff rather than a step.
+
+## What changes in the model
+
+The stage list becomes a list of two kinds of thing:
+
+```ts
+export type PipelineNode =
+  | { kind: "stage"; stage: PipelineStage }
+  | { kind: "parallel"; name: string; failFast: boolean; branches: PipelineStage[] };
+
+export interface PipelineModel {
+  agent: string;
+  nodes: PipelineNode[];   // was: stages: PipelineStage[]
+}
+```
+
+**A discriminated union rather than an optional `branches` on `PipelineStage`**, because declarative
+Jenkins requires a stage to have *either* `steps` *or* `parallel` and never both. A shape that can
+represent the illegal state is a shape somebody eventually constructs, and the generator would then
+have to decide what it meant. The union makes it unsayable.
+
+`PipelineStage` itself gains one optional field, `agent` - see below.
+
+**A pipeline with no parallel groups must generate byte-identical output to today.** Definitions are
+stored as text and compared for staleness (`pipeline.updatedAt` drives the run graph's skeleton
+suppression), so a model change that reformats every existing Jenkinsfile would mark every pipeline
+edited and suppress every skeleton once. The migration is a pure re-nesting of the same list.
+
+## The shape it generates
+
+```groovy
+stage('Verify') {
+    parallel {
+        failFast true
+        stage('Unit tests') {
+            agent { label 'linux' }
+            steps {
+                sh 'make test'
+            }
+        }
+        stage('Lint') {
+            steps {
+                sh 'make lint'
+            }
+        }
+    }
+}
+```
+
+`failFast true` is emitted only when set. The per-branch `agent` line is emitted only when the branch
+overrides the pipeline's agent.
+
+## The parser rule does not change
+
+`parseJenkinsfile` still accepts **only what the generator writes**, and still returns null on
+anything else so the editor falls back to code-only rather than rewriting somebody's file. Parallel
+stops being a null case; these remain null cases:
+
+| Construct | Why it stays out |
+|---|---|
+| `parallel` nested inside a branch | Declarative forbids it outright |
+| `stages { }` inside a branch (sequential stages within a branch) | Declarative allows it; this editor does not model two levels of nesting, and one level is where the value is |
+| `when`, `post`, `options` on a branch | Same reason they are out on a sequential stage today |
+| `matrix` | A different feature that happens to run things in parallel |
+
+None of these are new limitations. They are the existing rule applied to a larger canonical shape.
+
+## The workflow
+
+The editor reorders with **up/down buttons, not drag and drop** (`PipelineEditor.tsx`). That is worth
+keeping rather than replacing: it is already keyboard-reachable, and a drag-only grouping gesture
+would make the one genuinely new interaction here the one nobody can perform without a mouse. Every
+action below is a button.
+
+### 1. Making two stages run in parallel - the common path
+
+People rarely set out to build a parallel group. They notice, later, that two stages are independent.
+So the primary entry point is on the stages that already exist:
+
+```
++---------------------------------------------------------------+
+| [x] Unit tests            [lib ST-2]        ^  v  [ Delete ]   |
+| [x] Lint                                    ^  v  [ Delete ]   |
+| [ ] Package                                 ^  v  [ Delete ]   |
++---------------------------------------------------------------+
+|                        [ Run 2 selected stages in parallel ]   |
++---------------------------------------------------------------+
+```
+
+Selecting two or more **adjacent** stages offers "Run in parallel", which wraps them in a group at the
+position of the first. Adjacency is required because a group occupies one position in the sequence:
+grouping stages 1 and 3 would silently move stage 3 before stage 2 and change what runs when.
+
+When the selection is not adjacent the action is offered but explains itself rather than
+disappearing - a disabled control with no stated reason is a thing this UI has already decided
+against elsewhere:
+
+> Select stages that are next to each other. Grouping 1 and 3 would move 3 ahead of 2.
+
+### 2. Adding a group from scratch
+
+"Add parallel group" sits next to "Add stage" and creates a group with two empty branches - two,
+because a group with one branch is a sequential stage with extra words, and starting at the useful
+shape saves a step.
+
+### 3. Inside a group
+
+```
++-----------------------------------------------------------------+
+| Verify                                      ^  v  [ Delete ]     |
+| Runs its branches at the same time. The group itself runs        |
+| nothing.                                                         |
+|   [ ] Fail fast - stop the others when one fails                 |
+|                                                                  |
+|   +-- Unit tests ------------------------ ^ v [x] ------------+  |
+|   |  Agent: (inherit)                                         |  |
+|   |  sh   make test                                           |  |
+|   +-----------------------------------------------------------+  |
+|   +-- Lint ------------------------------ ^ v [x] ------------+  |
+|   |  Agent: (inherit)                                         |  |
+|   |  sh   make lint                                           |  |
+|   +-----------------------------------------------------------+  |
+|                                                                  |
+|   [ Add branch ]  [ Insert from library v ]  [ Run in sequence ] |
++-----------------------------------------------------------------+
+```
+
+A branch is a stage: the same editor, the same step rows, the same library insertion. That is the
+main reason to model branches as `PipelineStage` rather than a new type - the stage library keeps
+working inside groups with no changes, and the `// shared: ST-2` marker round-trips exactly as it
+does now.
+
+The up/down buttons on a branch reorder within the group. They do **not** move a branch out of it;
+that is a separate, explicit action, because parallel branches have no meaningful order and shuffling
+them is a different intent from unnesting one.
+
+### 4. Moving a stage in or out
+
+- **Out:** "Move out of group" on a branch places it immediately after the group as a sequential
+  stage. After rather than before, because a branch being unnested usually depended on something and
+  the safe default is later, not earlier.
+- **In:** "Move into group" on the sequential stage directly above or below a group appends it as a
+  branch. Only its neighbours, for the adjacency reason above.
+
+### 5. Ungrouping
+
+"Run in sequence" replaces the group with its branches, in the order they are listed.
+
+**This is the one lossy direction and it must say so**, because parallel has no order and sequence
+does - the editor is inventing information:
+
+> Verify's 2 branches become 2 stages, running one after another in the order shown: Unit tests, then
+> Lint. Reorder them first if that is not what you want.
+
+A group whose branches carry per-branch agents warns additionally, since those agents survive
+ungrouping and a sequential stage with its own agent is legal but rarely intended.
+
+### 6. Deleting
+
+Deleting a group deletes its branches, and the confirmation names them. Deleting the last branch of a
+group converts the group back to a sequential stage rather than leaving an empty `parallel` block,
+which Jenkins rejects.
+
+## The container stage runs nothing
+
+`stage('Verify') { parallel { ... } }` has no steps of its own - the wrapping stage exists because
+declarative requires a name for the group. The run graph learned this the hard way: drawn as its own
+column it sat permanently pending, because no run ever reports it, and it now labels the branch group
+instead.
+
+The editor should say the same thing in the same words, once, on the group (see the wireframe above).
+A container with a "Steps" section that cannot be used would invite exactly the wrong mental model.
+
+## Per-branch agent
+
+Included in v1, and worth stating why, since it is the obvious thing to cut:
+
+**running the same work on two agents is one of the two reasons people reach for parallel at all.**
+Without it, half the feature's audience still has to hand-write Groovy, and the visual editor has
+gained a control that does not solve their problem. The cost is small and mostly already paid: the
+parser already reads `agent any`, `agent none` and `agent { label '...' }` at the top level, and the
+change is to accept the same line inside a branch stage before its `steps` block, plus one field in
+the stage editor.
+
+Default is "inherit", which emits nothing and keeps output identical for anyone not using it.
+
+## Validation
+
+| Situation | Behaviour |
+|---|---|
+| Group with one branch | Allowed, warned: "Verify has one branch, so it runs no differently from a normal stage." |
+| Group with no branches | Prevented - deleting the last branch converts the group to a stage |
+| Two branches with the same name in one group | Blocked. Jenkins keys branches by name, and the run graph attaches state by name, so a duplicate is ambiguous in both places |
+| A branch name repeated elsewhere in the pipeline | Allowed, warned. `buildRunGraph` consumes name matches in order, so it survives, but the run view becomes harder to read |
+| A branch with no steps | Allowed, as for a sequential stage. Jenkins accepts an empty `steps` block |
+
+## What the run graph does with this
+
+Nothing new - it already draws groups, and this makes the definition it reads more likely to be one
+it understands.
+
+Once `parseJenkinsfile` handles parallel there will be two parsers that both understand it, and they
+should **stay separate**. `parseStageOutline` is lenient because drawing a pipeline nobody can edit is
+still useful; `parseJenkinsfile` is strict because it writes. Collapsing them would force one of those
+two to change its mind, and the strict one is not the one that should give.
+
+## Testing
+
+- **Round-trip is the property that matters**: generate then parse then generate is stable for every
+  model, including groups, `failFast`, per-branch agents and library markers. `jenkinsfile.test.ts`
+  already works this way.
+- **A pipeline with no groups generates byte-identical output to the current version.** Pin it against
+  a stored sample, because the failure is invisible in behaviour and shows up as every pipeline being
+  marked edited.
+- **Ungroup ordering** is a stated guarantee, so it gets a test rather than being left to the UI.
+- **The illegal states**: a stage with both steps and branches cannot be constructed - a compile-time
+  property of the union, worth one type-level assertion so a later refactor cannot quietly widen it.
+
+## Out of scope
+
+- **Nested parallel** and **sequential stages inside a branch** - see the parser table.
+- **`matrix`** - it generates combinations rather than expressing independence, and needs its own UI.
+- **Per-branch `when` / `post`** - out on sequential stages today too; if they arrive, they arrive for
+  both at once.
+- **Dynamic parallel** (a `script` block building a map of closures) - not expressible in a visual
+  editor, and correctly falls to code-only mode.
+
+## Decisions taken
+
+**Nothing is ever reordered on the user's behalf.** "Run in parallel" is offered only on adjacent
+stages; a non-adjacent selection gets the explanation, not a helpful shuffle. The same rule governs
+"Move into group", which is why it is restricted to a group's immediate neighbours. Reordering
+somebody's pipeline to make a gesture work changes what runs when, and the convenience is not worth
+a surprise in a file people rely on.
+
+### The browse table counts stages that RUN
+
+`PipelinesPage.tsx` shows a sortable "Stages" column, and `stageCount` has two paths: the parsed model
+when `parseJenkinsfile` succeeds, and a `/stage\s*\(/g` count when it does not.
+
+Groups would split those two paths apart. A hand-written parallel pipeline falls to the regex today
+and counts **the container and every branch**; once the visual editor understands parallel, the
+parsed path would count a whole group as **one**. The same file would report a different number
+depending on whether the editor happened to understand it, which is the worst of both.
+
+**The rule: count leaf stages - the ones that actually run - and never the container.** It matches
+what the editor shows, and it matches the fact the run graph already had to learn, that a container
+stage runs nothing and no run ever reports it.
+
+| Pipeline | Count |
+|---|---|
+| Build, Test, Deploy | 3 |
+| Build, [Unit \| Lint], Deploy | 4 |
+| Build, [Unit \| Lint \| E2E] | 4 |
+
+Both paths can honour it. The parsed path sums stages and branches, skipping containers. The regex
+fallback subtracts one per `parallel {`, because each parallel block is wrapped in exactly one
+container stage:
+
+```
+leaves = count(/stage\s*\(/g) - count(/parallel\s*\{/g)
+```
+
+That is exact for the canonical shape and right for ordinary hand-written declarative, which is as
+good as a regex over Groovy can be - and it is a closer answer than today's, which silently counts
+containers as work.
+
+### A new group is called "Group N"
+
+Both entry points name the container, matching the editor's existing "Stage N" and "Branch N". An
+empty name is not a neutral default: it generates `stage('')`, which is not a pipeline Jenkins will
+run, so the field starts filled and the editor warns if somebody clears it.
+
+**The number skips what is already taken rather than counting groups.** `Stage ${length + 1}` - the
+existing convention for stages - produces a duplicate as soon as anything has been deleted, and a
+duplicate matters more here: this name lands on the container stage, and the run graph attaches
+state by matching stage names. Comparison ignores case and surrounding space, and considers every
+name in the pipeline, not just other groups.
+
+## Open questions
+
+*(none outstanding for this section)*

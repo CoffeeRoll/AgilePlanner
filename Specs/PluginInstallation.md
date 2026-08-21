@@ -215,6 +215,10 @@ frontend half works immediately, while the backend half loads only at startup. A
 
 ### The restart problem
 
+> **Two updates since this was written**, both in [LivePluginLoading.md](LivePluginLoading.md): the
+> banner described below is currently shown for every plugin always, which is a bug and takes the
+> Update button with it; and there is a staged design for removing the restart entirely.
+
 The app cannot restart the API — nor should it be able to, since that is the orchestrator's job
 and an app that can restart itself is an app that can be made to.
 
@@ -227,8 +231,10 @@ of quietly never appearing.
 
 ### Uninstall
 
-Delete the directory; the plugin is gone at the next restart, and its frontend disappears
-immediately.
+Stop pointing at the plugin's directory; it is gone at the next restart, and its frontend disappears
+immediately. Nothing is deleted at the time — the directory is collected at the next startup, when
+nothing holds it. See [PluginActivation.md](PluginActivation.md) for why removal is a pointer edit
+rather than a delete.
 
 **Its data is not deleted.** A data-owning plugin's schema stays exactly where it is, and the
 confirmation says so. Uninstall is frequently a step in troubleshooting or upgrading, and a

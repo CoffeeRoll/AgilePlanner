@@ -45,6 +45,7 @@ import BacklogBucket from "../components/planning/BacklogBucket";
 import SprintBucket from "../components/planning/SprintBucket";
 import EpicBucket from "../components/planning/EpicBucket";
 import RemoveFromEpicStrip from "../components/planning/RemoveFromEpicStrip";
+import ExportBucketMenu from "../components/transfer/ExportBucketMenu";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
 import EditSprintDialog from "../components/EditSprintDialog";
@@ -368,14 +369,15 @@ export default function ProjectDetailPage() {
       >
         {visible.includes("backlog") && (
           <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
-            <Typography
-              sx={{
-                fontWeight: 600,
-                flexShrink: 0,
-                mb: 1
-              }}>
-              Backlog
-            </Typography>
+            <Stack
+              direction="row"
+              sx={{ alignItems: "center", justifyContent: "space-between", flexShrink: 0, mb: 1 }}
+            >
+              <Typography sx={{ fontWeight: 600 }}>Backlog</Typography>
+              {/* The backlog's header lives here rather than in the bucket (which hides its own
+                  title), so its export action does too. */}
+              <ExportBucketMenu projectId={projectId} label="Backlog" scope={{ kind: "backlog" }} />
+            </Stack>
             <BacklogBucket
               projectId={projectId}
               canEdit={canEdit}

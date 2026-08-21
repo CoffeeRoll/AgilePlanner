@@ -23,6 +23,18 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
+        public async Task<IReadOnlyList<CardLink>> GetForCardsAsync(IReadOnlyCollection<long> cardIds)
+        {
+            if (cardIds.Count == 0)
+            {
+                return [];
+            }
+            return await _dbSet
+                .Where(l => cardIds.Contains(l.SourceCardId) || cardIds.Contains(l.TargetCardId))
+                .OrderBy(l => l.Id)
+                .ToListAsync();
+        }
+
         /// <summary>True when a link between the two cards already exists in either direction.</summary>
         public Task<bool> ExistsBetweenAsync(long a, long b)
             => _dbSet.AnyAsync(l =>
@@ -34,6 +46,16 @@ namespace AgilePlanner.ApiService.Repositories
             var added = await _dbSet.AddAsync(link);
             await _context.SaveChangesAsync();
             return added.Entity;
+        }
+
+        public async Task AddRangeAsync(IReadOnlyCollection<CardLink> links)
+        {
+            if (links.Count == 0)
+            {
+                return;
+            }
+            await _dbSet.AddRangeAsync(links);
+            await _context.SaveChangesAsync();
         }
 
         /// <summary>Removes every link touching a card (hard-delete path).</summary>

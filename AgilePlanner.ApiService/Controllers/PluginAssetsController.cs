@@ -46,7 +46,7 @@ public class PluginAssetsController(PluginGate gate, ILogger<PluginAssetsControl
 
         foreach (var plugin in PluginCatalog.Plugins)
         {
-            // A backend-only plugin is normal - Mattermost has no frontend half.
+            // A backend-only plugin is normal - Triage has no frontend half.
             var manifestPath = Path.Combine(WebDir(plugin), ManifestName);
             if (!System.IO.File.Exists(manifestPath))
             {

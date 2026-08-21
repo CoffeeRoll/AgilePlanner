@@ -340,6 +340,10 @@ internal sealed class FakeResourceRepository : IResourceRepository
         long projectId, IReadOnlyCollection<string> urls) => throw new NotSupportedException();
     public Task<IReadOnlyDictionary<string, int>> GetLinkCountsForSubjectsAsync(
         long projectId, IReadOnlyCollection<string> subjectUris) => throw new NotSupportedException();
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<ResourceRef>>> GetForSubjectsAsync(
+        long projectId, IReadOnlyCollection<string> subjectUris) => throw new NotSupportedException();
+    public Task<IReadOnlyList<ResourceRef>> GetRefsByProviderAsync(long projectId, string provider)
+        => throw new NotSupportedException();
     public Task<ResourceLink?> FindLinkAsync(long sourceRefId, long targetRefId, string relation) => throw new NotSupportedException();
     public Task<ResourceLink> AddLinkAsync(ResourceLink link) => throw new NotSupportedException();
     public Task<bool> DeleteLinkAsync(long id) => throw new NotSupportedException();

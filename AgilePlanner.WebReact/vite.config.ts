@@ -68,7 +68,7 @@ export default defineConfig({
         //
         //  /api  - nginx proxies it to the API; the SW would answer with the SPA shell
         //          instead of letting it 404/401 honestly.
-        //  /auth - the deployment puts Keycloak here (deploy/Caddyfile), so this swallowed
+        //  /auth - the deployment puts Keycloak here (the bundle's Caddyfile), so this swallowed
         //          the admin console AND the whole sign-in redirect. Invisible in
         //          development, where Keycloak is a separate origin, and invisible over a
         //          self-signed certificate, which is not a secure context so no service

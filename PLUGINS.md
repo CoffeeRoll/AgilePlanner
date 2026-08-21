@@ -1,4 +1,4 @@
-# AgilePlanner extensibility
+﻿# AgilePlanner extensibility
 
 > **Where plugins live.** The first-party plugins moved to the `AgilePlanner.Plugins` repository
 > and are built against the published `AgilePlanner.PluginSdk` packages. This repository holds the
@@ -41,7 +41,7 @@ the API has no compile-time reference to them. The pieces:
 - **`AgilePlanner.PluginSdk`** — the contract: `IAgilePlannerPlugin` (the entry point),
   `IResourceProvider`, `ResourceDescriptor`/`ResourceRefSnapshot`, `ProviderEndpointOptions`,
   and optional capabilities like `IWikiPageProvisioner`. Plugins reference ONLY this.
-- **A plugin project** (`AgilePlanner.Plugins.Gitea` / `.WikiJs` / `.Jenkins` / `.Mattermost`
+- **A plugin project** (`AgilePlanner.Plugins.Gitea` / `.WikiJs` / `.Jenkins`
   are the shipped examples): implements `IAgilePlannerPlugin.ConfigureServices(services,
   configuration)` and registers its providers, options bindings, and HTTP clients there.
 - **The loader** (`PluginLoader` in the API): at startup it scans `plugins/<Name>/` folders
@@ -316,15 +316,6 @@ project through the plugin gate, so controllers and UIs stay provider-agnostic:
   return a dictionary that the host merges into the card's `PluginState` under the hook's
   key (ignored for deletes). Hook failures are logged and swallowed — a plugin can never
   break card operations.
-- **`IMemberContactProvider`** (implemented by the Mattermost plugin) — `GetContactsAsync(emails)`
-  → each project member's current handle on an external communication service plus a DM deep
-  link. Powers the **contact chips on the project Team page** (`GET api/v1/projects/{id}/members/contacts`,
-  member-gated). Lookups are **live and never persisted** — the Mattermost provider logs in as a
-  service account and resolves each member email to its Mattermost username on every call, so a
-  username change on the service shows up on the next Team-page fetch. Members with no account on
-  the service simply have no chip; a down service degrades to no chips (never throws). The
-  companion Mattermost container (`mattermost/DockerFile` in the plugins repository) bootstraps the
-  `AgilePlanner` team every SSO user auto-joins, plus the lookup service account.
 
 ## Frontend plugins
 

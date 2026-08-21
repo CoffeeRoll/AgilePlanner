@@ -8,6 +8,17 @@ namespace AgilePlanner.Dtos.Planner
 
         public string? Description { get; set; }
 
+        /// <summary>
+        /// Short project key ("AGP"); null or blank leaves it unchanged.
+        /// </summary>
+        /// <remarks>
+        /// Changing it changes how every task in the project is REFERENCED - AGP-42 becomes NEW-42
+        /// - because a ref is the key and the card's number rendered together rather than anything
+        /// stored. Old refs written down elsewhere stop resolving, which is why the UI says so
+        /// before saving.
+        /// </remarks>
+        public string? Key { get; set; }
+
         /// <summary>Workflow style: 0=Kanban, 1=Scrum, 2=Waterfall, 3=IssueTracker, 4=Generic.</summary>
         public int Type { get; set; }
 

@@ -3,6 +3,7 @@ import { Button, Chip, IconButton, LinearProgress, Stack, TextField, Tooltip, Ty
 import EditIcon from "@mui/icons-material/Edit";
 import type { CardDto } from "../../types";
 import { cardRef } from "../../labels";
+import ExportBucketMenu from "../transfer/ExportBucketMenu";
 import BucketShell, { type BucketProps } from "./BucketShell";
 
 export interface EpicBucketProps extends BucketProps {
@@ -78,13 +79,20 @@ export default function EpicBucket({
       // Matches the sprint bucket: a compact icon action in the header, not a text button
       // competing with the title.
       headerAction={
-        onEditEpic ? (
-          <Tooltip title="Edit epic">
-            <IconButton size="small" onClick={onEditEpic} aria-label="Edit epic">
-              <EditIcon fontSize="inherit" />
-            </IconButton>
-          </Tooltip>
-        ) : undefined
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+          <ExportBucketMenu
+            projectId={epic.projectId}
+            label={epic.title}
+            scope={{ kind: "epic", epicId: epic.id }}
+          />
+          {onEditEpic && (
+            <Tooltip title="Edit epic">
+              <IconButton size="small" onClick={onEditEpic} aria-label="Edit epic">
+                <EditIcon fontSize="inherit" />
+              </IconButton>
+            </Tooltip>
+          )}
+        </Stack>
       }
       subtitle={
         <Stack

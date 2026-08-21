@@ -101,6 +101,16 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<long> GetMaxSortOrderAsync(long? columnId);
         Task HardDeleteAsync(Card card);
         Task SaveChangesAsync();
+
+        /// <summary>
+        /// Inserts many cards in ONE save, filling their generated ids.
+        /// </summary>
+        /// <remarks>
+        /// For import (Specs/ImportExport.md), where the alternative is a save per card: a hundred
+        /// round trips, and a hundred points at which a failure leaves a half-written file behind.
+        /// One save is one transaction, so the set lands or none of it does.
+        /// </remarks>
+        Task AddRangeAsync(IReadOnlyCollection<Card> cards);
         Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, long? typeId, int limit);
         Task<IReadOnlyList<Card>> SearchAcrossAsync(IReadOnlyCollection<long> projectIds, string term, long? typeId, int limit);
         /// <summary>Any card (including soft-deleted) of the given type - the custom-type delete guard.</summary>

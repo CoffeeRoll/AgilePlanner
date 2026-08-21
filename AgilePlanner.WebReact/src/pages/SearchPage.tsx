@@ -16,6 +16,7 @@ import {
   TableRow,
   TableSortLabel,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
@@ -28,6 +29,7 @@ import { useDebounced } from "../hooks/useDebounced";
 import CardEditorDialog from "../components/CardEditorDialog";
 import UserAvatar from "../components/UserAvatar";
 import PriorityIcon, { priorityLabel } from "../components/PriorityIcon";
+import ExportTasksDialog from "../components/transfer/ExportTasksDialog";
 
 const PAGE = 50;
 
@@ -78,6 +80,7 @@ export default function SearchPage() {
   const [descending, setDescending] = useState(true);
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<CardDto | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const { data: projects = [] } = useGetProjectsQuery();
 
@@ -239,14 +242,37 @@ export default function SearchPage() {
         </Stack>
       </Paper>
 
-      <Typography
-        variant="body2"
-        sx={{
-          color: "text.secondary",
-          mb: 1
-        }}>
-        {isFetching ? "Searching…" : `${total} result${total === 1 ? "" : "s"}`}
-      </Typography>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
+      >
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          {isFetching ? "Searching…" : `${total} result${total === 1 ? "" : "s"}`}
+        </Typography>
+        {/* Exports EVERY match, not the rows on screen: this page is paged, so exporting what is
+            displayed would produce a file that silently depended on how far someone had scrolled.
+            Shown DISABLED rather than hidden while the search spans every project - the filter
+            starts on "All projects", so hiding it made the feature look absent on the search
+            everybody runs first. A file resolves its refs, sprint names and type vocabulary
+            against one project, so that is the one thing it needs chosen. */}
+        {total > 0 && (
+          <Tooltip
+            title={projectId ? "" : "Choose a project to export - an export file belongs to one project."}
+          >
+            <span>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={!projectId}
+                onClick={() => setExporting(true)}
+              >
+                Export {total} result{total === 1 ? "" : "s"}
+              </Button>
+            </span>
+          </Tooltip>
+        )}
+      </Stack>
 
       <Paper variant="outlined" sx={{ overflowX: "auto" }}>
         {/* Fixed layout + explicit widths: columns stay put as the data changes. */}
@@ -373,6 +399,27 @@ export default function SearchPage() {
       )}
 
       <CardEditorDialog card={selected} onClose={() => setSelected(null)} />
+
+      {exporting && projectId && (
+        <ExportTasksDialog
+          projectId={Number(projectId)}
+          label="these search results"
+          scope={{
+            kind: "search",
+            // The QUERY travels, not the page: the server re-runs it and takes all of it.
+            query: {
+              search: debouncedTerm.trim(),
+              type,
+              state: debouncedState.trim(),
+              assignedUserId: assignee?.id,
+              tag: debouncedTag.trim(),
+              sort,
+              order: descending ? "desc" : "asc",
+            },
+          }}
+          onClose={() => setExporting(false)}
+        />
+      )}
     </Box>
   );
 }

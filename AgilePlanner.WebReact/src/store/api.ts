@@ -13,6 +13,11 @@ import type {
   CardType,
   CardTypeDefinitionDto,
   EpicsResultDto,
+  ImportDecisionsDto,
+  ImportPreviewDto,
+  ImportResultDto,
+  ProjectKeyCheckDto,
+  TaskExportCountDto,
   UpsertCardTypeDto,
   CreateCardLinkDto,
   CreateLinkTypeDto,
@@ -63,7 +68,6 @@ import type {
   ProjectDto,
   ReorderCardDto,
   ScheduleCardDto,
-  MemberContactDto,
   ProjectMemberDto,
   ProjectRole,
   SprintDto,
@@ -122,6 +126,20 @@ export const api = createApi({
     createProject: build.mutation<ProjectDto, CreateProjectDto>({
       query: (body) => ({ url: "projects", method: "POST", body }),
       invalidatesTags: ["Projects"],
+    }),
+    // What key a project would actually get. Keys are globally unique and a collision has always
+    // been resolved by appending a number, silently; the create dialog asks this so it can say so
+    // first. Tagged Projects so creating one re-checks rather than serving a stale answer.
+    // projectId is the project being RENAMED, whose own key is not a collision with itself.
+    getProjectKeyCheck: build.query<
+      ProjectKeyCheckDto,
+      { key?: string; name?: string; projectId?: number }
+    >({
+      query: ({ key, name, projectId }) => ({
+        url: "projects/key-check",
+        params: { key, name, projectId },
+      }),
+      providesTags: ["Projects"],
     }),
     updateProject: build.mutation<ProjectDto, { id: number; body: UpdateProjectDto }>({
       query: ({ id, body }) => ({ url: `projects/${id}`, method: "PUT", body }),
@@ -344,6 +362,40 @@ export const api = createApi({
     setCardState: build.mutation<CardDto, { id: number; state: string }>({
       query: ({ id, state }) => ({ url: `cards/${id}/state`, method: "PUT", body: { state } }),
       invalidatesTags: ["Cards"],
+    }),
+
+    // ---- Task import and export (Specs/ImportExport.md) ----
+    // The export DOWNLOAD is not here: it returns a file rather than JSON, so it goes through
+    // taskTransfer.ts. What lives here is the count the export dialog shows before anyone
+    // downloads anything, and the two halves of an import.
+    getTaskExportCount: build.query<TaskExportCountDto, { projectId: number; params: Record<string, string> }>({
+      query: ({ projectId, params }) => ({ url: `projects/${projectId}/tasks/export/count`, params }),
+      providesTags: ["Cards"],
+    }),
+    // A mutation, not a query: it POSTs the file and must never be served from a cache - the
+    // answer depends on the project as it is right now.
+    previewTaskImport: build.mutation<
+      ImportPreviewDto,
+      { projectId: number; document: unknown; decisions: ImportDecisionsDto }
+    >({
+      query: ({ projectId, document, decisions }) => ({
+        url: `projects/${projectId}/tasks/import/preview`,
+        method: "POST",
+        body: { document, decisions },
+      }),
+    }),
+    importTasks: build.mutation<
+      ImportResultDto,
+      { projectId: number; document: unknown; decisions: ImportDecisionsDto }
+    >({
+      query: ({ projectId, document, decisions }) => ({
+        url: `projects/${projectId}/tasks/import`,
+        method: "POST",
+        body: { document, decisions },
+      }),
+      // One import touches work items, their comments and links, and the scope of any sprint it
+      // joined - so everything that renders those has to be re-read.
+      invalidatesTags: ["Cards", "Comments", "Links", "Sprints", "Resources"],
     }),
 
     // ---- Card links ----
@@ -747,13 +799,6 @@ export const api = createApi({
       query: (projectId) => `projects/${projectId}/members`,
       providesTags: ["Members"],
     }),
-    // Live external-service handles keyed by member email, served by the Mattermost plugin's
-    // own endpoint - the Team page supplies the emails it already holds from the members list.
-    // Deliberately short-lived cache: a rename on the service should show on the next visit.
-    getMemberContacts: build.query<MemberContactDto[], { projectId: number; emails: string[] }>({
-      query: (body) => ({ url: "mattermost/contacts", method: "POST", body }),
-      keepUnusedDataFor: 15,
-    }),
     addMember: build.mutation<ProjectMemberDto, { projectId: number; body: AddProjectMemberDto }>({
       query: ({ projectId, body }) => ({ url: `projects/${projectId}/members`, method: "POST", body }),
       invalidatesTags: ["Members"],
@@ -828,8 +873,12 @@ export const api = createApi({
 });
 
 export const {
+  useGetTaskExportCountQuery,
+  usePreviewTaskImportMutation,
+  useImportTasksMutation,
   useGetProjectsQuery,
   useGetProjectQuery,
+  useGetProjectKeyCheckQuery,
   useCreateProjectMutation,
   useUpdateProjectMutation,
   useDeleteProjectMutation,
@@ -941,7 +990,6 @@ export const {
   useAddCommentMutation,
   useGetCardFieldsQuery,
   useGetMembersQuery,
-  useGetMemberContactsQuery,
   useAddMemberMutation,
   useUpdateMemberRoleMutation,
   useRemoveMemberMutation,

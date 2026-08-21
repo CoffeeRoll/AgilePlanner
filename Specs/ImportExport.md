@@ -2,7 +2,22 @@
 
 ## Status
 
-Design. Nothing here is implemented.
+**Implemented**, in the first-pass scope described under [Scope](#scope): both export modes over the
+five scopes below, and a single-request import with a preview. What is deliberately *not* built is
+listed there too, and the batching protocol under [Size](#size-and-the-exportimport-asymmetry)
+remains a design.
+
+| Piece | Where |
+|---|---|
+| The document | `AgilePlanner.Dtos/Planner/TaskExportDtos.cs` |
+| Resolution rules (pure) | `ApiService/Services/ImportResolver.cs` |
+| Export | `ApiService/Services/TaskExportService.cs` |
+| Import (preview and apply) | `ApiService/Services/TaskImportService.cs` |
+| Endpoints | `ApiService/Controllers/TaskTransferController.cs` |
+| Export dialog, import dialog | `WebReact/src/components/transfer/` |
+
+Where the code decided something this document left open, it is recorded in
+[As built](#as-built) rather than quietly diverging.
 
 ## Why
 
@@ -289,6 +304,10 @@ work" gets an export action:
 | Search page | **Every item matching the query**, not the page on screen |
 | Project settings | The whole project |
 
+An epic's export carries the epic itself alongside its work. Without it every item's `epic` ref
+points outside the file and is dropped on the way in, which turns "export this epic" into "export a
+pile of tasks that used to belong to something".
+
 The search case is the one to get right, and the trap is that the page is paged. Exporting what is
 displayed would produce a file that silently depends on where someone had scrolled to, so the export
 re-runs the query server-side and takes all of it. The button says how many that is before it
@@ -411,18 +430,51 @@ answer:
 5. **Limits bind both ends.** A count of items rather than bytes, enforced on export and import
    alike, so the product cannot produce a file it will not accept.
 
+## As built
+
+Seven things the implementation had to decide that this document did not, each recorded because the
+next person will otherwise read the code as a deviation rather than an answer.
+
+1. **A sprint that does not exist here is created only when someone ticks the box.** The resolution
+   table says "import unassigned"; the preview wireframe shows a new sprint with `create` beside it.
+   Both are honored: unassigned is the default and what an unattended import does, and the preview
+   offers creating it as an explicit per-sprint choice. Nothing is created implicitly, and the
+   choice the wireframe promised is still there.
+2. **Replace applies the fields the file carried, where "carried" means a value is present.** JSON
+   cannot distinguish an absent field from an explicit null, so a null is read as "not carried" and
+   leaves the target alone. Clearing a field is something you do in the app; an import never blanks
+   one. This is what makes the minimal-export round trip non-destructive.
+3. **Workflow categories are derived, not stored.** There is no category column: a workflow is a
+   name and a position, bracketed by the fixed "New" and "Closed". So New -> New, Closed -> Done,
+   everything between -> InProgress (`WorkflowCategory`). Adding a column to serve a file format
+   would have been the tail wagging the dog.
+4. **Internal resource nodes do not travel.** `agileplanner://card/42` is a database id wearing a
+   URI, and the file's whole premise is that it holds none. External references are kept verbatim -
+   never resolved through the provider registry, which would drop them on any deployment missing the
+   plugin.
+5. **Plugin data is importable only where a contributor declares fields.** A plugin that writes card
+   state from a lifecycle hook declares nothing to filter an import against, and its data describes
+   events that happened in *that* deployment - so its section is dropped (or kept unread, if chosen),
+   never merged as though the hook had run here.
+6. **The import preview needs edit rights, not read.** It resolves the file against the project's
+   members, sprints and titles and reports what it found. Offered to someone who could not import
+   anyway, that is a way to read a project's shape sideways.
+7. **The item cap is 1000, in one constant used by both ends** (`TaskTransferLimits`). This answers
+   open question 2: a thousand tasks is one to two megabytes of JSON, high enough that nobody meets
+   it by accident and low enough to bound a request. The export dialog shows the count before the
+   download and refuses over it, so the product cannot produce a file it will not accept.
+
 ## Open questions
 
-1. **Is a batched import resumable, or is it one transaction?** The largest question here. Resumable
-   needs the plan to track which batches landed; one transaction is simpler and fine at the sizes
-   this will realistically see. Worth prototyping before committing, and worth not building either
-   until a single-request import has been used.
-2. **What is the item cap?** A thousand tasks is roughly one to two megabytes of JSON, which is
-   nothing. The cap exists to stop a pathological file, not to ration normal use, so it should be
-   high enough that nobody meets it by accident and low enough to bound a request.
-3. **Does minimal mode include comments?** Currently no. A comment is content someone wrote, and its
+1. **Is a batched import resumable, or is it one transaction?** Still open, and still the largest
+   question here - deliberately untouched. The single-request import writes in a small number of
+   batched saves (the cards, then their comments, links and resources), which is enough at these
+   sizes and is where the answer will be needed when it is not.
+2. ~~**What is the item cap?**~~ Answered above: 1000 items, bound on both ends.
+3. **Does minimal mode include comments?** Still no. A comment is content someone wrote, and its
    absence may surprise people who think of it as part of the task. The counter-argument is that
    comments carry authorship, which is the thing minimal mode exists to avoid deciding about.
-4. **Should an export from a search remember the query?** Recording it in `exportedFrom` would make
-   the file self-describing and help someone re-run it later. It also embeds a query language in a
-   file format, which is a commitment.
+4. **Should an export from a search remember the query?** Still open. The query travels from the
+   client to the export endpoint, but is not recorded in the file. Recording it in `exportedFrom`
+   would make the file self-describing; it would also embed a query language in a file format,
+   which is a commitment.

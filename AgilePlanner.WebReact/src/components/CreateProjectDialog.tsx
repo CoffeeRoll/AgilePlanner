@@ -11,10 +11,12 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useCreateProjectMutation } from "../store/api";
+import { useCreateProjectMutation, useGetProjectKeyCheckQuery, useGetProjectsQuery } from "../store/api";
 import { ProjectType } from "../types";
 import { projectTypeLabel } from "../labels";
 import { PROJECT_TYPE_INFO } from "../features";
+import { useDebounced } from "../hooks/useDebounced";
+import { assignedKeyNotice, duplicateNameNotice, takenKeyNotice } from "../projectIdentity";
 
 /**
  * Creates a project or a program. Projects start on the type-template picker (the type only
@@ -28,7 +30,9 @@ export default function CreateProjectDialog({
 }: {
   asProgram: boolean;
   onClose: () => void;
-  onCreated: (projectId: number) => void;
+  /** @param notice Set only when the project did not get the key that was asked for - see
+   * assignedKeyNotice. This dialog closes on success, so whoever called it shows the message. */
+  onCreated: (projectId: number, notice: string | null) => void;
 }) {
   const [createProject, { isLoading: creating }] = useCreateProjectMutation();
 
@@ -36,20 +40,49 @@ export default function CreateProjectDialog({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [key, setKey] = useState("");
+  // Whether the key was typed rather than derived. Until it is, the field follows the name; after
+  // it is, it stays exactly as entered - which is the whole of "auto-fill, then leave me alone".
+  // Emptying the field hands it back, so there is a way to undo without reopening the dialog.
+  const [keyEdited, setKeyEdited] = useState(false);
   // Generic is the default: every feature stays available as optional.
   const [type, setType] = useState<ProjectType>(asProgram ? ProjectType.Program : ProjectType.Generic);
   const [error, setError] = useState<string | null>(null);
 
+  // One request per pause in typing, not per keystroke.
+  const debouncedName = useDebounced(name, 300);
+  const debouncedKey = useDebounced(key, 300);
+
+  // The server owns both the derivation and the collision rules (ApiService ProjectKeys), so the
+  // key shown here is the key that will be assigned rather than a second guess at it.
+  const { data: keyCheck } = useGetProjectKeyCheckQuery(
+    { key: keyEdited ? debouncedKey : undefined, name: debouncedName },
+    { skip: step !== "details" || (!debouncedName.trim() && !debouncedKey.trim()) },
+  );
+
+  // Derived, never stored: storing it would mean syncing state to a query result, and the field
+  // would fight whatever the user typed while a request was in flight.
+  const shownKey = keyEdited ? key : keyCheck?.suggested ?? "";
+
+  const { data: projects = [] } = useGetProjectsQuery();
+  const nameNotice = duplicateNameNotice(name, projects);
+  const keyNotice = takenKeyNotice(keyCheck, keyEdited);
+
   const submit = async () => {
     if (!name.trim()) return;
+    // An untouched field sends nothing: the server derives it again at the moment of creation, so
+    // a suggestion that went stale while the dialog sat open cannot be written in.
+    const requestedKey = keyEdited ? key.trim() || null : null;
     try {
       const created = await createProject({
         name: name.trim(),
         description: description || null,
-        key: key.trim() || null,
+        key: requestedKey,
         type,
       }).unwrap();
-      onCreated(created.id);
+      // The check above can be overtaken: somebody else can take the key in the seconds a dialog
+      // sits open, and the server still de-dupes rather than failing. This dialog is about to
+      // close, so the notice travels to whoever stays on screen.
+      onCreated(created.id, assignedKeyNotice(requestedKey, created.key));
       onClose();
     } catch (e) {
       setError((e as { data?: string })?.data || "Couldn't create it.");
@@ -127,14 +160,30 @@ export default function CreateProjectDialog({
                 </Button>
               </Stack>
             )}
-            <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
+            <TextField
+              label="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoFocus
+              required
+              helperText={nameNotice ?? " "}
+              slotProps={{ formHelperText: { sx: { color: nameNotice ? "warning.main" : undefined } } }}
+            />
             <TextField
               label="Key"
-              value={key}
-              onChange={(e) => setKey(e.target.value.toUpperCase())}
+              value={shownKey}
+              onChange={(e) => {
+                const next = e.target.value.toUpperCase();
+                setKey(next);
+                // An emptied field goes back to following the name.
+                setKeyEdited(next.length > 0);
+              }}
               placeholder="Auto-generated from the name"
-              helperText="Short code used in task references, e.g. AGP → AGP-42"
-              slotProps={{ htmlInput: { maxLength: 6 } }}
+              helperText={keyNotice ?? "Short code used in task references, e.g. AGP → AGP-42"}
+              slotProps={{
+                htmlInput: { maxLength: 6 },
+                formHelperText: { sx: { color: keyNotice ? "warning.main" : undefined } },
+              }}
             />
             <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} multiline />
             <Typography variant="caption" sx={{
