@@ -13,11 +13,15 @@ namespace AgilePlanner.PluginSdk;
 /// </summary>
 public sealed class PluginCapabilityManifest
 {
-    /// <summary>Capabilities the plugin cannot function without. A plugin whose required set is
-    /// not fully granted should expect every data call to be refused.</summary>
+    /// <summary>
+    /// Capabilities the plugin cannot function without. A plugin whose required set is
+    /// not fully granted should expect every data call to be refused.
+    /// </summary>
     public IReadOnlyList<string> Required { get; init; } = [];
 
-    /// <summary>Capabilities the plugin uses when available and degrades gracefully without.</summary>
+    /// <summary>
+    /// Capabilities the plugin uses when available and degrades gracefully without.
+    /// </summary>
     public IReadOnlyList<string> Optional { get; init; } = [];
 
     /// <summary>
@@ -28,10 +32,14 @@ public sealed class PluginCapabilityManifest
     /// </summary>
     public bool RequiresSystemActor { get; init; }
 
-    /// <summary>One line an admin reads when approving: why the plugin needs these.</summary>
+    /// <summary>
+    /// One line an admin reads when approving: why the plugin needs these.
+    /// </summary>
     public string? Rationale { get; init; }
 
-    /// <summary>Everything requested, required or optional.</summary>
+    /// <summary>
+    /// Everything requested, required or optional.
+    /// </summary>
     public IReadOnlyList<string> All =>
         Required.Concat(Optional).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.Ordinal).ToList();
 

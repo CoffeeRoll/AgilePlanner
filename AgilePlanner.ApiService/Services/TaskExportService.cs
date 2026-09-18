@@ -38,8 +38,10 @@ public class TaskExportService(
     PluginStateCatalog _pluginState,
     IMapper _mapper) : ITaskExportService
 {
-    /// <summary>Internal graph nodes address rows in THIS database. Exporting one would put an id
-    /// in a file whose whole premise is that it holds none.</summary>
+    /// <summary>
+    /// Internal graph nodes address rows in THIS database. Exporting one would put an id
+    /// in a file whose whole premise is that it holds none.
+    /// </summary>
     private const string InternalUriScheme = "agileplanner://";
 
     public async Task<TaskExportCountDto> CountAsync(TaskExportScope scope)
@@ -126,7 +128,9 @@ public class TaskExportService(
 
     // ---- collecting ----
 
-    /// <summary>The cards a scope covers, in the order the UI shows them.</summary>
+    /// <summary>
+    /// The cards a scope covers, in the order the UI shows them.
+    /// </summary>
     private async Task<IReadOnlyList<Card>> CollectAsync(TaskExportScope scope) => scope.Kind switch
     {
         TaskExportScopeKind.Backlog => await _cards.GetBacklogByProjectAsync(scope.ProjectId),
@@ -138,8 +142,10 @@ public class TaskExportService(
         _ => await _cards.GetByProjectAsync(scope.ProjectId),
     };
 
-    /// <summary>A sprint's items, and only when the sprint belongs to the project the caller was
-    /// authorized against - the id arrives from the client.</summary>
+    /// <summary>
+    /// A sprint's items, and only when the sprint belongs to the project the caller was
+    /// authorized against - the id arrives from the client.
+    /// </summary>
     private async Task<IReadOnlyList<Card>> CollectSprintAsync(TaskExportScope scope)
     {
         if (scope.SprintId is not long sprintId)
@@ -152,9 +158,11 @@ public class TaskExportService(
             : await _cards.GetBySprintAsync(sprintId);
     }
 
-    /// <summary>An epic's work, plus the epic itself. Without the container the items' <c>epic</c>
+    /// <summary>
+    /// An epic's work, plus the epic itself. Without the container the items' <c>epic</c>
     /// refs would all point outside the file and be dropped on the way in, which turns "export this
-    /// epic" into "export a pile of tasks that used to belong to something".</summary>
+    /// epic" into "export a pile of tasks that used to belong to something".
+    /// </summary>
     private async Task<IReadOnlyList<Card>> CollectEpicAsync(TaskExportScope scope)
     {
         if (scope.EpicId is not long epicId)
@@ -170,8 +178,10 @@ public class TaskExportService(
         return new List<Card> { epic }.Concat(items).ToList();
     }
 
-    /// <summary>The search, as a query for every match rather than one page of them. The cap is
-    /// enforced on the result, so an oversized selection is refused with its real size.</summary>
+    /// <summary>
+    /// The search, as a query for every match rather than one page of them. The cap is
+    /// enforced on the result, so an oversized selection is refused with its real size.
+    /// </summary>
     private static CardQuery Unpaged(CardQuery query) => new()
     {
         ProjectIds = query.ProjectIds,
@@ -196,8 +206,10 @@ public class TaskExportService(
         return types;
     }
 
-    /// <summary>Links whose BOTH ends are in the file, as (source card id, link). A link to
-    /// something that was not exported cannot be recreated anywhere, so it does not travel.</summary>
+    /// <summary>
+    /// Links whose BOTH ends are in the file, as (source card id, link). A link to
+    /// something that was not exported cannot be recreated anywhere, so it does not travel.
+    /// </summary>
     private async Task<List<(long SourceCardId, ExportLinkDto Link)>> CollectLinksAsync(
         IReadOnlyCollection<long> cardIds, IReadOnlyDictionary<long, string> refById)
     {
@@ -219,7 +231,9 @@ public class TaskExportService(
         return exported;
     }
 
-    /// <summary>External resources referenced by each card, keyed by card id.</summary>
+    /// <summary>
+    /// External resources referenced by each card, keyed by card id.
+    /// </summary>
     private async Task<Dictionary<long, List<ExportResourceDto>>> CollectResourcesAsync(
         long projectId, IReadOnlyCollection<long> cardIds)
     {
@@ -246,8 +260,10 @@ public class TaskExportService(
 
     private static string CardUri(long cardId) => $"{InternalUriScheme}card/{cardId}";
 
-    /// <summary>Assignee emails by user id - the one user key that survives a move between
-    /// deployments, where an id and even a username may not.</summary>
+    /// <summary>
+    /// Assignee emails by user id - the one user key that survives a move between
+    /// deployments, where an id and even a username may not.
+    /// </summary>
     private async Task<Dictionary<Guid, string>> EmailsAsync(IReadOnlyList<Card> cards)
     {
         var ids = cards.Where(c => c.AssignedUserId.HasValue)
@@ -295,8 +311,10 @@ public class TaskExportService(
             .ToList();
     }
 
-    /// <summary>The states the exported items are actually in, each with the category an importer
-    /// falls back to when it has no state of that name.</summary>
+    /// <summary>
+    /// The states the exported items are actually in, each with the category an importer
+    /// falls back to when it has no state of that name.
+    /// </summary>
     private static List<ExportWorkflowStateDto> StatesUsedBy(IReadOnlyList<Card> cards) =>
         cards.Select(c => c.State)
             .Where(s => !string.IsNullOrWhiteSpace(s))

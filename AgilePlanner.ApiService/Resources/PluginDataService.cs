@@ -14,7 +14,9 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>Data access bound to one plugin. Each call must pick an actor, which produces a scope.</summary>
+/// <summary>
+/// Data access bound to one plugin. Each call must pick an actor, which produces a scope.
+/// </summary>
 public sealed class PluginDataService(PluginIdentity _identity, PluginDataDependencies _deps) : IPluginData
 {
     // One budget per plugin per request, shared by every scope this accessor hands out.

@@ -36,9 +36,11 @@ public class CardService(
     IMapper _mapper,
     ILogger<CardService> _logger) : ICardService
 {
-    /// <summary>A card's epic must be an Epic-type card in the same project; otherwise dropped.
+    /// <summary>
+    /// A card's epic must be an Epic-type card in the same project; otherwise dropped.
     /// Epics themselves can't be nested inside other epics, and ProgramEpics never belong to
-    /// project epics. Milestones MAY link to an epic (a marker for that epic's work).</summary>
+    /// project epics. Milestones MAY link to an epic (a marker for that epic's work).
+    /// </summary>
     private async Task<long?> ValidateEpicAsync(long projectId, CardType? cardType, long? epicId)
     {
         if (epicId is null || cardType is CardType.Epic or CardType.ProgramEpic)
@@ -125,7 +127,7 @@ public class CardService(
         if (ProgramPlanning.OutsideRange(programEpic.StartDate, programEpic.DueDate, card.StartDate, card.DueDate))
         {
             throw new InvalidOperationException(
-                $"Dates must fall within the parent Program Epic's range ({Day(programEpic.StartDate)} – {Day(programEpic.DueDate)}).");
+                $"Dates must fall within the parent Program Epic's range ({Day(programEpic.StartDate)} - {Day(programEpic.DueDate)}).");
         }
     }
 
@@ -149,7 +151,7 @@ public class CardService(
             var refs = string.Join(", ", stranded.Take(5).Select(c =>
                 $"{(all.TryGetValue(c.ProjectId, out var p) ? p.Key : "?")}-{c.Number}"));
             throw new InvalidOperationException(
-                $"This date range would strand {stranded.Count} child item(s) outside it: {refs}{(stranded.Count > 5 ? ", …" : "")}. Adjust the children first.");
+                $"This date range would strand {stranded.Count} child item(s) outside it: {refs}{(stranded.Count > 5 ? ", ..." : "")}. Adjust the children first.");
         }
     }
 
@@ -196,9 +198,11 @@ public class CardService(
         }
     }
 
-    /// <summary>Resolves the workflow state a column maps to (defaulting to the column's name),
+    /// <summary>
+    /// Resolves the workflow state a column maps to (defaulting to the column's name),
     /// plus the board it belongs to. Completion is driven purely by the "Closed" state - never
-    /// by column position - so restructuring a board can't corrupt completion.</summary>
+    /// by column position - so restructuring a board can't corrupt completion.
+    /// </summary>
     private async Task<(string? MappedState, long? BoardId)> ResolveColumnAsync(long? columnId)
     {
         if (columnId is null)
@@ -214,14 +218,18 @@ public class CardService(
         return (mapped, column.BoardId);
     }
 
-    /// <summary>Postgres timestamptz requires UTC kinds; date-only values arrive Unspecified.</summary>
+    /// <summary>
+    /// Postgres timestamptz requires UTC kinds; date-only values arrive Unspecified.
+    /// </summary>
     private static DateTime? ToUtc(DateTime? value) =>
         value is null || value.Value.Kind == DateTimeKind.Utc
             ? value
             : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
 
-    /// <summary>Keeps CompletedAt in lockstep with the state: stamped when the card enters
-    /// "Closed" (preserved while it stays there), cleared when it leaves.</summary>
+    /// <summary>
+    /// Keeps CompletedAt in lockstep with the state: stamped when the card enters
+    /// "Closed" (preserved while it stays there), cleared when it leaves.
+    /// </summary>
     private static void ApplyCompletion(Card card)
     {
         card.CompletedAt = card.State == WorkflowState.ClosedName
@@ -318,9 +326,11 @@ public class CardService(
         return wroteData;
     }
 
-    /// <summary>Applies plugin-contributed field values from the editor into the card's
+    /// <summary>
+    /// Applies plugin-contributed field values from the editor into the card's
     /// plugin state. Only fields advertised by a contributor that is enabled for the card's
-    /// project are accepted; empty values clear the stored field.</summary>
+    /// project are accepted; empty values clear the stored field.
+    /// </summary>
     private void ApplyPluginFields(Card card, Dictionary<string, Dictionary<string, string?>>? fields)
     {
         if (fields is null || fields.Count == 0)
@@ -345,7 +355,9 @@ public class CardService(
         }
     }
 
-    /// <summary>A card may only be assigned to a member of its project; otherwise the assignment is dropped.</summary>
+    /// <summary>
+    /// A card may only be assigned to a member of its project; otherwise the assignment is dropped.
+    /// </summary>
     private async Task<Guid?> ValidateAssigneeAsync(long projectId, Guid? assignedUserId)
     {
         if (assignedUserId is null)
@@ -360,12 +372,16 @@ public class CardService(
         return assignedUserId;
     }
 
-    /// <summary>The card's project id only - for permission gates, which don't need the
-    /// enriched DTO (that costs several queries per call).</summary>
+    /// <summary>
+    /// The card's project id only - for permission gates, which don't need the
+    /// enriched DTO (that costs several queries per call).
+    /// </summary>
     public Task<long?> GetProjectIdAsync(long cardId) => _cardRepository.GetProjectIdAsync(cardId);
 
-    /// <summary>The card's project id and built-in type only - same scalar-lookup rule as above.
-    /// The type is null for a custom type (never an epic-like program item).</summary>
+    /// <summary>
+    /// The card's project id and built-in type only - same scalar-lookup rule as above.
+    /// The type is null for a custom type (never an epic-like program item).
+    /// </summary>
     public async Task<(long ProjectId, CardType? BuiltInType)?> GetProjectAndTypeAsync(long cardId)
     {
         var card = await _cardRepository.GetByIdAsync(cardId);
@@ -378,8 +394,10 @@ public class CardService(
         return card is null ? null : (await EnrichAsync([card]))[0];
     }
 
-    /// <summary>Ref lookup for the human-readable /cards/LAND-1 URLs: project key
-    /// (case-insensitive) + per-project number.</summary>
+    /// <summary>
+    /// Ref lookup for the human-readable /cards/LAND-1 URLs: project key
+    /// (case-insensitive) + per-project number.
+    /// </summary>
     public async Task<CardDto?> GetDtoByRefAsync(string projectKey, int number)
     {
         var all = await _projectGraph.GetAsync();
@@ -635,10 +653,10 @@ public class CardService(
         await ValidateProgramRulesAsync(card);
         await ValidateNoStrandedChildrenAsync(card);
         card.AssignedUserId = await ValidateAssigneeAsync(card.ProjectId, dto.AssignedUserId);
-        if (!string.IsNullOrWhiteSpace(dto.CreatedByName))
-        {
-            card.CreatedByName = dto.CreatedByName.Trim();
-        }
+        // CreatedByName is deliberately absent. Who raised an item is a fact about the past, and an
+        // editable one is worse than no record at all: it reads like provenance while being
+        // reassignable by anyone who can edit the card. The plugin patch path already carried it
+        // across untouched (WorkItemData), so this makes the two agree.
         if (dto.SortOrder.HasValue)
         {
             card.SortOrder = dto.SortOrder;
@@ -924,9 +942,11 @@ public class CardService(
         return (await EnrichAsync([card]))[0];
     }
 
-    /// <summary>Validates a subtask parent for the create path: the parent must be a same-project
+    /// <summary>
+    /// Validates a subtask parent for the create path: the parent must be a same-project
     /// schedulable container the child may sit under (see <see cref="CardHierarchy"/>). Invalid
-    /// parents are dropped (null), mirroring <see cref="ValidateEpicAsync"/>.</summary>
+    /// parents are dropped (null), mirroring <see cref="ValidateEpicAsync"/>.
+    /// </summary>
     private async Task<long?> ValidateParentAsync(long projectId, long childTypeId, long childId, long? parentId)
     {
         if (parentId is null || parentId == childId)
@@ -943,12 +963,16 @@ public class CardService(
         return parentId;
     }
 
-    /// <summary>A card's subtasks (its ParentId children).</summary>
+    /// <summary>
+    /// A card's subtasks (its ParentId children).
+    /// </summary>
     public async Task<IReadOnlyList<CardDto>> GetByParentAsync(long parentId)
         => await EnrichAsync(await _cardRepository.GetByParentAsync(parentId));
 
-    /// <summary>Sets ONLY a card's workflow state (used to check a subtask off) - no full-replace,
-    /// so nothing else is touched. Updates completion and rolls up the parent.</summary>
+    /// <summary>
+    /// Sets ONLY a card's workflow state (used to check a subtask off) - no full-replace,
+    /// so nothing else is touched. Updates completion and rolls up the parent.
+    /// </summary>
     public async Task<CardDto?> SetStateAsync(long id, string state)
     {
         var card = await _cardRepository.GetByIdAsync(id);
@@ -1094,7 +1118,9 @@ public class CardService(
         return true;
     }
 
-    /// <summary>Maps cards to DTOs and fills in assignee display name + comment counts.</summary>
+    /// <summary>
+    /// Maps cards to DTOs and fills in assignee display name + comment counts.
+    /// </summary>
     private async Task<List<CardDto>> EnrichAsync(IReadOnlyList<Card> cards)
     {
         var dtos = cards.Select(_mapper.Map<CardDto>).ToList();

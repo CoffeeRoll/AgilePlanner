@@ -7,7 +7,9 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
     public interface ISprintScopeEventRepository
     {
         Task AddAsync(SprintScopeEvent scopeEvent);
-        /// <summary>All scope changes for a sprint, oldest first.</summary>
+        /// <summary>
+        /// All scope changes for a sprint, oldest first.
+        /// </summary>
         Task<IReadOnlyList<SprintScopeEvent>> GetBySprintAsync(long sprintId);
     }
 }

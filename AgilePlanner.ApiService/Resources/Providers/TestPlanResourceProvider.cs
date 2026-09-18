@@ -82,7 +82,7 @@ public partial class TestPlanResourceProvider(ITestPlanRepository _testPlans) : 
         Provider = ProviderKey,
         Kind = "testplan",
         Uri = $"agileplanner://testplan/{plan.Id}",
-        Title = $"TST-{plan.Number} · {plan.Title}",
+        Title = $"TST-{plan.Number} - {plan.Title}",
         ExternalId = plan.Id.ToString(),
         Status = plan.Status,
         Synced = true,

@@ -19,9 +19,11 @@ public class ResourcesController(
     IResourceService svc,
     IProjectMemberService members) : PlannerControllerBase
 {
-    /// <summary>Registered provider plugins, so UIs can stay provider-agnostic. With a
+    /// <summary>
+    /// Registered provider plugins, so UIs can stay provider-agnostic. With a
     /// projectId the list excludes plugins that project turned off, so plugin UI hides
-    /// per project.</summary>
+    /// per project.
+    /// </summary>
     [HttpGet("providers")]
     public async Task<IActionResult> GetProviders([FromQuery] long? projectId)
     {
@@ -32,8 +34,10 @@ public class ResourcesController(
         return Ok(await svc.GetProvidersAsync(projectId, HttpContext.RequestAborted));
     }
 
-    /// <summary>Typeahead search across provider plugins so users can confirm a reference is
-    /// real before attaching. Hits carry the exact input string to attach.</summary>
+    /// <summary>
+    /// Typeahead search across provider plugins so users can confirm a reference is
+    /// real before attaching. Hits carry the exact input string to attach.
+    /// </summary>
     [HttpGet("search")]
     public async Task<IActionResult> Search([FromQuery] long projectId, [FromQuery] string q, CancellationToken ct)
     {
@@ -48,7 +52,9 @@ public class ResourcesController(
         return Ok(await svc.SearchAsync(projectId, q, ct));
     }
 
-    /// <summary>Resolves raw input to a preview without persisting anything.</summary>
+    /// <summary>
+    /// Resolves raw input to a preview without persisting anything.
+    /// </summary>
     [HttpPost("resolve")]
     public async Task<IActionResult> Resolve(ResolveResourceRequestDto dto, CancellationToken ct)
     {
@@ -155,7 +161,9 @@ public class ResourcesController(
         return deleted ? NoContent() : NotFound();
     }
 
-    /// <summary>The ref's live body via its provider plugin (e.g. an external page's markdown).</summary>
+    /// <summary>
+    /// The ref's live body via its provider plugin (e.g. an external page's markdown).
+    /// </summary>
     [HttpGet("{refId:long}/content")]
     public async Task<IActionResult> GetContent(long refId, CancellationToken ct)
     {
@@ -172,7 +180,9 @@ public class ResourcesController(
         return content is null ? NotFound() : Ok(content);
     }
 
-    /// <summary>Re-reads live metadata (title/status) for a ref through its provider.</summary>
+    /// <summary>
+    /// Re-reads live metadata (title/status) for a ref through its provider.
+    /// </summary>
     [HttpPost("{refId:long}/refresh")]
     public async Task<IActionResult> Refresh(long refId, CancellationToken ct)
     {

@@ -95,7 +95,9 @@ public class PluginPendingRestartTests
     // The distinction the bug turned on
     // -----------------------------------------------------------------------------------------
 
-    /// <summary>A loaded plugin, in a directory named the way activation names them.</summary>
+    /// <summary>
+    /// A loaded plugin, in a directory named the way activation names them.
+    /// </summary>
     private static LoadedPlugin InVersionedDirectory(string version)
     {
         // A REAL assembly, so AssemblyName is whatever the runtime actually reports rather than

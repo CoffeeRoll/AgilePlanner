@@ -1,5 +1,11 @@
 # Plugin activation: how a version becomes the live one
 
+> **Status:** Implemented - Enable/disable without a restart.
+
+> **Historical note.** Mattermost was removed from the product in August 2026. It is still named below;
+> those mentions are history, not current state. The five bundled plugins are Gitea,
+> Jenkins, Wiki.js, Planning poker and Triage.
+
 ## Status
 
 **Implemented.** `PluginState.cs` holds the pointer, `PluginInstaller.Activate` writes and swaps it,

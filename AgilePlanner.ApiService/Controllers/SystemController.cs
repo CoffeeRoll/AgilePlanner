@@ -29,7 +29,9 @@ public class SystemController(
     IEnumerable<IResourceProvider> allProviders,
     Resources.PluginGrantStore grants) : PlannerControllerBase
 {
-    /// <summary>Projects a catalogued plugin plus its capability request and approval state.</summary>
+    /// <summary>
+    /// Projects a catalogued plugin plus its capability request and approval state.
+    /// </summary>
     private async Task<PluginStateDto> ToDtoAsync(Resources.LoadedPlugin plugin, bool enabled, CancellationToken ct)
     {
         var manifest = plugin.Capabilities;
@@ -39,6 +41,8 @@ public class SystemController(
             Name = plugin.Name,
             AssemblyName = plugin.AssemblyName,
             Enabled = enabled,
+            // Three parts: assembly versions are always four, and the fourth is noise here.
+            Version = plugin.Assembly.GetName().Version?.ToString(3),
             // The unfiltered provider set - the gate would hide disabled plugins' providers.
             ProviderKeys = allProviders
                 .Where(p => p.GetType().Assembly == plugin.Assembly)

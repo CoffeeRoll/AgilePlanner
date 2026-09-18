@@ -33,16 +33,22 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// </remarks>
         Task<EpicsResultDto> GetEpicsAsync(long projectId);
 
-        /// <summary>The work inside one epic - or, with a null epicId, the work in no epic at all
-        /// (the bucket where things go missing). Same predicate as the roll-up.</summary>
+        /// <summary>
+        /// The work inside one epic - or, with a null epicId, the work in no epic at all
+        /// (the bucket where things go missing). Same predicate as the roll-up.
+        /// </summary>
         Task<IReadOnlyList<CardDto>> GetEpicItemsAsync(long projectId, long? epicId);
 
-        /// <summary>The project's archive: soft-deleted cards, or closed work.</summary>
+        /// <summary>
+        /// The project's archive: soft-deleted cards, or closed work.
+        /// </summary>
         Task<IReadOnlyList<CardDto>> GetArchivedAsync(long projectId, bool deleted);
 
-        /// <summary>The project owning a DELETED card - the permission gate for restore, which by
+        /// <summary>
+        /// The project owning a DELETED card - the permission gate for restore, which by
         /// definition acts on rows every other lookup hides (so <c>GetProjectIdAsync</c> returns
-        /// null for them and would refuse every restore).</summary>
+        /// null for them and would refuse every restore).
+        /// </summary>
         Task<long?> GetDeletedProjectIdAsync(long id);
 
         /// <summary>
@@ -57,18 +63,24 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<CardDto?> RestoreAsync(long id);
         Task<IReadOnlyList<CardDto>> GetBySprintAsync(long sprintId);
         Task<long?> GetProjectIdAsync(long cardId);
-        /// <summary>The card's project id and built-in type only - for permission gates, which
-        /// don't need the enriched DTO. The type is null for a custom type.</summary>
+        /// <summary>
+        /// The card's project id and built-in type only - for permission gates, which
+        /// don't need the enriched DTO. The type is null for a custom type.
+        /// </summary>
         Task<(long ProjectId, CardType? BuiltInType)?> GetProjectAndTypeAsync(long cardId);
         Task<CardDto?> GetDtoAsync(long id);
-        /// <summary>Ref lookup ("LAND-1"): project key (case-insensitive) + number.</summary>
+        /// <summary>
+        /// Ref lookup ("LAND-1"): project key (case-insensitive) + number.
+        /// </summary>
         Task<CardDto?> GetDtoByRefAsync(string projectKey, int number);
         Task<CardDto?> MoveAsync(long id, MoveCardDto move);
         Task<CardDto?> ReorderAsync(long id, ReorderCardDto dto);
         Task<CardDto?> ScheduleAsync(long id, ScheduleCardDto dto);
         Task<IReadOnlyList<CardDto>> SearchAsync(long projectId, string term, long? typeId, int limit);
         Task<IReadOnlyList<CardDto>> SearchAcrossAsync(IReadOnlyCollection<long> projectIds, string term, long? typeId, int limit);
-        /// <summary>Advanced search (filters + sort + paging) over a pre-resolved project scope.</summary>
+        /// <summary>
+        /// Advanced search (filters + sort + paging) over a pre-resolved project scope.
+        /// </summary>
         Task<QueryCardsResultDto> QueryAsync(Repositories.Interfaces.CardQuery query);
         Task<CardDto?> SetFlagsAsync(long id, FlagCardDto dto);
         Task<CardDto?> UpdateAsync(long id, UpdateCardDto dto);

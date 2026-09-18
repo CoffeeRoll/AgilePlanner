@@ -1,9 +1,14 @@
 # Card Types, Capabilities, and Containment — Design & Plan
 
+> **Status:** Implemented - Custom types, capabilities and subtasks all shipped.
+
 ## Status
 
-Planning. No code written yet. This spec turns three related goals into a sequenced,
-shippable plan:
+**Implemented.** All three goals below shipped: `CardTypeDefinition` is the source of truth,
+custom per-project types exist, and Subtask is a built-in type. The plan below is kept as the
+record of the design and the decisions (D1-D6) it settled.
+
+This spec turned three related goals into a sequenced, shippable plan:
 
 1. **Behavior driven by role, not scattered type checks** — today ~105 sites filter epics /
    milestones / program-epics out of something (`isWorkItem`, `type !== Epic`, …), and nothing

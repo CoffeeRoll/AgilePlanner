@@ -1,5 +1,15 @@
 # Plugin publishing and repository split
 
+> **Status:** Implemented - Building and publishing plugin packages.
+
+> **Historical note.** Mattermost was removed from the product in August 2026. It is still named below;
+> those mentions are history, not current state. The five bundled plugins are Gitea,
+> Jenkins, Wiki.js, Planning poker and Triage.
+> 
+> The `deploy/` directory referenced below no longer exists. The compose bundle moved to
+> the `AgilePlanner.Deployments` repository and Kubernetes is covered by
+> `ChartDeployment.md`.
+
 How plugins get built, versioned and distributed once they no longer live in this repository —
 what gets published, where each file ends up, and what has to change before any of it can move.
 

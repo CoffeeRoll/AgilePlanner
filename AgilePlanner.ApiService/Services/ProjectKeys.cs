@@ -16,10 +16,14 @@ namespace AgilePlanner.ApiService.Services;
 /// </remarks>
 public static class ProjectKeys
 {
-    /// <summary>Keys are short because they prefix every card ref ("AGP-42").</summary>
+    /// <summary>
+    /// Keys are short because they prefix every card ref ("AGP-42").
+    /// </summary>
     public const int MaxLength = 6;
 
-    /// <summary>The fallback when a name yields no usable letters at all.</summary>
+    /// <summary>
+    /// The fallback when a name yields no usable letters at all.
+    /// </summary>
     public const string Fallback = "PRJ";
 
     /// <summary>

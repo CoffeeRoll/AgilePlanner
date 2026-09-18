@@ -144,7 +144,9 @@ public class ResourceService(
         return refs.ToDictionary(kv => kv.Key, kv => _mapper.Map<ResourceRefDto>(kv.Value));
     }
 
-    /// <summary>Shared edge listing for any subject node (card, requirement, future types).</summary>
+    /// <summary>
+    /// Shared edge listing for any subject node (card, requirement, future types).
+    /// </summary>
     private async Task<IReadOnlyList<ResourceLinkDto>> GetForSubjectAsync(long projectId, string subjectUri)
     {
         var subjectRef = await _resources.GetRefByUriAsync(projectId, subjectUri);
@@ -184,7 +186,9 @@ public class ResourceService(
         return result;
     }
 
-    /// <summary>Shared attach: resolve input, upsert the target node, create the edge.</summary>
+    /// <summary>
+    /// Shared attach: resolve input, upsert the target node, create the edge.
+    /// </summary>
     private async Task<ResourceLinkDto?> AttachAsync(
         long projectId, ResourceRef sourceRef, AttachResourceDto dto, string createdBy, CancellationToken ct)
     {
@@ -352,7 +356,9 @@ public class ResourceService(
 
     // ---- internals ----
 
-    /// <summary>Plugins get a read-only snapshot, never the persistence entity.</summary>
+    /// <summary>
+    /// Plugins get a read-only snapshot, never the persistence entity.
+    /// </summary>
     private static ResourceRefSnapshot ToSnapshot(ResourceRef r) => new()
     {
         Provider = r.Provider,
@@ -369,8 +375,10 @@ public class ResourceService(
 
     private static string RequirementUri(long requirementId) => $"agileplanner://requirement/{requirementId}";
 
-    /// <summary>Cards join the graph lazily: their node is created the first time they
-    /// reference (or are referenced by) something.</summary>
+    /// <summary>
+    /// Cards join the graph lazily: their node is created the first time they
+    /// reference (or are referenced by) something.
+    /// </summary>
     private async Task<ResourceRef> EnsureCardRefAsync(Card card, string createdBy, CancellationToken ct)
     {
         var existing = await _resources.GetRefByUriAsync(card.ProjectId, CardUri(card.Id));
@@ -385,7 +393,7 @@ public class ResourceService(
             Provider = "card",
             Kind = "card",
             Uri = CardUri(card.Id),
-            Title = $"{project?.Key}-{card.Number} · {card.Title}",
+            Title = $"{project?.Key}-{card.Number} - {card.Title}",
             ExternalId = card.Id.ToString(),
             Status = card.State,
             Synced = true,

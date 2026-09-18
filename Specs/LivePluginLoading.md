@@ -1,5 +1,7 @@
 # Installing plugins without a restart
 
+> **Status:** Design - Not built. Load a plugin without restarting the API.
+
 ## Status
 
 Design. No code changed. Three pieces, and the ORDER has been decided: keep the restart, make it

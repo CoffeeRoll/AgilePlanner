@@ -65,8 +65,10 @@ public class WorkflowService(
         return _mapper.Map<WorkflowStateDto>(state);
     }
 
-    /// <summary>Deletes an intermediate state. Cards in it keep the state name and surface
-    /// in the board's orphan list. Returns false when the state is fixed or not in the project.</summary>
+    /// <summary>
+    /// Deletes an intermediate state. Cards in it keep the state name and surface
+    /// in the board's orphan list. Returns false when the state is fixed or not in the project.
+    /// </summary>
     public async Task<bool> DeleteAsync(long projectId, long stateId)
     {
         var state = await _states.GetByIdAsync(stateId);
@@ -84,8 +86,10 @@ public class WorkflowService(
         return states.Count == 0 ? await SeedAsync(projectId, cardTypeId) : states;
     }
 
-    /// <summary>First read of a workflow: create New/Closed plus intermediates taken from the
-    /// project's board columns, so the default workflow matches the board the team already uses.</summary>
+    /// <summary>
+    /// First read of a workflow: create New/Closed plus intermediates taken from the
+    /// project's board columns, so the default workflow matches the board the team already uses.
+    /// </summary>
     private async Task<IReadOnlyList<WorkflowState>> SeedAsync(long projectId, long cardTypeId)
     {
         var seeded = new List<WorkflowState>

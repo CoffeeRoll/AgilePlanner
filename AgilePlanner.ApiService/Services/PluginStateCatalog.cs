@@ -25,17 +25,21 @@ namespace AgilePlanner.ApiService.Services;
 /// </remarks>
 public class PluginStateCatalog(IEnumerable<ICardFieldContributor> _contributors, PluginGate _gate)
 {
-    /// <summary>The contributor for a key that is installed AND enabled for the project, or null.
+    /// <summary>
+    /// The contributor for a key that is installed AND enabled for the project, or null.
     /// Both halves matter: a project admin turning a plugin off is as good a reason not to write
-    /// its data as the plugin being absent.</summary>
+    /// its data as the plugin being absent.
+    /// </summary>
     public ICardFieldContributor? Find(string key, long projectId) =>
         _contributors.FirstOrDefault(c =>
             string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase) &&
             _gate.IsEnabledForProject(c, projectId));
 
-    /// <summary>Narrows one section of plugin state to the fields its contributor declared,
+    /// <summary>
+    /// Narrows one section of plugin state to the fields its contributor declared,
     /// ready for <see cref="PluginStateWriter.Merge"/>. An import is a client-supplied payload; it
-    /// must not be a way around the rule that a plugin can only store what it advertised.</summary>
+    /// must not be a way around the rule that a plugin can only store what it advertised.
+    /// </summary>
     public IReadOnlyDictionary<string, object?> AcceptDeclared(
         ICardFieldContributor contributor, IReadOnlyDictionary<string, string?> values) =>
         PluginStateWriter.AcceptDeclared(contributor.Fields, values);
@@ -86,8 +90,10 @@ public class PluginStateCatalog(IEnumerable<ICardFieldContributor> _contributors
         return manifest.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    /// <summary>The version the plugin package was published at, read from the assembly that
-    /// contributes the fields - the same source the installed-plugins list reports.</summary>
+    /// <summary>
+    /// The version the plugin package was published at, read from the assembly that
+    /// contributes the fields - the same source the installed-plugins list reports.
+    /// </summary>
     private static string? VersionOf(ICardFieldContributor contributor) =>
         contributor.GetType().Assembly.GetName().Version?.ToString(3);
 }

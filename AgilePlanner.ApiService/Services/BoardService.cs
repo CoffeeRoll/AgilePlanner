@@ -19,9 +19,11 @@ public class BoardService(
     IMapper _mapper,
     ILogger<BoardService> _logger) : IBoardService
 {
-    /// <summary>Returns the sprint's own board (its columns), creating it on first access -
+    /// <summary>
+    /// Returns the sprint's own board (its columns), creating it on first access -
     /// copying the project board's columns, or the type template as a fallback. Each sprint
-    /// board is independent, so editing one sprint's columns never affects another's.</summary>
+    /// board is independent, so editing one sprint's columns never affects another's.
+    /// </summary>
     public async Task<BoardDto?> GetOrCreateForSprintAsync(long sprintId, string createdBy)
     {
         var existing = await _boardRepository.GetBySprintAsync(sprintId);

@@ -21,7 +21,9 @@ public class PluginContractVersionTests
 {
     private static AssemblyName Ref(string name, string version) => new(name) { Version = new Version(version) };
 
-    /// <summary>A host that has every gated assembly at the given version.</summary>
+    /// <summary>
+    /// A host that has every gated assembly at the given version.
+    /// </summary>
     private static Func<string, Version?> HostAt(string version) => _ => new Version(version);
 
     [Fact]

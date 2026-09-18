@@ -8,8 +8,10 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Controllers;
 
-/// <summary>Per-project, per-card-type workflow states. Anyone with project access can read
-/// the workflow; only project admins can change it.</summary>
+/// <summary>
+/// Per-project, per-card-type workflow states. Anyone with project access can read
+/// the workflow; only project admins can change it.
+/// </summary>
 [ApiController]
 [Authorize]
 [Route("api/v1/projects/{projectId:long}/workflow")]

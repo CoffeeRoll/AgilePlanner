@@ -1,5 +1,11 @@
 # Packaging the contracts a plugin compiles against
 
+> **Status:** Implemented - How the contract assemblies are packaged and versioned.
+
+> **Historical note.** Mattermost was removed from the product in August 2026. It is still named below;
+> those mentions are history, not current state. The five bundled plugins are Gitea,
+> Jenkins, Wiki.js, Planning poker and Triage.
+
 **Status:** both questions are settled. `AgilePlanner.Dtos` ships whole; the SDK is split into a
 contract package and a data package. Implemented.
 **Relates to:** Specs/PluginPublishing.md, which owns the publishing sequence.

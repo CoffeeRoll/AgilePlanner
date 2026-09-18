@@ -65,8 +65,10 @@ public class TestPlansController(
         return updated is null ? NotFound() : Ok(updated);
     }
 
-    /// <summary>Replaces the plan's ordered step list - the editor always saves it whole
-    /// (existing ids updated, missing removed, new added).</summary>
+    /// <summary>
+    /// Replaces the plan's ordered step list - the editor always saves it whole
+    /// (existing ids updated, missing removed, new added).
+    /// </summary>
     [HttpPut("{id:long}/steps")]
     public async Task<IActionResult> SaveSteps(long id, SaveTestPlanStepsDto dto)
     {

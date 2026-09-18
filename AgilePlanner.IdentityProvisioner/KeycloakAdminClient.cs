@@ -88,7 +88,9 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         _logger.LogInformation("Created realm '{Realm}'.", realm);
     }
 
-    /// <summary>Ensures a client scope exists; returns its id.</summary>
+    /// <summary>
+    /// Ensures a client scope exists; returns its id.
+    /// </summary>
     public async Task<string> EnsureClientScopeAsync(string realm, string scopeName, CancellationToken ct)
     {
         var scopes = await _http.GetFromJsonAsync<JsonArray>(
@@ -123,7 +125,9 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         return created["id"]!.GetValue<string>();
     }
 
-    /// <summary>Ensures the public web client exists with PKCE and an audience mapper.</summary>
+    /// <summary>
+    /// Ensures the public web client exists with PKCE and an audience mapper.
+    /// </summary>
     public async Task EnsureWebClientAsync(
         string realm, string clientId, string scopeId, string scopeName, string apiAudience, CancellationToken ct)
     {
@@ -310,10 +314,14 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         }
     }
 
-    /// <summary>Sets a single-valued user attribute if it is not already present (kept stable
+    /// <summary>
+    /// Sets a single-valued user attribute if it is not already present (kept stable
     /// once assigned). Used to give each user the "gitea_username" the Gitea SSO
-    /// needs.</summary>
-    /// <summary>Assigns a per-user attribute if it has none. Returns true when it wrote one.</summary>
+    /// needs.
+    /// </summary>
+    /// <summary>
+    /// Assigns a per-user attribute if it has none. Returns true when it wrote one.
+    /// </summary>
     public async Task<bool> EnsureUserAttributeAsync(string realm, string userId, string key, string value, CancellationToken ct)
     {
         using var get = await _http.GetAsync($"/admin/realms/{realm}/users/{userId}", ct);
@@ -343,7 +351,9 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         return true;
     }
 
-    /// <summary>Ensures a realm role exists; returns its representation.</summary>
+    /// <summary>
+    /// Ensures a realm role exists; returns its representation.
+    /// </summary>
     public async Task<JsonObject> EnsureRealmRoleAsync(string realm, string roleName, CancellationToken ct)
     {
         using var existing = await _http.GetAsync(
@@ -364,7 +374,9 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         return (await created.Content.ReadFromJsonAsync<JsonObject>(cancellationToken: ct))!;
     }
 
-    /// <summary>Ensures the user exists with the given password; returns the user id.</summary>
+    /// <summary>
+    /// Ensures the user exists with the given password; returns the user id.
+    /// </summary>
     /// <summary>
     /// Every user in the realm, as (id, username) pairs. Paged, because the admin API caps a
     /// single response and silently returns only the first page.

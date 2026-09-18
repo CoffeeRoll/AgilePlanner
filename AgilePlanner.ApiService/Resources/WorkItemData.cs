@@ -252,6 +252,7 @@ internal sealed class WorkItemData(PluginCallContext _ctx) : IWorkItemData
         AllocatedMinutes = current.AllocatedMinutes,
         SpentMinutes = current.SpentMinutes,
         AssignedUserId = current.AssignedUserId,
-        CreatedByName = current.CreatedByName,
+        // CreatedByName is not here because it is no longer on the DTO: the server never changes a
+        // card's creator, so there is nothing to carry across to protect it.
     };
 }

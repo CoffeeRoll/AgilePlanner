@@ -59,7 +59,9 @@ public class ProjectService(
         return dtos;
     }
 
-    /// <summary>Ids of projects any signed-in user may view read-only.</summary>
+    /// <summary>
+    /// Ids of projects any signed-in user may view read-only.
+    /// </summary>
     public async Task<IReadOnlyList<long>> PublicProjectIdsAsync()
         => (await _projectRepository.GetAllAsync()).Where(p => p.IsPublic).Select(p => p.Id).ToList();
 
@@ -86,8 +88,10 @@ public class ProjectService(
         return _mapper.Map<ProjectDto>(project);
     }
 
-    /// <summary>Seeds the feature flags from the project type. The type is only a starting
-    /// template - admins can toggle every feature afterwards in project settings.</summary>
+    /// <summary>
+    /// Seeds the feature flags from the project type. The type is only a starting
+    /// template - admins can toggle every feature afterwards in project settings.
+    /// </summary>
     private static void ApplyFeatureTemplate(Project project)
     {
         switch (project.Type)
@@ -113,7 +117,6 @@ public class ProjectService(
                 project.EnableStoryPoints = false;
                 project.EnableReports = false;
                 project.EnableGantt = false;
-                project.DefaultCardType = CardType.Bug;
                 break;
             case ProjectType.Program:
                 // Pure planning/visibility environment: the timeline is the only tool.
@@ -123,7 +126,6 @@ public class ProjectService(
                 project.EnableReports = false;
                 project.EnableTestPlans = false;
                 project.EnableGantt = true;
-                project.DefaultCardType = CardType.ProgramEpic;
                 break;
                 // Generic keeps everything enabled (the entity defaults).
         }
@@ -284,11 +286,6 @@ public class ProjectService(
         if (dto.EnableTestPlans is bool testPlans)
         {
             project.EnableTestPlans = testPlans;
-        }
-
-        if (dto.DefaultCardType is int defaultType)
-        {
-            project.DefaultCardType = (CardType)defaultType;
         }
 
         if (dto.DisabledPlugins is not null)

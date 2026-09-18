@@ -59,7 +59,9 @@ public class UserProvisioningTests : IDisposable
         Assert.Equal("Doe", user.LastName);
     }
 
-    /// <summary>Provisioning is identity only - it must not hand out any access.</summary>
+    /// <summary>
+    /// Provisioning is identity only - it must not hand out any access.
+    /// </summary>
     [Fact]
     public async Task A_provisioned_user_gets_no_memberships_and_no_creator_rights()
     {
@@ -82,7 +84,9 @@ public class UserProvisioningTests : IDisposable
         Assert.Single(_db.Users);
     }
 
-    /// <summary>A rename in Keycloak must follow the subject, not create a second person.</summary>
+    /// <summary>
+    /// A rename in Keycloak must follow the subject, not create a second person.
+    /// </summary>
     [Fact]
     public async Task A_renamed_user_keeps_their_profile()
     {
@@ -171,7 +175,9 @@ public class UserProvisioningTests : IDisposable
         Assert.Equal("jane@example.com", _db.Users.Single().Username);
     }
 
-    /// <summary>An anonymous or subject-less principal is nobody, and creates nobody.</summary>
+    /// <summary>
+    /// An anonymous or subject-less principal is nobody, and creates nobody.
+    /// </summary>
     [Fact]
     public async Task A_principal_without_a_subject_provisions_nothing()
     {

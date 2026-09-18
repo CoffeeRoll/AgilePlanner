@@ -32,8 +32,10 @@ public class CardsController(
         return projectId is not null && await CanEditProject(projectId.Value);
     }
 
-    /// <summary>Program-level planning rights on someone else's card: editors of an ANCESTOR
-    /// PROGRAM may schedule epic-level items and assign Program Epic parents - nothing else.</summary>
+    /// <summary>
+    /// Program-level planning rights on someone else's card: editors of an ANCESTOR
+    /// PROGRAM may schedule epic-level items and assign Program Epic parents - nothing else.
+    /// </summary>
     private async Task<bool> CanPlanCardViaProgram(long cardId)
     {
         var card = await svc.GetProjectAndTypeAsync(cardId);
@@ -518,8 +520,10 @@ public class CardsController(
     /// Brings a deleted card back, to the backlog - the recovery the settings page and the delete
     /// dialog have always promised.
     /// </summary>
-    /// <remarks>The gate resolves the project from the DELETED row: the usual card lookup filters
-    /// soft-deleted cards out, so it would refuse every restore.</remarks>
+    /// <remarks>
+    /// The gate resolves the project from the DELETED row: the usual card lookup filters
+    /// soft-deleted cards out, so it would refuse every restore.
+    /// </remarks>
     [HttpPost("{id:long}/restore")]
     public async Task<IActionResult> Restore(long id)
     {

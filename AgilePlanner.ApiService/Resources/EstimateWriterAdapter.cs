@@ -12,11 +12,15 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>The one core mutation plugins may perform: writing an agreed estimate onto a work
-/// item. Deliberately a field-level update - nothing else on the card is touched.</summary>
-/// <remarks>Note what this does NOT do, and why it is superseded: it writes through the repository,
+/// <summary>
+/// The one core mutation plugins may perform: writing an agreed estimate onto a work
+/// item. Deliberately a field-level update - nothing else on the card is touched.
+/// </summary>
+/// <remarks>
+/// Note what this does NOT do, and why it is superseded: it writes through the repository,
 /// so it bypasses the card service's invariants and lifecycle hooks, and it takes the actor as a
-/// STRING with no principal to check anything against.</remarks>
+/// STRING with no principal to check anything against.
+/// </remarks>
 [Obsolete("Backs the obsolete IEstimateWriter. New code uses IPluginData<TPlugin>.")]
 public sealed class EstimateWriterAdapter(
     ICardRepository _cards,

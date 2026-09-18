@@ -52,8 +52,10 @@ public static class InMemoryDb
         }
     }
 
-    /// <summary>A context over an isolated store. Pass a name unique to the test (its own name works)
-    /// so tests can't see each other's rows.</summary>
+    /// <summary>
+    /// A context over an isolated store. Pass a name unique to the test (its own name works)
+    /// so tests can't see each other's rows.
+    /// </summary>
     public static ApplicationDbContext NewContext(string name) =>
         new TestContext(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseInMemoryDatabase(name)

@@ -14,22 +14,32 @@ namespace AgilePlanner.PluginSdk;
 /// </summary>
 public interface IResourceProvider
 {
-    /// <summary>Stable unique key, stored on every ref this provider resolves (e.g. "mytool").</summary>
+    /// <summary>
+    /// Stable unique key, stored on every ref this provider resolves (e.g. "mytool").
+    /// </summary>
     string Key { get; }
 
     string DisplayName { get; }
 
-    /// <summary>Resolution order: lower runs first. Catch-all providers use a high value.</summary>
+    /// <summary>
+    /// Resolution order: lower runs first. Catch-all providers use a high value.
+    /// </summary>
     int Priority { get; }
 
-    /// <summary>Resource kinds this provider can produce, for provider-agnostic UIs.</summary>
+    /// <summary>
+    /// Resource kinds this provider can produce, for provider-agnostic UIs.
+    /// </summary>
     IReadOnlyList<string> Kinds { get; }
 
-    /// <summary>Human hint describing what input this provider understands.</summary>
+    /// <summary>
+    /// Human hint describing what input this provider understands.
+    /// </summary>
     string InputHint { get; }
 
-    /// <summary>Cheap syntactic check - no I/O. The registry only calls
-    /// <see cref="ResolveAsync"/> on providers that claim the input.</summary>
+    /// <summary>
+    /// Cheap syntactic check - no I/O. The registry only calls
+    /// <see cref="ResolveAsync"/> on providers that claim the input.
+    /// </summary>
     bool CanResolve(string input);
 
     /// <summary>
@@ -40,12 +50,16 @@ public interface IResourceProvider
     /// </summary>
     Task<ResourceDescriptor?> ResolveAsync(string input, long projectId, CancellationToken ct);
 
-    /// <summary>Re-reads live metadata for an existing ref (title/status/metadata), or null
-    /// when nothing could be fetched (caller keeps the cached values).</summary>
+    /// <summary>
+    /// Re-reads live metadata for an existing ref (title/status/metadata), or null
+    /// when nothing could be fetched (caller keeps the cached values).
+    /// </summary>
     Task<ResourceDescriptor?> RefreshAsync(ResourceRefSnapshot current, CancellationToken ct);
 
-    /// <summary>Browser-facing base URL of the provider's backing service, when it has one.
-    /// UIs use it for provider-specific actions.</summary>
+    /// <summary>
+    /// Browser-facing base URL of the provider's backing service, when it has one.
+    /// UIs use it for provider-specific actions.
+    /// </summary>
     string? PublicBaseUrl => null;
 
     /// <summary>
@@ -85,18 +99,24 @@ public interface IResourceProvider
         => Task.FromResult<ResourceContent?>(null);
 }
 
-/// <summary>A provider search hit: the descriptor to preview plus the exact input string
-/// that, when attached, resolves back to this resource.</summary>
+/// <summary>
+/// A provider search hit: the descriptor to preview plus the exact input string
+/// that, when attached, resolves back to this resource.
+/// </summary>
 public sealed class ResourceSearchHit
 {
     public required string Input { get; init; }
     public required ResourceDescriptor Descriptor { get; init; }
 }
 
-/// <summary>A resource's renderable body, as served by its provider.</summary>
+/// <summary>
+/// A resource's renderable body, as served by its provider.
+/// </summary>
 public sealed class ResourceContent
 {
-    /// <summary>Body format; currently always "markdown".</summary>
+    /// <summary>
+    /// Body format; currently always "markdown".
+    /// </summary>
     public required string Format { get; init; }
 
     public required string Body { get; init; }

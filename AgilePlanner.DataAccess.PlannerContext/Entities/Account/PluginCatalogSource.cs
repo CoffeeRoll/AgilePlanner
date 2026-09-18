@@ -21,8 +21,10 @@ public class PluginCatalogSource
 {
     public long Id { get; set; }
 
-    /// <summary>The catalog document's URL. Unique, so adding the same one twice is idempotent
-    /// rather than a duplicate row that lists every plugin twice.</summary>
+    /// <summary>
+    /// The catalog document's URL. Unique, so adding the same one twice is idempotent
+    /// rather than a duplicate row that lists every plugin twice.
+    /// </summary>
     public string Url { get; set; } = string.Empty;
 
     public DateTime AddedAt { get; set; }

@@ -16,21 +16,29 @@ public class PluginSetting
 {
     public long Id { get; set; }
 
-    /// <summary>The plugin's <c>IAgilePlannerPlugin.Name</c> - the same string the enable switch
-    /// and capability grants key on.</summary>
+    /// <summary>
+    /// The plugin's <c>IAgilePlannerPlugin.Name</c> - the same string the enable switch
+    /// and capability grants key on.
+    /// </summary>
     public string PluginName { get; set; } = string.Empty;
 
-    /// <summary>The project this value applies to, or null for the system-wide value. Null is
-    /// what makes the two scopes one table: resolution reads the project row, then this one.</summary>
+    /// <summary>
+    /// The project this value applies to, or null for the system-wide value. Null is
+    /// what makes the two scopes one table: resolution reads the project row, then this one.
+    /// </summary>
     public long? ProjectId { get; set; }
 
-    /// <summary>Matches a <c>PluginSettingField.Key</c> in the plugin's declared schema. A row
+    /// <summary>
+    /// Matches a <c>PluginSettingField.Key</c> in the plugin's declared schema. A row
     /// whose key is no longer declared is ignored on read rather than deleted, so downgrading a
-    /// plugin does not discard its configuration.</summary>
+    /// plugin does not discard its configuration.
+    /// </summary>
     public string Key { get; set; } = string.Empty;
 
-    /// <summary>The stored value. Ciphertext when <see cref="IsSecret"/> - see PluginSettingsStore,
-    /// which is the only thing that should read this property directly.</summary>
+    /// <summary>
+    /// The stored value. Ciphertext when <see cref="IsSecret"/> - see PluginSettingsStore,
+    /// which is the only thing that should read this property directly.
+    /// </summary>
     public string Value { get; set; } = string.Empty;
 
     /// <summary>

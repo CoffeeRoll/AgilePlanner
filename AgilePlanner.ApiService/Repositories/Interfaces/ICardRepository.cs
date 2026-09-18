@@ -5,21 +5,33 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories.Interfaces
 {
-    /// <summary>Filters for the advanced card search. ProjectIds is the ACCESS SCOPE - the
-    /// caller must have resolved it to projects the user may read before querying.</summary>
+    /// <summary>
+    /// Filters for the advanced card search. ProjectIds is the ACCESS SCOPE - the
+    /// caller must have resolved it to projects the user may read before querying.
+    /// </summary>
     public sealed class CardQuery
     {
         public required IReadOnlyCollection<long> ProjectIds { get; init; }
-        /// <summary>Matches the title (contains) or a card ref/number ("AGP-42" or "42").</summary>
+        /// <summary>
+        /// Matches the title (contains) or a card ref/number ("AGP-42" or "42").
+        /// </summary>
         public string? Term { get; init; }
-        /// <summary>Card type id filter (a built-in enum value or a custom type's row id).</summary>
+        /// <summary>
+        /// Card type id filter (a built-in enum value or a custom type's row id).
+        /// </summary>
         public long? TypeId { get; init; }
-        /// <summary>Workflow state name (case-insensitive exact match).</summary>
+        /// <summary>
+        /// Workflow state name (case-insensitive exact match).
+        /// </summary>
         public string? State { get; init; }
         public Guid? AssignedUserId { get; init; }
-        /// <summary>Exact tag match.</summary>
+        /// <summary>
+        /// Exact tag match.
+        /// </summary>
         public string? Tag { get; init; }
-        /// <summary>updated (default) | created | due | priority | title.</summary>
+        /// <summary>
+        /// updated (default) | created | due | priority | title.
+        /// </summary>
         public string? Sort { get; init; }
         public bool Descending { get; init; } = true;
         public int Offset { get; init; }
@@ -44,12 +56,16 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
 
     public interface ICardRepository : IRepository<Card>
     {
-        /// <summary>Per-sprint roll-ups for one project, in ONE grouped query. Sprints with no cards
-        /// are absent (callers read that as empty).</summary>
+        /// <summary>
+        /// Per-sprint roll-ups for one project, in ONE grouped query. Sprints with no cards
+        /// are absent (callers read that as empty).
+        /// </summary>
         Task<IReadOnlyDictionary<long, ContainerCounts>> GetSprintRollupsAsync(long projectId);
 
-        /// <summary>The WORK inside one epic, or - with a null epicId - the work belonging to no
-        /// epic at all. Uses the same predicate as the roll-up, so the list and the count agree.</summary>
+        /// <summary>
+        /// The WORK inside one epic, or - with a null epicId - the work belonging to no
+        /// epic at all. Uses the same predicate as the roll-up, so the list and the count agree.
+        /// </summary>
         Task<IReadOnlyList<Card>> GetEpicItemsAsync(long projectId, long? epicId);
 
         /// <summary>
@@ -64,21 +80,29 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         /// </remarks>
         Task<IReadOnlyList<Card>> GetDeletedByProjectAsync(long projectId);
 
-        /// <summary>A deleted card by id, for restore. Null when it does not exist or is not
-        /// deleted - a live card is not something restore should touch.</summary>
+        /// <summary>
+        /// A deleted card by id, for restore. Null when it does not exist or is not
+        /// deleted - a live card is not something restore should touch.
+        /// </summary>
         Task<Card?> GetDeletedByIdAsync(long id);
 
-        /// <summary>Closed work: completed, not deleted, and not a container or marker - the same
-        /// notion of "work" the epic roll-up uses, so "closed" means one thing across pages.</summary>
+        /// <summary>
+        /// Closed work: completed, not deleted, and not a container or marker - the same
+        /// notion of "work" the epic roll-up uses, so "closed" means one thing across pages.
+        /// </summary>
         Task<IReadOnlyList<Card>> GetClosedByProjectAsync(long projectId);
 
-        /// <summary>Per-epic roll-ups for one project, in ONE grouped query. The <b>0 key</b> is the
+        /// <summary>
+        /// Per-epic roll-ups for one project, in ONE grouped query. The <b>0 key</b> is the
         /// "no epic" bucket - work belonging to no container - which comes from the same pass so it
-        /// cannot disagree with the epic rows.</summary>
+        /// cannot disagree with the epic rows.
+        /// </summary>
         Task<IReadOnlyDictionary<long, ContainerCounts>> GetEpicRollupsAsync(long projectId);
 
-        /// <summary>Advanced search: filters + sort + paging. Returns the pre-paging total
-        /// alongside the page.</summary>
+        /// <summary>
+        /// Advanced search: filters + sort + paging. Returns the pre-paging total
+        /// alongside the page.
+        /// </summary>
         Task<(int Total, IReadOnlyList<Card> Items)> QueryAsync(CardQuery query);
         Task<long?> GetProjectIdAsync(long cardId);
         Task<IReadOnlyList<Card>> GetBacklogByProjectAsync(long projectId);
@@ -87,14 +111,22 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<List<Card>> GetByCellOrderedAsync(long? columnId, long? swimlaneId);
         Task<IReadOnlyList<Card>> GetByIdsAsync(IReadOnlyCollection<long> ids);
         Task<IReadOnlyList<Card>> GetByProjectAsync(long projectId);
-        /// <summary>The card by project + per-project number (ref lookup, e.g. "LAND-1").</summary>
+        /// <summary>
+        /// The card by project + per-project number (ref lookup, e.g. "LAND-1").
+        /// </summary>
         Task<Card?> GetByProjectAndNumberAsync(long projectId, int number);
         Task<IReadOnlyList<Card>> GetByProjectsAsync(IReadOnlyCollection<long> projectIds);
-        /// <summary>Cards (any project) whose ProgramEpicId points at the given ProgramEpic.</summary>
+        /// <summary>
+        /// Cards (any project) whose ProgramEpicId points at the given ProgramEpic.
+        /// </summary>
         Task<IReadOnlyList<Card>> GetByProgramEpicAsync(long programEpicId);
-        /// <summary>An epic's child cards (same project) - its EpicId members.</summary>
+        /// <summary>
+        /// An epic's child cards (same project) - its EpicId members.
+        /// </summary>
         Task<IReadOnlyList<Card>> GetByEpicAsync(long epicId);
-        /// <summary>A card's subtasks - its ParentId children (same project), sorted.</summary>
+        /// <summary>
+        /// A card's subtasks - its ParentId children (same project), sorted.
+        /// </summary>
         Task<IReadOnlyList<Card>> GetByParentAsync(long parentId);
         Task<IReadOnlyList<Card>> GetBySprintAsync(long sprintId);
         Task<int> GetMaxNumberAsync(long projectId);
@@ -113,7 +145,9 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task AddRangeAsync(IReadOnlyCollection<Card> cards);
         Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, long? typeId, int limit);
         Task<IReadOnlyList<Card>> SearchAcrossAsync(IReadOnlyCollection<long> projectIds, string term, long? typeId, int limit);
-        /// <summary>Any card (including soft-deleted) of the given type - the custom-type delete guard.</summary>
+        /// <summary>
+        /// Any card (including soft-deleted) of the given type - the custom-type delete guard.
+        /// </summary>
         Task<bool> AnyOfTypeAsync(long cardTypeId);
     }
 }

@@ -13,13 +13,17 @@ public class TestStepTemplate : AuditableEntity
     public long ProjectId { get; set; }
     public Project Project { get; set; } = default!;
 
-    /// <summary>Per-project sequence number; displayed as "SET-{Number}".</summary>
+    /// <summary>
+    /// Per-project sequence number; displayed as "SET-{Number}".
+    /// </summary>
     public int Number { get; set; }
 
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>The steps as JSON (same shape the plan editor uses:
+    /// <summary>
+    /// The steps as JSON (same shape the plan editor uses:
     /// [{"description":"...","expectedResult":"...","notes":"...","imageDataUrl":"..."}, ...]);
-    /// opaque to the server.</summary>
+    /// opaque to the server.
+    /// </summary>
     public string StepsJson { get; set; } = "[]";
 }

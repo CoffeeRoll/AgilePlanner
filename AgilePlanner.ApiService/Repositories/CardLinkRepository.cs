@@ -35,7 +35,9 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
-        /// <summary>True when a link between the two cards already exists in either direction.</summary>
+        /// <summary>
+        /// True when a link between the two cards already exists in either direction.
+        /// </summary>
         public Task<bool> ExistsBetweenAsync(long a, long b)
             => _dbSet.AnyAsync(l =>
                 (l.SourceCardId == a && l.TargetCardId == b) ||
@@ -58,7 +60,9 @@ namespace AgilePlanner.ApiService.Repositories
             await _context.SaveChangesAsync();
         }
 
-        /// <summary>Removes every link touching a card (hard-delete path).</summary>
+        /// <summary>
+        /// Removes every link touching a card (hard-delete path).
+        /// </summary>
         public async Task DeleteForCardAsync(long cardId)
         {
             var links = await _dbSet

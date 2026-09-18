@@ -31,8 +31,10 @@ internal sealed class PluginCallContext(
     public PluginIdentity Identity { get; } = identity;
     public PluginCaller Caller { get; } = caller;
 
-    /// <summary>Whose name lands in CreatedByName - the acting user, or the plugin when it acts
-    /// alone, so the UI never implies a person did something a robot did.</summary>
+    /// <summary>
+    /// Whose name lands in CreatedByName - the acting user, or the plugin when it acts
+    /// alone, so the UI never implies a person did something a robot did.
+    /// </summary>
     public string AuthorName { get; } = authorName;
 
     public PluginDataDependencies Deps { get; } = deps;
@@ -46,14 +48,18 @@ internal sealed class PluginCallContext(
     public IResourceGraph Graph => Deps.Graph;
 #pragma warning restore CS0618
 
-    /// <summary>Authorizes against the record's owning project, or throws.</summary>
+    /// <summary>
+    /// Authorizes against the record's owning project, or throws.
+    /// </summary>
     public Task AuthorizeAsync(string capability, long projectId, bool isWrite, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         return Deps.Authorizer.EnsureAsync(Identity, Caller, capability, projectId, isWrite, ct);
     }
 
-    /// <summary>The same question, answered rather than thrown - for narrowing a search scope.</summary>
+    /// <summary>
+    /// The same question, answered rather than thrown - for narrowing a search scope.
+    /// </summary>
     public Task<bool> MayAsync(string capability, long projectId, CancellationToken ct)
         => Deps.Authorizer.IsAllowedAsync(Identity, Caller, capability, projectId, isWrite: false, ct);
 
@@ -90,8 +96,10 @@ internal sealed class PluginCallContext(
         }
     }
 
-    /// <summary>The projects this actor may search. <c>AsUser</c> gets the user's own; a plugin
-    /// acting alone gets nothing implicitly - it must name where it is working.</summary>
+    /// <summary>
+    /// The projects this actor may search. <c>AsUser</c> gets the user's own; a plugin
+    /// acting alone gets nothing implicitly - it must name where it is working.
+    /// </summary>
     public async Task<IReadOnlyList<long>> SearchableProjectsAsync(CancellationToken ct)
     {
         if (Caller.Kind != PluginActorKind.User)

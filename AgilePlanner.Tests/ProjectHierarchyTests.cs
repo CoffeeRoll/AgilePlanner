@@ -3,8 +3,10 @@ using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 namespace AgilePlanner.Tests;
 
-/// <summary>The parent-chain rules that project settings inheritance and cycle validation
-/// hang off. Pure logic - no database.</summary>
+/// <summary>
+/// The parent-chain rules that project settings inheritance and cycle validation
+/// hang off. Pure logic - no database.
+/// </summary>
 public class ProjectHierarchyTests
 {
     private static Dictionary<long, Project> Graph(params (long Id, long? Parent, bool? Archive)[] projects)

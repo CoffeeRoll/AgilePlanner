@@ -37,7 +37,9 @@ public class ArchiveRestoreTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    /// <summary>Mirrors the seed: Task can hold subtasks yet its KIND is WorkItem.</summary>
+    /// <summary>
+    /// Mirrors the seed: Task can hold subtasks yet its KIND is WorkItem.
+    /// </summary>
     private static CardTypeDefinition Type(long id, string name, CardTypeKind kind, bool canContain) => new()
     {
         Id = id,

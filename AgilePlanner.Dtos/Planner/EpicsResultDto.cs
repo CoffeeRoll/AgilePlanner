@@ -14,11 +14,15 @@ namespace AgilePlanner.Dtos.Planner
     /// </remarks>
     public class EpicsResultDto
     {
-        /// <summary>Container cards, each with ItemCount / TotalPoints / DonePoints filled in.</summary>
+        /// <summary>
+        /// Container cards, each with ItemCount / TotalPoints / DonePoints filled in.
+        /// </summary>
         public List<CardDto> Epics { get; set; } = new();
 
-        /// <summary>Work items assigned to no container at all - the bucket where things go missing.
-        /// Counts only; the detail page fetches the items themselves.</summary>
+        /// <summary>
+        /// Work items assigned to no container at all - the bucket where things go missing.
+        /// Counts only; the detail page fetches the items themselves.
+        /// </summary>
         public int UnassignedItemCount { get; set; }
         public int UnassignedDoneItemCount { get; set; }
         public int UnassignedTotalPoints { get; set; }

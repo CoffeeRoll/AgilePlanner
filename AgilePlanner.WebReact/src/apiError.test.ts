@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { apiErrorMessage } from "./apiError";
 
 describe("apiErrorMessage", () => {
-  it("reads ProblemDetails.detail — the thing that says what happened to THIS request", () => {
+  it("reads ProblemDetails.detail - the thing that says what happened to THIS request", () => {
     // The shape a plugin refusal arrives in. Discarding it is what turned a precise 403 into
     // "Something went wrong."
     const rejection = {

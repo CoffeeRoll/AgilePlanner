@@ -46,7 +46,17 @@ public class SprintsController(
     public async Task<IActionResult> Get(long id)
     {
         var dto = await svc.GetDtoAsync(id);
-        return dto is null ? NotFound() : Ok(dto);
+        if (dto is null)
+        {
+            return NotFound();
+        }
+        // Checked against the dto already in hand rather than through CanAccessSprint, which
+        // would fetch the same sprint a second time.
+        if (!await members.CanAccessAsync(dto.ProjectId, User))
+        {
+            return Forbid();
+        }
+        return Ok(dto);
     }
 
     // Scope changes recorded while the sprint was active (cards added/removed mid-flight),

@@ -1,5 +1,11 @@
 # Installing plugins from the app
 
+> **Status:** Implemented - Installing from a feed at runtime.
+
+> **Historical note.** Mattermost was removed from the product in August 2026. It is still named below;
+> those mentions are history, not current state. The five bundled plugins are Gitea,
+> Jenkins, Wiki.js, Planning poker and Triage.
+
 How a system administrator finds a plugin, decides whether to trust it, installs it, and
 understands what state the system is in afterwards.
 

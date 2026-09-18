@@ -15,7 +15,9 @@ namespace AgilePlanner.Dtos.Planner
     {
         public required string ForwardLabel { get; set; }
 
-        /// <summary>Leave equal to ForwardLabel for symmetric relations.</summary>
+        /// <summary>
+        /// Leave equal to ForwardLabel for symmetric relations.
+        /// </summary>
         public required string ReverseLabel { get; set; }
     }
 }

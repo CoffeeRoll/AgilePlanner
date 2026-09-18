@@ -4,7 +4,9 @@ namespace AgilePlanner.Dtos.Planner
     {
         public long Id { get; set; }
 
-        /// <summary>The relation kind; labels come from the project's link types.</summary>
+        /// <summary>
+        /// The relation kind; labels come from the project's link types.
+        /// </summary>
         public long LinkTypeId { get; set; }
 
         public long SourceCardId { get; set; }
@@ -22,7 +24,9 @@ namespace AgilePlanner.Dtos.Planner
 
         public long TargetCardId { get; set; }
 
-        /// <summary>The relation kind; must be a built-in or a type visible to the cards' project.</summary>
+        /// <summary>
+        /// The relation kind; must be a built-in or a type visible to the cards' project.
+        /// </summary>
         public long LinkTypeId { get; set; }
     }
 }

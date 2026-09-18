@@ -3,7 +3,9 @@ using System.Collections.Generic;
 
 namespace AgilePlanner.Dtos.Planner
 {
-    /// <summary>Request body for attaching a child project/program to a program.</summary>
+    /// <summary>
+    /// Request body for attaching a child project/program to a program.
+    /// </summary>
     public class AttachProgramChildDto
     {
         public long ChildProjectId { get; set; }
@@ -20,11 +22,15 @@ namespace AgilePlanner.Dtos.Planner
         public string ProgramName { get; set; } = string.Empty;
         public string ProgramKey { get; set; } = string.Empty;
 
-        /// <summary>Direct children of this program (projects and programs).</summary>
+        /// <summary>
+        /// Direct children of this program (projects and programs).
+        /// </summary>
         public List<ProgramChildDto> Children { get; set; } = new();
 
-        /// <summary>Every plannable item: this program's ProgramEpics/Milestones and the
-        /// direct children's epics (child-project Epics, child-program ProgramEpics).</summary>
+        /// <summary>
+        /// Every plannable item: this program's ProgramEpics/Milestones and the
+        /// direct children's epics (child-project Epics, child-program ProgramEpics).
+        /// </summary>
         public List<ProgramTimelineItemDto> Items { get; set; } = new();
     }
 
@@ -44,37 +50,51 @@ namespace AgilePlanner.Dtos.Planner
         public int Number { get; set; }
         public string Title { get; set; } = string.Empty;
 
-        /// <summary>Card type: 3=Epic (child project), 5=ProgramEpic, 6=Milestone.</summary>
+        /// <summary>
+        /// Card type: 3=Epic (child project), 5=ProgramEpic, 6=Milestone.
+        /// </summary>
         public int Type { get; set; }
 
         public string? Color { get; set; }
         public DateTime? StartDate { get; set; }
         public DateTime? DueDate { get; set; }
 
-        /// <summary>Parent ProgramEpic card id (for grouping under this program's epics).</summary>
+        /// <summary>
+        /// Parent ProgramEpic card id (for grouping under this program's epics).
+        /// </summary>
         public long? ProgramEpicId { get; set; }
 
-        /// <summary>Task-based progress: completed/total tasks under this epic (rolled up
-        /// recursively for ProgramEpics). Zero/zero for Milestones.</summary>
+        /// <summary>
+        /// Task-based progress: completed/total tasks under this epic (rolled up
+        /// recursively for ProgramEpics). Zero/zero for Milestones.
+        /// </summary>
         public int DoneTasks { get; set; }
         public int TotalTasks { get; set; }
 
-        /// <summary>The card itself is completed (its workflow state is Closed) - drives
-        /// milestone check-off and overdue detection on the timeline.</summary>
+        /// <summary>
+        /// The card itself is completed (its workflow state is Closed) - drives
+        /// milestone check-off and overdue detection on the timeline.
+        /// </summary>
         public bool Completed { get; set; }
     }
 
-    /// <summary>Per-child-project health rollup (GET programs/{id}/report).</summary>
+    /// <summary>
+    /// Per-child-project health rollup (GET programs/{id}/report).
+    /// </summary>
     public class ProgramReportDto
     {
         public long ProgramId { get; set; }
         public string ProgramName { get; set; } = string.Empty;
         public string ProgramKey { get; set; } = string.Empty;
 
-        /// <summary>The program's own items (Program Epics count as the epics).</summary>
+        /// <summary>
+        /// The program's own items (Program Epics count as the epics).
+        /// </summary>
         public ProgramReportRowDto Own { get; set; } = new();
 
-        /// <summary>One row per DIRECT child, each aggregated over that child's whole subtree.</summary>
+        /// <summary>
+        /// One row per DIRECT child, each aggregated over that child's whole subtree.
+        /// </summary>
         public List<ProgramReportRowDto> Rows { get; set; } = new();
     }
 
@@ -88,8 +108,10 @@ namespace AgilePlanner.Dtos.Planner
         public int DoneTasks { get; set; }
         public int TotalTasks { get; set; }
 
-        /// <summary>Epic-level items (Epics; ProgramEpics for program rows). Overdue = past
-        /// due and not completed.</summary>
+        /// <summary>
+        /// Epic-level items (Epics; ProgramEpics for program rows). Overdue = past
+        /// due and not completed.
+        /// </summary>
         public int CompletedEpics { get; set; }
         public int TotalEpics { get; set; }
         public int OverdueEpics { get; set; }
@@ -98,7 +120,9 @@ namespace AgilePlanner.Dtos.Planner
         public int TotalMilestones { get; set; }
         public int OverdueMilestones { get; set; }
 
-        /// <summary>The earliest incomplete dated milestone, if any.</summary>
+        /// <summary>
+        /// The earliest incomplete dated milestone, if any.
+        /// </summary>
         public string? NextMilestoneTitle { get; set; }
         public DateTime? NextMilestoneDate { get; set; }
         public bool NextMilestoneOverdue { get; set; }

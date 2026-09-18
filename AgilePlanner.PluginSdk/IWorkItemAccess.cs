@@ -24,8 +24,10 @@ namespace AgilePlanner.PluginSdk;
     "resolves the item's owning project and checks for itself. See Specs/PluginDataAccess.md.")]
 public interface IWorkItemAccess
 {
-    /// <summary>The work item, or null when it doesn't exist or isn't in
-    /// <paramref name="projectId"/> (which makes this the membership-safe existence check too).</summary>
+    /// <summary>
+    /// The work item, or null when it doesn't exist or isn't in
+    /// <paramref name="projectId"/> (which makes this the membership-safe existence check too).
+    /// </summary>
     Task<CardDto?> GetAsync(long projectId, long cardId, CancellationToken ct);
 }
 
@@ -39,15 +41,21 @@ public interface IWorkItemAccess
     "and records the plugin in the audit trail. See Specs/PluginDataAccess.md.")]
 public interface IEstimateWriter
 {
-    /// <summary>Sets the work item's story points (clamped to >= 0), touching no other field.
-    /// False when the item doesn't exist or isn't in <paramref name="projectId"/>.</summary>
+    /// <summary>
+    /// Sets the work item's story points (clamped to >= 0), touching no other field.
+    /// False when the item doesn't exist or isn't in <paramref name="projectId"/>.
+    /// </summary>
     Task<bool> SetStoryPointsAsync(long projectId, long cardId, int points, string actor, CancellationToken ct);
 }
 
-/// <summary>A user's display identity, as plugins may see it.</summary>
-/// <remarks>Presentation only - deliberately NO email, role, or account state. A plugin that
+/// <summary>
+/// A user's display identity, as plugins may see it.
+/// </summary>
+/// <remarks>
+/// Presentation only - deliberately NO email, role, or account state. A plugin that
 /// legitimately needs emails gets them from the client, which already holds them (the pattern the
-/// member-contacts flow uses).</remarks>
+/// member-contacts flow uses).
+/// </remarks>
 public sealed record UserSummary(Guid Id, string DisplayName, string? ProfileImageUrl);
 
 /// <summary>
@@ -56,7 +64,9 @@ public sealed record UserSummary(Guid Id, string DisplayName, string? ProfileIma
 /// </summary>
 public interface IUserDirectory
 {
-    /// <summary>Display identity for the given users, keyed by id. Unknown ids are simply absent.</summary>
+    /// <summary>
+    /// Display identity for the given users, keyed by id. Unknown ids are simply absent.
+    /// </summary>
     Task<IReadOnlyDictionary<Guid, UserSummary>> GetAsync(
         IReadOnlyCollection<Guid> userIds, CancellationToken ct);
 }

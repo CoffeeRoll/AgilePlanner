@@ -4,22 +4,34 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services.Interfaces
 {
-    /// <summary>What set of work an export covers.</summary>
+    /// <summary>
+    /// What set of work an export covers.
+    /// </summary>
     public enum TaskExportScopeKind
     {
-        /// <summary>Every item in the project (project settings).</summary>
+        /// <summary>
+        /// Every item in the project (project settings).
+        /// </summary>
         Project,
 
-        /// <summary>The backlog bucket on the planning tab.</summary>
+        /// <summary>
+        /// The backlog bucket on the planning tab.
+        /// </summary>
         Backlog,
 
-        /// <summary>One sprint bucket.</summary>
+        /// <summary>
+        /// One sprint bucket.
+        /// </summary>
         Sprint,
 
-        /// <summary>One epic bucket, including the epic itself so the file stands on its own.</summary>
+        /// <summary>
+        /// One epic bucket, including the epic itself so the file stands on its own.
+        /// </summary>
         Epic,
 
-        /// <summary>Everything matching a search, re-run server-side.</summary>
+        /// <summary>
+        /// Everything matching a search, re-run server-side.
+        /// </summary>
         Query,
     }
 
@@ -41,8 +53,10 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         public long? SprintId { get; init; }
         public long? EpicId { get; init; }
 
-        /// <summary>The search, for <see cref="TaskExportScopeKind.Query"/>. Its project scope has
-        /// already been narrowed to what the caller may read.</summary>
+        /// <summary>
+        /// The search, for <see cref="TaskExportScopeKind.Query"/>. Its project scope has
+        /// already been narrowed to what the caller may read.
+        /// </summary>
         public CardQuery? Query { get; init; }
     }
 
@@ -51,8 +65,10 @@ namespace AgilePlanner.ApiService.Services.Interfaces
     /// </summary>
     public interface ITaskExportService
     {
-        /// <summary>How many items the scope holds, and whether that is within the item cap - what
-        /// the export dialog shows before anyone downloads anything.</summary>
+        /// <summary>
+        /// How many items the scope holds, and whether that is within the item cap - what
+        /// the export dialog shows before anyone downloads anything.
+        /// </summary>
         Task<TaskExportCountDto> CountAsync(TaskExportScope scope);
 
         /// <summary>

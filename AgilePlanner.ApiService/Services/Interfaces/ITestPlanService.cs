@@ -13,8 +13,10 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<TestPlanDto?> UpdateAsync(long id, UpdateTestPlanDto dto);
         Task<IReadOnlyList<TestPlanStepDto>> SaveStepsAsync(long id, SaveTestPlanStepsDto dto);
 
-        /// <summary>The plan's steps flattened for a run: inline as-is, references expanded to
-        /// the set's current steps.</summary>
+        /// <summary>
+        /// The plan's steps flattened for a run: inline as-is, references expanded to
+        /// the set's current steps.
+        /// </summary>
         Task<IReadOnlyList<TestPlanStepDto>> GetEffectiveStepsAsync(long planId);
         Task<bool> DeleteAsync(long id);
     }

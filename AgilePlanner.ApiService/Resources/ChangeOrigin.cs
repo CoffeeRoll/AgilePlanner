@@ -14,8 +14,10 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>The change in flight, as lifecycle hooks and field contributors see it. Reads the same
-/// actor the audit trail records, so what a hook sees and what the trail says can't drift.</summary>
+/// <summary>
+/// The change in flight, as lifecycle hooks and field contributors see it. Reads the same
+/// actor the audit trail records, so what a hook sees and what the trail says can't drift.
+/// </summary>
 public sealed class ChangeOrigin(ApplicationDbContext _db) : IChangeOrigin
 {
     public string? PluginName => _db.AuditActor.PluginName;

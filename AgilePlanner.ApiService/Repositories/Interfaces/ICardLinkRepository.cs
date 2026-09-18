@@ -8,7 +8,9 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
     {
         Task<CardLink> AddAsync(CardLink link);
 
-        /// <summary>Inserts many links in one save (import).</summary>
+        /// <summary>
+        /// Inserts many links in one save (import).
+        /// </summary>
         Task AddRangeAsync(IReadOnlyCollection<CardLink> links);
 
         Task<bool> DeleteAsync(long id);
@@ -17,8 +19,10 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<CardLink?> GetByIdAsync(long id);
         Task<IReadOnlyList<CardLink>> GetForCardAsync(long cardId);
 
-        /// <summary>Every link touching any of the given cards, deduplicated - one query for a
-        /// whole export rather than one per card. A link between two of them appears once.</summary>
+        /// <summary>
+        /// Every link touching any of the given cards, deduplicated - one query for a
+        /// whole export rather than one per card. A link between two of them appears once.
+        /// </summary>
         Task<IReadOnlyList<CardLink>> GetForCardsAsync(IReadOnlyCollection<long> cardIds);
     }
 }

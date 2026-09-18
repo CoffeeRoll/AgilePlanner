@@ -421,8 +421,10 @@ public partial class Program
         builder.Build().Run();
     }
 
-    /// <summary>Loads a companion-container shell script from the repo (relative to the
-    /// AppHost project), stripping CR so busybox sh never chokes on Windows line endings.</summary>
+    /// <summary>
+    /// Loads a companion-container shell script from the repo (relative to the
+    /// AppHost project), stripping CR so busybox sh never chokes on Windows line endings.
+    /// </summary>
     private static string LoadScript(IDistributedApplicationBuilder builder, string relativePath) =>
         File.ReadAllText(Path.Combine(builder.AppHostDirectory, relativePath)).Replace("\r", "");
 

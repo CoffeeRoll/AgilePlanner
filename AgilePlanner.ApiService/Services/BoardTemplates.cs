@@ -20,9 +20,11 @@ public static class BoardTemplates
         _ => ["Backlog", "To Do", "In Progress", "Done"],
     };
 
-    /// <summary>Default state mapping for a template column: the first column shows "New"
+    /// <summary>
+    /// Default state mapping for a template column: the first column shows "New"
     /// (where every card starts), the last shows "Closed" (complete), the rest represent a
-    /// state named after themselves.</summary>
+    /// state named after themselves.
+    /// </summary>
     public static string MappedStateFor(int index, int count, string name) =>
         index == 0 ? WorkflowState.NewName
         : index == count - 1 ? WorkflowState.ClosedName

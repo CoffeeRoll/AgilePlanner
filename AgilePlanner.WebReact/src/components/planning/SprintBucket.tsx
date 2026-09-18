@@ -1,4 +1,5 @@
 import { Button, Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import EditIcon from "@mui/icons-material/Edit";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
@@ -18,6 +19,7 @@ export default function SprintBucket({
   onActivate,
   onComplete,
   onEdit,
+  onQuickAdd,
   collapsed,
   onToggleCollapse,
   ...rest
@@ -28,6 +30,8 @@ export default function SprintBucket({
   onComplete: () => void;
   /** Opens the sprint editor (name, goal, dates) - admins only, like the epic edit button. */
   onEdit?: () => void;
+  /** Opens the quick-add dialog with this sprint as the destination. */
+  onQuickAdd?: () => void;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
 }) {
@@ -100,6 +104,15 @@ export default function SprintBucket({
               <Tooltip title={usesSprints ? "Edit sprint" : "Edit board"}>
                 <IconButton size="small" onClick={onEdit} aria-label="Edit sprint">
                   <EditIcon fontSize="inherit" />
+                </IconButton>
+              </Tooltip>
+            )}
+            {/* New capability rather than a replacement: there was previously no way to create
+                a card straight into a sprint, only to add it to the backlog and drag it. */}
+            {onQuickAdd && (
+              <Tooltip title={usesSprints ? "Add an item to this sprint" : "Add an item to this board"}>
+                <IconButton size="small" onClick={onQuickAdd} aria-label="Add an item to this sprint">
+                  <AddIcon fontSize="inherit" />
                 </IconButton>
               </Tooltip>
             )}

@@ -103,8 +103,10 @@ public sealed class PluginCatalogReader(
         string CatalogName, string? Publisher,
         IReadOnlyList<CatalogVersion> Versions)
     {
-        /// <summary>Newest usable version, which is what an install should default to - not the
-        /// newest, which may need a server upgrade first.</summary>
+        /// <summary>
+        /// Newest usable version, which is what an install should default to - not the
+        /// newest, which may need a server upgrade first.
+        /// </summary>
         public CatalogVersion? LatestCompatible => Versions.FirstOrDefault(v => v.Compatible && !v.Deprecated);
     }
 
@@ -165,8 +167,10 @@ public sealed class PluginCatalogReader(
         return new CatalogRead(sources, plugins);
     }
 
-    /// <summary>The catalog entry for one plugin version, or null if either is unknown. Used by
-    /// install, which will not fetch anything a catalog does not describe.</summary>
+    /// <summary>
+    /// The catalog entry for one plugin version, or null if either is unknown. Used by
+    /// install, which will not fetch anything a catalog does not describe.
+    /// </summary>
     public async Task<(CatalogPlugin Plugin, CatalogVersion Version)?> FindAsync(
         string id, string? version, CancellationToken ct)
     {

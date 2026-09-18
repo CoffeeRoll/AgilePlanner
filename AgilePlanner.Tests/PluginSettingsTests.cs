@@ -220,4 +220,41 @@ public class PluginSettingsTests
         Assert.Null(resolved.First(r => r.Field.Key == "password").Value);
         Assert.Equal("30", resolved.First(r => r.Field.Key == "timeout").Value);
     }
+
+    /// <summary>
+    /// A project-scoped field does not appear on the SYSTEM screen.
+    /// </summary>
+    /// <remarks>
+    /// It used to. It could not resolve a value there (no project row to read, and SetAsync
+    /// refuses to write a system row for a project field), so it rendered as a permanently empty
+    /// box that silently rejected anything typed into it. Reported as "a lot of empty fields and
+    /// it is not clear what they would contribute", which is exactly right.
+    /// </remarks>
+    [Fact]
+    public async Task ProjectScopedFieldsAreNotOfferedAtSystemLevel()
+    {
+        using var db = InMemoryDb.NewContext(nameof(ProjectScopedFieldsAreNotOfferedAtSystemLevel));
+        var store = NewStore(db);
+
+        var resolved = await store.ResolveAsync(Plugin, Schema, null, Ct);
+
+        Assert.DoesNotContain(resolved, r => r.Field.Key == "defaultOrg");
+        Assert.Contains(resolved, r => r.Field.Key == "baseUrl");
+    }
+
+    /// <summary>
+    /// And the converse: a system-scoped field is not offered on a project screen, where saving it
+    /// would be refused for the same reason.
+    /// </summary>
+    [Fact]
+    public async Task SystemScopedFieldsAreNotOfferedAtProjectLevel()
+    {
+        using var db = InMemoryDb.NewContext(nameof(SystemScopedFieldsAreNotOfferedAtProjectLevel));
+        var store = NewStore(db);
+
+        var resolved = await store.ResolveAsync(Plugin, Schema, projectId: 7, ct: Ct);
+
+        Assert.Contains(resolved, r => r.Field.Key == "defaultOrg");
+        Assert.DoesNotContain(resolved, r => r.Field.Key == "baseUrl");
+    }
 }

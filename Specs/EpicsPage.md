@@ -1,5 +1,7 @@
 # Epics page — browse hub + per-epic route
 
+> **Status:** Implemented
+
 **Status:** IMPLEMENTED (Aug 2026), all five phases. What the draft left open is answered under
 "Decisions taken during implementation" at the end.
 

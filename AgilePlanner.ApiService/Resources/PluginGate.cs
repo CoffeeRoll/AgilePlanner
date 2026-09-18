@@ -39,7 +39,9 @@ public class PluginGate(ApplicationDbContext _db)
 
     public bool IsPluginEnabled(string pluginName) => !Disabled.Contains(pluginName);
 
-    /// <summary>True unless the instance comes from a disabled plugin assembly.</summary>
+    /// <summary>
+    /// True unless the instance comes from a disabled plugin assembly.
+    /// </summary>
     public bool IsEnabled(object service)
     {
         var plugin = PluginCatalog.FindByAssembly(service.GetType().Assembly);
@@ -77,7 +79,9 @@ public class PluginGate(ApplicationDbContext _db)
     public bool IsPluginEnabledForProject(string pluginName, long projectId)
         => IsPluginEnabled(pluginName) && !DisabledForProject(projectId).Contains(pluginName);
 
-    /// <summary>True unless the instance's plugin is disabled system-wide or for this project.</summary>
+    /// <summary>
+    /// True unless the instance's plugin is disabled system-wide or for this project.
+    /// </summary>
     public bool IsEnabledForProject(object service, long projectId)
     {
         var plugin = PluginCatalog.FindByAssembly(service.GetType().Assembly);

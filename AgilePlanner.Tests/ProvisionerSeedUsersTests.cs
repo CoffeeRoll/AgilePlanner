@@ -32,7 +32,7 @@ public class ProvisionerSeedUsersTests
     }
 
     /// <summary>
-    /// Binds from configuration the way the deployment sets it — the chart passes
+    /// Binds from configuration the way the deployment sets it - the chart passes
     /// <c>Keycloak__SeedUsers</c> as an environment variable, so a string is what actually arrives.
     /// </summary>
     [Theory]

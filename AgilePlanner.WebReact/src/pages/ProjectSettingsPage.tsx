@@ -50,7 +50,7 @@ import {
 } from "../store/api";
 import { CardType, ProjectRole, ProjectType, type ProjectPluginDto, type UserDto } from "../types";
 import PluginSettingsForm from "../components/PluginSettingsForm";
-import { cardTypeLabel, projectTypeLabel } from "../labels";
+import { projectTypeLabel } from "../labels";
 import { useDebounced } from "../hooks/useDebounced";
 import UserAvatar from "../components/UserAvatar";
 import ProgramChildrenManager from "../components/ProgramChildrenManager";
@@ -100,7 +100,6 @@ export default function ProjectSettingsPage() {
     hardWip: false,
     gantt: true,
     testPlans: true,
-    defaultCardType: CardType.Task as CardType,
   });
   // Identity: the name, the key, and the description. Seeded from the project below.
   const [name, setName] = useState("");
@@ -142,7 +141,6 @@ export default function ProjectSettingsPage() {
         hardWip: project.enforceWipLimits,
         gantt: project.enableGantt,
         testPlans: project.enableTestPlans,
-        defaultCardType: project.defaultCardType,
       });
       setPluginsOff(project.disabledPlugins ?? []);
       setName(project.name);
@@ -174,7 +172,6 @@ export default function ProjectSettingsPage() {
       feat.hardWip !== project.enforceWipLimits ||
       feat.gantt !== project.enableGantt ||
       feat.testPlans !== project.enableTestPlans ||
-      feat.defaultCardType !== project.defaultCardType ||
       pluginsOff.length !== (project.disabledPlugins ?? []).length ||
       pluginsOff.some((n) => !(project.disabledPlugins ?? []).includes(n)));
 
@@ -208,7 +205,6 @@ export default function ProjectSettingsPage() {
           enforceWipLimits: feat.hardWip,
           enableGantt: feat.gantt,
           enableTestPlans: feat.testPlans,
-          defaultCardType: feat.defaultCardType,
           disabledPlugins: pluginsOff,
         },
       }).unwrap();
@@ -453,21 +449,6 @@ export default function ProjectSettingsPage() {
               </Box>
             ))}
           </Stack>
-
-          <TextField
-            select
-            size="small"
-            label="New tasks default to"
-            value={feat.defaultCardType}
-            onChange={(e) => setFeat({ ...feat, defaultCardType: Number(e.target.value) })}
-            sx={{ minWidth: 200, mt: 2 }}
-          >
-            {[CardType.Task, CardType.Bug, CardType.Story, CardType.Feature].map((t) => (
-              <MenuItem key={t} value={t}>
-                {cardTypeLabel(t)}
-              </MenuItem>
-            ))}
-          </TextField>
 
           {projectPlugins.length > 0 && (
             <Box sx={{

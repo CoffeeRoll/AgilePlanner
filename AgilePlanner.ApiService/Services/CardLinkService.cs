@@ -10,8 +10,10 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services;
 
-/// <summary>Card-to-card associations (dependencies and related work), including links across
-/// projects - the caller's project visibility is enforced when listing.</summary>
+/// <summary>
+/// Card-to-card associations (dependencies and related work), including links across
+/// projects - the caller's project visibility is enforced when listing.
+/// </summary>
 public class CardLinkService(
     ICardLinkRepository _links,
     ICardRepository _cards,
@@ -32,7 +34,9 @@ public class CardLinkService(
         return await GetProjectIdForCardAsync(link.SourceCardId);
     }
 
-    /// <summary>Both ends' project ids (a cross-project link has two); empty when missing.</summary>
+    /// <summary>
+    /// Both ends' project ids (a cross-project link has two); empty when missing.
+    /// </summary>
     public async Task<IReadOnlyList<long>> GetProjectIdsForLinkAsync(long linkId)
     {
         var link = await _links.GetByIdAsync(linkId);
@@ -50,9 +54,11 @@ public class CardLinkService(
         return await ToDtosAsync(links, canAccessProject);
     }
 
-    /// <summary>Creates a link; returns null when invalid (missing cards, self-link,
+    /// <summary>
+    /// Creates a link; returns null when invalid (missing cards, self-link,
     /// unknown/invisible link type, or a duplicate in either direction). Cross-project links
-    /// are allowed - the controller verifies the caller can see the target project.</summary>
+    /// are allowed - the controller verifies the caller can see the target project.
+    /// </summary>
     public async Task<CardLinkDto?> AddAsync(CreateCardLinkDto dto)
     {
         if (dto.SourceCardId == dto.TargetCardId)

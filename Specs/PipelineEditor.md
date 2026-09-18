@@ -1,5 +1,7 @@
 # Pipeline Editor UI — Redesign Draft
 
+> **Status:** Implemented - Ships as part of the Jenkins plugin.
+
 ## Status
 
 **Implemented (Aug 2026)** across 6 phases — see git history (`Pipeline editor Phase N`). The UI is

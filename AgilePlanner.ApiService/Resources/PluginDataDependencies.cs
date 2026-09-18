@@ -14,8 +14,10 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>The core services a plugin operation reaches through. Grouped so the areas below don't
-/// each carry a nine-argument constructor.</summary>
+/// <summary>
+/// The core services a plugin operation reaches through. Grouped so the areas below don't
+/// each carry a nine-argument constructor.
+/// </summary>
 public sealed class PluginDataDependencies(
     ICardService cards,
     ICommentService comments,

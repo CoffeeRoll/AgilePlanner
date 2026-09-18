@@ -9,7 +9,9 @@ public class KeycloakOptions
     public string AdminPassword { get; set; } = "admin";
     public string WebClientId { get; set; } = "StoreWeb";
 
-    /// <summary>Public PKCE client id used by the React SPA (AgilePlanner.WebReact).</summary>
+    /// <summary>
+    /// Public PKCE client id used by the React SPA (AgilePlanner.WebReact).
+    /// </summary>
     public string SpaClientId { get; set; } = "agileplanner-spa";
 
     public string WebScope { get; set; } = "store:all";
@@ -24,9 +26,11 @@ public class KeycloakOptions
     public string WikiClientSecret { get; set; } = "wikijs-dev-secret";
     public string JenkinsClientId { get; set; } = "jenkins";
     public string JenkinsClientSecret { get; set; } = "jenkins-dev-secret";
-    /// <summary>The package registry AgilePlanner installs its plugins from
+    /// <summary>
+    /// The package registry AgilePlanner installs its plugins from
     /// (Specs/ArtifactKeeperDeployment.md). Deployed by the Compose bundle rather than the
-    /// AppHost, so in development this client exists and nothing signs in against it.</summary>
+    /// AppHost, so in development this client exists and nothing signs in against it.
+    /// </summary>
     public string ArtifactKeeperClientId { get; set; } = "artifactkeeper";
     public string ArtifactKeeperClientSecret { get; set; } = "artifactkeeper-dev-secret";
 
@@ -52,9 +56,8 @@ public class KeycloakOptions
 
     /// <summary>
     /// Whether to seed <see cref="MemberUsers"/>. Requires <see cref="SeedUsers"/>. OFF unless
-    /// something asks for them, because
-    /// their passwords are the literals below - fine for a development stack on a laptop, and
-    /// three known-credential accounts on anything reachable. The AppHost opts in; a real
+    /// something asks for them, because their passwords are the literals below - fine for a
+    /// development stack on a laptop, and three known-credential accounts on anything reachable. The AppHost opts in; a real
     /// deployment leaves it alone and adds people through Keycloak.
     /// <para>
     /// Note the default cannot simply be an empty <see cref="MemberUsers"/> list overridden in

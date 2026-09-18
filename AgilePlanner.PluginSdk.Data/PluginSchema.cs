@@ -21,8 +21,20 @@ namespace AgilePlanner.PluginSdk;
 /// </summary>
 public static class PluginSchema
 {
+    /// <summary>
+    /// The schema name for a plugin, taken from the assembly its DbContext lives in.
+    /// </summary>
+    /// <remarks>
+    /// Pass the CONCRETE context type. <c>GetType()</c> on a live instance can hand back an EF
+    /// proxy from a different assembly, which yields a different schema name and therefore a
+    /// migration that targets a schema nothing reads.
+    /// </remarks>
     public static string For(Type contextType) => For(contextType.Assembly.GetName().Name ?? contextType.Name);
 
+    /// <summary>
+    /// The schema name for an assembly name, for callers that have the string but not the type
+    /// (a design-time factory, for instance).
+    /// </summary>
     public static string For(string assemblyName)
     {
         var sb = new StringBuilder(assemblyName.Length);
@@ -53,8 +65,10 @@ public static class PluginSchema
         return $"{prefix}_{hash}";
     }
 
-    /// <summary>Stable 32-bit FNV-1a as 8 hex chars - deterministic across processes (unlike
-    /// <see cref="string.GetHashCode()"/>). Must stay byte-stable: it is baked into migrations.</summary>
+    /// <summary>
+    /// Stable 32-bit FNV-1a as 8 hex chars - deterministic across processes (unlike
+    /// <see cref="string.GetHashCode()"/>). Must stay byte-stable: it is baked into migrations.
+    /// </summary>
     private static string ShortHash(string s)
     {
         ulong h = 1469598103934665603UL;

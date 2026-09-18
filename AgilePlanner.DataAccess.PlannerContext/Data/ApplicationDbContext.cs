@@ -35,8 +35,10 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         /// host's audit middleware) and overridden around a plugin's writes, so every
         /// <see cref="AuditEntry"/> is attributed correctly.
         /// </summary>
-        /// <remarks>Defaults to <see cref="AuditActor.System"/>: an un-attributed write is recorded
-        /// as the system rather than blamed on whoever was last through here.</remarks>
+        /// <remarks>
+        /// Defaults to <see cref="AuditActor.System"/>: an un-attributed write is recorded
+        /// as the system rather than blamed on whoever was last through here.
+        /// </remarks>
         public AuditActor AuditActor { get; set; } = AuditActor.System;
 
         /// <summary>
@@ -63,8 +65,10 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             return result;
         }
 
-        /// <summary>Synchronous saves are audited the same way; the app uses the async path, but a
-        /// gap here would be a hole in the trail.</summary>
+        /// <summary>
+        /// Synchronous saves are audited the same way; the app uses the async path, but a
+        /// gap here would be a hole in the trail.
+        /// </summary>
         public override int SaveChanges()
         {
             var pending = AuditWriter.Collect(ChangeTracker, AuditActor);
@@ -127,10 +131,14 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<SystemSetting> SystemSettings { get; set; }
 
-        /// <summary>Per-plugin configuration at system and project scope. See PluginSetting.</summary>
+        /// <summary>
+        /// Per-plugin configuration at system and project scope. See PluginSetting.
+        /// </summary>
         public DbSet<PluginSetting> PluginSettings { get; set; }
 
-        /// <summary>Plugin catalogs added from the UI. Deployment-configured ones are not here.</summary>
+        /// <summary>
+        /// Plugin catalogs added from the UI. Deployment-configured ones are not here.
+        /// </summary>
         public DbSet<PluginCatalogSource> PluginCatalogSources { get; set; }
 
         public DbSet<ProjectFavorite> ProjectFavorites { get; set; }

@@ -1,5 +1,7 @@
 ﻿# Federated identity
 
+> **Status:** Partial - Part 1 (seeding made optional) done. Part 2 (OpenLDAP) is designed and gated.
+
 ## Status
 
 Design. No code changed. Written against the deployment as it stands after

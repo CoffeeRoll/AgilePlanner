@@ -8,8 +8,10 @@ public class BoardColumn
     public int Position { get; set; }
     public int? WipLimit { get; set; }
 
-    /// <summary>The workflow state this column represents. The board places cards by state:
+    /// <summary>
+    /// The workflow state this column represents. The board places cards by state:
     /// a card shows in the column whose MappedState equals its State. Defaults to the
-    /// column's name when not set explicitly.</summary>
+    /// column's name when not set explicitly.
+    /// </summary>
     public string? MappedState { get; set; }
 }

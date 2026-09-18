@@ -46,7 +46,9 @@ namespace AgilePlanner.ApiService.Repositories
             await _context.SaveChangesAsync();
         }
 
-        /// <summary>Permanently removes all comments of a card (hard-delete path).</summary>
+        /// <summary>
+        /// Permanently removes all comments of a card (hard-delete path).
+        /// </summary>
         public async Task HardDeleteForCardAsync(long cardId)
         {
             var comments = await _dbSet.Where(c => c.CardId == cardId).ToListAsync();
@@ -54,7 +56,9 @@ namespace AgilePlanner.ApiService.Repositories
             await _context.SaveChangesAsync();
         }
 
-        /// <summary>Returns a map of cardId -> comment count for the supplied cards.</summary>
+        /// <summary>
+        /// Returns a map of cardId -> comment count for the supplied cards.
+        /// </summary>
         public async Task<Dictionary<long, int>> CountByCardsAsync(IReadOnlyCollection<long> cardIds)
         {
             if (cardIds.Count == 0)

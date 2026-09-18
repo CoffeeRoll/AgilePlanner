@@ -36,7 +36,9 @@ public sealed class PluginInstaller(
     IConfiguration _configuration,
     ILogger<PluginInstaller> _logger)
 {
-    /// <summary>Where installed plugins go - the same directory the loader probes first.</summary>
+    /// <summary>
+    /// Where installed plugins go - the same directory the loader probes first.
+    /// </summary>
     public string? InstallDirectory => _configuration["Plugins:Directory"];
 
     /// <summary>
@@ -52,12 +54,16 @@ public sealed class PluginInstaller(
     /// </remarks>
     private static readonly object _stateLock = new();
 
-    /// <summary>The v3 service index of the feed plugins are installed from.</summary>
+    /// <summary>
+    /// The v3 service index of the feed plugins are installed from.
+    /// </summary>
     private string? FeedIndex => _configuration["Plugins:Feed"];
 
     public sealed record InstallResult(bool Installed, string Message, string? Version = null);
 
-    /// <summary>What became of a directory passed to <see cref="Discard"/>.</summary>
+    /// <summary>
+    /// What became of a directory passed to <see cref="Discard"/>.
+    /// </summary>
     /// <remarks>
     /// The distinction that matters is <see cref="Deleted"/> versus <see cref="MovedAside"/>: both
     /// free the path, so an install treats them alike, but only one actually freed the disk - and an
@@ -66,13 +72,21 @@ public sealed class PluginInstaller(
     /// </remarks>
     internal enum DiscardOutcome
     {
-        /// <summary>There was nothing there to begin with.</summary>
+        /// <summary>
+        /// There was nothing there to begin with.
+        /// </summary>
         Absent,
-        /// <summary>Gone.</summary>
+        /// <summary>
+        /// Gone.
+        /// </summary>
         Deleted,
-        /// <summary>Renamed out of the way; <see cref="PurgeRemoved"/> clears it at the next start.</summary>
+        /// <summary>
+        /// Renamed out of the way; <see cref="PurgeRemoved"/> clears it at the next start.
+        /// </summary>
         MovedAside,
-        /// <summary>Neither worked. The path is still occupied.</summary>
+        /// <summary>
+        /// Neither worked. The path is still occupied.
+        /// </summary>
         Failed,
     }
 
@@ -279,7 +293,9 @@ public sealed class PluginInstaller(
         }
     }
 
-    /// <summary>The directory holding the live copy of a plugin, or null when it is not installed.</summary>
+    /// <summary>
+    /// The directory holding the live copy of a plugin, or null when it is not installed.
+    /// </summary>
     /// <remarks>
     /// The only supported way to answer "where is this plugin". Callers used to compose
     /// <c>&lt;InstallDirectory&gt;/&lt;packageId&gt;</c>, which stopped being true the moment a
@@ -298,7 +314,9 @@ public sealed class PluginInstaller(
         }
     }
 
-    /// <summary>Package ids this directory has an active version for.</summary>
+    /// <summary>
+    /// Package ids this directory has an active version for.
+    /// </summary>
     public IReadOnlyList<string> InstalledPackageIds()
     {
         if (string.IsNullOrWhiteSpace(InstallDirectory))
@@ -391,7 +409,9 @@ public sealed class PluginInstaller(
         }
     }
 
-    /// <summary>Writes the package's <c>plugin/</c> folder into a directory of its own.</summary>
+    /// <summary>
+    /// Writes the package's <c>plugin/</c> folder into a directory of its own.
+    /// </summary>
     internal void Unpack(byte[] package, string destination)
     {
         Directory.CreateDirectory(destination);
@@ -426,7 +446,9 @@ public sealed class PluginInstaller(
     private async Task<string?> ResolveFlatContainerAsync(HttpClient client, string index, CancellationToken ct)
         => await ResolveResourceAsync(client, index, "PackageBaseAddress", ct);
 
-    /// <summary>The feed's own service index tells us where things are; nothing is hard-coded.</summary>
+    /// <summary>
+    /// The feed's own service index tells us where things are; nothing is hard-coded.
+    /// </summary>
     private async Task<string?> ResolveResourceAsync(
         HttpClient client, string index, string type, CancellationToken ct)
     {

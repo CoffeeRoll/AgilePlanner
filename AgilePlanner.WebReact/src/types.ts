@@ -101,7 +101,6 @@ export interface ProjectDto {
   enableGantt: boolean;
   /** Test plan documents (test procedures). */
   enableTestPlans: boolean;
-  defaultCardType: CardType;
   /** Names of plugins turned off for this project (system-disabled ones aren't listed). */
   disabledPlugins: string[];
 }
@@ -741,6 +740,9 @@ export interface PluginStateDto {
   name: string;
   assemblyName: string;
   enabled: boolean;
+  /** Version of the assembly currently LOADED, or null when it carries none. After an update this
+   * is the running one, which differs from the catalog's until the API restarts. */
+  version?: string | null;
   providerKeys: string[];
   /** Core-data capabilities the plugin says it cannot work without. */
   requiredCapabilities: string[];
@@ -851,8 +853,6 @@ export interface UpdateCardDto {
   startDate?: string | null;
   dueDate?: string | null;
   assignedUserId?: string | null;
-  /** Reported-by/creator display name; null/omitted leaves it unchanged. */
-  createdByName?: string | null;
   /** Plugin-contributed field values: contributor key -> field key -> value. Omitted leaves
    * plugin state unchanged; empty values clear the stored field. */
   pluginFields?: Record<string, Record<string, string | null>> | null;
@@ -964,7 +964,6 @@ export interface UpdateProjectDto {
   enforceWipLimits?: boolean | null;
   enableGantt?: boolean | null;
   enableTestPlans?: boolean | null;
-  defaultCardType?: CardType | null;
   /** Plugin names to turn off for this project; omitted = unchanged. */
   disabledPlugins?: string[] | null;
 }

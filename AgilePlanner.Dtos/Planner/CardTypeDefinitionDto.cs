@@ -7,16 +7,22 @@ namespace AgilePlanner.Dtos.Planner
     /// </summary>
     public class CardTypeDefinitionDto
     {
-        /// <summary>The card's numeric type (matches CardDto.Type). For built-ins this is the
-        /// enum value; custom types will carry their own identity.</summary>
+        /// <summary>
+        /// The card's numeric type (matches CardDto.Type). For built-ins this is the
+        /// enum value; custom types will carry their own identity.
+        /// </summary>
         public int Type { get; set; }
 
         public string Name { get; set; } = string.Empty;
 
-        /// <summary>Chip color (hex).</summary>
+        /// <summary>
+        /// Chip color (hex).
+        /// </summary>
         public string Color { get; set; } = string.Empty;
 
-        /// <summary>"WorkItem" | "Container" | "Marker".</summary>
+        /// <summary>
+        /// "WorkItem" | "Container" | "Marker".
+        /// </summary>
         public string Kind { get; set; } = string.Empty;
 
         public bool IsBuiltIn { get; set; }

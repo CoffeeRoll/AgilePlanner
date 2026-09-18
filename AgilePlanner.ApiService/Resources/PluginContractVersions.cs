@@ -97,9 +97,11 @@ public static class PluginContractVersions
         return null;
     }
 
-    /// <summary>The version of an assembly as the HOST has it, or null if the host has no such
+    /// <summary>
+    /// The version of an assembly as the HOST has it, or null if the host has no such
     /// assembly. Prefers what is already loaded, so the answer is the copy a plugin would actually
-    /// bind to rather than whatever happens to be resolvable from disk.</summary>
+    /// bind to rather than whatever happens to be resolvable from disk.
+    /// </summary>
     public static Version? HostVersionOf(string assemblyName)
     {
         var loaded = AppDomain.CurrentDomain.GetAssemblies()

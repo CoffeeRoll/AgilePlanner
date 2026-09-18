@@ -6,7 +6,9 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Controllers;
 
-/// <summary>The project's test-step library: reusable step sets for test plans.</summary>
+/// <summary>
+/// The project's test-step library: reusable step sets for test plans.
+/// </summary>
 [ApiController]
 [Authorize]
 [Route("api/v1/teststeptemplates")]

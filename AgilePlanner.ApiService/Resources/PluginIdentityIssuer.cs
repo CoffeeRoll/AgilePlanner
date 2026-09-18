@@ -9,6 +9,8 @@ namespace AgilePlanner.ApiService.Resources;
 /// </summary>
 internal static class PluginIdentityIssuer
 {
-    /// <summary>Issues the identity for a plugin the loader has just instantiated.</summary>
+    /// <summary>
+    /// Issues the identity for a plugin the loader has just instantiated.
+    /// </summary>
     public static PluginIdentity Issue(string name, string assemblyName) => new(name, assemblyName);
 }

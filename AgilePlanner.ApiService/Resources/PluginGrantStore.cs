@@ -11,13 +11,17 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>What a system admin has approved for a plugin, and against which manifest.</summary>
+/// <summary>
+/// What a system admin has approved for a plugin, and against which manifest.
+/// </summary>
 public sealed record PluginSystemGrant(IReadOnlyList<string> Capabilities, string? ApprovedFingerprint)
 {
     public static readonly PluginSystemGrant None = new([], null);
 }
 
-/// <summary>One project's plugin settings, stored in <c>Project.PluginConfig</c> (jsonb).</summary>
+/// <summary>
+/// One project's plugin settings, stored in <c>Project.PluginConfig</c> (jsonb).
+/// </summary>
 public sealed record PluginProjectSettings(IReadOnlyList<string> Withheld, bool SystemActorAllowed)
 {
     public static readonly PluginProjectSettings Default = new([], false);
@@ -39,7 +43,9 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     public const string GrantsSuffix = ":grants";
     public const string FingerprintSuffix = ":grants:manifest";
 
-    /// <summary>Key under which a plugin's settings live inside a project's PluginConfig blob.</summary>
+    /// <summary>
+    /// Key under which a plugin's settings live inside a project's PluginConfig blob.
+    /// </summary>
     private const string ProjectConfigRoot = "plugins";
 
     // Grants don't change mid-request, and a single scoped query authorizes once per project - which
@@ -109,8 +115,10 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
         return [.. manifest.All.Where(c => baseline.Contains(c, StringComparer.OrdinalIgnoreCase))];
     }
 
-    /// <summary>Whether an admin has ever recorded a decision for this plugin. False means its
-    /// capabilities come from the install-time grant, which is worth saying out loud in the UI.</summary>
+    /// <summary>
+    /// Whether an admin has ever recorded a decision for this plugin. False means its
+    /// capabilities come from the install-time grant, which is worth saying out loud in the UI.
+    /// </summary>
     public async Task<bool> HasBeenReviewedAsync(string pluginName, CancellationToken ct)
         => (await GetSystemGrantAsync(pluginName, ct)).ApprovedFingerprint is not null;
 
@@ -153,8 +161,10 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
         return grant;
     }
 
-    /// <summary>Approves a set of capabilities against the plugin's CURRENT manifest. Anything the
-    /// plugin didn't declare is dropped rather than stored.</summary>
+    /// <summary>
+    /// Approves a set of capabilities against the plugin's CURRENT manifest. Anything the
+    /// plugin didn't declare is dropped rather than stored.
+    /// </summary>
     public async Task<PluginSystemGrant> SetSystemGrantAsync(
         string pluginName, IReadOnlyList<string> capabilities, string approvedBy, CancellationToken ct)
     {
@@ -238,8 +248,10 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
         return settings;
     }
 
-    /// <summary>Parsing is deliberately forgiving: malformed config must fail CLOSED (no grants,
-    /// no system actor), never throw a project's whole page over.</summary>
+    /// <summary>
+    /// Parsing is deliberately forgiving: malformed config must fail CLOSED (no grants,
+    /// no system actor), never throw a project's whole page over.
+    /// </summary>
     public static PluginProjectSettings ReadProjectSettings(JsonDocument? config, string pluginName)
     {
         if (config is null)

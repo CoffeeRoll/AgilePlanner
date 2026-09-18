@@ -46,7 +46,9 @@ public class PluginActivationTests
         return dir;
     }
 
-    /// <summary>A minimal but VALID plugin package: a plugin/ folder with the entry assembly.</summary>
+    /// <summary>
+    /// A minimal but VALID plugin package: a plugin/ folder with the entry assembly.
+    /// </summary>
     private static byte[] Package(string packageId, string marker = "v1")
     {
         using var buffer = new MemoryStream();
@@ -58,7 +60,9 @@ public class PluginActivationTests
         return buffer.ToArray();
     }
 
-    /// <summary>A valid zip that is not a plugin, so Activate throws after creating its directory.</summary>
+    /// <summary>
+    /// A valid zip that is not a plugin, so Activate throws after creating its directory.
+    /// </summary>
     private static byte[] NotAPluginPackage()
     {
         using var buffer = new MemoryStream();
@@ -123,7 +127,9 @@ public class PluginActivationTests
         Assert.True(File.Exists(Path.Combine(live, "AgilePlanner.Dtos.dll")));
     }
 
-    /// <summary>A package carrying a REAL assembly, so it can actually be loaded and lock its file.</summary>
+    /// <summary>
+    /// A package carrying a REAL assembly, so it can actually be loaded and lock its file.
+    /// </summary>
     private static byte[] RealAssemblyPackage()
     {
         var source = typeof(AgilePlanner.Dtos.Planner.ProjectDto).Assembly.Location;

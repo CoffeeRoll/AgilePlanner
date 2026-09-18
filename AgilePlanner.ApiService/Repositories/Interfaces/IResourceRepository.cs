@@ -15,19 +15,25 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<ResourceLink?> GetLinkByIdAsync(long id);
         Task<IReadOnlyList<ResourceLink>> GetLinksForRefAsync(long refId);
 
-        /// <summary>The resource refs whose browser <c>Url</c> is one of <paramref name="urls"/>,
-        /// keyed by that url - a batched lookup backing IResourceGraph's list enrichment.</summary>
+        /// <summary>
+        /// The resource refs whose browser <c>Url</c> is one of <paramref name="urls"/>,
+        /// keyed by that url - a batched lookup backing IResourceGraph's list enrichment.
+        /// </summary>
         Task<IReadOnlyDictionary<string, ResourceRef>> GetRefsByUrlsAsync(
             long projectId, IReadOnlyCollection<string> urls);
 
-        /// <summary>How many links touch each of the given subject nodes (both edge directions),
+        /// <summary>
+        /// How many links touch each of the given subject nodes (both edge directions),
         /// keyed by subject URI. Subjects that have no graph node - or none referencing anything -
         /// are simply absent (callers read that as 0). Batched for list enrichment: one pass over
-        /// the refs and one over the links, never per subject.</summary>
+        /// the refs and one over the links, never per subject.
+        /// </summary>
         Task<IReadOnlyDictionary<string, int>> GetLinkCountsForSubjectsAsync(
             long projectId, IReadOnlyCollection<string> subjectUris);
-        /// <summary>One project's nodes from a single provider - the set whose cached titles have
-        /// to be rebuilt when something they were built from changes.</summary>
+        /// <summary>
+        /// One project's nodes from a single provider - the set whose cached titles have
+        /// to be rebuilt when something they were built from changes.
+        /// </summary>
         Task<IReadOnlyList<ResourceRef>> GetRefsByProviderAsync(long projectId, string provider);
 
         /// <summary>

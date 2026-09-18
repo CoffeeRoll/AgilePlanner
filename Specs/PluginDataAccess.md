@@ -1,5 +1,7 @@
 # Plugin data access: capabilities, caller context, and enforcement
 
+> **Status:** Implemented - Capabilities, grants and the authorizer.
+
 **Status:** DRAFT — for review. No code changes yet.
 
 ## Goal

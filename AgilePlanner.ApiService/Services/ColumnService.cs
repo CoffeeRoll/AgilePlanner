@@ -54,8 +54,10 @@ public class ColumnService(IColumnRepository _columnRepository, IMapper _mapper)
         return _mapper.Map<BoardColumnDto>(column);
     }
 
-    /// <summary>Deletes a column, refusing to shrink the board below two - a one-column
-    /// board can't express any flow. Throws with a user-presentable message (400).</summary>
+    /// <summary>
+    /// Deletes a column, refusing to shrink the board below two - a one-column
+    /// board can't express any flow. Throws with a user-presentable message (400).
+    /// </summary>
     public async Task<bool> DeleteAsync(long id)
     {
         var column = await _columnRepository.GetByIdAsync(id);

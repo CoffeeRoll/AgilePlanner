@@ -1,6 +1,10 @@
 # Deployment options
 
-**Status:** DRAFT — for review. No code changes yet.
+> **Status:** Superseded - The compose bundle shipped in AgilePlanner.Deployments; Kubernetes is covered by ChartDeployment.md. Kept for the reasoning.
+
+**Superseded.** The compose bundle described below shipped, and lives in the
+`AgilePlanner.Deployments` repository. Kubernetes is covered by `ChartDeployment.md`, which is the
+supported path. This page is kept for the reasoning about deployment shapes, not as instructions.
 
 Target for now: **Linux x86-64, Ubuntu Server 22.04/24.04.** Windows and macOS hosts are out of
 scope; the container images are Linux either way.

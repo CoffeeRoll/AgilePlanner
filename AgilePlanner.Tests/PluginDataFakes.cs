@@ -17,7 +17,9 @@ internal sealed class FakeCardService : ICardService
 {
     private readonly Dictionary<long, CardDto> _cards = [];
 
-    /// <summary>Set by a test to run inside the card update - the way a lifecycle hook would.</summary>
+    /// <summary>
+    /// Set by a test to run inside the card update - the way a lifecycle hook would.
+    /// </summary>
     public Func<Task>? DuringUpdate { get; set; }
 
     public List<string> Calls { get; } = [];
@@ -237,7 +239,9 @@ internal sealed class FakeSprintService : ISprintService
     public Task<SprintDto?> UpdateAsync(long id, UpdateSprintDto dto) => throw new NotSupportedException();
 }
 
-/// <summary>A membership service that answers from explicit sets - the scenario, not the real logic.</summary>
+/// <summary>
+/// A membership service that answers from explicit sets - the scenario, not the real logic.
+/// </summary>
 internal sealed class FakeMemberService : IProjectMemberService
 {
     public HashSet<long> CanRead { get; init; } = [];
@@ -259,8 +263,10 @@ internal sealed class FakeMemberService : IProjectMemberService
     public Task<bool> UpdateRoleAsync(long projectId, Guid userId, int role) => throw new NotSupportedException();
 }
 
-/// <summary>Records what reached the unauthorized graph seam - the point of the tests is that
-/// nothing does unless the authorizer allowed it first.</summary>
+/// <summary>
+/// Records what reached the unauthorized graph seam - the point of the tests is that
+/// nothing does unless the authorizer allowed it first.
+/// </summary>
 #pragma warning disable CS0618 // Deliberately implementing the obsolete seam under test.
 internal sealed class FakeResourceGraph : IResourceGraph
 {
@@ -321,7 +327,9 @@ internal sealed class FakeResourceGraph : IResourceGraph
 }
 #pragma warning restore CS0618
 
-/// <summary>Resource refs by id, for resolving a ref's owning project.</summary>
+/// <summary>
+/// Resource refs by id, for resolving a ref's owning project.
+/// </summary>
 internal sealed class FakeResourceRepository : IResourceRepository
 {
     private readonly Dictionary<long, ResourceRef> _refs = [];
@@ -355,7 +363,9 @@ internal sealed class FakePluginEnablement(params long[] enabledIn) : IPluginEna
     public bool IsEnabledForProject(string pluginName, long projectId) => _enabled.Contains(projectId);
 }
 
-/// <summary>Grants a fixed capability set everywhere, plus system-actor in named projects.</summary>
+/// <summary>
+/// Grants a fixed capability set everywhere, plus system-actor in named projects.
+/// </summary>
 internal sealed class FakeGrantStore(IEnumerable<string> capabilities, params long[] systemActorProjects)
     : IPluginGrantStore
 {

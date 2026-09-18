@@ -26,7 +26,9 @@ public class PluginAuthorizerTests
     //   4  a public project              - user can READ (public), not edit
     private const long OwnProject = 1, Sibling = 2, ProgramChild = 3, Public = 4;
 
-    /// <summary>Encodes one scenario's answers; the real service's logic is exercised elsewhere.</summary>
+    /// <summary>
+    /// Encodes one scenario's answers; the real service's logic is exercised elsewhere.
+    /// </summary>
     private sealed class FakeMembers : IProjectMemberService
     {
         public HashSet<long> CanRead { get; init; } = [];
@@ -63,7 +65,9 @@ public class PluginAuthorizerTests
             => Task.FromResult(_systemActor.Contains(projectId));
     }
 
-    /// <summary>The user of the worked topology: edits project 1, reads 3 and 4, can't see 2.</summary>
+    /// <summary>
+    /// The user of the worked topology: edits project 1, reads 3 and 4, can't see 2.
+    /// </summary>
     private static FakeMembers TopologyUser() => new()
     {
         CanWrite = [OwnProject],

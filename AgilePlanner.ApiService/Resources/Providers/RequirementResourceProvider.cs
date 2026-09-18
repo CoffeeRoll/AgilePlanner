@@ -82,7 +82,7 @@ public partial class RequirementResourceProvider(IRequirementRepository _require
         Provider = ProviderKey,
         Kind = "requirement",
         Uri = $"agileplanner://requirement/{requirement.Id}",
-        Title = $"REQ-{requirement.Number} · {requirement.Title}",
+        Title = $"REQ-{requirement.Number} - {requirement.Title}",
         ExternalId = requirement.Id.ToString(),
         Status = requirement.Status,
         Synced = true,

@@ -7,11 +7,15 @@
     /// </summary>
     public class FrontendPluginDto
     {
-        /// <summary>The plugin's id, lowercased - what the host scopes its state and settings by.</summary>
+        /// <summary>
+        /// The plugin's id, lowercased - what the host scopes its state and settings by.
+        /// </summary>
         public string Id { get; set; } = string.Empty;
 
-        /// <summary>Absolute URL of the bundle to import. Built from the plugin's directory, so a
-        /// plugin dropped into the volume is reachable without any routing change.</summary>
+        /// <summary>
+        /// Absolute URL of the bundle to import. Built from the plugin's directory, so a
+        /// plugin dropped into the volume is reachable without any routing change.
+        /// </summary>
         public string Entry { get; set; } = string.Empty;
 
         /// <summary>
@@ -28,12 +32,16 @@
         /// </summary>
         public string Integrity { get; set; } = string.Empty;
 
-        /// <summary>The SDK major range the plugin was built against, e.g. "^1". The app checks
+        /// <summary>
+        /// The SDK major range the plugin was built against, e.g. "^1". The app checks
         /// this before importing: a plugin built for an SDK the app no longer speaks should be
-        /// skipped with a clear message, not fail somewhere inside its own render.</summary>
+        /// skipped with a clear message, not fail somewhere inside its own render.
+        /// </summary>
         public string Sdk { get; set; } = string.Empty;
 
-        /// <summary>The plugin's own version, for display and support.</summary>
+        /// <summary>
+        /// The plugin's own version, for display and support.
+        /// </summary>
         public string Version { get; set; } = string.Empty;
     }
 }

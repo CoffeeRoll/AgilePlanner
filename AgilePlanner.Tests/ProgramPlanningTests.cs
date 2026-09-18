@@ -4,8 +4,10 @@ using AgilePlanner.Dtos.Planner;
 
 namespace AgilePlanner.Tests;
 
-/// <summary>The pure program-planning rules: Program Epic date containment, overdue
-/// detection, and the report rollup. Pure logic - no database.</summary>
+/// <summary>
+/// The pure program-planning rules: Program Epic date containment, overdue
+/// detection, and the report rollup. Pure logic - no database.
+/// </summary>
 public class ProgramPlanningTests
 {
     private static readonly DateTime Today = new(2026, 7, 17, 0, 0, 0, DateTimeKind.Utc);

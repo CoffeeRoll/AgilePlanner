@@ -36,13 +36,17 @@ public class PluginDataSurfaceTests : IDisposable
     private static readonly ClaimsPrincipal Alice =
         new(new ClaimsIdentity([new Claim(ClaimTypes.Name, "alice")], "test"));
 
-    /// <summary>How a Keycloak bearer token actually arrives: no name claim, only
-    /// <c>preferred_username</c>. Reading Identity.Name alone reports this person as unidentified.</summary>
+    /// <summary>
+    /// How a Keycloak bearer token actually arrives: no name claim, only
+    /// <c>preferred_username</c>. Reading Identity.Name alone reports this person as unidentified.
+    /// </summary>
     private static readonly ClaimsPrincipal BearerBob =
         new(new ClaimsIdentity([new Claim("preferred_username", "bob")], "test"));
 
-    /// <summary>A plugin that may do everything, in a project the user can edit - so a test that
-    /// wants to prove one specific check has to remove exactly one thing.</summary>
+    /// <summary>
+    /// A plugin that may do everything, in a project the user can edit - so a test that
+    /// wants to prove one specific check has to remove exactly one thing.
+    /// </summary>
     private IPluginData Data(
         IEnumerable<string>? capabilities = null,
         long[]? enabledIn = null,

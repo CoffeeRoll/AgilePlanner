@@ -25,10 +25,14 @@ namespace AgilePlanner.ApiService.Controllers;
 public class PluginAssetsController(PluginGate gate, ILogger<PluginAssetsController> logger)
     : PlannerControllerBase
 {
-    /// <summary>Written by each plugin's frontend build; see plugin-sdk/build.ts.</summary>
+    /// <summary>
+    /// Written by each plugin's frontend build; see plugin-sdk/build.ts.
+    /// </summary>
     private const string ManifestName = "plugin.json";
 
-    /// <summary>The plugin's frontend lives beside its assembly, so one install unit covers both.</summary>
+    /// <summary>
+    /// The plugin's frontend lives beside its assembly, so one install unit covers both.
+    /// </summary>
     private static string WebDir(LoadedPlugin plugin) => Path.Combine(plugin.Directory, "web");
 
     private static readonly JsonSerializerOptions ManifestJson =
@@ -158,7 +162,9 @@ public class PluginAssetsController(PluginGate gate, ILogger<PluginAssetsControl
         return null;
     }
 
-    /// <summary>plugin.json, as the frontend build writes it.</summary>
+    /// <summary>
+    /// plugin.json, as the frontend build writes it.
+    /// </summary>
     private sealed class PluginManifest
     {
         public string? Id { get; set; }

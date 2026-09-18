@@ -43,8 +43,10 @@ public class ProjectKeyRenameTests : IDisposable
         return card;
     }
 
-    /// <summary>A card's node in the graph, as ResourceService creates it the first time that card
-    /// references anything.</summary>
+    /// <summary>
+    /// A card's node in the graph, as ResourceService creates it the first time that card
+    /// references anything.
+    /// </summary>
     private ResourceRef AddCardNode(Card card, string projectKey)
     {
         var node = new ResourceRef
@@ -53,7 +55,7 @@ public class ProjectKeyRenameTests : IDisposable
             Provider = "card",
             Kind = "card",
             Uri = $"agileplanner://card/{card.Id}",
-            Title = $"{projectKey}-{card.Number} · {card.Title}",
+            Title = $"{projectKey}-{card.Number} - {card.Title}",
             ExternalId = card.Id.ToString(),
             Status = card.State,
             CreatedByName = "tester",
@@ -120,12 +122,12 @@ public class ProjectKeyRenameTests : IDisposable
         var project = AddProject("Agile Planner", "AGP");
         var card = AddCard(project.Id, 42, "Login fails on Safari");
         var node = AddCardNode(card, "AGP");
-        Assert.Equal("AGP-42 · Login fails on Safari", node.Title);
+        Assert.Equal("AGP-42 - Login fails on Safari", node.Title);
 
         await ProjectServiceHarness.Build(_db).UpdateAsync(project.Id, Update("Agile Planner", "NEW"));
 
         var retitled = _db.ResourceRefs.Single(r => r.Id == node.Id);
-        Assert.Equal("NEW-42 · Login fails on Safari", retitled.Title);
+        Assert.Equal("NEW-42 - Login fails on Safari", retitled.Title);
     }
 
     [Fact]
@@ -140,7 +142,7 @@ public class ProjectKeyRenameTests : IDisposable
 
         await ProjectServiceHarness.Build(_db).UpdateAsync(renamed.Id, Update("Agile Planner", "NEW"));
 
-        Assert.Equal("OTH-7 · Their work", _db.ResourceRefs.Single(r => r.Id == theirNode.Id).Title);
+        Assert.Equal("OTH-7 - Their work", _db.ResourceRefs.Single(r => r.Id == theirNode.Id).Title);
     }
 
     [Fact]

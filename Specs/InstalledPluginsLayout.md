@@ -1,5 +1,11 @@
 # Installed plugins: a layout that survives growth
 
+> **Status:** Design - Not built. A proposed layout for the installed-plugins screen.
+
+> **Historical note.** Mattermost was removed from the product in August 2026. It is still named below;
+> those mentions are history, not current state. The five bundled plugins are Gitea,
+> Jenkins, Wiki.js, Planning poker and Triage.
+
 ## Status
 
 Design. Nothing here is implemented.

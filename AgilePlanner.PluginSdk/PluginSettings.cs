@@ -13,25 +13,37 @@ namespace AgilePlanner.PluginSdk;
 public enum PluginSettingKind
 {
     Text,
-    /// <summary>Never returned to a client and encrypted at rest.</summary>
+    /// <summary>
+    /// Never returned to a client and encrypted at rest.
+    /// </summary>
     Secret,
     Url,
     Number,
     Bool,
-    /// <summary>One of <see cref="PluginSettingField.Options"/>.</summary>
+    /// <summary>
+    /// One of <see cref="PluginSettingField.Options"/>.
+    /// </summary>
     Select,
 }
 
-/// <summary>Where a setting is held, and therefore who may change it.</summary>
+/// <summary>
+/// Where a setting is held, and therefore who may change it.
+/// </summary>
 public enum PluginSettingScope
 {
-    /// <summary>One value for the whole instance. System admins only.</summary>
+    /// <summary>
+    /// One value for the whole instance. System admins only.
+    /// </summary>
     System,
-    /// <summary>Set per project by that project's admins.</summary>
+    /// <summary>
+    /// Set per project by that project's admins.
+    /// </summary>
     Project,
 }
 
-/// <summary>One configurable value a plugin declares.</summary>
+/// <summary>
+/// One configurable value a plugin declares.
+/// </summary>
 /// <param name="Key">Stable identifier, used in storage and in <see cref="IPluginSettings"/>.</param>
 /// <param name="Label">What an administrator sees.</param>
 /// <param name="Kind">How to render and validate it.</param>
@@ -57,7 +69,9 @@ public sealed record PluginSettingField(
     IReadOnlyList<string>? Options = null,
     string? ConfigurationKey = null);
 
-/// <summary>Everything a plugin can be configured with.</summary>
+/// <summary>
+/// Everything a plugin can be configured with.
+/// </summary>
 public sealed class PluginSettingsSchema
 {
     public IReadOnlyList<PluginSettingField> Fields { get; init; } = [];
@@ -108,17 +122,23 @@ public interface IPluginSettings
         long? projectId = null, CancellationToken ct = default);
 }
 
-/// <summary>Settings for one plugin, as a type-distinct DI registration.</summary>
+/// <summary>
+/// Settings for one plugin, as a type-distinct DI registration.
+/// </summary>
 /// <typeparam name="TPlugin">The plugin these belong to.</typeparam>
 public interface IPluginSettings<TPlugin> : IPluginSettings where TPlugin : IAgilePlannerPlugin;
 
-/// <summary>Host-implemented; mints a settings accessor bound to one plugin's identity.</summary>
+/// <summary>
+/// Host-implemented; mints a settings accessor bound to one plugin's identity.
+/// </summary>
 public interface IPluginSettingsFactory
 {
     IPluginSettings For(PluginIdentity identity);
 }
 
-/// <summary>Registration helper a plugin calls from its <see cref="PluginSetupContext"/>.</summary>
+/// <summary>
+/// Registration helper a plugin calls from its <see cref="PluginSetupContext"/>.
+/// </summary>
 public static class PluginSettingsRegistration
 {
     /// <summary>
@@ -143,7 +163,9 @@ public static class PluginSettingsRegistration
     }
 }
 
-/// <summary>Type-distinct wrapper so each plugin's accessor is its own DI registration.</summary>
+/// <summary>
+/// Type-distinct wrapper so each plugin's accessor is its own DI registration.
+/// </summary>
 internal sealed class PluginSettingsHandle<TPlugin>(IPluginSettings _inner) : IPluginSettings<TPlugin>
     where TPlugin : IAgilePlannerPlugin
 {

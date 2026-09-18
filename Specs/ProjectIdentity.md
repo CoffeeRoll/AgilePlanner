@@ -1,5 +1,7 @@
 # Project names and keys
 
+> **Status:** Implemented - One consequence deferred; see the spec.
+
 ## Status
 
 **Implemented**, except one consequence recorded under [Deferred](#deferred) - the re-titling of

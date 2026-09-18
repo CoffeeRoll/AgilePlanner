@@ -33,7 +33,6 @@ import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import ViewWeekIcon from "@mui/icons-material/ViewWeek";
 import {
   useAssignCardUserMutation,
-  useCreateCardMutation,
   useCreateColumnMutation,
   useCreateSwimlaneMutation,
   useDeleteColumnMutation,
@@ -49,13 +48,15 @@ import {
   useMoveCardMutation,
   useUpdateColumnMutation,
 } from "../store/api";
-import { CardType, ProjectRole, type BoardColumnDto, type CardDto, type SprintDto } from "../types";
+import { CardType, ProjectRole, ProjectType, type BoardColumnDto, type CardDto, type SprintDto } from "../types";
 import { cardRef } from "../labels";
 import CardTypeChip from "../components/CardTypeChip";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
+import { BACKLOG, type Destination } from "../quickAdd";
 import { prefKeys } from "../prefs";
 import CardEditorDialog from "../components/CardEditorDialog";
+import QuickAddDialog from "../components/QuickAddDialog";
 import Expandable from "../components/Expandable";
 import WipLimitDialog from "../components/board/WipLimitDialog";
 import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
@@ -162,7 +163,6 @@ export default function BoardPage() {
   const [deleteColumn] = useDeleteColumnMutation();
   const [createSwimlane] = useCreateSwimlaneMutation();
   const [deleteSwimlane] = useDeleteSwimlaneMutation();
-  const [createCard] = useCreateCardMutation();
   const [moveCard] = useMoveCardMutation();
   const [assignCardUser] = useAssignCardUserMutation();
 
@@ -188,8 +188,9 @@ export default function BoardPage() {
     localStorage.setItem(prefKeys.boardLanes(activeBoardId), v);
   };
   const [selected, setSelected] = useState<CardDto | null>(null);
-  const [addCell, setAddCell] = useState<string | null>(null);
-  const [newTitle, setNewTitle] = useState("");
+  // The cell whose "+" was pressed; null closes the dialog. Replaces the inline title-only
+  // form, which could only ever create the project's default type (Specs/QuickAdd.md).
+  const [quickAdd, setQuickAdd] = useState<Destination | null>(null);
   const [colDialog, setColDialog] = useState(false);
   const [laneDialog, setLaneDialog] = useState(false);
   // WIP-limit editor: the column being edited (the dialog owns the input state).
@@ -434,26 +435,23 @@ export default function BoardPage() {
     onError: (e) => setError(e instanceof Error ? e.message : "Something went wrong."),
   });
 
-  const addCard = (columnId: number, lane: Lane) => {
-    if (!newTitle.trim() || !board) return;
-    void run(async () => {
-      await createCard({
-        projectId: board.projectId,
-        boardId: activeBoardId,
-        columnId,
-        swimlaneId: laneMode === "configured" ? lane.laneId : null,
-        // Adding into an assignee lane creates the card already assigned to that person.
-        assignedUserId: laneMode === "assignee" ? lane.userId : null,
-        title: newTitle.trim(),
-        type: features.defaultCardType,
-        // Add into the current scope so the card shows where it was added: the selected sprint,
-        // else (project board) the first active sprint, else the backlog.
-        sprintId: scopeSprintId ?? activeSprints[0]?.id ?? null,
-      }).unwrap();
-      setNewTitle("");
-      setAddCell(null);
-    });
-  };
+  /**
+   * The destination for a cell's "+". The resolution here is the reason the board keeps its own
+   * function rather than passing a bare column id: which lane field is set depends on the lane
+   * mode, and the sprint comes from the board's current scope rather than the card.
+   */
+  const cellDestination = (columnId: number, lane: Lane, columnName: string): Destination => ({
+    kind: "boardCell",
+    boardId: activeBoardId,
+    columnId,
+    swimlaneId: laneMode === "configured" ? lane.laneId : null,
+    // Adding into an assignee lane creates the card already assigned to that person.
+    assignedUserId: laneMode === "assignee" ? lane.userId : null,
+    // Add into the current scope so the card shows where it was added: the selected sprint,
+    // else (project board) the first active sprint, else the backlog.
+    sprintId: scopeSprintId ?? activeSprints[0]?.id ?? null,
+    label: columnName,
+  });
 
   // In sprint scope the columns come from the sprint's own board, provisioned on first view.
   if (!board || (scopeSprintId != null && !activeBoardId))
@@ -953,44 +951,13 @@ export default function BoardPage() {
                             <DropSlot height={CARD_HEIGHT} onDropHere={() => onDropInCell(col.id, lane)} />
                           )}
 
-                          {addCell === key ? (
-                            <Box>
-                              <TextField
-                                size="small"
-                                fullWidth
-                                multiline
-                                autoFocus
-                                placeholder="What needs to be done?"
-                                value={newTitle}
-                                onChange={(e) => setNewTitle(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter" && !e.shiftKey) {
-                                    e.preventDefault();
-                                    addCard(col.id, lane);
-                                  }
-                                }}
-                              />
-                              <Stack direction="row" spacing={1} sx={{
-                                mt: 0.5
-                              }}>
-                                <Button size="small" variant="contained" onClick={() => addCard(col.id, lane)}>
-                                  Add
-                                </Button>
-                                <Button size="small" onClick={() => setAddCell(null)}>
-                                  Cancel
-                                </Button>
-                              </Stack>
-                            </Box>
-                          ) : canEdit ? (
+                          {canEdit ? (
                             <Button
                               size="small"
                               fullWidth
                               startIcon={<AddIcon />}
                               sx={{ justifyContent: "flex-start" }}
-                              onClick={() => {
-                                setAddCell(key);
-                                setNewTitle("");
-                              }}
+                              onClick={() => setQuickAdd(cellDestination(col.id, lane, col.name))}
                             >
                               Add a card
                             </Button>
@@ -1081,6 +1048,19 @@ export default function BoardPage() {
         )}
         </Stack>
       )}
+
+      <QuickAddDialog
+        projectId={projectId}
+        projectType={project?.type ?? ProjectType.Kanban}
+        usesSprints={features.sprints}
+        destination={quickAdd ?? BACKLOG}
+        open={quickAdd !== null}
+        onClose={() => setQuickAdd(null)}
+        onOpenCard={(c) => {
+          setQuickAdd(null);
+          setSelected(c);
+        }}
+      />
 
       <CardEditorDialog
         card={selected}

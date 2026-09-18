@@ -28,7 +28,9 @@ public sealed class AuthenticatedApi : IAsyncLifetime
 
     public HttpClient Admin { get; private set; } = default!;
 
-    /// <summary>Authenticated as a real, non-admin user - for asserting refusals.</summary>
+    /// <summary>
+    /// Authenticated as a real, non-admin user - for asserting refusals.
+    /// </summary>
     public HttpClient Anonymous { get; private set; } = default!;
 
     private const string Realm = "agileplanner";
@@ -57,7 +59,9 @@ public sealed class AuthenticatedApi : IAsyncLifetime
         Admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
-    /// <summary>Password grant against the SPA client, as the seeded realm administrator.</summary>
+    /// <summary>
+    /// Password grant against the SPA client, as the seeded realm administrator.
+    /// </summary>
     private static async Task<string> MintAdminTokenAsync(HttpClient keycloak, CancellationToken ct)
     {
         var form = new FormUrlEncodedContent(new Dictionary<string, string>

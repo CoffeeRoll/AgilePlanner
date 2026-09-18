@@ -12,7 +12,9 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>Display identity (name + avatar) for user ids a plugin already holds.</summary>
+/// <summary>
+/// Display identity (name + avatar) for user ids a plugin already holds.
+/// </summary>
 public sealed class UserDirectoryAdapter(IUserRepository _users) : IUserDirectory
 {
     public async Task<IReadOnlyDictionary<Guid, UserSummary>> GetAsync(

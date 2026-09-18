@@ -8,7 +8,9 @@ namespace AgilePlanner.Dtos.Planner
 
         public int? WipLimit { get; set; }
 
-        /// <summary>The workflow state this column displays; null leaves it unchanged.</summary>
+        /// <summary>
+        /// The workflow state this column displays; null leaves it unchanged.
+        /// </summary>
         public string? MappedState { get; set; }
     }
 }

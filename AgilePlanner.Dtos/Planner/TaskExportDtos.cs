@@ -21,19 +21,26 @@ namespace AgilePlanner.Dtos.Planner
         public int Schema { get; set; } = 1;
         public DateTime ExportedAt { get; set; }
 
-        /// <summary>Where this came from. Provenance for a human, and identity for replace: when a
+        /// <summary>
+        /// Where this came from. Provenance for a human, and identity for replace: when a
         /// file is imported back into the project it was exported from, an item's original
-        /// <see cref="TaskExportItemDto.Ref"/> is a real identity rather than a guess.</summary>
+        /// <see cref="TaskExportItemDto.Ref"/> is a real identity rather than a guess.
+        /// </summary>
         public ExportOriginDto? ExportedFrom { get; set; }
 
-        /// <summary>"full" or "minimal".</summary>
+        /// <summary>
+        /// "full" or "minimal".
+        /// </summary>
         public string Mode { get; set; } = "full";
 
-        /// <summary>What produced the plugin data below, so an importer missing one of these knows
-        /// what to install rather than only that something was dropped.</summary>
+        /// <summary>
+        /// What produced the plugin data below, so an importer missing one of these knows
+        /// what to install rather than only that something was dropped.
+        /// </summary>
         public List<ExportPluginDto> Plugins { get; set; } = new();
 
-        /// <summary>The vocabulary the items refer to, so an importer can map rather than guess.
+        /// <summary>
+        /// The vocabulary the items refer to, so an importer can map rather than guess.
         /// </summary>
         public ExportDefinitionsDto Definitions { get; set; } = new();
 
@@ -52,21 +59,27 @@ namespace AgilePlanner.Dtos.Planner
     /// </remarks>
     public class TaskExportOptionsDto
     {
-        /// <summary>"full" (the default) or "minimal".</summary>
+        /// <summary>
+        /// "full" (the default) or "minimal".
+        /// </summary>
         public string Mode { get; set; } = "full";
 
         public bool Comments { get; set; } = true;
 
-        /// <summary>Links between exported tasks. The one inclusion that applies in BOTH modes.</summary>
+        /// <summary>
+        /// Links between exported tasks. The one inclusion that applies in BOTH modes.
+        /// </summary>
         public bool Links { get; set; } = true;
 
         public bool PluginData { get; set; } = true;
         public bool Resources { get; set; } = true;
     }
 
-    /// <summary>How many items a scope would export, and whether that is more than an import will
+    /// <summary>
+    /// How many items a scope would export, and whether that is more than an import will
     /// accept. The export screen shows this before anyone downloads anything, because a limit that
-    /// only binds on the way back in is a limit that produces files the product refuses.</summary>
+    /// only binds on the way back in is a limit that produces files the product refuses.
+    /// </summary>
     public class TaskExportCountDto
     {
         public int Count { get; set; }
@@ -86,7 +99,8 @@ namespace AgilePlanner.Dtos.Planner
         public string Name { get; set; } = string.Empty;
         public string? Version { get; set; }
 
-        /// <summary>Whether this plugin actually wrote anything on these items. Separates a
+        /// <summary>
+        /// Whether this plugin actually wrote anything on these items. Separates a
         /// suggestion worth acting on from noise about every plugin that happened to be installed.
         /// </summary>
         public bool HasData { get; set; }
@@ -104,8 +118,10 @@ namespace AgilePlanner.Dtos.Planner
     {
         public string Name { get; set; } = string.Empty;
 
-        /// <summary>The built-in family (Task, Bug, Story...), which is what a target project can
-        /// fall back to when it has no type of this name.</summary>
+        /// <summary>
+        /// The built-in family (Task, Bug, Story...), which is what a target project can
+        /// fall back to when it has no type of this name.
+        /// </summary>
         public string? Kind { get; set; }
     }
 
@@ -113,8 +129,10 @@ namespace AgilePlanner.Dtos.Planner
     {
         public string Name { get; set; } = string.Empty;
 
-        /// <summary>New / InProgress / Done. Names differ between projects far more often than
-        /// categories do, so this is what a fallback matches on.</summary>
+        /// <summary>
+        /// New / InProgress / Done. Names differ between projects far more often than
+        /// categories do, so this is what a fallback matches on.
+        /// </summary>
         public string? Category { get; set; }
     }
 
@@ -131,26 +149,36 @@ namespace AgilePlanner.Dtos.Planner
         public string? Reverse { get; set; }
     }
 
-    /// <summary>One work item.</summary>
+    /// <summary>
+    /// One work item.
+    /// </summary>
     public class TaskExportItemDto
     {
-        /// <summary>Identity WITHIN this file - what parents and links point at - and nowhere
-        /// else. Not a claim on the target's numbering: an import renumbers and remaps.</summary>
+        /// <summary>
+        /// Identity WITHIN this file - what parents and links point at - and nowhere
+        /// else. Not a claim on the target's numbering: an import renumbers and remaps.
+        /// </summary>
         public string Ref { get; set; } = string.Empty;
 
         public string Title { get; set; } = string.Empty;
         public string? Body { get; set; }
 
-        /// <summary>By name, into <see cref="ExportDefinitionsDto.CardTypes"/>.</summary>
+        /// <summary>
+        /// By name, into <see cref="ExportDefinitionsDto.CardTypes"/>.
+        /// </summary>
         public string Type { get; set; } = string.Empty;
 
         public string? State { get; set; }
 
-        /// <summary>By email: the one user key that survives a move between deployments.</summary>
+        /// <summary>
+        /// By email: the one user key that survives a move between deployments.
+        /// </summary>
         public string? Assignee { get; set; }
 
-        /// <summary>Attribution as TEXT rather than a user reference. The original author is a
-        /// fact about the source; who created the item HERE is the importer.</summary>
+        /// <summary>
+        /// Attribution as TEXT rather than a user reference. The original author is a
+        /// fact about the source; who created the item HERE is the importer.
+        /// </summary>
         public string? CreatedByName { get; set; }
 
         public DateTime? CreatedAt { get; set; }
@@ -159,20 +187,25 @@ namespace AgilePlanner.Dtos.Planner
         public DateTime? DueDate { get; set; }
         public List<string> Tags { get; set; } = new();
 
-        /// <summary>Refs inside this file. Dropped on import when the target is not present.
+        /// <summary>
+        /// Refs inside this file. Dropped on import when the target is not present.
         /// </summary>
         public string? Parent { get; set; }
         public string? Epic { get; set; }
 
-        /// <summary>By name, into <see cref="ExportDefinitionsDto.Sprints"/>.</summary>
+        /// <summary>
+        /// By name, into <see cref="ExportDefinitionsDto.Sprints"/>.
+        /// </summary>
         public string? Sprint { get; set; }
 
         public List<ExportCommentDto> Comments { get; set; } = new();
         public List<ExportLinkDto> Links { get; set; } = new();
         public List<ExportResourceDto> Resources { get; set; } = new();
 
-        /// <summary>Namespaced by contributor key, exactly as it is stored. Core does not need to
-        /// know what any of it means to carry it.</summary>
+        /// <summary>
+        /// Namespaced by contributor key, exactly as it is stored. Core does not need to
+        /// know what any of it means to carry it.
+        /// </summary>
         public Dictionary<string, Dictionary<string, string?>> PluginState { get; set; } = new();
     }
 
@@ -185,10 +218,13 @@ namespace AgilePlanner.Dtos.Planner
 
     public class ExportLinkDto
     {
-        /// <summary>The forward label, into <see cref="ExportDefinitionsDto.LinkTypes"/>.</summary>
+        /// <summary>
+        /// The forward label, into <see cref="ExportDefinitionsDto.LinkTypes"/>.
+        /// </summary>
         public string Type { get; set; } = string.Empty;
 
-        /// <summary>A ref inside this file. Links pointing outside it are dropped and counted.
+        /// <summary>
+        /// A ref inside this file. Links pointing outside it are dropped and counted.
         /// </summary>
         public string To { get; set; } = string.Empty;
     }

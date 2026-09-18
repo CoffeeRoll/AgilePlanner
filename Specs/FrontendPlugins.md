@@ -1,5 +1,11 @@
 # Frontend plugins
 
+> **Status:** Implemented - Phases 1-4 and 2b; phase 5 (install without touching the volume) is not built.
+
+> **Historical note.** Mattermost was removed from the product in August 2026. It is still named below;
+> those mentions are history, not current state. The five bundled plugins are Gitea,
+> Jenkins, Wiki.js, Planning poker and Triage.
+
 How a plugin's UI comes to live with its backend, ship as its own artifact, and load into a
 core build that knew nothing about it.
 

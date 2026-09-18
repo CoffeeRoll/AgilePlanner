@@ -1,4 +1,4 @@
-import { CardType, ProjectType, type ProjectDto } from "./types";
+import { ProjectType, type ProjectDto } from "./types";
 
 /**
  * A project's enabled feature set. The project TYPE is only a starting template - it seeds
@@ -20,8 +20,6 @@ export interface ProjectFeatures {
   gantt: boolean;
   /** Test plan documents (test procedures). */
   testPlans: boolean;
-  /** Default type for newly created cards. */
-  defaultCardType: CardType;
 }
 
 /** Used before the project loads: everything available, nothing enforced. */
@@ -33,7 +31,6 @@ const ALL_ENABLED: ProjectFeatures = {
   hardWip: false,
   gantt: true,
   testPlans: true,
-  defaultCardType: CardType.Task,
 };
 
 export function projectFeatures(project?: ProjectDto | null): ProjectFeatures {
@@ -46,7 +43,6 @@ export function projectFeatures(project?: ProjectDto | null): ProjectFeatures {
     hardWip: project.enforceWipLimits,
     gantt: project.enableGantt,
     testPlans: project.enableTestPlans,
-    defaultCardType: project.defaultCardType,
   };
 }
 
@@ -79,7 +75,7 @@ export const PROJECT_TYPE_INFO: { type: ProjectType; title: string; description:
   {
     type: ProjectType.IssueTracker,
     title: "Issue tracker",
-    description: "Lightweight ticket flow: open → in progress → resolved → closed. New items default to Bug and priority drives ordering.",
+    description: "Lightweight ticket flow: open → in progress → resolved → closed. Priority drives ordering.",
     features: "Ticket board · Backlog · Priorities",
   },
 ];

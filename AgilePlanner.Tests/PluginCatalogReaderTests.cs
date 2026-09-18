@@ -59,7 +59,9 @@ public class PluginCatalogReaderTests : IDisposable
         }
     }
 
-    /// <summary>Publishes a catalog at a path and returns its URL.</summary>
+    /// <summary>
+    /// Publishes a catalog at a path and returns its URL.
+    /// </summary>
     private string Serve(string name, string json)
     {
         _documents[name] = json;
@@ -87,7 +89,9 @@ public class PluginCatalogReaderTests : IDisposable
             NullLogger<PluginCatalogReader>.Instance);
     }
 
-    /// <summary>A catalog offering one plugin at the given SDK ranges, newest first.</summary>
+    /// <summary>
+    /// A catalog offering one plugin at the given SDK ranges, newest first.
+    /// </summary>
     private static string CatalogWith(params string[] sdkRanges)
     {
         var versions = string.Join(",", sdkRanges.Select((sdk, i) => $$"""

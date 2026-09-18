@@ -35,8 +35,10 @@ internal static class ProjectServiceHarness
             NullLogger<ProjectService>.Instance);
     }
 
-    /// <summary>The graph with the built-in card provider only - the one whose titles quote a
-    /// project key.</summary>
+    /// <summary>
+    /// The graph with the built-in card provider only - the one whose titles quote a
+    /// project key.
+    /// </summary>
     internal static ResourceService Resources(ApplicationDbContext db) => new(
         new ResourceRepository(db),
         new CardRepository(db),

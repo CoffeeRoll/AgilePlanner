@@ -16,35 +16,53 @@ namespace AgilePlanner.PluginSdk;
 /// </summary>
 public static class PluginCapabilities
 {
-    /// <summary>Read work items and search within permitted projects.</summary>
+    /// <summary>
+    /// Read work items and search within permitted projects.
+    /// </summary>
     public const string WorkItemsRead = "workitems:read";
 
-    /// <summary>Create and update work items - title, description, estimate, dates, tags, colour.
-    /// Deliberately NOT state or assignee; those are separate below.</summary>
+    /// <summary>
+    /// Create and update work items - title, description, estimate, dates, tags, colour.
+    /// Deliberately NOT state or assignee; those are separate below.
+    /// </summary>
     public const string WorkItemsWrite = "workitems:write";
 
-    /// <summary>Change workflow state. Separate because it drives process, reports and completion.</summary>
+    /// <summary>
+    /// Change workflow state. Separate because it drives process, reports and completion.
+    /// </summary>
     public const string WorkItemsTransition = "workitems:transition";
 
-    /// <summary>Change assignee. Separate because it reassigns people's work.</summary>
+    /// <summary>
+    /// Change assignee. Separate because it reassigns people's work.
+    /// </summary>
     public const string WorkItemsAssign = "workitems:assign";
 
-    /// <summary>Delete work items. Separate, destructive, and rarely needed.</summary>
+    /// <summary>
+    /// Delete work items. Separate, destructive, and rarely needed.
+    /// </summary>
     public const string WorkItemsDelete = "workitems:delete";
 
-    /// <summary>Post comments, attributed to the acting user or the plugin.</summary>
+    /// <summary>
+    /// Post comments, attributed to the acting user or the plugin.
+    /// </summary>
     public const string CommentsWrite = "comments:write";
 
     public const string SprintsRead = "sprints:read";
 
-    /// <summary>Sprint membership and scheduling.</summary>
+    /// <summary>
+    /// Sprint membership and scheduling.
+    /// </summary>
     public const string SprintsWrite = "sprints:write";
 
-    /// <summary>Read the reference graph - resolve refs, list a subject's links.</summary>
+    /// <summary>
+    /// Read the reference graph - resolve refs, list a subject's links.
+    /// </summary>
     public const string GraphRead = "graph:read";
 
-    /// <summary>Attach references. Split from reading for the same reason writing is split
-    /// everywhere else: a plugin that shows links rarely needs to create them.</summary>
+    /// <summary>
+    /// Attach references. Split from reading for the same reason writing is split
+    /// everywhere else: a plugin that shows links rarely needs to create them.
+    /// </summary>
     public const string GraphWrite = "graph:write";
 
     // Reserved for a surface not yet built. Declared here so the vocabulary lives in one place and
@@ -65,19 +83,27 @@ public static class PluginCapabilities
     /// </remarks>
     public static readonly string[] RequireExplicitApproval = [WorkItemsDelete, ProjectsAdmin];
 
-    /// <summary>Whether this capability must be approved by hand rather than granted on install.</summary>
+    /// <summary>
+    /// Whether this capability must be approved by hand rather than granted on install.
+    /// </summary>
     public static bool NeedsExplicitApproval(string capability)
         => RequireExplicitApproval.Contains(capability, StringComparer.OrdinalIgnoreCase);
 }
 
-/// <summary>Who a plugin is acting as for a given call.</summary>
+/// <summary>
+/// Who a plugin is acting as for a given call.
+/// </summary>
 public enum PluginActorKind
 {
-    /// <summary>A real user - the host caps the call at that user's own rights.</summary>
+    /// <summary>
+    /// A real user - the host caps the call at that user's own rights.
+    /// </summary>
     User = 0,
 
-    /// <summary>The plugin itself, with no user present (background work). Requires the target
-    /// project to have opted in to system-actor mode.</summary>
+    /// <summary>
+    /// The plugin itself, with no user present (background work). Requires the target
+    /// project to have opted in to system-actor mode.
+    /// </summary>
     Plugin = 1,
 }
 
@@ -109,12 +135,16 @@ public sealed class PluginAccessDeniedException : Exception
 /// </summary>
 public interface IPluginData
 {
-    /// <summary>Act as the user behind the current request. The host re-runs the same checks core
-    /// controllers use, so the plugin can never exceed what this user could do in the UI.</summary>
+    /// <summary>
+    /// Act as the user behind the current request. The host re-runs the same checks core
+    /// controllers use, so the plugin can never exceed what this user could do in the UI.
+    /// </summary>
     IPluginDataScope AsUser(ClaimsPrincipal principal);
 
-    /// <summary>Act as the plugin itself, with no user - for background work. Permitted only in
-    /// projects whose admin has opted in to system-actor mode (default off).</summary>
+    /// <summary>
+    /// Act as the plugin itself, with no user - for background work. Permitted only in
+    /// projects whose admin has opted in to system-actor mode (default off).
+    /// </summary>
     IPluginDataScope AsPlugin();
 }
 
@@ -127,7 +157,9 @@ public interface IPluginData<TPlugin> : IPluginData where TPlugin : IAgilePlanne
 {
 }
 
-/// <summary>Data operations bound to one caller context. Areas are added as capabilities land.</summary>
+/// <summary>
+/// Data operations bound to one caller context. Areas are added as capabilities land.
+/// </summary>
 public interface IPluginDataScope
 {
     IWorkItemData WorkItems { get; }
@@ -148,8 +180,10 @@ public interface IPluginDataScope
 /// </remarks>
 public interface IWorkItemData
 {
-    /// <summary>The work item, or null when it does not exist. Requires
-    /// <see cref="PluginCapabilities.WorkItemsRead"/>.</summary>
+    /// <summary>
+    /// The work item, or null when it does not exist. Requires
+    /// <see cref="PluginCapabilities.WorkItemsRead"/>.
+    /// </summary>
     /// <exception cref="PluginAccessDeniedException">The caller may not read it.</exception>
     Task<CardDto?> GetAsync(long cardId, CancellationToken ct);
 
@@ -161,12 +195,16 @@ public interface IWorkItemData
     /// </summary>
     Task<WorkItemPage> QueryAsync(WorkItemQuery query, CancellationToken ct);
 
-    /// <summary>Creates a work item. Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.</summary>
+    /// <summary>
+    /// Creates a work item. Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.
+    /// </summary>
     /// <exception cref="PluginAccessDeniedException">The caller may not write to the project.</exception>
     Task<CardDto> CreateAsync(CreateWorkItem command, CancellationToken ct);
 
-    /// <summary>Applies only the fields the command set. Null when the item does not exist.
-    /// Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.</summary>
+    /// <summary>
+    /// Applies only the fields the command set. Null when the item does not exist.
+    /// Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.
+    /// </summary>
     Task<CardDto?> UpdateAsync(long cardId, UpdateWorkItem command, CancellationToken ct);
 
     /// <summary>
@@ -179,54 +217,78 @@ public interface IWorkItemData
     Task<IReadOnlyList<CardDto>> UpdateManyAsync(
         IReadOnlyList<long> cardIds, UpdateWorkItem command, CancellationToken ct);
 
-    /// <summary>Shorthand for an estimate-only update. Points are clamped to >= 0.
-    /// Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.</summary>
+    /// <summary>
+    /// Shorthand for an estimate-only update. Points are clamped to >= 0.
+    /// Requires <see cref="PluginCapabilities.WorkItemsWrite"/>.
+    /// </summary>
     Task<bool> SetStoryPointsAsync(long cardId, int points, CancellationToken ct);
 
-    /// <summary>Moves the item to a workflow state by name. False when the item does not exist or
-    /// the state is not valid for it. Requires <see cref="PluginCapabilities.WorkItemsTransition"/>.</summary>
+    /// <summary>
+    /// Moves the item to a workflow state by name. False when the item does not exist or
+    /// the state is not valid for it. Requires <see cref="PluginCapabilities.WorkItemsTransition"/>.
+    /// </summary>
     Task<bool> TransitionAsync(long cardId, string state, CancellationToken ct);
 
-    /// <summary>Assigns the item, or unassigns it with null. False when the item does not exist.
-    /// Requires <see cref="PluginCapabilities.WorkItemsAssign"/>.</summary>
+    /// <summary>
+    /// Assigns the item, or unassigns it with null. False when the item does not exist.
+    /// Requires <see cref="PluginCapabilities.WorkItemsAssign"/>.
+    /// </summary>
     Task<bool> AssignAsync(long cardId, Guid? userId, CancellationToken ct);
 
-    /// <summary>Deletes the item. False when it does not exist.
-    /// Requires <see cref="PluginCapabilities.WorkItemsDelete"/>.</summary>
+    /// <summary>
+    /// Deletes the item. False when it does not exist.
+    /// Requires <see cref="PluginCapabilities.WorkItemsDelete"/>.
+    /// </summary>
     Task<bool> DeleteAsync(long cardId, CancellationToken ct);
 }
 
-/// <summary>Comments on work items. The owning project is the work item's.</summary>
+/// <summary>
+/// Comments on work items. The owning project is the work item's.
+/// </summary>
 public interface ICommentData
 {
-    /// <summary>The item's comments, oldest first. Null when the item does not exist. Reading
-    /// comments is reading the item, so it requires <see cref="PluginCapabilities.WorkItemsRead"/>.</summary>
+    /// <summary>
+    /// The item's comments, oldest first. Null when the item does not exist. Reading
+    /// comments is reading the item, so it requires <see cref="PluginCapabilities.WorkItemsRead"/>.
+    /// </summary>
     Task<IReadOnlyList<CardCommentDto>?> GetForWorkItemAsync(long cardId, CancellationToken ct);
 
-    /// <summary>Posts a comment, attributed to the acting user (or to the plugin under
+    /// <summary>
+    /// Posts a comment, attributed to the acting user (or to the plugin under
     /// <c>AsPlugin</c>). Null when the item does not exist.
-    /// Requires <see cref="PluginCapabilities.CommentsWrite"/>.</summary>
+    /// Requires <see cref="PluginCapabilities.CommentsWrite"/>.
+    /// </summary>
     Task<CardCommentDto?> AddAsync(long cardId, string body, CancellationToken ct);
 }
 
-/// <summary>Sprint membership and scheduling.</summary>
+/// <summary>
+/// Sprint membership and scheduling.
+/// </summary>
 public interface ISprintData
 {
-    /// <summary>The project's sprints. Requires <see cref="PluginCapabilities.SprintsRead"/>.</summary>
+    /// <summary>
+    /// The project's sprints. Requires <see cref="PluginCapabilities.SprintsRead"/>.
+    /// </summary>
     Task<IReadOnlyList<SprintDto>> GetByProjectAsync(long projectId, CancellationToken ct);
 
-    /// <summary>The project's active sprint, if one is running.
-    /// Requires <see cref="PluginCapabilities.SprintsRead"/>.</summary>
+    /// <summary>
+    /// The project's active sprint, if one is running.
+    /// Requires <see cref="PluginCapabilities.SprintsRead"/>.
+    /// </summary>
     Task<SprintDto?> GetActiveAsync(long projectId, CancellationToken ct);
 
-    /// <summary>The sprint's work items. Null when the sprint does not exist.
+    /// <summary>
+    /// The sprint's work items. Null when the sprint does not exist.
     /// Requires <see cref="PluginCapabilities.SprintsRead"/> and
-    /// <see cref="PluginCapabilities.WorkItemsRead"/> - it is both a sprint read and an item read.</summary>
+    /// <see cref="PluginCapabilities.WorkItemsRead"/> - it is both a sprint read and an item read.
+    /// </summary>
     Task<IReadOnlyList<CardDto>?> GetWorkItemsAsync(long sprintId, CancellationToken ct);
 
-    /// <summary>Moves a work item into a sprint, or out of every sprint with null. False when the
+    /// <summary>
+    /// Moves a work item into a sprint, or out of every sprint with null. False when the
     /// item does not exist. The sprint must belong to the item's own project.
-    /// Requires <see cref="PluginCapabilities.SprintsWrite"/>.</summary>
+    /// Requires <see cref="PluginCapabilities.SprintsWrite"/>.
+    /// </summary>
     Task<bool> SetWorkItemSprintAsync(long cardId, long? sprintId, CancellationToken ct);
 }
 
@@ -241,44 +303,60 @@ public interface ISprintData
 /// </remarks>
 public interface IGraphData
 {
-    /// <summary>Resolves raw input (a ref like "REQ-7", a URL, ...) to a preview without persisting
+    /// <summary>
+    /// Resolves raw input (a ref like "REQ-7", a URL, ...) to a preview without persisting
     /// anything. Null when no provider claims it.
-    /// Requires <see cref="PluginCapabilities.GraphRead"/>.</summary>
+    /// Requires <see cref="PluginCapabilities.GraphRead"/>.
+    /// </summary>
     Task<ResourceRefDto?> ResolveAsync(long projectId, string input, CancellationToken ct);
 
-    /// <summary>Every edge touching the subject node, both directions.
-    /// Requires <see cref="PluginCapabilities.GraphRead"/>.</summary>
+    /// <summary>
+    /// Every edge touching the subject node, both directions.
+    /// Requires <see cref="PluginCapabilities.GraphRead"/>.
+    /// </summary>
     Task<IReadOnlyList<ResourceLinkDto>> GetForSubjectAsync(long projectId, string subjectUri, CancellationToken ct);
 
-    /// <summary>Re-reads live metadata for a stored ref through its provider (e.g. a build's current
+    /// <summary>
+    /// Re-reads live metadata for a stored ref through its provider (e.g. a build's current
     /// status). Null when the ref does not exist.
-    /// Requires <see cref="PluginCapabilities.GraphRead"/>.</summary>
+    /// Requires <see cref="PluginCapabilities.GraphRead"/>.
+    /// </summary>
     Task<ResourceRefDto?> RefreshAsync(long refId, CancellationToken ct);
 
-    /// <summary>Refs by browser URL - a batched lookup for list enrichment.
-    /// Requires <see cref="PluginCapabilities.GraphRead"/>.</summary>
+    /// <summary>
+    /// Refs by browser URL - a batched lookup for list enrichment.
+    /// Requires <see cref="PluginCapabilities.GraphRead"/>.
+    /// </summary>
     Task<IReadOnlyDictionary<string, ResourceRefDto>> GetRefsByUrlsAsync(
         long projectId, IReadOnlyCollection<string> urls, CancellationToken ct);
 
-    /// <summary>Upserts the subject's node and links it to the resolved input. Idempotent; null when
-    /// nothing could resolve. Requires <see cref="PluginCapabilities.GraphWrite"/>.</summary>
+    /// <summary>
+    /// Upserts the subject's node and links it to the resolved input. Idempotent; null when
+    /// nothing could resolve. Requires <see cref="PluginCapabilities.GraphWrite"/>.
+    /// </summary>
     Task<ResourceLinkDto?> AttachAsync(
         long projectId, ResourceDescriptor subject, AttachResourceDto input, CancellationToken ct);
 
-    /// <summary>As above, but the SUBJECT is itself resolved from raw input - so a plugin can link
+    /// <summary>
+    /// As above, but the SUBJECT is itself resolved from raw input - so a plugin can link
     /// subjects owned elsewhere without describing them.
-    /// Requires <see cref="PluginCapabilities.GraphWrite"/>.</summary>
+    /// Requires <see cref="PluginCapabilities.GraphWrite"/>.
+    /// </summary>
     Task<ResourceLinkDto?> AttachAsync(
         long projectId, string subjectInput, AttachResourceDto input, CancellationToken ct);
 }
 
-/// <summary>Host-implemented; mints a data accessor bound to one plugin's identity.</summary>
+/// <summary>
+/// Host-implemented; mints a data accessor bound to one plugin's identity.
+/// </summary>
 public interface IPluginDataFactory
 {
     IPluginData For(PluginIdentity identity);
 }
 
-/// <summary>Registration helper a plugin calls from its <see cref="PluginSetupContext"/>.</summary>
+/// <summary>
+/// Registration helper a plugin calls from its <see cref="PluginSetupContext"/>.
+/// </summary>
 public static class PluginDataRegistration
 {
     /// <summary>
@@ -295,7 +373,9 @@ public static class PluginDataRegistration
     }
 }
 
-/// <summary>Type-distinct wrapper so each plugin's accessor is its own DI registration.</summary>
+/// <summary>
+/// Type-distinct wrapper so each plugin's accessor is its own DI registration.
+/// </summary>
 internal sealed class PluginDataHandle<TPlugin>(IPluginData _inner) : IPluginData<TPlugin>
     where TPlugin : IAgilePlannerPlugin
 {

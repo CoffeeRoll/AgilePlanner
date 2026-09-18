@@ -31,21 +31,33 @@ public sealed class PluginSettingsStore(
 
     private IDataProtector Protector => _dataProtection.CreateProtector(ProtectorPurpose);
 
-    /// <summary>What a caller may do with one field: its declaration and where its value came from.</summary>
+    /// <summary>
+    /// What a caller may do with one field: its declaration and where its value came from.
+    /// </summary>
     public sealed record ResolvedSetting(
         PluginSettingField Field, string? Value, PluginSettingSource Source);
 
     public enum PluginSettingSource
     {
-        /// <summary>Nothing supplies a value.</summary>
+        /// <summary>
+        /// Nothing supplies a value.
+        /// </summary>
         Unset,
-        /// <summary>The plugin's declared default.</summary>
+        /// <summary>
+        /// The plugin's declared default.
+        /// </summary>
         Default,
-        /// <summary>Deployment configuration - environment variables, appsettings.</summary>
+        /// <summary>
+        /// Deployment configuration - environment variables, appsettings.
+        /// </summary>
         Configuration,
-        /// <summary>A stored system-scope row.</summary>
+        /// <summary>
+        /// A stored system-scope row.
+        /// </summary>
         System,
-        /// <summary>A stored row for this project.</summary>
+        /// <summary>
+        /// A stored row for this project.
+        /// </summary>
         Project,
     }
 
@@ -63,10 +75,23 @@ public sealed class PluginSettingsStore(
         string pluginName, PluginSettingsSchema schema, long? projectId, CancellationToken ct)
     {
         var rows = await RowsAsync(pluginName, projectId, ct);
+        // Only the fields this scope can actually hold a value for.
+        //
+        // A Project-scoped field asked for at system level (projectId null) could resolve from
+        // nothing: not from a project row, because there is no project; not from a system row,
+        // because SetAsync refuses to write one at the wrong scope. It rendered as a permanently
+        // empty box that rejected anything typed into it, which read as "this setting does nothing"
+        // rather than "this setting belongs on a project".
+        var wanted = projectId is null ? PluginSettingScope.System : PluginSettingScope.Project;
 
         var resolved = new List<ResolvedSetting>();
         foreach (var field in schema.Fields)
         {
+            if (field.Scope != wanted)
+            {
+                continue;
+            }
+
             // A project-scope field has no system value to fall back to and vice versa, so only
             // rows matching the field's declared scope are considered.
             PluginSetting? project = field.Scope == PluginSettingScope.Project && projectId is not null

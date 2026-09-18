@@ -16,10 +16,14 @@
 /// </remarks>
 public interface IChangeOrigin
 {
-    /// <summary>The plugin behind the change in flight, or null when a person or the system caused it.</summary>
+    /// <summary>
+    /// The plugin behind the change in flight, or null when a person or the system caused it.
+    /// </summary>
     string? PluginName { get; }
 
-    /// <summary>The user the change is attributed to. Present even for plugin writes made
-    /// <c>AsUser</c> - the plugin carried it out, but a person is responsible.</summary>
+    /// <summary>
+    /// The user the change is attributed to. Present even for plugin writes made
+    /// <c>AsUser</c> - the plugin carried it out, but a person is responsible.
+    /// </summary>
     string? UserName { get; }
 }

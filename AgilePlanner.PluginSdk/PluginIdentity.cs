@@ -22,11 +22,15 @@ public sealed class PluginIdentity
         AssemblyName = assemblyName;
     }
 
-    /// <summary>The plugin's display name - also the key used by the enable/disable switches and
-    /// the capability grants.</summary>
+    /// <summary>
+    /// The plugin's display name - also the key used by the enable/disable switches and
+    /// the capability grants.
+    /// </summary>
     public string Name { get; }
 
-    /// <summary>The assembly the plugin was loaded from (diagnostics and audit).</summary>
+    /// <summary>
+    /// The assembly the plugin was loaded from (diagnostics and audit).
+    /// </summary>
     public string AssemblyName { get; }
 
     public override string ToString() => Name;
@@ -45,11 +49,22 @@ public sealed class PluginSetupContext
         Identity = identity;
     }
 
+    /// <summary>
+    /// Register the plugin's own services here. This is the host's container, so a registration
+    /// that replaces a host service affects the whole application, not just this plugin.
+    /// </summary>
     public IServiceCollection Services { get; }
+
+    /// <summary>
+    /// The host's configuration, including any provider-specific section the deployment supplies
+    /// (for example <c>ResourceProviders__MyTool__BaseUrl</c>).
+    /// </summary>
     public IConfiguration Configuration { get; }
 
-    /// <summary>This plugin's host-issued identity. Pass it to
-    /// <see cref="PluginDataRegistration.AddPluginData{TPlugin}"/> to obtain data access.</summary>
+    /// <summary>
+    /// This plugin's host-issued identity. Pass it to
+    /// <see cref="PluginDataRegistration.AddPluginData{TPlugin}"/> to obtain data access.
+    /// </summary>
     public PluginIdentity Identity { get; }
 }
 
@@ -61,6 +76,8 @@ public sealed class PluginSetupContext
 /// </summary>
 public interface IAgilePlannerPluginWithContext : IAgilePlannerPlugin
 {
-    /// <summary>Called by the loader INSTEAD of the two-argument overload when implemented.</summary>
+    /// <summary>
+    /// Called by the loader INSTEAD of the two-argument overload when implemented.
+    /// </summary>
     void ConfigureServices(PluginSetupContext context);
 }

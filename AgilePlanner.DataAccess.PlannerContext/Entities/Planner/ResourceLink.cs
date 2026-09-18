@@ -14,7 +14,9 @@ public class ResourceLink
     public long SourceRefId { get; set; }
     public long TargetRefId { get; set; }
 
-    /// <summary>Edge label; defaults to "references".</summary>
+    /// <summary>
+    /// Edge label; defaults to "references".
+    /// </summary>
     public string Relation { get; set; } = "references";
 
     public DateTime CreatedAt { get; set; }

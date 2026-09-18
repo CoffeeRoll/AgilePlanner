@@ -6,9 +6,11 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Controllers;
 
-/// <summary>Application-level link relations - one shared pool for every project. Reading is
+/// <summary>
+/// Application-level link relations - one shared pool for every project. Reading is
 /// open to all users (editors need the labels); managing the pool is a system-admin concern
-/// (the System settings page).</summary>
+/// (the System settings page).
+/// </summary>
 [ApiController]
 [Authorize]
 [Route("api/v1/linktypes")]

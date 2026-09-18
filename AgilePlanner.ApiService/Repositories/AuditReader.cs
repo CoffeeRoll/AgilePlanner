@@ -8,7 +8,9 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories;
 
-/// <summary>Who did something to a record, and when.</summary>
+/// <summary>
+/// Who did something to a record, and when.
+/// </summary>
 public readonly record struct AuditActorStamp(string UserName, DateTime At);
 
 /// <summary>

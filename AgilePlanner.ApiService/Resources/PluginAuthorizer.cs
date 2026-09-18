@@ -30,8 +30,10 @@ public sealed class PluginAuthorizer(
     IPluginGrantStore _grants,
     ILogger<PluginAuthorizer> _logger)
 {
-    /// <summary>Authorizes one operation, or throws. <paramref name="projectId"/> MUST be the
-    /// owning project of the target record, resolved before this call.</summary>
+    /// <summary>
+    /// Authorizes one operation, or throws. <paramref name="projectId"/> MUST be the
+    /// owning project of the target record, resolved before this call.
+    /// </summary>
     public async Task EnsureAsync(
         PluginIdentity plugin,
         PluginCaller caller,
@@ -61,8 +63,10 @@ public sealed class PluginAuthorizer(
         CancellationToken ct)
         => await EvaluateAsync(plugin, caller, capability, projectId, isWrite, ct) is null;
 
-    /// <summary>The one implementation of the rule. Returns the reason for refusal, or null when
-    /// permitted.</summary>
+    /// <summary>
+    /// The one implementation of the rule. Returns the reason for refusal, or null when
+    /// permitted.
+    /// </summary>
     private async Task<string?> EvaluateAsync(
         PluginIdentity plugin,
         PluginCaller caller,

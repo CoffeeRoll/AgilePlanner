@@ -392,7 +392,6 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   // the saved card's flag while the type list loads, to avoid a flash.
   const typeSchedulable = currentType?.schedulable ?? active?.schedulable ?? true;
   const [priority, setPriority] = useState("");
-  const [creator, setCreator] = useState("");
   const [newComment, setNewComment] = useState("");
   const [commentMode, setCommentMode] = useState<"write" | "preview">("write");
   const [relation, setRelation] = useState(""); // "{linkTypeId}:out" | "{linkTypeId}:in"
@@ -432,7 +431,6 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       setDueDate(active.dueDate ? active.dueDate.slice(0, 10) : "");
       setColor(active.color ?? "");
       setPriority(active.priority != null ? String(active.priority) : "");
-      setCreator(active.createdByName ?? "");
       setNewComment("");
       setRelation("");
       setConfirmingDelete(false);
@@ -489,8 +487,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     startDate !== (active.startDate ? active.startDate.slice(0, 10) : "") ||
     dueDate !== (active.dueDate ? active.dueDate.slice(0, 10) : "") ||
     color !== (active.color ?? "") ||
-    priority !== (active.priority != null ? String(active.priority) : "") ||
-    creator !== (active.createdByName ?? "");
+    priority !== (active.priority != null ? String(active.priority) : "");
 
   /** Runs the navigation immediately when clean; otherwise asks to discard first. */
   const guard = (action: () => void) => {
@@ -569,7 +566,6 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         startDate: startDate ? `${startDate}T00:00:00Z` : null,
         dueDate: dueDate ? `${dueDate}T00:00:00Z` : null,
         assignedUserId: assignee || null,
-        createdByName: creator || null,
       },
     }).unwrap();
     onClose();
@@ -943,29 +939,28 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 </MenuItem>
               ))}
             </TextField>
-            <TextField
-              select
-              label="Created by"
-              value={creator}
-              onChange={(e) => setCreator(e.target.value)}
-              sx={{ flex: 1 }}
-              helperText={`Created ${new Date(active.createdAt).toLocaleDateString()}`}
-            >
-              {/* Keep the current value selectable even if the creator is no longer a member. */}
-              {creator && !members.some((m) => m.displayName === creator) && (
-                <MenuItem value={creator}>{creator}</MenuItem>
-              )}
-              {members.map((m) => (
-                <MenuItem key={m.userId} value={m.displayName}>
-                  <Stack direction="row" spacing={1} sx={{
-                    alignItems: "center"
-                  }}>
-                    <UserAvatar name={m.displayName} imageUrl={m.profileImageUrl} size={22} tooltip={false} />
-                    <span>{m.displayName}</span>
-                  </Stack>
-                </MenuItem>
-              ))}
-            </TextField>
+            {/* Read-only, not a disabled input: who raised an item is a fact about the past, and
+                a greyed-out control would suggest it is editable under some other condition. The
+                server no longer accepts a change to it either. */}
+            <Box sx={{ flex: 1 }}>
+              <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+                Created by
+              </Typography>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", minHeight: 40 }}>
+                <UserAvatar
+                  name={active.createdByName}
+                  imageUrl={members.find((m) => m.displayName === active.createdByName)?.profileImageUrl}
+                  size={22}
+                  tooltip={false}
+                />
+                <Typography noWrap title={active.createdByName}>
+                  {active.createdByName || "Unknown"}
+                </Typography>
+              </Stack>
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                Created {new Date(active.createdAt).toLocaleDateString()}
+              </Typography>
+            </Box>
           </Stack>
           )}
 

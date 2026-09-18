@@ -20,7 +20,9 @@ namespace AgilePlanner.Tests;
 /// </remarks>
 public class PluginStateWriterTests
 {
-    /// <summary>A contributor of the kind a plugin would register, declaring two fields.</summary>
+    /// <summary>
+    /// A contributor of the kind a plugin would register, declaring two fields.
+    /// </summary>
     private sealed class FakeTriageContributor : ICardFieldContributor
     {
         public string Key => "triage";

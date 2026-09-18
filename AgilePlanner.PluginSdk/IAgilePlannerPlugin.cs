@@ -12,7 +12,9 @@ namespace AgilePlanner.PluginSdk;
 /// </summary>
 public interface IAgilePlannerPlugin
 {
-    /// <summary>Display name, used in startup logs.</summary>
+    /// <summary>
+    /// Display name, used in startup logs.
+    /// </summary>
     string Name { get; }
 
     void ConfigureServices(IServiceCollection services, IConfiguration configuration);

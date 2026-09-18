@@ -34,7 +34,7 @@ public class WebLinkResourceProvider : IResourceProvider
 
         // Title = host + a trimmed path, e.g. "example.com/docs/spec".
         var path = uri.AbsolutePath.Trim('/');
-        var title = path.Length > 0 ? $"{uri.Host}/{(path.Length > 60 ? path[..60] + "…" : path)}" : uri.Host;
+        var title = path.Length > 0 ? $"{uri.Host}/{(path.Length > 60 ? path[..60] + "..." : path)}" : uri.Host;
 
         return Task.FromResult<ResourceDescriptor?>(new ResourceDescriptor
         {

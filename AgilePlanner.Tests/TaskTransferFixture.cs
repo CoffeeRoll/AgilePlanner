@@ -59,8 +59,10 @@ internal sealed class TaskTransferFixture : IDisposable
         Db.SaveChanges();
     }
 
-    /// <summary>A second project in the SAME database, so a move between projects can be tested the
-    /// way it actually happens: one export, a different target.</summary>
+    /// <summary>
+    /// A second project in the SAME database, so a move between projects can be tested the
+    /// way it actually happens: one export, a different target.
+    /// </summary>
     internal Project AddProject(string key, string name)
     {
         var project = new Project { Name = name, Key = key, CreatedByName = "tester" };
@@ -173,8 +175,10 @@ internal sealed class TaskTransferFixture : IDisposable
         Db.SaveChanges();
     }
 
-    /// <summary>Attaches an external resource to a card through the graph, the way the resource
-    /// service does: a node for the card, a node for the resource, and an edge between them.</summary>
+    /// <summary>
+    /// Attaches an external resource to a card through the graph, the way the resource
+    /// service does: a node for the card, a node for the resource, and an edge between them.
+    /// </summary>
     internal void AddResource(Card card, string provider, string kind, string uri, string? url = null)
     {
         var subject = Db.ResourceRefs.FirstOrDefault(r => r.ProjectId == card.ProjectId && r.Uri == CardUri(card.Id));
@@ -216,7 +220,9 @@ internal sealed class TaskTransferFixture : IDisposable
 
     internal static string CardUri(long cardId) => $"agileplanner://card/{cardId}";
 
-    /// <summary>Declares a plugin's card fields, which is what makes its data storable here.</summary>
+    /// <summary>
+    /// Declares a plugin's card fields, which is what makes its data storable here.
+    /// </summary>
     internal void AddContributor(string key, params string[] fieldKeys) =>
         _contributors.Add(new FakeContributor(key, fieldKeys));
 

@@ -21,7 +21,9 @@ namespace AgilePlanner.Tests;
 /// </remarks>
 public class DataProtectionPersistenceTests
 {
-    /// <summary>A provider configured exactly as Program.cs configures the API's.</summary>
+    /// <summary>
+    /// A provider configured exactly as Program.cs configures the API's.
+    /// </summary>
     private static ServiceProvider NewHost(ApplicationDbContext db)
     {
         var services = new ServiceCollection();

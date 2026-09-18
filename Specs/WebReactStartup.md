@@ -1,5 +1,11 @@
 # WebReact container startup
 
+> **Status:** Design - Measured and recommended, not applied.
+
+> **Historical note.** The `deploy/` directory referenced below no longer exists. The compose bundle moved to
+> the `AgilePlanner.Deployments` repository and Kubernetes is covered by
+> `ChartDeployment.md`.
+
 ## Status
 
 Design, **measured**, and recommended. The change is confined to one file

@@ -113,7 +113,7 @@ public partial class CardResourceProvider(ApplicationDbContext _db) : IResourceP
         Provider = ProviderKey,
         Kind = "card",
         Uri = $"agileplanner://card/{card.Id}",
-        Title = $"{projectKey}-{card.Number} · {card.Title}",
+        Title = $"{projectKey}-{card.Number} - {card.Title}",
         ExternalId = card.Id.ToString(),
         Status = card.State,
         Synced = true,

@@ -14,7 +14,9 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>Sprint reads, and moving work items between sprints.</summary>
+/// <summary>
+/// Sprint reads, and moving work items between sprints.
+/// </summary>
 internal sealed class SprintData(PluginCallContext _ctx) : ISprintData
 {
     public async Task<IReadOnlyList<SprintDto>> GetByProjectAsync(long projectId, CancellationToken ct)

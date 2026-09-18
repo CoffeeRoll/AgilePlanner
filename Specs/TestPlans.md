@@ -1,5 +1,7 @@
 # Test Plans UI — Redesign Draft
 
+> **Status:** Implemented - All 8 phases.
+
 ## Status
 
 **Implemented (Aug 2026)** across the 8 phases below — see git history (`Test plans Phase N`).

@@ -224,8 +224,10 @@ public class TaskExportServiceTests : IDisposable
         Assert.False((await export.Service.CountAsync(scope)).WithinLimit);
     }
 
-    /// <summary>Cards straight into the context: a thousand and one of them through the seeding
-    /// helper would save a row at a time and dominate the suite's runtime.</summary>
+    /// <summary>
+    /// Cards straight into the context: a thousand and one of them through the seeding
+    /// helper would save a row at a time and dominate the suite's runtime.
+    /// </summary>
     private sealed class OversizedExport
     {
         internal TaskExportService Service { get; }

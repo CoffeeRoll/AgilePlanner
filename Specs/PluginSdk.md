@@ -1,5 +1,7 @@
 # AgilePlanner.PluginSdk
 
+> **Status:** Implemented - The contract a plugin is built against.
+
 The contract assembly shared by the host and every plugin. It contains **only interfaces and
 plain data types** — no host logic, no persistence types, no EF, no controllers. A plugin
 references this one package, implements the interfaces it cares about, and is discovered at
@@ -267,15 +269,15 @@ misbehaving plugin cannot corrupt or block core card operations.
 
 ## Implementation status in this repo
 
-The four bundled plugins cover most of the surface:
+The bundled plugins cover most of the surface. (Mattermost implemented `IAgilePlannerPlugin` and
+the since-removed `IMemberContactProvider`; both went when it was removed in August 2026.)
 
 | Interface | Implemented by |
 | --- | --- |
-| `IAgilePlannerPlugin` | Gitea, Wiki.js, Jenkins, Mattermost |
+| `IAgilePlannerPlugin` | Gitea, Wiki.js, Jenkins, Triage |
 | `IResourceProvider` | Gitea, Wiki.js, Jenkins |
 | `IRepositoryProvider` | Gitea |
 | `IPipelineRunner` | Jenkins |
-| `IMemberContactProvider` | Mattermost |
 | `IWikiPageProvisioner` | Wiki.js (on the same class as its resource provider) |
 | `ICardFieldContributor` | *none yet* — host side is wired up |
 | `ICardLifecycleHook` | *none yet* — host side is wired up |

@@ -257,9 +257,18 @@ public class TaskImportServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task An_unknown_type_falls_back_to_the_project_default()
+    public async Task An_unknown_type_falls_back_to_the_lowest_level_schedulable_type()
     {
         // The one reference that cannot be dropped: an item without a type cannot be created.
+        //
+        // This used to fall back to the project's configured default card type, which was removed
+        // with the quick-add work (Specs/QuickAdd.md D5). The replacement is derived from
+        // capabilities: ordinary work at the lowest level.
+        //
+        // Task is the right answer here and Subtask is the trap. Subtask sits at level 5, BELOW
+        // Task's 10, so ordering by level alone picks it - and a Subtask is not schedulable, so
+        // every unmatched row would land somewhere off the backlog and off the board, which is
+        // exactly the kind of silent wrongness the import path cannot afford.
         var document = File(Item("X-1", "New work", type: "Incident"));
 
         var preview = await _fixture.Import().PreviewAsync(_fixture.Project.Id, document, NoDecisions);
@@ -267,6 +276,22 @@ public class TaskImportServiceTests : IDisposable
 
         Assert.Contains(preview.Attention, n => n.Kind == "type" && n.Message.Contains("Incident"));
         Assert.Equal(TaskTransferFixture.TaskType, _fixture.Db.Cards.Single().CardTypeId);
+    }
+
+    /// <summary>
+    /// The fallback is reported, not silent. An import is a bulk write nobody reviews row by row,
+    /// so a type that did not match has to show up in the preview or it never shows up at all.
+    /// </summary>
+    [Fact]
+    public async Task A_type_that_did_not_match_is_reported_before_anything_is_written()
+    {
+        var document = File(Item("X-1", "One", type: "Incident"), Item("X-2", "Two", type: "Bug"));
+
+        var preview = await _fixture.Import().PreviewAsync(_fixture.Project.Id, document, NoDecisions);
+
+        Assert.Contains(preview.Attention, n => n.Kind == "type" && n.Message.Contains("Incident"));
+        Assert.DoesNotContain(preview.Attention, n => n.Kind == "type" && n.Message.Contains("Bug"));
+        Assert.Empty(_fixture.Db.Cards);
     }
 
     [Fact]

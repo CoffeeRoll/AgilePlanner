@@ -175,10 +175,14 @@ public class PluginInstallController(
 
 
 
-    /// <summary>The version recorded in an installed plugin's own web manifest, when it has one.
-    /// The backend half carries no version of its own that survives publishing.</summary>
-    /// <summary>The version of the plugin currently LOADED, or null when nothing is loaded for
-    /// this package.</summary>
+    /// <summary>
+    /// The version recorded in an installed plugin's own web manifest, when it has one.
+    /// The backend half carries no version of its own that survives publishing.
+    /// </summary>
+    /// <summary>
+    /// The version of the plugin currently LOADED, or null when nothing is loaded for
+    /// this package.
+    /// </summary>
     private string? InstalledVersion(string packageId) =>
         // Matched on the ASSEMBLY name, not the folder name. A plugin directory now carries its
         // version (Specs/PluginActivation.md), so the folder is no longer called after the package;
@@ -187,8 +191,10 @@ public class PluginInstallController(
             .FirstOrDefault(p => string.Equals(p.AssemblyName, packageId, StringComparison.OrdinalIgnoreCase))
             ?.Directory, packageId);
 
-    /// <summary>The version sitting in the install directory, which after an update is NEWER than
-    /// the loaded one until the API restarts.</summary>
+    /// <summary>
+    /// The version sitting in the install directory, which after an update is NEWER than
+    /// the loaded one until the API restarts.
+    /// </summary>
     private string? DiskVersion(string packageId) =>
         // Asks the installer where the plugin is rather than composing the path, because which
         // directory is live is now a fact recorded in the pointer file, not a naming convention.
@@ -425,7 +431,9 @@ public class PluginInstallController(
     {
         public string PackageId { get; set; } = string.Empty;
 
-        /// <summary>Omit for the newest compatible version the catalogs offer.</summary>
+        /// <summary>
+        /// Omit for the newest compatible version the catalogs offer.
+        /// </summary>
         public string? Version { get; set; }
     }
 }

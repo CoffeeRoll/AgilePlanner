@@ -20,4 +20,10 @@ export const prefKeys = {
   timelineOrder: (projectId: number) => `agileplanner.timeline.order.${projectId}`,
   /** "configured" | "assignee" - board lane mode, per board. */
   boardLanes: (boardId: number) => `agileplanner.board.lanes.${boardId}`,
+  /**
+   * The card type this user last created in a project, seeding the quick-add picker
+   * (Specs/QuickAdd.md D3). Per project because projects define their own custom types, so a
+   * single global memory would keep offering one that does not exist where you are standing.
+   */
+  lastCardType: (projectId: number) => `agileplanner.quickadd.lastType.${projectId}`,
 };

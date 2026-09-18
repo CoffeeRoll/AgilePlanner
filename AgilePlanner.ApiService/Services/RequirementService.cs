@@ -22,7 +22,9 @@ public class RequirementService(
     ILogger<RequirementService> _logger,
     IMapper _mapper) : IRequirementService
 {
-    /// <summary>A requirement's canonical node in the reference graph.</summary>
+    /// <summary>
+    /// A requirement's canonical node in the reference graph.
+    /// </summary>
     private static string SubjectUri(long requirementId) => $"agileplanner://requirement/{requirementId}";
 
     public async Task<long?> GetProjectIdAsync(long id)

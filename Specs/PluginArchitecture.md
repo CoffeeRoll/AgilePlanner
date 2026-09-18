@@ -1,5 +1,11 @@
 # Plugin architecture: self-contained feature plugins with owned data
 
+> **Status:** Implemented - How a plugin is loaded, isolated and registered.
+
+> **Historical note.** Mattermost was removed from the product in August 2026. It is still named below;
+> those mentions are history, not current state. The five bundled plugins are Gitea,
+> Jenkins, Wiki.js, Planning poker and Triage.
+
 **Status:** IMPLEMENTED (Aug 2026) — see the per-step ✅ markers near the end. (The line here said
 DRAFT long after the work landed; the step markers were the accurate record.)
 
@@ -525,7 +531,8 @@ add plugin assemblies as MVC application parts (guarded per plugin); register `I
        through `IResourceGraph`'s subject-input attach) instead of the old CardId + core
        `AttachToCardAsync`; the repo DTOs moved into the plugin. A disabled plugin answers an empty
        repo list / provider-not-found, matching the old gate-filtered fan-out.
-     - **Mattermost** serves the Team page's contact chips at `POST api/v1/mattermost/contacts`
+     - **Mattermost** served the Team page's contact chips at `POST api/v1/mattermost/contacts`
+       (both the plugin and that endpoint are gone as of August 2026)
        (replacing core's `projects/{id}/members/contacts`): the client supplies the member emails it
        already holds from the members list (member-gated, bounded, still resolved live and never
        persisted); `MemberContactDto` moved into the plugin. Disabled → empty list, chips just hide.

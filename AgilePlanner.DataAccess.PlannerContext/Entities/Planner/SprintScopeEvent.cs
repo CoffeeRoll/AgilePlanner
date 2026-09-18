@@ -17,7 +17,9 @@ public class SprintScopeEvent
     public string CardTitle { get; set; } = string.Empty;
     public int? StoryPoints { get; set; }
 
-    /// <summary>True when the card entered the sprint; false when it left.</summary>
+    /// <summary>
+    /// True when the card entered the sprint; false when it left.
+    /// </summary>
     public bool Added { get; set; }
 
     public DateTime OccurredAt { get; set; }

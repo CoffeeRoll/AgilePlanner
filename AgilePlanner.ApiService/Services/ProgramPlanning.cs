@@ -10,15 +10,19 @@ namespace AgilePlanner.ApiService.Services;
 /// </summary>
 public static class ProgramPlanning
 {
-    /// <summary>True when the child's dates fall outside the parent range. Open bounds
+    /// <summary>
+    /// True when the child's dates fall outside the parent range. Open bounds
     /// constrain nothing: a parent without a start accepts any child start, and a child
-    /// without dates can't be outside anything.</summary>
+    /// without dates can't be outside anything.
+    /// </summary>
     public static bool OutsideRange(DateTime? parentStart, DateTime? parentDue, DateTime? start, DateTime? due)
         => (parentStart is DateTime ps && start is DateTime cs && cs < ps)
         || (parentDue is DateTime pd && due is DateTime cd && cd > pd);
 
-    /// <summary>Behind schedule: past due and not completed (a card due TODAY is not yet
-    /// overdue). Pass midnight UTC as <paramref name="today"/>.</summary>
+    /// <summary>
+    /// Behind schedule: past due and not completed (a card due TODAY is not yet
+    /// overdue). Pass midnight UTC as <paramref name="today"/>.
+    /// </summary>
     public static bool IsOverdue(DateTime? dueDate, DateTime? completedAt, DateTime today)
         => completedAt is null && dueDate is DateTime due && due < today;
 

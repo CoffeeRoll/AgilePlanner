@@ -21,16 +21,24 @@ namespace AgilePlanner.ApiService.Services;
 /// </remarks>
 public static class ImportResolver
 {
-    /// <summary>What happened to one reference, for the preview.</summary>
+    /// <summary>
+    /// What happened to one reference, for the preview.
+    /// </summary>
     public enum Resolution
     {
-        /// <summary>Found by its natural key.</summary>
+        /// <summary>
+        /// Found by its natural key.
+        /// </summary>
         Matched,
 
-        /// <summary>Not found; something safe was used instead. Reported, never silent.</summary>
+        /// <summary>
+        /// Not found; something safe was used instead. Reported, never silent.
+        /// </summary>
         Substituted,
 
-        /// <summary>Not found and nothing safe to use. The value is dropped.</summary>
+        /// <summary>
+        /// Not found and nothing safe to use. The value is dropped.
+        /// </summary>
         Dropped,
     }
 
@@ -114,7 +122,9 @@ public static class ImportResolver
                 $"Sprint \"{exported}\" does not exist here; importing without a sprint.");
     }
 
-    /// <summary>An assignee, by email. Absent members import unassigned and are listed.</summary>
+    /// <summary>
+    /// An assignee, by email. Absent members import unassigned and are listed.
+    /// </summary>
     public static Resolved<string> Assignee(string? exportedEmail, ISet<string> targetMemberEmails)
     {
         if (string.IsNullOrWhiteSpace(exportedEmail))
@@ -156,17 +166,25 @@ public static class ImportResolver
             $"Link type \"{exportedForward}\" is not in this deployment; using \"{fallbackLabel}\".");
     }
 
-    /// <summary>How an incoming item relates to what is already in the target project.</summary>
+    /// <summary>
+    /// How an incoming item relates to what is already in the target project.
+    /// </summary>
     public enum Collision
     {
-        /// <summary>Nothing like it here.</summary>
+        /// <summary>
+        /// Nothing like it here.
+        /// </summary>
         New,
 
-        /// <summary>The file came from THIS project and this item's original ref still exists, so
-        /// it is the same item and replace is safe to offer as the default.</summary>
+        /// <summary>
+        /// The file came from THIS project and this item's original ref still exists, so
+        /// it is the same item and replace is safe to offer as the default.
+        /// </summary>
         SameItem,
 
-        /// <summary>An existing task has the same title. A hint, never an assumption.</summary>
+        /// <summary>
+        /// An existing task has the same title. A hint, never an assumption.
+        /// </summary>
         SameTitle,
     }
 

@@ -39,8 +39,10 @@ public class TaskImportService(
     PluginStateCatalog _pluginState,
     ILogger<TaskImportService> _logger) : ITaskImportService
 {
-    /// <summary>The document shape this understands. A file from a newer version is refused rather
-    /// than half-read: quietly ignoring fields we do not know about loses data without saying so.</summary>
+    /// <summary>
+    /// The document shape this understands. A file from a newer version is refused rather
+    /// than half-read: quietly ignoring fields we do not know about loses data without saying so.
+    /// </summary>
     private const int SupportedSchema = 1;
 
     private const string ActionJoin = "join";
@@ -51,8 +53,10 @@ public class TaskImportService(
     private const string ActionKeep = "keep";
     private const string ActionReplace = "replace";
 
-    /// <summary>The relation an imported resource reference joins the graph with, matching what
-    /// attaching one by hand records.</summary>
+    /// <summary>
+    /// The relation an imported resource reference joins the graph with, matching what
+    /// attaching one by hand records.
+    /// </summary>
     private const string ReferencesRelation = "references";
 
     public async Task<ImportPreviewDto> PreviewAsync(
@@ -258,7 +262,9 @@ public class TaskImportService(
         }
     }
 
-    /// <summary>What makes a file unimportable at all, as opposed to imperfectly resolvable.</summary>
+    /// <summary>
+    /// What makes a file unimportable at all, as opposed to imperfectly resolvable.
+    /// </summary>
     private static void Validate(TaskExportDocument document, ImportPlan plan)
     {
         if (document.Schema > SupportedSchema)
@@ -299,7 +305,9 @@ public class TaskImportService(
         }
     }
 
-    /// <summary>Everything about the target the planner resolves against, read once.</summary>
+    /// <summary>
+    /// Everything about the target the planner resolves against, read once.
+    /// </summary>
     private async Task<ImportTarget> SnapshotAsync(Project project)
     {
         var target = new ImportTarget();
@@ -308,8 +316,20 @@ public class TaskImportService(
         {
             target.TypesByName[definition.Name] = await _cardTypes.ResolveAsync(definition.Type);
         }
+        // What an imported item becomes when it names a type this project does not have.
+        //
+        // This used to be the project's configured default card type, which was removed with the
+        // quick-add work (Specs/QuickAdd.md D5): one value per project could never be right for a
+        // file, and being wrong here is invisible because nobody reviews each imported row.
+        //
+        // The replacement is derived from capabilities rather than named, so a project that has
+        // replaced the built-ins with its own types still resolves: ordinary work at the lowest
+        // level, which is a Task in a default project. OrderBy is stable, so a tie between
+        // same-level types keeps the catalog's own order.
         target.DefaultType = target.TypesByName.Values
-            .FirstOrDefault(t => t.Id == (long)project.DefaultCardType)
+            .Where(t => t.Schedulable)
+            .OrderBy(t => t.Level ?? int.MaxValue)
+            .FirstOrDefault()
             ?? target.TypesByName.Values.FirstOrDefault()
             ?? BuiltInCardTypes.For(CardType.Task);
 
@@ -352,7 +372,9 @@ public class TaskImportService(
         return target;
     }
 
-    /// <summary>The workflow of one card type in the target, without seeding it.</summary>
+    /// <summary>
+    /// The workflow of one card type in the target, without seeding it.
+    /// </summary>
     /// <remarks>
     /// Read straight from the repository rather than through <c>WorkflowService</c>, which CREATES
     /// a workflow on first read. A preview that wrote rows into the target project would break the
@@ -472,7 +494,9 @@ public class TaskImportService(
         }
     }
 
-    /// <summary>Whether this item creates something, replaces something, or joins something.</summary>
+    /// <summary>
+    /// Whether this item creates something, replaces something, or joins something.
+    /// </summary>
     private static void PlanAction(
         PlannedItem item,
         TaskExportDocument document,
@@ -634,8 +658,10 @@ public class TaskImportService(
         return plans;
     }
 
-    /// <summary>References that point outside the file, counted once rather than per item - a
-    /// dropped link is a fact about the file, and forty of them are one fact.</summary>
+    /// <summary>
+    /// References that point outside the file, counted once rather than per item - a
+    /// dropped link is a fact about the file, and forty of them are one fact.
+    /// </summary>
     private static void CountDroppedReferences(ImportPlan plan, ISet<string> refsInFile)
     {
         var links = plan.Items.Sum(i => i.Source.Links.Count(l => !ImportResolver.LinkSurvives(l, refsInFile)));
@@ -786,7 +812,9 @@ public class TaskImportService(
         ApplyPluginState(card, item);
     }
 
-    /// <summary>Parent and epic, once every card in the file has an id.</summary>
+    /// <summary>
+    /// Parent and epic, once every card in the file has an id.
+    /// </summary>
     private static void ApplyInternalReferences(
         Card card, PlannedItem item, ImportPlan plan, IReadOnlyDictionary<string, long> cardIdByRef)
     {
@@ -808,8 +836,10 @@ public class TaskImportService(
         }
     }
 
-    /// <summary>Every ref in the file mapped to the card it now means here - created, replaced, or
-    /// the existing container it joined.</summary>
+    /// <summary>
+    /// Every ref in the file mapped to the card it now means here - created, replaced, or
+    /// the existing container it joined.
+    /// </summary>
     private static Dictionary<string, long> ResolveRefs(ImportPlan plan)
     {
         var byRef = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
@@ -938,8 +968,10 @@ public class TaskImportService(
         }
     }
 
-    /// <summary>The card's own node in the reference graph, created on first use exactly as
-    /// attaching a resource by hand creates it.</summary>
+    /// <summary>
+    /// The card's own node in the reference graph, created on first use exactly as
+    /// attaching a resource by hand creates it.
+    /// </summary>
     private async Task<ResourceRef> EnsureCardRefAsync(Card card, string projectKey, string importedBy)
     {
         var uri = $"agileplanner://card/{card.Id}";
@@ -1016,14 +1048,18 @@ public class TaskImportService(
         }
     }
 
-    /// <summary>Completion in lockstep with the state, as everywhere else: a card is complete
-    /// exactly when it is in "Closed".</summary>
+    /// <summary>
+    /// Completion in lockstep with the state, as everywhere else: a card is complete
+    /// exactly when it is in "Closed".
+    /// </summary>
     private static void ApplyCompletion(Card card) =>
         card.CompletedAt = card.State == WorkflowState.ClosedName
             ? card.CompletedAt ?? DateTime.UtcNow
             : null;
 
-    /// <summary>Postgres timestamptz requires UTC kinds; dates read from JSON arrive unspecified.</summary>
+    /// <summary>
+    /// Postgres timestamptz requires UTC kinds; dates read from JSON arrive unspecified.
+    /// </summary>
     private static DateTime? ToUtc(DateTime? value) =>
         value is null || value.Value.Kind == DateTimeKind.Utc
             ? value
@@ -1033,14 +1069,20 @@ public class TaskImportService(
 
     private enum ImportAction
     {
-        /// <summary>A new item. The default, and what every unmatched item does.</summary>
+        /// <summary>
+        /// A new item. The default, and what every unmatched item does.
+        /// </summary>
         Create,
 
-        /// <summary>Overwrite an existing item's carried fields, because somebody chose to.</summary>
+        /// <summary>
+        /// Overwrite an existing item's carried fields, because somebody chose to.
+        /// </summary>
         Replace,
 
-        /// <summary>Use the existing container of the same name instead of making a second one.
-        /// Creates nothing and changes nothing - only the file's refs point somewhere new.</summary>
+        /// <summary>
+        /// Use the existing container of the same name instead of making a second one.
+        /// Creates nothing and changes nothing - only the file's refs point somewhere new.
+        /// </summary>
         JoinContainer,
     }
 
@@ -1056,15 +1098,21 @@ public class TaskImportService(
         public long? TargetCardId { get; set; }
         public int Number { get; set; }
 
-        /// <summary>The sprint the card was in BEFORE a replace, so a scope change can be told from
-        /// a replace that left the sprint alone.</summary>
+        /// <summary>
+        /// The sprint the card was in BEFORE a replace, so a scope change can be told from
+        /// a replace that left the sprint alone.
+        /// </summary>
         public long? PreviousSprintId { get; set; }
 
-        /// <summary>Accepted sections only, ready to merge into the card's plugin state.</summary>
+        /// <summary>
+        /// Accepted sections only, ready to merge into the card's plugin state.
+        /// </summary>
         public Dictionary<string, IReadOnlyDictionary<string, object?>> PluginState { get; } = new();
 
-        /// <summary>The card this became, filled in while writing. Null for a joined container,
-        /// which writes nothing.</summary>
+        /// <summary>
+        /// The card this became, filled in while writing. Null for a joined container,
+        /// which writes nothing.
+        /// </summary>
         public Card? Card { get; set; }
     }
 
@@ -1081,7 +1129,9 @@ public class TaskImportService(
         public List<ImportPluginPlanDto> Plugins { get; set; } = new();
         public NoticeLog Notices { get; } = new();
 
-        /// <summary>How many items carry data for each contributor key.</summary>
+        /// <summary>
+        /// How many items carry data for each contributor key.
+        /// </summary>
         public Dictionary<string, int> PluginItemCounts { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public int? FirstNumber { get; set; }
@@ -1091,23 +1141,29 @@ public class TaskImportService(
         public ISet<string> ForwardLabels { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public ISet<long> ActiveSprintIds { get; set; } = new HashSet<long>();
 
-        /// <summary>What a link whose type is not in this deployment degrades to: a symmetric
+        /// <summary>
+        /// What a link whose type is not in this deployment degrades to: a symmetric
         /// relation ("relates to") if there is one, otherwise whatever comes first. Losing the
-        /// label is a far smaller loss than losing the relationship.</summary>
+        /// label is a far smaller loss than losing the relationship.
+        /// </summary>
         public string FallbackLinkLabel => (LinkTypes.FirstOrDefault(t =>
             string.Equals(t.ForwardLabel, t.ReverseLabel, StringComparison.OrdinalIgnoreCase))
             ?? LinkTypes.FirstOrDefault())?.ForwardLabel ?? "relates to";
 
         private Dictionary<string, PlannedItem>? _byRef;
 
-        /// <summary>The file's items by ref, for resolving one item's reference to another.</summary>
+        /// <summary>
+        /// The file's items by ref, for resolving one item's reference to another.
+        /// </summary>
         public IReadOnlyDictionary<string, PlannedItem> ByRef => _byRef ??= Items
             .Where(i => !string.IsNullOrWhiteSpace(i.Ref))
             .GroupBy(i => i.Ref, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>A snapshot of the target project, read once so the planner never queries per item.</summary>
+    /// <summary>
+    /// A snapshot of the target project, read once so the planner never queries per item.
+    /// </summary>
     private sealed class ImportTarget
     {
         public Dictionary<string, CardTypeInfo> TypesByName { get; } = new(StringComparer.OrdinalIgnoreCase);

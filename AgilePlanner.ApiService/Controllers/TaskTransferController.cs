@@ -27,8 +27,10 @@ public class TaskTransferController(
     ITaskImportService _import,
     IProjectMemberService _members) : PlannerControllerBase
 {
-    /// <summary>The file is meant to be read before it is trusted, so it is indented rather than
-    /// packed: a diff of an edited export should show the lines that changed.</summary>
+    /// <summary>
+    /// The file is meant to be read before it is trusted, so it is indented rather than
+    /// packed: a diff of an edited export should show the lines that changed.
+    /// </summary>
     private static readonly JsonSerializerOptions FileFormat =
         new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -62,7 +64,9 @@ public class TaskTransferController(
             projectId, scope, sprintId, epicId, search, type, state, assignedUserId, tag, sort, order)));
     }
 
-    /// <summary>The export itself, as a downloadable file.</summary>
+    /// <summary>
+    /// The export itself, as a downloadable file.
+    /// </summary>
     [HttpGet("export")]
     public async Task<IActionResult> Export(
         long projectId,
@@ -123,7 +127,9 @@ public class TaskTransferController(
         return Ok(await _import.PreviewAsync(projectId, request.Document, request.Decisions ?? new()));
     }
 
-    /// <summary>Applies it.</summary>
+    /// <summary>
+    /// Applies it.
+    /// </summary>
     [HttpPost("import")]
     public async Task<IActionResult> Import(long projectId, [FromBody] ImportRequestDto request)
     {

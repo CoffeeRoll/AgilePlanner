@@ -1,5 +1,7 @@
 # Server-sent events
 
+> **Status:** Rejected - Evaluated and recommended against, with the conditions that would flip the answer.
+
 ## Status
 
 Design. **Recommended against for now** - not because the idea is wrong, but because the three

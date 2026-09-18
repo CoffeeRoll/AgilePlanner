@@ -22,8 +22,10 @@ public class PluginGrantResolutionTests : IDisposable
 
     private static CancellationToken Ct => CancellationToken.None;
 
-    /// <summary>PluginCatalog is a process-wide static with no unregister, so every test uses a name
-    /// of its own rather than fighting over one.</summary>
+    /// <summary>
+    /// PluginCatalog is a process-wide static with no unregister, so every test uses a name
+    /// of its own rather than fighting over one.
+    /// </summary>
     private static string RegisterPlugin(string suffix, PluginCapabilityManifest manifest)
     {
         var name = $"Test plugin {suffix}";
@@ -34,9 +36,11 @@ public class PluginGrantResolutionTests : IDisposable
 
     private PluginGrantStore Store() => new(_db);
 
-    /// <summary>Writes the grant rows an earlier approval would have left, without going through
+    /// <summary>
+    /// Writes the grant rows an earlier approval would have left, without going through
     /// SetSystemGrantAsync - which clamps to the CURRENT manifest and so can't express "approved
-    /// against an older one".</summary>
+    /// against an older one".
+    /// </summary>
     private async Task RecordApprovalAsync(string plugin, string capabilities, string fingerprint)
     {
         _db.SystemSettings.Add(new SystemSetting

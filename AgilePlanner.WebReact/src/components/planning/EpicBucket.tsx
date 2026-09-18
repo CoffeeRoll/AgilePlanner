@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Button, Chip, IconButton, LinearProgress, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { Chip, IconButton, LinearProgress, Stack, Tooltip, Typography } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
 import type { CardDto } from "../../types";
 import { cardRef } from "../../labels";
@@ -12,32 +12,24 @@ export interface EpicBucketProps extends BucketProps {
   /** Drop landed on a card. Return true when handled (reorder) to stop the bucket drop. */
   onDropOnCard?: (target: CardDto) => boolean;
   onEditEpic?: () => void;
-  onAddTask?: (title: string) => void;
+  /** Opens the quick-add dialog with this epic as the destination. */
+  onQuickAdd?: () => void;
   /** Controlled collapse (see BucketShell); omit both for the internal-state fallback. */
   collapsed?: boolean;
   onToggleCollapse?: () => void;
 }
 
 /**
- * One epic's bucket: header with the epic chip + progress bar, the standard card rows (epic
- * variant), and an add-task footer. A thin wrapper over BucketShell - the drag/reorder
- * machinery lives there.
+ * One epic's bucket: header with the epic chip + progress bar and the standard card rows (epic
+ * variant). A thin wrapper over BucketShell - the drag/reorder machinery lives there.
  */
 export default function EpicBucket({
-  epic, cards, onDropOnCard, onEditEpic, onAddTask, collapsed, onToggleCollapse, ...rest
+  epic, cards, onDropOnCard, onEditEpic, onQuickAdd, collapsed, onToggleCollapse, ...rest
 }: EpicBucketProps) {
-  const [newTitle, setNewTitle] = useState("");
-
   // Full list drives the progress bar; BucketShell filters what's shown.
   const totalPoints = cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
   const donePoints = cards.reduce((s, c) => s + (c.completedAt ? c.storyPoints ?? 0 : 0), 0);
   const pct = totalPoints > 0 ? (donePoints / totalPoints) * 100 : 0;
-
-  const add = () => {
-    if (!newTitle.trim() || !onAddTask) return;
-    onAddTask(newTitle.trim());
-    setNewTitle("");
-  };
 
   return (
     <BucketShell
@@ -92,6 +84,13 @@ export default function EpicBucket({
               </IconButton>
             </Tooltip>
           )}
+          {rest.canEdit && onQuickAdd && (
+            <Tooltip title="Add an item to this epic">
+              <IconButton size="small" onClick={onQuickAdd} aria-label="Add an item to this epic">
+                <AddIcon fontSize="inherit" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Stack>
       }
       subtitle={
@@ -112,27 +111,6 @@ export default function EpicBucket({
             {donePoints}/{totalPoints} pts · {cards.length} item{cards.length === 1 ? "" : "s"}
           </Typography>
         </Stack>
-      }
-      footer={
-        rest.canEdit && onAddTask ? (
-          <Stack direction="row" spacing={1} sx={{
-            mt: 1.5
-          }}>
-            <TextField
-              size="small"
-              fullWidth
-              placeholder="Add a task to this epic"
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") add();
-              }}
-            />
-            <Button variant="outlined" disabled={!newTitle.trim()} onClick={add}>
-              Add
-            </Button>
-          </Stack>
-        ) : undefined
       }
     />
   );

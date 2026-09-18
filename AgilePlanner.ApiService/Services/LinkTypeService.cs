@@ -10,7 +10,9 @@ using AutoMapper;
 
 namespace AgilePlanner.ApiService.Services;
 
-/// <summary>Application-level card-link relations: undeletable built-ins + custom types.</summary>
+/// <summary>
+/// Application-level card-link relations: undeletable built-ins + custom types.
+/// </summary>
 public class LinkTypeService(ILinkTypeRepository _linkTypes,
     ILogger<LinkTypeService> _logger,
     IMapper _mapper) : ILinkTypeService
@@ -44,7 +46,9 @@ public class LinkTypeService(ILinkTypeRepository _linkTypes,
         return _mapper.Map<LinkTypeDto>(created);
     }
 
-    /// <summary>Deletes a custom link type. Built-ins are refused by the repository.</summary>
+    /// <summary>
+    /// Deletes a custom link type. Built-ins are refused by the repository.
+    /// </summary>
     public Task<bool> DeleteAsync(long id) => _linkTypes.DeleteAsync(id);
 
 }

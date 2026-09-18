@@ -1,5 +1,7 @@
 ﻿# Nextcloud
 
+> **Status:** Superseded - Written while Mattermost was still shipping. Mattermost was removed in August 2026 and the chat question is open again.
+
 ## Status
 
 Design. No code changed. Written against the deployment as it stands after

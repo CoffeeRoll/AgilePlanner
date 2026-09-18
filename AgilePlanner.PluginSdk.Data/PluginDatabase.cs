@@ -19,6 +19,10 @@ namespace AgilePlanner.PluginSdk;
 public sealed class PluginReadiness<TContext> where TContext : DbContext
 {
     private volatile bool _ready;
+    /// <summary>
+    /// Set once by the migrator, read by request threads, so the backing field is volatile: the
+    /// write happens on a hosted-service thread and the reads do not.
+    /// </summary>
     public bool Ready { get => _ready; set => _ready = value; }
     public string? Error { get; set; }
 }
@@ -56,9 +60,11 @@ public static class PluginDatabase
         return services;
     }
 
-    /// <summary>Stable 63-bit FNV-1a for the advisory-lock key. Deliberately NOT
+    /// <summary>
+    /// Stable 63-bit FNV-1a for the advisory-lock key. Deliberately NOT
     /// <see cref="string.GetHashCode()"/> - that is randomized per process, so replicas would derive
-    /// different keys and never serialize against each other.</summary>
+    /// different keys and never serialize against each other.
+    /// </summary>
     internal static long AdvisoryKey(string s)
     {
         ulong h = 1469598103934665603UL;
@@ -71,10 +77,12 @@ public static class PluginDatabase
     }
 }
 
-/// <summary>Runs <typeparamref name="TContext"/>'s migrations once at startup, serialized across
+/// <summary>
+/// Runs <typeparamref name="TContext"/>'s migrations once at startup, serialized across
 /// instances by a Postgres advisory lock, and marks the plugin ready - or, on failure, disabled
 /// (host and other plugins keep running). See the "first-run log noise" note in the spec: the very
-/// first migration logs a benign history-table probe error that EF catches and recovers from.</summary>
+/// first migration logs a benign history-table probe error that EF catches and recovers from.
+/// </summary>
 public sealed class PluginSchemaMigrator<TContext>(
     IServiceProvider _sp,
     string _schema,
@@ -82,6 +90,15 @@ public sealed class PluginSchemaMigrator<TContext>(
     ILogger<PluginSchemaMigrator<TContext>> _logger) : IHostedService
     where TContext : DbContext
 {
+    /// <summary>
+    /// Migrates the plugin schema at startup, recording the outcome on
+    /// <see cref="PluginReadiness{TContext}"/> rather than throwing.
+    /// </summary>
+    /// <remarks>
+    /// A failure here must not stop the host: an exception from a hosted service would take the
+    /// whole API down over one broken plugin. It is captured as <c>Error</c> instead, leaving that
+    /// plugin unready and everything else running.
+    /// </remarks>
     public async Task StartAsync(CancellationToken ct)
     {
         try
@@ -115,6 +132,9 @@ public sealed class PluginSchemaMigrator<TContext>(
         }
     }
 
+    /// <summary>
+    /// Nothing to unwind: migration is a one-shot at startup and holds nothing open.
+    /// </summary>
     public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
 
     private static async Task ExecAsync(DbConnection conn, string sql, long key, CancellationToken ct)

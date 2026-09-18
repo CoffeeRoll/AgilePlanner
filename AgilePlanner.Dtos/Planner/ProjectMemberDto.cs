@@ -11,7 +11,9 @@ namespace AgilePlanner.Dtos.Planner
         public string DisplayName { get; set; } = string.Empty;
         public string? ProfileImageUrl { get; set; }
 
-        /// <summary>0=Member, 1=Admin.</summary>
+        /// <summary>
+        /// 0=Member, 1=Admin.
+        /// </summary>
         public int Role { get; set; }
     }
 }

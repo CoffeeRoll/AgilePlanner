@@ -12,10 +12,14 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>Read-only work-item access for plugins. The project scope is enforced HERE, not
-/// trusted from the caller: an item from another project is reported as missing.</summary>
-/// <remarks>Kept working, not deleted: an out-of-tree plugin built against the obsolete contract
-/// should get a compiler warning telling it what to move to, not a DI failure at startup.</remarks>
+/// <summary>
+/// Read-only work-item access for plugins. The project scope is enforced HERE, not
+/// trusted from the caller: an item from another project is reported as missing.
+/// </summary>
+/// <remarks>
+/// Kept working, not deleted: an out-of-tree plugin built against the obsolete contract
+/// should get a compiler warning telling it what to move to, not a DI failure at startup.
+/// </remarks>
 [Obsolete("Backs the obsolete IWorkItemAccess. New code uses IPluginData<TPlugin>.")]
 public sealed class WorkItemAccessAdapter(ICardService _cards) : IWorkItemAccess
 {

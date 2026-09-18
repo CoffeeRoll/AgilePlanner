@@ -1,5 +1,7 @@
 # Task import and export
 
+> **Status:** Implemented - In the first-pass scope described in the spec.
+
 ## Status
 
 **Implemented**, in the first-pass scope described under [Scope](#scope): both export modes over the

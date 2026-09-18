@@ -148,11 +148,13 @@ public class ProjectMemberService(
         return member?.Role;
     }
 
-    /// <summary>Read access: any member, any signed-in user when the project is public, or
+    /// <summary>
+    /// Read access: any member, any signed-in user when the project is public, or
     /// any member of an ancestor PROGRAM (program membership sees the whole subtree). A
     /// PROGRAM is additionally readable by members of every project in its subtree - they
     /// must see its plan to parent their epics to its Program Epics. Neither hierarchy
-    /// grant ever conveys edit rights.</summary>
+    /// grant ever conveys edit rights.
+    /// </summary>
     public async Task<bool> CanAccessAsync(long projectId, ClaimsPrincipal? principal)
     {
         var userId = await ResolveUserIdAsync(principal);
@@ -174,8 +176,10 @@ public class ProjectMemberService(
             || await IsMemberUnderProgramAsync(projectId, userId);
     }
 
-    /// <summary>True when the target is a Program and the user belongs to any project in
-    /// its subtree (their project's ancestor chain passes through it).</summary>
+    /// <summary>
+    /// True when the target is a Program and the user belongs to any project in
+    /// its subtree (their project's ancestor chain passes through it).
+    /// </summary>
     private async Task<bool> IsMemberUnderProgramAsync(long programId, Guid userId)
     {
         var all = await _projectGraph.GetAsync();
@@ -187,8 +191,10 @@ public class ProjectMemberService(
         return memberOf.Any(id => ProjectHierarchy.AncestorChain(id, all).Contains(programId));
     }
 
-    /// <summary>Walks the ancestor chain looking for a Program the user belongs to.
-    /// requireEdit demands a non-Observer role there (the program-timeline write path).</summary>
+    /// <summary>
+    /// Walks the ancestor chain looking for a Program the user belongs to.
+    /// requireEdit demands a non-Observer role there (the program-timeline write path).
+    /// </summary>
     private async Task<bool> IsMemberOfAncestorProgramAsync(long projectId, Guid userId, bool requireEdit)
     {
         var all = await _projectGraph.GetAsync();
@@ -225,7 +231,9 @@ public class ProjectMemberService(
         return member?.Role == ProjectRole.Admin;
     }
 
-    /// <summary>Member or Admin - Observers see everything but cannot change anything.</summary>
+    /// <summary>
+    /// Member or Admin - Observers see everything but cannot change anything.
+    /// </summary>
     public async Task<bool> CanEditAsync(long projectId, ClaimsPrincipal? principal)
     {
         var userId = await ResolveUserIdAsync(principal);
@@ -254,7 +262,9 @@ public class ProjectMemberService(
         return result.ToList();
     }
 
-    /// <summary>Adds the project creator as its first admin.</summary>
+    /// <summary>
+    /// Adds the project creator as its first admin.
+    /// </summary>
     public async Task EnsureCreatorAdminAsync(long projectId, Guid userId)
     {
         if (await _members.GetAsync(projectId, userId) is null)

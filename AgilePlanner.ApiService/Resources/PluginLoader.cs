@@ -98,8 +98,10 @@ public static class PluginLoader
         }
     }
 
-    /// <summary>Loads one plugin folder. Returns false when it did not load, so the caller can
-    /// fall back to another copy of the same plugin rather than leaving it missing.</summary>
+    /// <summary>
+    /// Loads one plugin folder. Returns false when it did not load, so the caller can
+    /// fall back to another copy of the same plugin rather than leaving it missing.
+    /// </summary>
     private static bool LoadPlugin(WebApplicationBuilder builder, string pluginDir, string name, ILogger logger)
     {
         // Convention: the entry assembly is named after its folder.

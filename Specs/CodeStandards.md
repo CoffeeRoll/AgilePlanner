@@ -1,4 +1,6 @@
-# Code standards
+﻿# Code standards
+
+> **Status:** Reference - The rules this repository is held to. Read first.
 
 How this codebase is put together, so that a change lands where the next person will look for it.
 
@@ -437,6 +439,40 @@ Nothing here is implemented" after being implemented.
 Documentation that ships to someone outside this repository needs to make sense from where they are
 standing. The SDK's package description pointed plugin authors at `PLUGINS.md`, a file that is not
 beside a package consumer.
+
+### 5.1 XML doc comments put block tags on their own lines
+
+`<summary>` and `<remarks>` open and close on lines of their own:
+
+```csharp
+/// <summary>
+/// The version of the plugin currently LOADED, or null when nothing is loaded for this package.
+/// </summary>
+```
+
+not:
+
+```csharp
+/// <summary>The version of the plugin currently LOADED, or null when nothing is loaded
+/// for this package.</summary>
+```
+
+The reason is editing, not taste. A one-line summary that grows past the margin gets wrapped, and
+the closing tag ends up dangling on the end of a sentence where it is easy to miss and easy to
+delete. Opening and closing on their own lines means the prose can be rewrapped without anyone
+thinking about the tags, and a diff that changes the wording does not also move a tag.
+
+It also makes the block greppable: `grep -n "<summary>"` finds every one, instead of every one that
+happens to have been written short.
+
+**`<param>` and `<returns>` stay inline.** They are short by nature and every C# codebase writes
+them that way; expanding them would be three lines to say what one says. If a `<returns>` grows into
+real prose, give it the same treatment as a summary.
+
+**Public members get a summary when it earns its place.** A summary that restates the signature
+(`/// <summary>Gets the name.</summary>` above `string Name { get; }`) is noise, and the rule in this
+section still applies: say **why**, or what a caller cannot see. Non-obvious lifetimes, ownership,
+failure behaviour, units, and what null means are worth writing. The signature is not.
 
 The ASCII rule in 4.3 covers source files, not Markdown. Existing specs and READMEs use typographic
 characters throughout, and rewriting them would be churn against no reader. New prose should prefer

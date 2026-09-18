@@ -37,10 +37,12 @@ import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
 import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
+import { BACKLOG, type Destination } from "../quickAdd";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import CardEditorDialog from "../components/CardEditorDialog";
+import QuickAddDialog from "../components/QuickAddDialog";
 import BacklogBucket from "../components/planning/BacklogBucket";
 import SprintBucket from "../components/planning/SprintBucket";
 import EpicBucket from "../components/planning/EpicBucket";
@@ -214,6 +216,10 @@ export default function ProjectDetailPage() {
     activateSprint(sprint.id).unwrap().catch(fail);
   };
 
+  // The bucket whose "+" was pressed; null closes the dialog. Held here rather than in each
+  // bucket so there is one dialog on the page rather than one per sprint and epic.
+  const [quickAdd, setQuickAdd] = useState<Destination | null>(null);
+
   const addEpic = () => {
     if (!epicTitle.trim()) return;
     createCard({ projectId, title: epicTitle.trim(), type: CardType.Epic })
@@ -376,12 +382,20 @@ export default function ProjectDetailPage() {
               <Typography sx={{ fontWeight: 600 }}>Backlog</Typography>
               {/* The backlog's header lives here rather than in the bucket (which hides its own
                   title), so its export action does too. */}
-              <ExportBucketMenu projectId={projectId} label="Backlog" scope={{ kind: "backlog" }} />
+              <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+                <ExportBucketMenu projectId={projectId} label="Backlog" scope={{ kind: "backlog" }} />
+                {canEdit && (
+                  <Tooltip title="Add a backlog item">
+                    <IconButton size="small" onClick={() => setQuickAdd(BACKLOG)} aria-label="Add a backlog item">
+                      <AddIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                )}
+              </Stack>
             </Stack>
             <BacklogBucket
               projectId={projectId}
               canEdit={canEdit}
-              defaultCardType={features.defaultCardType}
               dragged={dragged}
               setDragged={setDragged}
               onDrop={() => assignTo(null)}
@@ -474,6 +488,11 @@ export default function ProjectDetailPage() {
                       onActivate={() => requestActivate(s)}
                       onComplete={() => setCompleting(s)}
                       onEdit={isAdmin ? () => setEditingSprint({ sprint: s, forActivation: false }) : undefined}
+                      onQuickAdd={
+                        canEdit
+                          ? () => setQuickAdd({ kind: "sprint", sprintId: s.id, label: s.name })
+                          : undefined
+                      }
                     />
                   ))}
 
@@ -560,9 +579,7 @@ export default function ProjectDetailPage() {
                     collapsed={!expandedEpics.has(epic.id)}
                     onToggleCollapse={() => setExpandedEpics((prev) => toggleIn(prev, epic.id))}
                     onEditEpic={() => setSelected(epic)}
-                    onAddTask={(title) =>
-                      createCard({ projectId, title, type: CardType.Task, epicId: epic.id }).unwrap().catch(fail)
-                    }
+                    onQuickAdd={() => setQuickAdd({ kind: "epic", epicId: epic.id, label: epic.title })}
                   />
                 ))}
 
@@ -599,6 +616,19 @@ export default function ProjectDetailPage() {
           }}
         />
       )}
+
+      <QuickAddDialog
+        projectId={projectId}
+        projectType={project.type}
+        usesSprints={usesSprints}
+        destination={quickAdd ?? BACKLOG}
+        open={quickAdd !== null}
+        onClose={() => setQuickAdd(null)}
+        onOpenCard={(c) => {
+          setQuickAdd(null);
+          setSelected(c);
+        }}
+      />
 
       {editingSprint && (
         <EditSprintDialog

@@ -32,7 +32,16 @@ public class SwimlanesController(
     public async Task<IActionResult> Get(long id)
     {
         var dto = await svc.GetDtoAsync(id);
-        return dto is null ? NotFound() : Ok(dto);
+        if (dto is null)
+        {
+            return NotFound();
+        }
+        var projectId = await ProjectIdForBoardAsync(dto.BoardId);
+        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        {
+            return Forbid();
+        }
+        return Ok(dto);
     }
 
     // Changing board structure (swimlanes) is restricted to project admins.

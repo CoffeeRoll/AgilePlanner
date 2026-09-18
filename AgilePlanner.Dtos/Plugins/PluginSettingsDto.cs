@@ -11,10 +11,14 @@ namespace AgilePlanner.Dtos.Plugins
         public string Key { get; set; } = string.Empty;
         public string Label { get; set; } = string.Empty;
 
-        /// <summary>"Text", "Secret", "Url", "Number", "Bool" or "Select".</summary>
+        /// <summary>
+        /// "Text", "Secret", "Url", "Number", "Bool" or "Select".
+        /// </summary>
         public string Kind { get; set; } = "Text";
 
-        /// <summary>"System" or "Project".</summary>
+        /// <summary>
+        /// "System" or "Project".
+        /// </summary>
         public string Scope { get; set; } = "System";
 
         public bool Required { get; set; }
@@ -28,8 +32,10 @@ namespace AgilePlanner.Dtos.Plugins
         /// </summary>
         public string? Value { get; set; }
 
-        /// <summary>Whether anything supplies a value. The only signal a client gets about a
-        /// secret's presence.</summary>
+        /// <summary>
+        /// Whether anything supplies a value. The only signal a client gets about a
+        /// secret's presence.
+        /// </summary>
         public bool HasValue { get; set; }
 
         /// <summary>
@@ -39,12 +45,16 @@ namespace AgilePlanner.Dtos.Plugins
         /// </summary>
         public string Source { get; set; } = "Unset";
 
-        /// <summary>Whether a stored row exists at THIS scope, and therefore whether Reset does
-        /// anything. Distinct from HasValue, which is true for an inherited value too.</summary>
+        /// <summary>
+        /// Whether a stored row exists at THIS scope, and therefore whether Reset does
+        /// anything. Distinct from HasValue, which is true for an inherited value too.
+        /// </summary>
         public bool IsOverridden { get; set; }
     }
 
-    /// <summary>A plugin's settings for one scope.</summary>
+    /// <summary>
+    /// A plugin's settings for one scope.
+    /// </summary>
     public class PluginSettingsDto
     {
         public string PluginName { get; set; } = string.Empty;

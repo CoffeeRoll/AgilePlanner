@@ -7,6 +7,7 @@ import {
   Chip,
   Collapse,
   FormControlLabel,
+  IconButton,
   Paper,
   Stack,
   Switch,
@@ -20,9 +21,11 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import SettingsIcon from "@mui/icons-material/Settings";
 import {
   comparePluginRows,
   pluginMatches,
@@ -39,7 +42,7 @@ import {
 } from "../store/api";
 import type { PluginStateDto, UserDto } from "../types";
 import LinkTypesSettings from "../components/LinkTypesSettings";
-import PluginSettingsTab from "../components/PluginSettingsTab";
+import PluginSettingsDialog from "../components/PluginSettingsDialog";
 import UserAvatar from "../components/UserAvatar";
 
 /**
@@ -83,18 +86,18 @@ export default function SystemSettingsPage() {
         sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}
       >
         <Tab label="Plugins" />
-        <Tab label="Plugin settings" />
         <Tab label="Users" />
         <Tab label="Link types" />
       </Tabs>
 
+      {/* Settings live behind the gear on each row rather than on a tab of their own. The tab
+          existed because the forms were once rendered INLINE in every row, which made the list
+          unreadable; a dialog keeps the list one line per plugin without making someone find the
+          same plugin again in a second list. */}
       {tab === 0 && <Plugins enabled={isSystemAdmin} />}
-      {/* Configuring a plugin is a different job from deciding whether it runs, and putting both
-          on one screen made the plugin list unreadable once each row grew a settings form. */}
-      {tab === 1 && <PluginSettingsTab enabled={isSystemAdmin} />}
-      {tab === 2 && <UserPermissions enabled={isSystemAdmin} />}
+      {tab === 1 && <UserPermissions enabled={isSystemAdmin} />}
       {/* Link relations are one application-wide pool shared by every project. */}
-      {tab === 3 && <LinkTypesSettings />}
+      {tab === 2 && <LinkTypesSettings />}
     </Box>
   );
 }
@@ -146,6 +149,7 @@ function Plugins({ enabled }: { enabled: boolean }) {
         <PluginList
           plugins={plugins}
           saving={saving}
+          enabled={enabled}
           onToggle={(name, on) => void setEnabled({ name, enabled: on })}
         />
       )}
@@ -165,12 +169,16 @@ const STATE_COLOR: Record<PluginRowState, "success" | "warning" | "default"> = {
 function PluginList({
   plugins,
   saving,
+  enabled,
   onToggle,
 }: {
   plugins: PluginStateDto[];
   saving: boolean;
+  enabled: boolean;
   onToggle: (name: string, enabled: boolean) => void;
 }) {
+  // Which plugin's settings dialog is open, if any.
+  const [configuring, setConfiguring] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "enabled" | "disabled" | "attention">("all");
   // One row open at a time, so the page never becomes a wall of expanded panels.
@@ -246,11 +254,19 @@ function PluginList({
               saving={saving}
               expanded={open === plugin.name}
               onExpand={() => setOpen(open === plugin.name ? null : plugin.name)}
+              onConfigure={() => setConfiguring(plugin.name)}
               onToggle={onToggle}
             />
           ))}
         </Stack>
       )}
+
+      <PluginSettingsDialog
+        name={configuring}
+        enabled={enabled}
+        open={configuring !== null}
+        onClose={() => setConfiguring(null)}
+      />
     </Box>
   );
 }
@@ -268,6 +284,7 @@ function PluginRow({
   saving,
   expanded,
   onExpand,
+  onConfigure,
   onToggle,
 }: {
   plugin: PluginStateDto;
@@ -275,6 +292,7 @@ function PluginRow({
   saving: boolean;
   expanded: boolean;
   onExpand: () => void;
+  onConfigure: () => void;
   onToggle: (name: string, enabled: boolean) => void;
 }) {
   // Two chips, then a count. All of them are in the expansion, so nothing is lost.
@@ -293,6 +311,17 @@ function PluginRow({
           {plugin.name}
         </Typography>
 
+        {/* The version that is RUNNING. Without it the list says a plugin is loaded but not which
+            build, and after an update the only way to tell was to open the browse page. */}
+        <Typography
+          variant="caption"
+          noWrap
+          title={plugin.version ? `Loaded version ${plugin.version}` : "This build carries no version"}
+          sx={{ color: "text.secondary", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}
+        >
+          {plugin.version ?? "-"}
+        </Typography>
+
         <Stack direction="row" spacing={0.5} sx={{ flexGrow: 1, minWidth: 0, overflow: "hidden" }}>
           {shownKeys.map((key) => (
             <Chip key={key} size="small" variant="outlined" label={key} />
@@ -302,6 +331,19 @@ function PluginRow({
 
         {/* Never truncates: this is the column the page is scanned for. */}
         <Chip size="small" color={STATE_COLOR[state]} label={state} sx={{ flexShrink: 0 }} />
+        <Tooltip title={`Configure ${plugin.name}`}>
+          <IconButton
+            size="small"
+            sx={{ flexShrink: 0 }}
+            onClick={(e) => {
+              // The whole row toggles the expansion, so the gear has to keep its click.
+              e.stopPropagation();
+              onConfigure();
+            }}
+          >
+            <SettingsIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
         <ExpandMoreIcon
           fontSize="small"
           sx={{ flexShrink: 0, transform: expanded ? "rotate(180deg)" : undefined }}

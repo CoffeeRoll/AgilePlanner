@@ -7,7 +7,7 @@ using System.Collections.Generic;
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// The catalog mappings (Specs/Cleanup.md A2).
+/// The catalog mappings.
 /// </summary>
 /// <remarks>
 /// A mapping is configuration, so a mistake in one is a runtime failure rather than a compile

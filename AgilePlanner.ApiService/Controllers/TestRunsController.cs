@@ -18,8 +18,10 @@ public class TestRunsController(
     ITestPlanService plans,
     IProjectMemberService members) : PlannerControllerBase
 {
-    /// <summary>Runs of one plan (?testPlanId=) or all of a project's (?projectId=), newest
-    /// first, without step details.</summary>
+    /// <summary>
+    /// Runs of one plan (?testPlanId=) or all of a project's (?projectId=), newest
+    /// first, without step details.
+    /// </summary>
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] long? testPlanId, [FromQuery] long? projectId)
     {
@@ -58,7 +60,9 @@ public class TestRunsController(
         return Ok(dto);
     }
 
-    /// <summary>Starts a run: snapshots the plan's current steps, all "pending".</summary>
+    /// <summary>
+    /// Starts a run: snapshots the plan's current steps, all "pending".
+    /// </summary>
     [HttpPost]
     public async Task<IActionResult> Start(CreateTestRunDto dto)
     {
@@ -75,8 +79,10 @@ public class TestRunsController(
         return created is null ? NotFound() : CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
-    /// <summary>Overall status/notes. Leaving "in-progress" stamps the completion time; a
-    /// finished run is locked, and only a project admin can reopen it.</summary>
+    /// <summary>
+    /// Overall status/notes. Leaving "in-progress" stamps the completion time; a
+    /// finished run is locked, and only a project admin can reopen it.
+    /// </summary>
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Update(long id, UpdateTestRunDto dto)
     {
@@ -97,7 +103,9 @@ public class TestRunsController(
         return updated is null ? NotFound() : Ok(updated);
     }
 
-    /// <summary>One step's outcome, saved as the tester works through the run.</summary>
+    /// <summary>
+    /// One step's outcome, saved as the tester works through the run.
+    /// </summary>
     [HttpPut("steps/{stepId:long}")]
     public async Task<IActionResult> UpdateStep(long stepId, UpdateTestRunStepDto dto)
     {

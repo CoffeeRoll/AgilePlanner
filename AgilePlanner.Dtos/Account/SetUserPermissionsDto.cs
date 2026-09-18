@@ -1,6 +1,8 @@
 namespace AgilePlanner.Dtos.Account
 {
-    /// <summary>System-admin assignment of a user's creator permissions.</summary>
+    /// <summary>
+    /// System-admin assignment of a user's creator permissions.
+    /// </summary>
     public class SetUserPermissionsDto
     {
         public bool IsProjectCreator { get; set; }

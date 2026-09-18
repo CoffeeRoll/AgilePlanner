@@ -1,5 +1,7 @@
 # Requirements UI redesign — browse hub + dedicated editor
 
+> **Status:** Implemented
+
 **Status:** IMPLEMENTED (Aug 2026), all five phases. Notes on what changed during
 implementation are at the end.
 

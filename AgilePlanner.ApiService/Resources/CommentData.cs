@@ -14,7 +14,9 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>Comments on work items; the owning project is the work item's.</summary>
+/// <summary>
+/// Comments on work items; the owning project is the work item's.
+/// </summary>
 internal sealed class CommentData(PluginCallContext _ctx) : ICommentData
 {
     public async Task<IReadOnlyList<CardCommentDto>?> GetForWorkItemAsync(long cardId, CancellationToken ct)

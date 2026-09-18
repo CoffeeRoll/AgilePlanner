@@ -20,12 +20,18 @@ public class ProjectMember
 
 public enum ProjectRole
 {
-    /// <summary>Can view the project and work with cards/sprints.</summary>
+    /// <summary>
+    /// Can view the project and work with cards/sprints.
+    /// </summary>
     Member = 0,
 
-    /// <summary>Can additionally configure boards and manage members/roles.</summary>
+    /// <summary>
+    /// Can additionally configure boards and manage members/roles.
+    /// </summary>
     Admin = 1,
 
-    /// <summary>Read-only: sees everything in the project but cannot change anything.</summary>
+    /// <summary>
+    /// Read-only: sees everything in the project but cannot change anything.
+    /// </summary>
     Observer = 2,
 }

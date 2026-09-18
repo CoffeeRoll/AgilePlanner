@@ -24,8 +24,10 @@ public sealed class PluginCallBudget
     private int _writes;
     private int _depth;
 
-    /// <summary>Claims one write. Throws rather than truncating: a plugin that silently stops
-    /// halfway through leaves the data in a state nobody asked for.</summary>
+    /// <summary>
+    /// Claims one write. Throws rather than truncating: a plugin that silently stops
+    /// halfway through leaves the data in a state nobody asked for.
+    /// </summary>
     public void EnterWrite(string pluginName)
     {
         // A write fires lifecycle hooks; a hook that writes fires more. Nesting past the limit is a

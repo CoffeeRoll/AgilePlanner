@@ -11,8 +11,10 @@ using AutoMapper;
 
 namespace AgilePlanner.ApiService.Services;
 
-/// <summary>The project's test-step library: reusable step sets (common workflows) shared
-/// across test plans.</summary>
+/// <summary>
+/// The project's test-step library: reusable step sets (common workflows) shared
+/// across test plans.
+/// </summary>
 public class TestStepTemplateService(
     ITestStepTemplateRepository _templates,
     ITestPlanRepository _testPlans,

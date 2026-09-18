@@ -7,7 +7,9 @@ using System.Text.Json.Serialization;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>Which directory holds the live copy of one plugin.</summary>
+/// <summary>
+/// Which directory holds the live copy of one plugin.
+/// </summary>
 /// <remarks>
 /// A directory NAME, not a path, so a directory can be referenced wherever it happens to sit and
 /// nothing ever has to be moved to match a convention. That is what lets the old flat layout
@@ -16,7 +18,9 @@ namespace AgilePlanner.ApiService.Resources;
 /// </remarks>
 public sealed record PluginVersionRef(string Dir, string? Version);
 
-/// <summary>The live version of a plugin, and the one it replaced.</summary>
+/// <summary>
+/// The live version of a plugin, and the one it replaced.
+/// </summary>
 /// <remarks>
 /// <see cref="Previous"/> is retained so a rollback is a pointer swap rather than a re-download.
 /// It is also why garbage collection keeps two directories per plugin rather than one.
@@ -51,7 +55,9 @@ public sealed class PluginState
 {
     public const string FileName = "state.json";
 
-    /// <summary>Schema version of this file, so a later change can be read rather than guessed.</summary>
+    /// <summary>
+    /// Schema version of this file, so a later change can be read rather than guessed.
+    /// </summary>
     public int Version { get; set; } = 1;
 
     public Dictionary<string, PluginStateEntry> Plugins { get; set; } =
@@ -109,7 +115,9 @@ public sealed class PluginState
         return Adopt(root);
     }
 
-    /// <summary>Every directory that looks like a plugin becomes its own active entry.</summary>
+    /// <summary>
+    /// Every directory that looks like a plugin becomes its own active entry.
+    /// </summary>
     private static PluginState Adopt(string root)
     {
         var state = new PluginState();
@@ -157,7 +165,9 @@ public sealed class PluginState
     public PluginStateEntry? For(string packageId) =>
         Plugins.TryGetValue(packageId, out var entry) ? entry : null;
 
-    /// <summary>Every directory this state refers to, active or retained. Anything else is garbage.</summary>
+    /// <summary>
+    /// Every directory this state refers to, active or retained. Anything else is garbage.
+    /// </summary>
     public IEnumerable<string> ReferencedDirectories()
     {
         foreach (var entry in Plugins.Values)

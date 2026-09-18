@@ -26,7 +26,9 @@ public class TestPlanService(
 {
     private static readonly JsonSerializerOptions _json = new() { PropertyNameCaseInsensitive = true };
 
-    /// <summary>The content shape stored inside a reusable set's StepsJson.</summary>
+    /// <summary>
+    /// The content shape stored inside a reusable set's StepsJson.
+    /// </summary>
     private sealed record SetStepContent(string? Description, string? ExpectedResult, string? Notes, string? ImageDataUrl);
 
     public async Task<long?> GetProjectIdAsync(long id)
@@ -45,9 +47,11 @@ public class TestPlanService(
         return dto;
     }
 
-    /// <summary>The plan's steps flattened for execution: inline steps as-is, reference
+    /// <summary>
+    /// The plan's steps flattened for execution: inline steps as-is, reference
     /// entries expanded into their set's CURRENT steps (so a set edit reaches every run started
-    /// afterwards). Deleted sets are skipped. Used by the run snapshot.</summary>
+    /// afterwards). Deleted sets are skipped. Used by the run snapshot.
+    /// </summary>
     public async Task<IReadOnlyList<TestPlanStepDto>> GetEffectiveStepsAsync(long planId)
     {
         var result = new List<TestPlanStepDto>();
@@ -89,7 +93,9 @@ public class TestPlanService(
         }
     }
 
-    /// <summary>Replaces the plan's ordered step list (the editor saves it whole).</summary>
+    /// <summary>
+    /// Replaces the plan's ordered step list (the editor saves it whole).
+    /// </summary>
     public async Task<IReadOnlyList<TestPlanStepDto>> SaveStepsAsync(long id, SaveTestPlanStepsDto dto)
     {
         var desired = dto.Steps.Select(s => s.TestStepTemplateId is long templateId

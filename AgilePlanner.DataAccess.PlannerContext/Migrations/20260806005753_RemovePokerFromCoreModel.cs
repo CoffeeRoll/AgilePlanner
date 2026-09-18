@@ -24,8 +24,10 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
     /// </summary>
     public partial class RemovePokerFromCoreModel : Migration
     {
-        /// <summary>Must match <c>PlanningPokerPlugin.PluginName</c> - the plugin's display name is
-        /// the key <c>PluginGate</c> matches against <c>DisabledPlugins</c>.</summary>
+        /// <summary>
+        /// Must match <c>PlanningPokerPlugin.PluginName</c> - the plugin's display name is
+        /// the key <c>PluginGate</c> matches against <c>DisabledPlugins</c>.
+        /// </summary>
         private const string PluginName = "Planning poker";
 
         /// <inheritdoc />

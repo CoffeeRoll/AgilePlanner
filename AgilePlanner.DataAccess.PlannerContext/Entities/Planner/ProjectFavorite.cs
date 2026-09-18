@@ -14,7 +14,9 @@ public class ProjectFavorite
     public long ProjectId { get; set; }
     public Guid UserId { get; set; }
 
-    /// <summary>When it was starred - the dashboard lists newest favorites first.</summary>
+    /// <summary>
+    /// When it was starred - the dashboard lists newest favorites first.
+    /// </summary>
     public DateTime CreatedAt { get; set; }
 
     public Project Project { get; set; } = default!;

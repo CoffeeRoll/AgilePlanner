@@ -118,7 +118,7 @@ describe("buildBurn with recorded scope events", () => {
     expect(burn.scope).toEqual([2, 5, 5, 2, 2]);
   });
 
-  it("counts events as ±1 in task measure regardless of points", () => {
+  it("counts events as +/-1 in task measure regardless of points", () => {
     const cards = [card({ storyPoints: 2 }), card({ storyPoints: 8 })];
     const events = [event({ storyPoints: 8, occurredAt: "2026-07-04T12:00:00" })];
 

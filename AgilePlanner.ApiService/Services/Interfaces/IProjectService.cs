@@ -25,10 +25,14 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<IReadOnlyList<long>> PublicProjectIdsAsync();
         Task<ProjectDto?> UpdateAsync(long id, UpdateProjectDto dto);
 
-        /// <summary>Projects this user has starred, newest first.</summary>
+        /// <summary>
+        /// Projects this user has starred, newest first.
+        /// </summary>
         Task<IReadOnlyList<long>> FavoriteProjectIdsAsync(Guid userId);
 
-        /// <summary>Stars or unstars a project for this user. Idempotent either way.</summary>
+        /// <summary>
+        /// Stars or unstars a project for this user. Idempotent either way.
+        /// </summary>
         Task SetFavoriteAsync(long projectId, Guid userId, bool favorite);
     }
 }

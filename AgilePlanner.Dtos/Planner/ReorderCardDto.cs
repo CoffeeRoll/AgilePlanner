@@ -7,10 +7,14 @@ namespace AgilePlanner.Dtos.Planner
     /// </summary>
     public class ReorderCardDto
     {
-        /// <summary>Place the card immediately before this card.</summary>
+        /// <summary>
+        /// Place the card immediately before this card.
+        /// </summary>
         public long? BeforeCardId { get; set; }
 
-        /// <summary>Place the card immediately after this card.</summary>
+        /// <summary>
+        /// Place the card immediately after this card.
+        /// </summary>
         public long? AfterCardId { get; set; }
     }
 }
