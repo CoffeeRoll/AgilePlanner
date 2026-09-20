@@ -4,6 +4,7 @@ import type {
   ProjectNavItem,
   ProviderChipColor,
   RequirementTabExtension,
+  SlotEntry,
 } from "@agileplanner/plugin-sdk";
 
 /**
@@ -42,11 +43,27 @@ export const requirementActions: { key: string; Action: NonNullable<FrontendPlug
 /** Card-editor actions contributed by plugins. */
 export const cardActions: { key: string; Action: NonNullable<FrontendPlugin["CardAction"]> }[] = [];
 
-/** Pipeline-editor header actions contributed by plugins. */
-export const pipelineActions: { key: string; Action: NonNullable<FrontendPlugin["PipelineAction"]> }[] = [];
+/**
+ * Contributions to named extension points, grouped by slot name.
+ *
+ * Core does not know what any of these names mean, which is the point: a plugin that owns a
+ * surface reads its own slot and renders what it finds. The two entries that used to live here by
+ * name (pipeline actions and step pickers) were core carrying one plugin's vocabulary so another
+ * plugin could extend it.
+ */
+const slotContributionsByName = new Map<string, SlotEntry[]>();
+
+/**
+ * Everything contributed to one extension point, in render order.
+ *
+ * The generic is the caller's assertion about its own slot: the owner defined the context, so it
+ * is the only party that can name the type. Core never inspects it.
+ */
+export function slotContributions<TContext = unknown>(slot: string): SlotEntry<TContext>[] {
+  return (slotContributionsByName.get(slot) ?? []) as SlotEntry<TContext>[];
+}
 
 /** Per-stage "add step" pickers contributed by plugins. */
-export const pipelineStepPickers: { key: string; Picker: NonNullable<FrontendPlugin["PipelineStepPicker"]> }[] = [];
 
 /** Project-nav menu items contributed by plugins, sorted by their declared order. */
 export const pluginNavItems: ProjectNavItem[] = [];
@@ -79,14 +96,22 @@ export function registerPlugins(plugins: FrontendPlugin[]): void {
     plugins.flatMap((p) => (p.RequirementAction ? [{ key: p.key, Action: p.RequirementAction }] : [])),
   );
   fill(cardActions, plugins.flatMap((p) => (p.CardAction ? [{ key: p.key, Action: p.CardAction }] : [])));
-  fill(
-    pipelineActions,
-    plugins.flatMap((p) => (p.PipelineAction ? [{ key: p.key, Action: p.PipelineAction }] : [])),
+  // Rebuilt wholesale, like every other slot above: a reload must not leave two of everything.
+  slotContributionsByName.clear();
+  const contributions = plugins.flatMap((p) =>
+    (p.slots ?? []).map((c) => ({ pluginKey: p.key, ...c })),
   );
-  fill(
-    pipelineStepPickers,
-    plugins.flatMap((p) => (p.PipelineStepPicker ? [{ key: p.key, Picker: p.PipelineStepPicker }] : [])),
-  );
+  for (const c of contributions) {
+    const entries = slotContributionsByName.get(c.slot) ?? [];
+    entries.push({ key: c.pluginKey, Component: c.Component });
+    slotContributionsByName.set(c.slot, entries);
+  }
+  // Sorted after grouping so `order` is comparable within a slot rather than across all of them.
+  for (const [slot, entries] of slotContributionsByName) {
+    const orderOf = (key: string) =>
+      contributions.find((c) => c.pluginKey === key && c.slot === slot)?.order ?? 100;
+    entries.sort((a, b) => orderOf(a.key) - orderOf(b.key));
+  }
   fill(pluginNavItems, plugins.flatMap((p) => p.navItems ?? []).sort((a, b) => a.order - b.order));
   fill(pluginRoutes, plugins.flatMap((p) => p.routes ?? []));
 }

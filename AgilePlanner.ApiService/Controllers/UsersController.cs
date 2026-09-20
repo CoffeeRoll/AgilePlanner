@@ -12,7 +12,7 @@ namespace AgilePlanner.ApiService.Controllers;
 [Route("api/v1/users")]
 public class UsersController(
     IUserService svc,
-    IProjectMemberService members) : ControllerBase
+    IProjectMemberService members) : PlannerControllerBase
 {
     // With search/limit this is a capped typeahead query; without them it returns everything
     // (kept for legacy callers - the SPA always passes a limit).

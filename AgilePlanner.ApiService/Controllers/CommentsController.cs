@@ -1,8 +1,9 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
+using AgilePlanner.ApiService.Services;
 
 namespace AgilePlanner.ApiService.Controllers;
 
@@ -21,7 +22,7 @@ public class CommentsController(
     public async Task<IActionResult> GetByCard([FromQuery] long cardId)
     {
         var projectId = await ProjectIdForCardAsync(cardId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        if (!await members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -32,7 +33,7 @@ public class CommentsController(
     public async Task<IActionResult> Create(CreateCommentDto dto)
     {
         var projectId = await ProjectIdForCardAsync(dto.CardId);
-        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
+        if (!await members.CanEditAsync(projectId, User))
         {
             return Forbid();
         }
@@ -49,7 +50,7 @@ public class CommentsController(
             return NotFound();
         }
         var projectId = await ProjectIdForCardAsync(cardId.Value);
-        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
+        if (!await members.CanEditAsync(projectId, User))
         {
             return Forbid();
         }

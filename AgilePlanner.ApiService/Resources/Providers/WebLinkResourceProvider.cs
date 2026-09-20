@@ -1,5 +1,4 @@
 using AgilePlanner.PluginSdk;
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using System;
 using System.Collections.Generic;
 using System.Threading;

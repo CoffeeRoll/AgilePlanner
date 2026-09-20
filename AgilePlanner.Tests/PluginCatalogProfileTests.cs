@@ -2,7 +2,6 @@
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.Dtos.Plugins;
 using AutoMapper;
-using System.Collections.Generic;
 
 namespace AgilePlanner.Tests;
 

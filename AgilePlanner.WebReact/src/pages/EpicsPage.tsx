@@ -41,8 +41,8 @@ import {
   type EpicSortKey,
   type EpicStatusFilter,
 } from "../epicBrowse";
+import { useListView } from "../hooks/useListView";
 
-type ViewMode = "cards" | "table";
 
 const fmtDate = (d?: string | null) =>
   d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : null;
@@ -73,14 +73,7 @@ export default function EpicsPage() {
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [sort, setSort] = useState<EpicSortKey>("due");
   const [descending, setDescending] = useState(false);
-  const [view, setView] = useState<ViewMode>(
-    () => (localStorage.getItem("epics.view") as ViewMode) || "cards",
-  );
-
-  const setViewMode = (v: ViewMode) => {
-    setView(v);
-    localStorage.setItem("epics.view", v);
-  };
+  const { view, setViewMode } = useListView("epics");
 
   const chooseSort = (key: EpicSortKey) => {
     setSort(key);

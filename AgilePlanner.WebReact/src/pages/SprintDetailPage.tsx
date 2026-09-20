@@ -34,6 +34,8 @@ import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
 import EditSprintDialog from "../components/EditSprintDialog";
 import { daysLeftLabel, statusChip } from "./SprintsPage";
+import SlotHost from "../components/SlotHost";
+import { CoreSlots, type SprintSlotContext } from "../plugin-sdk/coreSlots";
 
 const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString() : null);
 
@@ -333,6 +335,11 @@ export default function SprintDetailPage() {
           onClose={() => setEditing(null)}
         />
       )}
+
+      <SlotHost<SprintSlotContext>
+        slot={CoreSlots.SprintPanel}
+        context={{ projectId, sprintId, canEdit: canAct }}
+      />
 
       <CardEditorDialog card={selected} onClose={() => setSelected(null)} readOnly={!canAct} />
     </Box>

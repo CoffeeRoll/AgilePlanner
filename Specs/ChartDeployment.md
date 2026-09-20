@@ -284,7 +284,10 @@ dependency each service needs.
 - **Startup order** - migrations before the API, identity provisioning after Keycloak.
 - **Secrets generated once**, via a `lookup` of the chart's own Secret, so an upgrade does not
   rotate the Postgres password out from under the data.
-- **Health probes are TCP** because `Production` turns `/health` and `/alive` off.
+- **Health probes were TCP** because `Production` turned `/health` and `/alive` off. No longer
+  true as of image 0.1.4: both are served in every environment, reduced to the aggregate status,
+  and `probes.type` defaults to `http` (`Specs/Telemetry.md` section 6). Kept here because the
+  chart still carries the tcp path, and an image older than 0.1.4 needs it.
 - Both a generic `Ingress` and a Traefik `IngressRoute`.
 
 Rewriting from scratch re-earns those bugs one at a time. **Move it, then grow it.** Leave a short

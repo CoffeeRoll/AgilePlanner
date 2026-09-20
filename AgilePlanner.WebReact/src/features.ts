@@ -46,25 +46,32 @@ export function projectFeatures(project?: ProjectDto | null): ProjectFeatures {
   };
 }
 
-/** Copy for the project-type picker. Types are starting templates for the feature flags. */
+/**
+ * Copy for the project-type picker. Types are starting templates for the feature flags.
+ *
+ * Lists CORE features only. It used to advertise "Poker" on three of the five types, which the
+ * create-project dialog then promised to anyone creating a project - whether or not the planning
+ * poker plugin was installed (Specs/CodeQualityReview.md B3). A project type seeds core's flags;
+ * it cannot seed a plugin that may not be there.
+ */
 export const PROJECT_TYPE_INFO: { type: ProjectType; title: string; description: string; features: string }[] = [
   {
     type: ProjectType.Generic,
     title: "Generic",
     description: "A flexible workspace with every feature available and nothing enforced. Good default when you're not sure.",
-    features: "Board · Backlog · Sprints · Epics · Points · Poker · Reports",
+    features: "Board · Backlog · Sprints · Epics · Points · Reports",
   },
   {
     type: ProjectType.Scrum,
     title: "Scrum",
     description: "Time-boxed sprints: plan the backlog into iterations, track the active sprint on the board, review burndown and velocity.",
-    features: "Board · Backlog · Sprints · Epics · Points · Poker · Reports",
+    features: "Board · Backlog · Sprints · Epics · Points · Reports",
   },
   {
     type: ProjectType.Kanban,
     title: "Kanban",
     description: "Continuous flow without iterations. The board is the plan, and WIP limits are enforced — drops over the limit are blocked.",
-    features: "Board · Backlog · Epics · Points · Poker · Enforced WIP limits",
+    features: "Board · Backlog · Epics · Points · Enforced WIP limits",
   },
   {
     type: ProjectType.Waterfall,

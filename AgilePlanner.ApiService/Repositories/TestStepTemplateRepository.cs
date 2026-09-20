@@ -8,14 +8,14 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories
 {
-    public class TestStepTemplateRepository(ApplicationDbContext context) : ITestStepTemplateRepository
+    /// <summary>
+    /// Reusable step sets. Soft-deleted, so this one belongs on <see cref="RepositoryBase{T}"/>
+    /// rather than the hard-delete base: its numbers must never be reused, which only works while
+    /// the old rows are still there.
+    /// </summary>
+    public class TestStepTemplateRepository(ApplicationDbContext context)
+        : RepositoryBase<TestStepTemplate>(context), ITestStepTemplateRepository
     {
-        private readonly ApplicationDbContext _context = context;
-        private readonly DbSet<TestStepTemplate> _dbSet = context.Set<TestStepTemplate>();
-
-        public Task<TestStepTemplate?> GetByIdAsync(long id)
-            => _dbSet.FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
-
         public async Task<IReadOnlyList<TestStepTemplate>> GetByProjectAsync(long projectId)
         {
             return await _dbSet
@@ -33,31 +33,6 @@ namespace AgilePlanner.ApiService.Repositories
                 .Where(t => t.ProjectId == projectId)
                 .Select(t => (int?)t.Number)
                 .MaxAsync() ?? 0;
-        }
-
-        public async Task<TestStepTemplate> AddAsync(TestStepTemplate template)
-        {
-            var added = await _dbSet.AddAsync(template);
-            await _context.SaveChangesAsync();
-            return added.Entity;
-        }
-
-        public async Task<TestStepTemplate> UpdateAsync(TestStepTemplate template)
-        {
-            _dbSet.Update(template);
-            await _context.SaveChangesAsync();
-            return template;
-        }
-
-        public async Task<bool> DeleteAsync(long id)
-        {
-            var template = await GetByIdAsync(id);
-            if (template is null)
-            {
-                return false;
-            }
-            template.IsDeleted = true;
-            return await _context.SaveChangesAsync() > 0;
         }
     }
 }

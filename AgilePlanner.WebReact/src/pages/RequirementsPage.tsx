@@ -50,9 +50,10 @@ import {
   type RequirementSortKey,
 } from "../requirementBrowse";
 import { snippet, timeAgo } from "../format";
+import { useListView } from "../hooks/useListView";
+import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 
 type SortKey = RequirementSortKey;
-type ViewMode = "cards" | "table";
 
 /**
  * Browse hub for a project's requirements: scan each document's title, description, status, and
@@ -89,13 +90,7 @@ export default function RequirementsPage() {
     if (sort === key) setDescending((d) => !d);
     else chooseSort(key);
   };
-  const [view, setView] = useState<ViewMode>(() =>
-    (localStorage.getItem("requirements.view") as ViewMode) || "cards",
-  );
-  const setViewMode = (v: ViewMode) => {
-    setView(v);
-    localStorage.setItem("requirements.view", v);
-  };
+  const { view, setViewMode } = useListView("requirements");
 
   const sortHeader = (field: SortKey, label: string, align: "left" | "right" = "left") => {
     const active = sort === field;
@@ -369,21 +364,15 @@ export default function RequirementsPage() {
         onCreate={create}
       />
 
-      <Dialog open={confirmDelete != null} onClose={() => setConfirmDelete(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete requirement?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {confirmDelete?.refCode} “{confirmDelete?.title}” will be removed. Work items that
-            reference it keep their link, but it will no longer resolve.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmDelete(null)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={doDelete}>
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirmDelete != null}
+        title="Delete requirement?"
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={doDelete}
+      >
+        {confirmDelete?.refCode} “{confirmDelete?.title}” will be removed. Work items that
+        reference it keep their link, but it will no longer resolve.
+      </ConfirmDeleteDialog>
     </Box>
   );
 }

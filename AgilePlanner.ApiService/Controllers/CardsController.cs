@@ -190,7 +190,7 @@ public class CardsController(
         }
         // Never the whole table: an unscoped listing would expose members-only projects'
         // cards to any signed-in user (visibility is enforced per scope above).
-        return BadRequest("A scope is required: projectId, boardId, sprintId, backlogProjectId, search, or assignedToMe.");
+        return Invalid("A scope is required: projectId, boardId, sprintId, backlogProjectId, search, or assignedToMe.");
     }
 
     // Advanced search (the /search page): filters + sort + paging, scoped to one accessible
@@ -299,7 +299,7 @@ public class CardsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message); // program planning rules
+            return Invalid(ex.Message); // program planning rules
         }
     }
 
@@ -318,7 +318,7 @@ public class CardsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message); // program planning rules
+            return Invalid(ex.Message); // program planning rules
         }
     }
 
@@ -363,7 +363,7 @@ public class CardsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message); // e.g. a container/marker type can't go in a sprint
+            return Invalid(ex.Message); // e.g. a container/marker type can't go in a sprint
         }
     }
 
@@ -396,7 +396,7 @@ public class CardsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message);
+            return Invalid(ex.Message);
         }
     }
 
@@ -465,7 +465,7 @@ public class CardsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message); // illegal parent pairing
+            return Invalid(ex.Message); // illegal parent pairing
         }
     }
 
@@ -485,7 +485,7 @@ public class CardsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message);
+            return Invalid(ex.Message);
         }
     }
 

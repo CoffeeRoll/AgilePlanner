@@ -6,6 +6,7 @@
   <Project Path="AgilePlanner.Dtos/AgilePlanner.Dtos.csproj" Id="376b3d36-3318-4bc3-a8ec-be9f7bb7faff" />
   <Project Path="AgilePlanner.IdentityProvisioner/AgilePlanner.IdentityProvisioner.csproj" />
   <Project Path="AgilePlanner.PluginSdk/AgilePlanner.PluginSdk.csproj" />
+  <Project Path="AgilePlanner.PluginSdk.Testing/AgilePlanner.PluginSdk.Testing.csproj" />
   <Project Path="AgilePlanner.PluginSdk.Data/AgilePlanner.PluginSdk.Data.csproj" />
   <Project Path="AgilePlanner.Profiles/AgilePlanner.Profiles.csproj" Id="193a60d4-1bfb-4548-b412-c6bb52c36a9c" />
   <Project Path="AgilePlanner.ServiceDefaults/AgilePlanner.ServiceDefaults.csproj" />

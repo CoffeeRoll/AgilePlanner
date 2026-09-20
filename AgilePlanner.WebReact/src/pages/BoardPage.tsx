@@ -63,6 +63,9 @@ import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
 import CardMarkers from "../components/CardMarkers";
 import DropSlot from "../components/DropSlot";
 import UserAvatar from "../components/UserAvatar";
+import { readPref, writePref } from "../storage";
+import SlotHost from "../components/SlotHost";
+import { CoreSlots, type BoardSlotContext } from "../plugin-sdk/coreSlots";
 
 const COL_WIDTH = 280;
 /** Every card on the board renders at exactly this height so columns stay visually regular.
@@ -179,13 +182,13 @@ export default function BoardPage() {
   useEffect(() => {
     if (!activeBoardId) return;
     setLaneMode(
-      localStorage.getItem(prefKeys.boardLanes(activeBoardId)) === "assignee" ? "assignee" : "configured",
+      readPref(prefKeys.boardLanes(activeBoardId)) === "assignee" ? "assignee" : "configured",
     );
   }, [activeBoardId]);
   const changeLaneMode = (_e: unknown, v: "configured" | "assignee" | null) => {
     if (!v) return;
     setLaneMode(v);
-    localStorage.setItem(prefKeys.boardLanes(activeBoardId), v);
+    writePref(prefKeys.boardLanes(activeBoardId), v);
   };
   const [selected, setSelected] = useState<CardDto | null>(null);
   // The cell whose "+" was pressed; null closes the dialog. Replaces the inline title-only
@@ -517,6 +520,11 @@ export default function BoardPage() {
               By assignee
             </ToggleButton>
           </ToggleButtonGroup>
+
+          <SlotHost<BoardSlotContext>
+            slot={CoreSlots.BoardToolbar}
+            context={{ projectId, boardId: activeBoardId, canEdit }}
+          />
           {collapsibleLaneKeys.length > 1 && (
             <Tooltip title={allLanesCollapsed ? "Expand all swimlanes" : "Collapse all swimlanes"}>
               <IconButton

@@ -38,17 +38,17 @@ public class TaskImportServiceTests : IDisposable
         string? epic = null,
         int? points = null,
         string? body = null) => new()
-    {
-        Ref = reference,
-        Title = title,
-        Type = type,
-        State = state,
-        Sprint = sprint,
-        Assignee = assignee,
-        Epic = epic,
-        StoryPoints = points,
-        Body = body,
-    };
+        {
+            Ref = reference,
+            Title = title,
+            Type = type,
+            State = state,
+            Sprint = sprint,
+            Assignee = assignee,
+            Epic = epic,
+            StoryPoints = points,
+            Body = body,
+        };
 
     // ---- the preview ----
 
@@ -233,13 +233,18 @@ public class TaskImportServiceTests : IDisposable
         _fixture.Db.WorkflowStates.AddRange(
             new DataAccess.PlannerContext.Entities.Planner.WorkflowState
             {
-                ProjectId = _fixture.Project.Id, CardTypeId = TaskTransferFixture.TaskType,
-                Name = "New", Position = 0, IsFixed = true,
+                ProjectId = _fixture.Project.Id,
+                CardTypeId = TaskTransferFixture.TaskType,
+                Name = "New",
+                Position = 0,
+                IsFixed = true,
             },
             new DataAccess.PlannerContext.Entities.Planner.WorkflowState
             {
-                ProjectId = _fixture.Project.Id, CardTypeId = TaskTransferFixture.TaskType,
-                Name = "In Progress", Position = 1,
+                ProjectId = _fixture.Project.Id,
+                CardTypeId = TaskTransferFixture.TaskType,
+                Name = "In Progress",
+                Position = 1,
             });
         _fixture.Db.SaveChanges();
 

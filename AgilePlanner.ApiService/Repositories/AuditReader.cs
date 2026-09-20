@@ -1,5 +1,4 @@
 ﻿using AgilePlanner.DataAccess.PlannerContext.Data;
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;

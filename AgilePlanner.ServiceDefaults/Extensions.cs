@@ -1,3 +1,5 @@
+﻿using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
@@ -107,19 +109,42 @@ public static class Extensions
 
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
-        // Adding health checks endpoints to applications in non-development environments has security implications.
-        // See https://aka.ms/dotnet/aspire/healthchecks for details before enabling these endpoints in non-development environments.
-        if (app.Environment.IsDevelopment())
+        // Served in EVERY environment, deliberately, and stripped of detail to make that safe.
+        //
+        // The template guards these with IsDevelopment() because the DEFAULT response body is an
+        // information disclosure: it lists every registered check by name, which describes a
+        // deployment's internals to anyone who asks. That is a real concern and the guard is a
+        // reasonable default.
+        //
+        // It is the wrong trade here, because the chart runs Production and Kubernetes then has
+        // nothing to probe - it falls back to a TCP check, which says a socket is listening and
+        // cannot tell a healthy API from one that is up and unable to reach its database. That is
+        // exactly the failure worth knowing about (Specs/Telemetry.md section 6).
+        //
+        // So: exposed, with a ResponseWriter that emits the aggregate status and nothing else.
+        // "Healthy" or "Unhealthy" is all a probe needs and all a stranger learns.
+        static Task WriteStatusOnly(HttpContext context, HealthReport report)
         {
-            // All health checks must pass for app to be considered ready to accept traffic after starting
-            app.MapHealthChecks(HealthEndpointPath);
-
-            // Only health checks tagged with the "live" tag must pass for app to be considered alive
-            app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
-            {
-                Predicate = r => r.Tags.Contains("live")
-            });
+            context.Response.ContentType = "text/plain";
+            return context.Response.WriteAsync(report.Status.ToString());
         }
+
+        // READINESS. Every check, including dependencies: "can this instance serve a request".
+        // Failing takes the pod out of the Service without restarting it, which is right for a
+        // database that is briefly unreachable.
+        app.MapHealthChecks(HealthEndpointPath, new HealthCheckOptions
+        {
+            ResponseWriter = WriteStatusOnly,
+        });
+
+        // LIVENESS. Only checks tagged "live", which by design excludes dependencies: "is this
+        // process wedged". Restarting a pod because its database is down turns one outage into a
+        // crash loop and removes the instance that would have recovered on its own.
+        app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
+        {
+            Predicate = r => r.Tags.Contains("live"),
+            ResponseWriter = WriteStatusOnly,
+        });
 
         return app;
     }

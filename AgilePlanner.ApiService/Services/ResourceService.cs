@@ -23,7 +23,7 @@ namespace AgilePlanner.ApiService.Services;
 /// plugins use to join the graph without any per-entity core code.
 /// </summary>
 #pragma warning disable CS0618 // IResourceGraph is obsolete for PLUGINS; this is the implementation
-                              // it and the authorized IGraphData both run on.
+// it and the authorized IGraphData both run on.
 public class ResourceService(
     IResourceRepository _resources,
     ICardRepository _cards,

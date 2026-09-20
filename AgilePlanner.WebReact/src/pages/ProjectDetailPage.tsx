@@ -51,6 +51,7 @@ import ExportBucketMenu from "../components/transfer/ExportBucketMenu";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
 import EditSprintDialog from "../components/EditSprintDialog";
+import { readJsonPref, readPref, writeJsonPref, writePref } from "../storage";
 
 /** The planning page's configurable columns. The "sprints" column plans into sprints, or - when
  * the project has sprints disabled - into dateless "boards" (a sprint IS a board); only the label
@@ -97,13 +98,10 @@ export default function ProjectDetailPage() {
 
   const [panels, setPanels] = useState<PanelId[]>([]);
   useEffect(() => {
-    let stored: PanelId[];
-    try {
-      stored = (JSON.parse(localStorage.getItem(prefKeys.planningPanels(projectId)) ?? "[]") as PanelId[])
-        .filter((p) => available.includes(p));
-    } catch {
-      stored = [];
-    }
+    // Array-checked as well as parse-checked: the stored value is whatever JSON was there, and a
+    // non-array would reach .filter and throw from an effect on the project's main page.
+    const raw = readJsonPref<PanelId[]>(prefKeys.planningPanels(projectId), []);
+    const stored = (Array.isArray(raw) ? raw : []).filter((p) => available.includes(p));
     setPanels(stored.length >= Math.min(2, available.length) ? stored : available.slice(0, 2));
   }, [projectId, available]);
 
@@ -121,30 +119,30 @@ export default function ProjectDetailPage() {
     }
     const ordered = available.filter((p) => next.includes(p));
     setPanels(ordered);
-    localStorage.setItem(prefKeys.planningPanels(projectId), JSON.stringify(ordered));
+    writeJsonPref(prefKeys.planningPanels(projectId), ordered);
   };
 
   // Hide completed tasks from all three columns; on by default, remembered per project.
   const [hideCompleted, setHideCompletedState] = useState(true);
   useEffect(() => {
-    const stored = localStorage.getItem(prefKeys.planningHideCompleted(projectId));
+    const stored = readPref(prefKeys.planningHideCompleted(projectId));
     setHideCompletedState(stored == null ? true : stored === "1");
   }, [projectId]);
   const setHideCompleted = (v: boolean) => {
     setHideCompletedState(v);
-    localStorage.setItem(prefKeys.planningHideCompleted(projectId), v ? "1" : "0");
+    writePref(prefKeys.planningHideCompleted(projectId), v ? "1" : "0");
   };
 
   // Display-only ordering for every bucket in all three columns. Purely client-side: the
   // server's manual rank is untouched, so "Default" always restores the planned order.
   const [sort, setSortState] = useState<CardSort>("default");
   useEffect(() => {
-    const stored = localStorage.getItem(prefKeys.planningSort(projectId));
+    const stored = readPref(prefKeys.planningSort(projectId));
     setSortState(isCardSort(stored) ? stored : "default");
   }, [projectId]);
   const setSort = (v: CardSort) => {
     setSortState(v);
-    localStorage.setItem(prefKeys.planningSort(projectId), v);
+    writePref(prefKeys.planningSort(projectId), v);
   };
 
   // Epics panel data: all project cards (epic children span backlog, sprints, and done work).

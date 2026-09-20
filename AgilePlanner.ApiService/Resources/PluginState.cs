@@ -172,8 +172,15 @@ public sealed class PluginState
     {
         foreach (var entry in Plugins.Values)
         {
-            if (entry.Active is { Dir: var active }) yield return active;
-            if (entry.Previous is { Dir: var previous }) yield return previous;
+            if (entry.Active is { Dir: var active })
+            {
+                yield return active;
+            }
+
+            if (entry.Previous is { Dir: var previous })
+            {
+                yield return previous;
+            }
         }
     }
 }

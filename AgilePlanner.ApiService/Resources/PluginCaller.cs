@@ -1,9 +1,5 @@
-﻿using AgilePlanner.ApiService.Services.Interfaces;
-using AgilePlanner.PluginSdk;
-using Microsoft.Extensions.Logging;
+﻿using AgilePlanner.PluginSdk;
 using System.Security.Claims;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 

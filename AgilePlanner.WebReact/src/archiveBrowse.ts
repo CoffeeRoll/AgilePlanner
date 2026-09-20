@@ -1,5 +1,6 @@
 import type { CardDto } from "./types";
 import { cardRef } from "./labels";
+import { descendingOn } from "./browse";
 
 /** Filter and sort for the Archive's closed-work and deleted tabs. Pure, so it can be tested. */
 
@@ -7,7 +8,7 @@ export type ArchiveWhen = "any" | "month" | "quarter" | "year";
 export type ArchiveSortKey = "when" | "ref" | "title" | "points" | "assignee";
 
 /** Dates and amounts descend - most recent and biggest first; text ascends. */
-export const defaultDescending = (key: ArchiveSortKey) => key === "when" || key === "points";
+export const defaultDescending = descendingOn<ArchiveSortKey>(["when", "points"]);
 
 export interface ArchiveBrowseOptions {
   search: string;
@@ -74,7 +75,7 @@ export function filterSortArchive(cards: CardDto[], o: ArchiveBrowseOptions): Ca
         return (a.storyPoints ?? -1) - (b.storyPoints ?? -1);
       case "assignee":
         // Unassigned last ascending: the absence of an answer, not the first one.
-        return (a.assignedUserName ?? "￿").localeCompare(b.assignedUserName ?? "￿");
+        return (a.assignedUserName ?? "\uffff").localeCompare(b.assignedUserName ?? "\uffff");
       default:
         return compareDates(parse(archivedAt(a)), parse(archivedAt(b)), o.descending);
     }

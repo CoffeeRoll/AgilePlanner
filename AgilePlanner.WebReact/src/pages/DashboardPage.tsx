@@ -39,6 +39,8 @@ import { ProjectRole, type CardDto, type ProjectDto } from "../types";
 import ActiveSprintProgress from "../components/ActiveSprintProgress";
 import CreateProjectDialog from "../components/CreateProjectDialog";
 import UserAvatar from "../components/UserAvatar";
+import SlotHost from "../components/SlotHost";
+import { CoreSlots, type DashboardSlotContext } from "../plugin-sdk/coreSlots";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -187,6 +189,8 @@ export default function DashboardPage() {
         message={notice}
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       />
+
+      <SlotHost<DashboardSlotContext> slot={CoreSlots.DashboardPanel} context={{}} />
     </Box>
   );
 }

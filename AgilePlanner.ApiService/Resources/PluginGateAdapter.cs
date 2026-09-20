@@ -1,14 +1,4 @@
-﻿using AgilePlanner.ApiService.Repositories.Interfaces;
-using AgilePlanner.ApiService.Services.Interfaces;
-using AgilePlanner.Dtos.Planner;
-using AgilePlanner.PluginSdk;
-using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Security.Claims;
-using System.Threading;
-using System.Threading.Tasks;
+﻿using AgilePlanner.PluginSdk;
 
 namespace AgilePlanner.ApiService.Resources;
 

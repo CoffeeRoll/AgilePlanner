@@ -32,6 +32,7 @@ import {
 import type { TestStepTemplateDto } from "../types";
 import { type DraftStep, parseSetSteps, serializeSteps } from "../testSteps";
 import StepsGrid from "./StepsGrid";
+import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 
 const usedBy = (n: number) => (n > 0 ? `${n} plan${n === 1 ? "" : "s"}` : "unused");
 
@@ -156,23 +157,17 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
         onError={fail}
       />
 
-      <Dialog open={confirmDelete != null} onClose={() => setConfirmDelete(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete step set?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {confirmDelete?.refCode} “{confirmDelete?.name}” will be removed.
-            {confirmDelete && confirmDelete.usedByPlanCount > 0
-              ? ` ${usedBy(confirmDelete.usedByPlanCount)} that reference it will lose these steps.`
-              : ""}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmDelete(null)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={doDelete}>
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirmDelete != null}
+        title="Delete step set?"
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={doDelete}
+      >
+        {confirmDelete?.refCode} “{confirmDelete?.name}” will be removed.
+        {confirmDelete && confirmDelete.usedByPlanCount > 0
+          ? ` ${usedBy(confirmDelete.usedByPlanCount)} that reference it will lose these steps.`
+          : ""}
+      </ConfirmDeleteDialog>
     </Box>
   );
 }

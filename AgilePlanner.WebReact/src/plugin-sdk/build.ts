@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Plugin } from "vite";
 
@@ -136,7 +136,7 @@ export function pluginManifest(options: PluginManifestOptions): Plugin {
       const outDir = "dist";
       const manifest = {
         ...options,
-        version: (JSON.parse(readFileSync("package.json", "utf-8")) as { version: string }).version,
+        version: pluginVersion(),
         entry,
         // Subresource integrity, checked by the host before it executes anything.
         integrity: `sha384-${createHash("sha384").update(readFileSync(join(outDir, entry))).digest("base64")}`,
@@ -144,6 +144,34 @@ export function pluginManifest(options: PluginManifestOptions): Plugin {
       writeFileSync(join(outDir, "plugin.json"), `${JSON.stringify(manifest, null, 2)}\n`);
     },
   };
+}
+
+/**
+ * The version this plugin ships as.
+ *
+ * Read from `Directory.Build.props` in the plugins repository - the same `PluginVersion` the NuGet
+ * package is stamped with - rather than from the web half's `package.json`.
+ *
+ * Those two numbers had drifted completely apart: every plugin's `package.json` still said
+ * `0.1.0` while its package was published as `2.3.4`, so the host's own refusal message read
+ * `Plugin "jenkins" 0.1.0 was built for plugin-sdk ^1` to an administrator who had just installed
+ * 2.3.4. A version in a diagnostic that does not match the version anyone can see is worse than no
+ * version at all: it sends the reader looking for a release that does not exist.
+ *
+ * Falls back to the web package's own version when the props file cannot be found, so a plugin
+ * built outside this repository still produces a manifest.
+ */
+function pluginVersion(): string {
+  let dir = process.cwd();
+  for (let up = 0; up < 5; up += 1) {
+    const props = join(dir, "Directory.Build.props");
+    if (existsSync(props)) {
+      const match = /<PluginVersion>([^<]+)<\/PluginVersion>/.exec(readFileSync(props, "utf-8"));
+      if (match) return match[1].trim();
+    }
+    dir = join(dir, "..");
+  }
+  return (JSON.parse(readFileSync("package.json", "utf-8")) as { version: string }).version;
 }
 
 /**

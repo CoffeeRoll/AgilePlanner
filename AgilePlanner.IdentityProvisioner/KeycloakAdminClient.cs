@@ -1,7 +1,6 @@
 ﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace AgilePlanner.IdentityProvisioner;
@@ -193,6 +192,112 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
             _logger.LogWarning("Could not assign scope '{Scope}' to client (status {Status}).",
                 scopeName, assign.StatusCode);
         }
+
+        await EnsureAudienceMapperAsync(realm, clientUuid, clientId, apiAudience, ct);
+    }
+
+    /// <summary>
+    /// Ensures the client emits <paramref name="apiAudience"/> in the access token's `aud` claim.
+    /// </summary>
+    /// <remarks>
+    /// Reconciled on EVERY run rather than only at client creation, which is the bug this fixes.
+    /// The mapper used to be part of the creation body alone, so a realm provisioned before the
+    /// audience changed kept emitting the old value forever and no amount of re-running helped.
+    /// Since the API now REQUIRES this audience, a mapper that silently fails to appear is not a
+    /// stale config, it is every user getting a 401.
+    /// </remarks>
+    public async Task EnsureAudienceMapperAsync(
+        string realm, string clientUuid, string clientId, string apiAudience, CancellationToken ct)
+    {
+        const string MapperName = "api-audience";
+        var existing = await _http.GetFromJsonAsync<JsonArray>(
+            $"/admin/realms/{realm}/clients/{clientUuid}/protocol-mappers/models", ct) ?? new JsonArray();
+
+        var mapper = existing.FirstOrDefault(m =>
+            m?["name"]?.GetValue<string>() == MapperName);
+
+        var config = new JsonObject
+        {
+            ["included.client.audience"] = apiAudience,
+            ["access.token.claim"] = "true",
+            ["id.token.claim"] = "false",
+        };
+
+        if (mapper is not null)
+        {
+            var id = mapper["id"]!.GetValue<string>();
+            if (mapper["config"]?["included.client.audience"]?.GetValue<string>() == apiAudience)
+            {
+                return;
+            }
+            var body = mapper.DeepClone()!.AsObject();
+            body["config"] = config;
+            using var update = await _http.PutAsJsonAsync(
+                $"/admin/realms/{realm}/clients/{clientUuid}/protocol-mappers/models/{id}", body, ct);
+            if (!update.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Could not update the audience mapper on '{ClientId}' (status {Status}).",
+                    clientId, update.StatusCode);
+                return;
+            }
+            _logger.LogInformation("Repointed '{ClientId}' audience mapper at '{Audience}'.", clientId, apiAudience);
+            return;
+        }
+
+        using var create = await _http.PostAsJsonAsync(
+            $"/admin/realms/{realm}/clients/{clientUuid}/protocol-mappers/models",
+            new JsonObject
+            {
+                ["name"] = MapperName,
+                ["protocol"] = "openid-connect",
+                ["protocolMapper"] = "oidc-audience-mapper",
+                ["config"] = config,
+            }, ct);
+        if (!create.IsSuccessStatusCode && create.StatusCode != HttpStatusCode.Conflict)
+        {
+            _logger.LogWarning("Could not add the audience mapper to '{ClientId}' (status {Status}).",
+                clientId, create.StatusCode);
+            return;
+        }
+        _logger.LogInformation("Added the '{Audience}' audience mapper to '{ClientId}'.", apiAudience, clientId);
+    }
+
+    /// <summary>
+    /// Ensures the client that exists only to BE the API's audience.
+    /// </summary>
+    /// <remarks>
+    /// Keycloak's audience mapper names a client, so the audience the API validates has to
+    /// correspond to one. It is disabled for every flow: nothing signs in as it, nothing holds its
+    /// secret, and it issues no tokens. It exists so that "this token was meant for the planner's
+    /// API" is expressible at all, which "account" cannot say because every realm token has it.
+    /// </remarks>
+    public async Task EnsureApiClientAsync(string realm, string clientId, CancellationToken ct)
+    {
+        var clients = await _http.GetFromJsonAsync<JsonArray>(
+            $"/admin/realms/{realm}/clients?clientId={Uri.EscapeDataString(clientId)}", ct) ?? new JsonArray();
+        if (clients.Count > 0)
+        {
+            _logger.LogInformation("API audience client '{ClientId}' already exists.", clientId);
+            return;
+        }
+
+        using var response = await _http.PostAsJsonAsync(
+            $"/admin/realms/{realm}/clients",
+            new JsonObject
+            {
+                ["clientId"] = clientId,
+                ["enabled"] = true,
+                ["protocol"] = "openid-connect",
+                ["description"] = "Audience only. The AgilePlanner API validates tokens against this "
+                                + "client id; nothing authenticates as it.",
+                ["publicClient"] = false,
+                ["bearerOnly"] = true,
+                ["standardFlowEnabled"] = false,
+                ["directAccessGrantsEnabled"] = false,
+                ["serviceAccountsEnabled"] = false,
+            }, ct);
+        await EnsureCreatedAsync(response, $"API audience client '{clientId}'");
+        _logger.LogInformation("Created the API audience client '{ClientId}'.", clientId);
     }
 
     /// <summary>
@@ -280,6 +385,54 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
     [
         UserAttributeMapper("gitea-username", "gitea_username", "nickname", "String"),
     ];
+
+    /// <summary>
+    /// Mappers for the Grafana SSO client: the realm's roles, in the ID token and at userinfo.
+    /// </summary>
+    /// <remarks>
+    /// Keycloak DOES emit realm roles by default, and that is not enough here. The built-in "realm
+    /// roles" mapper on the `roles` client scope writes `realm_access.roles` into the ACCESS token
+    /// only - "Add to ID token" and "Add to userinfo" are both off. Grafana never sees the access
+    /// token: it reads the ID token and calls userinfo, so without this mapper `realm_access` is
+    /// simply absent from everything it looks at.
+    /// <para>
+    /// The failure is not an error. Grafana's role_attribute_path evaluates against claims that do
+    /// not contain the roles, yields nothing, and with role_attribute_strict on, every sign-in is
+    /// refused - including the administrator's. It reads as "Keycloak is rejecting me" when
+    /// Keycloak has issued a perfectly good token.
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<JsonObject> GrafanaClientMappers() =>
+    [
+        RealmRoleMapper("realm-roles", "realm_access.roles"),
+    ];
+
+    /// <summary>
+    /// A mapper putting the user's realm roles into a claim, everywhere a client might read it.
+    /// </summary>
+    /// <remarks>
+    /// The dot in <paramref name="claim"/> is NOT escaped, deliberately: Keycloak reads an
+    /// unescaped dot as nesting, so "realm_access.roles" produces
+    /// <c>{"realm_access": {"roles": [...]}}</c> - the same shape the built-in mapper produces in
+    /// the access token, and the shape every published example of a Grafana or Gitea role path
+    /// assumes. Escaping it would produce a flat claim literally named "realm_access.roles", and
+    /// every such example would then silently match nothing.
+    /// </remarks>
+    private static JsonObject RealmRoleMapper(string name, string claim) => new()
+    {
+        ["name"] = name,
+        ["protocol"] = "openid-connect",
+        ["protocolMapper"] = "oidc-usermodel-realm-role-mapper",
+        ["config"] = new JsonObject
+        {
+            ["claim.name"] = claim,
+            ["jsonType.label"] = "String",
+            ["multivalued"] = "true",
+            ["id.token.claim"] = "true",
+            ["access.token.claim"] = "true",
+            ["userinfo.token.claim"] = "true",
+        },
+    };
 
     /// <summary>
     /// Allows custom (unmanaged) user attributes on the realm. Keycloak 24+ enables the

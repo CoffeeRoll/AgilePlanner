@@ -1,8 +1,5 @@
 ﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.Extensions.DependencyInjection;
-using System;
-using System.Linq;
 
 namespace AgilePlanner.Tests;
 

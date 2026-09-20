@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
@@ -7,6 +7,8 @@ using System;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using AgilePlanner.ApiService.Resources;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace AgilePlanner.ApiService.Controllers;
 
@@ -96,7 +98,7 @@ public class TaskTransferController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message); // over the item cap, or the project is gone
+            return Invalid(ex.Message); // over the item cap, or the project is gone
         }
 
         var key = (document.ExportedFrom?.ProjectKey ?? "project").ToLowerInvariant();
@@ -113,6 +115,10 @@ public class TaskTransferController(
     /// members, sprints, titles - and reporting that back to someone who could not import anyway
     /// would make this a way to read a project's shape sideways.
     /// </remarks>
+    // Size-capped and rate-limited: both read a whole export document into memory before
+    // the 1,000-item cap can even be counted (Specs/CodeQualityReview.md A4).
+    [RequestSizeLimit(RateLimiting.ImportBodyLimitBytes)]
+    [EnableRateLimiting(RateLimiting.ImportPolicy)]
     [HttpPost("import/preview")]
     public async Task<IActionResult> Preview(long projectId, [FromBody] ImportRequestDto request)
     {
@@ -122,7 +128,7 @@ public class TaskTransferController(
         }
         if (request?.Document is null)
         {
-            return BadRequest("That is not an AgilePlanner export file.");
+            return Invalid("That is not an AgilePlanner export file.");
         }
         return Ok(await _import.PreviewAsync(projectId, request.Document, request.Decisions ?? new()));
     }
@@ -130,6 +136,10 @@ public class TaskTransferController(
     /// <summary>
     /// Applies it.
     /// </summary>
+    // Size-capped and rate-limited: both read a whole export document into memory before
+    // the 1,000-item cap can even be counted (Specs/CodeQualityReview.md A4).
+    [RequestSizeLimit(RateLimiting.ImportBodyLimitBytes)]
+    [EnableRateLimiting(RateLimiting.ImportPolicy)]
     [HttpPost("import")]
     public async Task<IActionResult> Import(long projectId, [FromBody] ImportRequestDto request)
     {
@@ -139,7 +149,7 @@ public class TaskTransferController(
         }
         if (request?.Document is null)
         {
-            return BadRequest("That is not an AgilePlanner export file.");
+            return Invalid("That is not an AgilePlanner export file.");
         }
 
         try
@@ -149,7 +159,7 @@ public class TaskTransferController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message); // a file that cannot be imported at all
+            return Invalid(ex.Message); // a file that cannot be imported at all
         }
     }
 

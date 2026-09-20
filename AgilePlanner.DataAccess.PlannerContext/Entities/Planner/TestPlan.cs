@@ -1,5 +1,3 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities;
-
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 /// <summary>

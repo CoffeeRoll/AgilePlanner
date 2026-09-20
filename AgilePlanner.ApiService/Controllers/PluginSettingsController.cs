@@ -157,11 +157,11 @@ public class PluginSettingsController(
             // Reported rather than ignored: a key the schema does not declare at this scope can
             // never be read back or rendered, so silently accepting it would look like a save that
             // worked and changed nothing.
-            return BadRequest(new
-            {
-                message = "These keys are not declared by the plugin at this scope.",
-                keys = rejected,
-            });
+            // The rejected keys ride as a ProblemDetails extension: a client that only knows the
+            // base shape still reads the message, one that knows about "keys" can highlight them.
+            return Invalid(
+                "These keys are not declared by the plugin at this scope.",
+                new Dictionary<string, object?> { ["keys"] = rejected });
         }
 
         return await ReadAsync(name, projectId, ct);

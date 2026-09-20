@@ -1,6 +1,7 @@
 import type { CardDto } from "./types";
 import { cardRef } from "./labels";
 import { isOverdueOn } from "./overdue";
+import { ascendingOn } from "./browse";
 
 /** Filter and sort for the epics browse hub. Pure, so it can be tested without a component. */
 
@@ -9,7 +10,8 @@ export type EpicContentsFilter = "any" | "work" | "empty";
 export type EpicSortKey = "due" | "ref" | "title" | "progress" | "items" | "updated";
 
 /** Text ascends; dates and amounts descend. */
-export const defaultDescending = (key: EpicSortKey) => key !== "ref" && key !== "title" && key !== "due";
+// "due" ascends: the soonest deadline is the interesting end of that column.
+export const defaultDescending = ascendingOn<EpicSortKey>(["ref", "title", "due"]);
 
 export interface EpicBrowseOptions {
   search: string;

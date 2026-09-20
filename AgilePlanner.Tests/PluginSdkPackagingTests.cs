@@ -1,6 +1,4 @@
 ﻿using AgilePlanner.PluginSdk;
-using System;
-using System.Linq;
 
 namespace AgilePlanner.Tests;
 

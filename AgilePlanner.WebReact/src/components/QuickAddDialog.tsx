@@ -33,6 +33,7 @@ import {
   preselectedType,
   type Destination,
 } from "../quickAdd";
+import { readPref, writePref } from "../storage";
 
 /** Readable text over a hex background, by perceived luminance (mirrors CardTypeChip). */
 function readableText(hex: string): string {
@@ -45,7 +46,7 @@ function readableText(hex: string): string {
 
 function readLastType(projectId: number): number | null {
   try {
-    const raw = localStorage.getItem(prefKeys.lastCardType(projectId));
+    const raw = readPref(prefKeys.lastCardType(projectId));
     const n = raw === null ? NaN : Number(raw);
     return Number.isFinite(n) ? n : null;
   } catch {
@@ -57,7 +58,7 @@ function readLastType(projectId: number): number | null {
 
 function writeLastType(projectId: number, type: number) {
   try {
-    localStorage.setItem(prefKeys.lastCardType(projectId), String(type));
+    writePref(prefKeys.lastCardType(projectId), String(type));
   } catch {
     // Nothing to do: the preference is a convenience, not data.
   }

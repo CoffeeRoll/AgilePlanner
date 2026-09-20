@@ -38,8 +38,8 @@ import {
   type SprintSortKey,
   type SprintStatusFilter,
 } from "../sprintBrowse";
+import { useListView } from "../hooks/useListView";
 
-type ViewMode = "cards" | "table";
 
 const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString() : null);
 
@@ -80,14 +80,7 @@ export default function SprintsPage() {
   const [endingThisMonth, setEndingThisMonth] = useState(false);
   const [sort, setSort] = useState<SprintSortKey>("start");
   const [descending, setDescending] = useState(true);
-  const [view, setView] = useState<ViewMode>(
-    () => (localStorage.getItem("sprints.view") as ViewMode) || "cards",
-  );
-
-  const setViewMode = (v: ViewMode) => {
-    setView(v);
-    localStorage.setItem("sprints.view", v);
-  };
+  const { view, setViewMode } = useListView("sprints");
 
   const chooseSort = (key: SprintSortKey) => {
     setSort(key);

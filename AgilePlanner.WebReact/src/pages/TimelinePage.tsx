@@ -33,6 +33,7 @@ import TimelineItemDialog from "../components/TimelineItemDialog";
 import AssignEpicsDialog from "../components/AssignEpicsDialog";
 import TimelineChart, { type TimelineGroup, type TimelineItem } from "../components/timeline/TimelineChart";
 import { buildProgramTimeline, byStartDate } from "../components/timeline/model";
+import { readPref, writePref } from "../storage";
 
 /** Project timeline row order. Programs are always start-ordered, so they have no toggle. */
 type TimelineOrder = "default" | "startDate";
@@ -72,12 +73,12 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
   // Display-only and remembered per project - nothing is written back to the server.
   const [order, setOrderState] = useState<TimelineOrder>("default");
   useEffect(() => {
-    const stored = localStorage.getItem(prefKeys.timelineOrder(project.id));
+    const stored = readPref(prefKeys.timelineOrder(project.id));
     setOrderState(stored === "startDate" ? "startDate" : "default");
   }, [project.id]);
   const setOrder = (v: TimelineOrder) => {
     setOrderState(v);
-    localStorage.setItem(prefKeys.timelineOrder(project.id), v);
+    writePref(prefKeys.timelineOrder(project.id), v);
   };
 
   const toItem = (c: CardDto, progress?: { done: number; total: number }): TimelineItem => ({

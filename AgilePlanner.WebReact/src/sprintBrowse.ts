@@ -1,4 +1,5 @@
 import { SprintStatus, type SprintDto } from "./types";
+import { ascendingOn } from "./browse";
 
 /** Filter and sort for the sprints browse hub. Pure, so it can be tested without a component. */
 
@@ -6,7 +7,7 @@ export type SprintStatusFilter = "live" | "any" | "active" | "planned" | "comple
 export type SprintSortKey = "start" | "end" | "name" | "progress" | "items";
 
 /** Text ascends; dates and amounts descend - most recent and biggest first. */
-export const defaultDescending = (key: SprintSortKey) => key !== "name";
+export const defaultDescending = ascendingOn<SprintSortKey>(["name"]);
 
 export interface SprintBrowseOptions {
   search: string;

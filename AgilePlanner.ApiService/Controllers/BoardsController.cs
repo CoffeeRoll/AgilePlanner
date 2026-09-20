@@ -45,7 +45,7 @@ public class BoardsController(
         }
         // Never the whole table: an unscoped listing would expose members-only projects'
         // boards to any signed-in user.
-        return BadRequest("A projectId is required.");
+        return Invalid("A projectId is required.");
     }
 
     [HttpGet("{id:long}")]

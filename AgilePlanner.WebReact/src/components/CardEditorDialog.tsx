@@ -66,6 +66,7 @@ import ReferencesPanel from "./ReferencesPanel";
 import PriorityIcon, { PRIORITIES } from "./PriorityIcon";
 import UserAvatar from "./UserAvatar";
 import { formatMinutes, parseDuration } from "../time";
+import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 
 /** Option shape for the searchable card pickers (epic, link target). */
 interface CardOption {
@@ -1316,31 +1317,19 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       )}
 
       {/* Delete confirmation */}
-      <Dialog open={confirmingDelete} onClose={() => setConfirmingDelete(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete {cardRef(active)}?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" sx={{
-            color: "text.secondary"
-          }}>
-            “{active.title}” will be deleted — depending on the project's settings it is archived
-            (recoverable from the Archive page) or removed permanently along with its comments and
-            links.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmingDelete(false)}>Cancel</Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={() => {
-              setConfirmingDelete(false);
-              void remove();
-            }}
-          >
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirmingDelete}
+        title={`Delete ${cardRef(active)}?`}
+        onCancel={() => setConfirmingDelete(false)}
+        onConfirm={() => {
+          setConfirmingDelete(false);
+          void remove();
+        }}
+      >
+        “{active.title}” will be deleted — depending on the project's settings it is archived
+        (recoverable from the Archive page) or removed permanently along with its comments and
+        links.
+      </ConfirmDeleteDialog>
 
       {/* Discard-unsaved-changes confirmation */}
       <Dialog open={pendingNav != null} onClose={() => setPendingNav(null)} maxWidth="xs" fullWidth>

@@ -50,9 +50,10 @@ import { runStatusInfo } from "../testRunStatus";
 import { defaultDescending, filterSortPlans, type LastRunFilter, type PlanSortKey } from "../testPlanBrowse";
 import StepSetsLibrary from "../components/StepSetsLibrary";
 import { snippet, timeAgo } from "../format";
+import { useListView } from "../hooks/useListView";
+import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 
 type SortKey = PlanSortKey;
-type ViewMode = "cards" | "table";
 
 /**
  * Browse hub for a project's test plans: scan each plan's title, description, status, size, and
@@ -80,13 +81,7 @@ export default function TestPlansPage() {
   const [lastRunFilter, setLastRunFilter] = useState<LastRunFilter>("all");
   const [sort, setSort] = useState<SortKey>("updated");
   const [descending, setDescending] = useState(true);
-  const [view, setView] = useState<ViewMode>(() =>
-    (localStorage.getItem("testplans.view") as ViewMode) || "cards",
-  );
-  const setViewMode = (v: ViewMode) => {
-    setView(v);
-    localStorage.setItem("testplans.view", v);
-  };
+  const { view, setViewMode } = useListView("testplans");
   // Choosing a column resets to its natural direction; re-choosing the active one flips it.
   const chooseSort = (key: SortKey) => {
     setSort(key);
@@ -372,21 +367,15 @@ export default function TestPlansPage() {
 
       <CreatePlanDialog open={creatingOpen} busy={creating} onClose={() => setCreatingOpen(false)} onCreate={create} />
 
-      <Dialog open={confirmDelete != null} onClose={() => setConfirmDelete(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete test plan?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {confirmDelete?.refCode} “{confirmDelete?.title}” will be removed. Its past runs are kept as a
-            historical record.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmDelete(null)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={doDelete}>
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirmDelete != null}
+        title="Delete test plan?"
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={doDelete}
+      >
+        {confirmDelete?.refCode} “{confirmDelete?.title}” will be removed. Its past runs are kept as a
+        historical record.
+      </ConfirmDeleteDialog>
         </>
       )}
     </Box>

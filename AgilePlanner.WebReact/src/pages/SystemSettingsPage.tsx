@@ -42,6 +42,7 @@ import {
 } from "../store/api";
 import type { PluginStateDto, UserDto } from "../types";
 import LinkTypesSettings from "../components/LinkTypesSettings";
+import SystemHealthSettings from "../components/SystemHealthSettings";
 import PluginSettingsDialog from "../components/PluginSettingsDialog";
 import UserAvatar from "../components/UserAvatar";
 
@@ -49,9 +50,10 @@ import UserAvatar from "../components/UserAvatar";
  * System-level administration, visible only to system admins (the Keycloak realm role
  * "admin" - held by the seeded default admin).
  *
- * Split across tabs because the three areas are unrelated: which integrations are loaded and what
- * they may touch, who may create projects and programs, and the shared link vocabulary. Stacking
- * them made the page tall enough that the ones below the fold were easy to miss entirely.
+ * Split across tabs because the areas are unrelated: which integrations are loaded and what they
+ * may touch, who may create projects and programs, the shared link vocabulary, and how the instance
+ * is behaving. Stacking them made the page tall enough that the ones below the fold were easy to
+ * miss entirely.
  */
 export default function SystemSettingsPage() {
   const { data: me } = useGetMeQuery();
@@ -88,6 +90,7 @@ export default function SystemSettingsPage() {
         <Tab label="Plugins" />
         <Tab label="Users" />
         <Tab label="Link types" />
+        <Tab label="System health" />
       </Tabs>
 
       {/* Settings live behind the gear on each row rather than on a tab of their own. The tab
@@ -98,6 +101,10 @@ export default function SystemSettingsPage() {
       {tab === 1 && <UserPermissions enabled={isSystemAdmin} />}
       {/* Link relations are one application-wide pool shared by every project. */}
       {tab === 2 && <LinkTypesSettings />}
+      {/* Always present for a system admin, even when the feature is off: the switch that turns it
+          on lives inside it, and a tab that only appears once the thing is enabled leaves nowhere
+          to enable it from (Specs/Telemetry.md section 11). */}
+      {tab === 3 && <SystemHealthSettings />}
     </Box>
   );
 }

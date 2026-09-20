@@ -14,7 +14,7 @@ namespace AgilePlanner.ApiService.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/linktypes")]
-public class LinkTypesController(ILinkTypeService svc) : ControllerBase
+public class LinkTypesController(ILinkTypeService svc) : PlannerControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll() => Ok(await svc.GetAllAsync());
@@ -28,7 +28,7 @@ public class LinkTypesController(ILinkTypeService svc) : ControllerBase
         }
         if (string.IsNullOrWhiteSpace(dto.ForwardLabel))
         {
-            return BadRequest("A forward label is required.");
+            return Invalid("A forward label is required.");
         }
         return Ok(await svc.AddAsync(dto));
     }
@@ -47,7 +47,7 @@ public class LinkTypesController(ILinkTypeService svc) : ControllerBase
         }
         if (type.IsBuiltIn)
         {
-            return BadRequest("Built-in link types cannot be deleted.");
+            return Invalid("Built-in link types cannot be deleted.");
         }
         var deleted = await svc.DeleteAsync(id);
         return deleted ? NoContent() : NotFound();

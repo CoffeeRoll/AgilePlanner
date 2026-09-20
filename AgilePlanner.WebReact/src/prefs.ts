@@ -2,6 +2,9 @@
  * Central registry of persisted UI preferences. Every localStorage key lives here so names
  * never drift between readers and writers (auth token storage stays in auth.ts - it's a
  * session, not a preference).
+ *
+ * Keys are read and written through `storage.ts`, which is the only module that touches
+ * `localStorage` directly. This file names them; that one reaches them safely.
  */
 export const prefKeys = {
   /** "light" | "dark" */
@@ -26,4 +29,14 @@ export const prefKeys = {
    * single global memory would keep offering one that does not exist where you are standing.
    */
   lastCardType: (projectId: number) => `agileplanner.quickadd.lastType.${projectId}`,
+  /**
+   * "cards" | "table" - the list/grid toggle on each of the four browse pages.
+   *
+   * These four were written as bare names (`sprints.view`) directly in the pages, outside this
+   * registry and without the `agileplanner.` prefix every other key uses
+   * (Specs/CodeQualityReview.md D1). Renaming them here resets the toggle once per user, which is
+   * a one-click preference on a page they are already looking at.
+   */
+  listView: (page: "sprints" | "epics" | "requirements" | "testplans") =>
+    `agileplanner.${page}.view`,
 };

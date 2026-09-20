@@ -2,7 +2,6 @@ using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
-using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AgilePlanner.Tests;

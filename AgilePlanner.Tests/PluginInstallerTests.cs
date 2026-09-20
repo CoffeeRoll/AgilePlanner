@@ -1,15 +1,7 @@
 ﻿using AgilePlanner.ApiService.Resources;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Net.Http;
-using System.Linq;
 using System.Runtime.Loader;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace AgilePlanner.Tests;
 

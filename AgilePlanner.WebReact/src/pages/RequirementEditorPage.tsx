@@ -19,6 +19,7 @@ import {
 } from "../store/api";
 import { canEditProject } from "../permissions";
 import RequirementEditor from "../components/RequirementEditor";
+import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 
 /** One requirement on its own route - the editor (read-only for observers). Reached from the
  * browse page and after creating a requirement, and linkable/bookmarkable on its own. */
@@ -134,21 +135,15 @@ export default function RequirementEditorPage() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete requirement?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {requirement?.refCode} “{requirement?.title}” will be removed. Work items that reference
-            it keep their link, but it will no longer resolve.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmDelete(false)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={doDelete}>
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirmDelete}
+        title="Delete requirement?"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={doDelete}
+      >
+        {requirement?.refCode} “{requirement?.title}” will be removed. Work items that reference
+        it keep their link, but it will no longer resolve.
+      </ConfirmDeleteDialog>
     </Box>
   );
 }

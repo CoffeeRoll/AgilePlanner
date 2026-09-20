@@ -1,8 +1,9 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
+using AgilePlanner.ApiService.Services;
 
 namespace AgilePlanner.ApiService.Controllers;
 
@@ -12,16 +13,14 @@ namespace AgilePlanner.ApiService.Controllers;
 public class SwimlanesController(
     ISwimlaneService svc,
     IBoardService boards,
-    IProjectMemberService members) : ControllerBase
+    IProjectMemberService members) : PlannerControllerBase
 {
-    private async Task<long?> ProjectIdForBoardAsync(long boardId)
-        => (await boards.GetDtoAsync(boardId))?.ProjectId;
 
     [HttpGet]
     public async Task<IActionResult> GetByBoard([FromQuery] long boardId)
     {
-        var projectId = await ProjectIdForBoardAsync(boardId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        var projectId = await boards.ProjectIdForBoardAsync(boardId);
+        if (!await members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -36,8 +35,8 @@ public class SwimlanesController(
         {
             return NotFound();
         }
-        var projectId = await ProjectIdForBoardAsync(dto.BoardId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        var projectId = await boards.ProjectIdForBoardAsync(dto.BoardId);
+        if (!await members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -48,8 +47,8 @@ public class SwimlanesController(
     [HttpPost]
     public async Task<IActionResult> Create(CreateSwimlaneDto dto)
     {
-        var projectId = await ProjectIdForBoardAsync(dto.BoardId);
-        if (projectId is null || !await members.IsAdminAsync(projectId.Value, User))
+        var projectId = await boards.ProjectIdForBoardAsync(dto.BoardId);
+        if (!await members.IsAdminAsync(projectId, User))
         {
             return Forbid();
         }
@@ -86,7 +85,7 @@ public class SwimlanesController(
         {
             return false;
         }
-        var projectId = await ProjectIdForBoardAsync(swimlane.BoardId);
+        var projectId = await boards.ProjectIdForBoardAsync(swimlane.BoardId);
         return projectId is not null && await members.IsAdminAsync(projectId.Value, User);
     }
 }

@@ -1,8 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Worker">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>dotnet-AgilePlanner.IdentityProvisioner-9f2a1c44-8d6e-4c2b-bb33-7e1d4f9a0c21</UserSecretsId>
   </PropertyGroup>

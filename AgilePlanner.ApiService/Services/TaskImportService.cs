@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using AgilePlanner.ApiService.Resources;
 
 namespace AgilePlanner.ApiService.Services;
 
@@ -715,8 +716,8 @@ public class TaskImportService(
             {
                 ProjectId = projectId,
                 Name = sprint.Name,
-                StartDate = ToUtc(definition?.StartDate),
-                EndDate = ToUtc(definition?.EndDate),
+                StartDate = Timestamps.ToUtc(definition?.StartDate),
+                EndDate = Timestamps.ToUtc(definition?.EndDate),
                 Status = SprintStatus.Planned,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow,
@@ -742,13 +743,13 @@ public class TaskImportService(
             CardTypeId = item.Type.Id,
             State = item.State,
             StoryPoints = item.Source.StoryPoints,
-            StartDate = ToUtc(item.Source.StartDate),
-            DueDate = ToUtc(item.Source.DueDate),
+            StartDate = Timestamps.ToUtc(item.Source.StartDate),
+            DueDate = Timestamps.ToUtc(item.Source.DueDate),
             Tags = CardTags.Normalize(item.Source.Tags),
             AssignedUserId = item.AssignedUserId,
             SprintId = SprintIdFor(item, sprintIdByName),
             SortOrder = sortOrder,
-            CreatedAt = ToUtc(item.Source.CreatedAt) ?? now,
+            CreatedAt = Timestamps.ToUtc(item.Source.CreatedAt) ?? now,
             UpdatedAt = now,
             // The original author, as text. Who created this item HERE is the importer, and that is
             // what the audit trail records - the item should not claim someone else did it.
@@ -789,11 +790,11 @@ public class TaskImportService(
         }
         if (source.StartDate is not null)
         {
-            card.StartDate = ToUtc(source.StartDate);
+            card.StartDate = Timestamps.ToUtc(source.StartDate);
         }
         if (source.DueDate is not null)
         {
-            card.DueDate = ToUtc(source.DueDate);
+            card.DueDate = Timestamps.ToUtc(source.DueDate);
         }
         if (source.Tags.Count > 0)
         {
@@ -863,7 +864,7 @@ public class TaskImportService(
         {
             foreach (var comment in item.Source.Comments.Where(c => !string.IsNullOrWhiteSpace(c.Body)))
             {
-                var written = ToUtc(comment.CreatedAt) ?? DateTime.UtcNow;
+                var written = Timestamps.ToUtc(comment.CreatedAt) ?? DateTime.UtcNow;
                 comments.Add(new CardComment
                 {
                     CardId = item.Card!.Id,
@@ -1056,14 +1057,6 @@ public class TaskImportService(
         card.CompletedAt = card.State == WorkflowState.ClosedName
             ? card.CompletedAt ?? DateTime.UtcNow
             : null;
-
-    /// <summary>
-    /// Postgres timestamptz requires UTC kinds; dates read from JSON arrive unspecified.
-    /// </summary>
-    private static DateTime? ToUtc(DateTime? value) =>
-        value is null || value.Value.Kind == DateTimeKind.Utc
-            ? value
-            : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
 
     // ---- the plan ----
 

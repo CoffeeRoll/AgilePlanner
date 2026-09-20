@@ -1,8 +1,9 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
+using AgilePlanner.ApiService.Services;
 
 namespace AgilePlanner.ApiService.Controllers;
 
@@ -11,13 +12,13 @@ namespace AgilePlanner.ApiService.Controllers;
 [Route("api/v1/cardlinks")]
 public class CardLinksController(
     ICardLinkService svc,
-    IProjectMemberService members) : ControllerBase
+    IProjectMemberService members) : PlannerControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetForCard([FromQuery] long cardId)
     {
         var projectId = await svc.GetProjectIdForCardAsync(cardId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        if (!await members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -30,7 +31,7 @@ public class CardLinksController(
         // Cross-project links are allowed: the caller must be able to EDIT the source
         // project and at least SEE the target project.
         var projectId = await svc.GetProjectIdForCardAsync(dto.SourceCardId);
-        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
+        if (!await members.CanEditAsync(projectId, User))
         {
             return Forbid();
         }
@@ -41,7 +42,7 @@ public class CardLinksController(
         }
         var created = await svc.AddAsync(dto);
         return created is null
-            ? BadRequest("Cards must exist, be different, and not already be linked.")
+            ? Invalid("Cards must exist, be different, and not already be linked.")
             : Ok(created);
     }
 

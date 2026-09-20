@@ -1,4 +1,5 @@
 using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
@@ -32,6 +33,9 @@ public class SprintCompletionTests : IDisposable
         new SprintRepository(_db),
         new CardRepository(_db),
         new SprintScopeEventRepository(_db),
+        // Real dispatcher with no hooks registered: RaiseAsync becomes a no-op, which is what a
+        // core test wants. The hook path itself is covered by EntityLifecycleTests.
+        new EntityLifecycle([], new PluginGate(_db), NullLogger<EntityLifecycle>.Instance),
         TestMapper.Instance,
         NullLogger<SprintService>.Instance);
 

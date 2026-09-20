@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Collections;
@@ -324,6 +325,19 @@ public class ControllerAuthorizationTests : IDisposable
         if (type == typeof(ApplicationDbContext))
         {
             return _db;
+        }
+        if (type == typeof(HealthCheckService))
+        {
+            // ABSTRACT with no public constructor, so the miniature container below cannot
+            // reach it: `GetConstructors().First()` throws before the sweep ever sees the
+            // endpoint, and the endpoint drops out of the sweep as an ERROR rather than a
+            // pass. A real service over an empty registration is cheaper than a stub and
+            // behaves the same here, because nothing in an authorization check reads the
+            // report.
+            var health = new ServiceCollection();
+            health.AddLogging();
+            health.AddHealthChecks();
+            return health.BuildServiceProvider().GetRequiredService<HealthCheckService>();
         }
         if (type == typeof(IProjectMemberService))
         {

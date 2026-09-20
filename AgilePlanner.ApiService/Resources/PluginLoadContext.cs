@@ -1,10 +1,5 @@
-﻿using AgilePlanner.PluginSdk;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Generic;
+﻿using System;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
 

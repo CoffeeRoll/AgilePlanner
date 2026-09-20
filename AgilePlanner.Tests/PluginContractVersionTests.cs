@@ -1,8 +1,5 @@
 ﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.PluginSdk;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 
 namespace AgilePlanner.Tests;

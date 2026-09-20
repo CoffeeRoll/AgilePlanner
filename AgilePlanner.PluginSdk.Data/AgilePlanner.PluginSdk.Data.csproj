@@ -1,9 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <Description>Helpers for AgilePlanner plugins that own database tables: AddPluginDbContext, per-plugin schema naming, and startup migration. Only needed by plugins with their own DbContext — the contract itself is in AgilePlanner.PluginSdk.</Description>
 
     <!-- Versioned in lockstep with AgilePlanner.PluginSdk: the two are one contract split for

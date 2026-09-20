@@ -1,5 +1,6 @@
 import type { TestPlanDto } from "./types";
 import { PLAN_STATUSES } from "./testPlanStatus";
+import { ascendingOn } from "./browse";
 
 export type LastRunFilter = "all" | "passing" | "failing" | "never";
 export type PlanSortKey = "ref" | "title" | "status" | "steps" | "lastrun" | "updated";
@@ -14,7 +15,7 @@ export interface PlanBrowseOptions {
 }
 
 /** Text columns default to ascending; numeric/date columns to descending. */
-export const defaultDescending = (key: PlanSortKey) => key !== "title" && key !== "status";
+export const defaultDescending = ascendingOn<PlanSortKey>(["title", "status"]);
 
 const statusRank = (s: string) => {
   const i = PLAN_STATUSES.findIndex((x) => x.value === s);

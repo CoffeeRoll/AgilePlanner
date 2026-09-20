@@ -1,7 +1,4 @@
-﻿using AgilePlanner.DataAccess.PlannerContext.Data;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using System.Threading.Tasks;
+﻿using Microsoft.AspNetCore.Builder;
 
 namespace AgilePlanner.ApiService.Resources;
 

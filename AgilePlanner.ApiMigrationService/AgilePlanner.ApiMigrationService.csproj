@@ -1,8 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Worker">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>dotnet-AgilePlanner.ApiMigrationService-db7ab664-cf07-4de8-acab-7d74b218b2f5</UserSecretsId>
   </PropertyGroup>

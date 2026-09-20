@@ -42,7 +42,7 @@ public class TestRunsController(
             }
             return Ok(await svc.GetByProjectAsync(projectId.Value));
         }
-        return BadRequest("A scope is required: testPlanId or projectId.");
+        return Invalid("A scope is required: testPlanId or projectId.");
     }
 
     [HttpGet("{id:long}")]

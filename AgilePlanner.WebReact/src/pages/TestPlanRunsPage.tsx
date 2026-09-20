@@ -5,10 +5,6 @@ import {
   Box,
   Button,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   IconButton,
   Paper,
   Stack,
@@ -33,6 +29,7 @@ import {
 import type { TestRunDto } from "../types";
 import { canEditProject } from "../permissions";
 import { runStatusInfo } from "../testRunStatus";
+import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 
 /** A test plan's run history on its own page: open a run, start a new one, or delete a run. */
 export default function TestPlanRunsPage() {
@@ -167,20 +164,14 @@ export default function TestPlanRunsPage() {
         </Paper>
       )}
 
-      <Dialog open={confirm != null} onClose={() => setConfirm(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete run?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {confirm?.refCode} and its recorded step results will be permanently removed.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirm(null)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={doDelete}>
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirm != null}
+        title="Delete run?"
+        onCancel={() => setConfirm(null)}
+        onConfirm={doDelete}
+      >
+        {confirm?.refCode} and its recorded step results will be permanently removed.
+      </ConfirmDeleteDialog>
     </Box>
   );
 }

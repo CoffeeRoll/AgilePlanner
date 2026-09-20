@@ -22,13 +22,12 @@ export type {
   FrontendPluginFactory,
   PluginHost,
   PluginRoute,
-  PipelineStep,
-  PipelineSlotContext,
-  PipelineStepPickerContext,
   ProjectNavItem,
   ProviderChipColor,
   RequirementSlotContext,
   RequirementTabExtension,
+  SlotContribution,
+  SlotEntry,
 } from "./contract";
 
 // A value, not a type: the loader compares it against each plugin manifest's `sdk` range.
@@ -84,14 +83,26 @@ export { default as MarkdownView } from "../components/MarkdownView";
 export { default as ReferencesPanel } from "../components/ReferencesPanel";
 export { default as UserAvatar } from "../components/UserAvatar";
 
-// ---- Slot registries -------------------------------------------------------------------
-// A plugin that hosts a surface OTHER plugins extend needs to render their contributions.
-// The Jenkins plugin owns the pipeline editor, and gitea contributes a step picker to it -
-// so jenkins renders these exactly as core renders the card and requirement slots.
+// ---- Slots ------------------------------------------------------------------------------
+// A plugin that hosts a surface other plugins extend reads its own slot and renders what it
+// finds. The Jenkins plugin owns the pipeline editor and reads "jenkins:pipeline-step-picker";
+// the gitea plugin contributes to that name. Core knows neither.
 //
-// It works for the same reason CardEditorDialog above does: there is one registry, the
-// host's, and the SDK is how you reach it. Note what it is NOT: a way for the Jenkins plugin
-// to define an extension point of its own. Both slots are declared in core's FrontendPlugin,
-// which means "plugins extending plugins" currently routes through the core contract. Making
-// that first-class is a real design question and deliberately not answered here.
-export { pipelineActions, pipelineStepPickers } from "../plugin-registry";
+// This used to be two named exports, `pipelineActions` and `pipelineStepPickers`, declared in
+// core's own plugin contract - so "plugins extending plugins" routed through core, and core's
+// 1.0 contract would have shipped knowing what a pipeline is. Now a slot is a string its owner
+// chooses, and adding an extension point costs no core change at all.
+//
+// It works for the same reason CardEditorDialog above does: there is one registry, the host's,
+// and the SDK is how you reach it.
+export { slotContributions } from "../plugin-registry";
+
+// Core's own extension points (Specs/CodeQualityReview.md B7).
+export { CoreSlots } from "./coreSlots";
+export type {
+  CoreSlotContext,
+  BoardSlotContext,
+  DashboardSlotContext,
+  SprintSlotContext,
+  ProjectSettingsSlotContext,
+} from "./coreSlots";

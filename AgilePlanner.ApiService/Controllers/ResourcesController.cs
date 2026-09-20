@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading;
 using System.Threading.Tasks;
+using AgilePlanner.ApiService.Services;
 
 namespace AgilePlanner.ApiService.Controllers;
 
@@ -63,14 +64,14 @@ public class ResourcesController(
             return Forbid();
         }
         var preview = await svc.ResolveAsync(dto.ProjectId, dto.Input, ct);
-        return preview is null ? BadRequest("No provider could resolve that input.") : Ok(preview);
+        return preview is null ? Invalid("No provider could resolve that input.") : Ok(preview);
     }
 
     [HttpGet("cards/{cardId:long}")]
     public async Task<IActionResult> GetForCard(long cardId, CancellationToken ct)
     {
         var projectId = await svc.GetProjectIdForCardAsync(cardId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        if (!await members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -81,13 +82,13 @@ public class ResourcesController(
     public async Task<IActionResult> Attach(long cardId, AttachResourceDto dto, CancellationToken ct)
     {
         var projectId = await svc.GetProjectIdForCardAsync(cardId);
-        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
+        if (!await members.CanEditAsync(projectId, User))
         {
             return Forbid();
         }
         var created = await svc.AttachToCardAsync(cardId, dto, CurrentUser, ct);
         return created is null
-            ? BadRequest("Nothing could resolve that input. Try a URL from a connected tool, a work item ref like AGP-42, or any http(s) link.")
+            ? Invalid("Nothing could resolve that input. Try a URL from a connected tool, a work item ref like AGP-42, or any http(s) link.")
             : Ok(created);
     }
 
@@ -95,7 +96,7 @@ public class ResourcesController(
     public async Task<IActionResult> GetForRequirement(long requirementId, CancellationToken ct)
     {
         var projectId = await svc.GetProjectIdForRequirementAsync(requirementId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        if (!await members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -106,13 +107,13 @@ public class ResourcesController(
     public async Task<IActionResult> AttachToRequirement(long requirementId, AttachResourceDto dto, CancellationToken ct)
     {
         var projectId = await svc.GetProjectIdForRequirementAsync(requirementId);
-        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
+        if (!await members.CanEditAsync(projectId, User))
         {
             return Forbid();
         }
         var created = await svc.AttachToRequirementAsync(requirementId, dto, CurrentUser, ct);
         return created is null
-            ? BadRequest("Nothing could resolve that input. Try a URL from a connected tool, a work item ref like AGP-42, or any http(s) link.")
+            ? Invalid("Nothing could resolve that input. Try a URL from a connected tool, a work item ref like AGP-42, or any http(s) link.")
             : Ok(created);
     }
 
@@ -120,7 +121,7 @@ public class ResourcesController(
     public async Task<IActionResult> GetForTestPlan(long testPlanId, CancellationToken ct)
     {
         var projectId = await svc.GetProjectIdForTestPlanAsync(testPlanId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        if (!await members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -131,13 +132,13 @@ public class ResourcesController(
     public async Task<IActionResult> AttachToTestPlan(long testPlanId, AttachResourceDto dto, CancellationToken ct)
     {
         var projectId = await svc.GetProjectIdForTestPlanAsync(testPlanId);
-        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
+        if (!await members.CanEditAsync(projectId, User))
         {
             return Forbid();
         }
         var created = await svc.AttachToTestPlanAsync(testPlanId, dto, CurrentUser, ct);
         return created is null
-            ? BadRequest("Nothing could resolve that input. Try a URL from a connected tool, a ref like AGP-42 / REQ-7 / TST-3, or any http(s) link.")
+            ? Invalid("Nothing could resolve that input. Try a URL from a connected tool, a ref like AGP-42 / REQ-7 / TST-3, or any http(s) link.")
             : Ok(created);
     }
 

@@ -563,7 +563,7 @@ function ConfirmInstall({
                 <Typography variant="body2" sx={{
                   color: "text.secondary"
                 }}>
-                  Reads and writes nothing in AgilePlanner.
+                  Asks for no access to your projects' data.
                 </Typography>
               ) : (
                 <>
@@ -600,6 +600,15 @@ function ConfirmInstall({
                   )}
                 </>
               )}
+              {/* The permissions above govern the plugin's SERVER half only. Its frontend is a
+                  script running in this page with no sandbox, so it can do anything the signed-in
+                  user can. Saying so here is the whole mitigation while that remains true - a
+                  permissions list that quietly covers half the plugin is worse than none, because
+                  it reads as a boundary. See Specs/PluginArchitecture.md, "Trust model". */}
+              <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1 }}>
+                Covers what the plugin's server code may touch. Its pages run inside AgilePlanner
+                with no sandbox, so installing one means trusting its author with this instance.
+              </Typography>
             </Box>
 
             <Box>

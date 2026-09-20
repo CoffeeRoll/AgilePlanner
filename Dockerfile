@@ -21,6 +21,13 @@ WORKDIR /src
 
 # Restore keyed only on the project files, so a source-only edit reuses the restore layer.
 # This is the union of the three services' reference closures.
+#
+# Directory.Build.props and nuget.config come FIRST and are not optional. The props file owns
+# TargetFramework and Nullable for every project (Specs/CodeQualityReview.md D3), so without it
+# here the csproj files restore with no target framework at all - and the failure is a restore
+# error about the project, not about the missing file. nuget.config pins the feed list so a build
+# never depends on what the host machine happens to have configured.
+COPY Directory.Build.props nuget.config ./
 COPY AgilePlanner.ApiService/AgilePlanner.ApiService.csproj AgilePlanner.ApiService/
 COPY AgilePlanner.ApiMigrationService/AgilePlanner.ApiMigrationService.csproj AgilePlanner.ApiMigrationService/
 COPY AgilePlanner.IdentityProvisioner/AgilePlanner.IdentityProvisioner.csproj AgilePlanner.IdentityProvisioner/

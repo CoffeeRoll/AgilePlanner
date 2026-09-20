@@ -43,7 +43,7 @@ public class ProgramsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message);
+            return Invalid(ex.Message);
         }
     }
 

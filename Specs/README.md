@@ -61,14 +61,18 @@ The contract a third party integrates against. Start with PluginSdk, then Plugin
 | [PipelineEditor](PipelineEditor.md) | Implemented | The visual pipeline editor. Ships with the Jenkins plugin. |
 | [QuickAdd](QuickAdd.md) | Partial | One dialog that creates any type into any bucket, replacing the per-project default type. |
 | [MobileLayout](MobileLayout.md) | Design | Making the installed PWA usable on a phone. |
+| [DataView](DataView.md) | Design | One component for the four browse pages: filter bar, sort, table and cards. |
 
 ## Deployment and identity
 
 | Spec | Status | What it covers |
 | --- | --- | --- |
 | [ChartDeployment](ChartDeployment.md) | Partial | The Helm charts. **The supported way to deploy.** |
+| [Telemetry](Telemetry.md) | Partial | Metrics, Grafana, and a system-health view for administrators. Health endpoints, OTLP collection, Prometheus and Grafana on the realm, and the in-app System health tab are deployed; companion metrics and alerting are next. |
 | [ArtifactKeeperDeployment](ArtifactKeeperDeployment.md) | Implemented | The package registry the plugin feed runs on. |
+| [ArtifactKeeperMigration](ArtifactKeeperMigration.md) | Design | Retiring the standalone dev registry for the one the chart deploys. |
 | [FederatedIdentity](FederatedIdentity.md) | Partial | Where users come from, and what an external directory would take. |
+| [TokenStorage](TokenStorage.md) | Design | Moving session tokens out of `localStorage`, so a frontend plugin cannot take them. |
 | [WebReactStartup](WebReactStartup.md) | Design | A measured startup improvement for the SPA, not yet applied. |
 | [Deployments](Deployments.md) | Superseded | The original deployment-shape analysis. Compose shipped separately; Kubernetes is ChartDeployment. |
 

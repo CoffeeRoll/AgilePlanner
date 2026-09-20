@@ -1,5 +1,4 @@
-﻿using System.Linq;
-using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using AgilePlanner.Dtos.Account;
 using AutoMapper;
 

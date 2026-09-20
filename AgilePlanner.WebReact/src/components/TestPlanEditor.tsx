@@ -45,6 +45,7 @@ import { RefSetHeaderRow, RefStepRow, StepRow } from "./StepsGrid";
 import { runStatusInfo } from "../testRunStatus";
 import { PLAN_STATUSES } from "../testPlanStatus";
 import { type DraftStep, blankStep, parseSetSteps, refEntry, serializeSteps, stepsKey } from "../testSteps";
+import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 
 /**
  * The test plan editor: procedures as an ordered GRID of steps (one row each - description,
@@ -504,27 +505,17 @@ export default function TestPlanEditor({
         onSave={(name) => saving && void saveSet(name, saving.steps)}
       />
 
-      <Dialog open={confirmingDelete} onClose={() => setConfirmingDelete(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete test plan?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {full.refCode} “{title}” will be removed. Its past runs are kept as a historical record.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmingDelete(false)}>Cancel</Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={() => {
-              setConfirmingDelete(false);
-              onDelete();
-            }}
-          >
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirmingDelete}
+        title="Delete test plan?"
+        onCancel={() => setConfirmingDelete(false)}
+        onConfirm={() => {
+          setConfirmingDelete(false);
+          onDelete();
+        }}
+      >
+        {full.refCode} “{title}” will be removed. Its past runs are kept as a historical record.
+      </ConfirmDeleteDialog>
     </Paper>
   );
 }

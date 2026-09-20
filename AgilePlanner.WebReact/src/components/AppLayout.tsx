@@ -48,6 +48,7 @@ import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
 import QuickSearch from "./QuickSearch";
 import { prefKeys } from "../prefs";
+import { readPref, writePref } from "../storage";
 
 const DRAWER_WIDTH = 240;
 const DRAWER_WIDTH_COLLAPSED = 60;
@@ -58,11 +59,11 @@ const LAST_PROJECT_KEY = prefKeys.sidebarProject;
 export default function AppLayout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   // Desktop-only icon-rail collapse (mobile always shows the full temporary drawer).
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(prefKeys.sidebarCollapsed) === "1");
+  const [collapsed, setCollapsed] = useState(() => readPref(prefKeys.sidebarCollapsed) === "1");
   const toggleCollapsed = () =>
     setCollapsed((c) => {
       const next = !c;
-      localStorage.setItem(prefKeys.sidebarCollapsed, next ? "1" : "0");
+      writePref(prefKeys.sidebarCollapsed, next ? "1" : "0");
       return next;
     });
   const drawerWidth = collapsed ? DRAWER_WIDTH_COLLAPSED : DRAWER_WIDTH;
@@ -325,10 +326,10 @@ function SidebarContent({
   // The selected project stays selected: the routed one wins, else the last one visited,
   // else the first assigned. It only changes when the user opens another from the Projects
   // page (no in-sidebar switcher anymore).
-  const [lastId, setLastId] = useState<number>(() => Number(localStorage.getItem(LAST_PROJECT_KEY) ?? 0));
+  const [lastId, setLastId] = useState<number>(() => Number(readPref(LAST_PROJECT_KEY) ?? 0));
   useEffect(() => {
     if (routeProjectId) {
-      localStorage.setItem(LAST_PROJECT_KEY, String(routeProjectId));
+      writePref(LAST_PROJECT_KEY, String(routeProjectId));
       setLastId(routeProjectId);
     }
   }, [routeProjectId]);

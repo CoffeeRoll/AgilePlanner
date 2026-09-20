@@ -5,6 +5,7 @@
 // Keycloak URL.
 
 import { config } from "./config";
+import { readJsonPref, removePref, writeJsonPref } from "./storage";
 
 interface Tokens {
   accessToken: string;
@@ -17,22 +18,15 @@ let tokens: Tokens | null = loadTokens();
 const listeners = new Set<() => void>();
 
 function loadTokens(): Tokens | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Tokens) : null;
-  } catch {
-    return null;
-  }
+  return readJsonPref<Tokens | null>(STORAGE_KEY, null);
 }
 
 function setTokens(next: Tokens | null) {
   tokens = next;
-  try {
-    if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    else localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    /* storage unavailable - keep in memory only */
-  }
+  // Storage may be unavailable; `tokens` above is already set, so the session still works for
+  // this tab and only fails to survive a reload.
+  if (next) writeJsonPref(STORAGE_KEY, next);
+  else removePref(STORAGE_KEY);
   listeners.forEach((l) => l());
   // Renew the background-refresh timer for the new expiry (or cancel it when signed out).
   scheduleProactiveRefresh();

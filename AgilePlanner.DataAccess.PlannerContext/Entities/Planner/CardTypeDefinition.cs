@@ -69,9 +69,9 @@ public class CardTypeDefinition
     /// </summary>
     public static (bool Schedulable, bool TimelineMarker, bool CanContainChildren, bool RollUpCompletion, int? Level)
         Defaults(CardTypeKind kind) => kind switch
-    {
-        CardTypeKind.Container => (false, false, true, true, 20),
-        CardTypeKind.Marker => (false, true, false, false, null),
-        _ => (true, false, false, false, 10), // WorkItem
-    };
+        {
+            CardTypeKind.Container => (false, false, true, true, 20),
+            CardTypeKind.Marker => (false, true, false, false, null),
+            _ => (true, false, false, false, 10), // WorkItem
+        };
 }

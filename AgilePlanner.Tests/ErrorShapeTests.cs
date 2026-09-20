@@ -1,0 +1,154 @@
+using AgilePlanner.ApiService.Controllers;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+
+namespace AgilePlanner.Tests;
+
+/// <summary>
+/// Every deliberate rejection from this API has the same shape.
+/// </summary>
+/// <remarks>
+/// It did not. The controllers answered a bad request three ways - a bare string, an exception's
+/// message, and an anonymous object - across 41 call sites, with no ProblemDetails anywhere, even
+/// though `AddProblemDetails()` was registered and unhandled exceptions already produced it
+/// (Specs/CodeQualityReview.md D2). A client integrating against this could not write one error
+/// handler, and the SPA's own `apiErrorMessage` had to guess.
+///
+/// Two halves are pinned here. The first is that the helper produces RFC 7807. The second is
+/// structural and is the one that decays: `BadRequest("...")` is shorter to type than
+/// `Invalid("...")` and looks perfectly reasonable in review, so the next rejection added to a
+/// controller will be the old shape unless something objects.
+/// </remarks>
+public class ErrorShapeTests
+{
+    /// <summary>A minimal concrete controller, since the base class is abstract.</summary>
+    private sealed class TestController : PlannerControllerBase
+    {
+        public ObjectResult CallInvalid(string detail) => Invalid(detail);
+
+        public ObjectResult CallInvalid(string detail, IReadOnlyDictionary<string, object?> extensions) =>
+            Invalid(detail, extensions);
+    }
+
+    private static TestController NewController() => new()
+    {
+        ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+    };
+
+    [Fact]
+    public void A_rejection_is_problem_details_with_the_message_in_detail()
+    {
+        var result = NewController().CallInvalid("A projectId is required.");
+
+        var problem = Assert.IsAssignableFrom<ProblemDetails>(result.Value);
+        Assert.Equal("A projectId is required.", problem.Detail);
+        Assert.Equal(StatusCodes.Status400BadRequest, problem.Status);
+        Assert.Equal(StatusCodes.Status400BadRequest, result.StatusCode);
+    }
+
+    /// <summary>
+    /// Structured data rides as an extension rather than replacing the body, so a client that only
+    /// understands the base shape still gets the message.
+    /// </summary>
+    [Fact]
+    public void Structured_data_rides_as_an_extension_without_hiding_the_message()
+    {
+        var result = NewController().CallInvalid(
+            "These keys are not declared by the plugin at this scope.",
+            new Dictionary<string, object?> { ["keys"] = new[] { "token", "orgName" } });
+
+        var problem = Assert.IsAssignableFrom<ProblemDetails>(result.Value);
+        Assert.Equal("These keys are not declared by the plugin at this scope.", problem.Detail);
+        Assert.True(problem.Extensions.ContainsKey("keys"));
+    }
+
+    /// <summary>
+    /// The structural half. Nothing stops somebody typing `BadRequest("...")` in a new action, and
+    /// nothing else in the suite would notice: the response would still be a 400 with the right
+    /// words in it, just in a shape no client can parse alongside the others.
+    /// </summary>
+    [Fact]
+    public void No_controller_answers_with_a_bare_BadRequest()
+    {
+        var offenders = typeof(PlannerControllerBase).Assembly.GetTypes()
+            .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract)
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            .Where(UsesBadRequest)
+            .Select(m => $"{m.DeclaringType!.Name}.{m.Name}")
+            .Distinct()
+            .ToList();
+
+        Assert.True(
+            offenders.Count == 0,
+            "These actions answer with BadRequest instead of Invalid(), so their error body is not "
+                + "ProblemDetails: " + string.Join(", ", offenders));
+    }
+
+    /// <summary>
+    /// Reads the method body's IL for a call to any <c>BadRequest</c> overload.
+    /// </summary>
+    /// <remarks>
+    /// Scanning IL rather than source because source scanning is the kind of guard that passes by
+    /// finding nothing: a moved file or a renamed directory and it silently checks zero methods.
+    ///
+    /// Nearly every action here is <c>async</c>, and that nearly made this guard useless. An async
+    /// method's own IL only builds and starts a state machine; the code you wrote lives in the
+    /// <c>MoveNext</c> of a compiler-generated nested type. Scanning the method alone found nothing
+    /// and passed - which is exactly the failure section 1.4 of CodeStandards describes, and it was
+    /// caught by reintroducing a <c>BadRequest</c> on purpose and watching this stay green.
+    /// </remarks>
+    private static bool UsesBadRequest(MethodInfo method)
+    {
+        if (ScanBody(method.GetMethodBody()?.GetILAsByteArray(), method))
+        {
+            return true;
+        }
+
+        // Follow an async method into its state machine, where the real body is.
+        var asyncMachine = method.GetCustomAttribute<AsyncStateMachineAttribute>()?.StateMachineType;
+        var moveNext = asyncMachine?.GetMethod(
+            "MoveNext", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        return moveNext is not null
+            && ScanBody(moveNext.GetMethodBody()?.GetILAsByteArray(), moveNext);
+    }
+
+    private static bool ScanBody(byte[]? il, MethodBase method)
+    {
+        if (il is null)
+        {
+            return false;
+        }
+
+        var module = method.Module;
+        for (var i = 0; i < il.Length - 4; i++)
+        {
+            // call (0x28) and callvirt (0x6F) are both followed by a 4-byte metadata token.
+            if (il[i] != 0x28 && il[i] != 0x6F)
+            {
+                continue;
+            }
+            var token = BitConverter.ToInt32(il, i + 1);
+            try
+            {
+                var called = module.ResolveMethod(
+                    token,
+                    method.DeclaringType?.GetGenericArguments(),
+                    method.GetGenericArguments());
+                if (called?.Name == "BadRequest")
+                {
+                    return true;
+                }
+            }
+            catch
+            {
+                // Not every token at that offset is a method: the byte may be operand data rather
+                // than an opcode, because this walks bytes instead of decoding instruction lengths.
+                // A false token resolves to nothing and is skipped, which is why a hit is
+                // meaningful and a miss here is not an error.
+            }
+        }
+        return false;
+    }
+}

@@ -1,5 +1,5 @@
 import type { ComponentType, ReactElement } from "react";
-import type { CardDto, PipelineDto, ProjectDto, RequirementDto } from "../types";
+import type { CardDto, ProjectDto, RequirementDto } from "../types";
 
 /**
  * The major version of this contract, which the app compares against each plugin manifest's
@@ -11,21 +11,12 @@ import type { CardDto, PipelineDto, ProjectDto, RequirementDto } from "../types"
  * inside the plugin's own render, which reads as the plugin being broken.
  *
  * Raise it when something here changes in a way an existing plugin would not survive.
- */
-export const SDK_MAJOR = 1;
-
-/**
- * One step in a pipeline stage.
  *
- * Contract rather than Jenkins-internal, because it is the payload of the step-picker slot
- * below and the gitea plugin contributes one ("clone from Gitea"). The Jenkinsfile grammar
- * built on top of this - stages, parsing, generation - belongs to the Jenkins plugin.
+ * 1 -> 2: the named `PipelineAction` and `PipelineStepPicker` slots were replaced by the generic
+ * `slots` mechanism below. A plugin built against 1 declares fields that no longer exist, so the
+ * loader skips it with a message rather than letting it fail somewhere inside its own render.
  */
-export interface PipelineStep {
-  type: "sh" | "echo" | "checkout" | "custom";
-  /** Shell command, echo message, or the raw line for custom steps ("" for checkout). */
-  text: string;
-}
+export const SDK_MAJOR = 2;
 
 export type ProviderChipColor = "primary" | "secondary" | "success" | "info" | "warning" | "error" | "default";
 
@@ -41,17 +32,40 @@ export interface CardSlotContext {
   canEdit: boolean;
 }
 
-/** Context handed to pipeline-editor extension slots (e.g. jenkins' "Run"). */
-export interface PipelineSlotContext {
-  pipeline: PipelineDto;
-  canEdit: boolean;
+/**
+ * A contribution to a NAMED extension point.
+ *
+ * This is how a plugin extends another plugin without core knowing either of them exists. The
+ * slot's owner picks the name and defines what context it passes; contributors name the same
+ * string. Core only moves components from one to the other.
+ *
+ * It replaces two slots that used to be declared here by name - `PipelineAction` and
+ * `PipelineStepPicker` - which meant core's plugin contract knew what a pipeline was, for the
+ * benefit of one plugin extending another. Shipping that in a 1.0 contract would have meant
+ * carrying pipeline vocabulary in core forever or breaking the contract to remove it.
+ *
+ * **Name slots with the owning plugin's key**, e.g. `"jenkins:pipeline-action"`. The string is the
+ * entire agreement between two plugins, so a bare `"action"` is a collision waiting to happen.
+ *
+ * The context type is the OWNER's business. Core passes it through untyped; a contributor in a
+ * different package declares the shape it expects and structural typing does the rest. That
+ * duplication is real and is the price of not making every contributor depend on the owner's
+ * package.
+ */
+export interface SlotContribution<TContext = unknown> {
+  /** The extension point's name, namespaced by its owner. */
+  slot: string;
+  /** Rendered with whatever context the slot's owner supplies. */
+  Component: ComponentType<TContext>;
+  /** Sort position among contributions to the same slot. Lower renders first; defaults to 100. */
+  order?: number;
 }
 
-/** Context handed to visual-pipeline-editor step pickers: call onInsert to append steps to
- * the current stage (e.g. gitea's "clone repository" step). */
-export interface PipelineStepPickerContext {
-  projectId: number;
-  onInsert: (steps: PipelineStep[]) => void;
+/** One contribution as the slot's owner receives it. */
+export interface SlotEntry<TContext = unknown> {
+  /** The contributing plugin's key, for React list keys and debugging. */
+  key: string;
+  Component: ComponentType<TContext>;
 }
 
 /**
@@ -143,11 +157,15 @@ export interface FrontendPlugin {
    * decides its own visibility (typically: its provider present for the card's project). */
   CardAction?: ComponentType<CardSlotContext>;
 
-  /** Action in the pipeline editor's header (e.g. jenkins' "Run"). */
-  PipelineAction?: ComponentType<PipelineSlotContext>;
-
-  /** Extra "add step" control per stage in the visual pipeline editor. */
-  PipelineStepPicker?: ComponentType<PipelineStepPickerContext>;
+  /**
+   * Contributions to named extension points, whether core's or another plugin's.
+   *
+   * The `any` is deliberate and confined to this one field: core cannot know the context type of
+   * a slot a plugin invented, and requiring contributors to widen to `unknown` would cost them
+   * the type checking they should have at the point of declaration.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  slots?: SlotContribution<any>[];
 
   /** Project-nav menu items owned by this plugin (e.g. the pipelines plugin's "Pipelines"). */
   navItems?: ProjectNavItem[];

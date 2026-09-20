@@ -105,6 +105,12 @@ The identity provisioner seeds a system administrator and several standard users
 
 The standard users (`member`, `alice`, `bob`) exist so the multi-user flows — planning poker needs several voters — can be exercised on a laptop. Their passwords are literals in the source, so they are opted into by the AppHost and **not** created by a server install: that seeds the administrator alone, with a generated password.
 
+> **Every credential in this repository is a development credential.** The seeded passwords, the
+> companion services' client secrets (`gitea-dev-secret` and friends) and the sample registry
+> login are all literals in source, published so the stack starts on a laptop with no setup. They
+> are not defaults to change later — they are values that must not exist on anything reachable by
+> anyone else. A server install generates its own; see [Deploying to a server](#deploying-to-a-server).
+
 ### Adding people
 
 Create them in Keycloak, in the `agileplanner` realm — that realm is the user directory for the planner and for every companion service. Nothing else is needed: AgilePlanner creates their profile from their token the first time they sign in, and the same account signs them into Gitea, Wiki.js and Jenkins.

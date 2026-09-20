@@ -1,7 +1,5 @@
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.Dtos.Planner;
-using System;
-using System.Collections.Generic;
 
 namespace AgilePlanner.Tests;
 
@@ -22,7 +20,9 @@ public class ImportResolverTests
 
     private static readonly Dictionary<string, string> ByName = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["New"] = "New", ["In Progress"] = "In Progress", ["Done"] = "Done",
+        ["New"] = "New",
+        ["In Progress"] = "In Progress",
+        ["Done"] = "Done",
     };
 
     private static TaskExportItemDto Item(string reference, string title, string? sprint = null, int? points = null)

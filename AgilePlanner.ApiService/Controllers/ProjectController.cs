@@ -1,6 +1,5 @@
 ﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
-using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
@@ -171,7 +170,7 @@ public class ProjectController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message);
+            return Invalid(ex.Message);
         }
     }
 
@@ -290,7 +289,7 @@ public class ProjectController(
             return Forbid();
         }
         var ok = await members.UpdateRoleAsync(id, userId, dto.Role);
-        return ok ? NoContent() : BadRequest("Cannot change role (member not found or would leave the project without an admin).");
+        return ok ? NoContent() : Invalid("Cannot change role (member not found or would leave the project without an admin).");
     }
 
     [HttpDelete("{id:long}/members/{userId:guid}")]
@@ -301,6 +300,6 @@ public class ProjectController(
             return Forbid();
         }
         var ok = await members.RemoveAsync(id, userId);
-        return ok ? NoContent() : BadRequest("Cannot remove member (not found or last admin).");
+        return ok ? NoContent() : Invalid("Cannot remove member (not found or last admin).");
     }
 }

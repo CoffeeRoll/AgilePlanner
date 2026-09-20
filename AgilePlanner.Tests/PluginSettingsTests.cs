@@ -3,12 +3,7 @@ using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace AgilePlanner.Tests;
 

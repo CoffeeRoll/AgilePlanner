@@ -37,6 +37,10 @@ public sealed class ProvisionerWorker(
             // Permit custom user attributes (needed for Gitea's per-user "gitea_username").
             await keycloak.EnsureUnmanagedUserAttributesAsync(options.Realm, stoppingToken);
 
+            // The audience the API validates against. Created before the web clients, because
+            // their audience mapper names it.
+            await keycloak.EnsureApiClientAsync(options.Realm, options.ApiAudience, stoppingToken);
+
             var scopeId = await keycloak.EnsureClientScopeAsync(options.Realm, options.WebScope, stoppingToken);
             await keycloak.EnsureWebClientAsync(
                 options.Realm, options.WebClientId, scopeId, options.WebScope, options.ApiAudience, stoppingToken);
@@ -59,6 +63,13 @@ public sealed class ProvisionerWorker(
             // the realm already emits.
             await keycloak.EnsureConfidentialClientAsync(
                 options.Realm, options.ArtifactKeeperClientId, options.ArtifactKeeperClientSecret, stoppingToken);
+            // Grafana, when telemetry is enabled. Created unconditionally, like ArtifactKeeper
+            // above: an unused client costs nothing, and making it conditional would mean a realm
+            // provisioned before telemetry was turned on could not federate without re-running
+            // this Job with different configuration.
+            await keycloak.EnsureConfidentialClientAsync(
+                options.Realm, options.GrafanaClientId, options.GrafanaClientSecret, stoppingToken,
+                KeycloakAdminClient.GrafanaClientMappers());
 
             // The role exists whether or not anyone is seeded to hold it. Where users come from a
             // directory it is granted through a group mapping instead, and that mapping needs

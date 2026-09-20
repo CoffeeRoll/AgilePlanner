@@ -58,6 +58,8 @@ import CardTypesSettings from "../components/CardTypesSettings";
 import { assignedKeyNotice, duplicateNameNotice, takenKeyNotice } from "../projectIdentity";
 import ExportTasksDialog from "../components/transfer/ExportTasksDialog";
 import ImportTasksDialog from "../components/transfer/ImportTasksDialog";
+import SlotHost from "../components/SlotHost";
+import { CoreSlots, type ProjectSettingsSlotContext } from "../plugin-sdk/coreSlots";
 
 const userLabel = (u: UserDto) =>
   u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username;
@@ -738,6 +740,11 @@ export default function ProjectSettingsPage() {
           )}
         </Box>
       )}
+
+      <SlotHost<ProjectSettingsSlotContext>
+        slot={CoreSlots.ProjectSettingsSection}
+        context={{ projectId, canEdit: isAdmin }}
+      />
     </Box>
   );
 }

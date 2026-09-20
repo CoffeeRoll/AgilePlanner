@@ -10,8 +10,6 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -217,14 +215,6 @@ public class CardService(
         var mapped = string.IsNullOrWhiteSpace(column.MappedState) ? column.Name : column.MappedState;
         return (mapped, column.BoardId);
     }
-
-    /// <summary>
-    /// Postgres timestamptz requires UTC kinds; date-only values arrive Unspecified.
-    /// </summary>
-    private static DateTime? ToUtc(DateTime? value) =>
-        value is null || value.Value.Kind == DateTimeKind.Utc
-            ? value
-            : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
 
     /// <summary>
     /// Keeps CompletedAt in lockstep with the state: stamped when the card enters
@@ -578,8 +568,8 @@ public class CardService(
         newCard.EpicId = await ValidateEpicAsync(newCard.ProjectId, newCard.BuiltInType, newCard.EpicId);
         newCard.ParentId = await ValidateParentAsync(newCard.ProjectId, newCard.CardTypeId, newCard.Id, newCard.ParentId);
         newCard.Tags = CardTags.Normalize(newCard.Tags);
-        newCard.StartDate = ToUtc(newCard.StartDate);
-        newCard.DueDate = ToUtc(newCard.DueDate);
+        newCard.StartDate = Timestamps.ToUtc(newCard.StartDate);
+        newCard.DueDate = Timestamps.ToUtc(newCard.DueDate);
         // Containers/markers are never in a sprint (see UpdateAsync).
         if (!await _cardTypes.IsSchedulableAsync(newCard.CardTypeId))
         {
@@ -644,8 +634,8 @@ public class CardService(
         card.StoryPoints = dto.StoryPoints;
         card.AllocatedMinutes = dto.AllocatedMinutes;
         card.SpentMinutes = dto.SpentMinutes;
-        card.StartDate = ToUtc(dto.StartDate);
-        card.DueDate = ToUtc(dto.DueDate);
+        card.StartDate = Timestamps.ToUtc(dto.StartDate);
+        card.DueDate = Timestamps.ToUtc(dto.DueDate);
         card.Color = dto.Color;
         card.Tags = CardTags.Normalize(dto.Tags);
         card.EpicId = await ValidateEpicAsync(card.ProjectId, card.BuiltInType, dto.EpicId);
@@ -838,8 +828,8 @@ public class CardService(
             return null;
         }
 
-        card.StartDate = ToUtc(dto.StartDate);
-        card.DueDate = ToUtc(dto.DueDate);
+        card.StartDate = Timestamps.ToUtc(dto.StartDate);
+        card.DueDate = Timestamps.ToUtc(dto.DueDate);
         // Timeline drags obey the program date rules: milestones stay single-date, parented
         // epics stay inside their Program Epic, and a Program Epic can't shrink below its
         // children.
