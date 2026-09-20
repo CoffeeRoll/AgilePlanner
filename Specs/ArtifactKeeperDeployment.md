@@ -43,10 +43,10 @@ installer verifies integrity, the catalog reader tolerates a bad catalog, and th
 button works. A fresh install points at nothing, so Browse plugins is empty and every path from
 there ends in "configure a catalog".
 
-The development instance solves this with a machine on the LAN (`192.168.0.194:30080`, whose address
-is committed in `AgilePlanner.Plugins/nuget.config`, `.npmrc` and the AppHost's `plugin-feed`
-parameter). That is fine for one desk and no good to anyone else. **What is missing from the product
-is not the ability to install a plugin; it is somewhere to install one from.**
+The development instance solves this with a machine on the LAN, whose address is committed in
+`AgilePlanner.Plugins/nuget.config`, `.npmrc` and the AppHost's `plugin-feed` parameter. That is
+fine for one desk and no good to anyone else. **What is missing from the product is not the ability
+to install a plugin; it is somewhere to install one from.**
 
 So: deploy a fresh ArtifactKeeper as part of the stack, on the same Postgres and the same Keycloak
 realm as everything else, publish the first-party plugins into it, and point the API at it.
@@ -367,8 +367,8 @@ the *index* is read from.
 Against the development instance:
 
 ```
-"@id": "http://192.168.0.194:30080/nuget/nuget-local/v3/flatcontainer/"   PackageBaseAddress/3.0.0
-"@id": "http://192.168.0.194:30080/nuget/nuget-local/api/v2/package"      PackagePublish/2.0.0
+"@id": "http://192.0.2.10:30080/nuget/nuget-local/v3/flatcontainer/"   PackageBaseAddress/3.0.0
+"@id": "http://192.0.2.10:30080/nuget/nuget-local/api/v2/package"      PackagePublish/2.0.0
 ```
 
 Absolute, and pointing at the same host the request used - which does **not** yet say whether they
@@ -377,7 +377,7 @@ configured with. One command separates them:
 
 ```bash
 curl -s -H 'Host: not-the-configured-name' \
-  http://192.168.0.194:30080/nuget/nuget-local/v3/index.json | grep flatcontainer
+  http://192.0.2.10:30080/nuget/nuget-local/v3/index.json | grep flatcontainer
 ```
 
 Host echoed back means request-derived; the configured address surviving means it comes from
