@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using System;
@@ -11,18 +11,22 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data;
 
 /// <summary>
 /// Turns EF's change tracker into <see cref="AuditEntry"/> rows. Sits at the single chokepoint every
-/// write already passes through, so the trail cannot be bypassed by forgetting to call something —
+/// write already passes through, so the trail cannot be bypassed by forgetting to call something -
 /// which is the whole point of doing it here rather than in each service.
 /// </summary>
 internal static class AuditWriter
 {
-    /// <summary>Property names whose VALUES are never recorded. Matched case-insensitively as
-    /// substrings, so "PasswordHash" and "RefreshToken" are both covered.</summary>
+    /// <summary>
+    /// Property names whose VALUES are never recorded. Matched case-insensitively as
+    /// substrings, so "PasswordHash" and "RefreshToken" are both covered.
+    /// </summary>
     private static readonly string[] SensitiveNameFragments =
         ["password", "token", "secret", "apikey", "credential"];
 
-    /// <summary>An audit row plus the entry it came from, so generated keys can be read back after
-    /// the save that produces them.</summary>
+    /// <summary>
+    /// An audit row plus the entry it came from, so generated keys can be read back after
+    /// the save that produces them.
+    /// </summary>
     internal sealed record Pending(AuditEntry Row, EntityEntry Source, bool KeyPendingGeneration);
 
     /// <summary>
@@ -81,7 +85,9 @@ internal static class AuditWriter
         return pending;
     }
 
-    /// <summary>Fills in keys that the database generated during the save.</summary>
+    /// <summary>
+    /// Fills in keys that the database generated during the save.
+    /// </summary>
     internal static void ResolveGeneratedKeys(List<Pending> pending)
     {
         foreach (var p in pending.Where(p => p.KeyPendingGeneration))
@@ -92,8 +98,10 @@ internal static class AuditWriter
         }
     }
 
-    /// <summary>All current values — used for creates and deletes, where "what changed" is
-    /// "everything".</summary>
+    /// <summary>
+    /// All current values - used for creates and deletes, where "what changed" is
+    /// "everything".
+    /// </summary>
     private static JsonObject DescribeCurrent(EntityEntry entry)
     {
         var values = new JsonObject();
@@ -106,8 +114,10 @@ internal static class AuditWriter
         return values;
     }
 
-    /// <summary>Only the properties that actually changed, each with before and after. Returns null
-    /// when nothing did, so a no-op save doesn't litter the trail.</summary>
+    /// <summary>
+    /// Only the properties that actually changed, each with before and after. Returns null
+    /// when nothing did, so a no-op save doesn't litter the trail.
+    /// </summary>
     private static (string Action, JsonObject? Changes) DescribeModification(EntityEntry entry)
     {
         var changes = new JsonObject();
@@ -140,8 +150,10 @@ internal static class AuditWriter
         return (softDeleted ? AuditAction.Deleted : AuditAction.Updated, changes);
     }
 
-    /// <summary>The record's key: as a long when it is one, always as text, and whether the
-    /// database still has to generate it.</summary>
+    /// <summary>
+    /// The record's key: as a long when it is one, always as text, and whether the
+    /// database still has to generate it.
+    /// </summary>
     private static (long Id, string? Key, bool PendingGeneration) ReadKey(EntityEntry entry)
     {
         var keyProps = entry.Metadata.FindPrimaryKey()?.Properties;
@@ -164,8 +176,10 @@ internal static class AuditWriter
         return (id, text, pendingGeneration);
     }
 
-    /// <summary>The owning project, so an audit trail can be read per project. Project itself is
-    /// its own owner.</summary>
+    /// <summary>
+    /// The owning project, so an audit trail can be read per project. Project itself is
+    /// its own owner.
+    /// </summary>
     private static long? ReadProjectId(EntityEntry entry)
     {
         if (entry.Entity is Project project)
@@ -179,14 +193,18 @@ internal static class AuditWriter
         return value as long?;
     }
 
-    /// <summary>Whether a property's VALUE must never be recorded. Keyed off the property NAME, so
-    /// it holds for entities that don't exist yet — no core entity has a matching property today,
-    /// which is precisely why this must not quietly stop working.</summary>
+    /// <summary>
+    /// Whether a property's VALUE must never be recorded. Keyed off the property NAME, so
+    /// it holds for entities that don't exist yet - no core entity has a matching property today,
+    /// which is precisely why this must not quietly stop working.
+    /// </summary>
     internal static bool IsSensitive(string propertyName)
         => SensitiveNameFragments.Any(f => propertyName.Contains(f, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Values are stored as JSON, with sensitive ones redacted rather than recorded —
-    /// an audit log is read by more people than the table it describes.</summary>
+    /// <summary>
+    /// Values are stored as JSON, with sensitive ones redacted rather than recorded -
+    /// an audit log is read by more people than the table it describes.
+    /// </summary>
     private static JsonNode? ToNode(string propertyName, object? value)
     {
         if (value is null)

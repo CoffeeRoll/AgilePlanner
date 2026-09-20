@@ -1,7 +1,6 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace AgilePlanner.IdentityProvisioner;
@@ -88,7 +87,9 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         _logger.LogInformation("Created realm '{Realm}'.", realm);
     }
 
-    /// <summary>Ensures a client scope exists; returns its id.</summary>
+    /// <summary>
+    /// Ensures a client scope exists; returns its id.
+    /// </summary>
     public async Task<string> EnsureClientScopeAsync(string realm, string scopeName, CancellationToken ct)
     {
         var scopes = await _http.GetFromJsonAsync<JsonArray>(
@@ -123,7 +124,9 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         return created["id"]!.GetValue<string>();
     }
 
-    /// <summary>Ensures the public web client exists with PKCE and an audience mapper.</summary>
+    /// <summary>
+    /// Ensures the public web client exists with PKCE and an audience mapper.
+    /// </summary>
     public async Task EnsureWebClientAsync(
         string realm, string clientId, string scopeId, string scopeName, string apiAudience, CancellationToken ct)
     {
@@ -189,6 +192,112 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
             _logger.LogWarning("Could not assign scope '{Scope}' to client (status {Status}).",
                 scopeName, assign.StatusCode);
         }
+
+        await EnsureAudienceMapperAsync(realm, clientUuid, clientId, apiAudience, ct);
+    }
+
+    /// <summary>
+    /// Ensures the client emits <paramref name="apiAudience"/> in the access token's `aud` claim.
+    /// </summary>
+    /// <remarks>
+    /// Reconciled on EVERY run rather than only at client creation, which is the bug this fixes.
+    /// The mapper used to be part of the creation body alone, so a realm provisioned before the
+    /// audience changed kept emitting the old value forever and no amount of re-running helped.
+    /// Since the API now REQUIRES this audience, a mapper that silently fails to appear is not a
+    /// stale config, it is every user getting a 401.
+    /// </remarks>
+    public async Task EnsureAudienceMapperAsync(
+        string realm, string clientUuid, string clientId, string apiAudience, CancellationToken ct)
+    {
+        const string MapperName = "api-audience";
+        var existing = await _http.GetFromJsonAsync<JsonArray>(
+            $"/admin/realms/{realm}/clients/{clientUuid}/protocol-mappers/models", ct) ?? new JsonArray();
+
+        var mapper = existing.FirstOrDefault(m =>
+            m?["name"]?.GetValue<string>() == MapperName);
+
+        var config = new JsonObject
+        {
+            ["included.client.audience"] = apiAudience,
+            ["access.token.claim"] = "true",
+            ["id.token.claim"] = "false",
+        };
+
+        if (mapper is not null)
+        {
+            var id = mapper["id"]!.GetValue<string>();
+            if (mapper["config"]?["included.client.audience"]?.GetValue<string>() == apiAudience)
+            {
+                return;
+            }
+            var body = mapper.DeepClone()!.AsObject();
+            body["config"] = config;
+            using var update = await _http.PutAsJsonAsync(
+                $"/admin/realms/{realm}/clients/{clientUuid}/protocol-mappers/models/{id}", body, ct);
+            if (!update.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Could not update the audience mapper on '{ClientId}' (status {Status}).",
+                    clientId, update.StatusCode);
+                return;
+            }
+            _logger.LogInformation("Repointed '{ClientId}' audience mapper at '{Audience}'.", clientId, apiAudience);
+            return;
+        }
+
+        using var create = await _http.PostAsJsonAsync(
+            $"/admin/realms/{realm}/clients/{clientUuid}/protocol-mappers/models",
+            new JsonObject
+            {
+                ["name"] = MapperName,
+                ["protocol"] = "openid-connect",
+                ["protocolMapper"] = "oidc-audience-mapper",
+                ["config"] = config,
+            }, ct);
+        if (!create.IsSuccessStatusCode && create.StatusCode != HttpStatusCode.Conflict)
+        {
+            _logger.LogWarning("Could not add the audience mapper to '{ClientId}' (status {Status}).",
+                clientId, create.StatusCode);
+            return;
+        }
+        _logger.LogInformation("Added the '{Audience}' audience mapper to '{ClientId}'.", apiAudience, clientId);
+    }
+
+    /// <summary>
+    /// Ensures the client that exists only to BE the API's audience.
+    /// </summary>
+    /// <remarks>
+    /// Keycloak's audience mapper names a client, so the audience the API validates has to
+    /// correspond to one. It is disabled for every flow: nothing signs in as it, nothing holds its
+    /// secret, and it issues no tokens. It exists so that "this token was meant for the planner's
+    /// API" is expressible at all, which "account" cannot say because every realm token has it.
+    /// </remarks>
+    public async Task EnsureApiClientAsync(string realm, string clientId, CancellationToken ct)
+    {
+        var clients = await _http.GetFromJsonAsync<JsonArray>(
+            $"/admin/realms/{realm}/clients?clientId={Uri.EscapeDataString(clientId)}", ct) ?? new JsonArray();
+        if (clients.Count > 0)
+        {
+            _logger.LogInformation("API audience client '{ClientId}' already exists.", clientId);
+            return;
+        }
+
+        using var response = await _http.PostAsJsonAsync(
+            $"/admin/realms/{realm}/clients",
+            new JsonObject
+            {
+                ["clientId"] = clientId,
+                ["enabled"] = true,
+                ["protocol"] = "openid-connect",
+                ["description"] = "Audience only. The AgilePlanner API validates tokens against this "
+                                + "client id; nothing authenticates as it.",
+                ["publicClient"] = false,
+                ["bearerOnly"] = true,
+                ["standardFlowEnabled"] = false,
+                ["directAccessGrantsEnabled"] = false,
+                ["serviceAccountsEnabled"] = false,
+            }, ct);
+        await EnsureCreatedAsync(response, $"API audience client '{clientId}'");
+        _logger.LogInformation("Created the API audience client '{ClientId}'.", clientId);
     }
 
     /// <summary>
@@ -261,14 +370,14 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
 
     /// <summary>
     /// Mappers for the Gitea SSO client. Gitea is configured to take the account name from the
-    /// "nickname" claim, which Keycloak does not emit by default — without one it falls back to
+    /// "nickname" claim, which Keycloak does not emit by default - without one it falls back to
     /// the realm username, and for the seeded admin that is "admin", a RESERVED name in Gitea.
     /// <para>
     /// That combination is a 500, not a graceful failure: Gitea only falls back to linking an
     /// existing account by email once creation has failed with "already exists" or "email in
     /// use". "Name is reserved" is neither, so it never reaches the link path and renders its
-    /// error with an empty template. Pointing the claim at the "gitea_username" attribute —
-    /// which the provisioner sets to the local Gitea admin's name for that one user — makes
+    /// error with an empty template. Pointing the claim at the "gitea_username" attribute -
+    /// which the provisioner sets to the local Gitea admin's name for that one user - makes
     /// creation fail with "already exists" instead, and the account links as intended.
     /// </para>
     /// </summary>
@@ -278,101 +387,57 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
     ];
 
     /// <summary>
-    /// Ensures the confidential client Mattermost uses for GitLab-style OAuth SSO. Mattermost
-    /// Team Edition's only SSO reads the OAuth user API expecting id (numeric), username, login,
-    /// email, and name. Keycloak's userinfo already carries email and name; the extra mappers
-    /// here add username, login, and a numeric id sourced from the per-user "mattermost_id"
-    /// attribute (set by <see cref="EnsureUserAttributeAsync"/>).
-    /// <para>
-    /// The tricky part: Mattermost only registers the "gitlab" OAuth provider, and it routes to a
-    /// (non-existent) "openid" provider whenever the configured scope CONTAINS the substring
-    /// "openid" (see getSSOProvider in Mattermost). So Mattermost must be configured with a scope
-    /// that has no "openid" in it (we use "profile email"). But Keycloak's userinfo endpoint
-    /// REJECTS any token that wasn't granted the openid scope ("insufficient_scope: Missing openid
-    /// scope"). We bridge the two by attaching an "openid" client scope to this client as a
-    /// DEFAULT scope: Keycloak then always adds openid to the issued token (so userinfo works)
-    /// even though Mattermost never asks for it (so it keeps the gitlab provider).
-    /// </para>
-    /// If the client already exists its secret is refreshed. The mappers and the default openid
-    /// scope are (re)ensured on every run.
+    /// Mappers for the Grafana SSO client: the realm's roles, in the ID token and at userinfo.
     /// </summary>
-    public async Task EnsureMattermostClientAsync(
-        string realm, string clientId, string clientSecret, CancellationToken ct)
+    /// <remarks>
+    /// Keycloak DOES emit realm roles by default, and that is not enough here. The built-in "realm
+    /// roles" mapper on the `roles` client scope writes `realm_access.roles` into the ACCESS token
+    /// only - "Add to ID token" and "Add to userinfo" are both off. Grafana never sees the access
+    /// token: it reads the ID token and calls userinfo, so without this mapper `realm_access` is
+    /// simply absent from everything it looks at.
+    /// <para>
+    /// The failure is not an error. Grafana's role_attribute_path evaluates against claims that do
+    /// not contain the roles, yields nothing, and with role_attribute_strict on, every sign-in is
+    /// refused - including the administrator's. It reads as "Keycloak is rejecting me" when
+    /// Keycloak has issued a perfectly good token.
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<JsonObject> GrafanaClientMappers() =>
+    [
+        RealmRoleMapper("realm-roles", "realm_access.roles"),
+    ];
+
+    /// <summary>
+    /// A mapper putting the user's realm roles into a claim, everywhere a client might read it.
+    /// </summary>
+    /// <remarks>
+    /// The dot in <paramref name="claim"/> is NOT escaped, deliberately: Keycloak reads an
+    /// unescaped dot as nesting, so "realm_access.roles" produces
+    /// <c>{"realm_access": {"roles": [...]}}</c> - the same shape the built-in mapper produces in
+    /// the access token, and the shape every published example of a Grafana or Gitea role path
+    /// assumes. Escaping it would produce a flat claim literally named "realm_access.roles", and
+    /// every such example would then silently match nothing.
+    /// </remarks>
+    private static JsonObject RealmRoleMapper(string name, string claim) => new()
     {
-        // The username/login claims come from the "mattermost_username" attribute (not the
-        // realm username): "admin" is a reserved route name in Mattermost that would get a
-        // random fallback username, so the provisioner points the attribute at "sysadmin"
-        // for that one user (see ProvisionerWorker.MattermostUsername).
-        var desiredMappers = new[]
+        ["name"] = name,
+        ["protocol"] = "openid-connect",
+        ["protocolMapper"] = "oidc-usermodel-realm-role-mapper",
+        ["config"] = new JsonObject
         {
-            UserAttributeMapper("mattermost-username", "mattermost_username", "username", "String"),
-            UserAttributeMapper("mattermost-login", "mattermost_username", "login", "String"),
-            UserAttributeMapper("mattermost-id", "mattermost_id", "id", "long"),
-        };
-
-        var clients = await _http.GetFromJsonAsync<JsonArray>(
-            $"/admin/realms/{realm}/clients?clientId={Uri.EscapeDataString(clientId)}", ct) ?? new JsonArray();
-
-        string clientUuid;
-        if (clients.Count > 0)
-        {
-            clientUuid = clients[0]!["id"]!.GetValue<string>();
-            var existingRep = (JsonObject)clients[0]!.DeepClone();
-            existingRep["secret"] = clientSecret;
-            using var reset = await _http.PutAsJsonAsync($"/admin/realms/{realm}/clients/{clientUuid}", existingRep, ct);
-            if (!reset.IsSuccessStatusCode)
-            {
-                _logger.LogWarning("Could not update secret for client '{ClientId}' (status {Status}).",
-                    clientId, reset.StatusCode);
-            }
-
-            await ReconcileProtocolMappersAsync(realm, clientUuid, clientId, existingRep, desiredMappers, ct);
-            _logger.LogInformation("Mattermost client '{ClientId}' already exists (mappers reconciled).", clientId);
-        }
-        else
-        {
-            var body = new JsonObject
-            {
-                ["clientId"] = clientId,
-                ["enabled"] = true,
-                ["protocol"] = "openid-connect",
-                ["publicClient"] = false,
-                ["clientAuthenticatorType"] = "client-secret",
-                ["secret"] = clientSecret,
-                ["standardFlowEnabled"] = true,
-                ["directAccessGrantsEnabled"] = false,
-                ["redirectUris"] = new JsonArray("*"),
-                ["webOrigins"] = new JsonArray("*"),
-                ["attributes"] = new JsonObject { ["post.logout.redirect.uris"] = "*" },
-                ["protocolMappers"] = new JsonArray(desiredMappers.Select(m => (JsonNode)m.DeepClone()).ToArray()),
-            };
-
-            using var response = await _http.PostAsJsonAsync($"/admin/realms/{realm}/clients", body, ct);
-            await EnsureCreatedAsync(response, $"mattermost client '{clientId}'");
-            clients = await _http.GetFromJsonAsync<JsonArray>(
-                $"/admin/realms/{realm}/clients?clientId={Uri.EscapeDataString(clientId)}", ct) ?? new JsonArray();
-            clientUuid = clients[0]!["id"]!.GetValue<string>();
-            _logger.LogInformation("Created Mattermost client '{ClientId}'.", clientId);
-        }
-
-        // Attach an "openid" client scope as a DEFAULT scope so every token issued to Mattermost
-        // carries the openid scope Keycloak's userinfo requires, without Mattermost having to
-        // request it (which would flip it onto the unregistered openid provider). See remarks.
-        var openIdScopeId = await EnsureClientScopeAsync(realm, "openid", ct);
-        using var assign = await _http.PutAsync(
-            $"/admin/realms/{realm}/clients/{clientUuid}/default-client-scopes/{openIdScopeId}",
-            content: null, ct);
-        if (!assign.IsSuccessStatusCode && assign.StatusCode != HttpStatusCode.Conflict)
-        {
-            _logger.LogWarning("Could not assign 'openid' default scope to client '{ClientId}' (status {Status}).",
-                clientId, assign.StatusCode);
-        }
-    }
+            ["claim.name"] = claim,
+            ["jsonType.label"] = "String",
+            ["multivalued"] = "true",
+            ["id.token.claim"] = "true",
+            ["access.token.claim"] = "true",
+            ["userinfo.token.claim"] = "true",
+        },
+    };
 
     /// <summary>
     /// Allows custom (unmanaged) user attributes on the realm. Keycloak 24+ enables the
     /// declarative user profile by default, and attributes not declared in it (like our
-    /// "mattermost_id") are silently dropped when set via the admin API unless the realm's
+    /// "gitea_username") are silently dropped when set via the admin API unless the realm's
     /// unmanaged-attribute policy permits them. Idempotent.
     /// </summary>
     public async Task EnsureUnmanagedUserAttributesAsync(string realm, CancellationToken ct)
@@ -402,10 +467,14 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         }
     }
 
-    /// <summary>Sets a single-valued user attribute if it is not already present (kept stable
-    /// once assigned). Used to give each user the numeric "mattermost_id" the Mattermost SSO
-    /// needs.</summary>
-    /// <summary>Assigns a per-user attribute if it has none. Returns true when it wrote one.</summary>
+    /// <summary>
+    /// Sets a single-valued user attribute if it is not already present (kept stable
+    /// once assigned). Used to give each user the "gitea_username" the Gitea SSO
+    /// needs.
+    /// </summary>
+    /// <summary>
+    /// Assigns a per-user attribute if it has none. Returns true when it wrote one.
+    /// </summary>
     public async Task<bool> EnsureUserAttributeAsync(string realm, string userId, string key, string value, CancellationToken ct)
     {
         using var get = await _http.GetAsync($"/admin/realms/{realm}/users/{userId}", ct);
@@ -421,7 +490,7 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         var attributes = rep["attributes"] as JsonObject ?? new JsonObject();
         if (attributes[key] is JsonArray existing && existing.Count > 0)
         {
-            return false; // already assigned — leave it stable
+            return false; // already assigned - leave it stable
         }
         attributes[key] = new JsonArray(value);
         rep["attributes"] = attributes;
@@ -435,7 +504,9 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         return true;
     }
 
-    /// <summary>Ensures a realm role exists; returns its representation.</summary>
+    /// <summary>
+    /// Ensures a realm role exists; returns its representation.
+    /// </summary>
     public async Task<JsonObject> EnsureRealmRoleAsync(string realm, string roleName, CancellationToken ct)
     {
         using var existing = await _http.GetAsync(
@@ -456,7 +527,9 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
         return (await created.Content.ReadFromJsonAsync<JsonObject>(cancellationToken: ct))!;
     }
 
-    /// <summary>Ensures the user exists with the given password; returns the user id.</summary>
+    /// <summary>
+    /// Ensures the user exists with the given password; returns the user id.
+    /// </summary>
     /// <summary>
     /// Every user in the realm, as (id, username) pairs. Paged, because the admin API caps a
     /// single response and silently returns only the first page.
@@ -541,7 +614,7 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
     /// <summary>
     /// A protocol mapper that copies a per-user attribute into a token claim. Used where a
     /// companion service needs a claim the realm does not already emit, or needs a DIFFERENT
-    /// value than the realm's own — see the Gitea and Mattermost clients, both of which reserve
+    /// value than the realm's own - see the Gitea client, which reserves
     /// the name "admin" for their own routes.
     /// </summary>
     private static JsonObject UserAttributeMapper(

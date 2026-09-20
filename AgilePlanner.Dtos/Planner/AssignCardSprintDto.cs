@@ -6,7 +6,9 @@ namespace AgilePlanner.Dtos.Planner
     /// </summary>
     public class AssignCardSprintDto
     {
-        /// <summary>Target sprint; null moves the card to the backlog.</summary>
+        /// <summary>
+        /// Target sprint; null moves the card to the backlog.
+        /// </summary>
         public long? SprintId { get; set; }
     }
 }

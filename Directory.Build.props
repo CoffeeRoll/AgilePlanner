@@ -1,0 +1,57 @@
+﻿<Project>
+
+  <!--
+    Settings every project in this repository shares.
+
+    Here rather than repeated in twelve csproj files because these are not per-project choices:
+    the framework version and the nullable context are properties of the solution. They happened
+    to agree before this file existed, which is not the same as being kept in agreement - a new
+    project is created from a template and inherits whatever the template thought, and nothing
+    would have said otherwise (Specs/CodeQualityReview.md D3).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!--
+    ImplicitUsings is deliberately NOT set here.
+
+    The review assumed all three properties agreed across the solution. Two did; this one did not -
+    six projects enable it and six disable it, and the split is not random. The projects that form
+    the published contract (PluginSdk, PluginSdk.Data, Dtos, DataAccess) disable it, so every using
+    a reader needs is written down in the file: an SDK type whose namespace arrives invisibly from
+    an MSBuild default is harder for a third party to locate, not easier.
+
+    Unifying them is a real decision with a real diff, not a tidy-up, so it stays where it is and
+    stays visible. Left here as a comment rather than silently omitted, because the next person to
+    open this file will wonder the same thing.
+  -->
+
+  <PropertyGroup>
+    <!--
+      Analyzers. `latest` rather than a pinned wave so the rules track the SDK, and warnings stay
+      warnings: this repository has an existing body of code that predates them, and turning them
+      into errors would mean fixing every one of them today or suppressing them in bulk, which is
+      how a warning list becomes decoration.
+    -->
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+
+    <!--
+      On solely because IDE0005 (unused using directive) is not reported during build without it -
+      a long-standing quirk of the compiler, not a choice about shipping XML docs.
+    -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!--
+      ...and the doc-completeness warnings that come with it are suppressed, because they are not
+      the point and there are 4,326 of them. CS1591 fires on every public member without an XML
+      comment; this codebase comments what needs explaining rather than everything, deliberately.
+      Left unsuppressed they would bury the 200-odd diagnostics that do mean something, which is
+      the failure mode described above.
+    -->
+    <NoWarn>$(NoWarn);CS1591;CS1573;CS1574;CS1570;CS1734</NoWarn>
+  </PropertyGroup>
+
+</Project>

@@ -1,10 +1,23 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <Description>The AgilePlanner plugin contract: implement IAgilePlannerPlugin (and typically IResourceProvider) in your own assembly, drop it in the API's plugins directory, and it is loaded at startup. See PLUGINS.md.</Description>
+    <Description>The AgilePlanner plugin contract: implement IAgilePlannerPlugin (and typically IResourceProvider) in your own assembly, and install it from a plugin catalog. See PLUGINS.md in the AgilePlanner repository.</Description>
+
+    <!-- The contract's version, and the backend counterpart of SDK_MAJOR in the frontend SDK
+         (AgilePlanner.WebReact/src/plugin-sdk/contract.ts). Both halves of a plugin are built
+         against one contract, so the two move together.
+
+         Stated explicitly rather than left to default to 1.0.0, because PluginContractVersions
+         compares a plugin's recorded reference against this at load time: an implicit version
+         that never changes makes that check quietly inert. Raise the major when something here
+         changes in a way an existing plugin would not survive. -->
+    <Version>1.0.0</Version>
+
+    <!-- Stated explicitly because the plugin installer shows a license before an administrator
+         confirms an install (Specs/PluginInstallation.md). A package with no license leaves that
+         field blank, and a field that is sometimes blank trains people to skip it. -->
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,13 +26,6 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- The plugin-owned-data helper (AddPluginDbContext / PluginSchema) compiles against EF Core +
-         Npgsql. Versions match the host's; at runtime the host's copies are used (the SDK and Npgsql*
-         are deferred to the host by PluginLoadContext), so DbContext/provider types unify. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.9" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
-  </ItemGroup>
 
   <ItemGroup>
     <!-- IResourceGraph speaks the shared wire DTOs (ResourceLinkDto etc.). AgilePlanner.Dtos is

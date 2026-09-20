@@ -117,6 +117,75 @@ namespace AgilePlanner.ApiService.Repositories
             return result;
         }
 
+        public async Task<IReadOnlyList<ResourceRef>> GetRefsByProviderAsync(long projectId, string provider)
+            => await _refs.Where(r => r.ProjectId == projectId && r.Provider == provider).ToListAsync();
+
+        public async Task<IReadOnlyDictionary<string, IReadOnlyList<ResourceRef>>> GetForSubjectsAsync(
+            long projectId, IReadOnlyCollection<string> subjectUris)
+        {
+            var result = new Dictionary<string, IReadOnlyList<ResourceRef>>();
+            if (subjectUris.Count == 0)
+            {
+                return result;
+            }
+
+            // The subjects' own nodes. Entities join the graph lazily, so a subject that has never
+            // referenced anything simply has no row.
+            var wanted = subjectUris.Distinct().ToList();
+            var subjects = await _refs
+                .Where(r => r.ProjectId == projectId && wanted.Contains(r.Uri))
+                .ToListAsync();
+            if (subjects.Count == 0)
+            {
+                return result;
+            }
+
+            var uriByRefId = subjects.ToDictionary(s => s.Id, s => s.Uri);
+            var subjectIds = uriByRefId.Keys.ToList();
+            var links = await _links
+                .Where(l => subjectIds.Contains(l.SourceRefId) || subjectIds.Contains(l.TargetRefId))
+                .ToListAsync();
+            if (links.Count == 0)
+            {
+                return result;
+            }
+
+            // Both ends, including the subjects themselves: a card referencing another exported
+            // card is an edge whose far end is also in this batch, and dropping it would lose the
+            // most common internal reference there is.
+            var endIds = links
+                .SelectMany(l => new[] { l.SourceRefId, l.TargetRefId })
+                .Where(id => !uriByRefId.ContainsKey(id))
+                .Distinct()
+                .ToList();
+            var others = subjects.Concat(await _refs.Where(r => endIds.Contains(r.Id)).ToListAsync())
+                .ToDictionary(r => r.Id);
+
+            foreach (var link in links)
+            {
+                // An edge between two subjects in the same batch is a reference for each of them,
+                // and the "other" end is the one that is not the subject being filled in.
+                Add(link.SourceRefId, link.TargetRefId);
+                Add(link.TargetRefId, link.SourceRefId);
+            }
+            return result;
+
+            void Add(long subjectId, long otherId)
+            {
+                if (!uriByRefId.TryGetValue(subjectId, out var uri) ||
+                    !others.TryGetValue(otherId, out var other))
+                {
+                    return;
+                }
+                if (!result.TryGetValue(uri, out var list))
+                {
+                    list = new List<ResourceRef>();
+                    result[uri] = list;
+                }
+                ((List<ResourceRef>)list).Add(other);
+            }
+        }
+
         public Task<ResourceLink?> FindLinkAsync(long sourceRefId, long targetRefId, string relation)
             => _links.FirstOrDefaultAsync(l =>
                 l.SourceRefId == sourceRefId && l.TargetRefId == targetRefId && l.Relation == relation);

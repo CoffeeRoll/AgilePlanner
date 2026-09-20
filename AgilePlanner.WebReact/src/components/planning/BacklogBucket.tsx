@@ -1,31 +1,21 @@
-import { useState } from "react";
-import { Button, Stack, TextField } from "@mui/material";
-import { useCreateCardMutation, useGetBacklogQuery, useReorderCardMutation } from "../../store/api";
-import { CardType, type CardDto } from "../../types";
+import { useGetBacklogQuery, useReorderCardMutation } from "../../store/api";
+import { type CardDto } from "../../types";
 import BucketShell, { type BucketProps } from "./BucketShell";
 
 /**
- * The backlog column's bucket: cards with no sprint, with list reordering and a pinned
- * add-item footer. Not collapsible — the backlog is the column.
+ * The backlog column's bucket: cards with no sprint, with list reordering. Not collapsible - the
+ * backlog is the column.
+ *
+ * Adding lives in the column header's "+" rather than a footer box here (Specs/QuickAdd.md D1):
+ * a footer on a long backlog is below the fold, and the box could only ever create one type.
  */
 export default function BacklogBucket({
   projectId,
-  defaultCardType,
   onError,
   ...rest
-}: BucketProps & { projectId: number; defaultCardType: CardType; onError: (e: unknown) => void }) {
+}: BucketProps & { projectId: number; onError: (e: unknown) => void }) {
   const { data: cards = [] } = useGetBacklogQuery(projectId);
-  const [createCard] = useCreateCardMutation();
   const [reorderCard] = useReorderCardMutation();
-  const [title, setTitle] = useState("");
-
-  const add = () => {
-    if (!title.trim()) return;
-    createCard({ projectId, title: title.trim(), type: defaultCardType })
-      .unwrap()
-      .then(() => setTitle(""))
-      .catch(onError);
-  };
 
   const inBacklog = (c: CardDto) => (c.sprintId ?? null) === null;
 
@@ -69,25 +59,6 @@ export default function BacklogBucket({
       {...rest}
       onDrop={dropOnBucket}
       onDropOnCard={dropOnCard}
-      footer={
-        rest.canEdit ? (
-          <Stack direction="row" spacing={1} mt={1.5}>
-            <TextField
-              size="small"
-              fullWidth
-              placeholder="Add a backlog item"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") add();
-              }}
-            />
-            <Button variant="contained" disabled={!title.trim()} onClick={add}>
-              Add
-            </Button>
-          </Stack>
-        ) : undefined
-      }
     />
   );
 }

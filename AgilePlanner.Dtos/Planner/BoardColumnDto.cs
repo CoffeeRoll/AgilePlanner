@@ -8,7 +8,9 @@ namespace AgilePlanner.Dtos.Planner
         public int Position { get; set; }
         public int? WipLimit { get; set; }
 
-        /// <summary>The workflow state this column displays; cards are placed by state.</summary>
+        /// <summary>
+        /// The workflow state this column displays; cards are placed by state.
+        /// </summary>
         public string? MappedState { get; set; }
     }
 }

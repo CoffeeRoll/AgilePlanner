@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -9,24 +9,26 @@ using System.Security.Claims;
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// The plugin data-access enforcement rule (Specs/PluginDataAccess.md §B). These pin the two
+/// The plugin data-access enforcement rule (Specs/PluginDataAccess.md section B). These pin the two
 /// properties the whole design rests on:
 /// <list type="number">
 ///   <item>a plugin acting AS A USER can never exceed that user's own rights;</item>
-///   <item>authority follows the record's OWNING project — seeing a record from a program subtree,
+///   <item>authority follows the record's OWNING project - seeing a record from a program subtree,
 ///     a public project, or a graph link never confers rights over it.</item>
 /// </list>
 /// </summary>
 public class PluginAuthorizerTests
 {
     // A worked topology, mirroring the shapes core actually supports:
-    //   1  the plugin's own project      — user is an editing member
-    //   2  a sibling project             — user is not a member at all
-    //   3  a child of a program          — user can READ via program membership, not edit
-    //   4  a public project              — user can READ (public), not edit
+    //   1  the plugin's own project      - user is an editing member
+    //   2  a sibling project             - user is not a member at all
+    //   3  a child of a program          - user can READ via program membership, not edit
+    //   4  a public project              - user can READ (public), not edit
     private const long OwnProject = 1, Sibling = 2, ProgramChild = 3, Public = 4;
 
-    /// <summary>Encodes one scenario's answers; the real service's logic is exercised elsewhere.</summary>
+    /// <summary>
+    /// Encodes one scenario's answers; the real service's logic is exercised elsewhere.
+    /// </summary>
     private sealed class FakeMembers : IProjectMemberService
     {
         public HashSet<long> CanRead { get; init; } = [];
@@ -63,7 +65,9 @@ public class PluginAuthorizerTests
             => Task.FromResult(_systemActor.Contains(projectId));
     }
 
-    /// <summary>The user of the worked topology: edits project 1, reads 3 and 4, can't see 2.</summary>
+    /// <summary>
+    /// The user of the worked topology: edits project 1, reads 3 and 4, can't see 2.
+    /// </summary>
     private static FakeMembers TopologyUser() => new()
     {
         CanWrite = [OwnProject],
@@ -95,7 +99,7 @@ public class PluginAuthorizerTests
     public async Task AsUser_refuses_a_write_where_the_user_can_only_read()
     {
         // Program-subtree and public-project visibility are READ rights. A plugin must not turn
-        // "can see it" into "can change it" — the core case this design exists to prevent.
+        // "can see it" into "can change it" - the core case this design exists to prevent.
         var a = Authorizer(TopologyUser(), new FakeEnablement(OwnProject, ProgramChild, Public), new FakeGrants());
 
         await Assert.ThrowsAsync<PluginAccessDeniedException>(
@@ -155,7 +159,7 @@ public class PluginAuthorizerTests
     public async Task AsPlugin_is_denied_without_the_projects_system_actor_opt_in()
     {
         // Default off (D1): a plugin acting with no user has no human's rights to bound it, so the
-        // project must say yes explicitly — even where a user could have done the same thing.
+        // project must say yes explicitly - even where a user could have done the same thing.
         var a = Authorizer(TopologyUser(), new FakeEnablement(OwnProject), new FakeGrants());
 
         await Assert.ThrowsAsync<PluginAccessDeniedException>(
@@ -166,7 +170,7 @@ public class PluginAuthorizerTests
     public async Task AsPlugin_is_allowed_only_in_projects_that_opted_in()
     {
         // Opted in for project 1 only. Project 2 stays denied even though the plugin is enabled
-        // there — consent does not travel across projects (D2).
+        // there - consent does not travel across projects (D2).
         var a = Authorizer(TopologyUser(), new FakeEnablement(OwnProject, Sibling),
             new FakeGrants(capability: true, systemActorProjects: OwnProject));
 
@@ -179,7 +183,7 @@ public class PluginAuthorizerTests
     public async Task AsPlugin_ignores_the_acting_users_rights_entirely()
     {
         // No user is involved, so a project the "current" user couldn't touch is still reachable
-        // once that project opted in — and one they COULD touch is not, without the opt-in.
+        // once that project opted in - and one they COULD touch is not, without the opt-in.
         var noRights = new FakeMembers();
         var a = Authorizer(noRights, new FakeEnablement(ProgramChild),
             new FakeGrants(capability: true, systemActorProjects: ProgramChild));

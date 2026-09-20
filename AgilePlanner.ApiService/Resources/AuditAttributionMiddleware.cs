@@ -1,5 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Data;
-using Microsoft.AspNetCore.Builder;
+﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using Microsoft.AspNetCore.Http;
 using System.Threading.Tasks;
 
@@ -12,7 +11,7 @@ namespace AgilePlanner.ApiService.Resources;
 /// <remarks>
 /// Done once, centrally, rather than per controller: attribution that each endpoint has to remember
 /// is attribution that will be missing somewhere. Anonymous or unauthenticated requests fall through
-/// to <see cref="AuditActor.System"/> — the context's default — rather than guessing.
+/// to <see cref="AuditActor.System"/> - the context's default - rather than guessing.
 /// </remarks>
 public sealed class AuditAttributionMiddleware(RequestDelegate _next)
 {
@@ -28,12 +27,4 @@ public sealed class AuditAttributionMiddleware(RequestDelegate _next)
 
         await _next(context);
     }
-}
-
-public static class AuditAttributionMiddlewareExtensions
-{
-    /// <summary>Must run AFTER authentication (the principal has to exist) and BEFORE anything that
-    /// writes.</summary>
-    public static IApplicationBuilder UseAuditAttribution(this IApplicationBuilder app)
-        => app.UseMiddleware<AuditAttributionMiddleware>();
 }

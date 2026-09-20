@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using AgilePlanner.PluginSdk;
@@ -6,12 +6,12 @@ using AgilePlanner.PluginSdk;
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// What the system tier actually allows a plugin (Specs/PluginDataAccess.md §C, D3).
+/// What the system tier actually allows a plugin (Specs/PluginDataAccess.md section C, D3).
 /// </summary>
 /// <remarks>
 /// Installing a plugin is the consent event: it is already enabled, serving routes and owning a
 /// database schema, so withholding "may read a card" protected nothing. What these pin is the part
-/// that still has to hold — an admin's decision is never silently recomputed, the irreversible
+/// that still has to hold - an admin's decision is never silently recomputed, the irreversible
 /// capabilities always need a yes, and a plugin asking for MORE keeps what it had.
 /// </remarks>
 public class PluginGrantResolutionTests : IDisposable
@@ -22,20 +22,25 @@ public class PluginGrantResolutionTests : IDisposable
 
     private static CancellationToken Ct => CancellationToken.None;
 
-    /// <summary>PluginCatalog is a process-wide static with no unregister, so every test uses a name
-    /// of its own rather than fighting over one.</summary>
+    /// <summary>
+    /// PluginCatalog is a process-wide static with no unregister, so every test uses a name
+    /// of its own rather than fighting over one.
+    /// </summary>
     private static string RegisterPlugin(string suffix, PluginCapabilityManifest manifest)
     {
         var name = $"Test plugin {suffix}";
-        PluginCatalog.Register(name, typeof(PluginGrantResolutionTests).Assembly, manifest);
+        // The directory only matters to the frontend asset endpoints, which nothing here touches.
+        PluginCatalog.Register(name, typeof(PluginGrantResolutionTests).Assembly, "", manifest);
         return name;
     }
 
     private PluginGrantStore Store() => new(_db);
 
-    /// <summary>Writes the grant rows an earlier approval would have left, without going through
-    /// SetSystemGrantAsync — which clamps to the CURRENT manifest and so can't express "approved
-    /// against an older one".</summary>
+    /// <summary>
+    /// Writes the grant rows an earlier approval would have left, without going through
+    /// SetSystemGrantAsync - which clamps to the CURRENT manifest and so can't express "approved
+    /// against an older one".
+    /// </summary>
     private async Task RecordApprovalAsync(string plugin, string capabilities, string fingerprint)
     {
         _db.SystemSettings.Add(new SystemSetting
@@ -86,7 +91,7 @@ public class PluginGrantResolutionTests : IDisposable
     [Fact]
     public async Task An_admin_can_approve_an_irreversible_capability_explicitly()
     {
-        // Withheld by default, not forbidden — the point is that a person decides.
+        // Withheld by default, not forbidden - the point is that a person decides.
         var plugin = RegisterPlugin("approved-delete", new PluginCapabilityManifest
         {
             Required = [PluginCapabilities.WorkItemsRead, PluginCapabilities.WorkItemsDelete],
@@ -143,7 +148,7 @@ public class PluginGrantResolutionTests : IDisposable
     [Fact]
     public async Task A_capability_the_plugin_no_longer_asks_for_is_dropped()
     {
-        // Grants are a ceiling on what the CURRENT manifest declares — a stale row must not keep
+        // Grants are a ceiling on what the CURRENT manifest declares - a stale row must not keep
         // authorizing something the plugin stopped needing.
         var plugin = RegisterPlugin("shrank", new PluginCapabilityManifest
         {

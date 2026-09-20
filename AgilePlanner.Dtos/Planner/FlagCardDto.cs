@@ -10,7 +10,9 @@ namespace AgilePlanner.Dtos.Planner
 
         public bool? IsBlocked { get; set; }
 
-        /// <summary>Optional note applied when IsBlocked is set to true.</summary>
+        /// <summary>
+        /// Optional note applied when IsBlocked is set to true.
+        /// </summary>
         public string? BlockedReason { get; set; }
     }
 }

@@ -1,11 +1,11 @@
-using AgilePlanner.ApiService.Services;
+﻿using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 namespace AgilePlanner.Tests;
 
 /// <summary>
 /// The subtask parent-legality rule: a subtask may sit under a schedulable container (a Task),
-/// never under an epic/milestone (not schedulable → epic membership stays on EpicId), and the
+/// never under an epic/milestone (not schedulable -> epic membership stays on EpicId), and the
 /// child must be strictly below the parent in level. See Specs/CardTypes.md.
 /// </summary>
 public class CardHierarchyTests
@@ -21,7 +21,7 @@ public class CardHierarchyTests
     [Fact]
     public void Subtask_cannot_go_under_an_epic_or_program_epic()
     {
-        // Epics aren't schedulable, so they're not subtask parents — epic membership is EpicId.
+        // Epics aren't schedulable, so they're not subtask parents - epic membership is EpicId.
         Assert.False(CardHierarchy.CanParent(Info(CardType.Subtask), Info(CardType.Epic)));
         Assert.False(CardHierarchy.CanParent(Info(CardType.Subtask), Info(CardType.ProgramEpic)));
     }
@@ -43,7 +43,7 @@ public class CardHierarchyTests
     [Fact]
     public void A_task_cannot_be_a_subtask_of_a_task()
     {
-        // Same level (10) — a task can't nest under a task; only the lower Subtask level (5) can.
+        // Same level (10) - a task can't nest under a task; only the lower Subtask level (5) can.
         Assert.False(CardHierarchy.CanParent(Info(CardType.Task), Info(CardType.Task)));
     }
 

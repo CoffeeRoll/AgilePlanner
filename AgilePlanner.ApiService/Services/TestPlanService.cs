@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using AutoMapper;
 
 namespace AgilePlanner.ApiService.Services;
 
@@ -20,11 +21,14 @@ public class TestPlanService(
     ITestPlanRepository _testPlans,
     ITestStepTemplateRepository _stepTemplates,
     ITestRunRepository _runs,
-    ILogger<TestPlanService> _logger) : ITestPlanService
+    ILogger<TestPlanService> _logger,
+    IMapper _mapper) : ITestPlanService
 {
     private static readonly JsonSerializerOptions _json = new() { PropertyNameCaseInsensitive = true };
 
-    /// <summary>The content shape stored inside a reusable set's StepsJson.</summary>
+    /// <summary>
+    /// The content shape stored inside a reusable set's StepsJson.
+    /// </summary>
     private sealed record SetStepContent(string? Description, string? ExpectedResult, string? Notes, string? ImageDataUrl);
 
     public async Task<long?> GetProjectIdAsync(long id)
@@ -37,15 +41,17 @@ public class TestPlanService(
         {
             return null;
         }
-        var dto = ToDto(plan);
-        // Steps ride on single-plan GETs only — they carry images and would bloat lists.
+        var dto = _mapper.Map<TestPlanDto>(plan);
+        // Steps ride on single-plan GETs only - they carry images and would bloat lists.
         dto.Steps = (await _testPlans.GetStepsAsync(id)).Select(ToStepDto).ToList();
         return dto;
     }
 
-    /// <summary>The plan's steps flattened for execution: inline steps as-is, reference
+    /// <summary>
+    /// The plan's steps flattened for execution: inline steps as-is, reference
     /// entries expanded into their set's CURRENT steps (so a set edit reaches every run started
-    /// afterwards). Deleted sets are skipped. Used by the run snapshot.</summary>
+    /// afterwards). Deleted sets are skipped. Used by the run snapshot.
+    /// </summary>
     public async Task<IReadOnlyList<TestPlanStepDto>> GetEffectiveStepsAsync(long planId)
     {
         var result = new List<TestPlanStepDto>();
@@ -59,7 +65,7 @@ public class TestPlanService(
             var template = await _stepTemplates.GetByIdAsync(templateId);
             if (template is null)
             {
-                continue; // the set was deleted — nothing to run for this entry
+                continue; // the set was deleted - nothing to run for this entry
             }
             foreach (var c in ParseSet(template.StepsJson))
             {
@@ -87,7 +93,9 @@ public class TestPlanService(
         }
     }
 
-    /// <summary>Replaces the plan's ordered step list (the editor saves it whole).</summary>
+    /// <summary>
+    /// Replaces the plan's ordered step list (the editor saves it whole).
+    /// </summary>
     public async Task<IReadOnlyList<TestPlanStepDto>> SaveStepsAsync(long id, SaveTestPlanStepsDto dto)
     {
         var desired = dto.Steps.Select(s => s.TestStepTemplateId is long templateId
@@ -137,7 +145,7 @@ public class TestPlanService(
 
         return plans.Select(p =>
         {
-            var dto = ToDto(p);
+            var dto = _mapper.Map<TestPlanDto>(p);
             dto.StepCount = stepCount.GetValueOrDefault(p.Id);
             if (runsByPlan.TryGetValue(p.Id, out var planRuns))
             {
@@ -165,7 +173,7 @@ public class TestPlanService(
 
         _logger.LogInformation("Created test plan TST-{Number} in project {ProjectId}",
             plan.Number, plan.ProjectId);
-        return ToDto(plan);
+        return _mapper.Map<TestPlanDto>(plan);
     }
 
     public async Task<TestPlanDto?> UpdateAsync(long id, UpdateTestPlanDto dto)
@@ -181,7 +189,7 @@ public class TestPlanService(
         plan.Status = NormalizeStatus(dto.Status);
         plan.UpdatedAt = DateTime.UtcNow;
 
-        return ToDto(await _testPlans.UpdateAsync(plan));
+        return _mapper.Map<TestPlanDto>(await _testPlans.UpdateAsync(plan));
     }
 
     public Task<bool> DeleteAsync(long id) => _testPlans.DeleteAsync(id);
@@ -200,17 +208,4 @@ public class TestPlanService(
         TestStepTemplateId = s.TestStepTemplateId,
     };
 
-    internal static TestPlanDto ToDto(TestPlan t) => new()
-    {
-        Id = t.Id,
-        ProjectId = t.ProjectId,
-        Number = t.Number,
-        RefCode = $"TST-{t.Number}",
-        Title = t.Title,
-        Body = t.Body,
-        Status = t.Status,
-        CreatedAt = t.CreatedAt,
-        UpdatedAt = t.UpdatedAt,
-        CreatedByName = t.CreatedByName,
-    };
 }

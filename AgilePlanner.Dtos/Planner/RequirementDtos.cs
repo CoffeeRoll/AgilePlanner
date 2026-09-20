@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace AgilePlanner.Dtos.Planner
 {
@@ -8,7 +8,9 @@ namespace AgilePlanner.Dtos.Planner
         public long ProjectId { get; set; }
         public int Number { get; set; }
 
-        /// <summary>Display ref, e.g. "REQ-7".</summary>
+        /// <summary>
+        /// Display ref, e.g. "REQ-7".
+        /// </summary>
         public string RefCode { get; set; } = string.Empty;
 
         public string Title { get; set; } = string.Empty;
@@ -18,10 +20,12 @@ namespace AgilePlanner.Dtos.Planner
         public DateTime UpdatedAt { get; set; }
         public string CreatedByName { get; set; } = string.Empty;
 
-        /// <summary>How many resources this requirement links to (both edge directions) — the
+        /// <summary>
+        /// How many resources this requirement links to (both edge directions) - the
         /// "is anything implementing or documenting this?" signal the browse list filters on.
         /// 0 means the requirement has never referenced anything. Enriched on LIST responses only;
-        /// the editor renders the real references panel instead.</summary>
+        /// the editor renders the real references panel instead.
+        /// </summary>
         public int LinkCount { get; set; }
     }
 

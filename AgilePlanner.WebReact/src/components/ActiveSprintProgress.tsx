@@ -11,12 +11,16 @@ export default function ActiveSprintProgress({ sprint }: { sprint: SprintDto }) 
 
   return (
     <Box>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         Active sprint: <b>{sprint.name}</b>
         {sprint.endDate ? ` · ends ${new Date(sprint.endDate).toLocaleDateString()}` : ""}
       </Typography>
       <LinearProgress variant="determinate" value={pct} sx={{ my: 0.5, height: 6, borderRadius: 3 }} />
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         {done}/{total} pts done · {cards.length} item{cards.length === 1 ? "" : "s"}
       </Typography>
     </Box>

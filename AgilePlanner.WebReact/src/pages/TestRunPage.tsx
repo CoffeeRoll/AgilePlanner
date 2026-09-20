@@ -31,8 +31,8 @@ import { canEditProject } from "../permissions";
 import { RUN_STATUSES, STEP_STATUSES, runStatusInfo, stepStatusInfo, suggestRunStatus } from "../testRunStatus";
 
 /**
- * The manual test runner: work through a run's (snapshotted) steps as a grid — one step per
- * row — marking each passed / failed / partial / skipped with notes, then set the overall
+ * The manual test runner: work through a run's (snapshotted) steps as a grid - one step per
+ * row - marking each passed / failed / partial / skipped with notes, then set the overall
  * outcome. Step outcomes save immediately; the overall status saves from the summary card
  * (with a suggestion computed from the steps). Work items can reference this run by its RUN-n.
  */
@@ -63,7 +63,11 @@ export default function TestRunPage() {
     }
   }, [run]);
 
-  if (!project || !run) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project || !run) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   // A finished run is a record of what happened, not a worksheet: once it has an outcome
   // it's locked, so results can't be rewritten after the fact.
@@ -89,7 +93,7 @@ export default function TestRunPage() {
   const saveSummary = () =>
     updateRun({ id: run.id, body: { status, notes: notes || null } }).unwrap().catch(fail);
 
-  // Back to "in-progress" — the server clears the completion stamp, unlocking the steps.
+  // Back to "in-progress" - the server clears the completion stamp, unlocking the steps.
   const reopen = () =>
     updateRun({ id: run.id, body: { status: "in-progress", notes: run.notes ?? null } })
       .unwrap()
@@ -98,7 +102,14 @@ export default function TestRunPage() {
 
   return (
     <Box>
-      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" mb={0.5}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          flexWrap: "wrap",
+          mb: 0.5
+        }}>
         <Button
           size="small"
           startIcon={<ArrowBackIcon />}
@@ -108,14 +119,23 @@ export default function TestRunPage() {
           Test plans
         </Button>
       </Stack>
-      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" mb={2}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          flexWrap: "wrap",
+          mb: 2
+        }}>
         <Chip variant="outlined" label={run.refCode} />
         <Typography variant="h5" sx={{ overflowWrap: "anywhere" }}>
           {run.planTitle}
         </Typography>
         <Chip size="small" variant="outlined" label={run.planRefCode} />
         <Chip color={runStatusInfo(run.status).color} label={runStatusInfo(run.status).label} />
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           Started {new Date(run.startedAt).toLocaleString()} by {run.createdByName}
           {run.completedAt ? ` · completed ${new Date(run.completedAt).toLocaleString()}` : ""}
         </Typography>
@@ -127,9 +147,11 @@ export default function TestRunPage() {
         </Alert>
       )}
 
-      {/* Steps grid — one step per row */}
+      {/* Steps grid - one step per row */}
       {steps.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           This run has no steps — the plan had none when the run started.
         </Typography>
       ) : (
@@ -155,7 +177,12 @@ export default function TestRunPage() {
                     </Typography>
                   </TableCell>
                   <TableCell sx={{ verticalAlign: "top", minWidth: 180 }}>
-                    <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-wrap" }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "text.secondary",
+                        whiteSpace: "pre-wrap"
+                      }}>
                       {step.expectedResult}
                     </Typography>
                   </TableCell>
@@ -202,7 +229,13 @@ export default function TestRunPage() {
       {/* Overall result */}
       <Paper variant="outlined" sx={{ p: 2, mt: 2 }}>
         <Stack spacing={1.5}>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+              alignItems: "center",
+              flexWrap: "wrap"
+            }}>
             <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
               Overall result
             </Typography>
@@ -212,7 +245,13 @@ export default function TestRunPage() {
           </Stack>
           {canEdit ? (
             <>
-              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{
+                  alignItems: "center",
+                  flexWrap: "wrap"
+                }}>
                 <TextField
                   select
                   size="small"
@@ -257,14 +296,25 @@ export default function TestRunPage() {
               )}
               {isCompleted && canEditProj && (
                 <>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     This run finished {run.completedAt ? new Date(run.completedAt).toLocaleString() : ""} and can no
                     longer be edited. Start a new run from the test plan to test again.
                   </Typography>
                   {isAdmin &&
                     (confirmReopen ? (
-                      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                        <Typography variant="body2" color="warning.main">
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        useFlexGap
+                        sx={{
+                          alignItems: "center",
+                          flexWrap: "wrap"
+                        }}>
+                        <Typography variant="body2" sx={{
+                          color: "warning.main"
+                        }}>
                           Reopen {run.refCode} for editing? Its completion time will be cleared.
                         </Typography>
                         <Button size="small" variant="contained" color="warning" disabled={savingRun} onClick={() => void reopen()}>
@@ -289,7 +339,9 @@ export default function TestRunPage() {
       </Paper>
 
       <Divider sx={{ my: 2 }} />
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         Work items can reference this run as {run.refCode} — open a task, type it into the
         References panel, and the run (with its live status) links up.{" "}
         <Link component={RouterLink} to={`/projects/${projectId}/testplans`}>
@@ -317,7 +369,12 @@ function StepNotes({
 
   if (!canEdit) {
     return value ? (
-      <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-wrap" }}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          whiteSpace: "pre-wrap"
+        }}>
         {value}
       </Typography>
     ) : null;

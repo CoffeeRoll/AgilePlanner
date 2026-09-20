@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories;
+﻿using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
@@ -15,8 +15,8 @@ namespace AgilePlanner.Tests;
 /// <remarks>
 /// The gap these close: Keycloak is the user directory, but the app keeps its own Users row
 /// joined by the identity provider's subject, and nothing created that row outside the
-/// installer's seeding. A person added in Keycloak could authenticate and then not exist — no
-/// profile, absent from every picker, 404 from "users/me" — with no way to fix it from inside
+/// installer's seeding. A person added in Keycloak could authenticate and then not exist - no
+/// profile, absent from every picker, 404 from "users/me" - with no way to fix it from inside
 /// the product.
 /// </remarks>
 public class UserProvisioningTests : IDisposable
@@ -30,7 +30,8 @@ public class UserProvisioningTests : IDisposable
         new UserRepository(_db),
         new ProjectRepository(_db),
         new ProjectGraphCache(new ProjectRepository(_db)),
-        NullLogger<ProjectMemberService>.Instance);
+        NullLogger<ProjectMemberService>.Instance,
+        TestMapper.Instance);
 
     private static ClaimsPrincipal Principal(params (string Type, string Value)[] claims) =>
         new(new ClaimsIdentity(claims.Select(c => new Claim(c.Type, c.Value)), "test"));
@@ -58,7 +59,9 @@ public class UserProvisioningTests : IDisposable
         Assert.Equal("Doe", user.LastName);
     }
 
-    /// <summary>Provisioning is identity only — it must not hand out any access.</summary>
+    /// <summary>
+    /// Provisioning is identity only - it must not hand out any access.
+    /// </summary>
     [Fact]
     public async Task A_provisioned_user_gets_no_memberships_and_no_creator_rights()
     {
@@ -81,7 +84,9 @@ public class UserProvisioningTests : IDisposable
         Assert.Single(_db.Users);
     }
 
-    /// <summary>A rename in Keycloak must follow the subject, not create a second person.</summary>
+    /// <summary>
+    /// A rename in Keycloak must follow the subject, not create a second person.
+    /// </summary>
     [Fact]
     public async Task A_renamed_user_keeps_their_profile()
     {
@@ -117,7 +122,7 @@ public class UserProvisioningTests : IDisposable
     }
 
     /// <summary>
-    /// A profile that predates having a subject — imported by hand, say — is claimed by the
+    /// A profile that predates having a subject - imported by hand, say - is claimed by the
     /// person it belongs to rather than duplicated alongside them.
     /// </summary>
     [Fact]
@@ -141,7 +146,7 @@ public class UserProvisioningTests : IDisposable
     }
 
     /// <summary>
-    /// Email is the one claim with no substitute — it is a required column and the fallback for
+    /// Email is the one claim with no substitute - it is a required column and the fallback for
     /// a missing username. Without it, resolve to nothing rather than persist a placeholder
     /// identity that would later have to be untangled from a real one.
     /// </summary>
@@ -170,7 +175,9 @@ public class UserProvisioningTests : IDisposable
         Assert.Equal("jane@example.com", _db.Users.Single().Username);
     }
 
-    /// <summary>An anonymous or subject-less principal is nobody, and creates nobody.</summary>
+    /// <summary>
+    /// An anonymous or subject-less principal is nobody, and creates nobody.
+    /// </summary>
     [Fact]
     public async Task A_principal_without_a_subject_provisions_nothing()
     {

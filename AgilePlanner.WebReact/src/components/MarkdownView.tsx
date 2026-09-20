@@ -44,7 +44,9 @@ function MermaidDiagram({ code }: { code: string }) {
   if (error) {
     return (
       <Box sx={{ my: 1 }}>
-        <Typography variant="caption" color="error" display="block">
+        <Typography variant="caption" color="error" sx={{
+          display: "block"
+        }}>
           Mermaid: {error}
         </Typography>
         <Box component="pre" sx={{ bgcolor: "board.cell", p: 1.5, borderRadius: 1, overflowX: "auto" }}>
@@ -55,9 +57,14 @@ function MermaidDiagram({ code }: { code: string }) {
   }
   if (!svg) {
     return (
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block", my: 1 }}>
-        Rendering diagram…
-      </Typography>
+      <Typography
+        variant="caption"
+        sx={{
+          color: "text.secondary",
+          display: "block",
+          my: 1
+        }}>Rendering diagram…
+              </Typography>
     );
   }
   // The SVG comes from mermaid's own renderer (securityLevel "strict" sanitizes labels).
@@ -66,7 +73,7 @@ function MermaidDiagram({ code }: { code: string }) {
 
 /**
  * The app's shared rich-text renderer: GitHub-flavored markdown (tables, task lists,
- * strikethrough) plus LaTeX math ($…$ / $$…$$ via KaTeX) and ```mermaid diagrams — used by
+ * strikethrough) plus LaTeX math ($...$ / $$...$$ via KaTeX) and ```mermaid diagrams - used by
  * requirement docs, the inline wiki view, and task descriptions. Links open in a new tab so
  * reading flows aren't lost.
  */
@@ -108,7 +115,9 @@ export default function MarkdownView({ children }: { children: string }) {
               {linkChildren}
             </a>
           ),
-          code: ({ className, children: codeChildren, ...props }) => {
+          // ref is dropped rather than spread: react-markdown types it as React 19's
+          // removed LegacyRef, which no longer assigns to a <code> element.
+          code: ({ className, children: codeChildren, ref: _ref, ...props }) => {
             const language = /language-(\w+)/.exec(className ?? "")?.[1];
             if (language === "mermaid") {
               return <MermaidDiagram code={String(codeChildren).trim()} />;

@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories;
+﻿using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
@@ -37,7 +37,9 @@ public class ArchiveRestoreTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    /// <summary>Mirrors the seed: Task can hold subtasks yet its KIND is WorkItem.</summary>
+    /// <summary>
+    /// Mirrors the seed: Task can hold subtasks yet its KIND is WorkItem.
+    /// </summary>
     private static CardTypeDefinition Type(long id, string name, CardTypeKind kind, bool canContain) => new()
     {
         Id = id,
@@ -176,7 +178,7 @@ public class ArchiveRestoreTests : IDisposable
     [Fact]
     public async Task A_restored_card_keeps_its_ref_number()
     {
-        // Numbers are never reissued — GetMaxNumberAsync counts soft-deleted rows precisely so a
+        // Numbers are never reissued - GetMaxNumberAsync counts soft-deleted rows precisely so a
         // restored card cannot collide with one created while it was away. Restore is the first
         // feature that would notice if that changed.
         var deleted = AddCard(deleted: true);

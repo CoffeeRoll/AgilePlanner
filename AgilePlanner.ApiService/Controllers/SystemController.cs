@@ -3,6 +3,7 @@ using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using AgilePlanner.Dtos.Account;
+using AgilePlanner.Dtos.Plugins;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,7 +18,7 @@ namespace AgilePlanner.ApiService.Controllers;
 
 /// <summary>
 /// System-level administration, restricted to system admins (the Keycloak realm role
-/// "admin" — held by the seeded default admin). Today: dynamically loaded plugins and their
+/// "admin" - held by the seeded default admin). Today: dynamically loaded plugins and their
 /// enable/disable toggles, which take effect immediately (the PluginGate filters per request).
 /// </summary>
 [ApiController]
@@ -28,7 +29,9 @@ public class SystemController(
     IEnumerable<IResourceProvider> allProviders,
     Resources.PluginGrantStore grants) : PlannerControllerBase
 {
-    /// <summary>Projects a catalogued plugin plus its capability request and approval state.</summary>
+    /// <summary>
+    /// Projects a catalogued plugin plus its capability request and approval state.
+    /// </summary>
     private async Task<PluginStateDto> ToDtoAsync(Resources.LoadedPlugin plugin, bool enabled, CancellationToken ct)
     {
         var manifest = plugin.Capabilities;
@@ -38,7 +41,9 @@ public class SystemController(
             Name = plugin.Name,
             AssemblyName = plugin.AssemblyName,
             Enabled = enabled,
-            // The unfiltered provider set — the gate would hide disabled plugins' providers.
+            // Three parts: assembly versions are always four, and the fourth is noise here.
+            Version = plugin.Assembly.GetName().Version?.ToString(3),
+            // The unfiltered provider set - the gate would hide disabled plugins' providers.
             ProviderKeys = allProviders
                 .Where(p => p.GetType().Assembly == plugin.Assembly)
                 .Select(p => p.Key)
@@ -47,7 +52,7 @@ public class SystemController(
             OptionalCapabilities = manifest?.Optional.ToList() ?? [],
             RequiresSystemActor = manifest?.RequiresSystemActor ?? false,
             CapabilityRationale = manifest?.Rationale,
-            // What the plugin can ACTUALLY use, not the raw stored row — an unreviewed plugin holds
+            // What the plugin can ACTUALLY use, not the raw stored row - an unreviewed plugin holds
             // its install grant, and a page that showed those as ungranted would contradict the
             // authorizer.
             GrantedCapabilities = [.. await grants.SystemApprovedAsync(plugin.Name, ct)],
@@ -113,7 +118,7 @@ public class SystemController(
     /// <summary>
     /// Approves what a plugin may do with core data. Approval is recorded against the plugin's
     /// CURRENT capability request, so an upgrade that starts asking for more cannot inherit this
-    /// consent — it needs approving again (Specs/PluginDataAccess.md §C).
+    /// consent - it needs approving again (Specs/PluginDataAccess.md section C).
     /// </summary>
     [HttpPut("plugins/{name}/grants")]
     public async Task<IActionResult> SetPluginGrants(string name, SetPluginGrantsDto dto)
@@ -159,6 +164,58 @@ public class SystemController(
         }
         var updated = await users.SetCreatorPermissionsAsync(id, dto);
         return updated is null ? NotFound() : Ok(updated);
+    }
+
+    // ---- System health (Specs/Telemetry.md) ----
+
+    /// <summary>
+    /// Everything the System health tab renders, in one call.
+    /// </summary>
+    /// <remarks>
+    /// One endpoint rather than one per panel. The panels are read together, the expensive part is
+    /// reaching Prometheus at all, and a page that fires eight requests takes eight timeouts to
+    /// report that the metrics store is down.
+    /// </remarks>
+    [HttpGet("health")]
+    public async Task<IActionResult> GetSystemHealth([FromServices] SystemHealthReader reader)
+    {
+        if (!SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
+        return Ok(await reader.ReadAsync(HttpContext.RequestAborted));
+    }
+
+    /// <summary>
+    /// Turns the System health tab on or off for this instance.
+    /// </summary>
+    /// <remarks>
+    /// This governs the VIEW, and nothing else. Collection is decided by the chart and read once at
+    /// startup, so an administrator cannot switch it on from here - which is exactly why the
+    /// endpoint above reports whether it was configured rather than leaving the tab to imply it
+    /// (Specs/Telemetry.md section 7).
+    /// </remarks>
+    [HttpPut("health")]
+    public async Task<IActionResult> SetSystemHealthEnabled(
+        SetSystemHealthEnabledDto dto, [FromServices] SystemHealthReader reader)
+    {
+        if (!SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
+        var setting = await db.SystemSettings
+            .FirstOrDefaultAsync(s => s.Key == SystemHealthReader.SettingKey);
+        if (setting is null)
+        {
+            setting = new SystemSetting { Key = SystemHealthReader.SettingKey };
+            db.SystemSettings.Add(setting);
+        }
+        setting.Value = dto.Enabled ? "true" : "false";
+        setting.UpdatedAt = DateTime.UtcNow;
+        setting.UpdatedByName = CurrentUser;
+        await db.SaveChangesAsync();
+
+        return Ok(await reader.ReadAsync(HttpContext.RequestAborted));
     }
 
     private async Task<HashSet<string>> DisabledPluginNamesAsync()

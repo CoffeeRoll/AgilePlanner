@@ -78,7 +78,7 @@ public partial class TestRunResourceProvider(ITestRunRepository _runs) : IResour
         Provider = ProviderKey,
         Kind = "testrun",
         Uri = $"agileplanner://testrun/{run.Id}",
-        Title = $"RUN-{run.Number} · test run ({run.CreatedAt:yyyy-MM-dd})",
+        Title = $"RUN-{run.Number} - test run ({run.CreatedAt:yyyy-MM-dd})",
         ExternalId = run.Id.ToString(),
         Status = run.Status,
         Synced = true,

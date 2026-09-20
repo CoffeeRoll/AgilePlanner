@@ -1,0 +1,280 @@
+/**
+ * Work items, their types, links and comments. The largest group, because a card is what the app is mostly about.
+ *
+ * Split out of a single 1,094-line `types.ts` (Specs/CodeQualityReview.md D4). `types.ts` still
+ * re-exports every name, so this is a change to where things live and not to how they are imported.
+ */
+
+export enum CardType {
+  Task = 0,
+  Bug = 1,
+  Story = 2,
+  Epic = 3,
+  Feature = 4,
+  /** Program-level epic (Program projects only). */
+  ProgramEpic = 5,
+  /** Single-date marker on the program timeline (Program projects only). */
+  Milestone = 6,
+  /** A child item decomposing a Task (via CardDto.parentId); not schedulable on its own. */
+  Subtask = 7,
+}
+
+/**
+ * A card type and its capabilities (from GET projects/{id}/card-types). Built-ins today; custom
+ * types arrive later. Behavior should be gated by these flags rather than by checking a specific
+ * `CardType` - that's the whole point of the card-types refactor (see Specs/CardTypes.md).
+ */
+export interface CardTypeDefinitionDto {
+  /** Matches CardDto.type. */
+  type: CardType;
+  name: string;
+  /** Chip color (hex). */
+  color: string;
+  /** "WorkItem" | "Container" | "Marker". */
+  kind: "WorkItem" | "Container" | "Marker";
+  isBuiltIn: boolean;
+  schedulable: boolean;
+  timelineMarker: boolean;
+  canContainChildren: boolean;
+  rollUpCompletion: boolean;
+  level: number | null;
+}
+
+/** Create/edit payload for a project's custom card type (project admins). On create the base
+ * `kind` presets capabilities; on edit only name and color change. */
+export interface UpsertCardTypeDto {
+  name: string;
+  /** Chip color as a hex string (e.g. "#5C6BC0"). */
+  color?: string | null;
+  /** "WorkItem" | "Container" | "Marker" - used on create to preset capabilities. */
+  kind?: "WorkItem" | "Container" | "Marker" | null;
+}
+
+export interface CardDto {
+  id: number;
+  projectId: number;
+  boardId?: number | null;
+  columnId?: number | null;
+  swimlaneId?: number | null;
+  sprintId?: number | null;
+  number: number;
+  projectKey: string;
+  epicId?: number | null;
+  epicTitle?: string | null;
+  epicColor?: string | null;
+  /** Subtask parent (a Task in the same project), if this card is a subtask. */
+  parentId?: number | null;
+  parentTitle?: string | null;
+  programEpicId?: number | null;
+  programEpicTitle?: string | null;
+  color?: string | null;
+  /** Free-form labels (normalized server-side). */
+  tags: string[];
+  title: string;
+  description?: string | null;
+  /** The card's type id - a built-in `CardType` value or a custom type's row id. Render the chip
+   * from `typeName`/`typeColor`; only compare to `CardType` members for built-in-specific UI. */
+  type: CardType;
+  /** The type's display name (enriched) - "Task", "Spike", ... */
+  typeName: string;
+  /** The type's chip color as a hex string (enriched). */
+  typeColor: string;
+  /** Type capabilities (enriched server-side). Gate behavior on these, not on `type`, so custom
+   * types behave correctly. See Specs/CardTypes.md. */
+  schedulable: boolean;
+  timelineMarker: boolean;
+  canContainChildren: boolean;
+  /** Workflow state name. Cards start in "New"; "Closed" means complete. */
+  state: string;
+  priority?: number | null;
+  sortOrder?: number | null;
+  storyPoints?: number | null;
+  /** Optional time tracking, in minutes. */
+  allocatedMinutes?: number | null;
+  spentMinutes?: number | null;
+  completedAt?: string | null;
+  /** Optional planned start/due dates (timeline planning). */
+  startDate?: string | null;
+  dueDate?: string | null;
+  /** Attention flag and blocked status (set via the board's context menu). */
+  isFlagged: boolean;
+  isBlocked: boolean;
+  blockedReason?: string | null;
+  assignedUserId?: string | null;
+  assignedUserName?: string | null;
+  assignedUserImageUrl?: string | null;
+  commentCount: number;
+  /** For a CONTAINER card (epic or custom container): how much work sits inside it. Enriched by
+   * the epics endpoint only - 0 everywhere else. Direct members only, so a subtask counts toward
+   * its parent rather than its parent's epic. See Specs/EpicsPage.md. */
+  itemCount: number;
+  doneItemCount: number;
+  totalPoints: number;
+  donePoints: number;
+  /** Who deleted this and when, from the audit trail. Enriched by the archive endpoint only;
+   * null for rows deleted before the trail existed - show "deleted" without a name. */
+  deletedByName?: string | null;
+  deletedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  createdByName: string;
+  /** Plugin state as raw JSON keyed by plugin key (contributed field values, hook data). */
+  pluginState?: string | null;
+}
+
+export interface CardLinkDto {
+  id: number;
+  linkTypeId: number;
+  sourceCardId: number;
+  sourceRef: string;
+  sourceTitle: string;
+  targetCardId: number;
+  targetRef: string;
+  targetTitle: string;
+}
+
+export interface CreateCardLinkDto {
+  sourceCardId: number;
+  targetCardId: number;
+  linkTypeId: number;
+}
+
+export interface LinkTypeDto {
+  id: number;
+  forwardLabel: string;
+  reverseLabel: string;
+  isBuiltIn: boolean;
+}
+
+export interface CreateLinkTypeDto {
+  forwardLabel: string;
+  reverseLabel: string;
+}
+
+/** The Epics browse response: container cards plus the work belonging to none of them. */
+export interface EpicsResultDto {
+  epics: CardDto[];
+  unassignedItemCount: number;
+  unassignedDoneItemCount: number;
+  unassignedTotalPoints: number;
+  unassignedDonePoints: number;
+}
+
+export interface CardCommentDto {
+  id: number;
+  cardId: number;
+  body: string;
+  authorName: string;
+  createdAt: string;
+}
+
+export interface CreateCardDto {
+  projectId: number;
+  boardId?: number | null;
+  columnId?: number | null;
+  swimlaneId?: number | null;
+  sprintId?: number | null;
+  epicId?: number | null;
+  /** Subtask parent (a Task in the same project), when creating a subtask. */
+  parentId?: number | null;
+  /** Parent Program Epic (required for epics in a project under a program). */
+  programEpicId?: number | null;
+  color?: string | null;
+  /** Free-form labels (normalized server-side). */
+  tags?: string[] | null;
+  title: string;
+  description?: string | null;
+  type: CardType;
+  priority?: number | null;
+  storyPoints?: number | null;
+  assignedUserId?: string | null;
+  /** Optional planned start/due dates (program items created on the timeline). */
+  startDate?: string | null;
+  dueDate?: string | null;
+}
+
+export interface UpdateCardDto {
+  boardId?: number | null;
+  columnId?: number | null;
+  swimlaneId?: number | null;
+  sprintId?: number | null;
+  epicId?: number | null;
+  /** Parent Program Epic (required for epics in a project under a program). */
+  programEpicId?: number | null;
+  color?: string | null;
+  /** Free-form labels. Full-replace; null or omitted clears them. */
+  tags?: string[] | null;
+  title: string;
+  description?: string | null;
+  type: CardType;
+  /** Workflow state name; null/omitted leaves it unchanged. */
+  state?: string | null;
+  priority?: number | null;
+  sortOrder?: number | null;
+  storyPoints?: number | null;
+  /** Optional time tracking, in minutes. Full-replace (null clears). */
+  allocatedMinutes?: number | null;
+  spentMinutes?: number | null;
+  /** Planned start/due dates - full-replace like most fields here; round-trip current values. */
+  startDate?: string | null;
+  dueDate?: string | null;
+  assignedUserId?: string | null;
+  /** Plugin-contributed field values: contributor key -> field key -> value. Omitted leaves
+   * plugin state unchanged; empty values clear the stored field. */
+  pluginFields?: Record<string, Record<string, string | null>> | null;
+}
+
+/** One page of advanced-search results (GET cards/query). */
+export interface QueryCardsResultDto {
+  /** Total matches before paging. */
+  total: number;
+  items: CardDto[];
+}
+
+/** One plugin's contributed card fields (rendered generically by the card editor). */
+export interface CardFieldContributorDto {
+  provider: string;
+  providerName: string;
+  fields: CardFieldDefinitionDto[];
+}
+
+export interface CardFieldDefinitionDto {
+  key: string;
+  label: string;
+  /** "text" | "number" | "date" | "select" */
+  type: string;
+  options?: string[] | null;
+  placeholder?: string | null;
+}
+
+/** Context-menu markers: each field applies only when non-null. */
+export interface FlagCardDto {
+  isFlagged?: boolean | null;
+  isBlocked?: boolean | null;
+  /** Optional note applied when isBlocked is set to true. */
+  blockedReason?: string | null;
+}
+
+/** Timeline drag: sets only the planned start/due dates (null clears). */
+export interface ScheduleCardDto {
+  startDate?: string | null;
+  dueDate?: string | null;
+}
+
+/** Reorder within the project ordering: set exactly one of the two (before wins). */
+export interface ReorderCardDto {
+  beforeCardId?: number | null;
+  afterCardId?: number | null;
+}
+
+export interface MoveCardDto {
+  columnId?: number | null;
+  swimlaneId?: number | null;
+  /** Position within the target cell; null keeps the card's current sort order. */
+  targetIndex?: number | null;
+}
+
+export interface CreateCommentDto {
+  cardId: number;
+  body: string;
+}

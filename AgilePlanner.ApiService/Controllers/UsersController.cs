@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Account;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,10 +12,10 @@ namespace AgilePlanner.ApiService.Controllers;
 [Route("api/v1/users")]
 public class UsersController(
     IUserService svc,
-    IProjectMemberService members) : ControllerBase
+    IProjectMemberService members) : PlannerControllerBase
 {
     // With search/limit this is a capped typeahead query; without them it returns everything
-    // (kept for legacy callers — the SPA always passes a limit).
+    // (kept for legacy callers - the SPA always passes a limit).
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] string? search, [FromQuery] int? limit)
     {
@@ -36,8 +36,8 @@ public class UsersController(
     [HttpGet("me")]
     public async Task<IActionResult> Me()
     {
-        // Resolve robustly (the JWT 'sub' may be remapped to NameIdentifier). Return NotFound —
-        // not 401 — when the token is valid but no app user matches, so callers don't treat a
+        // Resolve robustly (the JWT 'sub' may be remapped to NameIdentifier). Return NotFound -
+        // not 401 - when the token is valid but no app user matches, so callers don't treat a
         // missing profile row as "signed out".
         var userId = await members.ResolveUserIdAsync(User);
         if (userId is null)

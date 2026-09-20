@@ -50,7 +50,7 @@ describe("filterSortRequirements", () => {
   it("searches ref, title, and body", () => {
     expect(ids(filterSortRequirements(all, opts({ search: "REQ-9" })))).toEqual([3]);
     expect(ids(filterSortRequirements(all, opts({ search: "audit" })))).toEqual([2]);
-    // Body text is searched — the detail lives there.
+    // Body text is searched - the detail lives there.
     expect(ids(filterSortRequirements(all, opts({ search: "corporate idp" })))).toEqual([1]);
   });
 
@@ -80,7 +80,7 @@ describe("filterSortRequirements", () => {
   });
 
   it("sorts by status in lifecycle order, not alphabetically", () => {
-    // draft → in-review → approved → implemented → obsolete
+    // draft -> in-review -> approved -> implemented -> obsolete
     expect(ids(filterSortRequirements(all, opts({ sort: "status", descending: false })))).toEqual([2, 1, 3]);
   });
 

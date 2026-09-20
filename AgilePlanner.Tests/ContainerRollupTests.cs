@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories;
+﻿using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
@@ -15,7 +15,7 @@ public class ContainerRollupTests : IDisposable
     private const long OtherProject = 2;
 
     // Arbitrary non-zero ids: the roll-up reads a type's CAPABILITY FLAGS, never its id, so the
-    // real built-in values would add nothing. (Non-zero also matters — EF treats a 0 key as unset
+    // real built-in values would add nothing. (Non-zero also matters - EF treats a 0 key as unset
     // and generates one, and CardType.Task really is 0.)
     private const long TaskType = 10;
     private const long EpicType = 11;
@@ -27,7 +27,7 @@ public class ContainerRollupTests : IDisposable
 
     public ContainerRollupTests()
     {
-        // Task carries CanContainChildren exactly as the real seed does — that is the trap.
+        // Task carries CanContainChildren exactly as the real seed does - that is the trap.
         _db.CardTypeDefinitions.AddRange(
             Type(TaskType, "Task", CardTypeKind.WorkItem, canContain: true),
             Type(EpicType, "Epic", CardTypeKind.Container, canContain: true),
@@ -146,7 +146,7 @@ public class ContainerRollupTests : IDisposable
     [Fact]
     public async Task Work_with_no_epic_lands_in_the_zero_bucket()
     {
-        // The "no epic" bucket, from the same grouping as the epic rows — so the two can never
+        // The "no epic" bucket, from the same grouping as the epic rows - so the two can never
         // disagree about the project's totals.
         AddCard(points: 4);
         AddCard(points: 6, done: true);
@@ -163,7 +163,7 @@ public class ContainerRollupTests : IDisposable
     {
         // The decision Specs/EpicsPage.md left open. Subtasks carry no EpicId, so counting them as
         // work would dump every one into the "no epic" bucket and report work as homeless when it
-        // belongs to its parent — and where the parent is estimated, double-count its breakdown
+        // belongs to its parent - and where the parent is estimated, double-count its breakdown
         // against it.
         var epic = AddCard(EpicType);
         var parent = AddCard(epicId: epic.Id, points: 8);
@@ -199,7 +199,7 @@ public class ContainerRollupTests : IDisposable
     {
         // The shipped bug, from both ends. The built-in Task sets CanContainChildren so it can host
         // subtasks; gating on that flag made every task a "container", so a project with 100 tasks
-        // reported 100 epics — and the same predicate, inverted, excluded every task from the
+        // reported 100 epics - and the same predicate, inverted, excluded every task from the
         // roll-ups, so epic progress counted only bugs and stories.
         var epic = AddCard(EpicType);
         AddCard(TaskType, epicId: epic.Id, points: 5, done: true);

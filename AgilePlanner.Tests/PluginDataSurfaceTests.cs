@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -9,9 +9,9 @@ using System.Security.Claims;
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// The broadened plugin data surface (Specs/PluginDataAccess.md §D–§G). The enforcement RULE is
+/// The broadened plugin data surface (Specs/PluginDataAccess.md section D-section G). The enforcement RULE is
 /// pinned by <see cref="PluginAuthorizerTests"/>; what these pin is that every operation on the
-/// surface actually applies it, against the right project, with the right capability — and that the
+/// surface actually applies it, against the right project, with the right capability - and that the
 /// rails hold.
 /// </summary>
 public class PluginDataSurfaceTests : IDisposable
@@ -36,13 +36,17 @@ public class PluginDataSurfaceTests : IDisposable
     private static readonly ClaimsPrincipal Alice =
         new(new ClaimsIdentity([new Claim(ClaimTypes.Name, "alice")], "test"));
 
-    /// <summary>How a Keycloak bearer token actually arrives: no name claim, only
-    /// <c>preferred_username</c>. Reading Identity.Name alone reports this person as unidentified.</summary>
+    /// <summary>
+    /// How a Keycloak bearer token actually arrives: no name claim, only
+    /// <c>preferred_username</c>. Reading Identity.Name alone reports this person as unidentified.
+    /// </summary>
     private static readonly ClaimsPrincipal BearerBob =
         new(new ClaimsIdentity([new Claim("preferred_username", "bob")], "test"));
 
-    /// <summary>A plugin that may do everything, in a project the user can edit — so a test that
-    /// wants to prove one specific check has to remove exactly one thing.</summary>
+    /// <summary>
+    /// A plugin that may do everything, in a project the user can edit - so a test that
+    /// wants to prove one specific check has to remove exactly one thing.
+    /// </summary>
     private IPluginData Data(
         IEnumerable<string>? capabilities = null,
         long[]? enabledIn = null,
@@ -113,7 +117,7 @@ public class PluginDataSurfaceTests : IDisposable
         var data = Data();
 
         await data.AsUser(Alice).WorkItems.UpdateAsync(10, new UpdateWorkItem { Title = "Renamed" }, Ct);
-        Assert.NotNull(_cards.LastUpdate!.DueDate); // omitted — left alone
+        Assert.NotNull(_cards.LastUpdate!.DueDate); // omitted - left alone
 
         await data.AsUser(Alice).WorkItems.UpdateAsync(10, new UpdateWorkItem { DueDate = (DateTime?)null }, Ct);
         Assert.Null(_cards.LastUpdate!.DueDate); // explicitly cleared
@@ -191,7 +195,7 @@ public class PluginDataSurfaceTests : IDisposable
         await Assert.ThrowsAsync<PluginAccessDeniedException>(
             () => data.AsUser(Alice).Comments.AddAsync(10, "hello", Ct));
 
-        // Reading an item's comments is reading the item — no separate capability to grant.
+        // Reading an item's comments is reading the item - no separate capability to grant.
         Assert.NotNull(await data.AsUser(Alice).Comments.GetForWorkItemAsync(10, Ct));
     }
 
@@ -261,7 +265,7 @@ public class PluginDataSurfaceTests : IDisposable
 
         var page = await Data(members: members).AsUser(Alice).WorkItems.QueryAsync(new WorkItemQuery(), Ct);
 
-        // Narrowed, not refused — a search is scoped to what you can see, and finding nothing
+        // Narrowed, not refused - a search is scoped to what you can see, and finding nothing
         // somewhere you can't look isn't an error.
         Assert.Equal([Home], _cards.LastQuery!.ProjectIds);
         Assert.All(page.Items, i => Assert.Equal(Home, i.ProjectId));
@@ -449,7 +453,7 @@ public class PluginDataSurfaceTests : IDisposable
         var updated = await Data().AsUser(Alice).WorkItems
             .UpdateManyAsync([10, 11, 999], new UpdateWorkItem { StoryPoints = 3 }, Ct);
 
-        Assert.Equal(2, updated.Count); // 999 doesn't exist — skipped, not fatal
+        Assert.Equal(2, updated.Count); // 999 doesn't exist - skipped, not fatal
         Assert.All(updated, c => Assert.Equal(3, c.StoryPoints));
     }
 
@@ -458,7 +462,7 @@ public class PluginDataSurfaceTests : IDisposable
     [Fact]
     public async Task Attaching_a_reference_needs_the_graph_write_capability()
     {
-        // IResourceGraph attaches links with NO permission check — it was written to trust the
+        // IResourceGraph attaches links with NO permission check - it was written to trust the
         // calling plugin's controller. This is the check that used not to exist.
         var data = Data(AllBut(PluginCapabilities.GraphWrite));
 
@@ -483,7 +487,7 @@ public class PluginDataSurfaceTests : IDisposable
     [Fact]
     public async Task Graph_writes_are_refused_in_a_project_the_user_cannot_edit()
     {
-        // graph:write granted, but Alice can only edit Home — the capability is a ceiling, not a
+        // graph:write granted, but Alice can only edit Home - the capability is a ceiling, not a
         // grant of the user's rights.
         await Assert.ThrowsAsync<PluginAccessDeniedException>(
             () => Data().AsUser(Alice).Graph.AttachAsync(
@@ -493,7 +497,7 @@ public class PluginDataSurfaceTests : IDisposable
     [Fact]
     public async Task Refreshing_a_ref_is_authorized_against_the_project_that_owns_the_ref()
     {
-        // A ref id carries no project, so the owner has to be resolved before deciding — the same
+        // A ref id carries no project, so the owner has to be resolved before deciding - the same
         // ownership rule as work items.
         _graph.AddRef(7);
         _resources.Add(7, Foreign);

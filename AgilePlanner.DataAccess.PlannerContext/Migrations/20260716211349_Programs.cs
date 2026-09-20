@@ -30,9 +30,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                 type: "bigint",
                 nullable: true);
 
-            // Parenting is now exclusively program→child (a project may only be parented to
+            // Parenting is now exclusively program->child (a project may only be parented to
             // a Program, managed via the program child endpoints). Pre-Programs installs
-            // could point ParentProjectId at any project for settings inheritance — those
+            // could point ParentProjectId at any project for settings inheritance - those
             // legacy links are invalid under the new rules, so clear them.
             migrationBuilder.Sql("UPDATE \"Projects\" SET \"ParentProjectId\" = NULL WHERE \"ParentProjectId\" IS NOT NULL;");
         }

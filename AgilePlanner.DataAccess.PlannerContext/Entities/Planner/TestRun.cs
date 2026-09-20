@@ -1,4 +1,3 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities;
 using System;
 using System.Collections.Generic;
 
@@ -15,20 +14,30 @@ public class TestRun : AuditableEntity
     public long TestPlanId { get; set; }
     public TestPlan TestPlan { get; set; } = default!;
 
-    /// <summary>Denormalized for project-scoped queries and per-project run numbering.</summary>
+    /// <summary>
+    /// Denormalized for project-scoped queries and per-project run numbering.
+    /// </summary>
     public long ProjectId { get; set; }
 
-    /// <summary>Per-project sequence number; displayed as "RUN-{Number}".</summary>
+    /// <summary>
+    /// Per-project sequence number; displayed as "RUN-{Number}".
+    /// </summary>
     public int Number { get; set; }
 
-    /// <summary>Overall outcome: "in-progress", "passed", "failed", "partial", "aborted".
-    /// Freeform so future workflows can extend it; set by the tester when completing.</summary>
+    /// <summary>
+    /// Overall outcome: "in-progress", "passed", "failed", "partial", "aborted".
+    /// Freeform so future workflows can extend it; set by the tester when completing.
+    /// </summary>
     public string Status { get; set; } = "in-progress";
 
-    /// <summary>Set when the run leaves "in-progress".</summary>
+    /// <summary>
+    /// Set when the run leaves "in-progress".
+    /// </summary>
     public DateTime? CompletedAt { get; set; }
 
-    /// <summary>Tester's closing remarks.</summary>
+    /// <summary>
+    /// Tester's closing remarks.
+    /// </summary>
     public string? Notes { get; set; }
 
     public ICollection<TestRunStep> Steps { get; set; } = [];

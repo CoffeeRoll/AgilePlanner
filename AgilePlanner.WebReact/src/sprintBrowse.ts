@@ -1,19 +1,20 @@
 import { SprintStatus, type SprintDto } from "./types";
+import { ascendingOn } from "./browse";
 
 /** Filter and sort for the sprints browse hub. Pure, so it can be tested without a component. */
 
 export type SprintStatusFilter = "live" | "any" | "active" | "planned" | "completed";
 export type SprintSortKey = "start" | "end" | "name" | "progress" | "items";
 
-/** Text ascends; dates and amounts descend — most recent and biggest first. */
-export const defaultDescending = (key: SprintSortKey) => key !== "name";
+/** Text ascends; dates and amounts descend - most recent and biggest first. */
+export const defaultDescending = ascendingOn<SprintSortKey>(["name"]);
 
 export interface SprintBrowseOptions {
   search: string;
   status: SprintStatusFilter;
   sort: SprintSortKey;
   descending: boolean;
-  /** Restrict to sprints ending in the current month — the "what's about to land" quick filter. */
+  /** Restrict to sprints ending in the current month - the "what's about to land" quick filter. */
   endingThisMonth?: boolean;
 }
 
@@ -40,9 +41,9 @@ export const matchesStatus = (s: SprintDto, filter: SprintStatusFilter): boolean
 };
 
 /**
- * Progress as a fraction 0–1.
+ * Progress as a fraction 0-1.
  *
- * `committedPoints || totalPoints` is the same rule `reports.ts` applies — a completed sprint
+ * `committedPoints || totalPoints` is the same rule `reports.ts` applies - a completed sprint
  * reports the scope it captured, and `||` rather than `??` so a sprint that captured 0 falls back to
  * the live sum instead of reading as an empty sprint. Deliberately ONE implementation: the server
  * sends raw sums and the policy lives here.
@@ -72,7 +73,7 @@ export const endsInMonth = (s: SprintDto, today = new Date()): boolean => {
  *
  * **Sprints missing the sort's date always sort last**, in both directions. The page this replaces
  * ranked only the three status buckets and let the API's order decide the rest, so dateless sprints
- * landed wherever the database felt like — order that looks deliberate and isn't.
+ * landed wherever the database felt like - order that looks deliberate and isn't.
  */
 export function filterSortSprints(sprints: SprintDto[], o: SprintBrowseOptions): SprintDto[] {
   const q = o.search.trim().toLowerCase();
@@ -107,7 +108,7 @@ export function filterSortSprints(sprints: SprintDto[], o: SprintBrowseOptions):
 /**
  * Compares two possibly-missing dates so that MISSING always ends up last once the caller's
  * descending flag has been applied. The flag has to come in because the comparator's result is
- * negated afterwards — pushing nulls "high" would put them first as soon as the sort flips.
+ * negated afterwards - pushing nulls "high" would put them first as soon as the sort flips.
  */
 function compareDates(a: number | null, b: number | null, willBeNegated: boolean): number {
   if (a === null && b === null) return 0;

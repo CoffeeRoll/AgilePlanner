@@ -18,7 +18,7 @@ import { login } from "../auth";
 
 /**
  * Landing page for unauthenticated users: what the app does, how to get started, and the
- * sign-in form. Self-registration is intentionally not offered — accounts are provisioned
+ * sign-in form. Self-registration is intentionally not offered - accounts are provisioned
  * by an administrator.
  */
 export default function WelcomePage() {
@@ -36,13 +36,26 @@ export default function WelcomePage() {
       >
         {/* Hero / getting started */}
         <Box>
-          <Stack direction="row" spacing={1.5} alignItems="center" mb={1}>
+          <Stack
+            direction="row"
+            spacing={1.5}
+            sx={{
+              alignItems: "center",
+              mb: 1
+            }}>
             <ViewKanbanIcon color="primary" sx={{ fontSize: 44 }} />
-            <Typography variant="h3" fontWeight={700} color="primary">
+            <Typography variant="h3" color="primary" sx={{
+              fontWeight: 700
+            }}>
               AgilePlanner
             </Typography>
           </Stack>
-          <Typography variant="h6" color="text.secondary" mb={3}>
+          <Typography
+            variant="h6"
+            sx={{
+              color: "text.secondary",
+              mb: 3
+            }}>
             Plan, track, and deliver work — kanban boards, sprints, epics, and reports in one place.
           </Typography>
 
@@ -84,11 +97,17 @@ export default function WelcomePage() {
 
 function Feature({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
   return (
-    <Stack direction="row" spacing={1.5} alignItems="flex-start">
+    <Stack direction="row" spacing={1.5} sx={{
+      alignItems: "flex-start"
+    }}>
       <Box sx={{ mt: 0.25 }}>{icon}</Box>
       <Box>
-        <Typography fontWeight={600}>{title}</Typography>
-        <Typography variant="body2" color="text.secondary">
+        <Typography sx={{
+          fontWeight: 600
+        }}>{title}</Typography>
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           {text}
         </Typography>
       </Box>
@@ -119,10 +138,17 @@ function LoginCard() {
   return (
     <Card elevation={4} sx={{ width: "100%", maxWidth: 400, justifySelf: { xs: "center", md: "end" } }}>
       <CardContent sx={{ p: 3 }}>
-        <Typography variant="h5" mb={0.5}>
+        <Typography variant="h5" sx={{
+          mb: 0.5
+        }}>
           Sign in
         </Typography>
-        <Typography variant="body2" color="text.secondary" mb={2}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mb: 2
+          }}>
           Use the account provided by your administrator.
         </Typography>
         <form onSubmit={submit}>

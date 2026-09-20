@@ -1,9 +1,10 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
 using System.Threading.Tasks;
+using AgilePlanner.ApiService.Services;
 
 namespace AgilePlanner.ApiService.Controllers;
 
@@ -13,17 +14,15 @@ namespace AgilePlanner.ApiService.Controllers;
 public class ColumnsController(
     IColumnService svc,
     IBoardService boards,
-    IProjectMemberService members) : ControllerBase
+    IProjectMemberService members) : PlannerControllerBase
 {
 
-    private async Task<long?> ProjectIdForBoardAsync(long boardId)
-        => (await boards.GetDtoAsync(boardId))?.ProjectId;
 
     [HttpGet]
     public async Task<IActionResult> GetByBoard([FromQuery] long boardId)
     {
-        var projectId = await ProjectIdForBoardAsync(boardId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        var projectId = await boards.ProjectIdForBoardAsync(boardId);
+        if (!await members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -34,15 +33,24 @@ public class ColumnsController(
     public async Task<IActionResult> Get(long id)
     {
         var dto = await svc.GetDtoAsync(id);
-        return dto is null ? NotFound() : Ok(dto);
+        if (dto is null)
+        {
+            return NotFound();
+        }
+        var projectId = await boards.ProjectIdForBoardAsync(dto.BoardId);
+        if (!await members.CanAccessAsync(projectId, User))
+        {
+            return Forbid();
+        }
+        return Ok(dto);
     }
 
     // Changing board structure (columns) is restricted to project admins.
     [HttpPost]
     public async Task<IActionResult> Create(CreateBoardColumnDto dto)
     {
-        var projectId = await ProjectIdForBoardAsync(dto.BoardId);
-        if (projectId is null || !await members.IsAdminAsync(projectId.Value, User))
+        var projectId = await boards.ProjectIdForBoardAsync(dto.BoardId);
+        if (!await members.IsAdminAsync(projectId, User))
         {
             return Forbid();
         }
@@ -75,7 +83,7 @@ public class ColumnsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message); // board minimums
+            return Invalid(ex.Message); // board minimums
         }
     }
 
@@ -86,7 +94,7 @@ public class ColumnsController(
         {
             return false;
         }
-        var projectId = await ProjectIdForBoardAsync(column.BoardId);
+        var projectId = await boards.ProjectIdForBoardAsync(column.BoardId);
         return projectId is not null && await members.IsAdminAsync(projectId.Value, User);
     }
 }

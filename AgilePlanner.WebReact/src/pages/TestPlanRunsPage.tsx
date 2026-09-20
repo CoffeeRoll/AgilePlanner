@@ -5,10 +5,6 @@ import {
   Box,
   Button,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   IconButton,
   Paper,
   Stack,
@@ -22,7 +18,7 @@ import {
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import {
   useDeleteTestRunMutation,
   useGetProjectQuery,
@@ -33,6 +29,7 @@ import {
 import type { TestRunDto } from "../types";
 import { canEditProject } from "../permissions";
 import { runStatusInfo } from "../testRunStatus";
+import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 
 /** A test plan's run history on its own page: open a run, start a new one, or delete a run. */
 export default function TestPlanRunsPage() {
@@ -70,7 +67,11 @@ export default function TestPlanRunsPage() {
       .catch(fail);
   };
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   return (
     <Box>
@@ -83,7 +84,15 @@ export default function TestPlanRunsPage() {
         {plan ? `${plan.refCode} ${plan.title}` : "Test plan"}
       </Button>
 
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 2
+        }}>
         <Typography variant="h5">Runs</Typography>
         {canEdit && (
           <Tooltip title={hasSteps ? "" : "Add steps before running"}>
@@ -103,10 +112,14 @@ export default function TestPlanRunsPage() {
       )}
 
       {isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : runs.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-          <Typography color="text.secondary">Never run — start one to record step-by-step outcomes.</Typography>
+          <Typography sx={{
+            color: "text.secondary"
+          }}>Never run — start one to record step-by-step outcomes.</Typography>
         </Paper>
       ) : (
         <Paper variant="outlined" sx={{ overflowX: "auto" }}>
@@ -151,20 +164,14 @@ export default function TestPlanRunsPage() {
         </Paper>
       )}
 
-      <Dialog open={confirm != null} onClose={() => setConfirm(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete run?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {confirm?.refCode} and its recorded step results will be permanently removed.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirm(null)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={doDelete}>
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirm != null}
+        title="Delete run?"
+        onCancel={() => setConfirm(null)}
+        onConfirm={doDelete}
+      >
+        {confirm?.refCode} and its recorded step results will be permanently removed.
+      </ConfirmDeleteDialog>
     </Box>
   );
 }

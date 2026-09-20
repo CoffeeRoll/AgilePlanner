@@ -28,11 +28,11 @@ export const refEntry = (templateId: number): DraftStep => ({
 
 export const isRef = (s: DraftStep): boolean => s.templateId != null;
 
-/** Stable comparison key for the dirty check (ignores nothing — id/ref changes count). */
+/** Stable comparison key for the dirty check (ignores nothing - id/ref changes count). */
 export const stepsKey = (steps: DraftStep[]) =>
   JSON.stringify(steps.map((s) => [s.id ?? 0, s.templateId ?? 0, s.description, s.expectedResult, s.notes, s.imageDataUrl]));
 
-/** Serialize steps for a library set (ids/positions dropped — a set is content only). */
+/** Serialize steps for a library set (ids/positions dropped - a set is content only). */
 export function serializeSteps(steps: DraftStep[]): string {
   return JSON.stringify(
     steps.map((s) => ({
@@ -44,7 +44,7 @@ export function serializeSteps(steps: DraftStep[]): string {
   );
 }
 
-/** Parse a library set's stepsJson into fresh (id-less) draft steps. Malformed → empty. */
+/** Parse a library set's stepsJson into fresh (id-less) draft steps. Malformed -> empty. */
 export function parseSetSteps(json: string): DraftStep[] {
   try {
     const parsed: unknown = JSON.parse(json);

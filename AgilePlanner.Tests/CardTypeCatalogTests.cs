@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 namespace AgilePlanner.Tests;
 
@@ -7,7 +7,7 @@ namespace AgilePlanner.Tests;
 /// <see cref="BuiltInCardTypes"/>, plus the base-kind presets a custom type is created from.
 /// Behavior across the app is gated by these, so a silent drift would quietly change what can be
 /// scheduled, contained, or shown on the timeline. (The catalog only layers per-project custom
-/// types on top of this table — those need a database, so they're covered by integration.)
+/// types on top of this table - those need a database, so they're covered by integration.)
 /// </summary>
 public class CardTypeCatalogTests
 {

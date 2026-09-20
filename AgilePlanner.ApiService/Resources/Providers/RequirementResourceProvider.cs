@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using System.Collections.Generic;
@@ -12,7 +12,7 @@ namespace AgilePlanner.ApiService.Resources.Providers;
 /// <summary>
 /// Resolves requirement documents by their "REQ-7" ref (same project). Priority sits between
 /// the card provider and the URL providers; the REQ prefix is reserved, so a project whose key
-/// is literally "REQ" would shadow requirements — an accepted tradeoff.
+/// is literally "REQ" would shadow requirements - an accepted tradeoff.
 /// </summary>
 public partial class RequirementResourceProvider(IRequirementRepository _requirements) : IResourceProvider
 {
@@ -82,7 +82,7 @@ public partial class RequirementResourceProvider(IRequirementRepository _require
         Provider = ProviderKey,
         Kind = "requirement",
         Uri = $"agileplanner://requirement/{requirement.Id}",
-        Title = $"REQ-{requirement.Number} · {requirement.Title}",
+        Title = $"REQ-{requirement.Number} - {requirement.Title}",
         ExternalId = requirement.Id.ToString(),
         Status = requirement.Status,
         Synced = true,

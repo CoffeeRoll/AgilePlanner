@@ -6,6 +6,10 @@
     "module": "ESNext",
     "skipLibCheck": true,
     "moduleResolution": "bundler",
+    // Plugins import the SDK by package specifier so their source is already written the way
+    // it will be once it really is a package. Only the resolution changes later.
+    // Relative rather than via baseUrl, which TypeScript 7 removed.
+    "paths": { "@agileplanner/plugin-sdk": ["./src/plugin-sdk/index.ts"] },
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
@@ -19,5 +23,6 @@
     // Declares the virtual:pwa-register module used by PwaUpdatePrompt.
     "types": ["vite-plugin-pwa/client"]
   },
+  // Plugins live in their own repository; nothing here compiles them.
   "include": ["src", "vite.config.ts"]
 }

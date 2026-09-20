@@ -1,5 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Data;
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -8,14 +7,16 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories;
 
-/// <summary>Who did something to a record, and when.</summary>
+/// <summary>
+/// Who did something to a record, and when.
+/// </summary>
 public readonly record struct AuditActorStamp(string UserName, DateTime At);
 
 /// <summary>
-/// Reads the universal audit trail (Specs/PluginDataAccess.md §F) for attribution.
+/// Reads the universal audit trail (Specs/PluginDataAccess.md section F) for attribution.
 /// </summary>
 /// <remarks>
-/// Deliberately narrow: one batched question — "who last did X to these records?" — rather than a
+/// Deliberately narrow: one batched question - "who last did X to these records?" - rather than a
 /// general audit-query surface. The trail is written for everything; a full log viewer is its own
 /// feature and is still outstanding. This exists so the Archive can say "deleted by alice" instead
 /// of just "deleted".
@@ -24,7 +25,7 @@ public sealed class AuditReader(ApplicationDbContext _db)
 {
     /// <summary>
     /// The most recent actor per entity id for one action, in ONE query. Ids with no entry are
-    /// absent — rows can predate the trail, and callers must render that as "no name" rather than
+    /// absent - rows can predate the trail, and callers must render that as "no name" rather than
     /// guessing at one.
     /// </summary>
     public async Task<IReadOnlyDictionary<long, AuditActorStamp>> LatestAsync(

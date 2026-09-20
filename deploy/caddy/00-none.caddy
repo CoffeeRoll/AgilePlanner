@@ -1,5 +1,0 @@
-# Placeholder so the Caddyfile's `import /etc/caddy/companions/*.caddy` always matches at
-# least one file. Each companion's compose override mounts its own fragment into this
-# directory alongside this one; with no companions deployed, only this file is there.
-#
-# Nothing below — comments alone are a valid Caddyfile fragment.

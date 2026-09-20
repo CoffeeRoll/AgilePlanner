@@ -12,6 +12,7 @@ import {
   ListItem,
   ListItemText,
   MenuItem,
+  Snackbar,
   Stack,
   Switch,
   Tab,
@@ -24,15 +25,20 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import {
   useAddMemberMutation,
   useDeleteProjectMutation,
   useGetMembersQuery,
+  useGetProjectPluginSettingValuesQuery,
   useGetProjectPluginsQuery,
+  useResetProjectPluginSettingValueMutation,
+  useSetProjectPluginSettingValuesMutation,
   useSetProjectPluginSettingsMutation,
   useGetProjectQuery,
+  useGetProjectKeyCheckQuery,
+  useGetProjectsQuery,
   useGetUsersQuery,
   useGetWorkflowQuery,
   useGetCardTypesQuery,
@@ -43,11 +49,17 @@ import {
   useUpdateProjectMutation,
 } from "../store/api";
 import { CardType, ProjectRole, ProjectType, type ProjectPluginDto, type UserDto } from "../types";
-import { cardTypeLabel, projectTypeLabel } from "../labels";
+import PluginSettingsForm from "../components/PluginSettingsForm";
+import { projectTypeLabel } from "../labels";
 import { useDebounced } from "../hooks/useDebounced";
 import UserAvatar from "../components/UserAvatar";
 import ProgramChildrenManager from "../components/ProgramChildrenManager";
 import CardTypesSettings from "../components/CardTypesSettings";
+import { assignedKeyNotice, duplicateNameNotice, takenKeyNotice } from "../projectIdentity";
+import ExportTasksDialog from "../components/transfer/ExportTasksDialog";
+import ImportTasksDialog from "../components/transfer/ImportTasksDialog";
+import SlotHost from "../components/SlotHost";
+import { CoreSlots, type ProjectSettingsSlotContext } from "../plugin-sdk/coreSlots";
 
 const userLabel = (u: UserDto) =>
   u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username;
@@ -69,6 +81,8 @@ export default function ProjectSettingsPage() {
 
   const [tab, setTab] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [addUser, setAddUser] = useState<UserDto | null>(null);
   const [userSearch, setUserSearch] = useState("");
   const [addRole, setAddRole] = useState<ProjectRole>(ProjectRole.Member);
@@ -88,12 +102,29 @@ export default function ProjectSettingsPage() {
     hardWip: false,
     gantt: true,
     testPlans: true,
-    defaultCardType: CardType.Task as CardType,
   });
+  // Identity: the name, the key, and the description. Seeded from the project below.
+  const [name, setName] = useState("");
+  const [keyText, setKeyText] = useState("");
+  const [description, setDescription] = useState("");
   // Plugin names this project turned off (a subset of the system-enabled plugins).
   const [pluginsOff, setPluginsOff] = useState<string[]>([]);
   const { data: projectPlugins = [] } = useGetProjectPluginsQuery(projectId, { skip: !isAdmin });
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Same feedback as the create dialog, from the same helpers, so the two cannot describe the same
+  // situation differently. Renaming asks a slightly different question than naming: this project
+  // is not a duplicate of itself, and its own key is not a collision.
+  const debouncedKey = useDebounced(keyText, 300);
+  const keyChanged = project != null && debouncedKey.trim().toUpperCase() !== project.key;
+  const { data: keyCheck } = useGetProjectKeyCheckQuery(
+    { key: debouncedKey, projectId },
+    { skip: !isAdmin || !keyChanged || !debouncedKey.trim() },
+  );
+  const { data: allProjects = [] } = useGetProjectsQuery();
+  const nameNotice = duplicateNameNotice(name, allProjects, projectId);
+  const keyNotice = takenKeyNotice(keyCheck, keyChanged);
 
   useEffect(() => {
     if (project) {
@@ -112,14 +143,21 @@ export default function ProjectSettingsPage() {
         hardWip: project.enforceWipLimits,
         gantt: project.enableGantt,
         testPlans: project.enableTestPlans,
-        defaultCardType: project.defaultCardType,
       });
       setPluginsOff(project.disabledPlugins ?? []);
+      setName(project.name);
+      setKeyText(project.key);
+      setDescription(project.description ?? "");
     }
   }, [project]);
 
   // Save buttons enable only when something actually changed; after a save the refetched
   // project resets the form, so the button disabling again doubles as the "saved" signal.
+  const identityDirty =
+    project != null &&
+    (name.trim() !== project.name ||
+      keyText.trim().toUpperCase() !== project.key ||
+      description !== (project.description ?? ""));
   const generalDirty =
     project != null &&
     (visibility !== (project.isPublic ? "public" : "members") ||
@@ -136,7 +174,6 @@ export default function ProjectSettingsPage() {
       feat.hardWip !== project.enforceWipLimits ||
       feat.gantt !== project.enableGantt ||
       feat.testPlans !== project.enableTestPlans ||
-      feat.defaultCardType !== project.defaultCardType ||
       pluginsOff.length !== (project.disabledPlugins ?? []).length ||
       pluginsOff.some((n) => !(project.disabledPlugins ?? []).includes(n)));
 
@@ -170,10 +207,29 @@ export default function ProjectSettingsPage() {
           enforceWipLimits: feat.hardWip,
           enableGantt: feat.gantt,
           enableTestPlans: feat.testPlans,
-          defaultCardType: feat.defaultCardType,
           disabledPlugins: pluginsOff,
         },
       }).unwrap();
+    });
+
+  // The name, key and description. Separate from the behaviour save below because changing a key
+  // is a different kind of act from flipping a toggle - it changes how every task here is
+  // referenced - and it deserves its own button and its own confirmation.
+  const saveIdentity = () =>
+    run(async () => {
+      if (!project) return;
+      const result = await updateProject({
+        id: projectId,
+        body: {
+          name: name.trim(),
+          description: description || null,
+          key: keyText.trim() || null,
+          type: project.type,
+        },
+      }).unwrap();
+      // Same race the create dialog has: a key can be taken while this page sits open, and the
+      // server de-dupes rather than failing. Say so rather than letting the field quietly change.
+      setNotice(assignedKeyNotice(keyText.trim() || null, result.key));
     });
 
   const saveBehavior = () =>
@@ -193,7 +249,11 @@ export default function ProjectSettingsPage() {
     });
 
 
-  if (isLoading) return <Typography color="text.secondary">Loading…</Typography>;
+  if (isLoading) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
   if (!project) return <Typography>Project not found.</Typography>;
   if (!isAdmin)
     return (
@@ -207,7 +267,9 @@ export default function ProjectSettingsPage() {
 
   return (
     <Box sx={{ maxWidth: 860 }}>
-      <Typography variant="h4" mb={1}>
+      <Typography variant="h4" sx={{
+        mb: 1
+      }}>
         {project.name} — settings
       </Typography>
 
@@ -223,6 +285,7 @@ export default function ProjectSettingsPage() {
         <Tab label="Members" />
         <Tab label="Workflows" />
         <Tab label="Card types" />
+        <Tab label="Import & export" />
         <Tab label="Danger zone" />
       </Tabs>
 
@@ -236,7 +299,7 @@ export default function ProjectSettingsPage() {
       {tab === 0 && (
         <Stack spacing={2} sx={{ maxWidth: 520 }}>
           {/* Parenting is managed by programs (a project can only be parented to a program,
-              from the program side) — so this is a read-only notice, not a selector. */}
+              from the program side) - so this is a read-only notice, not a selector. */}
           {project.parentProjectId != null ? (
             <Alert severity="info" icon={<AccountBalanceIcon />}>
               This {isProgram ? "program" : "project"} is part of the{" "}
@@ -257,6 +320,46 @@ export default function ProjectSettingsPage() {
               <Box sx={{ borderTop: 1, borderColor: "divider", pt: 2 }} />
             </>
           )}
+
+          <TextField
+            label="Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            helperText={nameNotice ?? " "}
+            slotProps={{ formHelperText: { sx: { color: nameNotice ? "warning.main" : undefined } } }}
+          />
+
+          <TextField
+            label="Key"
+            value={keyText}
+            onChange={(e) => setKeyText(e.target.value.toUpperCase())}
+            slotProps={{
+              htmlInput: { maxLength: 6 },
+              formHelperText: { sx: { color: keyNotice ? "warning.main" : undefined } },
+            }}
+            helperText={
+              keyNotice ??
+              (keyChanged
+                ? `Every task here becomes ${keyText.trim() || "?"}-42 instead of ${project.key}-42. Links written down elsewhere with the old ref will stop resolving.`
+                : "Short code used in task references, e.g. AGP → AGP-42")
+            }
+          />
+
+          <TextField
+            label="Description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            multiline
+          />
+
+          <Box>
+            <Button variant="contained" onClick={saveIdentity} disabled={!identityDirty || !name.trim() || savingBehavior}>
+              {savingBehavior ? "Saving…" : "Save details"}
+            </Button>
+          </Box>
+
+          <Box sx={{ borderTop: 1, borderColor: "divider", pt: 2 }} />
 
           <TextField
             select
@@ -308,7 +411,12 @@ export default function ProjectSettingsPage() {
       {/* Features */}
       {tab === 1 && (
         <Box sx={{ maxWidth: 520 }}>
-          <Typography variant="body2" color="text.secondary" mb={1}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mb: 1
+            }}>
             The project type ({projectTypeLabel(project.type)}) only chose the starting configuration —
             these switches are the live settings.
           </Typography>
@@ -330,32 +438,31 @@ export default function ProjectSettingsPage() {
                   control={<Switch checked={feat[f.key]} onChange={(_, v) => setFeat({ ...feat, [f.key]: v })} />}
                   label={f.label}
                 />
-                <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 5.75, mt: -1 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: "text.secondary",
+                    display: "block",
+                    ml: 5.75,
+                    mt: -1
+                  }}>
                   {f.hint}
                 </Typography>
               </Box>
             ))}
           </Stack>
 
-          <TextField
-            select
-            size="small"
-            label="New tasks default to"
-            value={feat.defaultCardType}
-            onChange={(e) => setFeat({ ...feat, defaultCardType: Number(e.target.value) })}
-            sx={{ minWidth: 200, mt: 2 }}
-          >
-            {[CardType.Task, CardType.Bug, CardType.Story, CardType.Feature].map((t) => (
-              <MenuItem key={t} value={t}>
-                {cardTypeLabel(t)}
-              </MenuItem>
-            ))}
-          </TextField>
-
           {projectPlugins.length > 0 && (
-            <Box mt={3}>
+            <Box sx={{
+              mt: 3
+            }}>
               <Typography variant="subtitle1">Integrations</Typography>
-              <Typography variant="body2" color="text.secondary" mb={0.5}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "text.secondary",
+                  mb: 0.5
+                }}>
                 Plugins enabled on this server. Turning one off here hides its references,
                 search results, and actions in this project only.
               </Typography>
@@ -375,9 +482,12 @@ export default function ProjectSettingsPage() {
                       }
                       label={p.name}
                     />
-                    {/* Acting with no user is this project's own call — see below. */}
+                    {/* Acting with no user is this project's own call - see below. */}
                     {p.requiresSystemActor && !pluginsOff.includes(p.name) && (
                       <UnattendedToggle projectId={projectId} plugin={p} />
+                    )}
+                    {!pluginsOff.includes(p.name) && (
+                      <ProjectPluginSettings projectId={projectId} name={p.name} />
                     )}
                   </Box>
                 ))}
@@ -385,7 +495,9 @@ export default function ProjectSettingsPage() {
             </Box>
           )}
 
-          <Box mt={3}>
+          <Box sx={{
+            mt: 3
+          }}>
             <Button variant="contained" onClick={saveFeatures} disabled={!featuresDirty || savingBehavior}>
               {savingBehavior ? "Saving…" : "Save"}
             </Button>
@@ -409,7 +521,9 @@ export default function ProjectSettingsPage() {
               {members.map((m) => (
                 <TableRow key={m.userId}>
                   <TableCell>
-                    <Stack direction="row" spacing={1} alignItems="center">
+                    <Stack direction="row" spacing={1} sx={{
+                      alignItems: "center"
+                    }}>
                       <UserAvatar name={m.displayName} imageUrl={m.profileImageUrl} size={26} tooltip={false} />
                       <span>{m.displayName}</span>
                     </Stack>
@@ -444,7 +558,9 @@ export default function ProjectSettingsPage() {
           <Typography variant="subtitle2" sx={{ mt: 3 }}>
             Add a member
           </Typography>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} mt={1}>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{
+            mt: 1
+          }}>
             <Autocomplete
               size="small"
               sx={{ flex: 1, minWidth: 220 }}
@@ -459,11 +575,18 @@ export default function ProjectSettingsPage() {
               noOptionsText="No matching users"
               renderOption={(props, u) => (
                 <li {...props} key={u.id}>
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <UserAvatar name={userLabel(u)} imageUrl={u.profileImageUrl} size={26} tooltip={false} />
                     <Box>
                       <Typography variant="body2">{userLabel(u)}</Typography>
-                      <Typography variant="caption" color="text.secondary" display="block">
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          color: "text.secondary",
+                          display: "block"
+                        }}>
                         {u.email}
                       </Typography>
                     </Box>
@@ -500,7 +623,13 @@ export default function ProjectSettingsPage() {
               Add
             </Button>
           </Stack>
-          <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: "text.secondary",
+              display: "block",
+              mt: 1
+            }}>
             A user can't see this project until you add them here. Observers can view everything but change nothing.
           </Typography>
         </Box>
@@ -512,14 +641,72 @@ export default function ProjectSettingsPage() {
       {/* Card types */}
       {tab === 4 && <CardTypesSettings projectId={projectId} onError={(m) => setError(m)} />}
 
-      {/* Danger zone */}
+      {/* Import & export: the whole project. The other two places that export - a planning
+          bucket and a search - live where that set of work already is. */}
       {tab === 5 && (
+        <Stack spacing={2} sx={{ maxWidth: 520 }}>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            An export is a JSON file of this project's work items, carrying no project assignment, so
+            it can be imported into any project. An import shows you what it will do before it does
+            anything.
+          </Typography>
+          <Stack direction="row" spacing={1}>
+            <Button variant="outlined" onClick={() => setExporting(true)}>
+              Export tasks
+            </Button>
+            <Button variant="outlined" onClick={() => setImporting(true)}>
+              Import tasks
+            </Button>
+          </Stack>
+        </Stack>
+      )}
+
+      {exporting && (
+        <ExportTasksDialog
+          projectId={projectId}
+          label={project.name}
+          scope={{ kind: "project" }}
+          onClose={() => setExporting(false)}
+        />
+      )}
+      {importing && (
+        <ImportTasksDialog
+          projectId={projectId}
+          projectLabel={`${project.name} (${project.key})`}
+          onClose={() => setImporting(false)}
+        />
+      )}
+
+      {/* Only ever set when the key saved is not the key that was typed - taken in the seconds
+          this page sat open, which the check above cannot rule out. */}
+      <Snackbar
+        open={notice != null}
+        autoHideDuration={6000}
+        onClose={() => setNotice(null)}
+        message={notice}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      />
+
+      {/* Danger zone */}
+      {tab === 6 && (
         <Box sx={{ maxWidth: 520, border: 1, borderColor: "error.light", borderRadius: 1, p: 2 }}>
-          <Typography variant="body2" color="text.secondary" mb={1.5}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mb: 1.5
+            }}>
             Deleting a project permanently removes its boards, tasks, sprints, and history.
           </Typography>
           {confirmDelete ? (
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Stack
+              direction="row"
+              spacing={1}
+              useFlexGap
+              sx={{
+                alignItems: "center",
+                flexWrap: "wrap"
+              }}>
               <Typography variant="body2" color="error">
                 Delete "{project.name}" and all of its work?
               </Typography>
@@ -553,6 +740,11 @@ export default function ProjectSettingsPage() {
           )}
         </Box>
       )}
+
+      <SlotHost<ProjectSettingsSlotContext>
+        slot={CoreSlots.ProjectSettingsSection}
+        context={{ projectId, canEdit: isAdmin }}
+      />
     </Box>
   );
 }
@@ -560,7 +752,7 @@ export default function ProjectSettingsPage() {
 /**
  * Admin editor for the per-card-type workflows. "New" and "Closed" are built-in and
  * locked; intermediates can be added and removed. Removing a state never touches its
- * tasks — they surface in the board's orphan list until moved to a mapped state.
+ * tasks - they surface in the board's orphan list until moved to a mapped state.
  */
 function WorkflowSettings({ projectId, onError }: { projectId: number; onError: (message: string) => void }) {
   const [cardType, setCardType] = useState<CardType>(CardType.Task);
@@ -595,7 +787,12 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
 
   return (
     <Box sx={{ maxWidth: 520 }}>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         The states tasks move through, per task type. Board columns map to these states.
       </Typography>
 
@@ -655,10 +852,47 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
           Add
         </Button>
       </Stack>
-      <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+      <Typography
+        variant="caption"
+        sx={{
+          color: "text.secondary",
+          display: "block",
+          mt: 1
+        }}>
         Deleting a state never touches its tasks — they appear in the board's "Off-board tasks" list until
         they're dragged into a column.
       </Typography>
+    </Box>
+  );
+}
+
+/**
+ * A plugin's project-scope settings.
+ *
+ * Saved immediately on its own, rather than joining this page's Save button: everything else here
+ * is one project record written in a single request, while these are per-plugin rows with their
+ * own endpoint and their own permission. Folding them in would mean one button whose failure modes
+ * are "the project didn't save" and "one plugin's settings didn't save" at the same time.
+ */
+function ProjectPluginSettings({ projectId, name }: { projectId: number; name: string }) {
+  const { data } = useGetProjectPluginSettingValuesQuery({ projectId, name });
+  const [save, { isLoading: saving, error: saveError }] = useSetProjectPluginSettingValuesMutation();
+  const [reset] = useResetProjectPluginSettingValueMutation();
+
+  const fields = data?.fields ?? [];
+  if (fields.length === 0) {
+    return null;
+  }
+
+  return (
+    <Box sx={{ pl: 6, pb: 1 }}>
+      <PluginSettingsForm
+        fields={fields}
+        saving={saving}
+        error={saveError ? "The settings couldn't be saved." : undefined}
+        onSave={(values) => void save({ projectId, name, values })}
+        onReset={(key) => void reset({ projectId, name, key })}
+      />
     </Box>
   );
 }
@@ -668,7 +902,7 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
  *
  * Deliberately separate from the plugin's on/off switch, and off by default: enabling a plugin
  * says "I want its features here", which is bounded by whoever is using it. Letting it act
- * unattended removes that ceiling, so it is its own affirmative decision — and system approval
+ * unattended removes that ceiling, so it is its own affirmative decision - and system approval
  * only says the plugin may do this somewhere, not that it may do it here.
  *
  * Saved immediately rather than with the Save button, because it is a permission rather than a
@@ -698,7 +932,9 @@ function UnattendedToggle({ projectId, plugin }: { projectId: number; plugin: Pr
         label={
           <Box>
             <Typography variant="body2">Allow this plugin to act on its own, without a user</Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               Needed for background automation. Anything it does is recorded as done by the plugin.
               {plugin.effectiveCapabilities.length > 0 &&
                 ` It may: ${plugin.effectiveCapabilities.join(", ")}.`}

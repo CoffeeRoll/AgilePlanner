@@ -14,7 +14,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
         {
             // Votes were per-card before rooms existed; they can't be mapped onto sessions
             // (the renamed column would point at session ids that don't exist), and they're
-            // transient estimation data — start clean.
+            // transient estimation data - start clean.
             migrationBuilder.Sql("DELETE FROM \"PokerVotes\";");
 
             migrationBuilder.DropColumn(

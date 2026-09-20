@@ -63,9 +63,9 @@ public class CardTypesController(
         {
             CardTypeDeleteResult.Deleted => NoContent(),
             CardTypeDeleteResult.NotFound => NotFound(),
-            CardTypeDeleteResult.BuiltIn => BadRequest("Built-in types can't be deleted."),
-            CardTypeDeleteResult.InUse => BadRequest("This type is still used by some cards. Reassign them first."),
-            _ => BadRequest(),
+            CardTypeDeleteResult.BuiltIn => Invalid("Built-in types can't be deleted."),
+            CardTypeDeleteResult.InUse => Invalid("This type is still used by some cards. Reassign them first."),
+            _ => Invalid("That card type could not be deleted."),
         };
     }
 }

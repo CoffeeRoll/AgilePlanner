@@ -1,28 +1,25 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
-    <Nullable>enable</Nullable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- So tests can reach internal helpers that are implementation detail rather than API
+         surface, without widening them to public just to be testable. -->
+    <InternalsVisibleTo Include="AgilePlanner.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\AgilePlanner.DataAccess.PlannerContext\AgilePlanner.DataAccess.PlannerContext.csproj" />
     <ProjectReference Include="..\AgilePlanner.Dtos\AgilePlanner.Dtos.csproj" />
     <ProjectReference Include="..\AgilePlanner.PluginSdk\AgilePlanner.PluginSdk.csproj" />
+    <!-- Not used by the host's own code. Referenced so the assembly is PRESENT: PluginLoadContext
+         defers it to the host for data-owning plugins, and deferring to something that is not
+         there fails at load with a missing-assembly error. -->
+    <ProjectReference Include="..\AgilePlanner.PluginSdk.Data\AgilePlanner.PluginSdk.Data.csproj" />
     <ProjectReference Include="..\AgilePlanner.Profiles\AgilePlanner.Profiles.csproj" />
     <ProjectReference Include="..\AgilePlanner.ServiceDefaults\AgilePlanner.ServiceDefaults.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- BUILD-ORDER ONLY: no assembly reference — the plugins are discovered at runtime from
-         the plugins directory (their post-build step drops them there). These entries just
-         keep the dev inner loop building them alongside the host. -->
-    <ProjectReference Include="..\AgilePlanner.Plugins.Gitea\AgilePlanner.Plugins.Gitea.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <ProjectReference Include="..\AgilePlanner.Plugins.WikiJs\AgilePlanner.Plugins.WikiJs.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <ProjectReference Include="..\AgilePlanner.Plugins.Jenkins\AgilePlanner.Plugins.Jenkins.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <ProjectReference Include="..\AgilePlanner.Plugins.Mattermost\AgilePlanner.Plugins.Mattermost.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <ProjectReference Include="..\AgilePlanner.Plugins.PlanningPoker\AgilePlanner.Plugins.PlanningPoker.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,11 +27,41 @@
     <PackageReference Include="Aspire.Keycloak.Authentication" Version="13.4.6-preview.1.26319.6" />
     <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="13.4.6" />
     <PackageReference Include="MagicMapper" Version="14.0.1" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.9" />
-    <PackageReference Include="Microsoft.CodeAnalysis" Version="5.3.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
+    <!-- Writes openapi.json at BUILD time, so the contract is a versioned file that can be
+         diffed between releases and attached to one, rather than something you can only obtain
+         from a running instance (Specs/CodeQualityReview.md B4). -->
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.10">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.12" />
+    <!-- Deliberately 2.x, not the newest. Microsoft.AspNetCore.OpenApi builds against
+         Microsoft.OpenApi 2.x, and its XML-comment source generator assigns
+         IOpenApiMediaType.Example, which 3.x made read-only - so 3.x fails the build in
+         generated code. This reference is still needed: without it resolution falls back
+         to the 2.0.0 floor, which has a published advisory. Revisit when ASP.NET Core
+         itself moves to Microsoft.OpenApi 3. -->
     <PackageReference Include="Microsoft.OpenApi" Version="2.10.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
   </ItemGroup>
+
+  <PropertyGroup>
+    <!-- Emit the OpenAPI document during build, next to the project rather than into obj/, so it
+         is a reviewable file: a contract change shows up in the diff of the commit that caused
+         it instead of being discovered by an integrator later. -->
+    <OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOnBuild>true</OpenApiGenerateDocumentsOnBuild>
+  </PropertyGroup>
+
+  <!--
+    The generator names the file after the project. Renamed to the conventional `openapi.json`,
+    which is what an integrator looks for and what tooling defaults to.
+  -->
+  <Target Name="NameOpenApiDocument" AfterTargets="GenerateOpenApiDocuments" Condition="Exists('$(MSBuildProjectDirectory)\$(MSBuildProjectName).json')">
+    <Move SourceFiles="$(MSBuildProjectDirectory)\$(MSBuildProjectName).json" DestinationFiles="$(MSBuildProjectDirectory)\openapi.json" />
+  </Target>
 
 </Project>

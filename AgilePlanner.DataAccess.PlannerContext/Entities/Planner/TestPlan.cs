@@ -1,5 +1,3 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities;
-
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 /// <summary>
@@ -13,15 +11,21 @@ public class TestPlan : AuditableEntity
     public long ProjectId { get; set; }
     public Project Project { get; set; } = default!;
 
-    /// <summary>Per-project sequence number; displayed as "TST-{Number}".</summary>
+    /// <summary>
+    /// Per-project sequence number; displayed as "TST-{Number}".
+    /// </summary>
     public int Number { get; set; }
 
     public string Title { get; set; } = string.Empty;
 
-    /// <summary>Markdown body: preconditions, test steps, expected results.</summary>
+    /// <summary>
+    /// Markdown body: preconditions, test steps, expected results.
+    /// </summary>
     public string Body { get; set; } = string.Empty;
 
-    /// <summary>Lifecycle state: "draft", "ready", "in-progress", "passed", "failed".
-    /// Freeform so future workflows can extend it without a migration.</summary>
+    /// <summary>
+    /// Lifecycle state: "draft", "ready", "in-progress", "passed", "failed".
+    /// Freeform so future workflows can extend it without a migration.
+    /// </summary>
     public string Status { get; set; } = "draft";
 }

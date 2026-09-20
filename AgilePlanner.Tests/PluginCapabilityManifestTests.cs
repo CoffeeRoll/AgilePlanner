@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.PluginSdk;
 using System.Text.Json;
 
@@ -6,7 +6,7 @@ namespace AgilePlanner.Tests;
 
 /// <summary>
 /// The capability manifest and the pieces of grant resolution that don't need a database
-/// (Specs/PluginDataAccess.md §C): the fingerprint that forces re-approval when a plugin changes
+/// (Specs/PluginDataAccess.md section C): the fingerprint that forces re-approval when a plugin changes
 /// what it asks for, and the project-settings blob that must fail CLOSED when it is unreadable.
 /// </summary>
 public class PluginCapabilityManifestTests
@@ -46,7 +46,7 @@ public class PluginCapabilityManifestTests
     [Fact]
     public void Fingerprint_changes_when_the_plugin_starts_asking_to_act_without_a_user()
     {
-        // Same capabilities, but now unattended — the riskiest change a manifest can make, so it
+        // Same capabilities, but now unattended - the riskiest change a manifest can make, so it
         // must not slip through as "no change".
         var before = new PluginCapabilityManifest { Required = [PluginCapabilities.WorkItemsWrite] };
         var after = new PluginCapabilityManifest
@@ -102,7 +102,7 @@ public class PluginCapabilityManifestTests
             {"plugins":{"Auto triage":{"withheld":[],"systemActor":true}}}
             """);
 
-        // Another plugin in the same project gets the default — off.
+        // Another plugin in the same project gets the default - off.
         Assert.False(PluginGrantStore.ReadProjectSettings(config, "Something else").SystemActorAllowed);
     }
 
@@ -123,7 +123,7 @@ public class PluginCapabilityManifestTests
     [Fact]
     public void Installing_a_plugin_grants_what_it_declared_as_required()
     {
-        // Plugins are enabled the moment they load — routes, own schema, in-process code. Denying
+        // Plugins are enabled the moment they load - routes, own schema, in-process code. Denying
         // "may read a card" to something already trusted with that protected nothing and broke
         // working features, so installing IS the consent.
         var manifest = new PluginCapabilityManifest

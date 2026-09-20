@@ -137,13 +137,31 @@ function SprintReportsPage() {
     downloadCsv(`${sprint.name.replace(/[^\w-]+/g, "_")}-report.csv`, rows);
   };
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 2
+        }}>
         <Typography variant="h4">Reports</Typography>
-        <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1.5}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           <Button size="small" startIcon={<FileDownloadIcon />} onClick={exportCsv} disabled={!sprint}>
             Export CSV
           </Button>
@@ -181,7 +199,9 @@ function SprintReportsPage() {
       </Stack>
 
       {!sprint ? (
-        <Typography color="text.secondary">Select a sprint to see its report.</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Select a sprint to see its report.</Typography>
       ) : (
         <Stack spacing={3}>
           {/* Summary */}
@@ -244,7 +264,9 @@ function SprintReportsPage() {
                 {report === "velocity" &&
                   (completedSprints.length > 0 ? (
                     <>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         Committed points by completed sprint
                       </Typography>
                       <BarChart
@@ -274,7 +296,9 @@ function SprintReportsPage() {
                   Completed items
                 </Typography>
                 {completedCards.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     No items have been completed in this sprint.
                   </Typography>
                 ) : (
@@ -313,7 +337,14 @@ function SprintReportsPage() {
                     <Typography variant="subtitle2" sx={{ mt: 2 }}>
                       Not completed ({openCards.length})
                     </Typography>
-                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap mt={0.5}>
+                    <Stack
+                      direction="row"
+                      spacing={1}
+                      useFlexGap
+                      sx={{
+                        flexWrap: "wrap",
+                        mt: 0.5
+                      }}>
                       {openCards.map((c) => (
                         <Chip
                           key={c.id}
@@ -331,11 +362,18 @@ function SprintReportsPage() {
             </Card>
           </Box>
 
-          {/* Scope changes: cards added to / removed from the sprint while it was ACTIVE —
+          {/* Scope changes: cards added to / removed from the sprint while it was ACTIVE -
               the raw record behind the burnup's scope line. */}
           <Card>
             <CardContent>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+              <Stack
+                direction="row"
+                sx={{
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 1
+                }}>
                 <Typography variant="h6" gutterBottom>
                   Scope changes
                 </Typography>
@@ -357,7 +395,9 @@ function SprintReportsPage() {
                 )}
               </Stack>
               {scopeEvents.length === 0 ? (
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   No scope changes recorded — nothing was added to or removed from this sprint
                   while it was active.
                 </Typography>
@@ -416,7 +456,9 @@ function SprintReportsPage() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         {label}
       </Typography>
       <Typography variant="h5">{value}</Typography>

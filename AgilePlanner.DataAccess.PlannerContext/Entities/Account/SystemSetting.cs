@@ -2,8 +2,10 @@ using System;
 
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 
-/// <summary>A system-level key/value setting (e.g. "plugin:MyPlugin:enabled" = "false"),
-/// managed by system administrators on the System settings page.</summary>
+/// <summary>
+/// A system-level key/value setting (e.g. "plugin:MyPlugin:enabled" = "false"),
+/// managed by system administrators on the System settings page.
+/// </summary>
 public class SystemSetting
 {
     public long Id { get; set; }

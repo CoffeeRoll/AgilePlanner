@@ -1,14 +1,16 @@
 import { Button, Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import EditIcon from "@mui/icons-material/Edit";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { useGetCardsBySprintQuery } from "../../store/api";
 import type { SprintDto } from "../../types";
+import ExportBucketMenu from "../transfer/ExportBucketMenu";
 import BucketShell, { type BucketProps } from "./BucketShell";
 
 /**
  * One sprint's bucket on the planning page (or a dateless "board" when the project has
- * sprints disabled — only the labels differ). Collapsible; grows to fit its cards (the
+ * sprints disabled - only the labels differ). Collapsible; grows to fit its cards (the
  * sprints column itself scrolls).
  */
 export default function SprintBucket({
@@ -17,6 +19,7 @@ export default function SprintBucket({
   onActivate,
   onComplete,
   onEdit,
+  onQuickAdd,
   collapsed,
   onToggleCollapse,
   ...rest
@@ -25,8 +28,10 @@ export default function SprintBucket({
   usesSprints: boolean;
   onActivate: () => void;
   onComplete: () => void;
-  /** Opens the sprint editor (name, goal, dates) — admins only, like the epic edit button. */
+  /** Opens the sprint editor (name, goal, dates) - admins only, like the epic edit button. */
   onEdit?: () => void;
+  /** Opens the quick-add dialog with this sprint as the destination. */
+  onQuickAdd?: () => void;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
 }) {
@@ -45,9 +50,19 @@ export default function SprintBucket({
   return (
     <BucketShell
       title={
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           {sprint.isActive && <Chip size="small" color="warning" label="Active" />}
-          <Typography fontWeight={600} sx={{ overflowWrap: "anywhere" }}>
+          <Typography
+            sx={{
+              fontWeight: 600,
+              overflowWrap: "anywhere"
+            }}>
             {sprint.name}
           </Typography>
         </Stack>
@@ -58,20 +73,46 @@ export default function SprintBucket({
       onToggleCollapse={onToggleCollapse}
       {...rest}
       subtitle={
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          <Typography variant="caption" color="text.secondary">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             {dates ? `${dates} · ` : ""}
             {donePoints}/{totalPoints} pts done
           </Typography>
         </Stack>
       }
       headerAction={
-        rest.canEdit ? (
-          <Stack direction="row" spacing={0.5} alignItems="center">
+        <Stack direction="row" spacing={0.5} sx={{
+          alignItems: "center"
+        }}>
+          {/* Export needs read only, so it is offered whether or not this person can plan. */}
+          <ExportBucketMenu
+            projectId={sprint.projectId}
+            label={sprint.name}
+            scope={{ kind: "sprint", sprintId: sprint.id }}
+          />
+          {rest.canEdit && (
+            <>
             {onEdit && (
               <Tooltip title={usesSprints ? "Edit sprint" : "Edit board"}>
                 <IconButton size="small" onClick={onEdit} aria-label="Edit sprint">
                   <EditIcon fontSize="inherit" />
+                </IconButton>
+              </Tooltip>
+            )}
+            {/* New capability rather than a replacement: there was previously no way to create
+                a card straight into a sprint, only to add it to the backlog and drag it. */}
+            {onQuickAdd && (
+              <Tooltip title={usesSprints ? "Add an item to this sprint" : "Add an item to this board"}>
+                <IconButton size="small" onClick={onQuickAdd} aria-label="Add an item to this sprint">
+                  <AddIcon fontSize="inherit" />
                 </IconButton>
               </Tooltip>
             )}
@@ -85,8 +126,9 @@ export default function SprintBucket({
                 Complete
               </Button>
             )}
-          </Stack>
-        ) : undefined
+            </>
+          )}
+        </Stack>
       }
     />
   );

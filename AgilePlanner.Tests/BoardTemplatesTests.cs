@@ -3,8 +3,10 @@ using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 namespace AgilePlanner.Tests;
 
-/// <summary>Board templates drive the state system's invariants: the first column of every
-/// template maps to "New" and the last to "Closed" (completion = state, never position).</summary>
+/// <summary>
+/// Board templates drive the state system's invariants: the first column of every
+/// template maps to "New" and the last to "Closed" (completion = state, never position).
+/// </summary>
 public class BoardTemplatesTests
 {
     [Theory]

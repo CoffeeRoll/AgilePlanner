@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -7,15 +7,19 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using AutoMapper;
 
 namespace AgilePlanner.ApiService.Services;
 
-/// <summary>The project's test-step library: reusable step sets (common workflows) shared
-/// across test plans.</summary>
+/// <summary>
+/// The project's test-step library: reusable step sets (common workflows) shared
+/// across test plans.
+/// </summary>
 public class TestStepTemplateService(
     ITestStepTemplateRepository _templates,
     ITestPlanRepository _testPlans,
-    ILogger<TestStepTemplateService> _logger) : ITestStepTemplateService
+    ILogger<TestStepTemplateService> _logger,
+    IMapper _mapper) : ITestStepTemplateService
 {
     public async Task<long?> GetProjectIdAsync(long id)
         => (await _templates.GetByIdAsync(id))?.ProjectId;
@@ -27,7 +31,7 @@ public class TestStepTemplateService(
         return (await _templates.GetByProjectAsync(projectId))
             .Select(t =>
             {
-                var dto = ToDto(t);
+                var dto = _mapper.Map<TestStepTemplateDto>(t);
                 dto.UsedByPlanCount = usage.GetValueOrDefault(t.Id);
                 return dto;
             })
@@ -49,7 +53,7 @@ public class TestStepTemplateService(
 
         _logger.LogInformation("Created test step set SET-{Number} in project {ProjectId}",
             template.Number, template.ProjectId);
-        return ToDto(template);
+        return _mapper.Map<TestStepTemplateDto>(template);
     }
 
     public async Task<TestStepTemplateDto?> UpdateAsync(long id, UpdateTestStepTemplateDto dto)
@@ -64,21 +68,9 @@ public class TestStepTemplateService(
         template.StepsJson = dto.StepsJson;
         template.UpdatedAt = DateTime.UtcNow;
 
-        return ToDto(await _templates.UpdateAsync(template));
+        return _mapper.Map<TestStepTemplateDto>(await _templates.UpdateAsync(template));
     }
 
     public Task<bool> DeleteAsync(long id) => _templates.DeleteAsync(id);
 
-    private static TestStepTemplateDto ToDto(TestStepTemplate t) => new()
-    {
-        Id = t.Id,
-        ProjectId = t.ProjectId,
-        Number = t.Number,
-        RefCode = $"SET-{t.Number}",
-        Name = t.Name,
-        StepsJson = t.StepsJson,
-        CreatedAt = t.CreatedAt,
-        UpdatedAt = t.UpdatedAt,
-        CreatedByName = t.CreatedByName,
-    };
 }

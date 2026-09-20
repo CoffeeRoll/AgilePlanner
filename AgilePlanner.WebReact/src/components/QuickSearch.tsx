@@ -100,7 +100,12 @@ export default function QuickSearch() {
                     primary={
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
                         <CardTypeChip card={c} sx={{ flexShrink: 0 }} />
-                        <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: "text.secondary",
+                            flexShrink: 0
+                          }}>
                           {cardRef(c)}
                         </Typography>
                         <Typography variant="body2" noWrap>
@@ -112,7 +117,13 @@ export default function QuickSearch() {
                 </ListItemButton>
               ))}
               {results.length === 0 && !isFetching && active && (
-                <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1.5 }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: "text.secondary",
+                    px: 2,
+                    py: 1.5
+                  }}>
                   No matches.
                 </Typography>
               )}

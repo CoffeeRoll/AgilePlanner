@@ -1,5 +1,4 @@
-﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
-using AgilePlanner.Dtos.Planner;
+﻿using AgilePlanner.Dtos.Planner;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 

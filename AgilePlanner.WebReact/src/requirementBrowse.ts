@@ -1,13 +1,14 @@
 import type { RequirementDto } from "./types";
 import { REQUIREMENT_STATUSES } from "./requirementStatus";
+import { ascendingOn } from "./browse";
 
-/** "Is anything implementing/documenting this?" — the requirements analogue of a test plan's
+/** "Is anything implementing/documenting this?" - the requirements analogue of a test plan's
  * last-run outcome. Backed by the requirement's reference-graph link count. */
 export type CoverageFilter = "all" | "linked" | "none";
 export type RequirementSortKey = "ref" | "title" | "status" | "links" | "updated";
 
 /** Text columns default to ascending; numeric/date columns to descending. */
-export const defaultDescending = (key: RequirementSortKey) => key !== "title" && key !== "status";
+export const defaultDescending = ascendingOn<RequirementSortKey>(["title", "status"]);
 
 const statusRank = (s: string) => {
   const i = REQUIREMENT_STATUSES.findIndex((x) => x.value === s);

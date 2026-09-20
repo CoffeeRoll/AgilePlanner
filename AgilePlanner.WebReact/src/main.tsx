@@ -6,19 +6,28 @@ import AuthGate from "./components/AuthGate";
 import ThemeModeProvider from "./components/ThemeModeProvider";
 import PwaUpdatePrompt from "./components/PwaUpdatePrompt";
 import App from "./App";
+import { loadPlugins } from "./plugin-loader";
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <Provider store={store}>
-      <ThemeModeProvider>
-        <AuthGate>
-          <App />
-        </AuthGate>
-        {/* Outside AuthGate on purpose: the service worker (and installability) belong to
-            the app shell, not to a signed-in session — inside, it would never register
-            for a signed-out visitor, which is exactly when the install prompt appears. */}
-        <PwaUpdatePrompt />
-      </ThemeModeProvider>
-    </Provider>
-  </React.StrictMode>,
-);
+// Plugins are loaded BEFORE the first render, which is what lets every slot stay synchronous:
+// nav items, routes and editor actions are plain arrays that consumers read while rendering,
+// with no loading state to thread through components that have nothing to do with plugins.
+//
+// The cost is that the app waits on them, so the loader never rejects and never hangs on a
+// single plugin - a failure there is one missing feature, not a blank page.
+void loadPlugins().then(() => {
+  ReactDOM.createRoot(document.getElementById("root")!).render(
+    <React.StrictMode>
+      <Provider store={store}>
+        <ThemeModeProvider>
+          <AuthGate>
+            <App />
+          </AuthGate>
+          {/* Outside AuthGate on purpose: the service worker (and installability) belong to
+              the app shell, not to a signed-in session - inside, it would never register
+              for a signed-out visitor, which is exactly when the install prompt appears. */}
+          <PwaUpdatePrompt />
+        </ThemeModeProvider>
+      </Provider>
+    </React.StrictMode>,
+  );
+});

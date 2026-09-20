@@ -1,15 +1,16 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading;
 using System.Threading.Tasks;
+using AgilePlanner.ApiService.Services;
 
 namespace AgilePlanner.ApiService.Controllers;
 
 /// <summary>
 /// The reference graph API: attach any resolvable resource (work items, external tool resources,
-/// external URLs — extensible via provider plugins) to a card, list a card's
+/// external URLs - extensible via provider plugins) to a card, list a card's
 /// references, and refresh cached external metadata.
 /// </summary>
 [ApiController]
@@ -19,9 +20,11 @@ public class ResourcesController(
     IResourceService svc,
     IProjectMemberService members) : PlannerControllerBase
 {
-    /// <summary>Registered provider plugins, so UIs can stay provider-agnostic. With a
+    /// <summary>
+    /// Registered provider plugins, so UIs can stay provider-agnostic. With a
     /// projectId the list excludes plugins that project turned off, so plugin UI hides
-    /// per project.</summary>
+    /// per project.
+    /// </summary>
     [HttpGet("providers")]
     public async Task<IActionResult> GetProviders([FromQuery] long? projectId)
     {
@@ -29,11 +32,13 @@ public class ResourcesController(
         {
             return Forbid();
         }
-        return Ok(svc.GetProviders(projectId));
+        return Ok(await svc.GetProvidersAsync(projectId, HttpContext.RequestAborted));
     }
 
-    /// <summary>Typeahead search across provider plugins so users can confirm a reference is
-    /// real before attaching. Hits carry the exact input string to attach.</summary>
+    /// <summary>
+    /// Typeahead search across provider plugins so users can confirm a reference is
+    /// real before attaching. Hits carry the exact input string to attach.
+    /// </summary>
     [HttpGet("search")]
     public async Task<IActionResult> Search([FromQuery] long projectId, [FromQuery] string q, CancellationToken ct)
     {
@@ -48,7 +53,9 @@ public class ResourcesController(
         return Ok(await svc.SearchAsync(projectId, q, ct));
     }
 
-    /// <summary>Resolves raw input to a preview without persisting anything.</summary>
+    /// <summary>
+    /// Resolves raw input to a preview without persisting anything.
+    /// </summary>
     [HttpPost("resolve")]
     public async Task<IActionResult> Resolve(ResolveResourceRequestDto dto, CancellationToken ct)
     {
@@ -57,14 +64,14 @@ public class ResourcesController(
             return Forbid();
         }
         var preview = await svc.ResolveAsync(dto.ProjectId, dto.Input, ct);
-        return preview is null ? BadRequest("No provider could resolve that input.") : Ok(preview);
+        return preview is null ? Invalid("No provider could resolve that input.") : Ok(preview);
     }
 
     [HttpGet("cards/{cardId:long}")]
     public async Task<IActionResult> GetForCard(long cardId, CancellationToken ct)
     {
         var projectId = await svc.GetProjectIdForCardAsync(cardId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        if (!await members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -75,13 +82,13 @@ public class ResourcesController(
     public async Task<IActionResult> Attach(long cardId, AttachResourceDto dto, CancellationToken ct)
     {
         var projectId = await svc.GetProjectIdForCardAsync(cardId);
-        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
+        if (!await members.CanEditAsync(projectId, User))
         {
             return Forbid();
         }
         var created = await svc.AttachToCardAsync(cardId, dto, CurrentUser, ct);
         return created is null
-            ? BadRequest("Nothing could resolve that input. Try a URL from a connected tool, a work item ref like AGP-42, or any http(s) link.")
+            ? Invalid("Nothing could resolve that input. Try a URL from a connected tool, a work item ref like AGP-42, or any http(s) link.")
             : Ok(created);
     }
 
@@ -89,7 +96,7 @@ public class ResourcesController(
     public async Task<IActionResult> GetForRequirement(long requirementId, CancellationToken ct)
     {
         var projectId = await svc.GetProjectIdForRequirementAsync(requirementId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        if (!await members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -100,13 +107,13 @@ public class ResourcesController(
     public async Task<IActionResult> AttachToRequirement(long requirementId, AttachResourceDto dto, CancellationToken ct)
     {
         var projectId = await svc.GetProjectIdForRequirementAsync(requirementId);
-        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
+        if (!await members.CanEditAsync(projectId, User))
         {
             return Forbid();
         }
         var created = await svc.AttachToRequirementAsync(requirementId, dto, CurrentUser, ct);
         return created is null
-            ? BadRequest("Nothing could resolve that input. Try a URL from a connected tool, a work item ref like AGP-42, or any http(s) link.")
+            ? Invalid("Nothing could resolve that input. Try a URL from a connected tool, a work item ref like AGP-42, or any http(s) link.")
             : Ok(created);
     }
 
@@ -114,7 +121,7 @@ public class ResourcesController(
     public async Task<IActionResult> GetForTestPlan(long testPlanId, CancellationToken ct)
     {
         var projectId = await svc.GetProjectIdForTestPlanAsync(testPlanId);
-        if (projectId is null || !await members.CanAccessAsync(projectId.Value, User))
+        if (!await members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
@@ -125,18 +132,18 @@ public class ResourcesController(
     public async Task<IActionResult> AttachToTestPlan(long testPlanId, AttachResourceDto dto, CancellationToken ct)
     {
         var projectId = await svc.GetProjectIdForTestPlanAsync(testPlanId);
-        if (projectId is null || !await members.CanEditAsync(projectId.Value, User))
+        if (!await members.CanEditAsync(projectId, User))
         {
             return Forbid();
         }
         var created = await svc.AttachToTestPlanAsync(testPlanId, dto, CurrentUser, ct);
         return created is null
-            ? BadRequest("Nothing could resolve that input. Try a URL from a connected tool, a ref like AGP-42 / REQ-7 / TST-3, or any http(s) link.")
+            ? Invalid("Nothing could resolve that input. Try a URL from a connected tool, a ref like AGP-42 / REQ-7 / TST-3, or any http(s) link.")
             : Ok(created);
     }
 
     // NOTE: subjects owned by feature plugins serve their own graph routes (resources/<subject>/{id}
-    // GET/POST) from their plugin assembly via IResourceGraph — this controller only carries the
+    // GET/POST) from their plugin assembly via IResourceGraph - this controller only carries the
     // core-owned subjects above.
 
     [HttpDelete("links/{linkId:long}")]
@@ -155,7 +162,9 @@ public class ResourcesController(
         return deleted ? NoContent() : NotFound();
     }
 
-    /// <summary>The ref's live body via its provider plugin (e.g. an external page's markdown).</summary>
+    /// <summary>
+    /// The ref's live body via its provider plugin (e.g. an external page's markdown).
+    /// </summary>
     [HttpGet("{refId:long}/content")]
     public async Task<IActionResult> GetContent(long refId, CancellationToken ct)
     {
@@ -172,7 +181,9 @@ public class ResourcesController(
         return content is null ? NotFound() : Ok(content);
     }
 
-    /// <summary>Re-reads live metadata (title/status) for a ref through its provider.</summary>
+    /// <summary>
+    /// Re-reads live metadata (title/status) for a ref through its provider.
+    /// </summary>
     [HttpPost("{refId:long}/refresh")]
     public async Task<IActionResult> Refresh(long refId, CancellationToken ct)
     {

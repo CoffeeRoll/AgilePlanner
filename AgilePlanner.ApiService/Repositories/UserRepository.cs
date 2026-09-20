@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +21,9 @@ namespace AgilePlanner.ApiService.Repositories
                 .FirstOrDefaultAsync(u => u.Id == id);
         }
 
-        /// <summary>Batch lookup for display enrichment (no navigation loads).</summary>
+        /// <summary>
+        /// Batch lookup for display enrichment (no navigation loads).
+        /// </summary>
         public async Task<IReadOnlyList<User>> GetByIdsAsync(IReadOnlyCollection<Guid> ids)
         {
             if (ids.Count == 0)
@@ -38,8 +40,10 @@ namespace AgilePlanner.ApiService.Repositories
                 .FirstOrDefaultAsync(u => u.IdentityProviderId == identityProviderId);
         }
 
-        /// <summary>Targeted principal-resolution lookup (case-insensitive), replacing the
-        /// old full-table scan fallback.</summary>
+        /// <summary>
+        /// Targeted principal-resolution lookup (case-insensitive), replacing the
+        /// old full-table scan fallback.
+        /// </summary>
         public async Task<User?> GetByUsernameOrEmailAsync(string usernameOrEmail)
         {
             var t = usernameOrEmail.Trim().ToLower();
@@ -53,8 +57,10 @@ namespace AgilePlanner.ApiService.Repositories
             return await _dbSet.Include(u => u.Projects).ToListAsync();
         }
 
-        /// <summary>Typeahead search by name, username, or email — capped, so user dropdowns
-        /// never pull the whole user table.</summary>
+        /// <summary>
+        /// Typeahead search by name, username, or email - capped, so user dropdowns
+        /// never pull the whole user table.
+        /// </summary>
         public async Task<IReadOnlyList<User>> SearchAsync(string term, int limit)
         {
             var t = term.Trim().ToLower();

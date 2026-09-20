@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,8 +23,10 @@ public class ResourceProviderRegistry(
 
     public IReadOnlyList<IResourceProvider> All => _ordered;
 
-    /// <summary>Providers available to one project — the system set minus plugins the
-    /// project's admins turned off in project settings.</summary>
+    /// <summary>
+    /// Providers available to one project - the system set minus plugins the
+    /// project's admins turned off in project settings.
+    /// </summary>
     public IReadOnlyList<IResourceProvider> ForProject(long projectId) =>
         _ordered.Where(p => gate.IsEnabledForProject(p, projectId)).ToList();
 
@@ -44,6 +46,9 @@ public class ResourceProviderRegistry(
 
         foreach (var provider in ForProject(projectId))
         {
+            // Settings-backed providers load their configuration here, because CanResolve is
+            // synchronous and settings are read from the database. See IResourceProvider.PrepareAsync.
+            await provider.PrepareAsync(ct);
             if (!provider.CanResolve(trimmed))
             {
                 continue;
@@ -57,8 +62,10 @@ public class ResourceProviderRegistry(
         return null;
     }
 
-    /// <summary>Typeahead search across every provider plugin, in priority order. A failing
-    /// provider is skipped — search must never break because one backing service is down.</summary>
+    /// <summary>
+    /// Typeahead search across every provider plugin, in priority order. A failing
+    /// provider is skipped - search must never break because one backing service is down.
+    /// </summary>
     public async Task<IReadOnlyList<ResourceSearchHit>> SearchAsync(
         string query, long projectId, int limit, CancellationToken ct)
     {

@@ -1,5 +1,11 @@
 # Planning poker as a feature plugin
 
+> **Status:** Implemented - Ships as a plugin.
+
+> **Historical note.** Mattermost was removed from the product in August 2026. It is still named below;
+> those mentions are history, not current state. The five bundled plugins are Gitea,
+> Jenkins, Wiki.js, Planning poker and Triage.
+
 **Status:** IMPLEMENTED (Aug 2026). See "As built" at the end for the three places the
 implementation deviated from this draft.
 

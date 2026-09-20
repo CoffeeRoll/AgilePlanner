@@ -25,7 +25,7 @@ const dayLabel = (d?: string | null) => (d ? fmtDay(parseDay(d)) : null);
 
 /**
  * Bulk assignment of child epics to a Program Epic: every epic on the program timeline is
- * listed (grouped by project) with a checkbox; saving applies the difference — checked
+ * listed (grouped by project) with a checkbox; saving applies the difference - checked
  * epics move under this Program Epic, unchecked ones that were under it are detached.
  * Assignment never moves dates: undated epics inherit the parent's window server-side,
  * out-of-range ones stay put and stand out on the timeline.
@@ -90,13 +90,23 @@ export default function AssignEpicsDialog({
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
         Assign epics to {programEpic.projectKey}-{programEpic.number}
-        <Typography variant="caption" color="text.secondary" display="block">
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            display: "block"
+          }}>
           {programEpic.title}
         </Typography>
       </DialogTitle>
       <DialogContent dividers sx={{ p: 0 }}>
         {candidates.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ p: 2.5 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              p: 2.5
+            }}>
             No epics in this program's child projects yet.
           </Typography>
         ) : (
@@ -123,7 +133,9 @@ export default function AssignEpicsDialog({
                           </ListItemIcon>
                           <ListItemText
                             primary={
-                              <Stack direction="row" spacing={1} alignItems="center">
+                              <Stack direction="row" spacing={1} sx={{
+                                alignItems: "center"
+                              }}>
                                 <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
                                   {c.projectKey}-{c.number} · {c.title}
                                 </Typography>

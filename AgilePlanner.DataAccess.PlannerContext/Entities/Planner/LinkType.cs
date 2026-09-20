@@ -8,11 +8,15 @@ public class LinkType
 {
     public long Id { get; set; }
 
-    /// <summary>Reading source → target, e.g. "Blocks".</summary>
+    /// <summary>
+    /// Reading source -> target, e.g. "Blocks".
+    /// </summary>
     public string ForwardLabel { get; set; } = string.Empty;
 
-    /// <summary>Reading target → source, e.g. "Is blocked by". Equal to ForwardLabel for
-    /// symmetric relations ("Relates to").</summary>
+    /// <summary>
+    /// Reading target -> source, e.g. "Is blocked by". Equal to ForwardLabel for
+    /// symmetric relations ("Relates to").
+    /// </summary>
     public string ReverseLabel { get; set; } = string.Empty;
 
     public bool IsBuiltIn { get; set; }

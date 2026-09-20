@@ -25,7 +25,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                 defaultValue: "New");
 
             // Backfill: columns map to a state named after themselves, except each board's
-            // first column ("New" — where cards start) and last column ("Closed" — the old
+            // first column ("New" - where cards start) and last column ("Closed" - the old
             // "last column = done" rule this system replaces).
             migrationBuilder.Sql("""
                 UPDATE "Columns" SET "MappedState" = "Name";

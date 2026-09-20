@@ -1,6 +1,5 @@
 ﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
-using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
@@ -65,7 +64,7 @@ public class ProjectController(
 
     // ---- Favorites ----
     // A personal star that pins the project to the top of the caller's dashboard. Gated on
-    // read access, so you can only star what you can actually see — and a project that later
+    // read access, so you can only star what you can actually see - and a project that later
     // turns private drops the stars of everyone who loses access (see ProjectService).
 
     [HttpPut("{id:long}/favorite")]
@@ -89,6 +88,41 @@ public class ProjectController(
         }
         await svc.SetFavoriteAsync(id, userId.Value, favorite);
         return NoContent();
+    }
+
+    /// <summary>
+    /// What key a project would be created with - the collision resolution the create path has
+    /// always done silently, answered while the dialog is still open.
+    /// </summary>
+    /// <remarks>
+    /// Gated to the people who can act on the answer: someone who may create a project or program,
+    /// or the admin of the project being edited (<paramref name="projectId"/>) - who is not
+    /// necessarily a creator, and would otherwise be refused an answer about their own project.
+    ///
+    /// Keys are globally unique so this necessarily reports on projects the caller cannot see, and
+    /// that is not a new disclosure: creating a project already reveals a key was taken by handing
+    /// back one that is not what was asked for. The gate keeps even that weak signal away from
+    /// everyone with nothing to do with it.
+    /// </remarks>
+    [HttpGet("key-check")]
+    public async Task<IActionResult> CheckKey(
+        [FromQuery] string? key,
+        [FromQuery] string? name,
+        [FromQuery] long? projectId,
+        [FromServices] IUserService users)
+    {
+        if (!Services.SystemAdmin.IsSystemAdmin(User))
+        {
+            var userId = await members.ResolveUserIdAsync(User);
+            var me = userId is null ? null : await users.GetDtoAsync(userId.Value);
+            var canCreate = me?.IsProjectCreator == true || me?.IsProgramCreator == true;
+            var editsThisProject = projectId is long id && await members.IsAdminAsync(id, User);
+            if (!canCreate && !editsThisProject)
+            {
+                return Forbid();
+            }
+        }
+        return Ok(await svc.CheckKeyAsync(key, name, projectId));
     }
 
     [HttpPost]
@@ -136,7 +170,7 @@ public class ProjectController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message);
+            return Invalid(ex.Message);
         }
     }
 
@@ -184,7 +218,7 @@ public class ProjectController(
 
     /// <summary>
     /// A project admin narrowing what a plugin may do here, and deciding whether it may act with
-    /// NO USER present. The latter is off by default and is this project's call alone — system-level
+    /// NO USER present. The latter is off by default and is this project's call alone - system-level
     /// approval says the plugin may do a thing somewhere, not that it may do it here unattended
     /// (Specs/PluginDataAccess.md D1).
     /// </summary>
@@ -255,7 +289,7 @@ public class ProjectController(
             return Forbid();
         }
         var ok = await members.UpdateRoleAsync(id, userId, dto.Role);
-        return ok ? NoContent() : BadRequest("Cannot change role (member not found or would leave the project without an admin).");
+        return ok ? NoContent() : Invalid("Cannot change role (member not found or would leave the project without an admin).");
     }
 
     [HttpDelete("{id:long}/members/{userId:guid}")]
@@ -266,6 +300,6 @@ public class ProjectController(
             return Forbid();
         }
         var ok = await members.RemoveAsync(id, userId);
-        return ok ? NoContent() : BadRequest("Cannot remove member (not found or last admin).");
+        return ok ? NoContent() : Invalid("Cannot remove member (not found or last admin).");
     }
 }

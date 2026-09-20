@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -22,7 +22,9 @@ public class TestRunService(
     ITestPlanService _testPlanService,
     ILogger<TestRunService> _logger) : ITestRunService
 {
-    /// <summary>The one status that means "still being worked"; everything else is an outcome.</summary>
+    /// <summary>
+    /// The one status that means "still being worked"; everything else is an outcome.
+    /// </summary>
     private const string InProgress = "in-progress";
 
     public async Task<long?> GetProjectIdAsync(long runId)

@@ -30,7 +30,7 @@ import { type DraftStep, blankStep } from "../testSteps";
 /**
  * One inline step as a grid row: editable description / expected result / notes / image, move
  * up/down, and a per-row menu. The reusable-set actions (insert set, save step to library) only
- * appear when their handlers are supplied — so this row serves both the plan editor and the
+ * appear when their handlers are supplied - so this row serves both the plan editor and the
  * simpler step-set editor.
  */
 export function StepRow({
@@ -92,7 +92,9 @@ export function StepRow({
       <TableCell sx={{ verticalAlign: "top", minWidth: 140 }}>{cell(step.notes, (v) => onPatch({ notes: v }), "—")}</TableCell>
       <TableCell sx={{ verticalAlign: "top" }}>
         {step.imageDataUrl ? (
-          <Stack spacing={0.5} alignItems="flex-start">
+          <Stack spacing={0.5} sx={{
+            alignItems: "flex-start"
+          }}>
             <Box
               component="img"
               src={step.imageDataUrl}
@@ -132,7 +134,7 @@ export function StepRow({
           <IconButton size="small" title="Move down" disabled={index === count - 1} onClick={() => onMove(index + 1)}>
             <ArrowDownwardIcon fontSize="inherit" />
           </IconButton>
-          <IconButton size="small" title="More…" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+          <IconButton size="small" title="More..." onClick={(e) => setMenuAnchor(e.currentTarget)}>
             <MoreVertIcon fontSize="inherit" />
           </IconButton>
           <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={close}>
@@ -141,15 +143,15 @@ export function StepRow({
             {onInsertSet && <Divider />}
             {onInsertSet && (
               <MenuItem disabled={!hasLibrary} onClick={act(() => onInsertSet(index))}>
-                Insert set above…
+                Insert set above...
               </MenuItem>
             )}
             {onInsertSet && (
               <MenuItem disabled={!hasLibrary} onClick={act(() => onInsertSet(index + 1))}>
-                Insert set below…
+                Insert set below...
               </MenuItem>
             )}
-            {onSaveToLibrary && <MenuItem onClick={act(onSaveToLibrary)}>Save step to library…</MenuItem>}
+            {onSaveToLibrary && <MenuItem onClick={act(onSaveToLibrary)}>Save step to library...</MenuItem>}
             <Divider />
             <MenuItem onClick={act(onDelete)} sx={{ color: "error.main" }}>
               Delete step
@@ -201,12 +203,22 @@ export function RefSetHeaderRow({
         <BookmarksIcon fontSize="small" />
       </TableCell>
       <TableCell colSpan={4} sx={{ verticalAlign: "middle" }}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           {template ? (
             <>
               <Chip size="small" variant="outlined" label={template.refCode} />
-              <Typography fontWeight={600}>{template.name}</Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography sx={{
+                fontWeight: 600
+              }}>{template.name}</Typography>
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>
                 {setStepCount} step{setStepCount === 1 ? "" : "s"}
               </Typography>
             </>
@@ -266,12 +278,22 @@ export function RefStepRow({ step, stepNo, canEdit }: { step: DraftStep; stepNo:
         </Typography>
       </TableCell>
       <TableCell sx={{ verticalAlign: "top" }}>
-        <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-wrap" }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            whiteSpace: "pre-wrap"
+          }}>
           {step.expectedResult}
         </Typography>
       </TableCell>
       <TableCell sx={{ verticalAlign: "top" }}>
-        <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-wrap" }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            whiteSpace: "pre-wrap"
+          }}>
           {step.notes}
         </Typography>
       </TableCell>
@@ -291,7 +313,7 @@ export function RefStepRow({ step, stepNo, canEdit }: { step: DraftStep; stepNo:
 }
 
 /**
- * A flat, controlled grid of inline steps — description / expected / notes / image with
+ * A flat, controlled grid of inline steps - description / expected / notes / image with
  * add / move / delete. No reusable-set references (that interleaving lives in the plan editor),
  * so this is what the step-set editor uses. `steps` / `onChange` are owned by the parent.
  */
@@ -330,7 +352,9 @@ export default function StepsGrid({
   return (
     <>
       {steps.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           No steps yet.{canEdit ? " Add one below." : ""}
         </Typography>
       ) : (

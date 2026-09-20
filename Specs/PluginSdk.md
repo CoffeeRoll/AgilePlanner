@@ -1,5 +1,7 @@
 # AgilePlanner.PluginSdk
 
+> **Status:** Implemented - The contract a plugin is built against.
+
 The contract assembly shared by the host and every plugin. It contains **only interfaces and
 plain data types** — no host logic, no persistence types, no EF, no controllers. A plugin
 references this one package, implements the interfaces it cares about, and is discovered at
@@ -267,15 +269,15 @@ misbehaving plugin cannot corrupt or block core card operations.
 
 ## Implementation status in this repo
 
-The four bundled plugins cover most of the surface:
+The bundled plugins cover most of the surface. (Mattermost implemented `IAgilePlannerPlugin` and
+the since-removed `IMemberContactProvider`; both went when it was removed in August 2026.)
 
 | Interface | Implemented by |
 | --- | --- |
-| `IAgilePlannerPlugin` | Gitea, Wiki.js, Jenkins, Mattermost |
+| `IAgilePlannerPlugin` | Gitea, Wiki.js, Jenkins, Triage |
 | `IResourceProvider` | Gitea, Wiki.js, Jenkins |
 | `IRepositoryProvider` | Gitea |
 | `IPipelineRunner` | Jenkins |
-| `IMemberContactProvider` | Mattermost |
 | `IWikiPageProvisioner` | Wiki.js (on the same class as its resource provider) |
 | `ICardFieldContributor` | *none yet* — host side is wired up |
 | `ICardLifecycleHook` | *none yet* — host side is wired up |
@@ -285,3 +287,85 @@ The last two are fully supported by the host (`CardService` injects
 serves contributed fields per project; the React card editor renders them generically) but
 have no in-repo plugin exercising them. A new plugin can use them without host changes —
 though as untried paths they deserve closer testing than the rest.
+
+## Compatibility and deprecation
+
+Two gates, one on each tier, and they are checked at different moments. Nothing tied them together
+or said what to put in a manifest for a given release (Specs/CodeQualityReview.md B6), which is the
+first thing a serious integrator asks.
+
+### The two gates
+
+| | Backend | Frontend |
+| --- | --- | --- |
+| What is compared | Assembly versions the plugin was **compiled** against | `sdkRange` in the plugin manifest |
+| Against | The host's copies of the gated assemblies | The app's `SDK_MAJOR` |
+| Where | `PluginContractVersions.Gated` | `sdkIsCompatible` in `plugin-loader.ts` |
+| Checked | At load, before any plugin code runs | At load, before the module is constructed |
+| Set by | The compiler, from the SDK package version | The plugin author, in `plugin.json` |
+| On mismatch | The plugin is refused, naming both versions | The plugin is skipped, naming both versions |
+
+The backend gate needs no author-maintained metadata: every assembly records the version of each
+assembly it referenced, so the answer is already in the plugin's reference table and is what the
+compiler wrote rather than something anyone can forget to update. The frontend has no equivalent,
+so its range is declared.
+
+Both exist for the same reason. `PluginLoadContext` defers the SDK, the DTOs and the data stack to
+the host so that contract types unify across the load boundary; the cost is that the version a
+plugin compiled against is otherwise ignored, and skew surfaces as a `MissingMethodException` in
+the middle of a request, in someone else's deployment, attributed to the wrong thing.
+
+### What to declare
+
+| Core release | `AgilePlanner.PluginSdk` package | Frontend `sdkRange` |
+| --- | --- | --- |
+| 1.x | `1.0.0` | `^2` |
+
+The two numbers are not the same and are not expected to become the same. They version different
+contracts that change for different reasons: the frontend's slot and registry shape moved to 2 when
+slots became generic, while the backend interfaces did not change. Trying to keep one number across
+both tiers would mean bumping a contract that did not change, which is worse than two honest
+numbers.
+
+### What a major bump means
+
+- **Backend.** A gated assembly's major version changes when an existing interface changes shape -
+  a removed member, a changed signature, a changed meaning. Adding a new interface, or a new member
+  with a default implementation, is additive and does not bump it.
+- **Frontend.** `SDK_MAJOR` changes when the registry contract or an existing slot's context type
+  changes. Adding a slot is additive. Changing what a slot hands its component is not.
+
+### Deprecation policy
+
+- A contract member that is going away is marked `[Obsolete]` (backend) or `@deprecated`
+  (frontend) in the release that supersedes it, with the replacement named in the message.
+- It keeps working for **one full major release** after that. A member deprecated during 1.x is
+  removed no earlier than 3.0 - it survives all of 2.x.
+- A **security** fix may shorten this. Nothing else does.
+- Removals are listed in the release notes for the major that performs them, and the deprecation is
+  listed in the notes for the release that introduced it, so a plugin author reading one release's
+  notes learns about both ends.
+
+The practical consequence: a plugin that builds without warnings against the current SDK will keep
+loading across the next major. A plugin building with obsolescence warnings is being told, in
+advance and by the compiler, roughly when it will stop.
+
+### Where the frontend version actually comes from
+
+It is declared once and copied twice, and the copies lag:
+
+1. **`vite.config.ts`** — `agilePlannerPlugin({ ..., sdk: "^2" })`. The only place a human edits.
+2. **`web/dist/plugin.json`** — written by that build. **This is the file the runtime gate reads**,
+   served by `GET /api/v1/plugins/frontend`.
+3. **`catalog/catalog.json`** — written by `npm run catalog` from the packed `.nupkg` files, and
+   used by the install browser, not by the loader.
+
+So a bump in (1) does nothing until the frontend is rebuilt, and nothing reaches the catalog until
+the plugins are re-packed and re-published. Both lags are real and were observed: after `SDK_MAJOR`
+moved to 2, the configs said `^2` while every `dist/plugin.json` still said `^1` - so every
+first-party plugin frontend was being skipped at load on a developer machine, with the only symptom
+being that plugin pages quietly did not appear.
+
+Both are build outputs and both are gitignored, so this is a rebuild away rather than a code change.
+The rule worth remembering: **after changing `SDK_MAJOR` or a plugin's declared range, rebuild the
+plugin frontends before concluding anything from what the app does.**

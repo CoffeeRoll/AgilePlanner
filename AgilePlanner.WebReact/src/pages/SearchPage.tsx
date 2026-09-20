@@ -16,6 +16,7 @@ import {
   TableRow,
   TableSortLabel,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
@@ -28,6 +29,7 @@ import { useDebounced } from "../hooks/useDebounced";
 import CardEditorDialog from "../components/CardEditorDialog";
 import UserAvatar from "../components/UserAvatar";
 import PriorityIcon, { priorityLabel } from "../components/PriorityIcon";
+import ExportTasksDialog from "../components/transfer/ExportTasksDialog";
 
 const PAGE = 50;
 
@@ -78,6 +80,7 @@ export default function SearchPage() {
   const [descending, setDescending] = useState(true);
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<CardDto | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const { data: projects = [] } = useGetProjectsQuery();
 
@@ -95,7 +98,7 @@ export default function SearchPage() {
   // PREVIOUS arg's result while a new one loads, so when a filter/sort change flips the query
   // key, `data` briefly still holds the old rows. Paired with an as-yet-unreset `offset` (left
   // large by "Show more"), that stale result would get written at the old offset under the new
-  // key — mixing prior rows into the new results. `currentData` is undefined during that
+  // key - mixing prior rows into the new results. `currentData` is undefined during that
   // transition, so nothing stale is stored.
   const { data, currentData, isFetching } = useQueryCardsQuery({
     projectId: projectId ? Number(projectId) : undefined,
@@ -122,8 +125,8 @@ export default function SearchPage() {
     descending,
   ]);
 
-  // Pages keyed BY OFFSET (not appended blindly): re-fetching a page it already holds —
-  // which RTK Query does whenever a card mutation invalidates the cache — overwrites that
+  // Pages keyed BY OFFSET (not appended blindly): re-fetching a page it already holds -
+  // which RTK Query does whenever a card mutation invalidates the cache - overwrites that
   // page instead of duplicating its rows.
   const [loaded, setLoaded] = useState<{ key: string; pages: Record<number, CardDto[]> }>({ key: queryKey, pages: {} });
 
@@ -164,10 +167,17 @@ export default function SearchPage() {
 
   return (
     <Box>
-      <Typography variant="h4" mb={1}>
+      <Typography variant="h4" sx={{
+        mb: 1
+      }}>
         Search
       </Typography>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         Everything you have access to. Combine the text search (title or a ref like AGP-42)
         with filters, and sort the results.
       </Typography>
@@ -190,7 +200,14 @@ export default function SearchPage() {
               },
             }}
           />
-          <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center">
+          <Stack
+            direction="row"
+            spacing={1.5}
+            useFlexGap
+            sx={{
+              flexWrap: "wrap",
+              alignItems: "center"
+            }}>
             <TextField select size="small" label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} sx={{ minWidth: 180 }}>
               <MenuItem value="">All projects</MenuItem>
               {projects.map((p) => (
@@ -225,9 +242,37 @@ export default function SearchPage() {
         </Stack>
       </Paper>
 
-      <Typography variant="body2" color="text.secondary" mb={1}>
-        {isFetching ? "Searching…" : `${total} result${total === 1 ? "" : "s"}`}
-      </Typography>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
+      >
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          {isFetching ? "Searching…" : `${total} result${total === 1 ? "" : "s"}`}
+        </Typography>
+        {/* Exports EVERY match, not the rows on screen: this page is paged, so exporting what is
+            displayed would produce a file that silently depended on how far someone had scrolled.
+            Shown DISABLED rather than hidden while the search spans every project - the filter
+            starts on "All projects", so hiding it made the feature look absent on the search
+            everybody runs first. A file resolves its refs, sprint names and type vocabulary
+            against one project, so that is the one thing it needs chosen. */}
+        {total > 0 && (
+          <Tooltip
+            title={projectId ? "" : "Choose a project to export - an export file belongs to one project."}
+          >
+            <span>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={!projectId}
+                onClick={() => setExporting(true)}
+              >
+                Export {total} result{total === 1 ? "" : "s"}
+              </Button>
+            </span>
+          </Tooltip>
+        )}
+      </Stack>
 
       <Paper variant="outlined" sx={{ overflowX: "auto" }}>
         {/* Fixed layout + explicit widths: columns stay put as the data changes. */}
@@ -248,7 +293,7 @@ export default function SearchPage() {
                       active={active}
                       direction={direction}
                       onClick={() => toggleSort(col.field)}
-                      // Every header is sortable, so show a dimmed arrow even when inactive —
+                      // Every header is sortable, so show a dimmed arrow even when inactive -
                       // otherwise the affordance is invisible until you happen to hover.
                       sx={{ "& .MuiTableSortLabel-icon": { opacity: active ? 1 : 0.35 } }}
                     >
@@ -267,7 +312,14 @@ export default function SearchPage() {
                   <CardTypeChip card={c} />
                 </TableCell>
                 <TableCell>
-                  <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                  <Stack
+                    direction="row"
+                    spacing={0.75}
+                    useFlexGap
+                    sx={{
+                      alignItems: "center",
+                      flexWrap: "wrap"
+                    }}>
                     <Typography variant="body2">{c.title}</Typography>
                     {(c.tags ?? []).map((t) => (
                       <Chip key={t} size="small" variant="outlined" label={t} sx={{ height: 18, fontSize: 11 }} />
@@ -277,26 +329,38 @@ export default function SearchPage() {
                 <TableCell sx={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.state}</TableCell>
                 <TableCell sx={{ whiteSpace: "nowrap" }}>
                   {c.priority != null ? (
-                    <Stack direction="row" spacing={0.5} alignItems="center">
+                    <Stack direction="row" spacing={0.5} sx={{
+                      alignItems: "center"
+                    }}>
                       <PriorityIcon value={c.priority} />
                       <Typography variant="body2">{priorityLabel(c.priority)}</Typography>
                     </Stack>
                   ) : (
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{
+                      color: "text.secondary"
+                    }}>
                       —
                     </Typography>
                   )}
                 </TableCell>
                 <TableCell>
                   {c.assignedUserName ? (
-                    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
+                    <Stack
+                      direction="row"
+                      spacing={0.75}
+                      sx={{
+                        alignItems: "center",
+                        minWidth: 0
+                      }}>
                       <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={22} tooltip={false} />
                       <Typography variant="body2" noWrap>
                         {c.assignedUserName}
                       </Typography>
                     </Stack>
                   ) : (
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{
+                      color: "text.secondary"
+                    }}>
                       —
                     </Typography>
                   )}
@@ -309,7 +373,13 @@ export default function SearchPage() {
             {results.length === 0 && !isFetching && (
               <TableRow>
                 <TableCell colSpan={COLUMNS.length}>
-                  <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: "center" }}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: "text.secondary",
+                      py: 2,
+                      textAlign: "center"
+                    }}>
                     No matching items.
                   </Typography>
                 </TableCell>
@@ -329,6 +399,27 @@ export default function SearchPage() {
       )}
 
       <CardEditorDialog card={selected} onClose={() => setSelected(null)} />
+
+      {exporting && projectId && (
+        <ExportTasksDialog
+          projectId={Number(projectId)}
+          label="these search results"
+          scope={{
+            kind: "search",
+            // The QUERY travels, not the page: the server re-runs it and takes all of it.
+            query: {
+              search: debouncedTerm.trim(),
+              type,
+              state: debouncedState.trim(),
+              assignedUserId: assignee?.id,
+              tag: debouncedTag.trim(),
+              sort,
+              order: descending ? "desc" : "asc",
+            },
+          }}
+          onClose={() => setExporting(false)}
+        />
+      )}
     </Box>
   );
 }

@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Resources.Providers;
@@ -11,18 +11,19 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AutoMapper;
 
 namespace AgilePlanner.ApiService.Services;
 
 /// <summary>
 /// The reference graph: cards (and, later, other entities) reference any resource a provider
-/// plugin can resolve — internal cards, external tool resources, plain URLs.
+/// plugin can resolve - internal cards, external tool resources, plain URLs.
 /// Nodes are upserted per (project, canonical URI); edges are labeled and idempotent.
 /// Also implements the SDK's <see cref="IResourceGraph"/>, the subject-agnostic surface feature
 /// plugins use to join the graph without any per-entity core code.
 /// </summary>
 #pragma warning disable CS0618 // IResourceGraph is obsolete for PLUGINS; this is the implementation
-                              // it and the authorized IGraphData both run on.
+// it and the authorized IGraphData both run on.
 public class ResourceService(
     IResourceRepository _resources,
     ICardRepository _cards,
@@ -30,7 +31,8 @@ public class ResourceService(
     IRequirementRepository _requirements,
     ITestPlanRepository _testPlans,
     ResourceProviderRegistry _registry,
-    ILogger<ResourceService> _logger) : IResourceService, IResourceGraph
+    ILogger<ResourceService> _logger,
+    IMapper _mapper) : IResourceService, IResourceGraph
 {
     public async Task<long?> GetProjectIdForCardAsync(long cardId)
         => (await _cards.GetByIdAsync(cardId))?.ProjectId;
@@ -139,16 +141,18 @@ public class ResourceService(
         long projectId, IReadOnlyCollection<string> urls, CancellationToken ct)
     {
         var refs = await _resources.GetRefsByUrlsAsync(projectId, urls);
-        return refs.ToDictionary(kv => kv.Key, kv => ToDto(kv.Value));
+        return refs.ToDictionary(kv => kv.Key, kv => _mapper.Map<ResourceRefDto>(kv.Value));
     }
 
-    /// <summary>Shared edge listing for any subject node (card, requirement, future types).</summary>
+    /// <summary>
+    /// Shared edge listing for any subject node (card, requirement, future types).
+    /// </summary>
     private async Task<IReadOnlyList<ResourceLinkDto>> GetForSubjectAsync(long projectId, string subjectUri)
     {
         var subjectRef = await _resources.GetRefByUriAsync(projectId, subjectUri);
         if (subjectRef is null)
         {
-            return []; // never referenced anything — no node yet
+            return []; // never referenced anything - no node yet
         }
 
         var links = await _resources.GetLinksForRefAsync(subjectRef.Id);
@@ -176,13 +180,15 @@ public class ResourceService(
                 Id = link.Id,
                 Relation = link.Relation,
                 Direction = outgoing ? "outgoing" : "incoming",
-                Resource = ToDto(other),
+                Resource = _mapper.Map<ResourceRefDto>(other),
             });
         }
         return result;
     }
 
-    /// <summary>Shared attach: resolve input, upsert the target node, create the edge.</summary>
+    /// <summary>
+    /// Shared attach: resolve input, upsert the target node, create the edge.
+    /// </summary>
     private async Task<ResourceLinkDto?> AttachAsync(
         long projectId, ResourceRef sourceRef, AttachResourceDto dto, string createdBy, CancellationToken ct)
     {
@@ -220,7 +226,7 @@ public class ResourceService(
             Id = link.Id,
             Relation = link.Relation,
             Direction = "outgoing",
-            Resource = ToDto(targetRef),
+            Resource = _mapper.Map<ResourceRefDto>(targetRef),
         };
     }
 
@@ -229,7 +235,7 @@ public class ResourceService(
     public async Task<ResourceRefDto?> ResolveAsync(long projectId, string input, CancellationToken ct)
     {
         var descriptor = await _registry.ResolveAsync(input, projectId, ct);
-        return descriptor is null ? null : ToDto(descriptor, projectId);
+        return descriptor is null ? null : Preview(descriptor, projectId);
     }
 
     public async Task<ResourceRefDto?> RefreshAsync(long refId, CancellationToken ct)
@@ -247,7 +253,52 @@ public class ResourceService(
             ApplyDescriptor(reference, descriptor);
             reference = await _resources.UpdateRefAsync(reference);
         }
-        return ToDto(reference);
+        return _mapper.Map<ResourceRefDto>(reference);
+    }
+
+    /// <summary>
+    /// Rebuilds the cached titles of a project's CARD nodes. Returns how many changed.
+    /// </summary>
+    /// <remarks>
+    /// A card node's title is built as "AGP-42 - Login fails", so renaming a project's key leaves
+    /// every one of them quoting a ref that no longer exists. The title is a CACHE of what the
+    /// provider would say, and this is the ordinary refresh - the same call the refresh button
+    /// makes - rather than a second place that knows how a card title is spelled.
+    ///
+    /// Cards only, deliberately: requirement and test-plan nodes are prefixed REQ- and TST-, which
+    /// no rename touches. If a provider ever embeds the project key too, it joins this method.
+    /// </remarks>
+    public async Task<int> RefreshCardNodeTitlesAsync(long projectId, CancellationToken ct)
+    {
+        var provider = _registry.Find(Resources.Providers.CardResourceProvider.ProviderKey);
+        if (provider is null)
+        {
+            // The card provider is a built-in, so this means it was disabled. Nothing to do, and
+            // not an error worth failing a rename over.
+            return 0;
+        }
+
+        var nodes = await _resources.GetRefsByProviderAsync(
+            projectId, Resources.Providers.CardResourceProvider.ProviderKey);
+        var changed = 0;
+        foreach (var node in nodes)
+        {
+            var descriptor = await provider.RefreshAsync(ToSnapshot(node), ct);
+            if (descriptor is null || descriptor.Title == node.Title)
+            {
+                continue;
+            }
+            ApplyDescriptor(node, descriptor);
+            await _resources.UpdateRefAsync(node);
+            changed++;
+        }
+
+        if (changed > 0)
+        {
+            _logger.LogInformation(
+                "Re-titled {Count} card node(s) in project {ProjectId} after its key changed", changed, projectId);
+        }
+        return changed;
     }
 
     public async Task<ResourceContentDto?> GetContentAsync(long refId, CancellationToken ct)
@@ -270,16 +321,27 @@ public class ResourceService(
             };
     }
 
-    public IReadOnlyList<ResourceProviderDto> GetProviders(long? projectId = null) =>
-        (projectId is long pid ? _registry.ForProject(pid) : _registry.All)
-        .Select(p => new ResourceProviderDto
+    public async Task<IReadOnlyList<ResourceProviderDto>> GetProvidersAsync(
+        long? projectId = null, CancellationToken ct = default)
+    {
+        var providers = projectId is long pid ? _registry.ForProject(pid) : _registry.All;
+        var result = new List<ResourceProviderDto>();
+        foreach (var p in providers)
         {
-            Key = p.Key,
-            DisplayName = p.DisplayName,
-            Kinds = p.Kinds.ToList(),
-            InputHint = p.InputHint,
-            PublicBaseUrl = p.PublicBaseUrl,
-        }).ToList();
+            // PublicBaseUrl is synchronous, and for a settings-backed provider it is only correct
+            // once its configuration has been read. See IResourceProvider.PrepareAsync.
+            await p.PrepareAsync(ct);
+            result.Add(new ResourceProviderDto
+            {
+                Key = p.Key,
+                DisplayName = p.DisplayName,
+                Kinds = p.Kinds.ToList(),
+                InputHint = p.InputHint,
+                PublicBaseUrl = p.PublicBaseUrl,
+            });
+        }
+        return result;
+    }
 
     public async Task<IReadOnlyList<ResourceSearchResultDto>> SearchAsync(
         long projectId, string query, CancellationToken ct)
@@ -288,13 +350,15 @@ public class ResourceService(
         return hits.Select(h => new ResourceSearchResultDto
         {
             Input = h.Input,
-            Resource = ToDto(h.Descriptor, projectId),
+            Resource = Preview(h.Descriptor, projectId),
         }).ToList();
     }
 
     // ---- internals ----
 
-    /// <summary>Plugins get a read-only snapshot, never the persistence entity.</summary>
+    /// <summary>
+    /// Plugins get a read-only snapshot, never the persistence entity.
+    /// </summary>
     private static ResourceRefSnapshot ToSnapshot(ResourceRef r) => new()
     {
         Provider = r.Provider,
@@ -311,8 +375,10 @@ public class ResourceService(
 
     private static string RequirementUri(long requirementId) => $"agileplanner://requirement/{requirementId}";
 
-    /// <summary>Cards join the graph lazily: their node is created the first time they
-    /// reference (or are referenced by) something.</summary>
+    /// <summary>
+    /// Cards join the graph lazily: their node is created the first time they
+    /// reference (or are referenced by) something.
+    /// </summary>
     private async Task<ResourceRef> EnsureCardRefAsync(Card card, string createdBy, CancellationToken ct)
     {
         var existing = await _resources.GetRefByUriAsync(card.ProjectId, CardUri(card.Id));
@@ -327,7 +393,7 @@ public class ResourceService(
             Provider = "card",
             Kind = "card",
             Uri = CardUri(card.Id),
-            Title = $"{project?.Key}-{card.Number} · {card.Title}",
+            Title = $"{project?.Key}-{card.Number} - {card.Title}",
             ExternalId = card.Id.ToString(),
             Status = card.State,
             Synced = true,
@@ -372,35 +438,18 @@ public class ResourceService(
         }
     }
 
-    private static ResourceRefDto ToDto(ResourceRef r) => new()
+    /// <summary>
+    /// A descriptor the resolve endpoint has not persisted, as a DTO.
+    /// </summary>
+    /// <remarks>
+    /// The profile leaves ProjectId alone because a descriptor does not carry one: it is the
+    /// caller's context, supplied by whoever asked for the resolve.
+    /// </remarks>
+    private ResourceRefDto Preview(ResourceDescriptor descriptor, long projectId)
     {
-        Id = r.Id,
-        ProjectId = r.ProjectId,
-        Provider = r.Provider,
-        Kind = r.Kind,
-        Uri = r.Uri,
-        Url = r.Url,
-        ExternalId = r.ExternalId,
-        Title = r.Title,
-        Status = r.Status,
-        MetadataJson = r.MetadataJson,
-        LastSyncedAt = r.LastSyncedAt,
-    };
-
-    /// <summary>Preview DTO for an unpersisted descriptor (resolve endpoint).</summary>
-    private static ResourceRefDto ToDto(ResourceDescriptor d, long projectId) => new()
-    {
-        Id = 0,
-        ProjectId = projectId,
-        Provider = d.Provider,
-        Kind = d.Kind,
-        Uri = d.Uri,
-        Url = d.Url,
-        ExternalId = d.ExternalId,
-        Title = d.Title,
-        Status = d.Status,
-        MetadataJson = d.MetadataJson,
-        LastSyncedAt = d.Synced ? DateTime.UtcNow : null,
-    };
+        var dto = _mapper.Map<ResourceRefDto>(descriptor);
+        dto.ProjectId = projectId;
+        return dto;
+    }
 }
 #pragma warning restore CS0618

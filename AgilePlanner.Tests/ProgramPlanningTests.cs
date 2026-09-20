@@ -1,11 +1,13 @@
-using AgilePlanner.ApiService.Services;
+﻿using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 
 namespace AgilePlanner.Tests;
 
-/// <summary>The pure program-planning rules: Program Epic date containment, overdue
-/// detection, and the report rollup. Pure logic — no database.</summary>
+/// <summary>
+/// The pure program-planning rules: Program Epic date containment, overdue
+/// detection, and the report rollup. Pure logic - no database.
+/// </summary>
 public class ProgramPlanningTests
 {
     private static readonly DateTime Today = new(2026, 7, 17, 0, 0, 0, DateTimeKind.Utc);
@@ -85,7 +87,7 @@ public class ProgramPlanningTests
     [Fact]
     public void Apply_flags_an_overdue_next_milestone()
     {
-        // An overdue incomplete milestone still wins "next" — it's the one needing attention.
+        // An overdue incomplete milestone still wins "next" - it's the one needing attention.
         var row = new ProgramReportRowDto();
         ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(10), title: "slipped"), Today);
         ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(25), title: "upcoming"), Today);

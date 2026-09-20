@@ -33,6 +33,7 @@ import TimelineItemDialog from "../components/TimelineItemDialog";
 import AssignEpicsDialog from "../components/AssignEpicsDialog";
 import TimelineChart, { type TimelineGroup, type TimelineItem } from "../components/timeline/TimelineChart";
 import { buildProgramTimeline, byStartDate } from "../components/timeline/model";
+import { readPref, writePref } from "../storage";
 
 /** Project timeline row order. Programs are always start-ordered, so they have no toggle. */
 type TimelineOrder = "default" | "startDate";
@@ -46,7 +47,11 @@ export default function TimelinePage() {
   const projectId = Number(useParams().projectId);
   const { data: project } = useGetProjectQuery(projectId);
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
   return project.type === ProjectType.Program ? (
     <ProgramTimeline project={project} />
   ) : (
@@ -65,15 +70,15 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
   const [creatingMilestone, setCreatingMilestone] = useState(false);
 
   // Row order: the project's own card order, or by planned start like a program timeline.
-  // Display-only and remembered per project — nothing is written back to the server.
+  // Display-only and remembered per project - nothing is written back to the server.
   const [order, setOrderState] = useState<TimelineOrder>("default");
   useEffect(() => {
-    const stored = localStorage.getItem(prefKeys.timelineOrder(project.id));
+    const stored = readPref(prefKeys.timelineOrder(project.id));
     setOrderState(stored === "startDate" ? "startDate" : "default");
   }, [project.id]);
   const setOrder = (v: TimelineOrder) => {
     setOrderState(v);
-    localStorage.setItem(prefKeys.timelineOrder(project.id), v);
+    writePref(prefKeys.timelineOrder(project.id), v);
   };
 
   const toItem = (c: CardDto, progress?: { done: number; total: number }): TimelineItem => ({
@@ -137,9 +142,23 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          mb: 1,
+          flexWrap: "wrap",
+          gap: 1
+        }}>
         <Typography variant="h4">Timeline</Typography>
-        <Stack direction="row" spacing={1} flexWrap="wrap" alignItems="center">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            flexWrap: "wrap",
+            alignItems: "center"
+          }}>
           <TextField
             select
             size="small"
@@ -161,7 +180,12 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
           </Button>
         </Stack>
       </Stack>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         Gantt-style planning: drag a bar to move it, drag its edges to change the start or due date,
         click it to open the item. Milestones live on the pinned lane below the dates.
       </Typography>
@@ -214,7 +238,7 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
 
   // Program items open the light dialog (read-only for a child program's items); child
   // project epics open the full card editor, which turns read-only by itself when the user
-  // can't edit that project. Always fetch the real card — the editors save the whole card.
+  // can't edit that project. Always fetch the real card - the editors save the whole card.
   const openItem = (it: TimelineItem) => {
     fetchCard(it.id)
       .unwrap()
@@ -224,9 +248,19 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1} flexWrap="wrap" gap={1}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          mb: 1,
+          flexWrap: "wrap",
+          gap: 1
+        }}>
         <Typography variant="h4">Program timeline</Typography>
-        <Stack direction="row" spacing={1} flexWrap="wrap">
+        <Stack direction="row" spacing={1} sx={{
+          flexWrap: "wrap"
+        }}>
           <Button size="small" startIcon={<SpaceDashboardIcon />} component={RouterLink} to={`/projects/${programId}/dashboard`}>
             Dashboard
           </Button>
@@ -242,7 +276,12 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
           )}
         </Stack>
       </Stack>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         The master timeline for {project.name}. Program Epics show progress by tasks completed
         across their child epics; use a Program Epic's{" "}
         <PlaylistAddCheckIcon fontSize="inherit" sx={{ verticalAlign: "text-bottom" }} /> button to
@@ -258,7 +297,9 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
       {isError ? (
         <Alert severity="warning">This program's timeline couldn't be loaded.</Alert>
       ) : isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : (
         <TimelineChart
           groups={groups}

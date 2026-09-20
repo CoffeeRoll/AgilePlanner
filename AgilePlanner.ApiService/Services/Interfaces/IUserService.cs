@@ -15,7 +15,9 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<IReadOnlyList<UserDto>> SearchAsync(string term, int limit);
         Task<UserDto?> UpdateAsync(Guid id, UpdateUserDto dto);
         Task<UserDto?> UpdateProfileAsync(Guid id, UpdateProfileDto dto);
-        /// <summary>System-admin assignment of creator permissions.</summary>
+        /// <summary>
+        /// System-admin assignment of creator permissions.
+        /// </summary>
         Task<UserDto?> SetCreatorPermissionsAsync(Guid id, SetUserPermissionsDto dto);
     }
 }

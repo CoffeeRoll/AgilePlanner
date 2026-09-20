@@ -107,7 +107,7 @@ describe("filterSortSprints", () => {
 
   it("is stable for equal rows", () => {
     const list = [sprint({ id: 2, name: "Two" }), sprint({ id: 1, name: "One" })];
-    // Same sort key (both dateless) — the id tiebreak keeps the order fixed between renders.
+    // Same sort key (both dateless) - the id tiebreak keeps the order fixed between renders.
     expect(names(filterSortSprints(list, opts()))).toEqual(["One", "Two"]);
   });
 });

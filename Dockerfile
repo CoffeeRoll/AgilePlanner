@@ -1,15 +1,19 @@
 # syntax=docker/dockerfile:1
 
 # Builds the three AgilePlanner .NET service images the Helm chart deploys, from one SDK stage:
-#   --target api          → AgilePlanner.ApiService + all resource-provider plugins  (agileplanner-api)
+#   --target api          → AgilePlanner.ApiService                                   (agileplanner-api)
 #   --target migrations   → AgilePlanner.ApiMigrationService (EF Core migrations)     (agileplanner-migrations)
 #   --target identity     → AgilePlanner.IdentityProvisioner (realm/user provisioning)(agileplanner-identity)
 # `api` is the default target, so a bare `docker build .` produces the API image.
 #
-# The plugins (Gitea, Wiki.js, Jenkins, Mattermost) are NOT statically linked into the API. At
-# startup it scans a `plugins/` directory and loads each plugin into its own AssemblyLoadContext
-# (see AgilePlanner.ApiService/Resources/PluginLoader.cs), so the build publishes the API and then
-# publishes each plugin into plugins/<AssemblyName>/ next to it — the layout the loader probes.
+# This image contains NO plugins. They live in the AgilePlanner.Plugins repository, are built
+# against the published SDK packages, and are installed into the API's plugins volume
+# (Plugins__Directory) — which is the same path a third-party plugin takes. An image that bundled
+# the first-party ones would give them a route nobody else has, and would quietly become the
+# reason the real one was never exercised.
+#
+# At startup the API scans its plugins directories and loads each into its own
+# AssemblyLoadContext (AgilePlanner.ApiService/Resources/PluginLoader.cs).
 
 # ---- build: restore + publish all three services in one SDK stage ----
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -17,6 +21,13 @@ WORKDIR /src
 
 # Restore keyed only on the project files, so a source-only edit reuses the restore layer.
 # This is the union of the three services' reference closures.
+#
+# Directory.Build.props and nuget.config come FIRST and are not optional. The props file owns
+# TargetFramework and Nullable for every project (Specs/CodeQualityReview.md D3), so without it
+# here the csproj files restore with no target framework at all - and the failure is a restore
+# error about the project, not about the missing file. nuget.config pins the feed list so a build
+# never depends on what the host machine happens to have configured.
+COPY Directory.Build.props nuget.config ./
 COPY AgilePlanner.ApiService/AgilePlanner.ApiService.csproj AgilePlanner.ApiService/
 COPY AgilePlanner.ApiMigrationService/AgilePlanner.ApiMigrationService.csproj AgilePlanner.ApiMigrationService/
 COPY AgilePlanner.IdentityProvisioner/AgilePlanner.IdentityProvisioner.csproj AgilePlanner.IdentityProvisioner/
@@ -25,11 +36,7 @@ COPY AgilePlanner.Dtos/AgilePlanner.Dtos.csproj AgilePlanner.Dtos/
 COPY AgilePlanner.Profiles/AgilePlanner.Profiles.csproj AgilePlanner.Profiles/
 COPY AgilePlanner.ServiceDefaults/AgilePlanner.ServiceDefaults.csproj AgilePlanner.ServiceDefaults/
 COPY AgilePlanner.PluginSdk/AgilePlanner.PluginSdk.csproj AgilePlanner.PluginSdk/
-COPY AgilePlanner.Plugins.Gitea/AgilePlanner.Plugins.Gitea.csproj AgilePlanner.Plugins.Gitea/
-COPY AgilePlanner.Plugins.WikiJs/AgilePlanner.Plugins.WikiJs.csproj AgilePlanner.Plugins.WikiJs/
-COPY AgilePlanner.Plugins.Jenkins/AgilePlanner.Plugins.Jenkins.csproj AgilePlanner.Plugins.Jenkins/
-COPY AgilePlanner.Plugins.Mattermost/AgilePlanner.Plugins.Mattermost.csproj AgilePlanner.Plugins.Mattermost/
-COPY AgilePlanner.Plugins.PlanningPoker/AgilePlanner.Plugins.PlanningPoker.csproj AgilePlanner.Plugins.PlanningPoker/
+COPY AgilePlanner.PluginSdk.Data/AgilePlanner.PluginSdk.Data.csproj AgilePlanner.PluginSdk.Data/
 
 RUN dotnet restore AgilePlanner.ApiService/AgilePlanner.ApiService.csproj \
  && dotnet restore AgilePlanner.ApiMigrationService/AgilePlanner.ApiMigrationService.csproj \
@@ -40,19 +47,9 @@ COPY . .
 # UseAppHost=false → run each service via `dotnet <name>.dll`; no native launcher is baked in
 # and there is no arch-specific apphost to match.
 
-# API into /app/api, then each plugin into /app/api/plugins/<AssemblyName>/. EnableDynamicLoading
-# makes each plugin emit <name>.dll + <name>.deps.json (the resolver reads the deps.json);
-# PluginSdk and the shared framework are Private=false, so they stay out of the plugin folder
-# and resolve from the host — which keeps contract types identical across the load boundary.
+# The API into /app/api. Plugins are not published here — see the note at the top.
 RUN dotnet publish AgilePlanner.ApiService/AgilePlanner.ApiService.csproj \
       -c Release -o /app/api --no-restore -p:UseAppHost=false
-# Keep this in step with the ProjectReferences in AgilePlanner.ApiService.csproj: a plugin the
-# API references but this list omits still gets built (so the restore above must cover it) and
-# then ships missing from the image, which looks like the feature silently disappearing.
-ARG PLUGINS="AgilePlanner.Plugins.Gitea AgilePlanner.Plugins.WikiJs AgilePlanner.Plugins.Jenkins AgilePlanner.Plugins.Mattermost AgilePlanner.Plugins.PlanningPoker"
-RUN for p in $PLUGINS; do \
-      dotnet publish "$p/$p.csproj" -c Release -o "/app/api/plugins/$p" --no-restore -p:UseAppHost=false ; \
-    done
 
 # Worker services (no plugins).
 RUN dotnet publish AgilePlanner.ApiMigrationService/AgilePlanner.ApiMigrationService.csproj \
@@ -88,7 +85,6 @@ WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 
-# Published API plus its plugins/ subtree.
 COPY --from=build /app/api ./
 
 # The API only reads from disk (plugins are loaded, never written at runtime), so drop to the

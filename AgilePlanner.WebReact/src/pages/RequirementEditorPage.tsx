@@ -19,8 +19,9 @@ import {
 } from "../store/api";
 import { canEditProject } from "../permissions";
 import RequirementEditor from "../components/RequirementEditor";
+import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 
-/** One requirement on its own route — the editor (read-only for observers). Reached from the
+/** One requirement on its own route - the editor (read-only for observers). Reached from the
  * browse page and after creating a requirement, and linkable/bookmarkable on its own. */
 export default function RequirementEditorPage() {
   const projectId = Number(useParams().projectId);
@@ -37,7 +38,7 @@ export default function RequirementEditorPage() {
   const canEdit = canEditProject(project);
 
   // Unsaved-edit guard: the old single-page editor silently discarded changes when you clicked
-  // another requirement. Here navigation is explicit, so a confirm is enough — plus a native
+  // another requirement. Here navigation is explicit, so a confirm is enough - plus a native
   // beforeunload prompt for tab close / reload.
   const [dirty, setDirty] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -73,7 +74,11 @@ export default function RequirementEditorPage() {
       });
   };
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   return (
     <Box>
@@ -88,7 +93,9 @@ export default function RequirementEditorPage() {
       )}
 
       {isLoading || !requirement ? (
-        <Typography color="text.secondary">{isLoading ? "Loading…" : "Requirement not found."}</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>{isLoading ? "Loading…" : "Requirement not found."}</Typography>
       ) : (
         <RequirementEditor
           requirement={requirement}
@@ -128,21 +135,15 @@ export default function RequirementEditorPage() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete requirement?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {requirement?.refCode} “{requirement?.title}” will be removed. Work items that reference
-            it keep their link, but it will no longer resolve.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmDelete(false)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={doDelete}>
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirmDelete}
+        title="Delete requirement?"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={doDelete}
+      >
+        {requirement?.refCode} “{requirement?.title}” will be removed. Work items that reference
+        it keep their link, but it will no longer resolve.
+      </ConfirmDeleteDialog>
     </Box>
   );
 }

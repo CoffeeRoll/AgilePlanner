@@ -26,7 +26,7 @@ interface Props {
   onSaved?: (sprint: SprintDto) => void;
 }
 
-/** Edit a sprint's name, goal, and dates. Dates default to today → two weeks out. */
+/** Edit a sprint's name, goal, and dates. Dates default to today -> two weeks out. */
 export default function EditSprintDialog({ sprint, activationNote, requireDates = true, onClose, onSaved }: Props) {
   const [updateSprint, { isLoading: saving }] = useUpdateSprintMutation();
 
@@ -37,7 +37,7 @@ export default function EditSprintDialog({ sprint, activationNote, requireDates 
   const [error, setError] = useState<string | null>(null);
 
   // Save enables only when a field differs from the sprint. A dateless sprint pre-fills
-  // default dates, so it counts as changed immediately — exactly the activation flow.
+  // default dates, so it counts as changed immediately - exactly the activation flow.
   const dirty =
     name.trim() !== sprint.name ||
     (goal.trim() || null) !== (sprint.goal ?? null) ||
@@ -58,7 +58,7 @@ export default function EditSprintDialog({ sprint, activationNote, requireDates 
         body: {
           name: name.trim(),
           goal: goal.trim() || null,
-          // Boards keep whatever they had (nothing, normally) — they're dateless by design.
+          // Boards keep whatever they had (nothing, normally) - they're dateless by design.
           startDate: requireDates ? new Date(start).toISOString() : sprint.startDate ?? null,
           endDate: requireDates ? new Date(end).toISOString() : sprint.endDate ?? null,
           status: sprint.status,
@@ -75,14 +75,16 @@ export default function EditSprintDialog({ sprint, activationNote, requireDates 
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>{requireDates ? "Edit sprint" : "Edit board"}</DialogTitle>
       <DialogContent dividers>
-        <Stack spacing={2} mt={0.5}>
+        <Stack spacing={2} sx={{
+          mt: 0.5
+        }}>
           {activationNote && (
             <Alert severity="info">Start and end dates are required before this sprint can be activated.</Alert>
           )}
           {error && <Alert severity="error">{error}</Alert>}
           <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} fullWidth required />
           <TextField label="Goal (optional)" value={goal} onChange={(e) => setGoal(e.target.value)} fullWidth multiline />
-          {/* Boards (sprints disabled) are dateless by design — no date fields at all. */}
+          {/* Boards (sprints disabled) are dateless by design - no date fields at all. */}
           {requireDates && (
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               <TextField

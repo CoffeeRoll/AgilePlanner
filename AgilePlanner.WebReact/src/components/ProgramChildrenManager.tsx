@@ -25,7 +25,7 @@ import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 
 /**
  * Add/remove a program's child projects and programs. Attaching requires the caller to be an
- * admin of BOTH sides — the candidate list is therefore projects the user administers that
+ * admin of BOTH sides - the candidate list is therefore projects the user administers that
  * aren't already parented and aren't this program itself.
  */
 export default function ProgramChildrenManager({ programId }: { programId: number }) {
@@ -71,7 +71,12 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
       <Typography variant="subtitle1" gutterBottom>
         Child projects & programs
       </Typography>
-      <Typography variant="body2" color="text.secondary" mb={1.5}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 1.5
+        }}>
         Projects under this program follow its plan: their epics parent to Program Epics with dates
         inside range. You can only add projects you administer.
       </Typography>
@@ -83,7 +88,9 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
       )}
 
       {children.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           No children yet.
         </Typography>
       ) : (
@@ -100,7 +107,9 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
             >
               <ListItemText
                 primary={
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <Chip
                       size="small"
                       variant="outlined"
@@ -117,7 +126,13 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
         </List>
       )}
 
-      <Stack direction="row" spacing={1} alignItems="center" mt={2}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: "center",
+          mt: 2
+        }}>
         <Autocomplete
           size="small"
           sx={{ flex: 1 }}

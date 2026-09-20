@@ -43,11 +43,12 @@ import { logout } from "../auth";
 import { useGetBoardQuery, useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectsQuery } from "../store/api";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
-import { pluginNavItems } from "../plugins";
+import { pluginNavItems } from "../plugin-registry";
 import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
 import QuickSearch from "./QuickSearch";
 import { prefKeys } from "../prefs";
+import { readPref, writePref } from "../storage";
 
 const DRAWER_WIDTH = 240;
 const DRAWER_WIDTH_COLLAPSED = 60;
@@ -58,11 +59,11 @@ const LAST_PROJECT_KEY = prefKeys.sidebarProject;
 export default function AppLayout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   // Desktop-only icon-rail collapse (mobile always shows the full temporary drawer).
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(prefKeys.sidebarCollapsed) === "1");
+  const [collapsed, setCollapsed] = useState(() => readPref(prefKeys.sidebarCollapsed) === "1");
   const toggleCollapsed = () =>
     setCollapsed((c) => {
       const next = !c;
-      localStorage.setItem(prefKeys.sidebarCollapsed, next ? "1" : "0");
+      writePref(prefKeys.sidebarCollapsed, next ? "1" : "0");
       return next;
     });
   const drawerWidth = collapsed ? DRAWER_WIDTH_COLLAPSED : DRAWER_WIDTH;
@@ -84,13 +85,22 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <Stack
             direction="row"
             spacing={1}
-            alignItems="center"
             component={RouterLink}
             to="/"
-            sx={{ color: "inherit", textDecoration: "none", flexShrink: 0, mr: 1 }}
-          >
+            sx={{
+              alignItems: "center",
+              color: "inherit",
+              textDecoration: "none",
+              flexShrink: 0,
+              mr: 1
+            }}>
             <ViewKanbanIcon />
-            <Typography variant="h6" fontWeight={600} sx={{ display: { xs: "none", sm: "block" } }}>
+            <Typography
+              variant="h6"
+              sx={{
+                fontWeight: 600,
+                display: { xs: "none", sm: "block" }
+              }}>
               AgilePlanner
             </Typography>
           </Stack>
@@ -115,7 +125,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           ModalProps={{ keepMounted: true }}
           sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: DRAWER_WIDTH } }}
         >
-          {/* Mobile drawer is never the icon rail — full labels always. */}
+          {/* Mobile drawer is never the icon rail - full labels always. */}
           <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
         </Drawer>
         <Drawer
@@ -215,7 +225,7 @@ function NavRow({
   );
 }
 
-/** Instance administration, to the right of the account menu — realm admins only (the
+/** Instance administration, to the right of the account menu - realm admins only (the
  * server enforces it too). */
 function SystemSettingsButton() {
   const { data: me } = useGetMeQuery();
@@ -259,7 +269,9 @@ function UserMenu() {
       >
         <Box sx={{ px: 2, py: 1 }}>
           <Typography variant="subtitle2">{displayName}</Typography>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             {me?.email}
           </Typography>
         </Box>
@@ -314,10 +326,10 @@ function SidebarContent({
   // The selected project stays selected: the routed one wins, else the last one visited,
   // else the first assigned. It only changes when the user opens another from the Projects
   // page (no in-sidebar switcher anymore).
-  const [lastId, setLastId] = useState<number>(() => Number(localStorage.getItem(LAST_PROJECT_KEY) ?? 0));
+  const [lastId, setLastId] = useState<number>(() => Number(readPref(LAST_PROJECT_KEY) ?? 0));
   useEffect(() => {
     if (routeProjectId) {
-      localStorage.setItem(LAST_PROJECT_KEY, String(routeProjectId));
+      writePref(LAST_PROJECT_KEY, String(routeProjectId));
       setLastId(routeProjectId);
     }
   }, [routeProjectId]);
@@ -330,7 +342,7 @@ function SidebarContent({
   const current = projects.find((p) => p.id === currentId) ?? null;
 
   // Projects live on the dashboard now, and System sits in the top bar beside the account
-  // menu — so this is just the one entry.
+  // menu - so this is just the one entry.
   const items = [
     { label: "Dashboard", icon: <SpaceDashboardIcon />, to: "/", selected: location.pathname === "/" },
   ];
@@ -358,13 +370,15 @@ function SidebarContent({
                 )
               }
             >
-              {/* The selected project — a static label now, not a switcher. */}
+              {/* The selected project - a static label now, not a switcher. */}
               {!collapsed && (
                 <Box sx={{ px: 2, pb: 1, minWidth: 0 }}>
                   <Typography variant="subtitle2" noWrap>
                     {current.name}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary" noWrap>
+                  <Typography variant="caption" noWrap sx={{
+                    color: "text.secondary"
+                  }}>
                     {current.key}
                     {current.myRole == null ? " · read-only" : ""}
                   </Typography>
@@ -462,9 +476,7 @@ function ProjectNav({
       : []),
     // Archive is NOT gated on sprints: deleted work exists in every project, and the settings
     // page promises it is recoverable from here.
-    ...(true
-      ? [{ order: 110, label: "Archive", icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive` }]
-      : []),
+    { order: 110, label: "Archive", icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive` },
     { order: 120, label: "Team", icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
     ...settingsItem,
   ];

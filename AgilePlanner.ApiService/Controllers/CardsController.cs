@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
@@ -32,8 +32,10 @@ public class CardsController(
         return projectId is not null && await CanEditProject(projectId.Value);
     }
 
-    /// <summary>Program-level planning rights on someone else's card: editors of an ANCESTOR
-    /// PROGRAM may schedule epic-level items and assign Program Epic parents — nothing else.</summary>
+    /// <summary>
+    /// Program-level planning rights on someone else's card: editors of an ANCESTOR
+    /// PROGRAM may schedule epic-level items and assign Program Epic parents - nothing else.
+    /// </summary>
     private async Task<bool> CanPlanCardViaProgram(long cardId)
     {
         var card = await svc.GetProjectAndTypeAsync(cardId);
@@ -89,7 +91,7 @@ public class CardsController(
     }
 
     /// <summary>
-    /// The work inside one epic. Omit <paramref name="epicId"/> for the "no epic" bucket — work
+    /// The work inside one epic. Omit <paramref name="epicId"/> for the "no epic" bucket - work
     /// belonging to no container, which is where things go missing.
     /// </summary>
     [HttpGet("epics/items")]
@@ -188,7 +190,7 @@ public class CardsController(
         }
         // Never the whole table: an unscoped listing would expose members-only projects'
         // cards to any signed-in user (visibility is enforced per scope above).
-        return BadRequest("A scope is required: projectId, boardId, sprintId, backlogProjectId, search, or assignedToMe.");
+        return Invalid("A scope is required: projectId, boardId, sprintId, backlogProjectId, search, or assignedToMe.");
     }
 
     // Advanced search (the /search page): filters + sort + paging, scoped to one accessible
@@ -297,7 +299,7 @@ public class CardsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message); // program planning rules
+            return Invalid(ex.Message); // program planning rules
         }
     }
 
@@ -316,7 +318,7 @@ public class CardsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message); // program planning rules
+            return Invalid(ex.Message); // program planning rules
         }
     }
 
@@ -361,7 +363,7 @@ public class CardsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message); // e.g. a container/marker type can't go in a sprint
+            return Invalid(ex.Message); // e.g. a container/marker type can't go in a sprint
         }
     }
 
@@ -394,7 +396,7 @@ public class CardsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message);
+            return Invalid(ex.Message);
         }
     }
 
@@ -463,7 +465,7 @@ public class CardsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message); // illegal parent pairing
+            return Invalid(ex.Message); // illegal parent pairing
         }
     }
 
@@ -483,7 +485,7 @@ public class CardsController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message);
+            return Invalid(ex.Message);
         }
     }
 
@@ -501,7 +503,7 @@ public class CardsController(
 
     /// <summary>
     /// The project's archive: closed work, or soft-deleted cards. Reading it needs project access
-    /// only — an archived card is ordinary project data, not a privileged record.
+    /// only - an archived card is ordinary project data, not a privileged record.
     /// </summary>
     [HttpGet("archive")]
     public async Task<IActionResult> GetArchive([FromQuery] long projectId, [FromQuery] string? scope)
@@ -515,11 +517,13 @@ public class CardsController(
     }
 
     /// <summary>
-    /// Brings a deleted card back, to the backlog — the recovery the settings page and the delete
+    /// Brings a deleted card back, to the backlog - the recovery the settings page and the delete
     /// dialog have always promised.
     /// </summary>
-    /// <remarks>The gate resolves the project from the DELETED row: the usual card lookup filters
-    /// soft-deleted cards out, so it would refuse every restore.</remarks>
+    /// <remarks>
+    /// The gate resolves the project from the DELETED row: the usual card lookup filters
+    /// soft-deleted cards out, so it would refuse every restore.
+    /// </remarks>
     [HttpPost("{id:long}/restore")]
     public async Task<IActionResult> Restore(long id)
     {

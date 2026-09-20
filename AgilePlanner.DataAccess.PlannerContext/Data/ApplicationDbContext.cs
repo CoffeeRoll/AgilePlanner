@@ -1,5 +1,6 @@
 ﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using System.Threading;
@@ -7,21 +8,43 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.DataAccess.PlannerContext.Data
 {
-    public class ApplicationDbContext : DbContext
+    public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
     {
+        /// <summary>
+        /// The Data Protection keyring, kept in the database rather than on disk.
+        ///
+        /// <para>
+        /// Without this, ASP.NET writes keys to <c>~/.aspnet/DataProtection-Keys</c> inside the
+        /// container and warns that they "may not be persisted outside of the container". That is
+        /// harmless while nothing durable is protected - and becomes data loss the moment plugin
+        /// secrets are encrypted with it, because an upgrade replaces the container and every
+        /// stored secret becomes undecryptable ciphertext. Specs/FrontendPlugins.md calls this a
+        /// prerequisite of plugin settings rather than a nicety, which is why it lands first.
+        /// </para>
+        ///
+        /// <para>
+        /// The database rather than a volume: the Helm chart can run more than one API replica,
+        /// and replicas that cannot read each other's keys fail in the worst possible way - they
+        /// work, until a request happens to land on the instance that did not write the value.
+        /// </para>
+        /// </summary>
+        public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
+
         /// <summary>
         /// Who is responsible for the changes this context saves. Set once per request (see the
         /// host's audit middleware) and overridden around a plugin's writes, so every
         /// <see cref="AuditEntry"/> is attributed correctly.
         /// </summary>
-        /// <remarks>Defaults to <see cref="AuditActor.System"/>: an un-attributed write is recorded
-        /// as the system rather than blamed on whoever was last through here.</remarks>
+        /// <remarks>
+        /// Defaults to <see cref="AuditActor.System"/>: an un-attributed write is recorded
+        /// as the system rather than blamed on whoever was last through here.
+        /// </remarks>
         public AuditActor AuditActor { get; set; } = AuditActor.System;
 
         /// <summary>
         /// Records every mutation as it is saved. This override is the reason the trail is
         /// complete: services and plugins alike already funnel through here, so no caller has to
-        /// remember to audit — and none can opt out.
+        /// remember to audit - and none can opt out.
         /// </summary>
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
@@ -42,8 +65,10 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             return result;
         }
 
-        /// <summary>Synchronous saves are audited the same way; the app uses the async path, but a
-        /// gap here would be a hole in the trail.</summary>
+        /// <summary>
+        /// Synchronous saves are audited the same way; the app uses the async path, but a
+        /// gap here would be a hole in the trail.
+        /// </summary>
         public override int SaveChanges()
         {
             var pending = AuditWriter.Collect(ChangeTracker, AuditActor);
@@ -106,6 +131,16 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<SystemSetting> SystemSettings { get; set; }
 
+        /// <summary>
+        /// Per-plugin configuration at system and project scope. See PluginSetting.
+        /// </summary>
+        public DbSet<PluginSetting> PluginSettings { get; set; }
+
+        /// <summary>
+        /// Plugin catalogs added from the UI. Deployment-configured ones are not here.
+        /// </summary>
+        public DbSet<PluginCatalogSource> PluginCatalogSources { get; set; }
+
         public DbSet<ProjectFavorite> ProjectFavorites { get; set; }
 
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
@@ -162,10 +197,26 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 .HasIndex(s => s.Key)
                 .IsUnique();
 
+            // One value per plugin, key and scope. ProjectId null is the system-wide row, which
+            // Postgres treats as distinct from every other null - so this constraint does NOT stop
+            // a second system row for the same key, and the filtered index below is what does.
+            modelBuilder.Entity<PluginSetting>()
+                .HasIndex(s => new { s.PluginName, s.ProjectId, s.Key })
+                .IsUnique();
+            // Adding the same catalog twice would list every plugin in it twice.
+            modelBuilder.Entity<PluginCatalogSource>()
+                .HasIndex(c => c.Url)
+                .IsUnique();
+
+            modelBuilder.Entity<PluginSetting>()
+                .HasIndex(s => new { s.PluginName, s.Key })
+                .IsUnique()
+                .HasFilter("\"ProjectId\" IS NULL");
+
             // The identity provider's subject is a user's real identity here; the Guid primary
             // key is ours. Unique because a second row for one Keycloak account would be a
             // second person as far as the app is concerned, splitting their memberships and
-            // assignments — and because it is what makes first-sign-in provisioning safe: two
+            // assignments - and because it is what makes first-sign-in provisioning safe: two
             // simultaneous requests from a new user both try to insert, and the loser is
             // rejected by the database rather than quietly duplicating them.
             modelBuilder.Entity<User>()

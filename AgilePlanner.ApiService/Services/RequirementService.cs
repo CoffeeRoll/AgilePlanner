@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using AutoMapper;
 
 namespace AgilePlanner.ApiService.Services;
 
@@ -18,9 +19,12 @@ namespace AgilePlanner.ApiService.Services;
 public class RequirementService(
     IRequirementRepository _requirements,
     IResourceRepository _resources,
-    ILogger<RequirementService> _logger) : IRequirementService
+    ILogger<RequirementService> _logger,
+    IMapper _mapper) : IRequirementService
 {
-    /// <summary>A requirement's canonical node in the reference graph.</summary>
+    /// <summary>
+    /// A requirement's canonical node in the reference graph.
+    /// </summary>
     private static string SubjectUri(long requirementId) => $"agileplanner://requirement/{requirementId}";
 
     public async Task<long?> GetProjectIdAsync(long id)
@@ -29,7 +33,7 @@ public class RequirementService(
     public async Task<RequirementDto?> GetDtoAsync(long id)
     {
         var requirement = await _requirements.GetByIdAsync(id);
-        return requirement is null ? null : ToDto(requirement);
+        return requirement is null ? null : _mapper.Map<RequirementDto>(requirement);
     }
 
     public async Task<IReadOnlyList<RequirementDto>> GetByProjectAsync(long projectId)
@@ -40,14 +44,14 @@ public class RequirementService(
             return [];
         }
 
-        // "Is anything implementing/documenting this?" — one batched graph query for the whole
+        // "Is anything implementing/documenting this?" - one batched graph query for the whole
         // list, never per requirement.
         var counts = await _resources.GetLinkCountsForSubjectsAsync(
             projectId, requirements.Select(r => SubjectUri(r.Id)).ToList());
 
         return requirements.Select(r =>
         {
-            var dto = ToDto(r);
+            var dto = _mapper.Map<RequirementDto>(r);
             dto.LinkCount = counts.GetValueOrDefault(SubjectUri(r.Id));
             return dto;
         }).ToList();
@@ -69,7 +73,7 @@ public class RequirementService(
 
         _logger.LogInformation("Created requirement REQ-{Number} in project {ProjectId}",
             requirement.Number, requirement.ProjectId);
-        return ToDto(requirement);
+        return _mapper.Map<RequirementDto>(requirement);
     }
 
     public async Task<RequirementDto?> UpdateAsync(long id, UpdateRequirementDto dto)
@@ -85,7 +89,7 @@ public class RequirementService(
         requirement.Status = NormalizeStatus(dto.Status);
         requirement.UpdatedAt = DateTime.UtcNow;
 
-        return ToDto(await _requirements.UpdateAsync(requirement));
+        return _mapper.Map<RequirementDto>(await _requirements.UpdateAsync(requirement));
     }
 
     public Task<bool> DeleteAsync(long id) => _requirements.DeleteAsync(id);
@@ -93,17 +97,4 @@ public class RequirementService(
     private static string NormalizeStatus(string? status)
         => string.IsNullOrWhiteSpace(status) ? "draft" : status.Trim().ToLowerInvariant();
 
-    internal static RequirementDto ToDto(Requirement r) => new()
-    {
-        Id = r.Id,
-        ProjectId = r.ProjectId,
-        Number = r.Number,
-        RefCode = $"REQ-{r.Number}",
-        Title = r.Title,
-        Body = r.Body,
-        Status = r.Status,
-        CreatedAt = r.CreatedAt,
-        UpdatedAt = r.UpdatedAt,
-        CreatedByName = r.CreatedByName,
-    };
 }

@@ -32,13 +32,14 @@ import {
 import type { TestStepTemplateDto } from "../types";
 import { type DraftStep, parseSetSteps, serializeSteps } from "../testSteps";
 import StepsGrid from "./StepsGrid";
+import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 
 const usedBy = (n: number) => (n > 0 ? `${n} plan${n === 1 ? "" : "s"}` : "unused");
 
 /**
  * The project's reusable step-set library: browse, create, edit, duplicate, and delete the
  * common workflows (SET-n) that test plans reference. Editing a set updates every plan that
- * live-references it — the "Used by" column and the editor's banner show that blast radius.
+ * live-references it - the "Used by" column and the editor's banner show that blast radius.
  */
 export default function StepSetsLibrary({ projectId, canEdit }: { projectId: number; canEdit: boolean }) {
   const { data: sets = [], isLoading } = useGetTestStepTemplatesQuery(projectId);
@@ -77,7 +78,12 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
   return (
     <Box>
       {canEdit && (
-        <Stack direction="row" justifyContent="flex-end" mb={1.5}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "flex-end",
+            mb: 1.5
+          }}>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({})}>
             New set
           </Button>
@@ -91,10 +97,14 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
       )}
 
       {isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : sets.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-          <Typography color="text.secondary">
+          <Typography sx={{
+            color: "text.secondary"
+          }}>
             No reusable sets yet.{canEdit ? " Create one, or save a plan's steps as a set from the plan editor." : ""}
           </Typography>
         </Paper>
@@ -147,23 +157,17 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
         onError={fail}
       />
 
-      <Dialog open={confirmDelete != null} onClose={() => setConfirmDelete(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete step set?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {confirmDelete?.refCode} “{confirmDelete?.name}” will be removed.
-            {confirmDelete && confirmDelete.usedByPlanCount > 0
-              ? ` ${usedBy(confirmDelete.usedByPlanCount)} that reference it will lose these steps.`
-              : ""}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmDelete(null)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={doDelete}>
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirmDelete != null}
+        title="Delete step set?"
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={doDelete}
+      >
+        {confirmDelete?.refCode} “{confirmDelete?.name}” will be removed.
+        {confirmDelete && confirmDelete.usedByPlanCount > 0
+          ? ` ${usedBy(confirmDelete.usedByPlanCount)} that reference it will lose these steps.`
+          : ""}
+      </ConfirmDeleteDialog>
     </Box>
   );
 }
@@ -237,7 +241,7 @@ function SetRow({
   );
 }
 
-/** Create or edit a reusable set — its name and steps. Editing a live-referenced set updates
+/** Create or edit a reusable set - its name and steps. Editing a live-referenced set updates
  * every plan that references it, so the blast radius is stated up front. */
 function SetEditorDialog({
   open,
@@ -278,7 +282,9 @@ function SetEditorDialog({
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>{set ? `Edit ${set.refCode}` : "New step set"}</DialogTitle>
       <DialogContent>
-        <Stack spacing={2} mt={0.5}>
+        <Stack spacing={2} sx={{
+          mt: 0.5
+        }}>
           {set && set.usedByPlanCount > 0 && (
             <Alert severity="info">Saving updates the {usedBy(set.usedByPlanCount)} that reference this set.</Alert>
           )}

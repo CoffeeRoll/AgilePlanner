@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
 
@@ -10,7 +10,7 @@ namespace AgilePlanner.Profiles
         {
             CreateMap<CardComment, CardCommentDto>()
                 .ForMember(d => d.AuthorName, o => o.MapFrom(s => s.CreatedByName));
-            CreateMap<CreateCommentDto, CardComment>();
+            CreateMap<CreateCommentDto, CardComment>(MemberList.Source);
         }
     }
 }

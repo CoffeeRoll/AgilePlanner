@@ -29,7 +29,7 @@ export interface BucketProps {
 }
 
 export interface BucketShellProps extends BucketProps {
-  /** Header title — a string, or a custom node (e.g. the epic chip + title + edit button). */
+  /** Header title - a string, or a custom node (e.g. the epic chip + title + edit button). */
   title: ReactNode;
   subtitle?: ReactNode;
   headerAction?: ReactNode;
@@ -78,12 +78,12 @@ export default function BucketShell({
   const collapsed = collapsedProp ?? internalCollapsed;
   const toggleCollapse = onToggleCollapse ?? (() => setInternalCollapsed((v) => !v));
   // Insertion slot: card id to land before, or "end". Only meaningful for reorders within
-  // this bucket — cross-bucket drops keep their rank, so previewing a position would lie.
+  // this bucket - cross-bucket drops keep their rank, so previewing a position would lie.
   const [slot, setSlot] = useState<number | "end" | null>(null);
   const filtered = hideCompleted ? cards.filter((c) => !c.completedAt) : cards;
   const shown = sortCards(filtered, sort);
   // Reordering writes a manual rank the user can't see while a sort is applied, so the drop
-  // slots are suspended — cross-bucket drags (assigning to a sprint/epic) still work.
+  // slots are suspended - cross-bucket drags (assigning to a sprint/epic) still work.
   const isReorder =
     canEdit && sort === "default" && onDropOnCard != null && dragged != null &&
     shown.some((c) => c.id === dragged.id);
@@ -97,7 +97,7 @@ export default function BucketShell({
         setOver(true);
       }}
       onDragLeave={(e) => {
-        // dragleave fires when crossing into children too — only clear on real exits,
+        // dragleave fires when crossing into children too - only clear on real exits,
         // otherwise the open gap flickers shut while moving inside the bucket.
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
           setOver(false);
@@ -109,7 +109,7 @@ export default function BucketShell({
         setOver(false);
         setSlot(null);
         if (isReorder) {
-          // The drop always lands where the gap was shown — regardless of which element
+          // The drop always lands where the gap was shown - regardless of which element
           // the cursor was physically over.
           if (landing === "end") {
             onDrop();
@@ -120,7 +120,7 @@ export default function BucketShell({
             onDropOnCard?.(target);
             return;
           }
-          setDragged(null); // no gap shown (e.g. over the card's own spot) → no-op
+          setDragged(null); // no gap shown (e.g. over the card's own spot) -> no-op
           return;
         }
         onDrop();
@@ -136,8 +136,24 @@ export default function BucketShell({
       }}
     >
       {!hideTitle && (
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1} mb={1} sx={{ flexShrink: 0 }}>
-          <Stack direction="row" alignItems="flex-start" spacing={0.5} sx={{ minWidth: 0, flexGrow: 1 }}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            flexWrap: "wrap",
+            gap: 1,
+            mb: 1,
+            flexShrink: 0
+          }}>
+          <Stack
+            direction="row"
+            spacing={0.5}
+            sx={{
+              alignItems: "flex-start",
+              minWidth: 0,
+              flexGrow: 1
+            }}>
             {collapsible && (
               <IconButton
                 size="small"
@@ -149,7 +165,9 @@ export default function BucketShell({
               </IconButton>
             )}
             <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-              {typeof title === "string" ? <Typography fontWeight={600}>{title}</Typography> : title}
+              {typeof title === "string" ? <Typography sx={{
+                fontWeight: 600
+              }}>{title}</Typography> : title}
               {subtitle}
             </Box>
           </Stack>
@@ -213,7 +231,7 @@ export default function BucketShell({
                   flexWrap: "wrap",
                   cursor: "pointer",
                   opacity: dragged?.id === c.id ? 0.4 : 1,
-                  // Match the board's marker styling: flagged → amber, blocked → red left stripe.
+                  // Match the board's marker styling: flagged -> amber, blocked -> red left stripe.
                   bgcolor: c.isFlagged ? "board.flagged" : undefined,
                   borderLeft: (t) => (c.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
                   "&:hover": { boxShadow: 2 },
@@ -221,27 +239,30 @@ export default function BucketShell({
               >
                 {!epicRow && <PriorityIcon value={c.priority} />}
                 <CardTypeChip card={c} />
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{
+                  color: "text.secondary"
+                }}>
                   {cardRef(c)}
                 </Typography>
                 <CardMarkers card={c} />
                 <Typography
                   variant="body2"
-                  fontWeight={500}
                   sx={{
+                    fontWeight: 500,
                     flexGrow: 1,
                     minWidth: epicRow ? 120 : 200,
                     overflowWrap: "anywhere",
-                    ...(c.completedAt ? { textDecoration: "line-through", color: "text.secondary" } : {}),
-                  }}
-                >
+                    ...(c.completedAt ? { textDecoration: "line-through", color: "text.secondary" } : {})
+                  }}>
                   {c.title}
                 </Typography>
                 {(c.tags ?? []).slice(0, 3).map((t) => (
                   <Chip key={t} size="small" variant="outlined" label={t} sx={{ height: 18, fontSize: 11 }} />
                 ))}
                 {(c.tags ?? []).length > 3 && (
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     +{(c.tags ?? []).length - 3}
                   </Typography>
                 )}
@@ -261,7 +282,9 @@ export default function BucketShell({
                 )}
                 {epicRow && c.completedAt && <Chip size="small" color="success" variant="outlined" label="Done" />}
                 {!epicRow && c.commentCount > 0 && (
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     💬 {c.commentCount}
                   </Typography>
                 )}
@@ -284,7 +307,14 @@ export default function BucketShell({
           </Stack>
   
           {shown.length === 0 && (
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 0.5, py: 1.5 }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                display: "block",
+                px: 0.5,
+                py: 1.5
+              }}>
               {hideCompleted && cards.length > 0 ? `All ${emptyNoun} here are complete.` : `Drop ${emptyNoun} here`}
             </Typography>
           )}

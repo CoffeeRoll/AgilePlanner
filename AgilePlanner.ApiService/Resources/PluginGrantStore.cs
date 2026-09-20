@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Data;
+﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -11,23 +11,27 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>What a system admin has approved for a plugin, and against which manifest.</summary>
+/// <summary>
+/// What a system admin has approved for a plugin, and against which manifest.
+/// </summary>
 public sealed record PluginSystemGrant(IReadOnlyList<string> Capabilities, string? ApprovedFingerprint)
 {
     public static readonly PluginSystemGrant None = new([], null);
 }
 
-/// <summary>One project's plugin settings, stored in <c>Project.PluginConfig</c> (jsonb).</summary>
+/// <summary>
+/// One project's plugin settings, stored in <c>Project.PluginConfig</c> (jsonb).
+/// </summary>
 public sealed record PluginProjectSettings(IReadOnlyList<string> Withheld, bool SystemActorAllowed)
 {
     public static readonly PluginProjectSettings Default = new([], false);
 }
 
 /// <summary>
-/// Reads and writes plugin capability grants (Specs/PluginDataAccess.md §C). Two tiers that can only
+/// Reads and writes plugin capability grants (Specs/PluginDataAccess.md section C). Two tiers that can only
 /// narrow:
 /// <list type="bullet">
-///   <item><b>System</b> (<c>SystemSettings</c>): may this plugin ever use this capability — the ceiling.</item>
+///   <item><b>System</b> (<c>SystemSettings</c>): may this plugin ever use this capability - the ceiling.</item>
 ///   <item><b>Project</b> (<c>Project.PluginConfig</c>): withhold capabilities the system granted, and
 ///     the <b>system-actor opt-in</b>, which is off unless this project says otherwise.</item>
 /// </list>
@@ -39,10 +43,12 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     public const string GrantsSuffix = ":grants";
     public const string FingerprintSuffix = ":grants:manifest";
 
-    /// <summary>Key under which a plugin's settings live inside a project's PluginConfig blob.</summary>
+    /// <summary>
+    /// Key under which a plugin's settings live inside a project's PluginConfig blob.
+    /// </summary>
     private const string ProjectConfigRoot = "plugins";
 
-    // Grants don't change mid-request, and a single scoped query authorizes once per project — which
+    // Grants don't change mid-request, and a single scoped query authorizes once per project - which
     // without this is two round trips per project, every time. Scoped lifetime, so the memo lives and
     // dies with the request; writes below clear it.
     private readonly Dictionary<string, PluginSystemGrant> _systemGrants = new(StringComparer.Ordinal);
@@ -59,7 +65,7 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     public async Task<bool> IsSystemActorAllowedAsync(string pluginName, long projectId, CancellationToken ct)
     {
         // The plugin must have DECLARED it (otherwise the toggle is meaningless) and the project
-        // must have opted in. Default is off — see D1.
+        // must have opted in. Default is off - see D1.
         var manifest = PluginCatalog.FindByName(pluginName)?.Capabilities;
         if (manifest?.RequiresSystemActor != true)
         {
@@ -70,14 +76,14 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     }
 
     /// <summary>
-    /// What the SYSTEM tier allows this plugin — the ceiling a project can only narrow. The one
+    /// What the SYSTEM tier allows this plugin - the ceiling a project can only narrow. The one
     /// definition of it, so the authorizer and the settings page can't tell different stories.
     /// </summary>
     /// <remarks>
     /// <para>
     /// A plugin nobody has reviewed gets <see cref="PluginCapabilityManifest.GrantedOnInstall"/>:
     /// installing it is the consent (Specs/PluginDataAccess.md D3). Plugins are enabled the moment
-    /// they load — routes, own database schema, in-process code — so withholding "may read a card"
+    /// they load - routes, own database schema, in-process code - so withholding "may read a card"
     /// from something already trusted with all that protected nothing and broke working features.
     /// </para>
     /// <para>
@@ -89,7 +95,7 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     /// Intersecting with the current manifest is what makes an upgrade safe: a newly-declared
     /// capability is simply absent from a stored grant, so it stays denied until approved, while
     /// everything already consented to keeps working. (The old rule zeroed the entire grant on any
-    /// manifest change — so adding one capability revoked all the others, which is how four working
+    /// manifest change - so adding one capability revoked all the others, which is how four working
     /// plugins went dark at once.)
     /// </para>
     /// </remarks>
@@ -98,7 +104,7 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
         var manifest = PluginCatalog.FindByName(pluginName)?.Capabilities;
         if (manifest is null)
         {
-            return []; // declared nothing → gets nothing
+            return []; // declared nothing -> gets nothing
         }
 
         var granted = await GetSystemGrantAsync(pluginName, ct);
@@ -109,14 +115,16 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
         return [.. manifest.All.Where(c => baseline.Contains(c, StringComparer.OrdinalIgnoreCase))];
     }
 
-    /// <summary>Whether an admin has ever recorded a decision for this plugin. False means its
-    /// capabilities come from the install-time grant, which is worth saying out loud in the UI.</summary>
+    /// <summary>
+    /// Whether an admin has ever recorded a decision for this plugin. False means its
+    /// capabilities come from the install-time grant, which is worth saying out loud in the UI.
+    /// </summary>
     public async Task<bool> HasBeenReviewedAsync(string pluginName, CancellationToken ct)
         => (await GetSystemGrantAsync(pluginName, ct)).ApprovedFingerprint is not null;
 
     /// <summary>
     /// The capabilities this plugin may actually use in this project:
-    /// <c>system-approved ∩ not-withheld-by-project</c>.
+    /// <c>system-approved and not-withheld-by-project</c>.
     /// </summary>
     public async Task<IReadOnlyList<string>> EffectiveCapabilitiesAsync(
         string pluginName, long projectId, CancellationToken ct)
@@ -153,8 +161,10 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
         return grant;
     }
 
-    /// <summary>Approves a set of capabilities against the plugin's CURRENT manifest. Anything the
-    /// plugin didn't declare is dropped rather than stored.</summary>
+    /// <summary>
+    /// Approves a set of capabilities against the plugin's CURRENT manifest. Anything the
+    /// plugin didn't declare is dropped rather than stored.
+    /// </summary>
     public async Task<PluginSystemGrant> SetSystemGrantAsync(
         string pluginName, IReadOnlyList<string> capabilities, string approvedBy, CancellationToken ct)
     {
@@ -238,8 +248,10 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
         return settings;
     }
 
-    /// <summary>Parsing is deliberately forgiving: malformed config must fail CLOSED (no grants,
-    /// no system actor), never throw a project's whole page over.</summary>
+    /// <summary>
+    /// Parsing is deliberately forgiving: malformed config must fail CLOSED (no grants,
+    /// no system actor), never throw a project's whole page over.
+    /// </summary>
     public static PluginProjectSettings ReadProjectSettings(JsonDocument? config, string pluginName)
     {
         if (config is null)

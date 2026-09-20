@@ -3,7 +3,7 @@ import { buildBurn, completedAmount, sprintTotal } from "./reports";
 import type { CardDto, SprintDto, SprintScopeEventDto } from "./types";
 
 const sprint = (over: Partial<SprintDto> = {}): SprintDto =>
-  ({
+  (({
     id: 1,
     projectId: 1,
     name: "S1",
@@ -11,12 +11,12 @@ const sprint = (over: Partial<SprintDto> = {}): SprintDto =>
     status: 1,
     startDate: "2026-07-01T00:00:00Z",
     endDate: "2026-07-05T00:00:00Z",
-    ...over,
-  }) as SprintDto;
+    ...over
+  }) as SprintDto);
 
 let nextId = 1;
 const card = (over: Partial<CardDto> = {}): CardDto =>
-  ({
+  (({
     id: nextId++,
     projectId: 1,
     number: nextId,
@@ -31,8 +31,8 @@ const card = (over: Partial<CardDto> = {}): CardDto =>
     createdAt: "2026-06-01T00:00:00Z",
     updatedAt: "2026-06-01T00:00:00Z",
     createdByName: "t",
-    ...over,
-  }) as CardDto;
+    ...over
+  }) as CardDto);
 
 describe("sprintTotal / completedAmount", () => {
   it("sums points, or counts tasks, by measure", () => {
@@ -70,7 +70,7 @@ describe("buildBurn", () => {
 
   it("raises the scope line when work is created mid-sprint", () => {
     const cards = [
-      card({ storyPoints: 2 }), // created before the sprint → counted from day one
+      card({ storyPoints: 2 }), // created before the sprint -> counted from day one
       card({ storyPoints: 3, createdAt: "2026-07-03T09:00:00Z" }), // added mid-sprint
     ];
     const burn = buildBurn(sprint(), cards, "points")!;
@@ -118,7 +118,7 @@ describe("buildBurn with recorded scope events", () => {
     expect(burn.scope).toEqual([2, 5, 5, 2, 2]);
   });
 
-  it("counts events as ±1 in task measure regardless of points", () => {
+  it("counts events as +/-1 in task measure regardless of points", () => {
     const cards = [card({ storyPoints: 2 }), card({ storyPoints: 8 })];
     const events = [event({ storyPoints: 8, occurredAt: "2026-07-04T12:00:00" })];
 

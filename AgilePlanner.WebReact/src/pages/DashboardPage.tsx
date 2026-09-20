@@ -13,6 +13,7 @@ import {
   ListItemText,
   ListSubheader,
   Paper,
+  Snackbar,
   Stack,
   Tooltip,
   Typography,
@@ -38,6 +39,8 @@ import { ProjectRole, type CardDto, type ProjectDto } from "../types";
 import ActiveSprintProgress from "../components/ActiveSprintProgress";
 import CreateProjectDialog from "../components/CreateProjectDialog";
 import UserAvatar from "../components/UserAvatar";
+import SlotHost from "../components/SlotHost";
+import { CoreSlots, type DashboardSlotContext } from "../plugin-sdk/coreSlots";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -46,14 +49,14 @@ function greeting(): string {
   return "Good evening";
 }
 
-/** Containers and markers aren't "work items" for the purposes of a count — driven by the
+/** Containers and markers aren't "work items" for the purposes of a count - driven by the
  * type's capability so custom types are counted correctly. */
 const isWorkItem = (c: CardDto) => c.schedulable;
 
 /**
  * Home: the project list on the left (starting with an "All projects" summary of your own
  * work), and the selected project's stats on the right with one button into it. This is
- * also where projects and programs are created — there's no separate Projects page.
+ * also where projects and programs are created - there's no separate Projects page.
  */
 export default function DashboardPage() {
   const { data: me } = useGetMeQuery();
@@ -64,6 +67,8 @@ export default function DashboardPage() {
   const canCreateProject = me?.isSystemAdmin || me?.isProjectCreator;
   const canCreateProgram = me?.isSystemAdmin || me?.isProgramCreator;
   const [creating, setCreating] = useState<"project" | "program" | null>(null);
+  // Survives the create dialog, which closes before this can be shown.
+  const [notice, setNotice] = useState<string | null>(null);
 
   // "all" is the personal summary; otherwise a specific project's detail.
   const [selectedId, setSelectedId] = useState<number | "all">("all");
@@ -75,18 +80,28 @@ export default function DashboardPage() {
   const favorites = projects.filter((p) => p.isFavorite);
   const myProjects = projects.filter((p) => p.myRole != null);
   const myUnstarred = myProjects.filter((p) => !p.isFavorite);
-  // Public projects you can read but aren't a member of — visible, but not "yours".
+  // Public projects you can read but aren't a member of - visible, but not "yours".
   const otherProjects = projects.filter((p) => p.myRole == null && !p.isFavorite);
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1} mb={2}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 2
+        }}>
         <Box>
           <Typography variant="h4">
             {greeting()}
             {firstName ? `, ${firstName}` : ""}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
           </Typography>
         </Box>
@@ -106,12 +121,14 @@ export default function DashboardPage() {
 
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "300px minmax(0, 1fr)" }, gap: 2, alignItems: "start" }}>
         {/* Project list: the personal summary, then your projects, then anything else
-            visible — so "All projects" reads as the heading for the group under it. */}
+            visible - so "All projects" reads as the heading for the group under it. */}
         <Paper variant="outlined" sx={{ maxHeight: { md: "calc(100vh - 200px)" }, overflowY: "auto" }}>
           <List dense disablePadding>
             <ListItemButton selected={selectedId === "all"} onClick={() => setSelectedId("all")} sx={{ py: 1 }}>
               <ListItemText
-                primary={<Typography fontWeight={600}>All projects</Typography>}
+                primary={<Typography sx={{
+                  fontWeight: 600
+                }}>All projects</Typography>}
                 secondary={`Your work across ${myProjects.length} project${myProjects.length === 1 ? "" : "s"}`}
               />
             </ListItemButton>
@@ -155,9 +172,25 @@ export default function DashboardPage() {
         <CreateProjectDialog
           asProgram={creating === "program"}
           onClose={() => setCreating(null)}
-          onCreated={(id) => setSelectedId(id)}
+          onCreated={(id, notice) => {
+            setSelectedId(id);
+            setNotice(notice);
+          }}
         />
       )}
+
+      {/* Shown here rather than in the dialog, which closes the moment this is known. Only ever
+          set when the project did not get the key that was asked for - a key taken in the seconds
+          the dialog was open, which the check inside it cannot rule out. */}
+      <Snackbar
+        open={notice != null}
+        autoHideDuration={6000}
+        onClose={() => setNotice(null)}
+        message={notice}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      />
+
+      <SlotHost<DashboardSlotContext> slot={CoreSlots.DashboardPanel} context={{}} />
     </Box>
   );
 }
@@ -230,7 +263,13 @@ function ProjectGroup({
         {label}
       </ListSubheader>
       {projects.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            px: 2,
+            py: 1
+          }}>
           {emptyText}
         </Typography>
       ) : (
@@ -240,7 +279,9 @@ function ProjectGroup({
             disablePadding
             // Sits outside the button so starring or opening doesn't also select the row.
             secondaryAction={
-              <Stack direction="row" spacing={0.25} alignItems="center">
+              <Stack direction="row" spacing={0.25} sx={{
+                alignItems: "center"
+              }}>
                 <FavoriteToggle project={p} />
                 <Tooltip title="Open project">
                   <IconButton
@@ -259,9 +300,13 @@ function ProjectGroup({
             <ListItemButton selected={selectedId === p.id} onClick={() => onSelect(p.id)} sx={{ py: 1 }}>
               <ListItemText
                 primary={
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <Chip size="small" variant="outlined" label={p.key} />
-                    <Typography fontWeight={600} noWrap>
+                    <Typography noWrap sx={{
+                      fontWeight: 600
+                    }}>
                       {p.name}
                     </Typography>
                   </Stack>
@@ -310,7 +355,9 @@ function AllProjectsSummary({
             Your assigned tasks
           </Typography>
           {myOpen.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               Nothing is assigned to you right now.
             </Typography>
           ) : (
@@ -329,7 +376,13 @@ function AllProjectsSummary({
                   <ListItem key={c.id} disablePadding disableGutters>
                     <ListItemButton onClick={() => openCard(c)} sx={{ py: 0.25 }}>
                       <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
-                      <Typography variant="caption" color="text.secondary" sx={{ mr: 1, whiteSpace: "nowrap" }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          color: "text.secondary",
+                          mr: 1,
+                          whiteSpace: "nowrap"
+                        }}>
                         {cardRef(c)}
                       </Typography>
                       <ListItemText
@@ -367,9 +420,22 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
   return (
     <Stack spacing={2}>
       <Paper variant="outlined" sx={{ p: 2.5 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            flexWrap: "wrap",
+            gap: 1
+          }}>
           <Box sx={{ minWidth: 0 }}>
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+            <Stack
+              direction="row"
+              spacing={1}
+              sx={{
+                alignItems: "center",
+                flexWrap: "wrap"
+              }}>
               <Typography variant="h5" sx={{ overflowWrap: "anywhere" }}>
                 {project.name}
               </Typography>
@@ -380,16 +446,23 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
               {project.myRole == null && <Chip size="small" label="Read-only" />}
             </Stack>
             {project.description && (
-              <Typography variant="body2" color="text.secondary" mt={0.5}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "text.secondary",
+                  mt: 0.5
+                }}>
                 {project.description}
               </Typography>
             )}
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               Created {new Date(project.createdAt).toLocaleDateString()}
             </Typography>
           </Box>
           {/* One way in: programs redirect from here to their timeline, projects land on
-              planning — so a single link is right for both. */}
+              planning - so a single link is right for both. */}
           <Button
             variant="contained"
             startIcon={<LaunchIcon />}
@@ -412,7 +485,9 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
           {activeSprint ? (
             <ActiveSprintProgress sprint={activeSprint} />
           ) : (
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               No active sprint — start one from the Sprints page.
             </Typography>
           )}
@@ -430,7 +505,13 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
                 <ListItem key={c.id} disablePadding disableGutters>
                   <ListItemButton component={RouterLink} to={cardPath(c)} sx={{ py: 0.25 }}>
                     <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
-                    <Typography variant="caption" color="text.secondary" sx={{ mr: 1, whiteSpace: "nowrap" }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: "text.secondary",
+                        mr: 1,
+                        whiteSpace: "nowrap"
+                      }}>
                       {cardRef(c)}
                     </Typography>
                     <ListItemText primary={c.title} slotProps={{ primary: { variant: "body2", noWrap: true } }} />
@@ -447,12 +528,16 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
         <Typography variant="subtitle2" gutterBottom>
           Members
         </Typography>
-        <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+        <Stack direction="row" spacing={0.75} useFlexGap sx={{
+          flexWrap: "wrap"
+        }}>
           {members.map((m) => (
             <UserAvatar key={m.userId} name={m.displayName} imageUrl={m.profileImageUrl} size={30} />
           ))}
           {members.length === 0 && (
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               No members yet.
             </Typography>
           )}
@@ -465,7 +550,9 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Paper variant="outlined" sx={{ px: 2, py: 1 }}>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         {label}
       </Typography>
       <Typography variant="h6">{value}</Typography>

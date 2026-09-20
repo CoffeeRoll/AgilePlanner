@@ -7,13 +7,13 @@ describe("refreshDelayMs", () => {
   const now = 1_000_000;
 
   it("schedules a minute before expiry for a fresh 5-minute token", () => {
-    // 5 min out → refresh in 4 min.
+    // 5 min out -> refresh in 4 min.
     expect(refreshDelayMs(now + 5 * 60_000, now)).toBe(4 * 60_000);
   });
 
   it("floors to the minimum when the token is within a minute of expiry", () => {
-    expect(refreshDelayMs(now + 30_000, now)).toBe(5_000); // 30s left → lead would be negative
-    expect(refreshDelayMs(now + 60_000, now)).toBe(5_000); // exactly at the lead → floored
+    expect(refreshDelayMs(now + 30_000, now)).toBe(5_000); // 30s left -> lead would be negative
+    expect(refreshDelayMs(now + 60_000, now)).toBe(5_000); // exactly at the lead -> floored
   });
 
   it("floors to the minimum for an already-expired token instead of going negative", () => {

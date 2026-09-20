@@ -8,15 +8,17 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Repositories
 {
-    public class LinkTypeRepository(ApplicationDbContext context) : ILinkTypeRepository
+    public class LinkTypeRepository(ApplicationDbContext context)
+        : HardDeleteRepositoryBase<LinkType>(context), ILinkTypeRepository
     {
-        private readonly ApplicationDbContext _context = context;
-        private readonly DbSet<LinkType> _dbSet = context.Set<LinkType>();
-
-        public Task<LinkType?> GetByIdAsync(long id)
-            => _dbSet.FirstOrDefaultAsync(t => t.Id == id);
-
-        public async Task<IReadOnlyList<LinkType>> GetAllAsync()
+        /// <summary>
+        /// Built-in types first, then the project's own, each group by id.
+        /// </summary>
+        /// <remarks>
+        /// Overrides the base's unordered <c>GetAllAsync</c>: this list is rendered as a picker, so
+        /// the familiar types belong at the top where they are reached without reading.
+        /// </remarks>
+        public override async Task<IReadOnlyList<LinkType>> GetAllAsync()
         {
             return await _dbSet
                 .OrderByDescending(t => t.IsBuiltIn)
@@ -24,20 +26,23 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
-        public async Task<LinkType> AddAsync(LinkType type)
-        {
-            var added = await _dbSet.AddAsync(type);
-            await _context.SaveChangesAsync();
-            return added.Entity;
-        }
-
-        public async Task<bool> DeleteAsync(long id)
+        /// <summary>
+        /// Removes a link type, refusing the built-in ones.
+        /// </summary>
+        /// <remarks>
+        /// The guard lives here rather than at the call site so it holds for every caller. The
+        /// built-ins are referenced by the seeded data and by card links created against them;
+        /// removing one would leave those links pointing at nothing, and it is not a thing any
+        /// project should be able to do to itself.
+        /// </remarks>
+        public override async Task<bool> DeleteAsync(long id)
         {
             var type = await GetByIdAsync(id);
             if (type is null || type.IsBuiltIn)
             {
                 return false;
             }
+
             _dbSet.Remove(type);
             return await _context.SaveChangesAsync() > 0;
         }

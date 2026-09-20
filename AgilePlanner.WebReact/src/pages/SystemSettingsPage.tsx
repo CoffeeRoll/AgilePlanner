@@ -1,9 +1,13 @@
 import { useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
 import {
   Alert,
   Box,
+  Button,
   Chip,
+  Collapse,
   FormControlLabel,
+  IconButton,
   Paper,
   Stack,
   Switch,
@@ -14,8 +18,20 @@ import {
   TableHead,
   TableRow,
   Tabs,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import SettingsIcon from "@mui/icons-material/Settings";
+import {
+  comparePluginRows,
+  pluginMatches,
+  pluginRowState,
+  type PluginRowState,
+} from "../pluginRows";
 import {
   useGetMeQuery,
   useGetSystemPluginsQuery,
@@ -26,15 +42,18 @@ import {
 } from "../store/api";
 import type { PluginStateDto, UserDto } from "../types";
 import LinkTypesSettings from "../components/LinkTypesSettings";
+import SystemHealthSettings from "../components/SystemHealthSettings";
+import PluginSettingsDialog from "../components/PluginSettingsDialog";
 import UserAvatar from "../components/UserAvatar";
 
 /**
  * System-level administration, visible only to system admins (the Keycloak realm role
- * "admin" — held by the seeded default admin).
+ * "admin" - held by the seeded default admin).
  *
- * Split across tabs because the three areas are unrelated: which integrations are loaded and what
- * they may touch, who may create projects and programs, and the shared link vocabulary. Stacking
- * them made the page tall enough that the ones below the fold were easy to miss entirely.
+ * Split across tabs because the areas are unrelated: which integrations are loaded and what they
+ * may touch, who may create projects and programs, the shared link vocabulary, and how the instance
+ * is behaving. Stacking them made the page tall enough that the ones below the fold were easy to
+ * miss entirely.
  */
 export default function SystemSettingsPage() {
   const { data: me } = useGetMeQuery();
@@ -52,7 +71,12 @@ export default function SystemSettingsPage() {
   return (
     <Box sx={{ maxWidth: 860 }}>
       <Typography variant="h4">System settings</Typography>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         Instance-wide administration — visible to system administrators only.
       </Typography>
 
@@ -66,12 +90,21 @@ export default function SystemSettingsPage() {
         <Tab label="Plugins" />
         <Tab label="Users" />
         <Tab label="Link types" />
+        <Tab label="System health" />
       </Tabs>
 
+      {/* Settings live behind the gear on each row rather than on a tab of their own. The tab
+          existed because the forms were once rendered INLINE in every row, which made the list
+          unreadable; a dialog keeps the list one line per plugin without making someone find the
+          same plugin again in a second list. */}
       {tab === 0 && <Plugins enabled={isSystemAdmin} />}
       {tab === 1 && <UserPermissions enabled={isSystemAdmin} />}
       {/* Link relations are one application-wide pool shared by every project. */}
       {tab === 2 && <LinkTypesSettings />}
+      {/* Always present for a system admin, even when the feature is off: the switch that turns it
+          on lives inside it, and a tab that only appears once the thing is enabled leaves nowhere
+          to enable it from (Specs/Telemetry.md section 11). */}
+      {tab === 3 && <SystemHealthSettings />}
     </Box>
   );
 }
@@ -85,51 +118,263 @@ function Plugins({ enabled }: { enabled: boolean }) {
 
   return (
     <Box>
-      <Typography variant="body2" color="text.secondary" mb={1.5}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 1.5
+        }}>
         Dynamically loaded integrations. Disabling a plugin takes effect immediately: its reference
         providers stop resolving, searching, and enriching, and its UI actions disappear. Existing
         references are kept (they just stop refreshing).
       </Typography>
 
+      {/* At the top: finding a new plugin is a thing you arrive here wanting to do, and at the
+          bottom it sat below a list that grows without limit. */}
+      {enabled && (
+        <Box sx={{ mb: 2 }}>
+          <Button component={RouterLink} to="/system/plugins" variant="outlined">
+            Browse plugins
+          </Button>
+        </Box>
+      )}
+
       {isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : isError ? (
         <Alert severity="error">The plugin list couldn't be loaded.</Alert>
       ) : plugins.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           No plugins are loaded. Drop plugin folders into the API's <code>plugins/</code> directory
           and restart — see PLUGINS.md.
         </Typography>
       ) : (
-        <Stack spacing={1}>
-          {plugins.map((p) => (
-            <Paper key={p.name} variant="outlined" sx={{ px: 1.5, py: 1 }}>
-              <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap">
-                <Switch
-                  checked={p.enabled}
-                  disabled={saving}
-                  onChange={(_, checked) => void setEnabled({ name: p.name, enabled: checked })}
-                  slotProps={{ input: { "aria-label": `Enable ${p.name}` } }}
-                />
-                <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                  <Typography fontWeight={600}>{p.name}</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {p.assemblyName}
-                  </Typography>
-                </Box>
-                <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-                  {p.providerKeys.map((key) => (
-                    <Chip key={key} size="small" variant="outlined" label={key} />
-                  ))}
-                </Stack>
-                {!p.enabled && <Chip size="small" color="warning" label="Disabled" />}
-              </Stack>
-              <PluginCapabilities plugin={p} />
-            </Paper>
+        <PluginList
+          plugins={plugins}
+          saving={saving}
+          enabled={enabled}
+          onToggle={(name, on) => void setEnabled({ name, enabled: on })}
+        />
+      )}
+
+
+    </Box>
+  );
+}
+
+
+const STATE_COLOR: Record<PluginRowState, "success" | "warning" | "default"> = {
+  "Needs approval": "warning",
+  Disabled: "default",
+  Loaded: "success",
+};
+
+function PluginList({
+  plugins,
+  saving,
+  enabled,
+  onToggle,
+}: {
+  plugins: PluginStateDto[];
+  saving: boolean;
+  enabled: boolean;
+  onToggle: (name: string, enabled: boolean) => void;
+}) {
+  // Which plugin's settings dialog is open, if any.
+  const [configuring, setConfiguring] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "enabled" | "disabled" | "attention">("all");
+  // One row open at a time, so the page never becomes a wall of expanded panels.
+  const [open, setOpen] = useState<string | null>(null);
+
+  const rows = plugins
+    .map((p) => ({ plugin: p, state: pluginRowState(p) }))
+    .sort(comparePluginRows);
+
+  const attention = rows.filter((r) => r.state === "Needs approval").length;
+  const disabled = rows.filter((r) => r.state === "Disabled").length;
+
+  const needle = query.trim().toLowerCase();
+  const shown = rows.filter(({ plugin, state }) => {
+    if (filter === "enabled" && !plugin.enabled) return false;
+    if (filter === "disabled" && plugin.enabled) return false;
+    if (filter === "attention" && state !== "Needs approval") return false;
+    return pluginMatches(plugin, needle);
+  });
+
+  return (
+    <Box>
+      {/* The three questions someone arrives with, answered before they read anything else.
+          Counts at zero say nothing rather than showing a zero. */}
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1, flexWrap: "wrap" }}>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          {plugins.length} {plugins.length === 1 ? "plugin" : "plugins"}
+          {disabled > 0 && ` - ${disabled} disabled`}
+        </Typography>
+        {attention > 0 && (
+          <Chip
+            size="small"
+            color="warning"
+            label={`${attention} needs approval`}
+            onClick={() => setFilter("attention")}
+          />
+        )}
+      </Stack>
+
+      <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: "wrap", gap: 1 }}>
+        <TextField
+          size="small"
+          placeholder="Search plugins"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          sx={{ flexGrow: 1, minWidth: 200 }}
+        />
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={filter}
+          onChange={(_, v) => v && setFilter(v)}
+        >
+          <ToggleButton value="all">All</ToggleButton>
+          <ToggleButton value="enabled">Enabled</ToggleButton>
+          <ToggleButton value="disabled">Disabled</ToggleButton>
+          <ToggleButton value="attention">Needs attention</ToggleButton>
+        </ToggleButtonGroup>
+      </Stack>
+
+      {shown.length === 0 ? (
+        // Distinct from having none installed: the fix is to change the search.
+        <Alert severity="info" variant="outlined">
+          No installed plugins match. {plugins.length} installed in total.
+        </Alert>
+      ) : (
+        <Stack spacing={0.5}>
+          {shown.map(({ plugin, state }) => (
+            <PluginRow
+              key={plugin.name}
+              plugin={plugin}
+              state={state}
+              saving={saving}
+              expanded={open === plugin.name}
+              onExpand={() => setOpen(open === plugin.name ? null : plugin.name)}
+              onConfigure={() => setConfiguring(plugin.name)}
+              onToggle={onToggle}
+            />
           ))}
         </Stack>
       )}
+
+      <PluginSettingsDialog
+        name={configuring}
+        enabled={enabled}
+        open={configuring !== null}
+        onClose={() => setConfiguring(null)}
+      />
     </Box>
+  );
+}
+
+/**
+ * One plugin, at a FIXED height when collapsed.
+ *
+ * The height is the point rather than a detail: rows that size themselves to their contents make a
+ * list look cluttered however good each row is. It also forces the capability detail off the row,
+ * which is what keeps the state column scannable.
+ */
+function PluginRow({
+  plugin,
+  state,
+  saving,
+  expanded,
+  onExpand,
+  onConfigure,
+  onToggle,
+}: {
+  plugin: PluginStateDto;
+  state: PluginRowState;
+  saving: boolean;
+  expanded: boolean;
+  onExpand: () => void;
+  onConfigure: () => void;
+  onToggle: (name: string, enabled: boolean) => void;
+}) {
+  // Two chips, then a count. All of them are in the expansion, so nothing is lost.
+  const shownKeys = plugin.providerKeys.slice(0, 2);
+  const extraKeys = plugin.providerKeys.length - shownKeys.length;
+
+  return (
+    <Paper variant="outlined">
+      <Stack
+        direction="row"
+        spacing={1.5}
+        onClick={onExpand}
+        sx={{ alignItems: "center", height: 48, px: 1.5, cursor: "pointer" }}
+      >
+        <Typography noWrap title={plugin.name} sx={{ fontWeight: 600, flexBasis: 180, flexShrink: 0 }}>
+          {plugin.name}
+        </Typography>
+
+        {/* The version that is RUNNING. Without it the list says a plugin is loaded but not which
+            build, and after an update the only way to tell was to open the browse page. */}
+        <Typography
+          variant="caption"
+          noWrap
+          title={plugin.version ? `Loaded version ${plugin.version}` : "This build carries no version"}
+          sx={{ color: "text.secondary", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}
+        >
+          {plugin.version ?? "-"}
+        </Typography>
+
+        <Stack direction="row" spacing={0.5} sx={{ flexGrow: 1, minWidth: 0, overflow: "hidden" }}>
+          {shownKeys.map((key) => (
+            <Chip key={key} size="small" variant="outlined" label={key} />
+          ))}
+          {extraKeys > 0 && <Chip size="small" variant="outlined" label={`+${extraKeys}`} />}
+        </Stack>
+
+        {/* Never truncates: this is the column the page is scanned for. */}
+        <Chip size="small" color={STATE_COLOR[state]} label={state} sx={{ flexShrink: 0 }} />
+        <Tooltip title={`Configure ${plugin.name}`}>
+          <IconButton
+            size="small"
+            sx={{ flexShrink: 0 }}
+            onClick={(e) => {
+              // The whole row toggles the expansion, so the gear has to keep its click.
+              e.stopPropagation();
+              onConfigure();
+            }}
+          >
+            <SettingsIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+        <ExpandMoreIcon
+          fontSize="small"
+          sx={{ flexShrink: 0, transform: expanded ? "rotate(180deg)" : undefined }}
+        />
+      </Stack>
+
+      {/* Exempt from the fixed height: someone opened this to read detail. */}
+      <Collapse in={expanded} unmountOnExit>
+        <Box sx={{ px: 1.5, pb: 1.5, pt: 0.5, borderTop: 1, borderColor: "divider" }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 1 }}>
+            <Switch
+              checked={plugin.enabled}
+              disabled={saving}
+              onChange={(_, checked) => onToggle(plugin.name, checked)}
+              slotProps={{ input: { "aria-label": `Enable ${plugin.name}` } }}
+            />
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+              {plugin.enabled ? "Enabled" : "Disabled"} - {plugin.assemblyName}
+            </Typography>
+          </Stack>
+          <PluginCapabilities plugin={plugin} />
+        </Box>
+      </Collapse>
+    </Paper>
   );
 }
 
@@ -153,11 +398,18 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
 
   return (
     <Box>
-      <Typography variant="body2" color="text.secondary" mb={1.5}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 1.5
+        }}>
         Who can create projects and programs. System admins can always create both.
       </Typography>
       {isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : isError ? (
         <Alert severity="error">The user list couldn't be loaded.</Alert>
       ) : (
@@ -173,13 +425,17 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
             {users.map((u) => (
               <TableRow key={u.id}>
                 <TableCell>
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <UserAvatar name={displayName(u)} imageUrl={u.profileImageUrl} size={28} tooltip={false} />
                     <Box sx={{ minWidth: 0 }}>
                       <Typography variant="body2" noWrap>
                         {displayName(u)}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary" noWrap>
+                      <Typography variant="caption" noWrap sx={{
+                        color: "text.secondary"
+                      }}>
                         {u.email}
                       </Typography>
                     </Box>
@@ -232,9 +488,9 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
 
 /**
  * What a plugin asks to do with core data, and what it may actually use
- * (Specs/PluginDataAccess.md §C, D3).
+ * (Specs/PluginDataAccess.md section C, D3).
  *
- * A plugin nobody has reviewed holds its install-time grant — installing it was the consent, since
+ * A plugin nobody has reviewed holds its install-time grant - installing it was the consent, since
  * it was already running in-process with its own schema. That shows as "not reviewed" rather than
  * silently reading as approval. Once an admin touches it, their decision stands, and a plugin that
  * later asks for MORE keeps what it had while the new request waits for a yes.
@@ -244,7 +500,7 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
   const requested = [...plugin.requiredCapabilities, ...plugin.optionalCapabilities];
 
   if (requested.length === 0 && !plugin.requiresSystemActor) {
-    return null; // asks for nothing — nothing to approve
+    return null; // asks for nothing - nothing to approve
   }
 
   const granted = new Set(plugin.grantedCapabilities);
@@ -257,8 +513,18 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
 
   return (
     <Box sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: "divider" }}>
-      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap mb={0.5}>
-        <Typography variant="caption" color="text.secondary">
+      <Stack
+        direction="row"
+        spacing={1}
+        useFlexGap
+        sx={{
+          alignItems: "center",
+          flexWrap: "wrap",
+          mb: 0.5
+        }}>
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           Core data access
         </Typography>
         {plugin.autoGranted && (
@@ -281,17 +547,25 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
       </Stack>
 
       {plugin.capabilityRationale && (
-        <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            display: "block",
+            mb: 0.5
+          }}>
           {plugin.capabilityRationale}
         </Typography>
       )}
 
-      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+      <Stack direction="row" spacing={0.5} useFlexGap sx={{
+        flexWrap: "wrap"
+      }}>
         {requested.map((cap) => {
           const required = plugin.requiredCapabilities.includes(cap);
           const on = granted.has(cap);
           // Destructive capabilities are never granted on install, so a required one showing as off
-          // is the policy working — say that, or it reads as a bug.
+          // is the policy working - say that, or it reads as a bug.
           const needsApproval = plugin.capabilitiesNeedingApproval.includes(cap);
           return (
             <Chip
@@ -315,7 +589,13 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
       </Stack>
 
       {plugin.requiresSystemActor && (
-        <Typography variant="caption" color="text.secondary" display="block" mt={0.75}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            display: "block",
+            mt: 0.75
+          }}>
           Also asks to act on its own, without a user. That is decided per project by each
           project's admin, and is off until they turn it on.
         </Typography>

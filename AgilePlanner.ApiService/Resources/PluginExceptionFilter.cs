@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -12,8 +12,8 @@ namespace AgilePlanner.ApiService.Resources;
 /// <remarks>
 /// <para>
 /// <see cref="PluginAccessDeniedException"/> is thrown rather than returned so a refusal can't be
-/// ignored (Specs/PluginDataAccess.md §D). Left unhandled it reaches the exception handler and
-/// becomes a <b>500</b> — telling the user "something went wrong" when nothing went wrong: the
+/// ignored (Specs/PluginDataAccess.md section D). Left unhandled it reaches the exception handler and
+/// becomes a <b>500</b> - telling the user "something went wrong" when nothing went wrong: the
 /// system declined, correctly, and the fix is an approval away.
 /// </para>
 /// <para>
@@ -51,7 +51,7 @@ public sealed class PluginExceptionFilter(ILogger<PluginExceptionFilter> _logger
                 break;
 
             case PluginQuotaExceededException quota:
-                // "Slow down", not "you may not" — a different answer, and 429 is the one that says so.
+                // "Slow down", not "you may not" - a different answer, and 429 is the one that says so.
                 _logger.LogWarning("Plugin '{Plugin}' hit the {Limit} limit of {Value}",
                     quota.Plugin, quota.Limit, quota.Value);
                 context.Result = new ObjectResult(new ProblemDetails

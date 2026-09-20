@@ -21,8 +21,8 @@ import {
   useSearchResourcesQuery,
 } from "../store/api";
 import type { ResourceLinkDto, ResourceRefDto, ResourceSearchResultDto, ResourceSubjectType } from "../types";
-import { pluginChipColors } from "../plugins";
-import type { ProviderChipColor } from "../plugins/types";
+import { pluginChipColors } from "../plugin-registry";
+import type { ProviderChipColor } from "@agileplanner/plugin-sdk";
 
 /** Chip colors for the CORE providers; external providers contribute theirs via the frontend
  * plugin registry, and unknown providers fall back to default. */
@@ -54,9 +54,9 @@ function statusColor(status: string): "success" | "secondary" | "error" | "defau
 }
 
 /**
- * An entity's slice of the reference graph: anything a provider plugin can resolve — Gitea
+ * An entity's slice of the reference graph: anything a provider plugin can resolve - Gitea
  * PRs/issues/commits, Wiki.js pages, work items ("AGP-42"), requirements ("REQ-7"), plain
- * URLs — attached by pasting it. Works for any subject entity (cards, requirements, future
+ * URLs - attached by pasting it. Works for any subject entity (cards, requirements, future
  * types) and renders provider-agnostically, so new backend plugins show up without changes.
  */
 export default function ReferencesPanel({
@@ -80,7 +80,7 @@ export default function ReferencesPanel({
   const [error, setError] = useState<string | null>(null);
 
   // Typeahead over every provider (work items, requirements, Gitea, wiki pages) so a
-  // reference can be confirmed real — with live title/status — before attaching. Pasting a
+  // reference can be confirmed real - with live title/status - before attaching. Pasting a
   // URL still works: the field is free-form and Add sends whatever it holds.
   const { data: hits = [], isFetching: searching } = useSearchResourcesQuery(
     { projectId, q: input.trim() },
@@ -108,14 +108,24 @@ export default function ReferencesPanel({
   return (
     <>
       {references.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           No references. Paste a Gitea PR/issue, a wiki page, any URL, or a ref like AGP-42 / REQ-7.
         </Typography>
       ) : (
         <Stack spacing={0.75}>
           {references.map((l: ResourceLinkDto) => (
-            <Stack key={l.id} direction="row" alignItems="center" spacing={1}>
-              <Typography variant="body2" color="text.secondary" sx={{ minWidth: 140, flexShrink: 0 }}>
+            <Stack key={l.id} direction="row" spacing={1} sx={{
+              alignItems: "center"
+            }}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "text.secondary",
+                  minWidth: 140,
+                  flexShrink: 0
+                }}>
                 {l.direction === "outgoing" ? l.relation : `referenced by`}
               </Typography>
               <Chip
@@ -180,14 +190,21 @@ export default function ReferencesPanel({
             filterOptions={(x) => x} // options are already filtered server-side
             inputValue={input}
             onInputChange={(_, v) => setInput(v)}
-            // Selecting a hit attaches it immediately — it's already confirmed to exist.
+            // Selecting a hit attaches it immediately - it's already confirmed to exist.
             onChange={(_, v) => {
               if (v && typeof v !== "string") add(v.input);
             }}
             getOptionLabel={(o) => (typeof o === "string" ? o : o.input)}
             renderOption={(props, o: ResourceSearchResultDto) => (
               <li {...props} key={`${o.resource.provider}:${o.resource.uri}`}>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0, width: "100%" }}>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    alignItems: "center",
+                    minWidth: 0,
+                    width: "100%"
+                  }}>
                   <Chip
                     size="small"
                     variant="outlined"
@@ -208,7 +225,7 @@ export default function ReferencesPanel({
                 {...params}
                 placeholder="Search work items, requirements, Gitea, wiki — or paste any URL…"
                 onKeyDown={(e) => {
-                  // Enter attaches the raw text — unless the Autocomplete already used the
+                  // Enter attaches the raw text - unless the Autocomplete already used the
                   // keypress to select a highlighted option (which attaches via onChange).
                   const handled = (e as unknown as { defaultMuiPrevented?: boolean }).defaultMuiPrevented;
                   if (e.key === "Enter" && !handled && input.trim()) add();

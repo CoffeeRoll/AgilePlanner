@@ -1,0 +1,128 @@
+using AgilePlanner.ApiService.Controllers;
+using AgilePlanner.ApiService.Resources;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Net;
+using System.Reflection;
+using System.Security.Claims;
+
+namespace AgilePlanner.Tests;
+
+/// <summary>
+/// Request limits: who a limit applies to, and which endpoints carry the strict one.
+/// </summary>
+/// <remarks>
+/// The API had no rate limiting and no body size limits at all
+/// (Specs/CodeQualityReview.md A4). What is tested here is not "the limiter works" - that is
+/// ASP.NET's code - but the two decisions layered on top of it, because both fail silently.
+///
+/// A limiter keyed on the wrong thing throttles real users while looking configured, and an
+/// attribute that was never applied leaves the expensive endpoint unprotected while the policy
+/// exists and reads as though it is in use.
+/// </remarks>
+public class RateLimitingTests
+{
+    private static HttpContext Context(string? userId, string ip = "10.0.0.1")
+    {
+        var context = new DefaultHttpContext();
+        context.Connection.RemoteIpAddress = IPAddress.Parse(ip);
+        if (userId is not null)
+        {
+            context.User = new ClaimsPrincipal(
+                new ClaimsIdentity([new Claim("sub", userId)], authenticationType: "test"));
+        }
+        return context;
+    }
+
+    /// <summary>
+    /// The decision that matters most. Partitioning on IP alone puts everyone behind one office
+    /// NAT into a single bucket, so the busiest colleague throttles the rest - which is how rate
+    /// limiting ends up switched off wholesale rather than tuned.
+    /// </summary>
+    [Fact]
+    public void Two_users_on_one_address_get_their_own_budgets()
+    {
+        var alice = RateLimiting.PartitionKey(Context("alice", ip: "203.0.113.7"));
+        var bob = RateLimiting.PartitionKey(Context("bob", ip: "203.0.113.7"));
+
+        Assert.NotEqual(alice, bob);
+    }
+
+    [Fact]
+    public void One_user_is_one_budget_across_addresses()
+    {
+        var office = RateLimiting.PartitionKey(Context("alice", ip: "203.0.113.7"));
+        var home = RateLimiting.PartitionKey(Context("alice", ip: "198.51.100.2"));
+
+        Assert.Equal(office, home);
+    }
+
+    [Fact]
+    public void An_anonymous_caller_falls_back_to_their_address()
+    {
+        var first = RateLimiting.PartitionKey(Context(null, ip: "203.0.113.7"));
+        var second = RateLimiting.PartitionKey(Context(null, ip: "198.51.100.2"));
+
+        Assert.NotEqual(first, second);
+        Assert.StartsWith("ip:", first);
+    }
+
+    /// <summary>
+    /// A signed-in user and an anonymous caller must never share a partition, or one authenticated
+    /// user could exhaust the anonymous budget that guards the login path.
+    /// </summary>
+    [Fact]
+    public void An_authenticated_and_an_anonymous_caller_never_share_a_partition()
+    {
+        var signedIn = RateLimiting.PartitionKey(Context("alice", ip: "203.0.113.7"));
+        var anonymous = RateLimiting.PartitionKey(Context(null, ip: "203.0.113.7"));
+
+        Assert.NotEqual(signedIn, anonymous);
+    }
+
+    [Fact]
+    public void A_caller_with_no_address_still_gets_a_key_rather_than_throwing()
+    {
+        var context = new DefaultHttpContext(); // no RemoteIpAddress, as in some proxy setups
+        Assert.False(string.IsNullOrWhiteSpace(RateLimiting.PartitionKey(context)));
+    }
+
+    /// <summary>
+    /// The structural half. The policy and the byte cap can both exist, be correct, and protect
+    /// nothing, because applying them is a separate act from defining them.
+    /// </summary>
+    [Fact]
+    public void Both_import_endpoints_carry_the_strict_policy_and_a_body_cap()
+    {
+        var endpoints = typeof(TaskTransferController)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(m => m.GetCustomAttributes<HttpPostAttribute>()
+                .Any(a => a.Template?.StartsWith("import", StringComparison.Ordinal) == true))
+            .ToList();
+
+        // A guard that finds no endpoints passes by checking nothing.
+        Assert.Equal(2, endpoints.Count);
+
+        foreach (var endpoint in endpoints)
+        {
+            Assert.True(
+                endpoint.GetCustomAttribute<EnableRateLimitingAttribute>()?.PolicyName
+                    == RateLimiting.ImportPolicy,
+                $"{endpoint.Name} does not opt into the '{RateLimiting.ImportPolicy}' policy.");
+
+            Assert.True(
+                endpoint.GetCustomAttribute<RequestSizeLimitAttribute>() is not null,
+                $"{endpoint.Name} accepts a body of any size; it reads a whole export document "
+                    + "into memory before the item cap can be counted.");
+        }
+    }
+
+    /// <summary>
+    /// Generous on purpose. A limit a real user reaches while working normally is worse than no
+    /// limit, because it teaches people the app is broken.
+    /// </summary>
+    [Fact]
+    public void The_import_body_cap_is_far_above_what_the_item_cap_allows()
+        => Assert.True(RateLimiting.ImportBodyLimitBytes >= 4 * 1024 * 1024);
+}

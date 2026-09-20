@@ -1,10 +1,12 @@
-using AgilePlanner.ApiService.Services;
+﻿using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 namespace AgilePlanner.Tests;
 
-/// <summary>The parent-chain rules that project settings inheritance and cycle validation
-/// hang off. Pure logic — no database.</summary>
+/// <summary>
+/// The parent-chain rules that project settings inheritance and cycle validation
+/// hang off. Pure logic - no database.
+/// </summary>
 public class ProjectHierarchyTests
 {
     private static Dictionary<long, Project> Graph(params (long Id, long? Parent, bool? Archive)[] projects)
@@ -29,7 +31,7 @@ public class ProjectHierarchyTests
     [Fact]
     public void ResolveArchiveDeletedCards_inherits_from_nearest_ancestor()
     {
-        // 3 → 2 (unset) → 1 (delete-permanently): the chain answers false.
+        // 3 -> 2 (unset) -> 1 (delete-permanently): the chain answers false.
         var all = Graph((1, null, false), (2, 1, null), (3, 2, null));
         Assert.False(ProjectHierarchy.ResolveArchiveDeletedCards(3, all));
     }
@@ -75,8 +77,8 @@ public class ProjectHierarchyTests
     [Fact]
     public void SubtreeIds_returns_root_and_every_descendant()
     {
-        // 1 ── 2 ── 4
-        //  └── 3         5 is an unrelated root and must not appear.
+        // 1 --- 2 --- 4
+        //  \--- 3       5 is an unrelated root and must not appear.
         var all = Graph((1, null, null), (2, 1, null), (3, 1, null), (4, 2, null), (5, null, null));
 
         var subtree = ProjectHierarchy.SubtreeIds(1, all);

@@ -50,9 +50,10 @@ import {
   type RequirementSortKey,
 } from "../requirementBrowse";
 import { snippet, timeAgo } from "../format";
+import { useListView } from "../hooks/useListView";
+import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 
 type SortKey = RequirementSortKey;
-type ViewMode = "cards" | "table";
 
 /**
  * Browse hub for a project's requirements: scan each document's title, description, status, and
@@ -89,13 +90,7 @@ export default function RequirementsPage() {
     if (sort === key) setDescending((d) => !d);
     else chooseSort(key);
   };
-  const [view, setView] = useState<ViewMode>(() =>
-    (localStorage.getItem("requirements.view") as ViewMode) || "cards",
-  );
-  const setViewMode = (v: ViewMode) => {
-    setView(v);
-    localStorage.setItem("requirements.view", v);
-  };
+  const { view, setViewMode } = useListView("requirements");
 
   const sortHeader = (field: SortKey, label: string, align: "left" | "right" = "left") => {
     const active = sort === field;
@@ -146,19 +141,31 @@ export default function RequirementsPage() {
     setCoverage("all");
   };
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   const filtered = requirements.length > 0 && shown.length === 0;
 
   return (
     <Box>
       <Typography variant="h4">Requirements</Typography>
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
         What must be built — linked to the docs that describe it and the work that implements it.
       </Typography>
 
       {canEdit && (
-        <Stack direction="row" justifyContent="flex-end" mb={1.5} mt={1}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "flex-end",
+            mb: 1.5,
+            mt: 1
+          }}>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingOpen(true)}>
             New requirement
           </Button>
@@ -172,17 +179,29 @@ export default function RequirementsPage() {
       )}
 
       {isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : requirements.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-          <Typography color="text.secondary">
+          <Typography sx={{
+            color: "text.secondary"
+          }}>
             No requirements yet.{canEdit ? " Create the first one to start capturing what must be built." : ""}
           </Typography>
         </Paper>
       ) : (
         <>
           {/* Filter / sort bar */}
-          <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center" mb={1.5}>
+          <Stack
+            direction="row"
+            spacing={1.5}
+            useFlexGap
+            sx={{
+              flexWrap: "wrap",
+              alignItems: "center",
+              mb: 1.5
+            }}>
             <TextField
               size="small"
               placeholder="Search requirements…"
@@ -252,17 +271,27 @@ export default function RequirementsPage() {
             </ToggleButtonGroup>
           </Stack>
 
-          {/* Health strip — clickable quick-filters. */}
-          <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={2}>
-            <Typography variant="body2" color="text.secondary">
+          {/* Health strip - clickable quick-filters. */}
+          <Stack
+            direction="row"
+            spacing={2}
+            useFlexGap
+            sx={{
+              flexWrap: "wrap",
+              mb: 2
+            }}>
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {requirements.length} requirement{requirements.length === 1 ? "" : "s"}
             </Typography>
             <Typography
               variant="body2"
-              color="text.secondary"
-              sx={{ cursor: "pointer" }}
               onClick={() => setStatusFilter(statusFilter === "draft" ? "" : "draft")}
-            >
+              sx={{
+                color: "text.secondary",
+                cursor: "pointer"
+              }}>
               {draftCount} draft
             </Typography>
             <Typography
@@ -277,7 +306,9 @@ export default function RequirementsPage() {
 
           {filtered ? (
             <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-              <Typography color="text.secondary" gutterBottom>
+              <Typography gutterBottom sx={{
+                color: "text.secondary"
+              }}>
                 No requirements match these filters.
               </Typography>
               <Button size="small" onClick={clearFilters}>
@@ -333,21 +364,15 @@ export default function RequirementsPage() {
         onCreate={create}
       />
 
-      <Dialog open={confirmDelete != null} onClose={() => setConfirmDelete(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete requirement?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {confirmDelete?.refCode} “{confirmDelete?.title}” will be removed. Work items that
-            reference it keep their link, but it will no longer resolve.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmDelete(null)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={doDelete}>
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirmDelete != null}
+        title="Delete requirement?"
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={doDelete}
+      >
+        {confirmDelete?.refCode} “{confirmDelete?.title}” will be removed. Work items that
+        reference it keep their link, but it will no longer resolve.
+      </ConfirmDeleteDialog>
     </Box>
   );
 }
@@ -378,7 +403,9 @@ function CreateRequirementDialog({
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>New requirement</DialogTitle>
       <DialogContent>
-        <Stack spacing={2} mt={0.5}>
+        <Stack spacing={2} sx={{
+          mt: 0.5
+        }}>
           <TextField
             autoFocus
             size="small"
@@ -439,13 +466,17 @@ function RequirementTableRow({
         {requirement.linkCount > 0 ? (
           requirement.linkCount
         ) : (
-          <Typography variant="caption" color="warning.main">
+          <Typography variant="caption" sx={{
+            color: "warning.main"
+          }}>
             none
           </Typography>
         )}
       </TableCell>
       <TableCell sx={{ whiteSpace: "nowrap" }}>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           {timeAgo(requirement.updatedAt)}
         </Typography>
       </TableCell>
@@ -498,29 +529,57 @@ function RequirementCard({
   return (
     <Card variant="outlined" sx={{ display: "flex", flexDirection: "column" }}>
       <CardContent sx={{ flexGrow: 1, cursor: "pointer" }} onClick={onOpen}>
-        <Stack direction="row" spacing={1} alignItems="center" mb={0.5}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            mb: 0.5
+          }}>
           <Chip size="small" variant="outlined" label={requirement.refCode} />
-          <Typography fontWeight={600} noWrap>
+          <Typography noWrap sx={{
+            fontWeight: 600
+          }}>
             {requirement.title}
           </Typography>
         </Stack>
         <Typography
           variant="body2"
-          color="text.secondary"
-          sx={{ mb: 1.5, minHeight: 40, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
-        >
+          sx={{
+            color: "text.secondary",
+            mb: 1.5,
+            minHeight: 40,
+            display: "-webkit-box",
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden"
+          }}>
           {desc || "No description yet."}
         </Typography>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap mb={0.5}>
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap",
+            mb: 0.5
+          }}>
           <Chip size="small" color={status.color} label={status.label} />
-          <Stack direction="row" spacing={0.5} alignItems="center">
-            <LinkIcon fontSize="inherit" color={requirement.linkCount ? "inherit" : "disabled"} />
+          <Stack direction="row" spacing={0.5} sx={{
+            alignItems: "center"
+          }}>
+            <LinkIcon color={requirement.linkCount ? "inherit" : "disabled"} sx={{
+              fontSize: "inherit"
+            }} />
             <Typography variant="caption" color={requirement.linkCount ? "text.secondary" : "warning.main"}>
               {requirement.linkCount > 0 ? `${requirement.linkCount} link${requirement.linkCount === 1 ? "" : "s"}` : "no links"}
             </Typography>
           </Stack>
         </Stack>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           updated {timeAgo(requirement.updatedAt)}
         </Typography>
       </CardContent>

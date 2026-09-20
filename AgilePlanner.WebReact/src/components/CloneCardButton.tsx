@@ -71,7 +71,12 @@ export default function CloneCardButton({ card }: { card: CardDto }) {
       <Dialog open={open} onClose={() => setOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle>Clone {cardRef(card)}</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary" mb={2}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mb: 2
+            }}>
             Copies the title, description, type, priority, and points into the chosen
             project's backlog. Comments and completion aren't copied.
           </Typography>

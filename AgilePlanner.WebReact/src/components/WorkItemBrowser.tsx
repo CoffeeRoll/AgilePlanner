@@ -32,7 +32,7 @@ import {
 } from "../workItemBrowse";
 
 /**
- * A filterable, groupable list of work items — the contents of a sprint or of an epic.
+ * A filterable, groupable list of work items - the contents of a sprint or of an epic.
  *
  * One component for both because they are the same list asking the same question ("what's left, and
  * who has it?"). The filter lives in the URL rather than component state, so a narrowed view is
@@ -49,7 +49,7 @@ export default function WorkItemBrowser({
   onCardContextMenu,
 }: {
   cards: CardDto[];
-  /** Which group-by axes make sense here — grouping a sprint by sprint would say nothing. */
+  /** Which group-by axes make sense here - grouping a sprint by sprint would say nothing. */
   groupOptions: { value: WorkItemGroupKey; label: string }[];
   defaultGroup?: WorkItemGroupKey;
   sprintName?: (id: number) => string;
@@ -95,7 +95,9 @@ export default function WorkItemBrowser({
 
   if (cards.length === 0) {
     return (
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" sx={{
+        color: "text.secondary"
+      }}>
         {emptyMessage}
       </Typography>
     );
@@ -103,7 +105,14 @@ export default function WorkItemBrowser({
 
   return (
     <Box>
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap mb={1.5}>
+      <Stack
+        direction="row"
+        spacing={1}
+        useFlexGap
+        sx={{
+          flexWrap: "wrap",
+          mb: 1.5
+        }}>
         <TextField
           size="small"
           placeholder="Search…"
@@ -191,7 +200,9 @@ export default function WorkItemBrowser({
       {shown.length === 0 ? (
         // "Nothing here" would be a lie: there IS work, just none matching. Say which and offer out.
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-          <Typography color="text.secondary" gutterBottom>
+          <Typography gutterBottom sx={{
+            color: "text.secondary"
+          }}>
             None of the {cards.length} item{cards.length === 1 ? "" : "s"} match these filters.
           </Typography>
           <Button size="small" onClick={clear}>
@@ -201,14 +212,27 @@ export default function WorkItemBrowser({
       ) : (
         <>
           {narrowing && (
-            <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                display: "block",
+                mb: 0.5
+              }}>
               Showing {shown.length} of {cards.length}
             </Typography>
           )}
           {groups.map((g) => (
-            <Box key={g.key} mb={g.label ? 1.5 : 0}>
+            <Box key={g.key} sx={{
+              mb: g.label ? 1.5 : 0
+            }}>
               {g.label && (
-                <Typography variant="subtitle2" color="text.secondary" sx={{ mt: 1 }}>
+                <Typography
+                  variant="subtitle2"
+                  sx={{
+                    color: "text.secondary",
+                    mt: 1
+                  }}>
                   {g.label} ({g.items.length})
                 </Typography>
               )}
@@ -266,7 +290,13 @@ function WorkItemRow({
             secondary: { variant: "caption" },
           }}
         />
-        <Stack direction="row" spacing={0.5} alignItems="center" sx={{ ml: 1 }}>
+        <Stack
+          direction="row"
+          spacing={0.5}
+          sx={{
+            alignItems: "center",
+            ml: 1
+          }}>
           <CardMarkers card={c} />
         </Stack>
         <Chip size="small" variant="outlined" label={c.state} sx={{ ml: 1 }} />

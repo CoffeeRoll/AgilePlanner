@@ -1,68 +1,24 @@
 ﻿using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
-using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
-/// <summary>Who a plugin call is acting as. Constructed by the data accessor, never by plugins.</summary>
-public sealed record PluginCaller(PluginActorKind Kind, ClaimsPrincipal? Principal)
-{
-    public static PluginCaller User(ClaimsPrincipal principal) => new(PluginActorKind.User, principal);
-    public static PluginCaller Plugin() => new(PluginActorKind.Plugin, null);
-
-    /// <summary>
-    /// The acting person's name, however the token spells it — null when no user is acting.
-    /// </summary>
-    /// <remarks>Defined once because the audit trail and the denial log disagreeing about who
-    /// someone is helps nobody: bearer tokens often carry no <c>Identity.Name</c>, and reading only
-    /// that made denials report an authenticated user as unidentified.</remarks>
-    public string? UserName =>
-        Principal?.Identity?.Name ?? Principal?.FindFirst("preferred_username")?.Value;
-}
-
-/// <summary>Whether a plugin is switched on for a project. Narrow interface over
-/// <see cref="PluginGate"/> so the authorizer is unit-testable without a DbContext.</summary>
-public interface IPluginEnablement
-{
-    bool IsEnabledForProject(string pluginName, long projectId);
-}
-
-public sealed class PluginEnablementAdapter(PluginGate _gate) : IPluginEnablement
-{
-    public bool IsEnabledForProject(string pluginName, long projectId)
-        => _gate.IsPluginEnabledForProject(pluginName, projectId);
-}
-
-/// <summary>
-/// The capability grants and system-actor opt-ins an administrator has made.
-/// </summary>
-/// <remarks>Implemented by <see cref="PluginGrantStore"/>: system-tier approval in SystemSettings,
-/// per-project narrowing and the system-actor opt-in in Project.PluginConfig.</remarks>
-public interface IPluginGrantStore
-{
-    /// <summary>Whether this plugin may use the capability in this project.</summary>
-    Task<bool> HasCapabilityAsync(string pluginName, long projectId, string capability, CancellationToken ct);
-
-    /// <summary>Whether this PROJECT has opted in to letting the plugin act with no user present.
-    /// Default off — see D1/D2.</summary>
-    Task<bool> IsSystemActorAllowedAsync(string pluginName, long projectId, CancellationToken ct);
-}
-
 /// <summary>
 /// The single place plugin data access is authorized. Everything a plugin can reach funnels through
-/// <see cref="EnsureAsync"/>, so there is exactly one implementation of the rule to review — and one
+/// <see cref="EnsureAsync"/>, so there is exactly one implementation of the rule to review - and one
 /// place a future operation can forget to call, which is why the data accessor never touches a core
 /// service directly.
 /// </summary>
 /// <remarks>
-/// The rule (Specs/PluginDataAccess.md §B):
+/// The rule (Specs/PluginDataAccess.md section B):
 /// <code>
-/// effective = capability granted ∩ plugin enabled for that project ∩
-///             ( AsUser  → the acting user's own rights
-///             | AsPlugin → project opted in to system-actor )
+/// effective = capability granted
+///             AND plugin enabled for that project
+///             AND ( AsUser  -> the acting user's own rights
+///                 | AsPlugin -> project opted in to system-actor )
 /// </code>
 /// Authority always follows the record's OWNING project: seeing a record from elsewhere (a program
 /// subtree, a public project, a graph link) never confers rights over it.
@@ -73,8 +29,10 @@ public sealed class PluginAuthorizer(
     IPluginGrantStore _grants,
     ILogger<PluginAuthorizer> _logger)
 {
-    /// <summary>Authorizes one operation, or throws. <paramref name="projectId"/> MUST be the
-    /// owning project of the target record, resolved before this call.</summary>
+    /// <summary>
+    /// Authorizes one operation, or throws. <paramref name="projectId"/> MUST be the
+    /// owning project of the target record, resolved before this call.
+    /// </summary>
     public async Task EnsureAsync(
         PluginIdentity plugin,
         PluginCaller caller,
@@ -91,7 +49,7 @@ public sealed class PluginAuthorizer(
     }
 
     /// <summary>
-    /// The same rule, answered rather than thrown — for scoping a search, where "you can't see that
+    /// The same rule, answered rather than thrown - for scoping a search, where "you can't see that
     /// project" means *exclude it*, not *fail the search*. Explicitly naming a project still uses
     /// <see cref="EnsureAsync"/>, so an explicit ask still gets an explicit refusal.
     /// </summary>
@@ -104,8 +62,10 @@ public sealed class PluginAuthorizer(
         CancellationToken ct)
         => await EvaluateAsync(plugin, caller, capability, projectId, isWrite, ct) is null;
 
-    /// <summary>The one implementation of the rule. Returns the reason for refusal, or null when
-    /// permitted.</summary>
+    /// <summary>
+    /// The one implementation of the rule. Returns the reason for refusal, or null when
+    /// permitted.
+    /// </summary>
     private async Task<string?> EvaluateAsync(
         PluginIdentity plugin,
         PluginCaller caller,

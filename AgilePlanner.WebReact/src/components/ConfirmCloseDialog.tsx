@@ -17,7 +17,7 @@ import { cardRef } from "../labels";
  *
  * Closing is not just a state change: it stamps `CompletedAt`, which drives sprint burndown,
  * velocity, the reports page and epic completion roll-up. A mis-click moves numbers other people
- * read. So rather than "Are you sure?", this says what is about to happen — the part nobody can
+ * read. So rather than "Are you sure?", this says what is about to happen - the part nobody can
  * currently see.
  *
  * See Specs/ArchivePage.md for which paths are confirmed and which are deliberately not: the board
@@ -49,7 +49,9 @@ export default function ConfirmCloseDialog({
       <Dialog open onClose={onCancel} maxWidth="xs" fullWidth>
         <DialogTitle>Reopen {ref}?</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {/* The data-loss part, and the reason this warning is NOT gated on the project setting:
                 moving off Closed sets CompletedAt back to null, so the original date is gone. */}
             “{card.title}” was completed{completed ? ` on ${completed}` : ""}. Reopening clears that
@@ -71,10 +73,12 @@ export default function ConfirmCloseDialog({
     <Dialog open onClose={onCancel} maxWidth="xs" fullWidth>
       <DialogTitle>Close {ref}?</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           “{card.title}” will be marked complete today ({today}).
         </Typography>
-        {/* Each line appears only when it applies — a confirmation that lists things that aren't
+        {/* Each line appears only when it applies - a confirmation that lists things that aren't
             true is worse than one that says nothing. */}
         <List dense sx={{ mt: 0.5 }}>
           {sprintName && (
@@ -89,7 +93,7 @@ export default function ConfirmCloseDialog({
             <ListItem disableGutters sx={{ py: 0 }}>
               <ListItemText
                 // No sibling count: knowing whether this is the LAST open item would mean fetching
-                // the whole project to draw a dialog. Naming the epic is the honest, cheap half —
+                // the whole project to draw a dialog. Naming the epic is the honest, cheap half -
                 // it says a roll-up may follow without claiming to know that it will.
                 primary={`It rolls up to ${card.epicTitle}, which closes once all its work is done.`}
                 slotProps={{ primary: { variant: "body2", color: "text.secondary" } }}

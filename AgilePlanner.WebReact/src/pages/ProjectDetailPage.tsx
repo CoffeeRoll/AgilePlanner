@@ -37,20 +37,24 @@ import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
 import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
+import { BACKLOG, type Destination } from "../quickAdd";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import CardEditorDialog from "../components/CardEditorDialog";
+import QuickAddDialog from "../components/QuickAddDialog";
 import BacklogBucket from "../components/planning/BacklogBucket";
 import SprintBucket from "../components/planning/SprintBucket";
 import EpicBucket from "../components/planning/EpicBucket";
 import RemoveFromEpicStrip from "../components/planning/RemoveFromEpicStrip";
+import ExportBucketMenu from "../components/transfer/ExportBucketMenu";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
 import EditSprintDialog from "../components/EditSprintDialog";
+import { readJsonPref, readPref, writeJsonPref, writePref } from "../storage";
 
-/** The planning page's configurable columns. The "sprints" column plans into sprints, or — when
- * the project has sprints disabled — into dateless "boards" (a sprint IS a board); only the label
+/** The planning page's configurable columns. The "sprints" column plans into sprints, or - when
+ * the project has sprints disabled - into dateless "boards" (a sprint IS a board); only the label
  * changes. */
 type PanelId = "backlog" | "sprints" | "epics";
 
@@ -74,7 +78,7 @@ export default function ProjectDetailPage() {
   const isAdmin = project?.myRole === ProjectRole.Admin;
   const canEdit = canEditProject(project);
   const features = projectFeatures(project);
-  // A "board" on a non-sprint project is a dateless sprint, so both modes plan into sprints —
+  // A "board" on a non-sprint project is a dateless sprint, so both modes plan into sprints -
   // only the labels and the date fields differ.
   const usesSprints = features.sprints;
   const primaryBoard = boards.find((b) => b.sprintId == null) ?? boards[0];
@@ -94,13 +98,10 @@ export default function ProjectDetailPage() {
 
   const [panels, setPanels] = useState<PanelId[]>([]);
   useEffect(() => {
-    let stored: PanelId[] = [];
-    try {
-      stored = (JSON.parse(localStorage.getItem(prefKeys.planningPanels(projectId)) ?? "[]") as PanelId[])
-        .filter((p) => available.includes(p));
-    } catch {
-      stored = [];
-    }
+    // Array-checked as well as parse-checked: the stored value is whatever JSON was there, and a
+    // non-array would reach .filter and throw from an effect on the project's main page.
+    const raw = readJsonPref<PanelId[]>(prefKeys.planningPanels(projectId), []);
+    const stored = (Array.isArray(raw) ? raw : []).filter((p) => available.includes(p));
     setPanels(stored.length >= Math.min(2, available.length) ? stored : available.slice(0, 2));
   }, [projectId, available]);
 
@@ -118,30 +119,30 @@ export default function ProjectDetailPage() {
     }
     const ordered = available.filter((p) => next.includes(p));
     setPanels(ordered);
-    localStorage.setItem(prefKeys.planningPanels(projectId), JSON.stringify(ordered));
+    writeJsonPref(prefKeys.planningPanels(projectId), ordered);
   };
 
   // Hide completed tasks from all three columns; on by default, remembered per project.
   const [hideCompleted, setHideCompletedState] = useState(true);
   useEffect(() => {
-    const stored = localStorage.getItem(prefKeys.planningHideCompleted(projectId));
+    const stored = readPref(prefKeys.planningHideCompleted(projectId));
     setHideCompletedState(stored == null ? true : stored === "1");
   }, [projectId]);
   const setHideCompleted = (v: boolean) => {
     setHideCompletedState(v);
-    localStorage.setItem(prefKeys.planningHideCompleted(projectId), v ? "1" : "0");
+    writePref(prefKeys.planningHideCompleted(projectId), v ? "1" : "0");
   };
 
   // Display-only ordering for every bucket in all three columns. Purely client-side: the
   // server's manual rank is untouched, so "Default" always restores the planned order.
   const [sort, setSortState] = useState<CardSort>("default");
   useEffect(() => {
-    const stored = localStorage.getItem(prefKeys.planningSort(projectId));
+    const stored = readPref(prefKeys.planningSort(projectId));
     setSortState(isCardSort(stored) ? stored : "default");
   }, [projectId]);
   const setSort = (v: CardSort) => {
     setSortState(v);
-    localStorage.setItem(prefKeys.planningSort(projectId), v);
+    writePref(prefKeys.planningSort(projectId), v);
   };
 
   // Epics panel data: all project cards (epic children span backlog, sprints, and done work).
@@ -194,7 +195,7 @@ export default function ProjectDetailPage() {
 
   const addSprint = () => {
     if (!sprintName.trim()) return;
-    // New sprints start dateless — a window is only required when activating one, so
+    // New sprints start dateless - a window is only required when activating one, so
     // planning ahead doesn't force you to guess dates up front.
     createSprint({ projectId, name: sprintName.trim(), goal: null, startDate: null, endDate: null })
       .unwrap()
@@ -213,6 +214,10 @@ export default function ProjectDetailPage() {
     activateSprint(sprint.id).unwrap().catch(fail);
   };
 
+  // The bucket whose "+" was pressed; null closes the dialog. Held here rather than in each
+  // bucket so there is one dialog on the page rather than one per sprint and epic.
+  const [quickAdd, setQuickAdd] = useState<Destination | null>(null);
+
   const addEpic = () => {
     if (!epicTitle.trim()) return;
     createCard({ projectId, title: epicTitle.trim(), type: CardType.Epic })
@@ -222,7 +227,7 @@ export default function ProjectDetailPage() {
   };
 
   // Drop a dragged card into a bucket. Uses the dedicated sprint-assign endpoint so ONLY the
-  // sprint changes — story points, assignee, etc. are preserved server-side.
+  // sprint changes - story points, assignee, etc. are preserved server-side.
   const assignTo = (sprintId: number | null) => {
     const card = dragged;
     setDragged(null);
@@ -236,7 +241,7 @@ export default function ProjectDetailPage() {
     setDragged(null);
     if (!card || card.type === CardType.Epic) return;
     if ((card.epicId ?? null) === epicId) {
-      // Already here: send it to the end of the manual rank — but only when that rank is
+      // Already here: send it to the end of the manual rank - but only when that rank is
       // what's on screen, otherwise the card would jump somewhere the sort hides.
       if (sort !== "default") return;
       const last = childrenOfEpic(epicId).filter((c) => c.id !== card.id).at(-1);
@@ -275,9 +280,13 @@ export default function ProjectDetailPage() {
       });
   };
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
-  // Programs have no backlog, sprints, or boards — their main editor is the program
+  // Programs have no backlog, sprints, or boards - their main editor is the program
   // timeline, so every "open the project" entry point (sidebar switcher, dashboard links)
   // lands there instead of this planning page.
   if (project.type === ProjectType.Program) {
@@ -286,12 +295,28 @@ export default function ProjectDetailPage() {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
-        <Stack direction="row" alignItems="center" spacing={1}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 2
+        }}>
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
           <Typography variant="h4">{project.name}</Typography>
           <Chip label={projectTypeLabel(project.type)} />
         </Stack>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           <FormControlLabel
             control={<Switch size="small" checked={hideCompleted} onChange={(_, v) => setHideCompleted(v)} />}
             label="Hide completed"
@@ -348,13 +373,27 @@ export default function ProjectDetailPage() {
       >
         {visible.includes("backlog") && (
           <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
-            <Typography fontWeight={600} sx={{ flexShrink: 0, mb: 1 }}>
-              Backlog
-            </Typography>
+            <Stack
+              direction="row"
+              sx={{ alignItems: "center", justifyContent: "space-between", flexShrink: 0, mb: 1 }}
+            >
+              <Typography sx={{ fontWeight: 600 }}>Backlog</Typography>
+              {/* The backlog's header lives here rather than in the bucket (which hides its own
+                  title), so its export action does too. */}
+              <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+                <ExportBucketMenu projectId={projectId} label="Backlog" scope={{ kind: "backlog" }} />
+                {canEdit && (
+                  <Tooltip title="Add a backlog item">
+                    <IconButton size="small" onClick={() => setQuickAdd(BACKLOG)} aria-label="Add a backlog item">
+                      <AddIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                )}
+              </Stack>
+            </Stack>
             <BacklogBucket
               projectId={projectId}
               canEdit={canEdit}
-              defaultCardType={features.defaultCardType}
               dragged={dragged}
               setDragged={setDragged}
               onDrop={() => assignTo(null)}
@@ -369,8 +408,17 @@ export default function ProjectDetailPage() {
 
         {visible.includes("sprints") && (
           <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
-            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flexShrink: 0, mb: 1 }}>
-              <Typography fontWeight={600}>{usesSprints ? "Sprints" : "Boards"}</Typography>
+            <Stack
+              direction="row"
+              spacing={0.5}
+              sx={{
+                alignItems: "center",
+                flexShrink: 0,
+                mb: 1
+              }}>
+              <Typography sx={{
+                fontWeight: 600
+              }}>{usesSprints ? "Sprints" : "Boards"}</Typography>
               <Tooltip title={allSprintsExpanded ? "Collapse all" : "Expand all"}>
                 <IconButton
                   size="small"
@@ -408,7 +456,9 @@ export default function ProjectDetailPage() {
                         Add
                       </Button>
                     </Stack>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{
+                      color: "text.secondary"
+                    }}>
                       {usesSprints
                         ? "New sprints default to having no start and end dates. Dates must be set before activating a sprint"
                         : "A board is its own workspace with its own columns — drag items here to group them."}
@@ -436,12 +486,19 @@ export default function ProjectDetailPage() {
                       onActivate={() => requestActivate(s)}
                       onComplete={() => setCompleting(s)}
                       onEdit={isAdmin ? () => setEditingSprint({ sprint: s, forActivation: false }) : undefined}
+                      onQuickAdd={
+                        canEdit
+                          ? () => setQuickAdd({ kind: "sprint", sprintId: s.id, label: s.name })
+                          : undefined
+                      }
                     />
                   ))}
 
                 {planningSprints.length === 0 && (
                   <Paper variant="outlined" sx={{ p: 2, textAlign: "center" }}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {usesSprints ? "No open sprints." : "No boards yet."}{" "}
                       {isAdmin ? "Create one above." : "Ask a project admin to create one."}
                     </Typography>
@@ -454,8 +511,17 @@ export default function ProjectDetailPage() {
 
         {visible.includes("epics") && (
           <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
-            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flexShrink: 0, mb: 1 }}>
-              <Typography fontWeight={600}>Epics</Typography>
+            <Stack
+              direction="row"
+              spacing={0.5}
+              sx={{
+                alignItems: "center",
+                flexShrink: 0,
+                mb: 1
+              }}>
+              <Typography sx={{
+                fontWeight: 600
+              }}>Epics</Typography>
               <Tooltip title={allEpicsExpanded ? "Collapse all" : "Expand all"}>
                 <IconButton
                   size="small"
@@ -511,14 +577,14 @@ export default function ProjectDetailPage() {
                     collapsed={!expandedEpics.has(epic.id)}
                     onToggleCollapse={() => setExpandedEpics((prev) => toggleIn(prev, epic.id))}
                     onEditEpic={() => setSelected(epic)}
-                    onAddTask={(title) =>
-                      createCard({ projectId, title, type: CardType.Task, epicId: epic.id }).unwrap().catch(fail)
-                    }
+                    onQuickAdd={() => setQuickAdd({ kind: "epic", epicId: epic.id, label: epic.title })}
                   />
                 ))}
 
                 {epics.length === 0 && (
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     No epics yet{canEdit ? " — create one above to start breaking down work." : "."}
                   </Typography>
                 )}
@@ -549,13 +615,26 @@ export default function ProjectDetailPage() {
         />
       )}
 
+      <QuickAddDialog
+        projectId={projectId}
+        projectType={project.type}
+        usesSprints={usesSprints}
+        destination={quickAdd ?? BACKLOG}
+        open={quickAdd !== null}
+        onClose={() => setQuickAdd(null)}
+        onOpenCard={(c) => {
+          setQuickAdd(null);
+          setSelected(c);
+        }}
+      />
+
       {editingSprint && (
         <EditSprintDialog
           sprint={editingSprint.sprint}
           activationNote={editingSprint.forActivation}
           requireDates={usesSprints}
           onClose={() => setEditingSprint(null)}
-          // Opened to supply the missing dates → finish the activation once they're saved.
+          // Opened to supply the missing dates -> finish the activation once they're saved.
           onSaved={(saved) => {
             if (editingSprint.forActivation) {
               activateSprint(saved.id).unwrap().catch(fail);

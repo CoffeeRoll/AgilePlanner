@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { prefKeys } from "../prefs";
+import { readPref, writePref } from "../storage";
 import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import { makeTheme, type ThemeMode } from "../theme";
@@ -18,8 +19,10 @@ export function useThemeMode() {
 }
 
 export default function ThemeModeProvider({ children }: { children: ReactNode }) {
+  // This initializer runs inside the provider that wraps the whole application, so an unguarded
+  // throw here is a blank page rather than a forgotten preference.
   const [mode, setMode] = useState<ThemeMode>(() =>
-    localStorage.getItem(STORAGE_KEY) === "dark" ? "dark" : "light",
+    readPref(STORAGE_KEY) === "dark" ? "dark" : "light",
   );
 
   const value = useMemo(
@@ -28,7 +31,7 @@ export default function ThemeModeProvider({ children }: { children: ReactNode })
       toggle: () =>
         setMode((m) => {
           const next: ThemeMode = m === "light" ? "dark" : "light";
-          localStorage.setItem(STORAGE_KEY, next);
+          writePref(STORAGE_KEY, next);
           return next;
         }),
     }),

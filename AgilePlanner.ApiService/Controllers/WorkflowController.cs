@@ -1,5 +1,4 @@
 using AgilePlanner.ApiService.Services.Interfaces;
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,14 +7,16 @@ using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Controllers;
 
-/// <summary>Per-project, per-card-type workflow states. Anyone with project access can read
-/// the workflow; only project admins can change it.</summary>
+/// <summary>
+/// Per-project, per-card-type workflow states. Anyone with project access can read
+/// the workflow; only project admins can change it.
+/// </summary>
 [ApiController]
 [Authorize]
 [Route("api/v1/projects/{projectId:long}/workflow")]
 public class WorkflowController(
     IWorkflowService svc,
-    IProjectMemberService members) : ControllerBase
+    IProjectMemberService members) : PlannerControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(long projectId, [FromQuery] int cardType)
@@ -40,7 +41,7 @@ public class WorkflowController(
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(ex.Message);
+            return Invalid(ex.Message);
         }
     }
 
@@ -52,6 +53,6 @@ public class WorkflowController(
             return Forbid();
         }
         var deleted = await svc.DeleteAsync(projectId, stateId);
-        return deleted ? NoContent() : BadRequest("State not found, or it is a built-in state that cannot be deleted.");
+        return deleted ? NoContent() : Invalid("State not found, or it is a built-in state that cannot be deleted.");
     }
 }

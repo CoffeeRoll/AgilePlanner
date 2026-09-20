@@ -1,4 +1,4 @@
-using AgilePlanner.DataAccess.PlannerContext.Data;
+﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using System.Text.Json;
@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// The real <see cref="ApplicationDbContext"/> on EF's in-memory provider — enough for anything whose
+/// The real <see cref="ApplicationDbContext"/> on EF's in-memory provider - enough for anything whose
 /// behaviour lives in the change tracker rather than in SQL.
 /// </summary>
 public static class InMemoryDb
@@ -22,6 +22,14 @@ public static class InMemoryDb
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            // Second concession: card type ids are CHOSEN, not generated. The built-ins are seeded by
+            // migration with ids equal to their enum values (Task = 0), and a card's CardTypeId is a
+            // FK to those. The in-memory provider treats a key of 0 as "unset" and generates one, so
+            // seeding the built-ins the way the database has them makes Task collide with Bug.
+            modelBuilder.Entity<AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeDefinition>()
+                .Property(t => t.Id)
+                .ValueGeneratedNever();
 
             var asText = new ValueConverter<JsonDocument, string>(
                 d => d.RootElement.GetRawText(),
@@ -44,8 +52,10 @@ public static class InMemoryDb
         }
     }
 
-    /// <summary>A context over an isolated store. Pass a name unique to the test (its own name works)
-    /// so tests can't see each other's rows.</summary>
+    /// <summary>
+    /// A context over an isolated store. Pass a name unique to the test (its own name works)
+    /// so tests can't see each other's rows.
+    /// </summary>
     public static ApplicationDbContext NewContext(string name) =>
         new TestContext(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseInMemoryDatabase(name)

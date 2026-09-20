@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services;
@@ -18,6 +19,8 @@ public class ProjectService(
     IColumnRepository _columnRepository,
     IProjectFavoriteRepository _favorites,
     IProjectMemberService _members,
+    // Only for re-titling card nodes after a key change; see UpdateAsync.
+    IResourceService _resources,
     IMapper _mapper,
     ILogger<ProjectService> _logger) : IProjectService
 {
@@ -56,7 +59,9 @@ public class ProjectService(
         return dtos;
     }
 
-    /// <summary>Ids of projects any signed-in user may view read-only.</summary>
+    /// <summary>
+    /// Ids of projects any signed-in user may view read-only.
+    /// </summary>
     public async Task<IReadOnlyList<long>> PublicProjectIdsAsync()
         => (await _projectRepository.GetAllAsync()).Where(p => p.IsPublic).Select(p => p.Id).ToList();
 
@@ -83,8 +88,10 @@ public class ProjectService(
         return _mapper.Map<ProjectDto>(project);
     }
 
-    /// <summary>Seeds the feature flags from the project type. The type is only a starting
-    /// template — admins can toggle every feature afterwards in project settings.</summary>
+    /// <summary>
+    /// Seeds the feature flags from the project type. The type is only a starting
+    /// template - admins can toggle every feature afterwards in project settings.
+    /// </summary>
     private static void ApplyFeatureTemplate(Project project)
     {
         switch (project.Type)
@@ -110,7 +117,6 @@ public class ProjectService(
                 project.EnableStoryPoints = false;
                 project.EnableReports = false;
                 project.EnableGantt = false;
-                project.DefaultCardType = CardType.Bug;
                 break;
             case ProjectType.Program:
                 // Pure planning/visibility environment: the timeline is the only tool.
@@ -120,49 +126,56 @@ public class ProjectService(
                 project.EnableReports = false;
                 project.EnableTestPlans = false;
                 project.EnableGantt = true;
-                project.DefaultCardType = CardType.ProgramEpic;
                 break;
                 // Generic keeps everything enabled (the entity defaults).
         }
     }
 
     /// <summary>
-    /// Resolves the project key: sanitizes a requested key, or derives one from the name
-    /// (word initials, else first letters), then de-dupes against existing project keys.
+    /// Resolves the project key: sanitizes a requested key, or derives one from the name, then
+    /// de-dupes against the keys already in use. The rules live in <see cref="ProjectKeys"/>, so
+    /// the create dialog can show the same answer before anything is created.
     /// </summary>
     private async Task<string> GenerateKeyAsync(string? requested, string name)
     {
-        var key = new string((requested ?? "").Where(char.IsLetterOrDigit).Take(6).ToArray()).ToUpperInvariant();
+        var existing = (await _projectRepository.GetAllAsync()).Select(p => p.Key).ToList();
+        return ProjectKeys.NextAvailable(ProjectKeys.Derive(requested, name), existing);
+    }
 
-        if (key.Length == 0)
-        {
-            var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Where(w => char.IsLetterOrDigit(w[0]))
-                .ToList();
-            key = words.Count >= 2
-                ? string.Concat(words.Take(4).Select(w => char.ToUpperInvariant(w[0])))
-                : new string(name.Where(char.IsLetter).Take(3).ToArray()).ToUpperInvariant();
-        }
-        if (key.Length == 0)
-        {
-            key = "PRJ";
-        }
-
+    /// <summary>
+    /// What key this name or requested key would actually get, and whether it is the one asked for.
+    /// </summary>
+    /// <remarks>
+    /// The de-duping above is a safety net that used to be invisible: ask for "AGP" when it is
+    /// taken and a project appears called "AGP2", with nothing having said so. This is the same
+    /// computation offered BEFORE the decision, so the dialog can say it out loud.
+    ///
+    /// It runs against every project, not the caller's visible ones, because keys are globally
+    /// unique - a check scoped to what they can see would call a taken key free. That is a weak
+    /// existence oracle over key names, and not a new one: creating a project already reveals it by
+    /// handing back a key that is not the one requested.
+    /// </remarks>
+    public async Task<ProjectKeyCheckDto> CheckKeyAsync(string? requested, string? name, long? excludeProjectId = null)
+    {
+        // A project's own key is not a collision with itself. Without this, opening settings on
+        // AGP and saving anything would report AGP as taken and offer AGP2.
         var existing = (await _projectRepository.GetAllAsync())
+            .Where(p => p.Id != excludeProjectId)
             .Select(p => p.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (!existing.Contains(key))
+            .ToList();
+        var derived = ProjectKeys.Derive(requested, name);
+        var suggested = ProjectKeys.NextAvailable(derived, existing);
+
+        return new ProjectKeyCheckDto
         {
-            return key;
-        }
-        for (var i = 2; ; i++)
-        {
-            var candidate = key + i;
-            if (!existing.Contains(candidate))
-            {
-                return candidate;
-            }
-        }
+            Key = derived,
+            Suggested = suggested,
+            // "Available" is about the key the CALLER asked for. A key derived from the name was
+            // not asked for, so an untouched field has nothing to warn about - it is simply shown
+            // the free key it is going to get.
+            Available = string.Equals(derived, suggested, StringComparison.OrdinalIgnoreCase),
+            Requested = !string.IsNullOrWhiteSpace(requested),
+        };
     }
 
     private async Task CreateDefaultBoardAsync(Project project, string createdBy)
@@ -198,7 +211,7 @@ public class ProjectService(
         }
 
         // Parenting is managed exclusively through the program child endpoints (admin of both
-        // sides required) — a project can no longer choose its own parent here. And a project
+        // sides required) - a project can no longer choose its own parent here. And a project
         // can't morph into/out of a Program after creation (boards, cards, and children all
         // assume the kind is stable).
         var newType = (ProjectType)dto.Type;
@@ -209,6 +222,28 @@ public class ProjectService(
 
         project.Name = dto.Name;
         project.Description = dto.Description;
+
+        // A blank key means "leave it alone" - most callers of this endpoint (the feature toggles,
+        // the visibility switch) send everything they are not changing, and they do not know or
+        // care about the key.
+        var keyChanged = false;
+        if (!string.IsNullOrWhiteSpace(dto.Key))
+        {
+            var requested = ProjectKeys.Derive(dto.Key, project.Name);
+            if (!string.Equals(requested, project.Key, StringComparison.OrdinalIgnoreCase))
+            {
+                var taken = (await _projectRepository.GetAllAsync())
+                    .Where(p => p.Id != project.Id)
+                    .Select(p => p.Key)
+                    .ToList();
+                var assigned = ProjectKeys.NextAvailable(requested, taken);
+                _logger.LogInformation(
+                    "Project {ProjectId} key changed from {Old} to {New}", project.Id, project.Key, assigned);
+                project.Key = assigned;
+                keyChanged = true;
+            }
+        }
+
         project.Type = newType;
         project.ArchiveDeletedCards = dto.ArchiveDeletedCards;
         project.ConfirmDirectClose = dto.ConfirmDirectClose;
@@ -253,11 +288,6 @@ public class ProjectService(
             project.EnableTestPlans = testPlans;
         }
 
-        if (dto.DefaultCardType is int defaultType)
-        {
-            project.DefaultCardType = (CardType)defaultType;
-        }
-
         if (dto.DisabledPlugins is not null)
         {
             project.DisabledPlugins = string.Join(",",
@@ -273,12 +303,32 @@ public class ProjectService(
         {
             await PruneFavoritesForLostAccessAsync(project.Id);
         }
+
+        // A card node in the reference graph caches a title built from the card's ref
+        // ("AGP-42 - Login fails"), so the key that just changed is quoted in every one of them.
+        // Rebuilt here rather than left to whenever somebody happens to press refresh.
+        //
+        // A failure does NOT fail the rename: the key is the user's intent and it is already
+        // saved, while a stale cached title is cosmetic and self-heals on the next refresh.
+        if (keyChanged)
+        {
+            try
+            {
+                await _resources.RefreshCardNodeTitlesAsync(project.Id, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "Project {ProjectId} was renamed to {Key}, but its card nodes in the reference " +
+                    "graph still show the old ref until they are refreshed.", project.Id, project.Key);
+            }
+        }
         return (await GetDtoAsync(project.Id))!;
     }
 
     /// <summary>
     /// A project just turned private, so anyone who starred it while it was public but can't
-    /// see it any more loses the star — a favorite should never point at something the user
+    /// see it any more loses the star - a favorite should never point at something the user
     /// can no longer open. Access, not bare membership, is the test: a user who still reaches
     /// the project through an ancestor program keeps theirs.
     /// </summary>

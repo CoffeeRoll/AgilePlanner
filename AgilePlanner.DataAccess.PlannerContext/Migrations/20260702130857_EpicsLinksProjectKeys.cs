@@ -48,7 +48,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     table.PrimaryKey("PK_CardLinks", x => x.Id);
                 });
 
-            // Backfill: existing projects predate keys — give each a stable fallback key ("P<id>").
+            // Backfill: existing projects predate keys - give each a stable fallback key ("P<id>").
             migrationBuilder.Sql("""
                 UPDATE "Projects" SET "Key" = 'P' || "Id" WHERE "Key" = '';
                 """);

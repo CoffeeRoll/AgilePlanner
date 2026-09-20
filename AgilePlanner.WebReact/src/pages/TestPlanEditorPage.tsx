@@ -6,7 +6,7 @@ import { useDeleteTestPlanMutation, useGetProjectQuery, useGetTestPlanQuery } fr
 import { canEditProject } from "../permissions";
 import TestPlanEditor from "../components/TestPlanEditor";
 
-/** One test plan on its own route — the editor (read-only for observers). Reached from the
+/** One test plan on its own route - the editor (read-only for observers). Reached from the
  * Browse page (a card / Edit) and after creating a plan. */
 export default function TestPlanEditorPage() {
   const projectId = Number(useParams().projectId);
@@ -22,7 +22,11 @@ export default function TestPlanEditorPage() {
   const canEdit = canEditProject(project);
   const backToPlans = () => navigate(`/projects/${projectId}/testplans`);
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   return (
     <Box>
@@ -37,7 +41,9 @@ export default function TestPlanEditorPage() {
       )}
 
       {isLoading || !plan ? (
-        <Typography color="text.secondary">{isLoading ? "Loading…" : "Test plan not found."}</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>{isLoading ? "Loading…" : "Test plan not found."}</Typography>
       ) : (
         <TestPlanEditor
           plan={plan}

@@ -1,0 +1,24 @@
+root = true
+
+# Code style enforced at build time, via EnforceCodeStyleInBuild in Directory.Build.props.
+#
+# Deliberately short. An .editorconfig that turns on every rule the SDK offers produces a warning
+# list nobody reads, and a rule this codebase does not already follow is a large mechanical diff
+# plus an argument, not a quality gain (Specs/CodeQualityReview.md D3).
+#
+# Each rule here was measured against the tree before being enabled, and the tree was brought to
+# zero for it. Adding a rule means doing the same: turn it on, count, fix or drop it.
+#
+# Formatting is NOT enforced here. The codebase mixes block-scoped and file-scoped namespaces, and
+# picking one would rewrite every file in the solution for no reader-facing benefit.
+
+[*.cs]
+
+# Unused using directives. The one that earns its place: 196 had accumulated, they are invisible in
+# review, and each one is a dependency the file does not actually have - which matters most in the
+# SDK projects, where the usings are part of what a third party reads to understand the contract.
+dotnet_diagnostic.IDE0005.severity = warning
+
+# Braces around single-statement blocks. The codebase already did this in all but four places, and
+# it is the rule that prevents the classic "add a second statement, forget the braces" edit.
+dotnet_diagnostic.IDE0011.severity = warning

@@ -1,5 +1,7 @@
 # Archive page — everything that left the board, and how to get it back
 
+> **Status:** Implemented
+
 **Status:** IMPLEMENTED (Aug 2026), all five phases. Deviations are recorded under "As built" at
 the end.
 

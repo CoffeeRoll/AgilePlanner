@@ -52,7 +52,7 @@ describe("buildProgramTimeline", () => {
 
     const m = buildProgramTimeline([pe1, pe2, epicA, epicB], [child], PROGRAM_ID);
 
-    // pe2 starts earlier → first group; each child lands under its parent.
+    // pe2 starts earlier -> first group; each child lands under its parent.
     expect(m.groups.map((g) => g.item.id)).toEqual([101, 100]);
     expect(m.groups[0].children.map((c) => c.id)).toEqual([201]);
     expect(m.groups[1].children.map((c) => c.id)).toEqual([200]);

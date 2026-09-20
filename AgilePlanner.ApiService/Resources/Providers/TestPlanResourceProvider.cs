@@ -1,4 +1,4 @@
-using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.PluginSdk;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using System.Collections.Generic;
@@ -11,7 +11,7 @@ namespace AgilePlanner.ApiService.Resources.Providers;
 
 /// <summary>
 /// Resolves test plan documents by their "TST-3" ref (same project). Like the requirement
-/// provider, the TST prefix is effectively reserved — a project whose key is literally "TST"
+/// provider, the TST prefix is effectively reserved - a project whose key is literally "TST"
 /// would shadow test plans, an accepted tradeoff.
 /// </summary>
 public partial class TestPlanResourceProvider(ITestPlanRepository _testPlans) : IResourceProvider
@@ -82,7 +82,7 @@ public partial class TestPlanResourceProvider(ITestPlanRepository _testPlans) : 
         Provider = ProviderKey,
         Kind = "testplan",
         Uri = $"agileplanner://testplan/{plan.Id}",
-        Title = $"TST-{plan.Number} · {plan.Title}",
+        Title = $"TST-{plan.Number} - {plan.Title}",
         ExternalId = plan.Id.ToString(),
         Status = plan.Status,
         Synced = true,

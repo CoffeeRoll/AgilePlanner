@@ -1,0 +1,17 @@
+{
+  "name": "agileplanner",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "AgilePlanner.WebReact"
+  ],
+  "scripts": {
+    "build": "npm run build -w agileplanner-web-react",
+    "dev": "npm run dev -w agileplanner-web-react",
+    "test": "npm run test -w agileplanner-web-react",
+    "lint": "npm run lint -w agileplanner-web-react",
+    "typecheck": "npm run typecheck -w agileplanner-web-react",
+    "build:sdk": "npm run build -w @agileplanner/plugin-sdk",
+    "pack:sdk": "npm run build:sdk && npm pack -w @agileplanner/plugin-sdk --pack-destination ../local-feed/npm"
+  }
+}

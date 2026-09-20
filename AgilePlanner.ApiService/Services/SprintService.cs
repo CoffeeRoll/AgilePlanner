@@ -1,5 +1,7 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Interfaces;
+using AgilePlanner.PluginSdk;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
@@ -15,6 +17,7 @@ public class SprintService(
     ISprintRepository _sprintRepository,
     ICardRepository _cardRepository,
     ISprintScopeEventRepository _scopeEvents,
+    EntityLifecycle _lifecycle,
     IMapper _mapper,
     ILogger<SprintService> _logger) : ISprintService
 {
@@ -55,6 +58,19 @@ public class SprintService(
         await _cardRepository.SaveChangesAsync();
 
         _logger.LogInformation("Completed sprint {SprintId} ({Points} pts committed)", id, sprint.CommittedPoints);
+
+        // The first non-card lifecycle event. A sprint closing is the most obvious thing an
+        // integration wants to know about, and until IEntityLifecycleHook existed there was no way
+        // for a plugin to hear it (Specs/CodeQualityReview.md B1).
+        await _lifecycle.RaiseAsync(
+            EntityKinds.Sprint, sprint.Id, sprint.ProjectId, EntityLifecycleEvent.Transitioned,
+            actorName: sprint.CreatedByName, transition: "completed",
+            details: new Dictionary<string, string?>
+            {
+                ["name"] = sprint.Name,
+                ["committedPoints"] = sprint.CommittedPoints?.ToString(),
+            });
+
         return _mapper.Map<SprintDto>(sprint);
     }
 
@@ -69,7 +85,7 @@ public class SprintService(
         var sprints = await _sprintRepository.GetByProjectAsync(projectId);
 
         // One grouped query for every sprint's contents. The browse list used to fetch each
-        // sprint's cards separately to draw its progress bar — a project with 26 sprints issued 27
+        // sprint's cards separately to draw its progress bar - a project with 26 sprints issued 27
         // requests and pulled every card of every sprint it had ever run.
         var rollups = await _cardRepository.GetSprintRollupsAsync(projectId);
 
@@ -95,8 +111,8 @@ public class SprintService(
     {
         var sprint = _mapper.Map<Sprint>(dto);
         // Postgres timestamptz requires UTC-kind DateTimes.
-        sprint.StartDate = ToUtc(dto.StartDate);
-        sprint.EndDate = ToUtc(dto.EndDate);
+        sprint.StartDate = Timestamps.ToUtc(dto.StartDate);
+        sprint.EndDate = Timestamps.ToUtc(dto.EndDate);
         sprint.CreatedAt = DateTime.UtcNow;
         sprint.UpdatedAt = DateTime.UtcNow;
         sprint.CreatedByName = createdBy;
@@ -117,8 +133,8 @@ public class SprintService(
 
         sprint.Name = dto.Name;
         sprint.Goal = dto.Goal;
-        sprint.StartDate = ToUtc(dto.StartDate);
-        sprint.EndDate = ToUtc(dto.EndDate);
+        sprint.StartDate = Timestamps.ToUtc(dto.StartDate);
+        sprint.EndDate = Timestamps.ToUtc(dto.EndDate);
         sprint.Status = (SprintStatus)dto.Status;
         sprint.UpdatedAt = DateTime.UtcNow;
 
@@ -126,9 +142,11 @@ public class SprintService(
         return _mapper.Map<SprintDto>(sprint);
     }
 
-    /// <summary>Mark this sprint active. Multiple sprints can be active at once; the project
+    /// <summary>
+    /// Mark this sprint active. Multiple sprints can be active at once; the project
     /// board unifies all of them. (The date-range requirement is enforced at the controller,
-    /// which knows whether the project uses true sprints or dateless "boards".)</summary>
+    /// which knows whether the project uses true sprints or dateless "boards".)
+    /// </summary>
     public async Task<SprintDto?> ActivateAsync(long id)
     {
         var sprint = await _sprintRepository.GetByIdAsync(id);
@@ -142,11 +160,13 @@ public class SprintService(
         sprint.UpdatedAt = DateTime.UtcNow;
         sprint = await _sprintRepository.UpdateAsync(sprint);
 
+        await _lifecycle.RaiseAsync(
+            EntityKinds.Sprint, sprint.Id, sprint.ProjectId, EntityLifecycleEvent.Transitioned,
+            actorName: sprint.CreatedByName, transition: "activated",
+            details: new Dictionary<string, string?> { ["name"] = sprint.Name });
+
         return _mapper.Map<SprintDto>(sprint);
     }
-
-    private static DateTime? ToUtc(DateTime? value)
-        => value is null ? null : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
 
     public Task<bool> DeleteAsync(long id) => _sprintRepository.DeleteAsync(id);
 }

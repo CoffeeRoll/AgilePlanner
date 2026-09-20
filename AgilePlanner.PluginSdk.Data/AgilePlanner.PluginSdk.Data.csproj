@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Description>Helpers for AgilePlanner plugins that own database tables: AddPluginDbContext, per-plugin schema naming, and startup migration. Only needed by plugins with their own DbContext — the contract itself is in AgilePlanner.PluginSdk.</Description>
+
+    <!-- Versioned in lockstep with AgilePlanner.PluginSdk: the two are one contract split for
+         dependency reasons, not two things that evolve separately. PluginContractVersions gates
+         both, so a plugin built against a newer either one is refused at load. -->
+    <Version>1.0.0</Version>
+
+    <!-- Stated explicitly because the plugin installer shows a license before an administrator
+         confirms an install (Specs/PluginInstallation.md). A package with no license leaves that
+         field blank, and a field that is sometimes blank trains people to skip it. -->
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\AgilePlanner.PluginSdk\AgilePlanner.PluginSdk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The whole reason this project exists. These were on AgilePlanner.PluginSdk, which made
+         them declared dependencies of EVERY plugin once it is packaged — and most plugins own no
+         tables at all (Gitea and Wiki.js reference no DbContext), so they restored
+         the entire EF stack to use none of it. See Specs/DtoContractPackaging.md.
+
+         Versions match the host's; at runtime the host's copies are used, since PluginLoadContext
+         defers Microsoft.* and Npgsql* to it so DbContext and provider types unify. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.10" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+  </ItemGroup>
+
+</Project>

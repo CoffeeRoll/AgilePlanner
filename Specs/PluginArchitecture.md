@@ -1,5 +1,11 @@
 # Plugin architecture: self-contained feature plugins with owned data
 
+> **Status:** Implemented - How a plugin is loaded, isolated and registered.
+
+> **Historical note.** Mattermost was removed from the product in August 2026. It is still named below;
+> those mentions are history, not current state. The five bundled plugins are Gitea,
+> Jenkins, Wiki.js, Planning poker and Triage.
+
 **Status:** IMPLEMENTED (Aug 2026) — see the per-step ✅ markers near the end. (The line here said
 DRAFT long after the work landed; the step markers were the accurate record.)
 
@@ -27,6 +33,40 @@ independently of core.
 > PLUGINS.md today: "the app's own entities — cards, requirements, pipelines, plain links — are
 > built-in providers inside the API, **since they need database access**." This spec removes that
 > caveat by giving plugins first-class database access.
+
+## Trust model: what a plugin is allowed to do
+
+Stated plainly because the two halves of a plugin are governed very differently, and the
+difference is not obvious from either the code or the install screen.
+
+**The backend half is confined.** A plugin declares the capabilities it wants in a manifest, a
+system admin grants them, and `PluginAuthorizer` enforces them on every call. A plugin acting for
+a user can never exceed that user's own rights, authority follows the record's owning project, and
+a plugin whose capability request changes needs re-approval. That is a real boundary and it is
+tested (`Specs/PluginDataAccess.md`).
+
+**The frontend half is not confined at all.** A plugin's UI is an ES module loaded with a dynamic
+`import()` into the application's own origin:
+
+```ts
+const module: unknown = await import(/* @vite-ignore */ `${config.apiUrl}${manifest.entry}`);
+```
+
+There is no sandbox, and by design: the SDK hands plugins the host's own component instances and
+its single registry, so an iframe would break the thing that makes the SDK work. The consequence
+is that a plugin frontend can read and write the DOM, call any API endpoint as the signed-in user,
+and read anything in `localStorage` - which today includes the access and refresh tokens.
+
+**So: installing a plugin is trusting its author with the instance.** Not "trusting it with the
+capabilities it asked for" - that is only true of its server half. The capability dialog describes
+the backend grant and nothing else, and reading it as a security boundary for the whole plugin is
+a mistake this document exists to prevent.
+
+This is defensible while plugins are first-party and a system admin installs them deliberately. It
+stops being defensible if plugins are ever installed from an open catalog, and the honest options
+then are: move the tokens out of `localStorage` so the most valuable thing is no longer reachable,
+add a Content Security Policy restricting where bundles may load from, or accept the model and say
+so at the point of install. See `Specs/CodeQualityReview.md` A2.
 
 ## Guiding constraint: "third-party plugin, no core access"
 
@@ -525,7 +565,8 @@ add plugin assemblies as MVC application parts (guarded per plugin); register `I
        through `IResourceGraph`'s subject-input attach) instead of the old CardId + core
        `AttachToCardAsync`; the repo DTOs moved into the plugin. A disabled plugin answers an empty
        repo list / provider-not-found, matching the old gate-filtered fan-out.
-     - **Mattermost** serves the Team page's contact chips at `POST api/v1/mattermost/contacts`
+     - **Mattermost** served the Team page's contact chips at `POST api/v1/mattermost/contacts`
+       (both the plugin and that endpoint are gone as of August 2026)
        (replacing core's `projects/{id}/members/contacts`): the client supplies the member emails it
        already holds from the members list (member-gated, bounded, still resolved live and never
        persisted); `MemberContactDto` moved into the plugin. Disabled → empty list, chips just hide.

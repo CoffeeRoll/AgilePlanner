@@ -1,5 +1,4 @@
-using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
@@ -11,13 +10,19 @@ namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 /// </summary>
 public enum CardTypeKind
 {
-    /// <summary>Real work: schedulable onto sprints/boards (Task, Bug, Story, Feature).</summary>
+    /// <summary>
+    /// Real work: schedulable onto sprints/boards (Task, Bug, Story, Feature).
+    /// </summary>
     WorkItem = 0,
 
-    /// <summary>A bucket that groups other cards and isn't itself scheduled (Epic, ProgramEpic).</summary>
+    /// <summary>
+    /// A bucket that groups other cards and isn't itself scheduled (Epic, ProgramEpic).
+    /// </summary>
     Container = 1,
 
-    /// <summary>A single-date marker that lives on the timeline only (Milestone).</summary>
+    /// <summary>
+    /// A single-date marker that lives on the timeline only (Milestone).
+    /// </summary>
     Marker = 2,
 }
 
@@ -29,47 +34,65 @@ public enum CardTypeKind
 /// </summary>
 public sealed class CardTypeInfo
 {
-    /// <summary>Stable identity, matching <see cref="CardTypeDefinition.Id"/> and
+    /// <summary>
+    /// Stable identity, matching <see cref="CardTypeDefinition.Id"/> and
     /// <see cref="Card.CardTypeId"/>. Built-ins use their <see cref="CardType"/> enum value
-    /// (0..7); custom types use their row id.</summary>
+    /// (0..7); custom types use their row id.
+    /// </summary>
     public long Id { get; init; }
 
-    /// <summary>The built-in enum value this describes, or null for a custom type. Used by the
+    /// <summary>
+    /// The built-in enum value this describes, or null for a custom type. Used by the
     /// program/epic logic that is specific to a particular built-in (e.g. "is this a Milestone").
-    /// A custom type is never one of those, so its <c>null</c> falls through those checks.</summary>
+    /// A custom type is never one of those, so its <c>null</c> falls through those checks.
+    /// </summary>
     public CardType? Type { get; init; }
 
     public string Name { get; init; } = string.Empty;
 
-    /// <summary>Chip color as a hex string. Not yet wired to rendering — the frontend still uses
-    /// its semantic palette until the custom-type step turns this on.</summary>
+    /// <summary>
+    /// Chip color as a hex string. Not yet wired to rendering - the frontend still uses
+    /// its semantic palette until the custom-type step turns this on.
+    /// </summary>
     public string Color { get; init; } = "#757575";
 
     public CardTypeKind Kind { get; init; }
 
-    /// <summary>Eligible for the backlog, sprints and the board. False for containers/markers.</summary>
+    /// <summary>
+    /// Eligible for the backlog, sprints and the board. False for containers/markers.
+    /// </summary>
     public bool Schedulable { get; init; }
 
-    /// <summary>Single-date, timeline-only; never appears on the backlog or board.</summary>
+    /// <summary>
+    /// Single-date, timeline-only; never appears on the backlog or board.
+    /// </summary>
     public bool TimelineMarker { get; init; }
 
-    /// <summary>May hold child cards (epic membership, or a task's subtasks).</summary>
+    /// <summary>
+    /// May hold child cards (epic membership, or a task's subtasks).
+    /// </summary>
     public bool CanContainChildren { get; init; }
 
-    /// <summary>Completion is derived from its children (all children closed → closed).</summary>
+    /// <summary>
+    /// Completion is derived from its children (all children closed -> closed).
+    /// </summary>
     public bool RollUpCompletion { get; init; }
 
-    /// <summary>Nesting rank: a type may parent types of a strictly lower level. Null for markers,
-    /// which never participate in the parent/child hierarchy.</summary>
+    /// <summary>
+    /// Nesting rank: a type may parent types of a strictly lower level. Null for markers,
+    /// which never participate in the parent/child hierarchy.
+    /// </summary>
     public int? Level { get; init; }
 
-    /// <summary>True for the code-defined built-ins; false for project-defined custom types.</summary>
+    /// <summary>
+    /// True for the code-defined built-ins; false for project-defined custom types.
+    /// </summary>
     public bool IsBuiltIn { get; init; } = true;
 }
 
 /// <summary>
 /// The built-in card types, in code, as the single source of truth for their capabilities.
-/// Built-ins are immutable, so they don't need a table yet — the custom-type step introduces
+/// Built-ins are immutable, so they don't need a table yet - the custom-type step introduces
 /// persistence and folds these in as seeded rows. Keep this in sync with Specs/CardTypes.md.
 /// </summary>
 public static class BuiltInCardTypes
@@ -122,24 +145,34 @@ public static class BuiltInCardTypes
 
     private static readonly Dictionary<CardType, CardTypeInfo> ByType = All.ToDictionary(t => t.Type!.Value);
 
-    /// <summary>Built-ins keyed by their stable <see cref="CardTypeInfo.Id"/> (== the enum value),
-    /// for resolving a card's <see cref="Card.CardTypeId"/> without a DB hit.</summary>
+    /// <summary>
+    /// Built-ins keyed by their stable <see cref="CardTypeInfo.Id"/> (== the enum value),
+    /// for resolving a card's <see cref="Card.CardTypeId"/> without a DB hit.
+    /// </summary>
     public static readonly IReadOnlyDictionary<long, CardTypeInfo> ById = All.ToDictionary(t => t.Id);
 
-    /// <summary>The definition for a built-in type. Falls back to Task for any unexpected value
-    /// so callers never have to null-check a known enum.</summary>
+    /// <summary>
+    /// The definition for a built-in type. Falls back to Task for any unexpected value
+    /// so callers never have to null-check a known enum.
+    /// </summary>
     public static CardTypeInfo For(CardType type) =>
         ByType.TryGetValue(type, out var info) ? info : ByType[CardType.Task];
 
-    /// <summary>The built-in definition for an id, or null when the id isn't a built-in (i.e. it's
-    /// a custom type that must be resolved from the database).</summary>
+    /// <summary>
+    /// The built-in definition for an id, or null when the id isn't a built-in (i.e. it's
+    /// a custom type that must be resolved from the database).
+    /// </summary>
     public static CardTypeInfo? For(long id) => ById.GetValueOrDefault(id);
 
-    /// <summary>True when the id belongs to a code-defined built-in (0..7).</summary>
+    /// <summary>
+    /// True when the id belongs to a code-defined built-in (0..7).
+    /// </summary>
     public static bool IsBuiltInId(long id) => ById.ContainsKey(id);
 
-    /// <summary>The schedulable types (backlog/sprint/board eligible), as an array so it
-    /// translates to a SQL <c>IN</c> in EF queries.</summary>
+    /// <summary>
+    /// The schedulable types (backlog/sprint/board eligible), as an array so it
+    /// translates to a SQL <c>IN</c> in EF queries.
+    /// </summary>
     public static readonly CardType[] SchedulableTypes =
         All.Where(t => t.Schedulable).Select(t => t.Type!.Value).ToArray();
 }

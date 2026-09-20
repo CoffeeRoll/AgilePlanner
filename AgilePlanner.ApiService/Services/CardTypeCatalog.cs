@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using AutoMapper;
 
 namespace AgilePlanner.ApiService.Services;
 
@@ -17,7 +18,8 @@ namespace AgilePlanner.ApiService.Services;
 public class CardTypeCatalog(
     ICardTypeDefinitionRepository _definitions,
     ICardRepository _cards,
-    ProjectGraphCache _projectGraph) : ICardTypeCatalog
+    ProjectGraphCache _projectGraph,
+    IMapper _mapper) : ICardTypeCatalog
 {
     // Custom types (by id), loaded once per request. Built-in cards never touch this.
     private Dictionary<long, CardTypeInfo>? _customById;
@@ -53,7 +55,7 @@ public class CardTypeCatalog(
             .ThenBy(t => t.Name)
             .Select(t => t.ToInfo());
 
-        return BuiltInCardTypes.All.Concat(customs).Select(ToDto).ToList();
+        return _mapper.Map<List<CardTypeDefinitionDto>>(BuiltInCardTypes.All.Concat(customs));
     }
 
     public async Task<CardTypeDefinitionDto> CreateAsync(long projectId, UpsertCardTypeDto dto)
@@ -75,7 +77,7 @@ public class CardTypeCatalog(
             Level = level,
         });
         _customById = null; // invalidate the per-request cache
-        return ToDto(created.ToInfo());
+        return _mapper.Map<CardTypeDefinitionDto>(created.ToInfo());
     }
 
     public async Task<CardTypeDefinitionDto?> UpdateAsync(long projectId, long typeId, UpsertCardTypeDto dto)
@@ -89,7 +91,7 @@ public class CardTypeCatalog(
         def.Color = NormalizeColor(dto.Color);
         var updated = await _definitions.UpdateAsync(def);
         _customById = null;
-        return ToDto(updated.ToInfo());
+        return _mapper.Map<CardTypeDefinitionDto>(updated.ToInfo());
     }
 
     public async Task<CardTypeDeleteResult> DeleteAsync(long projectId, long typeId)
@@ -121,17 +123,4 @@ public class CardTypeCatalog(
         return c.Length == 0 ? "#757575" : c;
     }
 
-    private static CardTypeDefinitionDto ToDto(CardTypeInfo t) => new()
-    {
-        Type = (int)t.Id,
-        Name = t.Name,
-        Color = t.Color,
-        Kind = t.Kind.ToString(),
-        IsBuiltIn = t.IsBuiltIn,
-        Schedulable = t.Schedulable,
-        TimelineMarker = t.TimelineMarker,
-        CanContainChildren = t.CanContainChildren,
-        RollUpCompletion = t.RollUpCompletion,
-        Level = t.Level,
-    };
 }

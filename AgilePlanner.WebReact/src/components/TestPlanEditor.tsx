@@ -27,7 +27,7 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import BookmarksIcon from "@mui/icons-material/Bookmarks";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import {
   useCreateTestStepTemplateMutation,
@@ -45,9 +45,10 @@ import { RefSetHeaderRow, RefStepRow, StepRow } from "./StepsGrid";
 import { runStatusInfo } from "../testRunStatus";
 import { PLAN_STATUSES } from "../testPlanStatus";
 import { type DraftStep, blankStep, parseSetSteps, refEntry, serializeSteps, stepsKey } from "../testSteps";
+import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 
 /**
- * The test plan editor: procedures as an ordered GRID of steps (one row each — description,
+ * The test plan editor: procedures as an ordered GRID of steps (one row each - description,
  * expected result, notes, optional image), with a preamble and lifecycle status. Steps can be
  * inserted anywhere and saved to / inserted from the project's reusable step library. Plans
  * run as test runs (each snapshots the steps and records per-step outcomes); plans (TST-n) and
@@ -131,7 +132,7 @@ export default function TestPlanEditor({
 
   const effectiveCount = renderRows.filter((r) => r.kind !== "ref-header").length;
 
-  /** Reference entries expanded to their set's steps — for "save as set" (no nested refs). */
+  /** Reference entries expanded to their set's steps - for "save as set" (no nested refs). */
   const expandForLibrary = (entries: DraftStep[]): DraftStep[] =>
     entries.flatMap((s) => {
       if (s.templateId == null) return [s];
@@ -202,7 +203,7 @@ export default function TestPlanEditor({
       return next;
     });
 
-  /** Insert steps at a position (blank when none given) — powers insert-anywhere. */
+  /** Insert steps at a position (blank when none given) - powers insert-anywhere. */
   const insertAt = (index: number, newSteps: DraftStep[] = [blankStep()]) =>
     setSteps((prev) => {
       const next = [...prev];
@@ -233,12 +234,22 @@ export default function TestPlanEditor({
       .catch(onError);
   };
 
-  if (!full) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!full) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>
       <Stack spacing={2}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
           <Chip variant="outlined" label={full.refCode} />
           <TextField
             fullWidth
@@ -292,7 +303,9 @@ export default function TestPlanEditor({
         />
 
         {/* Steps grid */}
-        <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
           <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
             Steps
           </Typography>
@@ -308,7 +321,9 @@ export default function TestPlanEditor({
         </Stack>
 
         {steps.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             No steps yet.{canEdit ? " Add one below, or insert a reusable set." : ""}
           </Typography>
         ) : (
@@ -379,7 +394,9 @@ export default function TestPlanEditor({
         )}
 
         {canEdit && (
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Stack direction="row" spacing={1} useFlexGap sx={{
+            flexWrap: "wrap"
+          }}>
             <Button size="small" startIcon={<AddIcon />} onClick={() => insertAt(steps.length)}>
               Add step
             </Button>
@@ -390,7 +407,9 @@ export default function TestPlanEditor({
         )}
 
         {canEdit && (
-          <Stack direction="row" spacing={1} justifyContent="space-between">
+          <Stack direction="row" spacing={1} sx={{
+            justifyContent: "space-between"
+          }}>
             <Button color="error" size="small" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmingDelete(true)}>
               Delete
             </Button>
@@ -400,9 +419,11 @@ export default function TestPlanEditor({
           </Stack>
         )}
 
-        {/* Recent runs — the full history lives on the runs page. */}
+        {/* Recent runs - the full history lives on the runs page. */}
         <Divider />
-        <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
           <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
             Recent runs
           </Typography>
@@ -413,7 +434,9 @@ export default function TestPlanEditor({
           )}
         </Stack>
         {runs.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             Never run.{canEdit ? " Save the plan, then click Run to execute it step by step." : ""}
           </Typography>
         ) : (
@@ -422,10 +445,14 @@ export default function TestPlanEditor({
               <ListItemButton key={r.id} onClick={() => navigate(`/projects/${plan.projectId}/testruns/${r.id}`)}>
                 <ListItemText
                   primary={
-                    <Stack direction="row" spacing={1} alignItems="center">
+                    <Stack direction="row" spacing={1} sx={{
+                      alignItems: "center"
+                    }}>
                       <Chip size="small" variant="outlined" label={r.refCode} />
                       <Chip size="small" color={runStatusInfo(r.status).color} label={runStatusInfo(r.status).label} />
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {new Date(r.startedAt).toLocaleString()} · {r.createdByName}
                       </Typography>
                     </Stack>
@@ -438,18 +465,25 @@ export default function TestPlanEditor({
 
         <Divider />
         <Typography variant="subtitle1">References</Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ mt: -1.5 }}>
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            mt: -1.5
+          }}>
           Link the requirements this plan verifies and the work items / PRs it exercises.
         </Typography>
         <ReferencesPanel subject="testplans" subjectId={full.id} projectId={full.projectId} readOnly={!canEdit} />
 
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           Created {new Date(full.createdAt).toLocaleDateString()} by {full.createdByName} · Work items can
           reference this as {full.refCode}, and each run as its RUN-n ref.
         </Typography>
       </Stack>
 
-      {/* Reusable-set picker (manage sets — edit/delete — in the Step sets tab) */}
+      {/* Reusable-set picker (manage sets - edit/delete - in the Step sets tab) */}
       <SetPickerDialog
         open={pickerAt != null}
         library={library}
@@ -471,27 +505,17 @@ export default function TestPlanEditor({
         onSave={(name) => saving && void saveSet(name, saving.steps)}
       />
 
-      <Dialog open={confirmingDelete} onClose={() => setConfirmingDelete(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete test plan?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2">
-            {full.refCode} “{title}” will be removed. Its past runs are kept as a historical record.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmingDelete(false)}>Cancel</Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={() => {
-              setConfirmingDelete(false);
-              onDelete();
-            }}
-          >
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirmingDelete}
+        title="Delete test plan?"
+        onCancel={() => setConfirmingDelete(false)}
+        onConfirm={() => {
+          setConfirmingDelete(false);
+          onDelete();
+        }}
+      >
+        {full.refCode} “{title}” will be removed. Its past runs are kept as a historical record.
+      </ConfirmDeleteDialog>
     </Paper>
   );
 }
@@ -515,12 +539,19 @@ function SetPickerDialog({
       <DialogTitle>Insert a reusable set</DialogTitle>
       <DialogContent>
         {library.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             No sets yet. Save a step (or a whole plan's steps) to the library to reuse it here.
           </Typography>
         ) : (
           <>
-            <Typography variant="body2" color="text.secondary" mb={1.5}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                mb: 1.5
+              }}>
               <b>Copy in</b> adds editable steps you can change per plan. <b>Reference</b> links the set —
               its steps stay read-only here and any later edits to the set apply to every plan that uses it.
             </Typography>
@@ -532,7 +563,9 @@ function SetPickerDialog({
                     key={t.id}
                     disableGutters
                     secondaryAction={
-                      <Stack direction="row" spacing={1} alignItems="center">
+                      <Stack direction="row" spacing={1} sx={{
+                        alignItems: "center"
+                      }}>
                         <Button size="small" onClick={() => onInsert(t, "copy")}>
                           Copy in
                         </Button>
@@ -544,10 +577,16 @@ function SetPickerDialog({
                   >
                     <ListItemText
                       primary={
-                        <Stack direction="row" spacing={1} alignItems="center">
+                        <Stack direction="row" spacing={1} sx={{
+                          alignItems: "center"
+                        }}>
                           <Chip size="small" variant="outlined" label={t.refCode} />
-                          <Typography fontWeight={600}>{t.name}</Typography>
-                          <Typography variant="caption" color="text.secondary">
+                          <Typography sx={{
+                            fontWeight: 600
+                          }}>{t.name}</Typography>
+                          <Typography variant="caption" sx={{
+                            color: "text.secondary"
+                          }}>
                             {count} step{count === 1 ? "" : "s"}
                           </Typography>
                         </Stack>
@@ -590,7 +629,12 @@ function SaveSetDialog({
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>Save as reusable set</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" color="text.secondary" mb={2}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mb: 2
+          }}>
           Saves {count} step{count === 1 ? "" : "s"} to the project's library for reuse in any test plan.
         </Typography>
         <TextField

@@ -33,7 +33,7 @@ import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloneCardButton from "./CloneCardButton";
 import ConfirmCloseDialog from "./ConfirmCloseDialog";
 import CardSubtasks from "./CardSubtasks";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 import SendIcon from "@mui/icons-material/Send";
 import {
@@ -59,13 +59,14 @@ import { CardType, SprintStatus, type CardDto, type CardLinkDto } from "../types
 import { cardPath, cardRef, cardTypeColor, cardTypeLabel, isBuiltInCardType } from "../labels";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
-import { cardActions } from "../plugins";
+import { cardActions } from "../plugin-registry";
 import { useDebounced } from "../hooks/useDebounced";
 import MarkdownView from "./MarkdownView";
 import ReferencesPanel from "./ReferencesPanel";
 import PriorityIcon, { PRIORITIES } from "./PriorityIcon";
 import UserAvatar from "./UserAvatar";
 import { formatMinutes, parseDuration } from "../time";
+import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 
 /** Option shape for the searchable card pickers (epic, link target). */
 interface CardOption {
@@ -73,7 +74,7 @@ interface CardOption {
   label: string;
 }
 
-/** The workflow state that means complete — stamping CompletedAt and driving reports. */
+/** The workflow state that means complete - stamping CompletedAt and driving reports. */
 const CLOSED_STATE = "Closed";
 
 const toCardOption = (c: CardDto): CardOption => ({ id: c.id, label: `${cardRef(c)} · ${c.title}` });
@@ -84,7 +85,7 @@ interface Props {
   /** Forced read-only (host page context); the dialog ALSO derives read-only from the active
    * card's own project role, which matters when viewing cross-project linked cards. */
   readOnly?: boolean;
-  /** Render inline (a bordered panel) instead of a modal — for placing the task view in a
+  /** Render inline (a bordered panel) instead of a modal - for placing the task view in a
    * column (the poker room) or on the card detail page. The close X is dropped; in-card
    * navigation (linked items) still works. */
   embedded?: boolean;
@@ -95,7 +96,7 @@ interface Props {
 }
 
 /** Flattens a card's plugin-state JSON into editable string values per plugin key. Complex
- * (object/array) hook data is skipped — only scalar field values are editor-managed. */
+ * (object/array) hook data is skipped - only scalar field values are editor-managed. */
 function parsePluginState(json?: string | null): Record<string, Record<string, string>> {
   if (!json) return {};
   try {
@@ -146,12 +147,12 @@ const COLORABLE_TYPES: CardType[] = [CardType.Epic, CardType.ProgramEpic, CardTy
 export const isColorable = (t: CardType) => COLORABLE_TYPES.includes(t);
 
 /** Container types whose CHANGE would strand the children hanging off them (an epic's tasks,
- * a Program Epic's epics), so their type is fixed once created — only the color is editable.
+ * a Program Epic's epics), so their type is fixed once created - only the color is editable.
  * This also keeps ProgramEpic (which isn't in the type list) out of the select entirely. */
 const TYPE_LOCKED_TYPES: CardType[] = [CardType.Epic, CardType.ProgramEpic];
 const isTypeLocked = (t: CardType) => TYPE_LOCKED_TYPES.includes(t);
 
-/** Type + color pop-out anchored to the title chip — set both without the full editor.
+/** Type + color pop-out anchored to the title chip - set both without the full editor.
  * Containers (epics/Program Epics) show their type read-only; color is offered for the
  * types that carry one. */
 function TypeColorPopover({
@@ -190,11 +191,18 @@ function TypeColorPopover({
         {typeLocked ? (
           // A container's type is fixed: switching it would strand everything parented to it.
           <Box sx={{ mb: 1.5 }}>
-            <Typography variant="caption" color="text.secondary" display="block">
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                display: "block"
+              }}>
               Type
             </Typography>
             <Typography variant="body2">{typeName}</Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               A {typeName.toLowerCase()} groups other items, so its type can't be changed.
             </Typography>
           </Box>
@@ -215,14 +223,27 @@ function TypeColorPopover({
             ))}
           </TextField>
         )}
-        {/* Only epics and milestones carry their own color — every other type is colored by
+        {/* Only epics and milestones carry their own color - every other type is colored by
             its type, and a picker there would break that consistency. */}
         {colorable && (
           <>
-            <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                display: "block",
+                mb: 0.5
+              }}>
               Color
             </Typography>
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Stack
+              direction="row"
+              spacing={1}
+              useFlexGap
+              sx={{
+                alignItems: "center",
+                flexWrap: "wrap"
+              }}>
               {EPIC_COLORS.map((c) => (
                 <Box
                   key={c}
@@ -364,7 +385,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [chipAnchor, setChipAnchor] = useState<HTMLElement | null>(null);
   const currentType = cardTypes.find((t) => t.type === type);
   const typeName = currentType?.name ?? cardTypeLabel(type);
-  // A container type (a built-in epic or a custom Container) can't be switched — doing so would
+  // A container type (a built-in epic or a custom Container) can't be switched - doing so would
   // strand everything parented to it.
   const typeLocked = isTypeLocked(type) || currentType?.kind === "Container";
   // Only schedulable types can be put in a sprint (enforced server-side too), so the sprint field
@@ -372,7 +393,6 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   // the saved card's flag while the type list loads, to avoid a flash.
   const typeSchedulable = currentType?.schedulable ?? active?.schedulable ?? true;
   const [priority, setPriority] = useState("");
-  const [creator, setCreator] = useState("");
   const [newComment, setNewComment] = useState("");
   const [commentMode, setCommentMode] = useState<"write" | "preview">("write");
   const [relation, setRelation] = useState(""); // "{linkTypeId}:out" | "{linkTypeId}:in"
@@ -412,7 +432,6 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       setDueDate(active.dueDate ? active.dueDate.slice(0, 10) : "");
       setColor(active.color ?? "");
       setPriority(active.priority != null ? String(active.priority) : "");
-      setCreator(active.createdByName ?? "");
       setNewComment("");
       setRelation("");
       setConfirmingDelete(false);
@@ -429,7 +448,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     { skip: !card },
   );
 
-  // Server-side typeahead for the epic and link pickers — filtered and capped on the API,
+  // Server-side typeahead for the epic and link pickers - filtered and capped on the API,
   // never the whole card table. When the input still shows the selected label, search with
   // "" so reopening the dropdown lists the first matches instead of an over-specific query.
   const epicTerm = useDebounced(epicSel && epicSearch === epicSel.label ? "" : epicSearch);
@@ -469,8 +488,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     startDate !== (active.startDate ? active.startDate.slice(0, 10) : "") ||
     dueDate !== (active.dueDate ? active.dueDate.slice(0, 10) : "") ||
     color !== (active.color ?? "") ||
-    priority !== (active.priority != null ? String(active.priority) : "") ||
-    creator !== (active.createdByName ?? "");
+    priority !== (active.priority != null ? String(active.priority) : "");
 
   /** Runs the navigation immediately when clean; otherwise asks to discard first. */
   const guard = (action: () => void) => {
@@ -493,7 +511,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
    * Closing from here is the "without using the board" path (Specs/ArchivePage.md): one click in a
    * select, next to eight other fields, that stamps CompletedAt and moves burndown, velocity and
    * epic roll-up. Confirmed on SAVE rather than on the dropdown, because until then nothing has
-   * happened — the dropdown is local editing.
+   * happened - the dropdown is local editing.
    */
   const closing = state === CLOSED_STATE && active.state !== CLOSED_STATE;
   /** Reopening discards CompletedAt, so the original completion date is lost. Warned about
@@ -549,7 +567,6 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         startDate: startDate ? `${startDate}T00:00:00Z` : null,
         dueDate: dueDate ? `${dueDate}T00:00:00Z` : null,
         assignedUserId: assignee || null,
-        createdByName: creator || null,
       },
     }).unwrap();
     onClose();
@@ -567,7 +584,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     setCommentMode("write");
   };
 
-  // One dropdown option per relation direction: forward reads source→target, and the reverse
+  // One dropdown option per relation direction: forward reads source->target, and the reverse
   // label (when different) creates the link with source/target swapped.
   const relationOptions = linkTypes.flatMap((lt) => {
     const options = [{ key: `${lt.id}:out`, label: lt.forwardLabel }];
@@ -618,7 +635,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   return (
     <Shell embedded={embedded} onClose={requestClose}>
       <DialogTitle>
-        <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
           {override && (
             <IconButton size="small" title="Back" onClick={() => guard(() => setOverride(null))}>
               <ArrowBackIcon />
@@ -709,7 +728,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <MenuItem value="">Unassigned</MenuItem>
               {members.map((m) => (
                 <MenuItem key={m.userId} value={m.userId}>
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <UserAvatar name={m.displayName} imageUrl={m.profileImageUrl} size={22} tooltip={false} />
                     <span>{m.displayName}</span>
                   </Stack>
@@ -717,7 +738,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               ))}
             </TextField>
             {/* A "board" on a non-sprint project is just a dateless sprint, so this is the same
-                field relabeled. Only schedulable types belong in a sprint — epics/milestones and
+                field relabeled. Only schedulable types belong in a sprint - epics/milestones and
                 non-schedulable custom types plan their children instead. */}
             {typeSchedulable && (
               <TextField
@@ -748,7 +769,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             )}
           </Stack>
 
-          {/* A milestone is a single point in time — one date, mirrored onto both bounds. */}
+          {/* A milestone is a single point in time - one date, mirrored onto both bounds. */}
           {type === CardType.Milestone ? (
             <TextField
               label="Date"
@@ -817,7 +838,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             const over = (used ?? 0) > alloc;
             return (
               <Box>
-                <Stack direction="row" spacing={1} alignItems="center">
+                <Stack direction="row" spacing={1} sx={{
+                  alignItems: "center"
+                }}>
                   <LinearProgress
                     variant="determinate"
                     value={Math.min(pct, 100)}
@@ -837,7 +860,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             );
           })()}
 
-          {/* Hidden when the project has epics off (programs always do — a program milestone
+          {/* Hidden when the project has epics off (programs always do - a program milestone
               has no epics to link to). */}
           {features.epics && type !== CardType.Epic && (
             <Autocomplete
@@ -873,15 +896,18 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             </TextField>
           )}
 
-          <Autocomplete
+          {/* Explicit generics because options is empty: MUI infers Value from it, which used to
+              fall back to the value prop and now infers never. Order is Value, Multiple,
+              DisableClearable, FreeSolo. renderTags/getTagProps are now renderValue/getItemProps. */}
+          <Autocomplete<string, true, false, true>
             multiple
             freeSolo
             options={[]}
             value={tags}
             onChange={(_, v) => setTags(v as string[])}
             disabled={readOnly}
-            renderTags={(value, getTagProps) =>
-              value.map((tag, index) => <Chip size="small" label={tag} {...getTagProps({ index })} />)
+            renderValue={(value, getItemProps) =>
+              value.map((tag, index) => <Chip size="small" label={tag} {...getItemProps({ index })} />)
             }
             renderInput={(params) => (
               <TextField {...params} label="Tags" placeholder={readOnly ? undefined : "Type a tag and press Enter"} />
@@ -905,34 +931,37 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <MenuItem value="">None</MenuItem>
               {PRIORITIES.map((p) => (
                 <MenuItem key={p.value} value={String(p.value)}>
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <PriorityIcon value={p.value} />
                     <span>{p.label}</span>
                   </Stack>
                 </MenuItem>
               ))}
             </TextField>
-            <TextField
-              select
-              label="Created by"
-              value={creator}
-              onChange={(e) => setCreator(e.target.value)}
-              sx={{ flex: 1 }}
-              helperText={`Created ${new Date(active.createdAt).toLocaleDateString()}`}
-            >
-              {/* Keep the current value selectable even if the creator is no longer a member. */}
-              {creator && !members.some((m) => m.displayName === creator) && (
-                <MenuItem value={creator}>{creator}</MenuItem>
-              )}
-              {members.map((m) => (
-                <MenuItem key={m.userId} value={m.displayName}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <UserAvatar name={m.displayName} imageUrl={m.profileImageUrl} size={22} tooltip={false} />
-                    <span>{m.displayName}</span>
-                  </Stack>
-                </MenuItem>
-              ))}
-            </TextField>
+            {/* Read-only, not a disabled input: who raised an item is a fact about the past, and
+                a greyed-out control would suggest it is editable under some other condition. The
+                server no longer accepts a change to it either. */}
+            <Box sx={{ flex: 1 }}>
+              <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+                Created by
+              </Typography>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", minHeight: 40 }}>
+                <UserAvatar
+                  name={active.createdByName}
+                  imageUrl={members.find((m) => m.displayName === active.createdByName)?.profileImageUrl}
+                  size={22}
+                  tooltip={false}
+                />
+                <Typography noWrap title={active.createdByName}>
+                  {active.createdByName || "Unknown"}
+                </Typography>
+              </Stack>
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                Created {new Date(active.createdAt).toLocaleDateString()}
+              </Typography>
+            </Box>
           </Stack>
           )}
 
@@ -940,10 +969,17 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               stored in the card's plugin state namespaced by contributor. */}
           {cardFields.map((contributor) => (
             <Box key={contributor.provider}>
-              <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+              <Typography
+                variant="subtitle2"
+                sx={{
+                  color: "text.secondary",
+                  mb: 1
+                }}>
                 {contributor.providerName}
               </Typography>
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={2} flexWrap="wrap" useFlexGap>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2} useFlexGap sx={{
+                flexWrap: "wrap"
+              }}>
                 {contributor.fields.map((f) =>
                   f.type === "select" ? (
                     <TextField
@@ -989,8 +1025,16 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           ))}
 
           <Box>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.75}>
-              <Typography variant="subtitle2" color="text.secondary">
+            <Stack
+              direction="row"
+              sx={{
+                justifyContent: "space-between",
+                alignItems: "center",
+                mb: 0.75
+              }}>
+              <Typography variant="subtitle2" sx={{
+                color: "text.secondary"
+              }}>
                 Description
               </Typography>
               <ToggleButtonGroup
@@ -1024,7 +1068,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 {description.trim() ? (
                   <MarkdownView>{description}</MarkdownView>
                 ) : (
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     No description yet.
                   </Typography>
                 )}
@@ -1037,7 +1083,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           <Divider />
           <Typography variant="subtitle1">Linked work</Typography>
           {links.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               No linked items.
             </Typography>
           ) : (
@@ -1045,8 +1093,16 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               {links.map((l) => {
                 const { relationLabel, other } = linkParts(l);
                 return (
-                  <Stack key={l.id} direction="row" alignItems="center" spacing={1}>
-                    <Typography variant="body2" color="text.secondary" sx={{ minWidth: 140, flexShrink: 0 }}>
+                  <Stack key={l.id} direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "text.secondary",
+                        minWidth: 140,
+                        flexShrink: 0
+                      }}>
                       {relationLabel}
                     </Typography>
                     <MuiLink
@@ -1125,14 +1181,18 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           <Divider />
           <Typography variant="subtitle1">Comments</Typography>
           {comments.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               No comments yet.
             </Typography>
           ) : (
             <Stack spacing={1}>
               {comments.map((c) => (
                 <Box key={c.id} sx={{ borderLeft: 3, borderColor: "primary.main", pl: 1 }}>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     <b>{c.authorName}</b> · {new Date(c.createdAt).toLocaleString()}
                   </Typography>
                   {/* Comments render markdown, same as descriptions. */}
@@ -1142,8 +1202,16 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             </Stack>
           )}
           <Box>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.5}>
-              <Typography variant="caption" color="text.secondary">
+            <Stack
+              direction="row"
+              sx={{
+                justifyContent: "space-between",
+                alignItems: "center",
+                mb: 0.5
+              }}>
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>
                 Markdown supported · Ctrl+Enter to post
               </Typography>
               <ToggleButtonGroup
@@ -1187,7 +1255,12 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             )}
             {/* The explicit action sits under the composer (the multiline field needs the
                 full width); Ctrl/Cmd+Enter does the same thing. */}
-            <Stack direction="row" justifyContent="flex-end" mt={1}>
+            <Stack
+              direction="row"
+              sx={{
+                justifyContent: "flex-end",
+                mt: 1
+              }}>
               <Button
                 variant="contained"
                 size="small"
@@ -1232,7 +1305,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         </DialogActions>
       )}
 
-      {/* Closing outside the board, and reopening — see ConfirmCloseDialog for why. */}
+      {/* Closing outside the board, and reopening - see ConfirmCloseDialog for why. */}
       {confirming && (
         <ConfirmCloseDialog
           card={active}
@@ -1244,35 +1317,27 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       )}
 
       {/* Delete confirmation */}
-      <Dialog open={confirmingDelete} onClose={() => setConfirmingDelete(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Delete {cardRef(active)}?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" color="text.secondary">
-            “{active.title}” will be deleted — depending on the project's settings it is archived
-            (recoverable from the Archive page) or removed permanently along with its comments and
-            links.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmingDelete(false)}>Cancel</Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={() => {
-              setConfirmingDelete(false);
-              void remove();
-            }}
-          >
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDeleteDialog
+        open={confirmingDelete}
+        title={`Delete ${cardRef(active)}?`}
+        onCancel={() => setConfirmingDelete(false)}
+        onConfirm={() => {
+          setConfirmingDelete(false);
+          void remove();
+        }}
+      >
+        “{active.title}” will be deleted — depending on the project's settings it is archived
+        (recoverable from the Archive page) or removed permanently along with its comments and
+        links.
+      </ConfirmDeleteDialog>
 
       {/* Discard-unsaved-changes confirmation */}
       <Dialog open={pendingNav != null} onClose={() => setPendingNav(null)} maxWidth="xs" fullWidth>
         <DialogTitle>Discard unsaved changes?</DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             You have unsaved edits on {cardRef(active)}. They'll be lost if you continue.
           </Typography>
         </DialogContent>

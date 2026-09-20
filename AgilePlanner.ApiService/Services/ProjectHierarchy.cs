@@ -1,12 +1,16 @@
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using System.Collections.Generic;
 
 namespace AgilePlanner.ApiService.Services;
 
-/// <summary>Parent/child project chain helpers (cycle-safe).</summary>
+/// <summary>
+/// Parent/child project chain helpers (cycle-safe).
+/// </summary>
 public static class ProjectHierarchy
 {
-    /// <summary>The project plus its ancestors, nearest first. Stops on cycles.</summary>
+    /// <summary>
+    /// The project plus its ancestors, nearest first. Stops on cycles.
+    /// </summary>
     public static List<long> AncestorChain(long projectId, IReadOnlyDictionary<long, Project> all)
     {
         var chain = new List<long>();
@@ -20,7 +24,9 @@ public static class ProjectHierarchy
         return chain;
     }
 
-    /// <summary>First explicit ArchiveDeletedCards setting up the chain; default is archive (true).</summary>
+    /// <summary>
+    /// First explicit ArchiveDeletedCards setting up the chain; default is archive (true).
+    /// </summary>
     public static bool ResolveArchiveDeletedCards(long projectId, IReadOnlyDictionary<long, Project> all)
     {
         var visited = new HashSet<long>();
@@ -39,9 +45,11 @@ public static class ProjectHierarchy
     /// <summary>
     /// First explicit ConfirmDirectClose setting up the chain; default is ASK (true).
     /// </summary>
-    /// <remarks>Default on because closing stamps CompletedAt — which drives burndown, velocity and
-    /// epic roll-up — and reopening clears it, so a mis-click is not cleanly reversible. The people
-    /// who find the prompt annoying are the ones who will find the setting.</remarks>
+    /// <remarks>
+    /// Default on because closing stamps CompletedAt - which drives burndown, velocity and
+    /// epic roll-up - and reopening clears it, so a mis-click is not cleanly reversible. The people
+    /// who find the prompt annoying are the ones who will find the setting.
+    /// </remarks>
     public static bool ResolveConfirmDirectClose(long projectId, IReadOnlyDictionary<long, Project> all)
     {
         var visited = new HashSet<long>();
@@ -57,8 +65,10 @@ public static class ProjectHierarchy
         return true;
     }
 
-    /// <summary>The project plus every descendant, breadth-first (cycle-safe). Used for
-    /// program rollups, where a program's scope is its whole subtree.</summary>
+    /// <summary>
+    /// The project plus every descendant, breadth-first (cycle-safe). Used for
+    /// program rollups, where a program's scope is its whole subtree.
+    /// </summary>
     public static List<long> SubtreeIds(long rootId, IReadOnlyDictionary<long, Project> all)
     {
         var childrenOf = new Dictionary<long, List<long>>();
@@ -97,8 +107,10 @@ public static class ProjectHierarchy
         return result;
     }
 
-    /// <summary>True when making <paramref name="parentId"/> the parent of
-    /// <paramref name="projectId"/> would create a cycle.</summary>
+    /// <summary>
+    /// True when making <paramref name="parentId"/> the parent of
+    /// <paramref name="projectId"/> would create a cycle.
+    /// </summary>
     public static bool WouldCreateCycle(long projectId, long parentId, IReadOnlyDictionary<long, Project> all)
     {
         var visited = new HashSet<long>();

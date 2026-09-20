@@ -16,9 +16,8 @@ import {
 } from "@mui/material";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import EmailIcon from "@mui/icons-material/Email";
-import ForumIcon from "@mui/icons-material/Forum";
-import { useGetMemberContactsQuery, useGetMembersQuery, useGetMeQuery, useGetProjectQuery } from "../store/api";
-import { ProjectRole, type MemberContactDto, type ProjectMemberDto } from "../types";
+import { useGetMembersQuery, useGetMeQuery, useGetProjectQuery } from "../store/api";
+import { ProjectRole, type ProjectMemberDto } from "../types";
 import UserAvatar from "../components/UserAvatar";
 
 /** Role chip styling and a sort rank (admins first, then members, then observers). */
@@ -42,28 +41,6 @@ export default function ProjectMembersPage() {
   const { data: members = [], isLoading, isError } = useGetMembersQuery(projectId, { skip: !projectId });
   // External-service handles, resolved live by email through the owning plugin's endpoint (we
   // supply the emails from the member list we already loaded). Refetch on mount AND on window
-  // focus so a rename on the service shows up without a manual reload.
-  const memberEmails = useMemo(
-    () => members.map((m) => m.email).filter((e) => e.length > 0).sort(),
-    [members],
-  );
-  const { data: contacts = [] } = useGetMemberContactsQuery(
-    { projectId, emails: memberEmails },
-    {
-      skip: !projectId || memberEmails.length === 0,
-      refetchOnMountOrArgChange: true,
-      refetchOnFocus: true,
-    },
-  );
-
-  const contactsByEmail = useMemo(() => {
-    const map = new Map<string, MemberContactDto[]>();
-    for (const c of contacts) {
-      const key = c.email.toLowerCase();
-      map.set(key, [...(map.get(key) ?? []), c]);
-    }
-    return map;
-  }, [contacts]);
 
   const [filter, setFilter] = useState("");
   const [copied, setCopied] = useState(false);
@@ -87,14 +64,28 @@ export default function ProjectMembersPage() {
     setCopied(true);
   };
 
-  if (!project) return <Typography color="text.secondary">Loading…</Typography>;
+  if (!project) return (
+    <Typography sx={{
+      color: "text.secondary"
+    }}>Loading…</Typography>
+  );
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={2}>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 2
+        }}>
         <Box>
           <Typography variant="h4">Team</Typography>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             Everyone on {project.name}, and how to reach them.
           </Typography>
         </Box>
@@ -112,13 +103,19 @@ export default function ProjectMembersPage() {
       {isError ? (
         <Alert severity="warning">You need to be a member of this project to view its team.</Alert>
       ) : isLoading ? (
-        <Typography color="text.secondary">Loading…</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>Loading…</Typography>
       ) : members.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
-          <Typography color="text.secondary">This project has no members yet.</Typography>
+          <Typography sx={{
+            color: "text.secondary"
+          }}>This project has no members yet.</Typography>
         </Paper>
       ) : shown.length === 0 ? (
-        <Typography color="text.secondary">No one matches “{filter}”.</Typography>
+        <Typography sx={{
+          color: "text.secondary"
+        }}>No one matches “{filter}”.</Typography>
       ) : (
         <Box
           sx={{
@@ -132,7 +129,6 @@ export default function ProjectMembersPage() {
               key={m.userId}
               member={m}
               isMe={m.userId === me?.id}
-              contacts={contactsByEmail.get(m.email.toLowerCase()) ?? []}
               onCopyEmail={copyEmail}
             />
           ))}
@@ -153,27 +149,37 @@ export default function ProjectMembersPage() {
 function MemberCard({
   member,
   isMe,
-  contacts,
   onCopyEmail,
 }: {
   member: ProjectMemberDto;
   isMe: boolean;
-  contacts: MemberContactDto[];
   onCopyEmail: (email: string) => void;
 }) {
   const role = roleInfo(member.role);
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
-      <Stack direction="row" spacing={1.5} alignItems="center">
+      <Stack direction="row" spacing={1.5} sx={{
+        alignItems: "center"
+      }}>
         <UserAvatar name={member.displayName} imageUrl={member.profileImageUrl} size={48} tooltip={false} />
         <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Typography fontWeight={600} noWrap>
+          <Stack direction="row" spacing={1} sx={{
+            alignItems: "center"
+          }}>
+            <Typography noWrap sx={{
+              fontWeight: 600
+            }}>
               {member.displayName}
             </Typography>
             {isMe && <Chip size="small" variant="outlined" label="You" />}
           </Stack>
-          <Typography variant="caption" color="text.secondary" noWrap display="block">
+          <Typography
+            variant="caption"
+            noWrap
+            sx={{
+              color: "text.secondary",
+              display: "block"
+            }}>
             @{member.username}
           </Typography>
         </Box>
@@ -182,7 +188,9 @@ function MemberCard({
 
       <Divider sx={{ my: 1.5 }} />
 
-      <Stack direction="row" spacing={1} alignItems="center">
+      <Stack direction="row" spacing={1} sx={{
+        alignItems: "center"
+      }}>
         <EmailIcon fontSize="small" color="action" />
         <MuiLink href={`mailto:${member.email}`} noWrap sx={{ flexGrow: 1, minWidth: 0 }} title={member.email}>
           {member.email}
@@ -194,26 +202,6 @@ function MemberCard({
         </Tooltip>
       </Stack>
 
-      {/* Live handles on external services (Mattermost …); a rename there updates here. */}
-      {contacts.map((c) => (
-        <Stack key={`${c.provider}-${c.handle}`} direction="row" spacing={1} alignItems="center" mt={1}>
-          <ForumIcon fontSize="small" color="action" />
-          {c.url ? (
-            <Tooltip title={`Message on ${c.providerName}`}>
-              <MuiLink href={c.url} target="_blank" rel="noopener" noWrap sx={{ flexGrow: 1, minWidth: 0 }}>
-                @{c.handle}
-              </MuiLink>
-            </Tooltip>
-          ) : (
-            <Typography variant="body2" noWrap sx={{ flexGrow: 1, minWidth: 0 }}>
-              @{c.handle}
-            </Typography>
-          )}
-          <Typography variant="caption" color="text.secondary">
-            {c.providerName}
-          </Typography>
-        </Stack>
-      ))}
     </Paper>
   );
 }

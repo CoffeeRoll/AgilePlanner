@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
@@ -53,13 +53,13 @@ namespace AgilePlanner.ApiService.Repositories
 
         /// <summary>
         /// What counts as WORK inside an epic: types whose <b>kind</b> is WorkItem, excluding
-        /// SUBTASKS (ParentId set) — those carry no EpicId and would otherwise all land in the
+        /// SUBTASKS (ParentId set) - those carry no EpicId and would otherwise all land in the
         /// no-epic bucket, reporting work as homeless when it belongs to its parent.
         /// </summary>
         /// <remarks>
         /// <para>
         /// Gated on <see cref="CardTypeKind"/>, NOT on <c>CanContainChildren</c>. That flag means
-        /// "may hold children", and the built-in <b>Task</b> sets it because tasks host subtasks —
+        /// "may hold children", and the built-in <b>Task</b> sets it because tasks host subtasks -
         /// so a <c>!CanContainChildren</c> test silently excluded every Task from every roll-up.
         /// Kind is the question actually being asked: is this a piece of work, a bucket, or a marker?
         /// </para>
@@ -75,7 +75,7 @@ namespace AgilePlanner.ApiService.Repositories
 
         public async Task<IReadOnlyList<Card>> GetDeletedByProjectAsync(long projectId)
         {
-            // No !IsDeleted here, on purpose — see the interface. Newest first: the thing you just
+            // No !IsDeleted here, on purpose - see the interface. Newest first: the thing you just
             // deleted by mistake is the thing you came here for.
             return await _dbSet
                 .Where(c => c.IsDeleted && c.ProjectId == projectId)
@@ -135,8 +135,10 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
-        /// <summary>Next-number source: max card Number in a project, INCLUDING soft-deleted cards
-        /// so refs are never reused.</summary>
+        /// <summary>
+        /// Next-number source: max card Number in a project, INCLUDING soft-deleted cards
+        /// so refs are never reused.
+        /// </summary>
         public async Task<int> GetMaxNumberAsync(long projectId)
         {
             var query = _dbSet.Where(c => c.ProjectId == projectId);
@@ -147,14 +149,18 @@ namespace AgilePlanner.ApiService.Repositories
             return await query.MaxAsync(c => c.Number);
         }
 
-        /// <summary>Ref lookup ("LAND-1" URLs): the card by project + per-project number.</summary>
+        /// <summary>
+        /// Ref lookup ("LAND-1" URLs): the card by project + per-project number.
+        /// </summary>
         public async Task<Card?> GetByProjectAndNumberAsync(long projectId, int number)
         {
             return await _dbSet
                 .FirstOrDefaultAsync(c => !c.IsDeleted && c.ProjectId == projectId && c.Number == number);
         }
 
-        /// <summary>Scalar lookup for permission gates — one indexed query, no enrichment.</summary>
+        /// <summary>
+        /// Scalar lookup for permission gates - one indexed query, no enrichment.
+        /// </summary>
         public async Task<long?> GetProjectIdAsync(long cardId)
         {
             var ids = await _dbSet.AsNoTracking()
@@ -211,7 +217,9 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
-        /// <summary>Cards assigned to a user, limited to the given (accessible) projects.</summary>
+        /// <summary>
+        /// Cards assigned to a user, limited to the given (accessible) projects.
+        /// </summary>
         public async Task<IReadOnlyList<Card>> GetByAssigneeAsync(Guid userId, IReadOnlyCollection<long> projectIds)
         {
             if (projectIds.Count == 0)
@@ -225,12 +233,14 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
-        /// <summary>Backlog = cards in a project not committed to any sprint. Epics are excluded —
-        /// they are containers managed on the epics page, not plannable rows — and so are
-        /// Milestones, which live on the timeline only.</summary>
+        /// <summary>
+        /// Backlog = cards in a project not committed to any sprint. Epics are excluded -
+        /// they are containers managed on the epics page, not plannable rows - and so are
+        /// Milestones, which live on the timeline only.
+        /// </summary>
         public async Task<IReadOnlyList<Card>> GetBacklogByProjectAsync(long projectId)
         {
-            // Only schedulable types are plannable rows — this excludes epics/milestones and
+            // Only schedulable types are plannable rows - this excludes epics/milestones and
             // subtasks (managed under their parent), and includes custom work-item types.
             return await _dbSet
                 .Where(c => !c.IsDeleted && c.ProjectId == projectId && c.SprintId == null
@@ -240,9 +250,11 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
-        /// <summary>Typeahead search within a project: matches the title (case-insensitive) or the
+        /// <summary>
+        /// Typeahead search within a project: matches the title (case-insensitive) or the
         /// card number ("42" or "AGP-42"), optionally filtered by type. Capped, so dropdowns never
-        /// pull a project's entire card set.</summary>
+        /// pull a project's entire card set.
+        /// </summary>
         public async Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, long? typeId, int limit)
         {
             var query = _dbSet.Where(c => !c.IsDeleted && c.ProjectId == projectId);
@@ -267,9 +279,11 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
-        /// <summary>Advanced search (the /search page): every filter optional, term matching
+        /// <summary>
+        /// Advanced search (the /search page): every filter optional, term matching
         /// like <see cref="SearchAsync"/>, stable sort, and offset/limit paging with a
-        /// pre-paging total for "N results".</summary>
+        /// pre-paging total for "N results".
+        /// </summary>
         public async Task<(int Total, IReadOnlyList<Card> Items)> QueryAsync(CardQuery q)
         {
             if (q.ProjectIds.Count == 0)
@@ -307,7 +321,7 @@ namespace AgilePlanner.ApiService.Repositories
             // direction. Every sortable column in the UI has a case here.
             // The assignee key is the correlated subquery INLINE (a lambda in a local would
             // be a delegate, which EF can't translate) and sorts on first name falling back
-            // to username — the same leading token the table displays.
+            // to username - the same leading token the table displays.
             // TODO: Implement a more robust search/sort system that can handle multiple sort keys, e.g. "sort by state then by due date".
             query = (q.Sort, q.Descending) switch
             {
@@ -346,8 +360,10 @@ namespace AgilePlanner.ApiService.Repositories
             return (total, items);
         }
 
-        /// <summary>Typeahead search across several projects (cross-project linking): same
-        /// matching as <see cref="SearchAsync"/> but over every given project.</summary>
+        /// <summary>
+        /// Typeahead search across several projects (cross-project linking): same
+        /// matching as <see cref="SearchAsync"/> but over every given project.
+        /// </summary>
         public async Task<IReadOnlyList<Card>> SearchAcrossAsync(
             IReadOnlyCollection<long> projectIds, string term, long? typeId, int limit)
         {
@@ -373,7 +389,9 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
-        /// <summary>Cards in a column+swimlane cell, ordered, for recomputing sort order on drag-and-drop.</summary>
+        /// <summary>
+        /// Cards in a column+swimlane cell, ordered, for recomputing sort order on drag-and-drop.
+        /// </summary>
         public async Task<List<Card>> GetByCellOrderedAsync(long? columnId, long? swimlaneId)
         {
             return await _dbSet
@@ -388,7 +406,19 @@ namespace AgilePlanner.ApiService.Repositories
 
         public async Task SaveChangesAsync() => await _context.SaveChangesAsync();
 
-        /// <summary>Permanently removes the card row (used when the project opts out of archiving).</summary>
+        public async Task AddRangeAsync(IReadOnlyCollection<Card> cards)
+        {
+            if (cards.Count == 0)
+            {
+                return;
+            }
+            await _dbSet.AddRangeAsync(cards);
+            await _context.SaveChangesAsync();
+        }
+
+        /// <summary>
+        /// Permanently removes the card row (used when the project opts out of archiving).
+        /// </summary>
         public async Task HardDeleteAsync(Card card)
         {
             _dbSet.Remove(card);

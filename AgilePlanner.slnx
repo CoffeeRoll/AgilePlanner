@@ -1,4 +1,4 @@
-<Solution>
+﻿<Solution>
   <Project Path="AgilePlanner.ApiMigrationService/AgilePlanner.ApiMigrationService.csproj" />
   <Project Path="AgilePlanner.ApiService/AgilePlanner.ApiService.csproj" />
   <Project Path="AgilePlanner.AppHost/AgilePlanner.AppHost.csproj" />
@@ -6,12 +6,12 @@
   <Project Path="AgilePlanner.Dtos/AgilePlanner.Dtos.csproj" Id="376b3d36-3318-4bc3-a8ec-be9f7bb7faff" />
   <Project Path="AgilePlanner.IdentityProvisioner/AgilePlanner.IdentityProvisioner.csproj" />
   <Project Path="AgilePlanner.PluginSdk/AgilePlanner.PluginSdk.csproj" />
-  <Project Path="AgilePlanner.Plugins.Gitea/AgilePlanner.Plugins.Gitea.csproj" />
-  <Project Path="AgilePlanner.Plugins.Jenkins/AgilePlanner.Plugins.Jenkins.csproj" />
-  <Project Path="AgilePlanner.Plugins.Mattermost/AgilePlanner.Plugins.Mattermost.csproj" />
-  <Project Path="AgilePlanner.Plugins.PlanningPoker/AgilePlanner.Plugins.PlanningPoker.csproj" />
-  <Project Path="AgilePlanner.Plugins.WikiJs/AgilePlanner.Plugins.WikiJs.csproj" />
+  <Project Path="AgilePlanner.PluginSdk.Testing/AgilePlanner.PluginSdk.Testing.csproj" />
+  <Project Path="AgilePlanner.PluginSdk.Data/AgilePlanner.PluginSdk.Data.csproj" />
   <Project Path="AgilePlanner.Profiles/AgilePlanner.Profiles.csproj" Id="193a60d4-1bfb-4548-b412-c6bb52c36a9c" />
   <Project Path="AgilePlanner.ServiceDefaults/AgilePlanner.ServiceDefaults.csproj" />
   <Project Path="AgilePlanner.Tests/AgilePlanner.Tests.csproj" />
+  <!-- Builds with everything else so it cannot rot unnoticed, but is run on its own: it starts
+       real containers through the AppHost and takes minutes. -->
+  <Project Path="AgilePlanner.IntegrationTests/AgilePlanner.IntegrationTests.csproj" />
 </Solution>
