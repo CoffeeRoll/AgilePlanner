@@ -15,7 +15,7 @@ the file documenting credentials describes only one of them.
 
 | | Standalone (old) | Bundled (target) |
 | --- | --- | --- |
-| Address | `192.168.0.194:30080` | `artifacts.planner.local` |
+| Address | A LAN address, plain HTTP | `artifacts.planner.local` |
 | Deployed by | Hand, outside the cluster | The chart, as `agileplanner-artifactkeeper` |
 | Reachable in-cluster as | Not at all | `agileplanner-artifactkeeper:8080` |
 | Transport | Plain HTTP, NodePort | HTTPS via Traefik |
@@ -71,7 +71,7 @@ Needs, in order:
 
 1. A `docker-local` repository on the bundled instance.
 2. **A way for containerd on the node to pull from it.** This is the whole difficulty. The node
-   currently trusts `192.168.0.194:30080` as an insecure HTTP registry via `registries.yaml`; the
+   currently trusts the standalone instance as an insecure HTTP registry via `registries.yaml`; the
    bundled instance is HTTPS with a self-signed certificate, which containerd will reject.
 3. An image pull secret, because `/v2/` on the bundled instance requires authentication where the
    old one effectively did not.

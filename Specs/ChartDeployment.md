@@ -315,9 +315,9 @@ phase below without first setting up public publishing.
 
 What that leaves open, to be settled before anyone outside this workspace installs the chart:
 
-- **It is not reachable from anywhere else.** The development instance is a LAN address
-  (`192.168.0.194:30080`), over plain HTTP. Fine for a cluster on the same network, useless for
-  anyone else, so a public or per-operator registry is still required eventually.
+- **It is not reachable from anywhere else.** The development instance is a LAN address, over
+  plain HTTP. Fine for a cluster on the same network, useless for anyone else, so a public or
+  per-operator registry is still required eventually.
 - **A private registry needs an `imagePullSecret`.** The chart should support one from the start
   rather than discovering it when the first authenticated registry appears.
 - **The chicken and egg is real but not urgent.** ArtifactKeeper is deployed *by this chart*, so a

@@ -424,9 +424,9 @@ build, into the project directory as `openapi.json` rather than into `obj/`. Tha
 change show up in the diff of the commit that caused it, instead of being discovered later by an
 integrator. Current document: OpenAPI 3.1.1, **116 paths, 79 schemas**.
 
-**This uncovered a blocked build.** Adding the package failed restore with NU1301 against
-`192.168.0.193`, a decommissioned host still listed in the machine-level NuGet config. Core has no
-private dependencies at all - every package is on nuget.org and everything first-party is a
+**This uncovered a blocked build.** Adding the package failed restore with NU1301 against a private
+feed that existed only in one machine's NuGet configuration. Core has no private dependencies at
+all - every package is on nuget.org and everything first-party is a
 `ProjectReference` - so it now has its own `nuget.config` with `<clear />` and nuget.org only. The
 repository no longer inherits whatever a developer happens to have configured, and solution build
 warnings dropped from 48 to 6 as a side effect.
