@@ -1,9 +1,11 @@
 /**
  * System banners (AP-24).
  *
- * Two audiences on one resource. Every signed-in user reads `visible`, which the server has
- * already filtered to the active banners minus their own dismissals; administrators read the
- * full list, which includes the inactive ones.
+ * Two audiences on one resource. Every signed-in user reads `visible`, which is the ACTIVE
+ * banners; administrators read the full list, which includes the inactive ones.
+ *
+ * Dismissals are not here. They live in the reader's own browser (see ../banners), because a
+ * dismissal is a reading convenience rather than a fact about the deployment.
  */
 import { api } from "../apiBase";
 import type { BannerDto, SaveBannerDto } from "../../types";
@@ -42,17 +44,6 @@ export const bannersApi = api.injectEndpoints({
       query: (ids) => ({ url: "banners/order", method: "PUT", body: { ids } }),
       invalidatesTags: ["Banners"],
     }),
-
-    /**
-     * Hides one banner for the calling user, permanently.
-     *
-     * Invalidates the same tag as the admin routes, so the strip reflects it without the
-     * component keeping its own list of what it has hidden.
-     */
-    dismissBanner: build.mutation<void, number>({
-      query: (id) => ({ url: `banners/${id}/dismiss`, method: "POST" }),
-      invalidatesTags: ["Banners"],
-    }),
   }),
 });
 
@@ -63,5 +54,4 @@ export const {
   useUpdateBannerMutation,
   useDeleteBannerMutation,
   useReorderBannersMutation,
-  useDismissBannerMutation,
 } = bannersApi;

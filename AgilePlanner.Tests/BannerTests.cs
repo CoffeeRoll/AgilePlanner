@@ -16,9 +16,12 @@ namespace AgilePlanner.Tests;
 /// document to escape from, but that only holds while the values themselves are checked, so most
 /// of what follows feeds the validator things it must refuse.
 ///
-/// The second is dismissal. A dismissed banner stays hidden from that reader until it is next
-/// edited, so "who may dismiss what" has to be decided by the banner rather than the caller, and
-/// an edit has to bring it back for everyone who had hidden it.
+/// The second is ordering, which stopped being something a client sends and became something the
+/// server owns: position is assigned on create and changed only by reordering, so saving a banner
+/// can never move it.
+///
+/// Dismissal is deliberately absent. It is per-browser reading state (see banners.test.ts), and
+/// the only part the server knows is whether a banner offers it at all.
 /// </remarks>
 public class BannerTests
 {
@@ -195,122 +198,13 @@ public class BannerTests
     public void IsNotDismissibleUnlessTheAuthorSaysSo()
     {
         // The default is the whole safety property: a banner that arrives without the field set
-        // is one nobody can permanently hide from themselves.
+        // is one no reader is offered a way to hide.
+        //
+        // This flag is ALL the server knows about dismissal. Whether a given reader has hidden a
+        // banner lives in their own browser, keyed by the banner's UpdatedAt, so an edited banner
+        // reappears with nothing here to clear. That behaviour is covered by banners.test.ts.
         Assert.False(new SaveBannerDto { Segments = [] }.IsDismissible);
         Assert.False(new Banner().IsDismissible);
-    }
-
-    [Fact]
-    public async Task RefusesToDismissABannerThatIsNotDismissible()
-    {
-        // The guard that matters most. A non-dismissible banner is usually the one an
-        // administrator most wants seen, and a dismissal written for it cannot be undone.
-        var svc = NewService(nameof(RefusesToDismissABannerThatIsNotDismissible));
-        var (banner, _) = await svc.CreateAsync(Save(Segment()), "admin");
-
-        var dismissed = await svc.DismissAsync(banner!.Id, Guid.NewGuid());
-
-        Assert.False(dismissed);
-    }
-
-    [Fact]
-    public async Task DismissingTwiceIsNotAnError()
-    {
-        // Two tabs, or an impatient second click. Neither should surface a duplicate-key failure.
-        var svc = NewService(nameof(DismissingTwiceIsNotAnError));
-        var dto = Save(Segment());
-        dto.IsDismissible = true;
-        var (banner, _) = await svc.CreateAsync(dto, "admin");
-        var user = Guid.NewGuid();
-
-        Assert.True(await svc.DismissAsync(banner!.Id, user));
-        Assert.True(await svc.DismissAsync(banner.Id, user));
-    }
-
-    [Fact]
-    public async Task ADismissalHidesTheBannerFromThatUserAlone()
-    {
-        var svc = NewService(nameof(ADismissalHidesTheBannerFromThatUserAlone));
-        var dto = Save(Segment("Dismissible notice"));
-        dto.IsDismissible = true;
-        var (dismissible, _) = await svc.CreateAsync(dto, "admin");
-        var (permanent, _) = await svc.CreateAsync(Save(Segment("Permanent notice")), "admin");
-
-        var reader = Guid.NewGuid();
-        var everyoneElse = Guid.NewGuid();
-        await svc.DismissAsync(dismissible!.Id, reader);
-
-        var forReader = await svc.GetVisibleAsync(reader);
-        var forOther = await svc.GetVisibleAsync(everyoneElse);
-
-        Assert.Equal([permanent!.Id], forReader.Select(b => b.Id));
-        Assert.Equal(2, forOther.Count);
-    }
-
-    [Fact]
-    public async Task TurningOffDismissibleBringsTheBannerBackForPeopleWhoDismissedIt()
-    {
-        // The reader who most needs to see a notice that has just been made non-optional is
-        // exactly the one who dismissed it while it was optional. Leaving the dismissal standing
-        // makes "not dismissible" mean "nobody may hide it FROM NOW ON", which is not what an
-        // administrator turning the switch off is asking for.
-        var svc = NewService(nameof(TurningOffDismissibleBringsTheBannerBackForPeopleWhoDismissedIt));
-        var dto = Save(Segment("Read this"));
-        dto.IsDismissible = true;
-        var (banner, _) = await svc.CreateAsync(dto, "admin");
-        var reader = Guid.NewGuid();
-        await svc.DismissAsync(banner!.Id, reader);
-        Assert.Empty(await svc.GetVisibleAsync(reader));
-
-        var pinned = Save(Segment("Read this"));
-        pinned.IsDismissible = false;
-        await svc.UpdateAsync(banner.Id, pinned, "admin");
-
-        Assert.Single(await svc.GetVisibleAsync(reader));
-    }
-
-    [Fact]
-    public async Task AnyEditShowsTheBannerAgainToEveryoneWhoDismissedIt()
-    {
-        // The rule is deliberately "every edit", not "every edit that changes the text". An
-        // edited banner is one an administrator has just decided something about, and the people
-        // who dismissed the old one are exactly the people who have not seen that decision.
-        // Predicting which edits re-show it is the worse trade: "I changed the colour and nobody
-        // saw it" beats seeing a notice twice.
-        var svc = NewService(nameof(AnyEditShowsTheBannerAgainToEveryoneWhoDismissedIt));
-        var dto = Save(Segment("Notice"));
-        dto.IsDismissible = true;
-        var (banner, _) = await svc.CreateAsync(dto, "admin");
-        var reader = Guid.NewGuid();
-        await svc.DismissAsync(banner!.Id, reader);
-        Assert.Empty(await svc.GetVisibleAsync(reader));
-
-        // Same text, same flags. Only the colour moved, and it still comes back.
-        var recoloured = Save(Segment("Notice"));
-        recoloured.IsDismissible = true;
-        recoloured.BackgroundColor = "#fff4e5";
-        await svc.UpdateAsync(banner.Id, recoloured, "admin");
-
-        Assert.Single(await svc.GetVisibleAsync(reader));
-    }
-
-    [Fact]
-    public async Task ReorderingIsNotAnEditAndDoesNotReviveDismissals()
-    {
-        // The boundary of the rule above. Dragging the strip into a different order is not a
-        // decision about any one banner, and re-showing every dismissed notice because somebody
-        // tidied the list would make the ordering unusable.
-        var svc = NewService(nameof(ReorderingIsNotAnEditAndDoesNotReviveDismissals));
-        var dto = Save(Segment("Dismissed"));
-        dto.IsDismissible = true;
-        var (dismissed, _) = await svc.CreateAsync(dto, "admin");
-        var (other, _) = await svc.CreateAsync(Save(Segment("Other")), "admin");
-        var reader = Guid.NewGuid();
-        await svc.DismissAsync(dismissed!.Id, reader);
-
-        await svc.ReorderAsync([other!.Id, dismissed.Id]);
-
-        Assert.Equal(["Other"], (await svc.GetVisibleAsync(reader)).Select(b => b.Segments[0].Text));
     }
 
     // ------------------------------------------------------------ visibility
@@ -325,7 +219,7 @@ public class BannerTests
         dto.IsActive = false;
         await svc.CreateAsync(dto, "admin");
 
-        Assert.Empty(await svc.GetVisibleAsync(Guid.NewGuid()));
+        Assert.Empty(await svc.GetVisibleAsync());
         Assert.Single(await svc.GetAllAsync());
     }
 
@@ -337,7 +231,7 @@ public class BannerTests
         var svc = NewService(nameof(AnUnresolvedUserStillSeesTheActiveBanners));
         await svc.CreateAsync(Save(Segment()), "admin");
 
-        Assert.Single(await svc.GetVisibleAsync(null));
+        Assert.Single(await svc.GetVisibleAsync());
     }
 
     [Fact]
@@ -350,7 +244,7 @@ public class BannerTests
         await svc.CreateAsync(Save(Segment("second")), "admin");
         await svc.CreateAsync(Save(Segment("third")), "admin");
 
-        var ordered = await svc.GetVisibleAsync(null);
+        var ordered = await svc.GetVisibleAsync();
 
         Assert.Equal(["first", "second", "third"], ordered.Select(b => b.Segments[0].Text));
     }
@@ -365,7 +259,7 @@ public class BannerTests
 
         await svc.ReorderAsync([c!.Id, a!.Id, b!.Id]);
 
-        var ordered = await svc.GetVisibleAsync(null);
+        var ordered = await svc.GetVisibleAsync();
         Assert.Equal(["c", "a", "b"], ordered.Select(x => x.Segments[0].Text));
     }
 
@@ -381,7 +275,7 @@ public class BannerTests
 
         await svc.UpdateAsync(a.Id, Save(Segment("a, corrected")), "admin");
 
-        var ordered = await svc.GetVisibleAsync(null);
+        var ordered = await svc.GetVisibleAsync();
         Assert.Equal(["b", "a, corrected"], ordered.Select(x => x.Segments[0].Text));
     }
 
@@ -397,7 +291,7 @@ public class BannerTests
 
         await svc.ReorderAsync([b!.Id, a!.Id]);
 
-        var ordered = await svc.GetVisibleAsync(null);
+        var ordered = await svc.GetVisibleAsync();
         Assert.Equal(["b", "a", "added meanwhile"], ordered.Select(x => x.Segments[0].Text));
         Assert.Contains(ordered, x => x.Id == unknown!.Id);
     }

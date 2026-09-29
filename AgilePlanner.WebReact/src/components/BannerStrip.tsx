@@ -1,9 +1,20 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Box, IconButton, Link, Tooltip, Typography, useTheme } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { Link as RouterLink } from "react-router-dom";
-import { bannerBackground, externalLinkProps, isInternalHref, segmentColor } from "../banners";
-import { useDismissBannerMutation, useGetVisibleBannersQuery } from "../store/api";
+import {
+  bannerBackground,
+  dismissBanner,
+  externalLinkProps,
+  isInternalHref,
+  pruneDismissals,
+  segmentColor,
+  visibleBanners,
+  type BannerDismissals,
+} from "../banners";
+import { prefKeys } from "../prefs";
+import { readJsonPref, writeJsonPref } from "../storage";
+import { useGetVisibleBannersQuery } from "../store/api";
 import type { BannerDto, BannerSegmentDto } from "../types";
 
 /**
@@ -20,8 +31,23 @@ export default function BannerStrip({
 }: {
   onHeightChange?: (height: number) => void;
 }) {
-  const { data: banners } = useGetVisibleBannersQuery();
+  const { data: published } = useGetVisibleBannersQuery();
+  // Dismissals live in this browser, not in the database. A dismissal is a reading convenience
+  // of the same kind as a collapsed sidebar, and keying it by the banner's `updatedAt` is what
+  // makes an edited banner reappear without anything server-side to clear.
+  const [dismissed, setDismissed] = useState<BannerDismissals>(() =>
+    readJsonPref<BannerDismissals>(prefKeys.bannerDismissals, {}),
+  );
+  const banners = published ? visibleBanners(published, dismissed) : undefined;
   const ref = useRef<HTMLDivElement | null>(null);
+
+  const hide = (banner: BannerDto) => {
+    // Pruned here rather than on load, so the map is bounded without an effect that writes state
+    // during render. Dismissing is the only thing that grows it.
+    const next = pruneDismissals(dismissBanner(dismissed, banner), published ?? []);
+    setDismissed(next);
+    writeJsonPref(prefKeys.bannerDismissals, next);
+  };
 
   useEffect(() => {
     const el = ref.current;
@@ -46,15 +72,14 @@ export default function BannerStrip({
   return (
     <Box ref={ref}>
       {banners.map((banner) => (
-        <BannerRow key={banner.id} banner={banner} />
+        <BannerRow key={banner.id} banner={banner} onHide={() => hide(banner)} />
       ))}
     </Box>
   );
 }
 
-function BannerRow({ banner }: { banner: BannerDto }) {
+function BannerRow({ banner, onHide }: { banner: BannerDto; onHide: () => void }) {
   const theme = useTheme();
-  const [dismiss, { isLoading: dismissing }] = useDismissBannerMutation();
 
   const background = bannerBackground(banner.backgroundColor, theme.palette.background.paper);
   // An administrator picks the background; nobody picks a foreground for the segments that did
@@ -87,8 +112,7 @@ function BannerRow({ banner }: { banner: BannerDto }) {
             <IconButton
               size="small"
               aria-label="Dismiss notice"
-              disabled={dismissing}
-              onClick={() => void dismiss(banner.id)}
+              onClick={onHide}
               // Out of flow, so it cannot shift the centred text off centre.
               sx={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", color: "inherit" }}
             >

@@ -35,12 +35,6 @@ namespace AgilePlanner.ApiService.Repositories
                 .OrderBy(b => b.SortOrder).ThenBy(b => b.Id)
                 .ToListAsync();
 
-        public async Task<IReadOnlyList<long>> GetDismissedIdsAsync(Guid userId) =>
-            await _context.BannerDismissals.AsNoTracking()
-                .Where(d => d.UserId == userId)
-                .Select(d => d.BannerId)
-                .ToListAsync();
-
         /// <summary>
         /// One past the highest position in use, so a new banner lands at the end of the strip.
         /// </summary>
@@ -79,77 +73,5 @@ namespace AgilePlanner.ApiService.Repositories
             return true;
         }
 
-        /// <summary>
-        /// Saves a banner, showing it again to everyone who had dismissed it.
-        /// </summary>
-        /// <remarks>
-        /// EVERY EDIT CLEARS THE DISMISSALS, deliberately, and the simplicity is the point. An
-        /// edited banner is a banner an administrator has just decided something about, and the
-        /// people who dismissed the old one are exactly the people who have not seen that
-        /// decision. The alternative - clearing only when the text differs - means an
-        /// administrator has to predict which edits re-show it, and "I changed the colour and
-        /// nobody saw it" is a worse surprise than seeing a notice twice.
-        /// <para>
-        /// It also subsumes the case this started as: turning dismissible OFF left a banner
-        /// hidden from the readers who had already dismissed it, so the switch meant "nobody may
-        /// hide it from here on" rather than "everyone sees this".
-        /// </para>
-        /// <para>
-        /// Here rather than in the service so it holds for every caller, and in the same
-        /// SaveChanges as the banner itself so a banner cannot end up saved with its old
-        /// dismissals still standing. Reordering does NOT come through here, so dragging the
-        /// strip around is not an edit and does not re-show anything.
-        /// </para>
-        /// </remarks>
-        public override async Task<Banner> UpdateAsync(Banner banner)
-        {
-            var stale = await _context.BannerDismissals
-                .Where(d => d.BannerId == banner.Id)
-                .ToListAsync();
-            if (stale.Count > 0)
-            {
-                _context.BannerDismissals.RemoveRange(stale);
-            }
-
-            return await base.UpdateAsync(banner);
-        }
-
-        /// <summary>
-        /// Records a dismissal, refusing banners that are not dismissible.
-        /// </summary>
-        /// <remarks>
-        /// The guard is here rather than at the call site so it holds for every caller. A banner
-        /// marked non-dismissible is usually the one that matters most, and a dismissal written
-        /// for it cannot be undone from the UI.
-        /// <para>
-        /// Dismissing twice is not an error - a second click, or two tabs, should not produce a
-        /// duplicate-key failure the user has to read.
-        /// </para>
-        /// </remarks>
-        public async Task<bool> DismissAsync(long bannerId, Guid userId)
-        {
-            var banner = await _dbSet.AsNoTracking()
-                .FirstOrDefaultAsync(b => b.Id == bannerId);
-            if (banner is null || !banner.IsDismissible)
-            {
-                return false;
-            }
-
-            var already = await _context.BannerDismissals
-                .AnyAsync(d => d.BannerId == bannerId && d.UserId == userId);
-            if (already)
-            {
-                return true;
-            }
-
-            _context.BannerDismissals.Add(new BannerDismissal
-            {
-                BannerId = bannerId,
-                UserId = userId,
-                DismissedAt = DateTimeOffset.UtcNow,
-            });
-            await _context.SaveChangesAsync();
-            return true;
-        }
     }
 }

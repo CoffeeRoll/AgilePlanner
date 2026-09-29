@@ -43,10 +43,14 @@ public class Banner
     /// Whether a reader may dismiss this banner for themselves.
     /// </summary>
     /// <remarks>
-    /// FALSE BY DEFAULT, deliberately. A dismissal lasts until the banner is next edited, so a
-    /// critical notice that arrives dismissible is one somebody can hide from themselves by
-    /// reflex and not see again for as long as it stands unchanged. Opting in per banner makes
-    /// that a decision rather than an accident.
+    /// FALSE BY DEFAULT, deliberately. A reader who hides a banner does not see it again until
+    /// it is edited, so a critical notice that arrives dismissible is one somebody can hide from
+    /// themselves by reflex. Opting in per banner makes that a decision rather than an accident.
+    /// <para>
+    /// The dismissal itself is NOT stored here. It lives in the reader's own browser, keyed by
+    /// this banner's UpdatedAt, which is what makes an edited banner reappear with nothing
+    /// server-side to clear. This flag only says whether hiding is offered at all.
+    /// </para>
     /// </remarks>
     public bool IsDismissible { get; set; }
 
@@ -63,8 +67,6 @@ public class Banner
     /// Display name of the administrator who last saved it, for the admin list.
     /// </summary>
     public string CreatedByName { get; set; } = string.Empty;
-
-    public List<BannerDismissal> Dismissals { get; set; } = new();
 }
 
 /// <summary>
@@ -86,19 +88,4 @@ public class BannerSegment
     public string? Href { get; set; }
 
     public bool Bold { get; set; }
-}
-
-/// <summary>
-/// Records that one user dismissed one banner. Rows exist only for banners whose
-/// <see cref="Banner.IsDismissible"/> was true at the time.
-/// </summary>
-public class BannerDismissal
-{
-    public long BannerId { get; set; }
-
-    public Guid UserId { get; set; }
-
-    public DateTimeOffset DismissedAt { get; set; }
-
-    public Banner Banner { get; set; } = default!;
 }

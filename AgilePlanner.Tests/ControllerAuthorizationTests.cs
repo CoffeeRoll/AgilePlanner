@@ -76,9 +76,10 @@ public class ControllerAuthorizationTests : IDisposable
     {
         ["BannersController.GetVisible"] =
             "System banners are addressed to everyone, so a gate here would hide exactly " +
-            "the notices the whole point is to show. It returns only ACTIVE banners minus " +
-            "the caller's own dismissals; the full list, including inactive drafts, is " +
-            "behind GetAll, which is system-admin only.",
+            "the notices the whole point is to show. It returns only ACTIVE banners; the full " +
+            "list, including inactive drafts, is behind GetAll, which is system-admin only. " +
+            "Which of them a given reader has hidden is per-browser state and never reaches " +
+            "the server at all.",
 
         ["LinkTypesController.GetAll"] =
             "Link types are a global vocabulary, not project data: the card editor needs the list " +

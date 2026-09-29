@@ -40,25 +40,16 @@ public partial class BannerService(
         _mapper.Map<List<BannerDto>>(await _banners.GetAllAsync());
 
     /// <summary>
-    /// What this user should actually see: the active banners, minus the ones they dismissed.
+    /// The banners eligible to be shown: the active ones, in display order.
     /// </summary>
     /// <remarks>
-    /// Filtering happens HERE rather than in the browser. A dismissed banner that is merely
-    /// hidden by CSS is still in the payload, which makes "dismissed" a display trick rather
-    /// than a fact.
+    /// Dismissals are NOT applied here. They live in the reader's own browser, keyed by each
+    /// banner's UpdatedAt, so the server has nothing to filter by and nothing to clear when a
+    /// banner is edited. A dismissed banner arriving in the payload costs nothing: a banner is
+    /// addressed to everyone, so there is no secret to keep out of it.
     /// </remarks>
-    public async Task<IReadOnlyList<BannerDto>> GetVisibleAsync(Guid? userId)
-    {
-        var active = await _banners.GetActiveAsync();
-        if (userId is null)
-        {
-            return _mapper.Map<List<BannerDto>>(active);
-        }
-
-        var dismissed = (await _banners.GetDismissedIdsAsync(userId.Value)).ToHashSet();
-        var visible = active.Where(b => !dismissed.Contains(b.Id)).ToList();
-        return _mapper.Map<List<BannerDto>>(visible);
-    }
+    public async Task<IReadOnlyList<BannerDto>> GetVisibleAsync() =>
+        _mapper.Map<List<BannerDto>>(await _banners.GetActiveAsync());
 
     public async Task<(BannerDto? Banner, string? Error)> CreateAsync(SaveBannerDto dto, string author)
     {
@@ -128,7 +119,6 @@ public partial class BannerService(
     /// </remarks>
     public Task<bool> ReorderAsync(IReadOnlyList<long> ids) => _banners.ReorderAsync(ids);
 
-    public Task<bool> DismissAsync(long id, Guid userId) => _banners.DismissAsync(id, userId);
 
     private static string? NormalizeColor(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

@@ -113,8 +113,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<Banner> Banners { get; set; }
 
-        public DbSet<BannerDismissal> BannerDismissals { get; set; }
-
         public DbSet<WorkflowState> WorkflowStates { get; set; }
 
         public DbSet<ResourceRef> ResourceRefs { get; set; }
@@ -189,18 +187,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 // The strip is read in one query on every page load, filtered to the active
                 // banners and ordered for display.
                 b.HasIndex(x => new { x.IsActive, x.SortOrder });
-            });
-
-            // One dismissal per user per banner. Cascading from the banner keeps the table
-            // self-cleaning: deleting a banner takes its dismissals with it, so a later banner
-            // reusing that id cannot inherit them.
-            modelBuilder.Entity<BannerDismissal>(b =>
-            {
-                b.HasKey(d => new { d.BannerId, d.UserId });
-                b.HasOne(d => d.Banner).WithMany(x => x.Dismissals).HasForeignKey(d => d.BannerId)
-                    .OnDelete(DeleteBehavior.Cascade);
-                // Every page load asks "what has this user dismissed".
-                b.HasIndex(d => d.UserId);
             });
 
             // Reference graph: nodes are deduplicated per project by canonical URI, and edges

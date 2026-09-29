@@ -10,7 +10,8 @@
         "tags": [
           "Banners"
         ],
-        "summary": "The banners this caller should see: active, minus the ones they dismissed.",
+        "summary": "The banners eligible to be shown: active, in display order.",
+        "description": "Dismissals are applied in the browser, not here. They are per-browser reading state, so\r\nthere is nothing for the server to filter by.",
         "responses": {
           "200": {
             "description": "OK"
@@ -154,32 +155,6 @@
           },
           "required": true
         },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/banners/{id}/dismiss": {
-      "post": {
-        "tags": [
-          "Banners"
-        ],
-        "summary": "Hides one banner for the calling user, permanently.",
-        "description": "Open to every user, not just administrators - it only ever affects the caller. The service\r\nrefuses banners that are not dismissible, so this cannot be used to hide a notice an\r\nadministrator meant everyone to keep seeing.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "OK"

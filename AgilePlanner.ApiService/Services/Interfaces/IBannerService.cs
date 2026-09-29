@@ -12,11 +12,10 @@ namespace AgilePlanner.ApiService.Services.Interfaces
     public interface IBannerService
     {
         Task<IReadOnlyList<BannerDto>> GetAllAsync();
-        Task<IReadOnlyList<BannerDto>> GetVisibleAsync(Guid? userId);
+        Task<IReadOnlyList<BannerDto>> GetVisibleAsync();
         Task<(BannerDto? Banner, string? Error)> CreateAsync(SaveBannerDto dto, string author);
         Task<(BannerDto? Banner, string? Error, bool NotFound)> UpdateAsync(long id, SaveBannerDto dto, string author);
         Task<bool> DeleteAsync(long id);
-        Task<bool> DismissAsync(long id, Guid userId);
         Task<bool> ReorderAsync(IReadOnlyList<long> ids);
     }
 }

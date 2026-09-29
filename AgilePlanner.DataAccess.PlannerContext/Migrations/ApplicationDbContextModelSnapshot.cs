@@ -253,24 +253,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.ToTable("Banners");
                 });
 
-            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.BannerDismissal", b =>
-                {
-                    b.Property<long>("BannerId")
-                        .HasColumnType("bigint");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("DismissedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("BannerId", "UserId");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("BannerDismissals");
-                });
-
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Board", b =>
                 {
                     b.Property<long>("Id")
@@ -1284,17 +1266,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Navigation("Segments");
                 });
 
-            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.BannerDismissal", b =>
-                {
-                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Banner", "Banner")
-                        .WithMany("Dismissals")
-                        .HasForeignKey("BannerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Banner");
-                });
-
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Board", b =>
                 {
                     b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", "Project")
@@ -1417,11 +1388,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .IsRequired();
 
                     b.Navigation("Project");
-                });
-
-            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Banner", b =>
-                {
-                    b.Navigation("Dismissals");
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", b =>

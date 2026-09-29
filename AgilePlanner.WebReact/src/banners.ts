@@ -4,7 +4,55 @@
  * The server decides what a banner MAY contain; this decides how a permitted value is rendered.
  * The two are different jobs and only one of them needs a browser.
  */
-import type { BannerSegmentDto } from "./types";
+import type { BannerDto, BannerSegmentDto } from "./types";
+
+/**
+ * Which banners this reader has hidden: banner id to the `updatedAt` of the version they hid.
+ *
+ * THE VERSION IS THE WHOLE MECHANISM. Storing a bare "dismissed" flag would need something to go
+ * back and clear it whenever a banner changed; storing WHICH VERSION was dismissed means an
+ * edited banner simply stops matching and reappears, with nothing to maintain and nothing to
+ * forget. Reordering does not touch `updatedAt`, so dragging the strip around leaves dismissals
+ * standing, which is the boundary we want.
+ *
+ * Per browser rather than per account, deliberately. A dismissal is a reading convenience of the
+ * same kind as a collapsed sidebar, and losing one because somebody cleared their site data is
+ * the safe direction to fail for a notice an administrator wanted seen.
+ */
+export type BannerDismissals = Record<string, string>;
+
+/** Whether this reader has hidden this exact version of this banner. */
+export function isDismissed(banner: BannerDto, dismissed: BannerDismissals): boolean {
+  return dismissed[String(banner.id)] === banner.updatedAt;
+}
+
+/** The dismissals after hiding one banner. */
+export function dismissBanner(dismissed: BannerDismissals, banner: BannerDto): BannerDismissals {
+  return { ...dismissed, [String(banner.id)]: banner.updatedAt };
+}
+
+/**
+ * The banners to actually show.
+ *
+ * A banner that is NOT dismissible is shown whatever the stored dismissals say. The check is not
+ * redundant: stored state is a file on the reader's machine, and the one banner that must never
+ * be hideable should not depend on it being well formed.
+ */
+export function visibleBanners(banners: BannerDto[], dismissed: BannerDismissals): BannerDto[] {
+  return banners.filter((b) => !b.isDismissible || !isDismissed(b, dismissed));
+}
+
+/**
+ * Drops entries for banners that no longer exist, so the stored map cannot grow without limit as
+ * banners come and go.
+ */
+export function pruneDismissals(
+  dismissed: BannerDismissals,
+  banners: BannerDto[],
+): BannerDismissals {
+  const live = new Set(banners.map((b) => String(b.id)));
+  return Object.fromEntries(Object.entries(dismissed).filter(([id]) => live.has(id)));
+}
 
 /**
  * The same shape the server enforces: #rgb or #rrggbb, nothing else.

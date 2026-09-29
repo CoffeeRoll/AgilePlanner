@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   bannerBackground,
+  dismissBanner,
   externalLinkProps,
   hasContent,
+  isDismissed,
   isHexColor,
   isInternalHref,
   moveBanner,
+  pruneDismissals,
   segmentColor,
+  visibleBanners,
 } from "./banners";
-import type { BannerSegmentDto } from "./types";
+import type { BannerDto, BannerSegmentDto } from "./types";
 
 /**
  * Banner rendering decisions (AP-24).
@@ -97,6 +101,62 @@ describe("segmentColor", () => {
     for (const bad of ["", "   ", "#", "red", "rgb(0,0,0)"]) {
       expect(segmentColor(segment({ color: bad }), "#111")).toBe("#111");
     }
+  });
+});
+
+describe("dismissals", () => {
+  const banner = (over: Partial<BannerDto> = {}): BannerDto => ({
+    id: 1,
+    segments: [{ text: "Notice" }],
+    isActive: true,
+    isDismissible: true,
+    sortOrder: 0,
+    createdAt: "2026-09-28T10:00:00Z",
+    updatedAt: "2026-09-28T10:00:00Z",
+    createdByName: "admin",
+    ...over,
+  });
+
+  it("hides only the exact version that was dismissed", () => {
+    const b = banner();
+    const dismissed = dismissBanner({}, b);
+
+    expect(isDismissed(b, dismissed)).toBe(true);
+    // The same banner after an administrator edits it. Storing WHICH VERSION was hidden is what
+    // makes this reappear, with nothing server-side to clear and nothing to remember to clear.
+    expect(isDismissed(banner({ updatedAt: "2026-09-28T11:00:00Z" }), dismissed)).toBe(false);
+  });
+
+  it("never hides a banner that is not dismissible, whatever is stored", () => {
+    // The guard that must not depend on stored state being well formed. This is a file on the
+    // reader's own machine, and the one banner that must always be seen is exactly the one worth
+    // hiding by hand.
+    const pinned = banner({ isDismissible: false });
+    const tampered = { "1": pinned.updatedAt };
+
+    expect(visibleBanners([pinned], tampered)).toEqual([pinned]);
+  });
+
+  it("hides a dismissed banner and leaves the others", () => {
+    const hidden = banner({ id: 1 });
+    const shown = banner({ id: 2 });
+    const dismissed = dismissBanner({}, hidden);
+
+    expect(visibleBanners([hidden, shown], dismissed)).toEqual([shown]);
+  });
+
+  it("forgets banners that no longer exist", () => {
+    // Otherwise the map grows for the life of the browser as banners come and go.
+    const live = banner({ id: 2 });
+    const stale = { "1": "whenever", "2": live.updatedAt };
+
+    expect(pruneDismissals(stale, [live])).toEqual({ "2": live.updatedAt });
+  });
+
+  it("survives storage that returns nothing", () => {
+    // readJsonPref falls back to {} when site data is blocked or cleared, and the strip has to
+    // render rather than fail for a reader whose only mistake was browsing privately.
+    expect(visibleBanners([banner()], {})).toHaveLength(1);
   });
 });
 

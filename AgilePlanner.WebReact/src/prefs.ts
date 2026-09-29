@@ -13,6 +13,13 @@ export const prefKeys = {
   sidebarProject: "agileplanner.sidebar.project",
   /** "1" | "0" - desktop sidebar collapsed to an icon rail. */
   sidebarCollapsed: "agileplanner.sidebar.collapsed",
+  /**
+   * JSON map of banner id to the `updatedAt` of the version this reader dismissed (AP-24).
+   *
+   * Per browser rather than per account: a dismissal is a reading convenience, and storing the
+   * VERSION rather than a flag is what makes an edited banner reappear on its own.
+   */
+  bannerDismissals: "agileplanner.banners.dismissed",
   /** JSON array of visible planning panels for a project. */
   planningPanels: (projectId: number) => `agileplanner.planning.panels.${projectId}`,
   /** "1" | "0" - hide completed tasks on the planning page. */

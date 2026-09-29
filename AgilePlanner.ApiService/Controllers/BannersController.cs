@@ -20,17 +20,17 @@ namespace AgilePlanner.ApiService.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/banners")]
-public class BannersController(IBannerService svc, IProjectMemberService members) : PlannerControllerBase
+public class BannersController(IBannerService svc) : PlannerControllerBase
 {
     /// <summary>
-    /// The banners this caller should see: active, minus the ones they dismissed.
+    /// The banners eligible to be shown: active, in display order.
     /// </summary>
+    /// <remarks>
+    /// Dismissals are applied in the browser, not here. They are per-browser reading state, so
+    /// there is nothing for the server to filter by.
+    /// </remarks>
     [HttpGet("visible")]
-    public async Task<IActionResult> GetVisible()
-    {
-        var userId = await members.ResolveUserIdAsync(User);
-        return Ok(await svc.GetVisibleAsync(userId));
-    }
+    public async Task<IActionResult> GetVisible() => Ok(await svc.GetVisibleAsync());
 
     /// <summary>
     /// Every banner, active or not, for the administration list.
@@ -106,26 +106,5 @@ public class BannersController(IBannerService svc, IProjectMemberService members
             return Forbid();
         }
         return await svc.DeleteAsync(id) ? NoContent() : NotFound();
-    }
-
-    /// <summary>
-    /// Hides one banner for the calling user, permanently.
-    /// </summary>
-    /// <remarks>
-    /// Open to every user, not just administrators - it only ever affects the caller. The service
-    /// refuses banners that are not dismissible, so this cannot be used to hide a notice an
-    /// administrator meant everyone to keep seeing.
-    /// </remarks>
-    [HttpPost("{id:long}/dismiss")]
-    public async Task<IActionResult> Dismiss(long id)
-    {
-        var userId = await members.ResolveUserIdAsync(User);
-        if (userId is null)
-        {
-            return Invalid("Your user profile could not be resolved, so the dismissal cannot be recorded.");
-        }
-        return await svc.DismissAsync(id, userId.Value)
-            ? NoContent()
-            : Invalid("That banner does not exist, or it cannot be dismissed.");
     }
 }
