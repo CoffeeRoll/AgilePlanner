@@ -131,6 +131,7 @@ public partial class Program
         builder.Services.AddScoped<IProjectFavoriteRepository, ProjectFavoriteRepository>();
         builder.Services.AddScoped<ICardLinkRepository, CardLinkRepository>();
         builder.Services.AddScoped<ILinkTypeRepository, LinkTypeRepository>();
+        builder.Services.AddScoped<IBannerRepository, BannerRepository>();
         builder.Services.AddScoped<IWorkflowStateRepository, WorkflowStateRepository>();
         builder.Services.AddScoped<ICardTypeDefinitionRepository, CardTypeDefinitionRepository>();
 
@@ -149,6 +150,7 @@ public partial class Program
         builder.Services.AddScoped<IProjectMemberService, ProjectMemberService>();
         builder.Services.AddScoped<ICardLinkService, CardLinkService>();
         builder.Services.AddScoped<ILinkTypeService, LinkTypeService>();
+        builder.Services.AddScoped<IBannerService, BannerService>();
         builder.Services.AddScoped<IWorkflowService, WorkflowService>();
 
         // Task import/export (Specs/ImportExport.md). PluginStateCatalog is shared by both ends:

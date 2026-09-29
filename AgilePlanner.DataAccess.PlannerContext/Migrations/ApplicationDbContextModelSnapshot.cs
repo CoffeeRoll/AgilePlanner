@@ -19,7 +19,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.9")
+                .HasAnnotation("ProductVersion", "10.0.10")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -214,6 +214,61 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("AuditEntries");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Banner", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("BackgroundColor")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDismissible")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive", "SortOrder");
+
+                    b.ToTable("Banners");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.BannerDismissal", b =>
+                {
+                    b.Property<long>("BannerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("DismissedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BannerId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("BannerDismissals");
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Board", b =>
@@ -1196,6 +1251,50 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.ToTable("DataProtectionKeys");
                 });
 
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Banner", b =>
+                {
+                    b.OwnsMany("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.BannerSegment", "Segments", b1 =>
+                        {
+                            b1.Property<long>("BannerId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<bool>("Bold");
+
+                            b1.Property<string>("Color");
+
+                            b1.Property<string>("Href");
+
+                            b1.Property<string>("Text")
+                                .IsRequired();
+
+                            b1.HasKey("BannerId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Banners");
+
+                            b1
+                                .ToJson("Segments")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("BannerId");
+                        });
+
+                    b.Navigation("Segments");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.BannerDismissal", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Banner", "Banner")
+                        .WithMany("Dismissals")
+                        .HasForeignKey("BannerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Banner");
+                });
+
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Board", b =>
                 {
                     b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", "Project")
@@ -1318,6 +1417,11 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .IsRequired();
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Banner", b =>
+                {
+                    b.Navigation("Dismissals");
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", b =>

@@ -5,6 +5,154 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/v1/banners/visible": {
+      "get": {
+        "tags": [
+          "Banners"
+        ],
+        "summary": "The banners this caller should see: active, minus the ones they dismissed.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/banners": {
+      "get": {
+        "tags": [
+          "Banners"
+        ],
+        "summary": "Every banner, active or not, for the administration list.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Banners"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBannerDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBannerDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBannerDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/banners/{id}": {
+      "put": {
+        "tags": [
+          "Banners"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBannerDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBannerDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBannerDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Banners"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/banners/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "Banners"
+        ],
+        "summary": "Hides one banner for the calling user, permanently.",
+        "description": "Open to every user, not just administrators - it only ever affects the caller. The service\r\nrefuses banners that are not dismissible, so this cannot be used to hide a notice an\r\nadministrator meant everyone to keep seeing.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/boards/for-sprint/{sprintId}": {
       "get": {
         "tags": [
@@ -5967,6 +6115,29 @@
         },
         "description": "Attach a reference to a card by raw user input (URL, card ref, etc.)."
       },
+      "BannerSegmentDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "href": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bold": {
+            "type": "boolean"
+          }
+        }
+      },
       "CastPokerVoteDto": {
         "required": [
           "value"
@@ -7045,6 +7216,42 @@
         },
         "description": "Resolve input to a preview without persisting anything."
       },
+      "SaveBannerDto": {
+        "required": [
+          "segments"
+        ],
+        "type": "object",
+        "properties": {
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BannerSegmentDto"
+            }
+          },
+          "backgroundColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isDismissible": {
+            "type": "boolean",
+            "description": "Defaults to false so a banner created by a client that omits the field is one nobody\r\ncan permanently hide. See Banner.IsDismissible."
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "The write shape, used for both create and update. Server-assigned fields (id, timestamps,\r\nauthor) are absent on purpose: a client that could set them could rewrite the audit."
+      },
       "SaveTestPlanStepDto": {
         "type": "object",
         "properties": {
@@ -8006,6 +8213,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Banners"
+    },
     {
       "name": "Boards"
     },
