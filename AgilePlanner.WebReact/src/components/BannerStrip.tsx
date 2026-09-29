@@ -1,0 +1,151 @@
+import { useEffect, useRef } from "react";
+import { Box, IconButton, Link, Tooltip, Typography, useTheme } from "@mui/material";
+import CloseIcon from "@mui/icons-material/Close";
+import { Link as RouterLink } from "react-router-dom";
+import { externalLinkProps, isInternalHref, segmentColor } from "../banners";
+import { useDismissBannerMutation, useGetVisibleBannersQuery } from "../store/api";
+import type { BannerDto, BannerSegmentDto } from "../types";
+
+/**
+ * The strip of system notices, rendered inside the fixed top bar so it sits directly beneath the
+ * navigation bar and spans the full width (AP-24).
+ *
+ * Because the bar is `position: fixed`, everything below it is cleared by spacers rather than by
+ * document flow. A strip that changes height - banners are added, and dismissed ones vanish -
+ * would therefore leave the page either overlapped or gapped. It reports its own height instead
+ * of anyone guessing, which is why `onHeightChange` exists.
+ */
+export default function BannerStrip({
+  onHeightChange,
+}: {
+  onHeightChange?: (height: number) => void;
+}) {
+  const { data: banners } = useGetVisibleBannersQuery();
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !onHeightChange) {
+      return;
+    }
+    // A ResizeObserver rather than measuring once after render: the height also changes when the
+    // window narrows and a long banner wraps onto another line, which no render of ours observes.
+    const observer = new ResizeObserver(() => onHeightChange(el.getBoundingClientRect().height));
+    observer.observe(el);
+    onHeightChange(el.getBoundingClientRect().height);
+    return () => {
+      observer.disconnect();
+      onHeightChange(0);
+    };
+  }, [onHeightChange, banners]);
+
+  if (!banners || banners.length === 0) {
+    return null;
+  }
+
+  return (
+    <Box ref={ref}>
+      {banners.map((banner) => (
+        <BannerRow key={banner.id} banner={banner} />
+      ))}
+    </Box>
+  );
+}
+
+function BannerRow({ banner }: { banner: BannerDto }) {
+  const theme = useTheme();
+  const [dismiss, { isLoading: dismissing }] = useDismissBannerMutation();
+
+  const background = banner.backgroundColor || theme.palette.background.paper;
+  // An administrator picks the background; nobody picks a foreground for the segments that did
+  // not set one. Deriving it means a dark background does not produce dark-on-dark text, which is
+  // the failure that makes a colour picker feel broken.
+  const foreground = theme.palette.getContrastText(background);
+
+  return (
+    <Box
+      role="status"
+      sx={{
+        backgroundColor: background,
+        color: foreground,
+        px: 2,
+        py: 0.75,
+        display: "flex",
+        alignItems: "center",
+        gap: 1,
+        borderTop: 1,
+        borderColor: "divider",
+      }}
+    >
+      <Typography variant="body2" sx={{ flexGrow: 1, minWidth: 0 }}>
+        <BannerSegments segments={banner.segments} fallbackColor={foreground} />
+      </Typography>
+
+      {banner.isDismissible && (
+        <Tooltip title="Hide this notice. It will not come back.">
+          <span>
+            <IconButton
+              size="small"
+              aria-label="Dismiss notice"
+              disabled={dismissing}
+              onClick={() => void dismiss(banner.id)}
+              sx={{ color: "inherit" }}
+            >
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </span>
+        </Tooltip>
+      )}
+    </Box>
+  );
+}
+
+/**
+ * Renders a banner's segments. Exported so the administration preview draws with the same code
+ * the strip does, rather than an approximation of it that can drift.
+ */
+export function BannerSegments({
+  segments,
+  fallbackColor,
+}: {
+  segments: BannerSegmentDto[];
+  fallbackColor: string;
+}) {
+  return (
+    <>
+      {segments.map((segment, i) => (
+        <Segment key={i} segment={segment} fallbackColor={fallbackColor} />
+      ))}
+    </>
+  );
+}
+
+function Segment({
+  segment,
+  fallbackColor,
+}: {
+  segment: BannerSegmentDto;
+  fallbackColor: string;
+}) {
+  const style = {
+    color: segmentColor(segment, fallbackColor),
+    fontWeight: segment.bold ? 600 : undefined,
+  };
+
+  if (!segment.href) {
+    return <Box component="span" sx={style}>{segment.text}</Box>;
+  }
+
+  // A path stays inside the router, so an internal link does not reload the whole app. Anything
+  // else is external and opens in a new tab with the opener severed. Both rules live in
+  // ../banners so they are pinned by tests rather than restated here.
+  return isInternalHref(segment.href) ? (
+    <Link component={RouterLink} to={segment.href} sx={{ ...style, textDecoration: "underline" }}>
+      {segment.text}
+    </Link>
+  ) : (
+    <Link href={segment.href} {...externalLinkProps()} sx={{ ...style, textDecoration: "underline" }}>
+      {segment.text}
+    </Link>
+  );
+}

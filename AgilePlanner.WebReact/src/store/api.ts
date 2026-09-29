@@ -16,6 +16,7 @@
 export { api } from "./apiBase";
 
 export * from "./endpoints/admin";
+export * from "./endpoints/banners";
 export * from "./endpoints/boards";
 export * from "./endpoints/cards";
 export * from "./endpoints/plugins";
