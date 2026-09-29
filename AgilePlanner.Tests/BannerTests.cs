@@ -16,8 +16,9 @@ namespace AgilePlanner.Tests;
 /// document to escape from, but that only holds while the values themselves are checked, so most
 /// of what follows feeds the validator things it must refuse.
 ///
-/// The second is dismissal. It is permanent for that user and there is no way to bring a banner
-/// back, so "who may dismiss what" has to be decided by the banner rather than the caller.
+/// The second is dismissal. A dismissed banner stays hidden from that reader until it is next
+/// edited, so "who may dismiss what" has to be decided by the banner rather than the caller, and
+/// an edit has to bring it back for everyone who had hidden it.
 /// </remarks>
 public class BannerTests
 {
@@ -269,23 +270,47 @@ public class BannerTests
     }
 
     [Fact]
-    public async Task EditingABannerThatStaysDismissibleLeavesDismissalsAlone()
+    public async Task AnyEditShowsTheBannerAgainToEveryoneWhoDismissedIt()
     {
-        // The other half of the rule, stated so it cannot change by accident. Only the flag going
-        // FALSE clears dismissals; an administrator fixing a typo does not re-show the notice to
-        // everyone who already dealt with it.
-        var svc = NewService(nameof(EditingABannerThatStaysDismissibleLeavesDismissalsAlone));
-        var dto = Save(Segment("Typo"));
+        // The rule is deliberately "every edit", not "every edit that changes the text". An
+        // edited banner is one an administrator has just decided something about, and the people
+        // who dismissed the old one are exactly the people who have not seen that decision.
+        // Predicting which edits re-show it is the worse trade: "I changed the colour and nobody
+        // saw it" beats seeing a notice twice.
+        var svc = NewService(nameof(AnyEditShowsTheBannerAgainToEveryoneWhoDismissedIt));
+        var dto = Save(Segment("Notice"));
         dto.IsDismissible = true;
         var (banner, _) = await svc.CreateAsync(dto, "admin");
         var reader = Guid.NewGuid();
         await svc.DismissAsync(banner!.Id, reader);
-
-        var corrected = Save(Segment("Fixed"));
-        corrected.IsDismissible = true;
-        await svc.UpdateAsync(banner.Id, corrected, "admin");
-
         Assert.Empty(await svc.GetVisibleAsync(reader));
+
+        // Same text, same flags. Only the colour moved, and it still comes back.
+        var recoloured = Save(Segment("Notice"));
+        recoloured.IsDismissible = true;
+        recoloured.BackgroundColor = "#fff4e5";
+        await svc.UpdateAsync(banner.Id, recoloured, "admin");
+
+        Assert.Single(await svc.GetVisibleAsync(reader));
+    }
+
+    [Fact]
+    public async Task ReorderingIsNotAnEditAndDoesNotReviveDismissals()
+    {
+        // The boundary of the rule above. Dragging the strip into a different order is not a
+        // decision about any one banner, and re-showing every dismissed notice because somebody
+        // tidied the list would make the ordering unusable.
+        var svc = NewService(nameof(ReorderingIsNotAnEditAndDoesNotReviveDismissals));
+        var dto = Save(Segment("Dismissed"));
+        dto.IsDismissible = true;
+        var (dismissed, _) = await svc.CreateAsync(dto, "admin");
+        var (other, _) = await svc.CreateAsync(Save(Segment("Other")), "admin");
+        var reader = Guid.NewGuid();
+        await svc.DismissAsync(dismissed!.Id, reader);
+
+        await svc.ReorderAsync([other!.Id, dismissed.Id]);
+
+        Assert.Equal(["Other"], (await svc.GetVisibleAsync(reader)).Select(b => b.Segments[0].Text));
     }
 
     // ------------------------------------------------------------ visibility

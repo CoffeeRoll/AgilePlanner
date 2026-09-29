@@ -397,8 +397,15 @@ function Editor({
 
         {draft.isDismissible && (
           <Alert severity="info" sx={{ mt: 2 }}>
-            Dismissing is permanent for that person and there is no way for them to see this
-            notice again. Leave it off for anything they must keep seeing.
+            Readers can hide this for themselves, and it stays hidden until the banner is edited.
+            Leave this off for anything they must keep seeing.
+          </Alert>
+        )}
+
+        {!isNew && (
+          <Alert severity="info" sx={{ mt: 2 }}>
+            Saving shows this banner again to everyone who had dismissed it. Reordering the list
+            does not.
           </Alert>
         )}
       </DialogContent>

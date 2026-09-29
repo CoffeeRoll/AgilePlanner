@@ -82,7 +82,7 @@ function BannerRow({ banner }: { banner: BannerDto }) {
       </Typography>
 
       {banner.isDismissible && (
-        <Tooltip title="Hide this notice. It will not come back.">
+        <Tooltip title="Hide this notice. It reappears only if an administrator edits it.">
           <span>
             <IconButton
               size="small"

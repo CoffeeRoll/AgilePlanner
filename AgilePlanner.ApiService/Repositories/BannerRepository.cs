@@ -80,31 +80,35 @@ namespace AgilePlanner.ApiService.Repositories
         }
 
         /// <summary>
-        /// Saves a banner, clearing its dismissals when it is no longer dismissible.
+        /// Saves a banner, showing it again to everyone who had dismissed it.
         /// </summary>
         /// <remarks>
-        /// TURNING THE FLAG OFF HAS TO UNDO THE DISMISSALS ALREADY TAKEN. Without this, a banner
-        /// somebody dismissed while it was optional stays hidden from them after an administrator
-        /// decides it is not optional any more - so the reader who most needs to see it is
-        /// precisely the one who does not. "Not dismissible" has to mean "everyone sees this",
-        /// not "nobody may hide it from here on".
+        /// EVERY EDIT CLEARS THE DISMISSALS, deliberately, and the simplicity is the point. An
+        /// edited banner is a banner an administrator has just decided something about, and the
+        /// people who dismissed the old one are exactly the people who have not seen that
+        /// decision. The alternative - clearing only when the text differs - means an
+        /// administrator has to predict which edits re-show it, and "I changed the colour and
+        /// nobody saw it" is a worse surprise than seeing a notice twice.
+        /// <para>
+        /// It also subsumes the case this started as: turning dismissible OFF left a banner
+        /// hidden from the readers who had already dismissed it, so the switch meant "nobody may
+        /// hide it from here on" rather than "everyone sees this".
+        /// </para>
         /// <para>
         /// Here rather than in the service so it holds for every caller, and in the same
         /// SaveChanges as the banner itself so a banner cannot end up saved with its old
-        /// dismissals still standing.
+        /// dismissals still standing. Reordering does NOT come through here, so dragging the
+        /// strip around is not an edit and does not re-show anything.
         /// </para>
         /// </remarks>
         public override async Task<Banner> UpdateAsync(Banner banner)
         {
-            if (!banner.IsDismissible)
+            var stale = await _context.BannerDismissals
+                .Where(d => d.BannerId == banner.Id)
+                .ToListAsync();
+            if (stale.Count > 0)
             {
-                var stale = await _context.BannerDismissals
-                    .Where(d => d.BannerId == banner.Id)
-                    .ToListAsync();
-                if (stale.Count > 0)
-                {
-                    _context.BannerDismissals.RemoveRange(stale);
-                }
+                _context.BannerDismissals.RemoveRange(stale);
             }
 
             return await base.UpdateAsync(banner);

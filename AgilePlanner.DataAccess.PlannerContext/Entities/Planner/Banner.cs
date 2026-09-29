@@ -43,10 +43,10 @@ public class Banner
     /// Whether a reader may dismiss this banner for themselves.
     /// </summary>
     /// <remarks>
-    /// FALSE BY DEFAULT, deliberately. A dismissal is permanent for that user and there is no
-    /// way to bring the banner back, so a critical notice that arrives dismissible is one
-    /// somebody can permanently hide from themselves by reflex. Opting in per banner makes that
-    /// a decision rather than an accident.
+    /// FALSE BY DEFAULT, deliberately. A dismissal lasts until the banner is next edited, so a
+    /// critical notice that arrives dismissible is one somebody can hide from themselves by
+    /// reflex and not see again for as long as it stands unchanged. Opting in per banner makes
+    /// that a decision rather than an accident.
     /// </remarks>
     public bool IsDismissible { get; set; }
 
