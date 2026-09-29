@@ -42,6 +42,75 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
 
         /// <summary>
+        /// One past the highest position in use, so a new banner lands at the end of the strip.
+        /// </summary>
+        public async Task<int> NextSortOrderAsync() =>
+            await _dbSet.AnyAsync() ? await _dbSet.MaxAsync(b => b.SortOrder) + 1 : 0;
+
+        /// <summary>
+        /// Rewrites positions from the given order, first to last.
+        /// </summary>
+        /// <remarks>
+        /// Ids the caller did not mention keep their banners but are pushed after the ones that
+        /// were listed, rather than being dropped or silently renumbered to zero. That is the
+        /// behaviour a client which is one banner out of date needs: somebody else adding a
+        /// banner while a drag was in flight should not delete it from the ordering.
+        /// <para>
+        /// Assigned from the INDEX rather than shuffled, so the stored positions are always
+        /// 0..n-1 with no gaps and no ties, and the list cannot drift into an order that depends
+        /// on the id tiebreak.
+        /// </para>
+        /// </remarks>
+        public async Task<bool> ReorderAsync(IReadOnlyList<long> ids)
+        {
+            var all = await _dbSet.ToListAsync();
+            var position = ids
+                .Select((id, index) => (id, index))
+                .ToDictionary(x => x.id, x => x.index);
+
+            foreach (var banner in all)
+            {
+                banner.SortOrder = position.TryGetValue(banner.Id, out var index)
+                    ? index
+                    : ids.Count + all.IndexOf(banner);
+            }
+
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
+        /// <summary>
+        /// Saves a banner, clearing its dismissals when it is no longer dismissible.
+        /// </summary>
+        /// <remarks>
+        /// TURNING THE FLAG OFF HAS TO UNDO THE DISMISSALS ALREADY TAKEN. Without this, a banner
+        /// somebody dismissed while it was optional stays hidden from them after an administrator
+        /// decides it is not optional any more - so the reader who most needs to see it is
+        /// precisely the one who does not. "Not dismissible" has to mean "everyone sees this",
+        /// not "nobody may hide it from here on".
+        /// <para>
+        /// Here rather than in the service so it holds for every caller, and in the same
+        /// SaveChanges as the banner itself so a banner cannot end up saved with its old
+        /// dismissals still standing.
+        /// </para>
+        /// </remarks>
+        public override async Task<Banner> UpdateAsync(Banner banner)
+        {
+            if (!banner.IsDismissible)
+            {
+                var stale = await _context.BannerDismissals
+                    .Where(d => d.BannerId == banner.Id)
+                    .ToListAsync();
+                if (stale.Count > 0)
+                {
+                    _context.BannerDismissals.RemoveRange(stale);
+                }
+            }
+
+            return await base.UpdateAsync(banner);
+        }
+
+        /// <summary>
         /// Records a dismissal, refusing banners that are not dismissible.
         /// </summary>
         /// <remarks>

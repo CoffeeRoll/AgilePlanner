@@ -15,5 +15,7 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<IReadOnlyList<Banner>> GetActiveAsync();
         Task<IReadOnlyList<long>> GetDismissedIdsAsync(Guid userId);
         Task<bool> DismissAsync(long bannerId, Guid userId);
+        Task<int> NextSortOrderAsync();
+        Task<bool> ReorderAsync(IReadOnlyList<long> ids);
     }
 }

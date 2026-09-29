@@ -37,6 +37,12 @@ export const bannersApi = api.injectEndpoints({
       invalidatesTags: ["Banners"],
     }),
 
+    /** The ids in the order they should appear, first to last. */
+    reorderBanners: build.mutation<void, number[]>({
+      query: (ids) => ({ url: "banners/order", method: "PUT", body: { ids } }),
+      invalidatesTags: ["Banners"],
+    }),
+
     /**
      * Hides one banner for the calling user, permanently.
      *
@@ -56,5 +62,6 @@ export const {
   useCreateBannerMutation,
   useUpdateBannerMutation,
   useDeleteBannerMutation,
+  useReorderBannersMutation,
   useDismissBannerMutation,
 } = bannersApi;

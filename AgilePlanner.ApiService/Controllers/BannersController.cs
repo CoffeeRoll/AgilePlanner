@@ -3,6 +3,7 @@ using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Controllers;
@@ -68,6 +69,33 @@ public class BannersController(IBannerService svc, IProjectMemberService members
             return NotFound();
         }
         return error is not null ? Invalid(error) : Ok(banner);
+    }
+
+    /// <summary>
+    /// Sets the order of the strip from a list of ids, first to last.
+    /// </summary>
+    /// <remarks>
+    /// The whole list rather than one moved banner: that is what a drag produces, and it states
+    /// the resulting order outright instead of asking the server to infer it from what the client
+    /// happened to be looking at.
+    /// </remarks>
+    [HttpPut("order")]
+    public async Task<IActionResult> Reorder(ReorderBannersDto dto)
+    {
+        if (!SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
+        if (dto.Ids is null || dto.Ids.Count == 0)
+        {
+            return Invalid("An order needs at least one banner.");
+        }
+        if (dto.Ids.Distinct().Count() != dto.Ids.Count)
+        {
+            return Invalid("The same banner appears more than once in the order.");
+        }
+        await svc.ReorderAsync(dto.Ids);
+        return NoContent();
     }
 
     [HttpDelete("{id:long}")]

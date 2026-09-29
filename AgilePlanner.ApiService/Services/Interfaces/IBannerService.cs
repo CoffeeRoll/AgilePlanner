@@ -17,5 +17,6 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<(BannerDto? Banner, string? Error, bool NotFound)> UpdateAsync(long id, SaveBannerDto dto, string author);
         Task<bool> DeleteAsync(long id);
         Task<bool> DismissAsync(long id, Guid userId);
+        Task<bool> ReorderAsync(IReadOnlyList<long> ids);
     }
 }

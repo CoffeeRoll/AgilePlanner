@@ -35,11 +35,15 @@ export interface BannerDto {
   createdByName: string;
 }
 
-/** The write shape. Server-assigned fields are absent on purpose. */
+/**
+ * The write shape. Server-assigned fields are absent on purpose.
+ *
+ * No `sortOrder`: position is owned by the drag-and-drop ordering and changed only by reordering.
+ * If saving carried a position, editing a banner would move it every time.
+ */
 export interface SaveBannerDto {
   segments: BannerSegmentDto[];
   backgroundColor?: string | null;
   isActive: boolean;
   isDismissible: boolean;
-  sortOrder: number;
 }

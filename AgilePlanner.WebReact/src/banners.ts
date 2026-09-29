@@ -70,6 +70,30 @@ export function segmentColor(segment: BannerSegmentDto, fallback: string): strin
 }
 
 /**
+ * The order after dragging one banner onto another: the dragged one takes the target's place.
+ *
+ * Extracted because the arithmetic is asymmetric and quietly wrong in one direction if you get
+ * it slightly off. Removing the dragged item first shifts every later index down by one, so
+ * "insert at the target's index" means something different dragging DOWN than dragging UP, and
+ * the off-by-one only shows in one of them. Doing the removal before reading the destination
+ * makes both directions the same operation.
+ *
+ * Returns the list unchanged when the drag was a no-op or referred to an id that is not there,
+ * so a stale drag cannot reorder anything.
+ */
+export function moveBanner(ids: number[], draggedId: number, targetId: number): number[] {
+  const from = ids.indexOf(draggedId);
+  const to = ids.indexOf(targetId);
+  if (from < 0 || to < 0 || from === to) {
+    return ids;
+  }
+  const next = [...ids];
+  next.splice(from, 1);
+  next.splice(to, 0, draggedId);
+  return next;
+}
+
+/**
  * Whether a segment contributes anything to render.
  *
  * EMPTY is dropped; WHITESPACE is kept. The distinction is the only way an author can space

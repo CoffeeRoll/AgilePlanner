@@ -246,6 +246,48 @@ public class BannerTests
         Assert.Equal(2, forOther.Count);
     }
 
+    [Fact]
+    public async Task TurningOffDismissibleBringsTheBannerBackForPeopleWhoDismissedIt()
+    {
+        // The reader who most needs to see a notice that has just been made non-optional is
+        // exactly the one who dismissed it while it was optional. Leaving the dismissal standing
+        // makes "not dismissible" mean "nobody may hide it FROM NOW ON", which is not what an
+        // administrator turning the switch off is asking for.
+        var svc = NewService(nameof(TurningOffDismissibleBringsTheBannerBackForPeopleWhoDismissedIt));
+        var dto = Save(Segment("Read this"));
+        dto.IsDismissible = true;
+        var (banner, _) = await svc.CreateAsync(dto, "admin");
+        var reader = Guid.NewGuid();
+        await svc.DismissAsync(banner!.Id, reader);
+        Assert.Empty(await svc.GetVisibleAsync(reader));
+
+        var pinned = Save(Segment("Read this"));
+        pinned.IsDismissible = false;
+        await svc.UpdateAsync(banner.Id, pinned, "admin");
+
+        Assert.Single(await svc.GetVisibleAsync(reader));
+    }
+
+    [Fact]
+    public async Task EditingABannerThatStaysDismissibleLeavesDismissalsAlone()
+    {
+        // The other half of the rule, stated so it cannot change by accident. Only the flag going
+        // FALSE clears dismissals; an administrator fixing a typo does not re-show the notice to
+        // everyone who already dealt with it.
+        var svc = NewService(nameof(EditingABannerThatStaysDismissibleLeavesDismissalsAlone));
+        var dto = Save(Segment("Typo"));
+        dto.IsDismissible = true;
+        var (banner, _) = await svc.CreateAsync(dto, "admin");
+        var reader = Guid.NewGuid();
+        await svc.DismissAsync(banner!.Id, reader);
+
+        var corrected = Save(Segment("Fixed"));
+        corrected.IsDismissible = true;
+        await svc.UpdateAsync(banner.Id, corrected, "admin");
+
+        Assert.Empty(await svc.GetVisibleAsync(reader));
+    }
+
     // ------------------------------------------------------------ visibility
 
     [Fact]
@@ -274,17 +316,65 @@ public class BannerTests
     }
 
     [Fact]
-    public async Task BannersComeBackInDisplayOrder()
+    public async Task NewBannersAppendToTheEndOfTheStrip()
     {
-        var svc = NewService(nameof(BannersComeBackInDisplayOrder));
-        var second = Save(Segment("second")); second.SortOrder = 10;
-        var first = Save(Segment("first")); first.SortOrder = 1;
-        await svc.CreateAsync(second, "admin");
-        await svc.CreateAsync(first, "admin");
+        // A new banner has no position until somebody drags it, and the only answer that does not
+        // surprise anyone is "after the ones already there".
+        var svc = NewService(nameof(NewBannersAppendToTheEndOfTheStrip));
+        await svc.CreateAsync(Save(Segment("first")), "admin");
+        await svc.CreateAsync(Save(Segment("second")), "admin");
+        await svc.CreateAsync(Save(Segment("third")), "admin");
 
         var ordered = await svc.GetVisibleAsync(null);
 
-        Assert.Equal(["first", "second"], ordered.Select(b => b.Segments[0].Text));
+        Assert.Equal(["first", "second", "third"], ordered.Select(b => b.Segments[0].Text));
+    }
+
+    [Fact]
+    public async Task ReorderingSetsTheOrderFromTheIdsGiven()
+    {
+        var svc = NewService(nameof(ReorderingSetsTheOrderFromTheIdsGiven));
+        var (a, _) = await svc.CreateAsync(Save(Segment("a")), "admin");
+        var (b, _) = await svc.CreateAsync(Save(Segment("b")), "admin");
+        var (c, _) = await svc.CreateAsync(Save(Segment("c")), "admin");
+
+        await svc.ReorderAsync([c!.Id, a!.Id, b!.Id]);
+
+        var ordered = await svc.GetVisibleAsync(null);
+        Assert.Equal(["c", "a", "b"], ordered.Select(x => x.Segments[0].Text));
+    }
+
+    [Fact]
+    public async Task EditingABannerDoesNotMoveIt()
+    {
+        // The reason position left the save shape. While the editor carried a sort order, saving
+        // sent whatever it defaulted to, so fixing a typo silently moved the banner.
+        var svc = NewService(nameof(EditingABannerDoesNotMoveIt));
+        var (a, _) = await svc.CreateAsync(Save(Segment("a")), "admin");
+        var (b, _) = await svc.CreateAsync(Save(Segment("b")), "admin");
+        await svc.ReorderAsync([b!.Id, a!.Id]);
+
+        await svc.UpdateAsync(a.Id, Save(Segment("a, corrected")), "admin");
+
+        var ordered = await svc.GetVisibleAsync(null);
+        Assert.Equal(["b", "a, corrected"], ordered.Select(x => x.Segments[0].Text));
+    }
+
+    [Fact]
+    public async Task ReorderingLeavesBannersTheCallerDidNotMentionAfterTheOnesItDid()
+    {
+        // A client one banner out of date - somebody else added one while a drag was in flight -
+        // must not delete it from the ordering or collapse it to the front.
+        var svc = NewService(nameof(ReorderingLeavesBannersTheCallerDidNotMentionAfterTheOnesItDid));
+        var (a, _) = await svc.CreateAsync(Save(Segment("a")), "admin");
+        var (b, _) = await svc.CreateAsync(Save(Segment("b")), "admin");
+        var (unknown, _) = await svc.CreateAsync(Save(Segment("added meanwhile")), "admin");
+
+        await svc.ReorderAsync([b!.Id, a!.Id]);
+
+        var ordered = await svc.GetVisibleAsync(null);
+        Assert.Equal(["b", "a", "added meanwhile"], ordered.Select(x => x.Segments[0].Text));
+        Assert.Contains(ordered, x => x.Id == unknown!.Id);
     }
 
     // --------------------------------------------------------------- editing

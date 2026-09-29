@@ -127,6 +127,40 @@
         }
       }
     },
+    "/api/v1/banners/order": {
+      "put": {
+        "tags": [
+          "Banners"
+        ],
+        "summary": "Sets the order of the strip from a list of ids, first to last.",
+        "description": "The whole list rather than one moved banner: that is what a drag produces, and it states\r\nthe resulting order outright instead of asking the server to infer it from what the client\r\nhappened to be looking at.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderBannersDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderBannersDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderBannersDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/banners/{id}/dismiss": {
       "post": {
         "tags": [
@@ -7170,6 +7204,26 @@
           }
         }
       },
+      "ReorderBannersDto": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        },
+        "description": "The banner ids in the order they should appear, first to last."
+      },
       "ReorderCardDto": {
         "type": "object",
         "properties": {
@@ -7240,14 +7294,6 @@
           "isDismissible": {
             "type": "boolean",
             "description": "Defaults to false so a banner created by a client that omits the field is one nobody\r\ncan permanently hide. See Banner.IsDismissible."
-          },
-          "sortOrder": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
           }
         },
         "description": "The write shape, used for both create and update. Server-assigned fields (id, timestamps,\r\nauthor) are absent on purpose: a client that could set them could rewrite the audit."

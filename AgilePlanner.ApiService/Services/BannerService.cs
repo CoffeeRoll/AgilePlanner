@@ -75,7 +75,9 @@ public partial class BannerService(
             BackgroundColor = NormalizeColor(dto.BackgroundColor),
             IsActive = dto.IsActive,
             IsDismissible = dto.IsDismissible,
-            SortOrder = dto.SortOrder,
+            // Appended, because a new banner has no position until somebody drags it. Assigned
+            // here rather than sent by the client so saving can never move a banner.
+            SortOrder = await _banners.NextSortOrderAsync(),
             CreatedAt = now,
             UpdatedAt = now,
             CreatedByName = author,
@@ -104,7 +106,8 @@ public partial class BannerService(
         existing.BackgroundColor = NormalizeColor(dto.BackgroundColor);
         existing.IsActive = dto.IsActive;
         existing.IsDismissible = dto.IsDismissible;
-        existing.SortOrder = dto.SortOrder;
+        // SortOrder is NOT touched here. Position belongs to the drag-and-drop ordering, and an
+        // edit that carried one would move the banner every time somebody fixed a typo.
         existing.UpdatedAt = DateTimeOffset.UtcNow;
         existing.CreatedByName = author;
 
@@ -113,6 +116,17 @@ public partial class BannerService(
     }
 
     public Task<bool> DeleteAsync(long id) => _banners.DeleteAsync(id);
+
+    /// <summary>
+    /// Rewrites every banner's position from the order the ids arrive in.
+    /// </summary>
+    /// <remarks>
+    /// The whole list rather than one moved banner, because that is what a drag produces and it
+    /// is the only form that cannot leave the order ambiguous. Sending "banner 7 is now third"
+    /// needs the server to reason about what the client was looking at; sending the list states
+    /// the result outright.
+    /// </remarks>
+    public Task<bool> ReorderAsync(IReadOnlyList<long> ids) => _banners.ReorderAsync(ids);
 
     public Task<bool> DismissAsync(long id, Guid userId) => _banners.DismissAsync(id, userId);
 

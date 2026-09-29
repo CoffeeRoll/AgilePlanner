@@ -23,13 +23,15 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
+import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import EditIcon from "@mui/icons-material/Edit";
 import { apiErrorMessage } from "../apiError";
-import { bannerBackground, hasContent } from "../banners";
+import { bannerBackground, hasContent, moveBanner } from "../banners";
 import {
   useCreateBannerMutation,
   useDeleteBannerMutation,
   useGetBannersQuery,
+  useReorderBannersMutation,
   useUpdateBannerMutation,
 } from "../store/api";
 import type { BannerDto, BannerSegmentDto, SaveBannerDto } from "../types";
@@ -42,7 +44,6 @@ const BLANK: SaveBannerDto = {
   // Matches the server default, and for the same reason: a dismissal cannot be undone, so
   // allowing one is a decision an administrator makes rather than the state they fall into.
   isDismissible: false,
-  sortOrder: 0,
 };
 
 /**
@@ -53,9 +54,12 @@ export default function BannerSettings() {
   const [createBanner] = useCreateBannerMutation();
   const [updateBanner] = useUpdateBannerMutation();
   const [deleteBanner] = useDeleteBannerMutation();
+  const [reorderBanners] = useReorderBannersMutation();
 
   const [editing, setEditing] = useState<{ id: number | null; draft: SaveBannerDto } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The banner being dragged, or null. Matches how the board tracks a dragged card. */
+  const [dragged, setDragged] = useState<number | null>(null);
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -101,21 +105,40 @@ export default function BannerSettings() {
             No banners yet. Nothing is shown above the app until one is added and switched on.
           </Typography>
         ) : (
-          <Stack spacing={1}>
-            {banners.map((banner) => (
-              <Row
-                key={banner.id}
-                banner={banner}
-                onEdit={() => setEditing({ id: banner.id, draft: toDraft(banner) })}
-                onToggleActive={() =>
-                  void run(() =>
-                    updateBanner({ id: banner.id, body: { ...toDraft(banner), isActive: !banner.isActive } }).unwrap(),
-                  )
-                }
-                onDelete={() => void run(() => deleteBanner(banner.id).unwrap())}
-              />
-            ))}
-          </Stack>
+          <>
+            {banners.length > 1 && (
+              <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1 }}>
+                Drag a banner by its handle to change the order they appear in.
+              </Typography>
+            )}
+            <Stack spacing={1}>
+              {banners.map((banner) => (
+                <Row
+                  key={banner.id}
+                  banner={banner}
+                  isDragged={dragged === banner.id}
+                  onDragStart={() => setDragged(banner.id)}
+                  onDragEnd={() => setDragged(null)}
+                  onDropHere={() => {
+                    // Read the order from what is on screen, move one banner, send the result.
+                    const ids = banners.map((b) => b.id);
+                    const next = moveBanner(ids, dragged ?? -1, banner.id);
+                    setDragged(null);
+                    if (next !== ids) {
+                      void run(() => reorderBanners(next).unwrap());
+                    }
+                  }}
+                  onEdit={() => setEditing({ id: banner.id, draft: toDraft(banner) })}
+                  onToggleActive={() =>
+                    void run(() =>
+                      updateBanner({ id: banner.id, body: { ...toDraft(banner), isActive: !banner.isActive } }).unwrap(),
+                    )
+                  }
+                  onDelete={() => void run(() => deleteBanner(banner.id).unwrap())}
+                />
+              ))}
+            </Stack>
+          </>
         )}
       </CardContent>
 
@@ -138,17 +161,24 @@ function toDraft(banner: BannerDto): SaveBannerDto {
     backgroundColor: banner.backgroundColor ?? null,
     isActive: banner.isActive,
     isDismissible: banner.isDismissible,
-    sortOrder: banner.sortOrder,
   };
 }
 
 function Row({
   banner,
+  isDragged,
+  onDragStart,
+  onDragEnd,
+  onDropHere,
   onEdit,
   onToggleActive,
   onDelete,
 }: {
   banner: BannerDto;
+  isDragged: boolean;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onDropHere: () => void;
   onEdit: () => void;
   onToggleActive: () => void;
   onDelete: () => void;
@@ -157,8 +187,37 @@ function Row({
   const background = bannerBackground(banner.backgroundColor, theme.palette.background.paper);
 
   return (
-    <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, p: 1 }}>
+    <Box
+      // The whole row is a drop target, but only the handle starts a drag. Making the row itself
+      // draggable would mean a click that drifts a pixel inside the preview begins a reorder
+      // instead of doing nothing, and the switch and buttons live in here too.
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        onDropHere();
+      }}
+      sx={{
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 1,
+        p: 1,
+        opacity: isDragged ? 0.4 : 1,
+      }}
+    >
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+        <Tooltip title="Drag to reorder">
+          {/* The span carries the drag, not the icon: MUI's SvgIcon does not take `draggable`. */}
+          <Box
+            component="span"
+            draggable
+            onDragStart={onDragStart}
+            onDragEnd={onDragEnd}
+            aria-label="Drag to reorder"
+            sx={{ display: "flex", cursor: "grab", color: "text.secondary" }}
+          >
+            <DragIndicatorIcon fontSize="small" />
+          </Box>
+        </Tooltip>
         <Box
           sx={{
             flexGrow: 1,
@@ -318,14 +377,6 @@ function Editor({
             onChange={(e) => onChange({ ...draft, backgroundColor: e.target.value || null })}
             size="small"
             sx={{ width: 140 }}
-          />
-          <TextField
-            label="Order"
-            type="number"
-            value={draft.sortOrder}
-            onChange={(e) => onChange({ ...draft, sortOrder: Number(e.target.value) || 0 })}
-            size="small"
-            sx={{ width: 100 }}
           />
           <FormControlLabel
             control={

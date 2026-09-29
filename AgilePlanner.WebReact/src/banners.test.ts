@@ -5,6 +5,7 @@ import {
   hasContent,
   isHexColor,
   isInternalHref,
+  moveBanner,
   segmentColor,
 } from "./banners";
 import type { BannerSegmentDto } from "./types";
@@ -96,6 +97,38 @@ describe("segmentColor", () => {
     for (const bad of ["", "   ", "#", "red", "rgb(0,0,0)"]) {
       expect(segmentColor(segment({ color: bad }), "#111")).toBe("#111");
     }
+  });
+});
+
+describe("moveBanner", () => {
+  it("moves a banner down into the target's place", () => {
+    expect(moveBanner([1, 2, 3], 1, 3)).toEqual([2, 3, 1]);
+  });
+
+  it("moves a banner up into the target's place", () => {
+    // The direction the off-by-one hides in. Removing the dragged item first shifts every later
+    // index down by one, so an implementation that reads the destination BEFORE removing is
+    // correct going up and one short going down, or the reverse.
+    expect(moveBanner([1, 2, 3], 3, 1)).toEqual([3, 1, 2]);
+  });
+
+  it("moves between neighbours in both directions", () => {
+    expect(moveBanner([1, 2, 3], 1, 2)).toEqual([2, 1, 3]);
+    expect(moveBanner([1, 2, 3], 2, 1)).toEqual([2, 1, 3]);
+  });
+
+  it("keeps every banner, so a drag can never lose one", () => {
+    const before = [4, 7, 1, 9];
+    const after = moveBanner(before, 7, 9);
+    expect([...after].sort()).toEqual([...before].sort());
+    expect(after).toHaveLength(before.length);
+  });
+
+  it("does nothing for a no-op or a stale drag", () => {
+    // A banner somebody else deleted while the drag was in flight must not reshuffle the rest.
+    expect(moveBanner([1, 2, 3], 2, 2)).toEqual([1, 2, 3]);
+    expect(moveBanner([1, 2, 3], 99, 2)).toEqual([1, 2, 3]);
+    expect(moveBanner([1, 2, 3], 2, 99)).toEqual([1, 2, 3]);
   });
 });
 
