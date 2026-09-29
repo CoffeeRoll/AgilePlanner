@@ -127,21 +127,30 @@ public class BannerTests
     // -------------------------------------------------------------- segments
 
     [Fact]
-    public async Task DropsBlankSegmentsButRefusesABannerWithNothingLeft()
+    public async Task DropsEmptySegmentsButKeepsWhitespaceOnesAsSeparators()
     {
-        // A trailing empty row is the normal state of a list being filled in, so it is dropped
-        // rather than reported. A banner of nothing but empty rows is a different thing: it would
-        // render as an empty coloured strip nobody could explain.
-        var svc = NewService(nameof(DropsBlankSegmentsButRefusesABannerWithNothingLeft));
+        // The distinction the whole spacing behaviour rests on. An untouched row is EMPTY and
+        // disappears; a row holding a space is a SEPARATOR somebody typed on purpose, and
+        // dropping it is what ran every segment together.
+        var svc = NewService(nameof(DropsEmptySegmentsButKeepsWhitespaceOnesAsSeparators));
 
         var (kept, keptError) = await svc.CreateAsync(
-            Save(Segment("Real text"), Segment("   "), Segment("")), "admin");
+            Save(Segment("Real text"), Segment(" "), Segment("")), "admin");
         Assert.Null(keptError);
-        Assert.Single(kept!.Segments);
+        Assert.Equal(["Real text", " "], kept!.Segments.Select(s => s.Text));
+    }
 
-        var (empty, emptyError) = await svc.CreateAsync(Save(Segment("  "), Segment("")), "admin");
-        Assert.Null(empty);
-        Assert.NotNull(emptyError);
+    [Fact]
+    public async Task RefusesABannerThatIsNothingButSpaces()
+    {
+        // A coloured strip with nothing readable in it is not a notice, and nobody looking at it
+        // could say what it was for.
+        var svc = NewService(nameof(RefusesABannerThatIsNothingButSpaces));
+
+        var (banner, error) = await svc.CreateAsync(Save(Segment("  "), Segment("")), "admin");
+
+        Assert.Null(banner);
+        Assert.NotNull(error);
     }
 
     [Fact]
@@ -168,13 +177,15 @@ public class BannerTests
     }
 
     [Fact]
-    public async Task TrimsSegmentText()
+    public async Task KeepsTheSpacesAnAuthorTypedAroundASegment()
     {
-        var svc = NewService(nameof(TrimsSegmentText));
+        // Segments are separate fields, so the gap between two of them can only be typed at the
+        // end of one or the start of the next. Trimming here is what crushed them together.
+        var svc = NewService(nameof(KeepsTheSpacesAnAuthorTypedAroundASegment));
 
-        var (banner, _) = await svc.CreateAsync(Save(Segment("  padded  ")), "admin");
+        var (banner, _) = await svc.CreateAsync(Save(Segment("Maintenance "), Segment("Saturday")), "admin");
 
-        Assert.Equal("padded", banner!.Segments[0].Text);
+        Assert.Equal(["Maintenance ", "Saturday"], banner!.Segments.Select(s => s.Text));
     }
 
     // ------------------------------------------------------------- dismissal

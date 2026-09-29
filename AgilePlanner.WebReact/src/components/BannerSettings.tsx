@@ -25,7 +25,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import EditIcon from "@mui/icons-material/Edit";
 import { apiErrorMessage } from "../apiError";
-import { hasContent } from "../banners";
+import { bannerBackground, hasContent } from "../banners";
 import {
   useCreateBannerMutation,
   useDeleteBannerMutation,
@@ -154,7 +154,7 @@ function Row({
   onDelete: () => void;
 }) {
   const theme = useTheme();
-  const background = banner.backgroundColor || theme.palette.background.paper;
+  const background = bannerBackground(banner.backgroundColor, theme.palette.background.paper);
 
   return (
     <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, p: 1 }}>
@@ -216,7 +216,7 @@ function Editor({
   onSave: () => void;
 }) {
   const theme = useTheme();
-  const background = draft.backgroundColor || theme.palette.background.paper;
+  const background = bannerBackground(draft.backgroundColor, theme.palette.background.paper);
   const setSegment = (i: number, patch: Partial<BannerSegmentDto>) =>
     onChange({ ...draft, segments: draft.segments.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
 
@@ -238,9 +238,9 @@ function Editor({
             color: theme.palette.getContrastText(background),
           }}
         >
-          <Typography variant="body2" component="div">
-            {/* The preview uses the same renderer as the real strip, so what is shown here is
-                what users get rather than an approximation that can drift. */}
+          <Typography variant="body2" component="div" sx={{ textAlign: "center" }}>
+            {/* The preview uses the same renderer, colours and alignment as the real strip, so
+                what is shown here is what users get rather than something close to it. */}
             <BannerSegments
               segments={draft.segments.filter(hasContent)}
               fallbackColor={theme.palette.getContrastText(background)}
@@ -313,6 +313,7 @@ function Editor({
           <TextField
             label="Background"
             placeholder="#fff4e5"
+            helperText="Hex only"
             value={draft.backgroundColor ?? ""}
             onChange={(e) => onChange({ ...draft, backgroundColor: e.target.value || null })}
             size="small"

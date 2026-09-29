@@ -146,11 +146,15 @@ public partial class BannerService(
         var segments = new List<BannerSegment>();
         foreach (var s in dto.Segments ?? new List<BannerSegmentDto>())
         {
-            var text = (s.Text ?? string.Empty).Trim();
+            // NOT trimmed, deliberately. Each segment is its own field, so the space BETWEEN two
+            // of them has to be typed at the end of one or the start of the next. Trimming deleted
+            // exactly those characters and ran every segment together with no way to separate them.
+            //
+            // An EMPTY segment is still dropped, because that is the row nobody has filled in yet.
+            // A whitespace one is kept, because that is a separator somebody typed on purpose.
+            var text = s.Text ?? string.Empty;
             if (text.Length == 0)
             {
-                // Dropped rather than refused: a half-filled row at the end of the editor is the
-                // normal state of a list being written, not a mistake worth reporting.
                 continue;
             }
             if (text.Length > MaxSegmentLength)
@@ -173,7 +177,9 @@ public partial class BannerService(
             segments.Add(new BannerSegment { Text = text, Color = color, Href = href, Bold = s.Bold });
         }
 
-        if (segments.Count == 0)
+        // At least one segment has to carry something other than spaces, or the banner is a
+        // coloured strip with nothing in it that nobody could explain.
+        if (!segments.Any(x => x.Text.Trim().Length > 0))
         {
             return (null, "A banner needs at least one segment of text.");
         }

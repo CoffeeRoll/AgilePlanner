@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { externalLinkProps, hasContent, isInternalHref, segmentColor } from "./banners";
+import {
+  bannerBackground,
+  externalLinkProps,
+  hasContent,
+  isHexColor,
+  isInternalHref,
+  segmentColor,
+} from "./banners";
 import type { BannerSegmentDto } from "./types";
 
 /**
@@ -47,6 +54,32 @@ describe("externalLinkProps", () => {
   });
 });
 
+describe("bannerBackground", () => {
+  it("survives a colour being typed one character at a time", () => {
+    // THE REGRESSION. The colour field is bound live, so its value passes through "#" on the way
+    // to "#c62828". MUI's getContrastText throws on "#", and a throw during render unmounted the
+    // whole app: typing the first character of any colour blanked the entire page.
+    for (const partial of ["#", "", "   ", "#ggg", "red", "rgb(255,0,0)"]) {
+      expect(bannerBackground(partial, "#ffffff")).toBe("#ffffff");
+    }
+  });
+
+  it("uses a complete hex colour once there is one", () => {
+    expect(bannerBackground("#c62828", "#ffffff")).toBe("#c62828");
+    expect(bannerBackground("#fff", "#ffffff")).toBe("#fff");
+    expect(bannerBackground("  #fff  ", "#ffffff")).toBe("#fff");
+  });
+
+  it("agrees with the server about what a colour is", () => {
+    // Same shape the service enforces on save, so a value cannot render one way and be refused
+    // when it is stored.
+    expect(isHexColor("#c62828")).toBe(true);
+    expect(isHexColor("#FFF")).toBe(true);
+    expect(isHexColor("#fff; background-image: url(x)")).toBe(false);
+    expect(isHexColor(null)).toBe(false);
+  });
+});
+
 describe("segmentColor", () => {
   it("prefers the segment's own colour", () => {
     expect(segmentColor(segment({ color: "#c62828" }), "#000")).toBe("#c62828");
@@ -57,20 +90,22 @@ describe("segmentColor", () => {
     expect(segmentColor(segment({ color: null }), "#111")).toBe("#111");
   });
 
-  it("treats an empty or blank colour as absent", () => {
-    // The editor writes null when a field is cleared, but a banner posted by hand can carry "",
-    // and an empty colour reaches CSS as a declaration with no value.
-    expect(segmentColor(segment({ color: "" }), "#111")).toBe("#111");
-    expect(segmentColor(segment({ color: "   " }), "#111")).toBe("#111");
+  it("falls back for anything that is not a hex colour", () => {
+    // Including the half-typed values the editor produces, which would otherwise reach CSS as a
+    // declaration with no usable value.
+    for (const bad of ["", "   ", "#", "red", "rgb(0,0,0)"]) {
+      expect(segmentColor(segment({ color: bad }), "#111")).toBe("#111");
+    }
   });
 });
 
 describe("hasContent", () => {
-  it("ignores segments that are only whitespace", () => {
-    // Matches what the server drops on save, so the editor's preview shows what will be stored
-    // rather than the gap left by a row being typed into.
+  it("drops an untouched row but keeps a space somebody typed", () => {
+    // The distinction that makes spacing possible at all. Each segment is its own field, so the
+    // gap between two of them has to be typed at the end of one or the start of the next. A
+    // whitespace segment is a separator; only a truly empty one is a row nobody filled in.
     expect(hasContent(segment({ text: "" }))).toBe(false);
-    expect(hasContent(segment({ text: "   " }))).toBe(false);
+    expect(hasContent(segment({ text: " " }))).toBe(true);
     expect(hasContent(segment({ text: "Real" }))).toBe(true);
   });
 });

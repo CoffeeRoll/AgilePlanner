@@ -7,6 +7,31 @@
 import type { BannerSegmentDto } from "./types";
 
 /**
+ * The same shape the server enforces: #rgb or #rrggbb, nothing else.
+ *
+ * Restated here rather than imported because the two run at different moments. The server checks
+ * a banner being SAVED; this checks a value being TYPED, which passes through "#", "#c", "#c6"
+ * on its way to "#c62828" and must survive every one of them.
+ */
+const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+export function isHexColor(value: string | null | undefined): boolean {
+  return typeof value === "string" && HEX.test(value.trim());
+}
+
+/**
+ * The background to paint, given whatever is currently in the colour field.
+ *
+ * THIS GUARD IS NOT COSMETIC. MUI's getContrastText throws on a colour it cannot parse, and
+ * "#" alone is one of those - so binding a colour field straight to it meant typing the first
+ * character of any colour threw during render and blanked the entire page. An unparseable value
+ * has to resolve to something paintable rather than reach MUI at all.
+ */
+export function bannerBackground(value: string | null | undefined, fallback: string): string {
+  return isHexColor(value) ? (value as string).trim() : fallback;
+}
+
+/**
  * Whether a link stays inside the app.
  *
  * Internal links go through the router, so following one does not reload the whole SPA. Getting
@@ -36,20 +61,22 @@ export function externalLinkProps(): { target: string; rel: string } {
 /**
  * The colour a segment renders in: its own, or the strip's derived foreground.
  *
- * An empty string is treated as absent. The editor writes null when a field is cleared, but a
- * banner saved before that, or one posted by hand, can carry "".
+ * Anything that is not a hex colour falls back rather than reaching CSS, which keeps the
+ * half-typed values the editor produces from rendering as an empty declaration, and agrees with
+ * the server about what a colour is.
  */
 export function segmentColor(segment: BannerSegmentDto, fallback: string): string {
-  return segment.color && segment.color.trim() ? segment.color : fallback;
+  return isHexColor(segment.color) ? (segment.color as string).trim() : fallback;
 }
 
 /**
  * Whether a segment contributes anything to render.
  *
- * Used for the editor's live preview, which would otherwise show the gap left by a row somebody
- * is still typing into. The server applies the same rule when saving, dropping blank segments
- * rather than refusing the banner.
+ * EMPTY is dropped; WHITESPACE is kept. The distinction is the only way an author can space
+ * segments apart, because each one is its own field and the gap between two of them has to be
+ * typed somewhere. A row nobody has touched yet is empty and disappears from the preview; a row
+ * holding a deliberate space is a separator and survives. The server applies the same rule.
  */
 export function hasContent(segment: BannerSegmentDto): boolean {
-  return segment.text.trim().length > 0;
+  return segment.text.length > 0;
 }

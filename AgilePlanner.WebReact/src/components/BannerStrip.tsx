@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Box, IconButton, Link, Tooltip, Typography, useTheme } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { Link as RouterLink } from "react-router-dom";
-import { externalLinkProps, isInternalHref, segmentColor } from "../banners";
+import { bannerBackground, externalLinkProps, isInternalHref, segmentColor } from "../banners";
 import { useDismissBannerMutation, useGetVisibleBannersQuery } from "../store/api";
 import type { BannerDto, BannerSegmentDto } from "../types";
 
@@ -56,7 +56,7 @@ function BannerRow({ banner }: { banner: BannerDto }) {
   const theme = useTheme();
   const [dismiss, { isLoading: dismissing }] = useDismissBannerMutation();
 
-  const background = banner.backgroundColor || theme.palette.background.paper;
+  const background = bannerBackground(banner.backgroundColor, theme.palette.background.paper);
   // An administrator picks the background; nobody picks a foreground for the segments that did
   // not set one. Deriving it means a dark background does not produce dark-on-dark text, which is
   // the failure that makes a colour picker feel broken.
@@ -66,18 +66,18 @@ function BannerRow({ banner }: { banner: BannerDto }) {
     <Box
       role="status"
       sx={{
+        position: "relative",
         backgroundColor: background,
         color: foreground,
-        px: 2,
+        // Room on BOTH sides for the dismiss control, so centred text is centred in the strip
+        // rather than pushed left by a button that only some banners have.
+        px: 6,
         py: 0.75,
-        display: "flex",
-        alignItems: "center",
-        gap: 1,
         borderTop: 1,
         borderColor: "divider",
       }}
     >
-      <Typography variant="body2" sx={{ flexGrow: 1, minWidth: 0 }}>
+      <Typography variant="body2" sx={{ textAlign: "center" }}>
         <BannerSegments segments={banner.segments} fallbackColor={foreground} />
       </Typography>
 
@@ -89,7 +89,8 @@ function BannerRow({ banner }: { banner: BannerDto }) {
               aria-label="Dismiss notice"
               disabled={dismissing}
               onClick={() => void dismiss(banner.id)}
-              sx={{ color: "inherit" }}
+              // Out of flow, so it cannot shift the centred text off centre.
+              sx={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", color: "inherit" }}
             >
               <CloseIcon fontSize="small" />
             </IconButton>
@@ -130,6 +131,9 @@ function Segment({
   const style = {
     color: segmentColor(segment, fallbackColor),
     fontWeight: segment.bold ? 600 : undefined,
+    // Spaces an author typed at either end of a segment are how segments get separated, and HTML
+    // would otherwise collapse a leading or trailing one away at the element boundary.
+    whiteSpace: "pre-wrap" as const,
   };
 
   if (!segment.href) {
