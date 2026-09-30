@@ -41,6 +41,7 @@ import {
   useSetUserPermissionsMutation,
 } from "../store/api";
 import type { PluginStateDto, UserDto } from "../types";
+import BannerSettings from "../components/BannerSettings";
 import LinkTypesSettings from "../components/LinkTypesSettings";
 import SystemHealthSettings from "../components/SystemHealthSettings";
 import PluginSettingsDialog from "../components/PluginSettingsDialog";
@@ -91,6 +92,7 @@ export default function SystemSettingsPage() {
         <Tab label="Users" />
         <Tab label="Link types" />
         <Tab label="System health" />
+        <Tab label="Banners" />
       </Tabs>
 
       {/* Settings live behind the gear on each row rather than on a tab of their own. The tab
@@ -105,6 +107,8 @@ export default function SystemSettingsPage() {
           on lives inside it, and a tab that only appears once the thing is enabled leaves nowhere
           to enable it from (Specs/Telemetry.md section 11). */}
       {tab === 3 && <SystemHealthSettings />}
+      {/* Notices shown to every user beneath the navigation bar (AP-24). */}
+      {tab === 4 && <BannerSettings />}
     </Box>
   );
 }

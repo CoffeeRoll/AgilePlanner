@@ -47,6 +47,7 @@ import { pluginNavItems } from "../plugin-registry";
 import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
 import QuickSearch from "./QuickSearch";
+import BannerStrip from "./BannerStrip";
 import { prefKeys } from "../prefs";
 import { readPref, writePref } from "../storage";
 
@@ -58,6 +59,10 @@ const LAST_PROJECT_KEY = prefKeys.sidebarProject;
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  // The banner strip is part of the FIXED top bar, so everything below it is cleared by
+  // spacers rather than by document flow. The strip reports its height as banners are added,
+  // dismissed, or wrap on a narrow window; a fixed guess would overlap or gap the page.
+  const [bannerHeight, setBannerHeight] = useState(0);
   // Desktop-only icon-rail collapse (mobile always shows the full temporary drawer).
   const [collapsed, setCollapsed] = useState(() => readPref(prefKeys.sidebarCollapsed) === "1");
   const toggleCollapsed = () =>
@@ -115,6 +120,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <SystemSettingsButton />
           <UserMenu />
         </Toolbar>
+        {/* Directly below the navigation bar and spanning the full width, because it is
+            inside the bar rather than beside the content (AP-24). */}
+        <BannerStrip onHeightChange={setBannerHeight} />
       </AppBar>
 
       <Box component="nav" sx={{ width: { md: drawerWidth }, flexShrink: { md: 0 } }}>
@@ -143,8 +151,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             },
           }}
         >
-          {/* Spacer so the sidebar starts below the fixed top bar. */}
+          {/* Spacer so the sidebar starts below the fixed top bar and its banners. */}
           <Toolbar />
+          <Box sx={{ height: bannerHeight }} />
           <SidebarContent collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onNavigate={() => {}} />
         </Drawer>
       </Box>
@@ -158,8 +167,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           transition: (t) => t.transitions.create("width", { duration: t.transitions.duration.shorter }),
         }}
       >
-        {/* Spacer so content clears the fixed top bar. */}
+        {/* Spacer so content clears the fixed top bar and its banners. */}
         <Toolbar />
+        <Box sx={{ height: bannerHeight }} />
         {children}
       </Box>
     </Box>

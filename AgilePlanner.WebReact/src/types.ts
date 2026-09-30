@@ -11,6 +11,7 @@
  * works and is clearer in new code; importing from here stays correct.
  */
 
+export * from "./types/banners";
 export * from "./types/boards";
 export * from "./types/cards";
 export * from "./types/health";

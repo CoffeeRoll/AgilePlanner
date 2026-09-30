@@ -111,6 +111,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<LinkType> LinkTypes { get; set; }
 
+        public DbSet<Banner> Banners { get; set; }
+
         public DbSet<WorkflowState> WorkflowStates { get; set; }
 
         public DbSet<ResourceRef> ResourceRefs { get; set; }
@@ -174,6 +176,17 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                     .OnDelete(DeleteBehavior.Cascade);
                 // The dashboard reads one user's stars at a time.
                 b.HasIndex(f => f.UserId);
+            });
+
+            // A banner's segments live in one JSON column rather than a child table. They are
+            // only ever read and written with the banner that owns them, never queried across
+            // banners, so a table would buy a join and an ordering column for nothing.
+            modelBuilder.Entity<Banner>(b =>
+            {
+                b.OwnsMany(x => x.Segments, s => s.ToJson());
+                // The strip is read in one query on every page load, filtered to the active
+                // banners and ordered for display.
+                b.HasIndex(x => new { x.IsActive, x.SortOrder });
             });
 
             // Reference graph: nodes are deduplicated per project by canonical URI, and edges
