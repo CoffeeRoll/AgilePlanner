@@ -7,6 +7,17 @@ namespace AgilePlanner.Dtos.Planner
     {
         public long Id { get; set; }
 
+        /// <summary>
+        /// The project this banner belongs to, or null for an instance-wide one.
+        /// </summary>
+        public long? ProjectId { get; set; }
+
+        /// <summary>
+        /// The project's short key, for the marker that tells a reader a notice is not
+        /// instance-wide. Null on a system banner.
+        /// </summary>
+        public string? ProjectKey { get; set; }
+
         public List<BannerSegmentDto> Segments { get; set; } = new();
 
         public string? BackgroundColor { get; set; }

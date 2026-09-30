@@ -54,6 +54,7 @@ import { projectTypeLabel } from "../labels";
 import { useDebounced } from "../hooks/useDebounced";
 import UserAvatar from "../components/UserAvatar";
 import ProgramChildrenManager from "../components/ProgramChildrenManager";
+import BannerSettings from "../components/BannerSettings";
 import CardTypesSettings from "../components/CardTypesSettings";
 import { assignedKeyNotice, duplicateNameNotice, takenKeyNotice } from "../projectIdentity";
 import ExportTasksDialog from "../components/transfer/ExportTasksDialog";
@@ -285,6 +286,7 @@ export default function ProjectSettingsPage() {
         <Tab label="Members" />
         <Tab label="Workflows" />
         <Tab label="Card types" />
+        <Tab label="Banners" />
         <Tab label="Import & export" />
         <Tab label="Danger zone" />
       </Tabs>
@@ -641,9 +643,14 @@ export default function ProjectSettingsPage() {
       {/* Card types */}
       {tab === 4 && <CardTypesSettings projectId={projectId} onError={(m) => setError(m)} />}
 
+      {/* Notices for people viewing THIS project, shown below the navigation bar and marked with
+          the project key so a reader can tell them from instance-wide ones (AP-24). The same
+          component serves System settings; it only needs to be told the scope. */}
+      {tab === 5 && <BannerSettings projectId={projectId} />}
+
       {/* Import & export: the whole project. The other two places that export - a planning
           bucket and a search - live where that set of work already is. */}
-      {tab === 5 && (
+      {tab === 6 && (
         <Stack spacing={2} sx={{ maxWidth: 520 }}>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
             An export is a JSON file of this project's work items, carrying no project assignment, so
@@ -688,7 +695,7 @@ export default function ProjectSettingsPage() {
       />
 
       {/* Danger zone */}
-      {tab === 6 && (
+      {tab === 7 && (
         <Box sx={{ maxWidth: 520, border: 1, borderColor: "error.light", borderRadius: 1, p: 2 }}>
           <Typography
             variant="body2"

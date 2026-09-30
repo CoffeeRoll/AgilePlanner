@@ -29,10 +29,15 @@ import { apiErrorMessage } from "../apiError";
 import { bannerBackground, hasContent, moveBanner } from "../banners";
 import {
   useCreateBannerMutation,
+  useCreateProjectBannerMutation,
   useDeleteBannerMutation,
+  useDeleteProjectBannerMutation,
   useGetBannersQuery,
+  useGetProjectBannersQuery,
   useReorderBannersMutation,
+  useReorderProjectBannersMutation,
   useUpdateBannerMutation,
+  useUpdateProjectBannerMutation,
 } from "../store/api";
 import type { BannerDto, BannerSegmentDto, SaveBannerDto } from "../types";
 import { BannerSegments } from "./BannerStrip";
@@ -47,14 +52,42 @@ const BLANK: SaveBannerDto = {
 };
 
 /**
- * System banners: notices shown to every user beneath the navigation bar (AP-24).
+ * Banners: notices shown beneath the navigation bar (AP-24).
+ *
+ * One component for both scopes. Pass a `projectId` for a project's banners, or nothing for the
+ * instance-wide ones. The two differ only in which routes they call and who may call them; the
+ * editor, the drag ordering, the preview and the validation messages are identical, and keeping
+ * two copies of all that in step is a worse problem than one component that knows its scope.
  */
-export default function BannerSettings() {
-  const { data: banners = [] } = useGetBannersQuery();
-  const [createBanner] = useCreateBannerMutation();
-  const [updateBanner] = useUpdateBannerMutation();
-  const [deleteBanner] = useDeleteBannerMutation();
-  const [reorderBanners] = useReorderBannersMutation();
+export default function BannerSettings({ projectId }: { projectId?: number }) {
+  const scoped = projectId !== undefined;
+
+  // Both queries are declared because hooks cannot be called conditionally; `skip` means only the
+  // one for this scope is actually fetched.
+  const systemBanners = useGetBannersQuery(undefined, { skip: scoped });
+  const projectBanners = useGetProjectBannersQuery(projectId ?? 0, { skip: !scoped });
+  const banners = (scoped ? projectBanners.data : systemBanners.data) ?? [];
+
+  const [createSystemBanner] = useCreateBannerMutation();
+  const [updateSystemBanner] = useUpdateBannerMutation();
+  const [deleteSystemBanner] = useDeleteBannerMutation();
+  const [reorderSystemBanners] = useReorderBannersMutation();
+  const [createScopedBanner] = useCreateProjectBannerMutation();
+  const [updateScopedBanner] = useUpdateProjectBannerMutation();
+  const [deleteScopedBanner] = useDeleteProjectBannerMutation();
+  const [reorderScopedBanners] = useReorderProjectBannersMutation();
+
+  // One place that knows which scope is in play, so nothing below has to.
+  const createBanner = (body: SaveBannerDto) =>
+    scoped ? createScopedBanner({ projectId: projectId!, body }).unwrap() : createSystemBanner(body).unwrap();
+  const updateBanner = (id: number, body: SaveBannerDto) =>
+    scoped
+      ? updateScopedBanner({ projectId: projectId!, id, body }).unwrap()
+      : updateSystemBanner({ id, body }).unwrap();
+  const deleteBanner = (id: number) =>
+    scoped ? deleteScopedBanner({ projectId: projectId!, id }).unwrap() : deleteSystemBanner(id).unwrap();
+  const reorderBanners = (ids: number[]) =>
+    scoped ? reorderScopedBanners({ projectId: projectId!, ids }).unwrap() : reorderSystemBanners(ids).unwrap();
 
   const [editing, setEditing] = useState<{ id: number | null; draft: SaveBannerDto } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,9 +109,7 @@ export default function BannerSettings() {
   const save = async () => {
     if (!editing) return;
     const { id, draft } = editing;
-    const ok = await run(() =>
-      id === null ? createBanner(draft).unwrap() : updateBanner({ id, body: draft }).unwrap(),
-    );
+    const ok = await run(() => (id === null ? createBanner(draft) : updateBanner(id, draft)));
     if (ok) setEditing(null);
   };
 
@@ -86,7 +117,11 @@ export default function BannerSettings() {
     <Card>
       <CardHeader
         title="Banners"
-        subheader="Notices shown to everyone, directly below the navigation bar"
+        subheader={
+          scoped
+            ? "Notices shown to everyone viewing this project, below the navigation bar"
+            : "Notices shown to everyone, directly below the navigation bar"
+        }
         action={
           <Button startIcon={<AddIcon />} onClick={() => setEditing({ id: null, draft: structuredClone(BLANK) })}>
             New banner
@@ -103,6 +138,7 @@ export default function BannerSettings() {
         {banners.length === 0 ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
             No banners yet. Nothing is shown above the app until one is added and switched on.
+            {scoped && " Project banners appear only while somebody is viewing this project."}
           </Typography>
         ) : (
           <>
@@ -125,16 +161,14 @@ export default function BannerSettings() {
                     const next = moveBanner(ids, dragged ?? -1, banner.id);
                     setDragged(null);
                     if (next !== ids) {
-                      void run(() => reorderBanners(next).unwrap());
+                      void run(() => reorderBanners(next));
                     }
                   }}
                   onEdit={() => setEditing({ id: banner.id, draft: toDraft(banner) })}
                   onToggleActive={() =>
-                    void run(() =>
-                      updateBanner({ id: banner.id, body: { ...toDraft(banner), isActive: !banner.isActive } }).unwrap(),
-                    )
+                    void run(() => updateBanner(banner.id, { ...toDraft(banner), isActive: !banner.isActive }))
                   }
-                  onDelete={() => void run(() => deleteBanner(banner.id).unwrap())}
+                  onDelete={() => void run(() => deleteBanner(banner.id))}
                 />
               ))}
             </Stack>

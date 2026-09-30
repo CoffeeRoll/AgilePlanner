@@ -10,8 +10,22 @@
         "tags": [
           "Banners"
         ],
-        "summary": "The banners eligible to be shown: active, in display order.",
-        "description": "Dismissals are applied in the browser, not here. They are per-browser reading state, so\r\nthere is nothing for the server to filter by.",
+        "summary": "The banners eligible to be shown: the instance-wide ones, plus the given project's.",
+        "description": "    projectId is the project the reader is LOOKING AT, not one they belong\r\n    to. A project's notices appear only while that project is in view, so somebody in several\r\n    projects does not accumulate a strip of everybody's announcements on the dashboard.\r\n    ACCESS IS CHECKED rather than assumed. Without it, passing any project id would disclose\r\nthat project's notices to anybody signed in. An id the caller cannot reach is ignored\r\nrather than refused, which answers the same way for \"no such project\" and \"not yours\" and\r\nstill returns the instance-wide banners the page needs.\r\n    Dismissals are applied in the browser, not here: they are per-browser reading state, so\r\nthere is nothing for the server to filter by.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -24,7 +38,7 @@
         "tags": [
           "Banners"
         ],
-        "summary": "Every banner, active or not, for the administration list.",
+        "summary": "Every instance-wide banner, active or not, for the administration list.",
         "responses": {
           "200": {
             "description": "OK"
@@ -133,7 +147,7 @@
         "tags": [
           "Banners"
         ],
-        "summary": "Sets the order of the strip from a list of ids, first to last.",
+        "summary": "Sets the order of the instance-wide banners from a list of ids, first to last.",
         "description": "The whole list rather than one moved banner: that is what a drag produces, and it states\r\nthe resulting order outright instead of asking the server to infer it from what the client\r\nhappened to be looking at.",
         "requestBody": {
           "content": {
@@ -2374,6 +2388,204 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/banners": {
+      "get": {
+        "tags": [
+          "ProjectBanners"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ProjectBanners"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBannerDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBannerDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBannerDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/banners/{id}": {
+      "put": {
+        "tags": [
+          "ProjectBanners"
+        ],
+        "summary": "Saves one of this project's banners.",
+        "description": "The service refuses an id outside this project, which is the check that stops a project\r\nadmin editing a system banner or another project's by reaching their own route with its id.\r\nIt answers \"not found\" rather than \"forbidden\", because from inside this scope it is not\r\nthere, and the alternative confirms which ids exist elsewhere.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBannerDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBannerDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBannerDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ProjectBanners"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/banners/order": {
+      "put": {
+        "tags": [
+          "ProjectBanners"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderBannersDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderBannersDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderBannersDto"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -8269,6 +8481,9 @@
     },
     {
       "name": "Programs"
+    },
+    {
+      "name": "ProjectBanners"
     },
     {
       "name": "Project"

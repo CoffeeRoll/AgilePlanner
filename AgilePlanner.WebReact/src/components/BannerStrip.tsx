@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Box, IconButton, Link, Tooltip, Typography, useTheme } from "@mui/material";
+import { Box, Chip, IconButton, Link, Tooltip, Typography, useTheme } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useLocation } from "react-router-dom";
 import {
+  activeProjectId,
   bannerBackground,
   dismissBanner,
   externalLinkProps,
@@ -31,7 +32,10 @@ export default function BannerStrip({
 }: {
   onHeightChange?: (height: number) => void;
 }) {
-  const { data: published } = useGetVisibleBannersQuery();
+  // The project in view, from the URL. AppLayout wraps <Routes> rather than sitting inside one,
+  // so useParams sees nothing here and the path is the only thing that knows.
+  const projectId = activeProjectId(useLocation().pathname);
+  const { data: published } = useGetVisibleBannersQuery(projectId);
   // Dismissals live in this browser, not in the database. A dismissal is a reading convenience
   // of the same kind as a collapsed sidebar, and keying it by the banner's `updatedAt` is what
   // makes an edited banner reappear without anything server-side to clear.
@@ -103,6 +107,24 @@ function BannerRow({ banner, onHide }: { banner: BannerDto; onHide: () => void }
       }}
     >
       <Typography variant="body2" sx={{ textAlign: "center" }}>
+        {banner.projectKey && (
+          // Says plainly that this notice is one project's, not the deployment's. Inline rather
+          // than pinned to an edge so it travels with the centred text instead of sitting alone
+          // on the far side of the strip.
+          <Chip
+            component="span"
+            size="small"
+            label={banner.projectKey}
+            sx={{
+              mr: 1,
+              height: 18,
+              color: "inherit",
+              borderColor: "currentColor",
+              verticalAlign: "text-bottom",
+            }}
+            variant="outlined"
+          />
+        )}
         <BannerSegments segments={banner.segments} fallbackColor={foreground} />
       </Typography>
 

@@ -80,6 +80,26 @@ export function bannerBackground(value: string | null | undefined, fallback: str
 }
 
 /**
+ * The project the reader is currently looking at, from the URL, or null on a page that is not
+ * inside a project.
+ *
+ * Read from the path rather than from route params because the banner strip lives in AppLayout,
+ * which wraps <Routes> rather than sitting inside one, so useParams sees nothing there.
+ *
+ * A project banner is shown only while its project is in view, so getting this wrong is not
+ * cosmetic in either direction: returning null on a project page hides notices that should show,
+ * and returning a stale id on the dashboard shows notices that should not.
+ */
+export function activeProjectId(pathname: string): number | null {
+  const match = /^\/projects\/(\d+)(?:\/|$)/.exec(pathname);
+  if (!match) {
+    return null;
+  }
+  const id = Number(match[1]);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+/**
  * Whether a link stays inside the app.
  *
  * Internal links go through the router, so following one does not reload the whole SPA. Getting

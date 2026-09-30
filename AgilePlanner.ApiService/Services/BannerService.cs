@@ -36,8 +36,8 @@ public partial class BannerService(
     [GeneratedRegex("^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")]
     private static partial Regex HexColor();
 
-    public async Task<IReadOnlyList<BannerDto>> GetAllAsync() =>
-        _mapper.Map<List<BannerDto>>(await _banners.GetAllAsync());
+    public async Task<IReadOnlyList<BannerDto>> GetInScopeAsync(long? projectId) =>
+        _mapper.Map<List<BannerDto>>(await _banners.GetInScopeAsync(projectId));
 
     /// <summary>
     /// The banners eligible to be shown: the active ones, in display order.
@@ -48,10 +48,11 @@ public partial class BannerService(
     /// banner is edited. A dismissed banner arriving in the payload costs nothing: a banner is
     /// addressed to everyone, so there is no secret to keep out of it.
     /// </remarks>
-    public async Task<IReadOnlyList<BannerDto>> GetVisibleAsync() =>
-        _mapper.Map<List<BannerDto>>(await _banners.GetActiveAsync());
+    public async Task<IReadOnlyList<BannerDto>> GetVisibleAsync(long? projectId) =>
+        _mapper.Map<List<BannerDto>>(await _banners.GetActiveForAsync(projectId));
 
-    public async Task<(BannerDto? Banner, string? Error)> CreateAsync(SaveBannerDto dto, string author)
+    public async Task<(BannerDto? Banner, string? Error)> CreateAsync(
+        long? projectId, SaveBannerDto dto, string author)
     {
         var (segments, error) = Normalize(dto);
         if (error is not null)
@@ -62,27 +63,39 @@ public partial class BannerService(
         var now = DateTimeOffset.UtcNow;
         var created = await _banners.AddAsync(new Banner
         {
+            ProjectId = projectId,
             Segments = segments!,
             BackgroundColor = NormalizeColor(dto.BackgroundColor),
             IsActive = dto.IsActive,
             IsDismissible = dto.IsDismissible,
             // Appended, because a new banner has no position until somebody drags it. Assigned
             // here rather than sent by the client so saving can never move a banner.
-            SortOrder = await _banners.NextSortOrderAsync(),
+            SortOrder = await _banners.NextSortOrderAsync(projectId),
             CreatedAt = now,
             UpdatedAt = now,
             CreatedByName = author,
         });
-        _logger.LogInformation("Created banner {Id} with {Count} segment(s), dismissible={Dismissible}",
-            created.Id, segments!.Count, dto.IsDismissible);
+        _logger.LogInformation(
+            "Created banner {Id} for project {ProjectId} with {Count} segment(s), dismissible={Dismissible}",
+            created.Id, projectId, segments!.Count, dto.IsDismissible);
         return (_mapper.Map<BannerDto>(created), null);
     }
 
+    /// <summary>
+    /// Saves a banner that must already be in the given scope.
+    /// </summary>
+    /// <remarks>
+    /// THE SCOPE CHECK IS AN AUTHORIZATION CHECK, not a tidiness one. The caller has been
+    /// authorized for a scope, not for a banner id, so a project admin reaching their own route
+    /// with a SYSTEM banner's id - or another project's - must be refused. Answering "not found"
+    /// rather than "forbidden" is deliberate: outside your scope, it genuinely is not there, and
+    /// the alternative confirms which ids exist.
+    /// </remarks>
     public async Task<(BannerDto? Banner, string? Error, bool NotFound)> UpdateAsync(
-        long id, SaveBannerDto dto, string author)
+        long? projectId, long id, SaveBannerDto dto, string author)
     {
         var existing = await _banners.GetByIdAsync(id);
-        if (existing is null)
+        if (existing is null || existing.ProjectId != projectId)
         {
             return (null, null, true);
         }
@@ -106,7 +119,18 @@ public partial class BannerService(
         return (_mapper.Map<BannerDto>(saved), null, false);
     }
 
-    public Task<bool> DeleteAsync(long id) => _banners.DeleteAsync(id);
+    /// <summary>
+    /// Deletes a banner that must already be in the given scope. See UpdateAsync for why.
+    /// </summary>
+    public async Task<bool> DeleteAsync(long? projectId, long id)
+    {
+        var existing = await _banners.GetByIdAsync(id);
+        if (existing is null || existing.ProjectId != projectId)
+        {
+            return false;
+        }
+        return await _banners.DeleteAsync(id);
+    }
 
     /// <summary>
     /// Rewrites every banner's position from the order the ids arrive in.
@@ -117,7 +141,8 @@ public partial class BannerService(
     /// needs the server to reason about what the client was looking at; sending the list states
     /// the result outright.
     /// </remarks>
-    public Task<bool> ReorderAsync(IReadOnlyList<long> ids) => _banners.ReorderAsync(ids);
+    public Task<bool> ReorderAsync(long? projectId, IReadOnlyList<long> ids) =>
+        _banners.ReorderAsync(projectId, ids);
 
 
     private static string? NormalizeColor(string? value) =>

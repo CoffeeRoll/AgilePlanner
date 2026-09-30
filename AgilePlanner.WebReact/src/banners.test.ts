@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeProjectId,
   bannerBackground,
   dismissBanner,
   externalLinkProps,
@@ -101,6 +102,35 @@ describe("segmentColor", () => {
     for (const bad of ["", "   ", "#", "red", "rgb(0,0,0)"]) {
       expect(segmentColor(segment({ color: bad }), "#111")).toBe("#111");
     }
+  });
+});
+
+describe("activeProjectId", () => {
+  it("finds the project on any page inside one", () => {
+    expect(activeProjectId("/projects/12")).toBe(12);
+    expect(activeProjectId("/projects/12/board")).toBe(12);
+    expect(activeProjectId("/projects/12/settings")).toBe(12);
+    expect(activeProjectId("/projects/12/sprints/3")).toBe(12);
+  });
+
+  it("finds none outside a project", () => {
+    // The dashboard is the case that matters: no project is in view, so no project's notices are.
+    expect(activeProjectId("/")).toBeNull();
+    expect(activeProjectId("/projects")).toBeNull();
+    expect(activeProjectId("/search")).toBeNull();
+  });
+
+  it("only matches at the start of the path", () => {
+    // An unanchored match would pick a project out of any path that merely mentions one, and
+    // show its banners on a page that has nothing to do with it.
+    expect(activeProjectId("/plugins/projects/5")).toBeNull();
+    expect(activeProjectId("/foo/projects/5/board")).toBeNull();
+  });
+
+  it("refuses anything that is not a real project id", () => {
+    expect(activeProjectId("/projects/abc")).toBeNull();
+    expect(activeProjectId("/projects/0")).toBeNull();
+    expect(activeProjectId("/projects/-1")).toBeNull();
   });
 });
 
