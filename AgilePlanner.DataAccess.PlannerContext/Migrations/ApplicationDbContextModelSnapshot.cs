@@ -240,6 +240,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<bool>("IsDismissible")
                         .HasColumnType("boolean");
 
+                    b.Property<long?>("ProjectId")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
 
@@ -248,7 +251,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("IsActive", "SortOrder");
+                    b.HasIndex("ProjectId", "IsActive", "SortOrder");
 
                     b.ToTable("Banners");
                 });
@@ -1235,6 +1238,11 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Banner", b =>
                 {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.OwnsMany("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.BannerSegment", "Segments", b1 =>
                         {
                             b1.Property<long>("BannerId");
@@ -1262,6 +1270,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("BannerId");
                         });
+
+                    b.Navigation("Project");
 
                     b.Navigation("Segments");
                 });

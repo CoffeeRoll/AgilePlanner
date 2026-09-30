@@ -185,8 +185,12 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             {
                 b.OwnsMany(x => x.Segments, s => s.ToJson());
                 // The strip is read in one query on every page load, filtered to the active
-                // banners and ordered for display.
-                b.HasIndex(x => new { x.IsActive, x.SortOrder });
+                // banners of one scope and ordered for display.
+                b.HasIndex(x => new { x.ProjectId, x.IsActive, x.SortOrder });
+                // Deleting a project takes its banners with it. A notice scoped to something that
+                // no longer exists could never be shown and could never be found to remove.
+                b.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             // Reference graph: nodes are deduplicated per project by canonical URI, and edges

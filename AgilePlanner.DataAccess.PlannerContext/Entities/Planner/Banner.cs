@@ -17,6 +17,23 @@ public class Banner
     public long Id { get; set; }
 
     /// <summary>
+    /// The project this banner belongs to, or null for an instance-wide one.
+    /// </summary>
+    /// <remarks>
+    /// Nullable rather than two tables or a discriminator: everything else about a banner is
+    /// identical in both scopes, and splitting them would duplicate the segments, the ordering
+    /// and the validation to express one field.
+    /// <para>
+    /// A project banner is shown only while that project is the one being viewed, so the strip
+    /// does not accumulate a notice from every project somebody belongs to. It also has to be
+    /// read-gated: without a check, passing any project id would disclose its notices.
+    /// </para>
+    /// </remarks>
+    public long? ProjectId { get; set; }
+
+    public Project? Project { get; set; }
+
+    /// <summary>
     /// The message as an ordered run of segments, each carrying its own colour and optional
     /// link. Stored as one JSON column rather than a child table.
     /// </summary>
