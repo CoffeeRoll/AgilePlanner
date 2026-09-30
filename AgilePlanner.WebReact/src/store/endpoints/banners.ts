@@ -12,9 +12,16 @@ import type { BannerDto, SaveBannerDto } from "../../types";
 
 export const bannersApi = api.injectEndpoints({
   endpoints: (build) => ({
-    /** What the caller should see right now. Read on every page load. */
-    getVisibleBanners: build.query<BannerDto[], void>({
-      query: () => "banners/visible",
+    /**
+     * What the caller should see right now: the instance-wide banners, plus those of the project
+     * they are looking at. Read on every page load.
+     *
+     * `projectId` is the project IN VIEW, not one they belong to. The server checks access to it
+     * and ignores an id the caller cannot reach, so a bad one costs the instance-wide banners
+     * nothing.
+     */
+    getVisibleBanners: build.query<BannerDto[], number | null>({
+      query: (projectId) => (projectId ? `banners/visible?projectId=${projectId}` : "banners/visible"),
       providesTags: ["Banners"],
     }),
 
@@ -44,6 +51,46 @@ export const bannersApi = api.injectEndpoints({
       query: (ids) => ({ url: "banners/order", method: "PUT", body: { ids } }),
       invalidatesTags: ["Banners"],
     }),
+
+    // ---- One project's banners, managed from its settings page ----
+    // A parallel set rather than a scope argument on the ones above, because they are different
+    // routes with different authorization: these are open to that project's admins.
+
+    getProjectBanners: build.query<BannerDto[], number>({
+      query: (projectId) => `projects/${projectId}/banners`,
+      providesTags: ["Banners"],
+    }),
+
+    createProjectBanner: build.mutation<BannerDto, { projectId: number; body: SaveBannerDto }>({
+      query: ({ projectId, body }) => ({ url: `projects/${projectId}/banners`, method: "POST", body }),
+      invalidatesTags: ["Banners"],
+    }),
+
+    updateProjectBanner: build.mutation<
+      BannerDto,
+      { projectId: number; id: number; body: SaveBannerDto }
+    >({
+      query: ({ projectId, id, body }) => ({
+        url: `projects/${projectId}/banners/${id}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["Banners"],
+    }),
+
+    deleteProjectBanner: build.mutation<void, { projectId: number; id: number }>({
+      query: ({ projectId, id }) => ({ url: `projects/${projectId}/banners/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Banners"],
+    }),
+
+    reorderProjectBanners: build.mutation<void, { projectId: number; ids: number[] }>({
+      query: ({ projectId, ids }) => ({
+        url: `projects/${projectId}/banners/order`,
+        method: "PUT",
+        body: { ids },
+      }),
+      invalidatesTags: ["Banners"],
+    }),
   }),
 });
 
@@ -54,4 +101,9 @@ export const {
   useUpdateBannerMutation,
   useDeleteBannerMutation,
   useReorderBannersMutation,
+  useGetProjectBannersQuery,
+  useCreateProjectBannerMutation,
+  useUpdateProjectBannerMutation,
+  useDeleteProjectBannerMutation,
+  useReorderProjectBannersMutation,
 } = bannersApi;

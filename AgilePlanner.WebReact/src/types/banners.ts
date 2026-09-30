@@ -20,6 +20,10 @@ export interface BannerSegmentDto {
 
 export interface BannerDto {
   id: number;
+  /** The project this belongs to, or null for an instance-wide banner. */
+  projectId?: number | null;
+  /** The project's short key, for the marker. Null on an instance-wide banner. */
+  projectKey?: string | null;
   segments: BannerSegmentDto[];
   /** Hex background for the whole strip. Absent uses the theme default. */
   backgroundColor?: string | null;
