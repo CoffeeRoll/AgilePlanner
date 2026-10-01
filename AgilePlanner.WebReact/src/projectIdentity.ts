@@ -32,7 +32,7 @@ export function duplicateNameNotice(
   if (!clash) return null;
 
   const kind = clash.type === ProjectType.Program ? "program" : "project";
-  return `You already have a ${kind} called “${clash.name}”. Names don't have to be unique, so this is allowed.`;
+  return `You already have a ${kind} called "${clash.name}". Names don't have to be unique, so this is allowed.`;
 }
 
 /**
@@ -44,7 +44,7 @@ export function duplicateNameNotice(
  */
 export function takenKeyNotice(check: ProjectKeyCheckDto | undefined, keyEdited: boolean): string | null {
   if (!check || !keyEdited || !check.requested || check.available) return null;
-  return `${check.key} is already taken — this will be saved as ${check.suggested}.`;
+  return `${check.key} is already taken - this will be saved as ${check.suggested}.`;
 }
 
 /**

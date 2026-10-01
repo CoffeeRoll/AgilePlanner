@@ -154,7 +154,7 @@ export default function ExportTasksDialog({ projectId, label, scope, onClose }: 
           onClick={download}
           disabled={busy || count?.withinLimit === false || count?.count === 0}
         >
-          {busy ? "Exporting…" : "Export JSON"}
+          {busy ? "Exporting..." : "Export JSON"}
         </Button>
       </DialogActions>
     </Dialog>

@@ -50,7 +50,7 @@ export default function TimelinePage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>Loading...</Typography>
   );
   return project.type === ProjectType.Program ? (
     <ProgramTimeline project={project} />
@@ -129,7 +129,7 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
             {" "}
             Enable it under{" "}
             <Link component={RouterLink} to={`/projects/${project.id}/settings`}>
-              Settings → Features
+              Settings -&gt; Features
             </Link>
             .
           </>
@@ -195,7 +195,7 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
         loose={loose}
         looseLabel="Not in an epic"
         milestones={milestones}
-        emptyText="Nothing to plan yet — create epics and tasks first."
+        emptyText="Nothing to plan yet - create epics and tasks first."
         canEdit={canEdit}
         onOpen={(it) => setSelected(cards.find((c) => c.id === it.id) ?? null)}
       />
@@ -299,7 +299,7 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
       ) : isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>Loading...</Typography>
       ) : (
         <TimelineChart
           groups={groups}

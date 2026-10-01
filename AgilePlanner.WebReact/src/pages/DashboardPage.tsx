@@ -311,7 +311,7 @@ function ProjectGroup({
                     </Typography>
                   </Stack>
                 }
-                secondary={`${projectTypeLabel(p.type)}${p.myRole == null ? " · read-only" : ""}`}
+                secondary={`${projectTypeLabel(p.type)}${p.myRole == null ? " | read-only" : ""}`}
               />
             </ListItemButton>
           </ListItem>
@@ -368,7 +368,7 @@ function AllProjectsSummary({
                 disablePadding
                 subheader={
                   <ListSubheader component="div" disableGutters sx={{ lineHeight: "28px", bgcolor: "transparent" }}>
-                    {project.key} · {project.name}
+                    {project.key} | {project.name}
                   </ListSubheader>
                 }
               >
@@ -488,7 +488,7 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
             <Typography variant="caption" sx={{
               color: "text.secondary"
             }}>
-              No active sprint — start one from the Sprints page.
+              No active sprint - start one from the Sprints page.
             </Typography>
           )}
         </Paper>

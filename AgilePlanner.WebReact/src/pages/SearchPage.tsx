@@ -187,7 +187,7 @@ export default function SearchPage() {
           <TextField
             autoFocus
             fullWidth
-            placeholder="Search by title or ref…"
+            placeholder="Search by title or ref..."
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             slotProps={{
@@ -212,7 +212,7 @@ export default function SearchPage() {
               <MenuItem value="">All projects</MenuItem>
               {projects.map((p) => (
                 <MenuItem key={p.id} value={String(p.id)}>
-                  {p.key} · {p.name}
+                  {p.key} | {p.name}
                 </MenuItem>
               ))}
             </TextField>
@@ -248,7 +248,7 @@ export default function SearchPage() {
         sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
       >
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {isFetching ? "Searching…" : `${total} result${total === 1 ? "" : "s"}`}
+          {isFetching ? "Searching..." : `${total} result${total === 1 ? "" : "s"}`}
         </Typography>
         {/* Exports EVERY match, not the rows on screen: this page is paged, so exporting what is
             displayed would produce a file that silently depended on how far someone had scrolled.
@@ -339,7 +339,7 @@ export default function SearchPage() {
                     <Typography variant="caption" sx={{
                       color: "text.secondary"
                     }}>
-                      —
+                      -
                     </Typography>
                   )}
                 </TableCell>
@@ -361,7 +361,7 @@ export default function SearchPage() {
                     <Typography variant="caption" sx={{
                       color: "text.secondary"
                     }}>
-                      —
+                      -
                     </Typography>
                   )}
                 </TableCell>
@@ -393,7 +393,7 @@ export default function SearchPage() {
         <Box sx={{ textAlign: "center", mt: 2 }}>
           {/* Fetch the next page from where the loaded rows end (not a bigger single page). */}
           <Button onClick={() => setOffset(results.length)} disabled={isFetching}>
-            {isFetching ? "Loading…" : `Show more (${results.length} of ${total})`}
+            {isFetching ? "Loading..." : `Show more (${results.length} of ${total})`}
           </Button>
         </Box>
       )}

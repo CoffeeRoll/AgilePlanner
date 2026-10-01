@@ -164,7 +164,7 @@ function EmptyState({ sources }: { sources: { read: boolean }[] }) {
     return (
       <Alert severity="info" variant="outlined">
         <AlertTitle>No plugin sources are set up</AlertTitle>
-        Plugins come from a source you point this server at. Add one below — whoever publishes
+        Plugins come from a source you point this server at. Add one below - whoever publishes
         the plugins you want will tell you its address.
       </Alert>
     );
@@ -207,8 +207,8 @@ function RestartBanner({ pending, canRestart }: { pending: string[]; canRestart:
       <AlertTitle>Restart the API to finish</AlertTitle>
       <Typography variant="body2" gutterBottom>
         {pending.join(", ")} {pending.length === 1 ? "is" : "are"} waiting for a restart. Pages
-        contributed by a plugin already work; anything a plugin does on the server starts — or
-        stops, if it was removed — once the API restarts.
+        contributed by a plugin already work; anything a plugin does on the server starts - or
+        stops, if it was removed - once the API restarts.
       </Typography>
 
       {isSuccess ? (
@@ -219,7 +219,7 @@ function RestartBanner({ pending, canRestart }: { pending: string[]; canRestart:
         }}>
           <Button size="small" variant="outlined" color="inherit" disabled={isLoading}
                   onClick={() => void restart()}>
-            {isLoading ? "Restarting…" : "Restart now"}
+            {isLoading ? "Restarting..." : "Restart now"}
           </Button>
           <Typography variant="caption">Takes a few seconds. Anyone using AgilePlanner will see it reconnect.</Typography>
           {error != null && (
@@ -332,11 +332,11 @@ function Sources({
           disabled={adding || url.trim().length === 0}
           onClick={() => void add({ url: url.trim() }).unwrap().then(() => setUrl("")).catch(() => {})}
         >
-          {adding ? "Adding…" : "Add"}
+          {adding ? "Adding..." : "Add"}
         </Button>
         {failed.length > 0 && (
           <Button size="small" sx={{ mt: 0.5 }} onClick={onRetry} disabled={retrying}>
-            {retrying ? "Retrying…" : "Retry"}
+            {retrying ? "Retrying..." : "Retry"}
           </Button>
         )}
       </Stack>
@@ -389,7 +389,7 @@ function AvailablePlugin({
           <Typography variant="caption" sx={{
             color: "text.secondary"
           }}>
-            {plugin.publisher ? `${plugin.publisher} · ` : ""}
+            {plugin.publisher ? `${plugin.publisher} | ` : ""}
             from {plugin.catalogName}
           </Typography>
         </Box>
@@ -411,14 +411,14 @@ function AvailablePlugin({
                 // administrator looking for a version they know exists think the catalog is broken.
                 <MenuItem key={v.version} value={v.version} disabled={!v.compatible}>
                   {v.version}
-                  {!v.compatible ? " — incompatible" : ""}
-                  {v.deprecated ? " — deprecated" : ""}
+                  {!v.compatible ? " - incompatible" : ""}
+                  {v.deprecated ? " - deprecated" : ""}
                 </MenuItem>
               ))}
             </TextField>
           ) : (
             <Button size="small" onClick={() => setShowAll(true)} disabled={plugin.versions.length <= 1}>
-              {selected || "—"} ▾
+              {selected || "-"} ▾
             </Button>
           )}
 
@@ -468,7 +468,7 @@ function RemoveButton({ plugin }: { plugin: AvailablePluginDto }) {
   return (
     <>
       <Button size="small" color="error" disabled={isLoading} onClick={() => setAsking(true)}>
-        {isLoading ? "Removing…" : "Remove"}
+        {isLoading ? "Removing..." : "Remove"}
       </Button>
       <Dialog open={asking} onClose={() => setAsking(false)} maxWidth="xs" fullWidth>
         <DialogTitle>Remove {plugin.name}?</DialogTitle>
@@ -480,7 +480,7 @@ function RemoveButton({ plugin }: { plugin: AvailablePluginDto }) {
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            Anything it has stored is kept — its settings, its permissions, and any data of its own.
+            Anything it has stored is kept - its settings, its permissions, and any data of its own.
             Installing it again picks up where you left off.
           </Typography>
         </DialogContent>
@@ -619,7 +619,7 @@ function ConfirmInstall({
                 {version.license ?? "Not stated"}
                 {version.licenseUrl && (
                   <>
-                    {" — "}
+                    {" - "}
                     <Link href={version.licenseUrl} target="_blank" rel="noopener noreferrer">
                       full text
                     </Link>
@@ -644,7 +644,7 @@ function ConfirmInstall({
             disabled={isLoading}
             onClick={() => void install({ packageId: plugin.id, version: version.version })}
           >
-            {isLoading ? "Installing…" : "Install"}
+            {isLoading ? "Installing..." : "Install"}
           </Button>
         )}
       </DialogActions>

@@ -119,7 +119,7 @@ export default function AssignEpicsDialog({
                     const elsewhere = c.programEpicId != null && c.programEpicId !== programEpic.cardId;
                     const range =
                       c.startDate || c.dueDate
-                        ? `${dayLabel(c.startDate) ?? "…"} – ${dayLabel(c.dueDate) ?? "…"}`
+                        ? `${dayLabel(c.startDate) ?? "..."} - ${dayLabel(c.dueDate) ?? "..."}`
                         : "unscheduled";
                     return (
                       <ListItem key={c.cardId} disablePadding>
@@ -137,7 +137,7 @@ export default function AssignEpicsDialog({
                                 alignItems: "center"
                               }}>
                                 <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
-                                  {c.projectKey}-{c.number} · {c.title}
+                                  {c.projectKey}-{c.number} | {c.title}
                                 </Typography>
                                 {elsewhere && <Chip size="small" variant="outlined" label="under another Program Epic" />}
                               </Stack>
@@ -162,7 +162,7 @@ export default function AssignEpicsDialog({
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
         <Button variant="contained" onClick={save} disabled={saving || changed.length === 0}>
-          {saving ? "Assigning…" : changed.length > 0 ? `Apply ${changed.length} change${changed.length === 1 ? "" : "s"}` : "Apply"}
+          {saving ? "Assigning..." : changed.length > 0 ? `Apply ${changed.length} change${changed.length === 1 ? "" : "s"}` : "Apply"}
         </Button>
       </DialogActions>
     </Dialog>

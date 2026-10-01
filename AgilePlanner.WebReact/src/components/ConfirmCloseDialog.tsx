@@ -54,8 +54,8 @@ export default function ConfirmCloseDialog({
           }}>
             {/* The data-loss part, and the reason this warning is NOT gated on the project setting:
                 moving off Closed sets CompletedAt back to null, so the original date is gone. */}
-            “{card.title}” was completed{completed ? ` on ${completed}` : ""}. Reopening clears that
-            date — if it is closed again later it will count on the new date instead
+            "{card.title}" was completed{completed ? ` on ${completed}` : ""}. Reopening clears that
+            date - if it is closed again later it will count on the new date instead
             {sprintName ? `, and ${sprintName}'s report will change` : ""}.
           </Typography>
         </DialogContent>
@@ -76,7 +76,7 @@ export default function ConfirmCloseDialog({
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>
-          “{card.title}” will be marked complete today ({today}).
+          "{card.title}" will be marked complete today ({today}).
         </Typography>
         {/* Each line appears only when it applies - a confirmation that lists things that aren't
             true is worse than one that says nothing. */}

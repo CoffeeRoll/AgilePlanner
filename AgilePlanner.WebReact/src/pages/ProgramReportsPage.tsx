@@ -40,7 +40,7 @@ export default function ProgramReportsPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>Loading...</Typography>
   );
 
   const rows = report?.rows ?? [];
@@ -112,7 +112,7 @@ export default function ProgramReportsPage() {
       ) : isLoading || !report ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>Loading...</Typography>
       ) : (
         <Stack spacing={2}>
           {totalOverdue > 0 ? (
@@ -151,7 +151,7 @@ export default function ProgramReportsPage() {
                   color: "text.secondary",
                   p: 2.5
                 }}>
-                No child projects yet — add some in the program's settings.
+                No child projects yet - add some in the program's settings.
               </Typography>
             ) : (
               <Table size="small">
@@ -228,7 +228,7 @@ function ReportRow({ row }: { row: ProgramReportRowDto }) {
           <Typography variant="caption" sx={{
             color: "text.secondary"
           }}>
-            —
+            -
           </Typography>
         )}
       </TableCell>
@@ -241,7 +241,7 @@ function CountCell({ done, total, overdue, kind }: { done: number; total: number
     return (
       <Typography variant="caption" sx={{
         color: "text.secondary"
-      }}>—
+      }}>-
               </Typography>
     );
   }

@@ -63,7 +63,7 @@ function MermaidDiagram({ code }: { code: string }) {
           color: "text.secondary",
           display: "block",
           my: 1
-        }}>Rendering diagram…
+        }}>Rendering diagram...
               </Typography>
     );
   }

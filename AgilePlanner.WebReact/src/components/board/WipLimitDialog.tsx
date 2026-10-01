@@ -35,7 +35,7 @@ export default function WipLimitDialog({
 
   return (
     <Dialog open={column != null} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>WIP limit — {column?.name}</DialogTitle>
+      <DialogTitle>WIP limit - {column?.name}</DialogTitle>
       <DialogContent>
         <TextField
           autoFocus
@@ -50,7 +50,7 @@ export default function WipLimitDialog({
           helperText={
             hardWip
               ? "This project enforces WIP limits: moves into a full column are blocked."
-              : "Advisory: the column count turns red when over the limit. Enable “WIP limits” in project settings to block moves into full columns."
+              : "Advisory: the column count turns red when over the limit. Enable 'WIP limits' in project settings to block moves into full columns."
           }
         />
       </DialogContent>

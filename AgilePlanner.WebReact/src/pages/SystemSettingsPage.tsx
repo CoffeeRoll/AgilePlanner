@@ -79,7 +79,7 @@ export default function SystemSettingsPage() {
           color: "text.secondary",
           mb: 2
         }}>
-        Instance-wide administration — visible to system administrators only.
+        Instance-wide administration - visible to system administrators only.
       </Typography>
 
       <Tabs
@@ -150,7 +150,7 @@ function Plugins({ enabled }: { enabled: boolean }) {
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>Loading...</Typography>
       ) : isError ? (
         <Alert severity="error">The plugin list couldn't be loaded.</Alert>
       ) : plugins.length === 0 ? (
@@ -158,7 +158,7 @@ function Plugins({ enabled }: { enabled: boolean }) {
           color: "text.secondary"
         }}>
           No plugins are loaded. Drop plugin folders into the API's <code>plugins/</code> directory
-          and restart — see PLUGINS.md.
+          and restart - see PLUGINS.md.
         </Typography>
       ) : (
         <PluginList
@@ -417,7 +417,7 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>Loading...</Typography>
       ) : isError ? (
         <Alert severity="error">The user list couldn't be loaded.</Alert>
       ) : (
@@ -548,7 +548,7 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
           <Chip
             size="small"
             color="warning"
-            label="Asks for more — review"
+            label="Asks for more - review"
             title="This plugin now requests something beyond what was approved. What it already had keeps working; the new request is denied until you approve it."
           />
         )}
@@ -586,10 +586,10 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
               onClick={() => toggle(cap, !on)}
               title={
                 on
-                  ? "Granted — click to revoke"
+                  ? "Granted - click to revoke"
                   : needsApproval
-                    ? "Not granted. This one can't be undone if it goes wrong, so it always needs an explicit yes — click to approve."
-                    : "Not granted — click to approve"
+                    ? "Not granted. This one can't be undone if it goes wrong, so it always needs an explicit yes - click to approve."
+                    : "Not granted - click to approve"
               }
             />
           );

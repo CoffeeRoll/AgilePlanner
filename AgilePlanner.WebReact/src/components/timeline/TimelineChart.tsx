@@ -279,7 +279,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
           const overdue = isOverdue(m);
           const x = daysBetween(chartStart, bar.start) * DAY_W + (DAY_W - DIAMOND) / 2 + (offsets.get(m.id) ?? 0) * 7;
           return (
-            <Tooltip key={m.id} title={`${m.refLabel} · ${m.title} · ${fmtDay(bar.start)}${m.closed ? " · done" : overdue ? " · OVERDUE" : ""}`}>
+            <Tooltip key={m.id} title={`${m.refLabel} | ${m.title} | ${fmtDay(bar.start)}${m.closed ? " | done" : overdue ? " | OVERDUE" : ""}`}>
               <Box
                 onPointerDown={(e) => (canEdit ? beginDrag(e, m, "move") : onOpen(m))}
                 sx={{
@@ -328,7 +328,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
     list
       .filter((m) => !m.startDate && !m.dueDate)
       .map((m) => (
-        <Tooltip key={m.id} title={`${m.title} — no date, click to set`}>
+        <Tooltip key={m.id} title={`${m.title} - no date, click to set`}>
           <Chip size="small" variant="outlined" label={m.refLabel} onClick={() => onOpen(m)} sx={{ height: 20 }} />
         </Tooltip>
       ));
@@ -586,7 +586,7 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
   const x = bar ? daysBetween(chartStart, bar.start) * DAY_W : 0;
   const w = bar ? (daysBetween(bar.start, bar.due) + 1) * DAY_W - 4 : 0;
 
-  const dateLabel = bar ? `${fmtDay(bar.start)} – ${fmtDay(bar.due)}` : "Unscheduled";
+  const dateLabel = bar ? `${fmtDay(bar.start)} - ${fmtDay(bar.due)}` : "Unscheduled";
 
   return (
     <Box sx={{ display: "flex", height: ROW_H, borderTop: 1, borderColor: "divider" }}>
@@ -651,8 +651,8 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
               lineHeight: 1
             }}>
             {dateLabel}
-            {item.progress && item.progress.total > 0 ? ` · ${item.progress.done}/${item.progress.total} done` : ""}
-            {overdue ? " · OVERDUE" : ""}
+            {item.progress && item.progress.total > 0 ? ` | ${item.progress.done}/${item.progress.total} done` : ""}
+            {overdue ? " | OVERDUE" : ""}
           </Typography>
         </Box>
         {action != null && (
@@ -705,7 +705,7 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
             )}
             <Box component="span" sx={{ position: "relative", zIndex: 1, overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>
               {item.title}
-              {progressPct != null ? ` · ${progressPct}%` : ""}
+              {progressPct != null ? ` | ${progressPct}%` : ""}
             </Box>
             {canEdit && (
               <>

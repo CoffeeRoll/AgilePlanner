@@ -163,7 +163,7 @@ export function shareModulesWithPlugins(): Plugin {
         if (missing.length > 0) {
           problems.push(
             `  ${chunk.fileName} is missing ${missing.length} of ${specifier}'s exports: ` +
-              `${missing.slice(0, 8).join(", ")}${missing.length > 8 ? ", …" : ""}`,
+              `${missing.slice(0, 8).join(", ")}${missing.length > 8 ? ", ..." : ""}`,
           );
         }
       }
@@ -171,7 +171,7 @@ export function shareModulesWithPlugins(): Plugin {
       if (problems.length > 0) {
         this.error(
           `Shared entries do not export what plugins will import:\n${problems.join("\n")}\n` +
-            `A CommonJS package cannot be its own entry here — add it to NEEDS_CJS_SHIM in ` +
+            `A CommonJS package cannot be its own entry here - add it to NEEDS_CJS_SHIM in ` +
             `host-build.ts.`,
         );
       }

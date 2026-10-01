@@ -256,7 +256,7 @@ export function enforceSharedModuleBoundary(): Plugin {
         this.error(
           `A shared package is being compiled into this plugin instead of taken from the host:\n` +
             `${detail(authored)}\n` +
-            `Only the package ROOT is shared, so a deep import ships a second copy — a second ` +
+            `Only the package ROOT is shared, so a deep import ships a second copy - a second ` +
             `MUI renders without the app's theme, a second React has no hooks. Import from the ` +
             `root instead: import { Button } from "@mui/material".`,
         );

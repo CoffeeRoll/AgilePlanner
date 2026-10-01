@@ -104,7 +104,7 @@ function SprintColumns({
 function scopeLabel(scopeSprint: SprintDto | null, activeSprints: SprintDto[], usesSprints: boolean): string {
   const noun = usesSprints ? "sprint" : "board";
   if (scopeSprint) return scopeSprint.isActive ? `Active ${noun}` : usesSprints ? "Sprint board" : "Board";
-  if (activeSprints.length === 0) return `Backlog — no active ${noun}s`;
+  if (activeSprints.length === 0) return `Backlog - no active ${noun}s`;
   return activeSprints.length === 1
     ? `Active ${noun}: ${activeSprints[0].name}`
     : `${activeSprints.length} active ${noun}s`;
@@ -461,7 +461,7 @@ export default function BoardPage() {
     return (
       <Typography sx={{
         color: "text.secondary"
-      }}>Loading board…</Typography>
+      }}>Loading board...</Typography>
     );
 
   return (
@@ -491,7 +491,7 @@ export default function BoardPage() {
             {boardSprints.map((s) => (
               <MenuItem key={s.id} value={String(s.id)}>
                 {s.name}
-                {s.isActive ? " · active" : ""}
+                {s.isActive ? " | active" : ""}
               </MenuItem>
             ))}
           </TextField>
@@ -610,7 +610,7 @@ export default function BoardPage() {
                           minWidth: 0
                         }}>
                         {from && (
-                          <Tooltip title={`Not on every board in this combined view — only defined on: ${from.join(", ")}`}>
+                          <Tooltip title={`Not on every board in this combined view - only defined on: ${from.join(", ")}`}>
                             <AltRouteIcon fontSize="inherit" color="secondary" />
                           </Tooltip>
                         )}

@@ -42,7 +42,7 @@ export default function ProgramDashboardPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>Loading...</Typography>
   );
   if (project.type !== ProjectType.Program) return <Alert severity="info">This page is only for programs.</Alert>;
 
@@ -77,7 +77,7 @@ export default function ProgramDashboardPage() {
       ) : isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>Loading...</Typography>
       ) : (
         <Stack spacing={2}>
           {/* Overall */}
@@ -109,7 +109,7 @@ export default function ProgramDashboardPage() {
                     key={c.projectId}
                     size="small"
                     variant="outlined"
-                    label={`${c.key} · ${c.name}`}
+                    label={`${c.key} | ${c.name}`}
                     icon={c.isProgram ? <ViewTimelineIcon /> : undefined}
                     component={RouterLink}
                     clickable
@@ -206,7 +206,7 @@ function EpicRow({ item }: { item: ProgramTimelineItemDto }) {
             color: "text.secondary",
             whiteSpace: "nowrap"
           }}>
-          {fmtCalendarDay(item.startDate)} – {fmtCalendarDay(item.dueDate)}
+          {fmtCalendarDay(item.startDate)} - {fmtCalendarDay(item.dueDate)}
         </Typography>
       </Stack>
       <Stack direction="row" spacing={1} sx={{

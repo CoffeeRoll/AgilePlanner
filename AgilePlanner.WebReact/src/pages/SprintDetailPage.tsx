@@ -74,7 +74,7 @@ export default function SprintDetailPage() {
   if (isLoading) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>Loading...</Typography>
   );
   if (isError || !sprint) {
     return (
@@ -82,7 +82,7 @@ export default function SprintDetailPage() {
         <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse} sx={{ mb: 2 }}>
           Sprints
         </Button>
-        <Alert severity="error">That sprint couldn't be loaded — it may have been deleted.</Alert>
+        <Alert severity="error">That sprint couldn't be loaded - it may have been deleted.</Alert>
       </Box>
     );
   }
@@ -104,7 +104,7 @@ export default function SprintDetailPage() {
   const daysLeft = sprint.isActive ? daysLeftLabel(sprint.endDate) : null;
   const dates =
     sprint.startDate || sprint.endDate
-      ? `${fmtDate(sprint.startDate) ?? "—"} – ${fmtDate(sprint.endDate) ?? "—"}`
+      ? `${fmtDate(sprint.startDate) ?? "-"} - ${fmtDate(sprint.endDate) ?? "-"}`
       : "No dates";
 
   // Activation requires dates; when missing, open the editor (prefilled) instead of failing.
@@ -187,7 +187,7 @@ export default function SprintDetailPage() {
               display: "block",
               mt: 0.5
             }}>
-            {dates} · {cards.length} item{cards.length === 1 ? "" : "s"}
+            {dates} | {cards.length} item{cards.length === 1 ? "" : "s"}
           </Typography>
         </Box>
         <Stack

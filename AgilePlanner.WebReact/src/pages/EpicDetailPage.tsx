@@ -62,7 +62,7 @@ export default function EpicDetailPage() {
   if (epicsLoading || cardsLoading) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>Loading...</Typography>
   );
 
   // Someone edited the URL, or the card's type changed so it is no longer a container. Rendering an
@@ -162,7 +162,7 @@ export default function EpicDetailPage() {
               ? "Work not assigned to any epic"
               : [dates, late ? "overdue" : null, `${cards.length} item${cards.length === 1 ? "" : "s"}`]
                   .filter(Boolean)
-                  .join(" · ")}
+                  .join(" | ")}
           </Typography>
         </Box>
         {epic && (
@@ -259,7 +259,7 @@ export default function EpicDetailPage() {
         emptyMessage={
           isUnassigned
             ? "Every work item belongs to an epic."
-            : "Nothing assigned to this epic yet — assign work on the planning page."
+            : "Nothing assigned to this epic yet - assign work on the planning page."
         }
         onOpenCard={setSelected}
         onCardContextMenu={openMenu}

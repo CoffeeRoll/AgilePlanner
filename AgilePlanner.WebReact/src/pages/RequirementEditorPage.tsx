@@ -77,7 +77,7 @@ export default function RequirementEditorPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>Loading...</Typography>
   );
 
   return (
@@ -95,7 +95,7 @@ export default function RequirementEditorPage() {
       {isLoading || !requirement ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>{isLoading ? "Loading…" : "Requirement not found."}</Typography>
+        }}>{isLoading ? "Loading..." : "Requirement not found."}</Typography>
       ) : (
         <RequirementEditor
           requirement={requirement}
@@ -141,7 +141,7 @@ export default function RequirementEditorPage() {
         onCancel={() => setConfirmDelete(false)}
         onConfirm={doDelete}
       >
-        {requirement?.refCode} “{requirement?.title}” will be removed. Work items that reference
+        {requirement?.refCode} "{requirement?.title}" will be removed. Work items that reference
         it keep their link, but it will no longer resolve.
       </ConfirmDeleteDialog>
     </Box>

@@ -223,7 +223,7 @@ export default function ReferencesPanel({
             renderInput={(params) => (
               <TextField
                 {...params}
-                placeholder="Search work items, requirements, Gitea, wiki — or paste any URL…"
+                placeholder="Search work items, requirements, Gitea, wiki - or paste any URL..."
                 onKeyDown={(e) => {
                   // Enter attaches the raw text - unless the Autocomplete already used the
                   // keypress to select a highlighted option (which attaches via onChange).

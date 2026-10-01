@@ -43,7 +43,7 @@ describe("duplicateNameNotice", () => {
 describe("takenKeyNotice", () => {
   it("says what will actually be saved", () => {
     expect(takenKeyNotice(check({ available: false, suggested: "AGP2" }), true))
-      .toBe("AGP is already taken — this will be saved as AGP2.");
+      .toBe("AGP is already taken - this will be saved as AGP2.");
   });
 
   it("stays silent about a key that was DERIVED rather than typed", () => {

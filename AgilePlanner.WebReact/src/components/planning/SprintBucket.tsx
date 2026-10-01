@@ -42,8 +42,8 @@ export default function SprintBucket({
   // Dateless "boards" never show a date range even if the underlying sprint carries one.
   const dates =
     usesSprints && (sprint.startDate || sprint.endDate)
-      ? `${sprint.startDate ? new Date(sprint.startDate).toLocaleDateString() : "—"} → ${
-          sprint.endDate ? new Date(sprint.endDate).toLocaleDateString() : "—"
+      ? `${sprint.startDate ? new Date(sprint.startDate).toLocaleDateString() : "-"} -> ${
+          sprint.endDate ? new Date(sprint.endDate).toLocaleDateString() : "-"
         }`
       : null;
 
@@ -83,7 +83,7 @@ export default function SprintBucket({
           <Typography variant="caption" sx={{
             color: "text.secondary"
           }}>
-            {dates ? `${dates} · ` : ""}
+            {dates ? `${dates} | ` : ""}
             {donePoints}/{totalPoints} pts done
           </Typography>
         </Stack>

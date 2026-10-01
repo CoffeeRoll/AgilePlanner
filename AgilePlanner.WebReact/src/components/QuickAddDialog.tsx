@@ -362,7 +362,7 @@ function QuickAddForm({
             </Button>
           )}
           <Button variant="contained" onClick={() => void submit(false)} disabled={!canSubmit}>
-            {saving ? "Adding…" : "Add"}
+            {saving ? "Adding..." : "Add"}
           </Button>
         </Stack>
       </DialogActions>

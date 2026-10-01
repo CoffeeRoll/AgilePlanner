@@ -7,13 +7,13 @@ import tseslint from "typescript-eslint";
 /**
  * Lint rules for the web client.
  *
- * A note on what is NOT here: the plugin boundary — "a plugin may import the SDK and its own
- * folder, nothing else" — lives in `src/plugin-sdk/plugin-boundary.test.ts` instead. It wants to
+ * A note on what is NOT here: the plugin boundary - "a plugin may import the SDK and its own
+ * folder, nothing else" - lives in `src/plugin-sdk/plugin-boundary.test.ts` instead. It wants to
  * know whether an import RESOLVES outside the plugin's directory, which is a path question, and
  * the rule that answers it (`import/no-restricted-paths`) comes from eslint-plugin-import, which
  * supports ESLint 9 at most. Expressing it here with the built-in `no-restricted-imports` would
  * mean matching specifier text, and `../x` means "still inside my plugin" from a nested file and
- * "core" from a top-level one — the same string, two answers. So it stays a test, where it can
+ * "core" from a top-level one - the same string, two answers. So it stays a test, where it can
  * compare real paths, and it runs in the same `npm test` everything else does.
  */
 export default tseslint.config(
@@ -40,7 +40,7 @@ export default tseslint.config(
       // ---- Warnings, not errors, and deliberately so -----------------------------------
       // These are the React-Compiler-era rules, and the codebase predates them: 32 effects
       // that setState synchronously, plus a handful of ref and memoization findings. Every
-      // one is a real observation and several are worth acting on — an effect that setStates
+      // one is a real observation and several are worth acting on - an effect that setStates
       // on mount is a cascading render, and TimelinePage and ProjectDetailPage both do it to
       // hydrate from localStorage.
       //

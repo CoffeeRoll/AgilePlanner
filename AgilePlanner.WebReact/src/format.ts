@@ -24,5 +24,5 @@ export function timeAgo(iso: string): string {
 /** A one-line plain-text description snippet from a markdown body, for browse cards. */
 export function snippet(body: string, max = 160): string {
   const text = body.replace(/[#*_`>-]/g, " ").replace(/\s+/g, " ").trim();
-  return text.length > max ? `${text.slice(0, max)}…` : text;
+  return text.length > max ? `${text.slice(0, max)}...` : text;
 }

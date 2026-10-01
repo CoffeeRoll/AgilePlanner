@@ -30,7 +30,7 @@ fi
 # uses 127.0.0.11, Podman and Kubernetes use something else.
 #
 # It is needed because the proxy_pass below goes through a VARIABLE. nginx resolves a literal
-# upstream hostname exactly once, at startup, and then caches that address forever — so an API
+# upstream hostname exactly once, at startup, and then caches that address forever - so an API
 # container that restarts with a new IP leaves this one serving 502s until nginx itself is
 # restarted. A variable forces re-resolution on the interval below, which turns a permanent
 # outage into a few seconds of one.

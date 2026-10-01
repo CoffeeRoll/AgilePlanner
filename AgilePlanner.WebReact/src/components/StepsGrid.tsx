@@ -89,7 +89,7 @@ export function StepRow({
       <TableCell sx={{ verticalAlign: "top", pt: 1.5, color: "text.secondary" }}>{stepNo}</TableCell>
       <TableCell sx={{ verticalAlign: "top", minWidth: 200 }}>{cell(step.description, (v) => onPatch({ description: v }), "What to do")}</TableCell>
       <TableCell sx={{ verticalAlign: "top", minWidth: 200 }}>{cell(step.expectedResult, (v) => onPatch({ expectedResult: v }), "What should happen")}</TableCell>
-      <TableCell sx={{ verticalAlign: "top", minWidth: 140 }}>{cell(step.notes, (v) => onPatch({ notes: v }), "—")}</TableCell>
+      <TableCell sx={{ verticalAlign: "top", minWidth: 140 }}>{cell(step.notes, (v) => onPatch({ notes: v }), "-")}</TableCell>
       <TableCell sx={{ verticalAlign: "top" }}>
         {step.imageDataUrl ? (
           <Stack spacing={0.5} sx={{
@@ -227,7 +227,7 @@ export function RefSetHeaderRow({
               Referenced set was deleted
             </Typography>
           )}
-          <Tooltip title="Read-only — edits to this set apply to every plan that uses it.">
+          <Tooltip title="Read-only - edits to this set apply to every plan that uses it.">
             <Chip size="small" color="secondary" variant="outlined" label="Referenced" />
           </Tooltip>
         </Stack>
@@ -240,7 +240,7 @@ export function RefSetHeaderRow({
           <IconButton size="small" title="Move down" disabled={entryIndex === count - 1} onClick={() => onMove(entryIndex + 1)}>
             <ArrowDownwardIcon fontSize="inherit" />
           </IconButton>
-          <IconButton size="small" title="More…" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+          <IconButton size="small" title="More..." onClick={(e) => setMenuAnchor(e.currentTarget)}>
             <MoreVertIcon fontSize="inherit" />
           </IconButton>
           <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={close}>
@@ -248,10 +248,10 @@ export function RefSetHeaderRow({
             <MenuItem onClick={act(() => onInsertBlank(entryIndex + 1))}>Insert step below</MenuItem>
             <Divider />
             <MenuItem disabled={!hasLibrary} onClick={act(() => onInsertSet(entryIndex))}>
-              Insert set above…
+              Insert set above...
             </MenuItem>
             <MenuItem disabled={!hasLibrary} onClick={act(() => onInsertSet(entryIndex + 1))}>
-              Insert set below…
+              Insert set below...
             </MenuItem>
             <MenuItem disabled={!template} onClick={act(onDetach)}>
               Detach into editable steps

@@ -78,7 +78,7 @@ describe("buildProgramTimeline", () => {
 
     expect(m.milestones.map((x) => x.id)).toEqual([300]);
     expect(m.milestoneSubLanes).toHaveLength(1);
-    expect(m.milestoneSubLanes[0].label).toBe("LAND · Lander");
+    expect(m.milestoneSubLanes[0].label).toBe("LAND | Lander");
     expect(m.milestoneSubLanes[0].items.map((x) => x.id)).toEqual([301]);
   });
 

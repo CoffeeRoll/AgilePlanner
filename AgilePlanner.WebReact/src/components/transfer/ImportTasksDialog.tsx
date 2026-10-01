@@ -240,7 +240,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                               }
                               label={
                                 <Typography variant="body2">
-                                  Replace {m.existingRef} with “{m.title}”
+                                  Replace {m.existingRef} with "{m.title}"
                                 </Typography>
                               }
                             />
@@ -257,7 +257,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                           </Typography>
                           {preview.titleMatches.map((m) => (
                             <Typography key={m.ref} variant="body2" sx={{ color: "text.secondary" }}>
-                              {m.existingRef} · {m.title}
+                              {m.existingRef} | {m.title}
                             </Typography>
                           ))}
                         </Section>
@@ -331,7 +331,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
             onClick={confirm}
             disabled={busy || preview == null || blocked || preview.itemCount === 0}
           >
-            {importing ? "Importing…" : `Import ${preview?.itemCount ?? 0} tasks`}
+            {importing ? "Importing..." : `Import ${preview?.itemCount ?? 0} tasks`}
           </Button>
         )}
       </DialogActions>

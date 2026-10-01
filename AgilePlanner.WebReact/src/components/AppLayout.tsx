@@ -394,7 +394,7 @@ function SidebarContent({
                     color: "text.secondary"
                   }}>
                     {current.key}
-                    {current.myRole == null ? " · read-only" : ""}
+                    {current.myRole == null ? " | read-only" : ""}
                   </Typography>
                 </Box>
               )}

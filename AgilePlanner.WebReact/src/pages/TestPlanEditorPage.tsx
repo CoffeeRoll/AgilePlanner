@@ -25,7 +25,7 @@ export default function TestPlanEditorPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>Loading...</Typography>
   );
 
   return (
@@ -43,7 +43,7 @@ export default function TestPlanEditorPage() {
       {isLoading || !plan ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>{isLoading ? "Loading…" : "Test plan not found."}</Typography>
+        }}>{isLoading ? "Loading..." : "Test plan not found."}</Typography>
       ) : (
         <TestPlanEditor
           plan={plan}

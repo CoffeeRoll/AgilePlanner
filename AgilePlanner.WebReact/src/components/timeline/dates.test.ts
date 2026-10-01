@@ -33,8 +33,8 @@ describe("timeline date helpers", () => {
   });
 
   it("fmtCalendarDay renders an em dash for missing dates", () => {
-    expect(fmtCalendarDay(null)).toBe("—");
-    expect(fmtCalendarDay(undefined)).toBe("—");
+    expect(fmtCalendarDay(null)).toBe("-");
+    expect(fmtCalendarDay(undefined)).toBe("-");
     // Content is locale-dependent; the year must be present either way.
     expect(fmtCalendarDay("2026-08-01T00:00:00Z")).toContain("2026");
   });

@@ -135,7 +135,7 @@ export default function TimelineItemDialog({
               color: "text.secondary",
               display: "block"
             }}>
-            {card?.projectKey}-{card?.number} · {label}
+            {card?.projectKey}-{card?.number} | {label}
           </Typography>
         )}
       </DialogTitle>
@@ -159,12 +159,12 @@ export default function TimelineItemDialog({
               value={programEpicId}
               onChange={(e) => setProgramEpicId(e.target.value)}
               disabled={readOnly}
-              helperText={`Optional — when set, dates must fall within the parent's range (${project?.parentProjectName ?? "parent program"}).`}
+              helperText={`Optional - when set, dates must fall within the parent's range (${project?.parentProjectName ?? "parent program"}).`}
             >
               <MenuItem value="">None</MenuItem>
               {parentProgramEpics.map((pe) => (
                 <MenuItem key={pe.id} value={String(pe.id)}>
-                  {pe.projectKey}-{pe.number} · {pe.title}
+                  {pe.projectKey}-{pe.number} | {pe.title}
                 </MenuItem>
               ))}
             </TextField>

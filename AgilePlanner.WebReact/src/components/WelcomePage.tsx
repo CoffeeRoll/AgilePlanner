@@ -56,7 +56,7 @@ export default function WelcomePage() {
               color: "text.secondary",
               mb: 3
             }}>
-            Plan, track, and deliver work — kanban boards, sprints, epics, and reports in one place.
+            Plan, track, and deliver work - kanban boards, sprints, epics, and reports in one place.
           </Typography>
 
           <Stack spacing={2}>
@@ -73,7 +73,7 @@ export default function WelcomePage() {
             <Feature
               icon={<AccountTreeIcon color="primary" />}
               title="Track dependencies"
-              text="Link related work — blockers, prerequisites, and follow-ups — so nothing gets lost."
+              text="Link related work - blockers, prerequisites, and follow-ups - so nothing gets lost."
             />
             <Feature
               icon={<BarChartIcon color="primary" />}
@@ -83,7 +83,7 @@ export default function WelcomePage() {
           </Stack>
 
           <Alert severity="info" sx={{ mt: 3 }}>
-            New here? Accounts are provisioned by your administrator — self-registration is not
+            New here? Accounts are provisioned by your administrator - self-registration is not
             available. Once signed in, a project admin adds you to the projects you'll work on.
           </Alert>
         </Box>
@@ -171,7 +171,7 @@ function LoginCard() {
               required
             />
             <Button type="submit" variant="contained" size="large" disabled={busy || !username || !password}>
-              {busy ? "Signing in…" : "Sign in"}
+              {busy ? "Signing in..." : "Sign in"}
             </Button>
           </Stack>
         </form>

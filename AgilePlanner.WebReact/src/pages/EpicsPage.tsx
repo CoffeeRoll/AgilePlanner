@@ -48,7 +48,7 @@ const fmtDate = (d?: string | null) =>
   d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : null;
 
 export const epicDates = (e: CardDto) =>
-  e.startDate || e.dueDate ? `${fmtDate(e.startDate) ?? "…"} – ${fmtDate(e.dueDate) ?? "…"}` : null;
+  e.startDate || e.dueDate ? `${fmtDate(e.startDate) ?? "..."} - ${fmtDate(e.dueDate) ?? "..."}` : null;
 
 /**
  * Epics browse hub: search, filter and sort over the project's containers, opening one at its own
@@ -116,7 +116,7 @@ export default function EpicsPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>Loading...</Typography>
   );
 
   const hasUnassigned = (data?.unassignedItemCount ?? 0) > 0;
@@ -154,11 +154,11 @@ export default function EpicsPage() {
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>Loading...</Typography>
       ) : epics.length === 0 && !hasUnassigned ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>No epics yet — create one on the planning page.</Typography>
+        }}>No epics yet - create one on the planning page.</Typography>
       ) : (
         <>
           <Stack
@@ -172,7 +172,7 @@ export default function EpicsPage() {
             }}>
             <TextField
               size="small"
-              placeholder="Search epics…"
+              placeholder="Search epics..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               sx={{ minWidth: 200, flexGrow: 1 }}
@@ -340,8 +340,8 @@ export default function EpicsPage() {
                           <Chip size="small" variant="outlined" label={e.state} />
                         </TableCell>
                         <TableCell sx={{ whiteSpace: "nowrap", color: late ? "error.main" : undefined }}>
-                          {epicDates(e) ?? "—"}
-                          {late && " · overdue"}
+                          {epicDates(e) ?? "-"}
+                          {late && " | overdue"}
                         </TableCell>
                         <TableCell align="right">{e.itemCount}</TableCell>
                         <TableCell sx={{ minWidth: 140 }}>
@@ -369,7 +369,7 @@ export default function EpicsPage() {
                   {hasUnassigned && data && (
                     <TableRow hover sx={{ cursor: "pointer" }} onClick={() => navigate(`/projects/${projectId}/epics/none`)}>
                       <TableCell>
-                        <Chip size="small" variant="outlined" label="—" />
+                        <Chip size="small" variant="outlined" label="-" />
                       </TableCell>
                       <TableCell sx={{ fontStyle: "italic" }}>No epic</TableCell>
                       <TableCell />
@@ -438,7 +438,7 @@ function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; 
       {dates && (
         <Typography variant="caption" color={late ? "error.main" : "text.secondary"}>
           {dates}
-          {late && " · overdue"}
+          {late && " | overdue"}
         </Typography>
       )}
 

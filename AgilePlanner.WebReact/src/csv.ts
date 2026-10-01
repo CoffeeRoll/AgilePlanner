@@ -11,9 +11,17 @@ export function toCsv(rows: CsvValue[][]): string {
   return rows.map((r) => r.map(esc).join(",")).join("\r\n");
 }
 
-/** Triggers a client-side download. The BOM keeps Excel reading UTF-8 correctly. */
+/**
+ * Triggers a client-side download.
+ *
+ * The leading U+FEFF is what makes Excel read the file as UTF-8 instead of guessing a
+ * single-byte codepage and mangling every accented character. Written as an ESCAPE rather
+ * than the character itself: a literal byte-order mark inside a string literal is invisible,
+ * so the source read `"" + toCsv(rows)` and anybody could have deleted it by accident while
+ * tidying the line.
+ */
 export function downloadCsv(filename: string, rows: CsvValue[][]): void {
-  const blob = new Blob(["﻿" + toCsv(rows)], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob(["\uFEFF" + toCsv(rows)], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

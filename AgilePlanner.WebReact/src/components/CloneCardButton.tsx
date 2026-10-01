@@ -90,7 +90,7 @@ export default function CloneCardButton({ card }: { card: CardDto }) {
           >
             {cloneTargets.map((p) => (
               <MenuItem key={p.id} value={String(p.id)}>
-                {p.key} · {p.name}
+                {p.key} | {p.name}
               </MenuItem>
             ))}
           </TextField>
@@ -98,7 +98,7 @@ export default function CloneCardButton({ card }: { card: CardDto }) {
         <DialogActions>
           <Button onClick={() => setOpen(false)}>Cancel</Button>
           <Button variant="contained" disabled={cloning || !target} onClick={() => void clone()}>
-            {cloning ? "Cloning…" : "Clone"}
+            {cloning ? "Cloning..." : "Clone"}
           </Button>
         </DialogActions>
       </Dialog>

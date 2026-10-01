@@ -67,7 +67,7 @@ export default function ProjectMembersPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>Loading...</Typography>
   );
 
   return (
@@ -92,7 +92,7 @@ export default function ProjectMembersPage() {
         {members.length > 0 && (
           <TextField
             size="small"
-            placeholder="Search people…"
+            placeholder="Search people..."
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             sx={{ minWidth: 240 }}
@@ -105,7 +105,7 @@ export default function ProjectMembersPage() {
       ) : isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>Loading...</Typography>
       ) : members.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
           <Typography sx={{
@@ -115,7 +115,7 @@ export default function ProjectMembersPage() {
       ) : shown.length === 0 ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>No one matches “{filter}”.</Typography>
+        }}>No one matches "{filter}".</Typography>
       ) : (
         <Box
           sx={{

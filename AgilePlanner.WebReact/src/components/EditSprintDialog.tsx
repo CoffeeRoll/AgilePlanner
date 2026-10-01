@@ -116,7 +116,7 @@ export default function EditSprintDialog({ sprint, activationNote, requireDates 
           onClick={save}
           disabled={!dirty || saving || !name.trim() || (requireDates && (!start || !end))}
         >
-          {saving ? "Saving…" : "Save"}
+          {saving ? "Saving..." : "Save"}
         </Button>
       </DialogActions>
     </Dialog>
