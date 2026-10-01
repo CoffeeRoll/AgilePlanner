@@ -253,7 +253,7 @@ export default function ProjectSettingsPage() {
   if (isLoading) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
   if (!project) return <Typography>Project not found.</Typography>;
   if (!isAdmin)
@@ -344,7 +344,7 @@ export default function ProjectSettingsPage() {
               keyNotice ??
               (keyChanged
                 ? `Every task here becomes ${keyText.trim() || "?"}-42 instead of ${project.key}-42. Links written down elsewhere with the old ref will stop resolving.`
-                : "Short code used in task references, e.g. AGP -> AGP-42")
+                : "Short code used in task references, e.g. AGP → AGP-42")
             }
           />
 
@@ -357,7 +357,7 @@ export default function ProjectSettingsPage() {
 
           <Box>
             <Button variant="contained" onClick={saveIdentity} disabled={!identityDirty || !name.trim() || savingBehavior}>
-              {savingBehavior ? "Saving..." : "Save details"}
+              {savingBehavior ? "Saving…" : "Save details"}
             </Button>
           </Box>
 
@@ -404,7 +404,7 @@ export default function ProjectSettingsPage() {
 
           <Box>
             <Button variant="contained" onClick={saveBehavior} disabled={!generalDirty || savingBehavior}>
-              {savingBehavior ? "Saving..." : "Save"}
+              {savingBehavior ? "Saving…" : "Save"}
             </Button>
           </Box>
         </Stack>
@@ -501,7 +501,7 @@ export default function ProjectSettingsPage() {
             mt: 3
           }}>
             <Button variant="contained" onClick={saveFeatures} disabled={!featuresDirty || savingBehavior}>
-              {savingBehavior ? "Saving..." : "Save"}
+              {savingBehavior ? "Saving…" : "Save"}
             </Button>
           </Box>
         </Box>

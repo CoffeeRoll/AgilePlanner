@@ -70,7 +70,7 @@ export default function TestPlanRunsPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
 
   return (
@@ -114,7 +114,7 @@ export default function TestPlanRunsPage() {
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading...</Typography>
+        }}>Loading…</Typography>
       ) : runs.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
           <Typography sx={{

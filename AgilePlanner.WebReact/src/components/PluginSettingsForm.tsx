@@ -94,7 +94,7 @@ export default function PluginSettingsForm({
                 value={current}
                 onChange={(e) => set(e.target.value)}
                 placeholder={
-                  field.kind === "Secret" && field.hasValue ? "******** (unchanged)" : undefined
+                  field.kind === "Secret" && field.hasValue ? "•••••••• (unchanged)" : undefined
                 }
                 slotProps={{ inputLabel: { shrink: true } }}
               >
@@ -146,7 +146,7 @@ export default function PluginSettingsForm({
           disabled={disabled || saving || !dirty}
           onClick={() => onSave(edits)}
         >
-          {saving ? "Saving..." : "Save"}
+          {saving ? "Saving…" : "Save"}
         </Button>
         {dirty && (
           <Button size="small" disabled={saving} onClick={() => setEdits({})}>

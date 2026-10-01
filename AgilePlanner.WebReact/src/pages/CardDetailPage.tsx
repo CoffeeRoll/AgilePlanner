@@ -37,7 +37,7 @@ export default function CardDetailPage() {
     return (
       <Typography sx={{
         color: "text.secondary"
-      }}>Loading...</Typography>
+      }}>Loading…</Typography>
     );
   }
 
@@ -55,7 +55,7 @@ export default function CardDetailPage() {
         </Button>
         {project && (
           <Button size="small" component={RouterLink} to={`/projects/${project.id}`}>
-            {project.key} | {project.name}
+            {project.key} · {project.name}
           </Button>
         )}
       </Stack>

@@ -147,7 +147,7 @@ export default function TestPlansPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
 
   const filtered = testPlans.length > 0 && shown.length === 0;
@@ -191,7 +191,7 @@ export default function TestPlansPage() {
           {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading...</Typography>
+        }}>Loading…</Typography>
       ) : testPlans.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
           <Typography sx={{
@@ -214,7 +214,7 @@ export default function TestPlansPage() {
             }}>
             <TextField
               size="small"
-              placeholder="Search plans..."
+              placeholder="Search plans…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               sx={{ minWidth: 220, flex: 1 }}
@@ -373,7 +373,7 @@ export default function TestPlansPage() {
         onCancel={() => setConfirmDelete(null)}
         onConfirm={doDelete}
       >
-        {confirmDelete?.refCode} "{confirmDelete?.title}" will be removed. Its past runs are kept as a
+        {confirmDelete?.refCode} “{confirmDelete?.title}” will be removed. Its past runs are kept as a
         historical record.
       </ConfirmDeleteDialog>
         </>
@@ -452,7 +452,7 @@ function PlanCard({
           color: "text.secondary"
         }}>
           {plan.lastRunStatus && plan.lastRunAt
-            ? `${runStatusInfo(plan.lastRunStatus).label} | ${timeAgo(plan.lastRunAt)}`
+            ? `${runStatusInfo(plan.lastRunStatus).label} · ${timeAgo(plan.lastRunAt)}`
             : "Never run"}
         </Typography>
       </CardContent>

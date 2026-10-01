@@ -237,7 +237,7 @@ export default function TestPlanEditor({
   if (!full) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
 
   return (
@@ -414,7 +414,7 @@ export default function TestPlanEditor({
               Delete
             </Button>
             <Button variant="contained" disabled={busy || !dirty || !title.trim()} onClick={() => void save()}>
-              {busy ? "Saving..." : "Save"}
+              {busy ? "Saving…" : "Save"}
             </Button>
           </Stack>
         )}
@@ -429,7 +429,7 @@ export default function TestPlanEditor({
           </Typography>
           {runs.length > 0 && (
             <Button size="small" onClick={() => navigate(`/projects/${plan.projectId}/testplans/${plan.id}/runs`)}>
-              View all runs ({runs.length}) -&gt;
+              View all runs ({runs.length}) →
             </Button>
           )}
         </Stack>
@@ -453,7 +453,7 @@ export default function TestPlanEditor({
                       <Typography variant="body2" sx={{
                         color: "text.secondary"
                       }}>
-                        {new Date(r.startedAt).toLocaleString()} | {r.createdByName}
+                        {new Date(r.startedAt).toLocaleString()} · {r.createdByName}
                       </Typography>
                     </Stack>
                   }
@@ -478,7 +478,7 @@ export default function TestPlanEditor({
         <Typography variant="caption" sx={{
           color: "text.secondary"
         }}>
-          Created {new Date(full.createdAt).toLocaleDateString()} by {full.createdByName} | Work items can
+          Created {new Date(full.createdAt).toLocaleDateString()} by {full.createdByName} · Work items can
           reference this as {full.refCode}, and each run as its RUN-n ref.
         </Typography>
       </Stack>
@@ -514,7 +514,7 @@ export default function TestPlanEditor({
           onDelete();
         }}
       >
-        {full.refCode} "{title}" will be removed. Its past runs are kept as a historical record.
+        {full.refCode} “{title}” will be removed. Its past runs are kept as a historical record.
       </ConfirmDeleteDialog>
     </Paper>
   );

@@ -17,6 +17,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import {
   useAddPluginCatalogMutation,
   useGetAvailablePluginsQuery,
@@ -219,7 +220,7 @@ function RestartBanner({ pending, canRestart }: { pending: string[]; canRestart:
         }}>
           <Button size="small" variant="outlined" color="inherit" disabled={isLoading}
                   onClick={() => void restart()}>
-            {isLoading ? "Restarting..." : "Restart now"}
+            {isLoading ? "Restarting…" : "Restart now"}
           </Button>
           <Typography variant="caption">Takes a few seconds. Anyone using AgilePlanner will see it reconnect.</Typography>
           {error != null && (
@@ -332,11 +333,11 @@ function Sources({
           disabled={adding || url.trim().length === 0}
           onClick={() => void add({ url: url.trim() }).unwrap().then(() => setUrl("")).catch(() => {})}
         >
-          {adding ? "Adding..." : "Add"}
+          {adding ? "Adding…" : "Add"}
         </Button>
         {failed.length > 0 && (
           <Button size="small" sx={{ mt: 0.5 }} onClick={onRetry} disabled={retrying}>
-            {retrying ? "Retrying..." : "Retry"}
+            {retrying ? "Retrying…" : "Retry"}
           </Button>
         )}
       </Stack>
@@ -389,7 +390,7 @@ function AvailablePlugin({
           <Typography variant="caption" sx={{
             color: "text.secondary"
           }}>
-            {plugin.publisher ? `${plugin.publisher} | ` : ""}
+            {plugin.publisher ? `${plugin.publisher} · ` : ""}
             from {plugin.catalogName}
           </Typography>
         </Box>
@@ -417,8 +418,13 @@ function AvailablePlugin({
               ))}
             </TextField>
           ) : (
-            <Button size="small" onClick={() => setShowAll(true)} disabled={plugin.versions.length <= 1}>
-              {selected || "-"} ▾
+            <Button
+              size="small"
+              onClick={() => setShowAll(true)}
+              disabled={plugin.versions.length <= 1}
+              endIcon={<ArrowDropDownIcon />}
+            >
+              {selected || "-"}
             </Button>
           )}
 
@@ -468,7 +474,7 @@ function RemoveButton({ plugin }: { plugin: AvailablePluginDto }) {
   return (
     <>
       <Button size="small" color="error" disabled={isLoading} onClick={() => setAsking(true)}>
-        {isLoading ? "Removing..." : "Remove"}
+        {isLoading ? "Removing…" : "Remove"}
       </Button>
       <Dialog open={asking} onClose={() => setAsking(false)} maxWidth="xs" fullWidth>
         <DialogTitle>Remove {plugin.name}?</DialogTitle>
@@ -644,7 +650,7 @@ function ConfirmInstall({
             disabled={isLoading}
             onClick={() => void install({ packageId: plugin.id, version: version.version })}
           >
-            {isLoading ? "Installing..." : "Install"}
+            {isLoading ? "Installing…" : "Install"}
           </Button>
         )}
       </DialogActions>

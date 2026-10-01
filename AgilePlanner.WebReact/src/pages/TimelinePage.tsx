@@ -50,7 +50,7 @@ export default function TimelinePage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
   return project.type === ProjectType.Program ? (
     <ProgramTimeline project={project} />
@@ -129,7 +129,7 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
             {" "}
             Enable it under{" "}
             <Link component={RouterLink} to={`/projects/${project.id}/settings`}>
-              Settings -&gt; Features
+              Settings → Features
             </Link>
             .
           </>
@@ -299,7 +299,7 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
       ) : isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading...</Typography>
+        }}>Loading…</Typography>
       ) : (
         <TimelineChart
           groups={groups}

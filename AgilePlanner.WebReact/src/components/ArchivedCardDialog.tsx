@@ -120,7 +120,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
                   <Typography variant="caption" sx={{
                     color: "text.secondary"
                   }}>
-                    <b>{c.authorName}</b> | {new Date(c.createdAt).toLocaleString()}
+                    <b>{c.authorName}</b> · {new Date(c.createdAt).toLocaleString()}
                   </Typography>
                   <MarkdownView>{c.body}</MarkdownView>
                 </Box>
@@ -133,7 +133,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
         <Button onClick={onClose}>Close</Button>
         {onClone && (
           <Button variant="contained" startIcon={<ContentCopyIcon />} disabled={cloning} onClick={() => onClone(card)}>
-            {cloning ? "Cloning..." : "Clone to backlog"}
+            {cloning ? "Cloning…" : "Clone to backlog"}
           </Button>
         )}
       </DialogActions>

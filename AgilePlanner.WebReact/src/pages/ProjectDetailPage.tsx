@@ -283,7 +283,7 @@ export default function ProjectDetailPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
 
   // Programs have no backlog, sprints, or boards - their main editor is the program

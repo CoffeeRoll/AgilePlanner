@@ -150,7 +150,7 @@ function Plugins({ enabled }: { enabled: boolean }) {
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading...</Typography>
+        }}>Loading…</Typography>
       ) : isError ? (
         <Alert severity="error">The plugin list couldn't be loaded.</Alert>
       ) : plugins.length === 0 ? (
@@ -417,7 +417,7 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading...</Typography>
+        }}>Loading…</Typography>
       ) : isError ? (
         <Alert severity="error">The user list couldn't be loaded.</Alert>
       ) : (

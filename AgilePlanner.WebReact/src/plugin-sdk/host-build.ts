@@ -163,7 +163,7 @@ export function shareModulesWithPlugins(): Plugin {
         if (missing.length > 0) {
           problems.push(
             `  ${chunk.fileName} is missing ${missing.length} of ${specifier}'s exports: ` +
-              `${missing.slice(0, 8).join(", ")}${missing.length > 8 ? ", ..." : ""}`,
+              `${missing.slice(0, 8).join(", ")}${missing.length > 8 ? ", …" : ""}`,
           );
         }
       }

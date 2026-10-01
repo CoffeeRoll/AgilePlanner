@@ -171,7 +171,7 @@ function LoginCard() {
               required
             />
             <Button type="submit" variant="contained" size="large" disabled={busy || !username || !password}>
-              {busy ? "Signing in..." : "Sign in"}
+              {busy ? "Signing in…" : "Sign in"}
             </Button>
           </Stack>
         </form>

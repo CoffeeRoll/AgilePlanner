@@ -146,7 +146,7 @@ export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
           <ListItemIcon>
             <BlockIcon fontSize="small" color="error" />
           </ListItemIcon>
-          {ctx?.card.isBlocked ? "Mark as unblocked" : "Mark as blocked..."}
+          {ctx?.card.isBlocked ? "Mark as unblocked" : "Mark as blocked…"}
         </MenuItem>
       </Menu>
 

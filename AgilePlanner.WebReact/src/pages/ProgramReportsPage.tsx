@@ -40,7 +40,7 @@ export default function ProgramReportsPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
 
   const rows = report?.rows ?? [];
@@ -112,7 +112,7 @@ export default function ProgramReportsPage() {
       ) : isLoading || !report ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading...</Typography>
+        }}>Loading…</Typography>
       ) : (
         <Stack spacing={2}>
           {totalOverdue > 0 ? (

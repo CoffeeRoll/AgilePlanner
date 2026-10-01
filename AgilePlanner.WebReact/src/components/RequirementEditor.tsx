@@ -162,7 +162,7 @@ export default function RequirementEditor({
             label="Description & acceptance criteria (markdown)"
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder={"## Summary\n\n## Acceptance criteria\n- [ ] ..."}
+            placeholder={"## Summary\n\n## Acceptance criteria\n- [ ] …"}
           />
         ) : activeTab ? (
           <activeTab.View requirement={requirement} canEdit={canEdit} />
@@ -209,7 +209,7 @@ export default function RequirementEditor({
                   setMode("preview"); // render the markdown once saved
                 }}
               >
-                {saving ? "Saving..." : "Save"}
+                {saving ? "Saving…" : "Save"}
               </Button>
             </Stack>
           </Stack>
@@ -235,7 +235,7 @@ export default function RequirementEditor({
         <Typography variant="caption" sx={{
           color: "text.secondary"
         }}>
-          Created {new Date(requirement.createdAt).toLocaleDateString()} by {requirement.createdByName} | Work items
+          Created {new Date(requirement.createdAt).toLocaleDateString()} by {requirement.createdByName} · Work items
           can reference this as {requirement.refCode}.
         </Typography>
       </Stack>

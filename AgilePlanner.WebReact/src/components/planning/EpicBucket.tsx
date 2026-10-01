@@ -108,7 +108,7 @@ export default function EpicBucket({
               color: "text.secondary",
               whiteSpace: "nowrap"
             }}>
-            {donePoints}/{totalPoints} pts | {cards.length} item{cards.length === 1 ? "" : "s"}
+            {donePoints}/{totalPoints} pts · {cards.length} item{cards.length === 1 ? "" : "s"}
           </Typography>
         </Stack>
       }

@@ -144,7 +144,7 @@ export default function RequirementsPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
 
   const filtered = requirements.length > 0 && shown.length === 0;
@@ -181,7 +181,7 @@ export default function RequirementsPage() {
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading...</Typography>
+        }}>Loading…</Typography>
       ) : requirements.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
           <Typography sx={{
@@ -204,7 +204,7 @@ export default function RequirementsPage() {
             }}>
             <TextField
               size="small"
-              placeholder="Search requirements..."
+              placeholder="Search requirements…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               sx={{ minWidth: 220, flex: 1 }}
@@ -370,7 +370,7 @@ export default function RequirementsPage() {
         onCancel={() => setConfirmDelete(null)}
         onConfirm={doDelete}
       >
-        {confirmDelete?.refCode} "{confirmDelete?.title}" will be removed. Work items that
+        {confirmDelete?.refCode} “{confirmDelete?.title}” will be removed. Work items that
         reference it keep their link, but it will no longer resolve.
       </ConfirmDeleteDialog>
     </Box>

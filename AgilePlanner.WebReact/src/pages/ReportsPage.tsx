@@ -140,7 +140,7 @@ function SprintReportsPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
 
   return (
@@ -352,7 +352,7 @@ function SprintReportsPage() {
                           variant="outlined"
                           clickable
                           onClick={() => setSelected(c)}
-                          label={`${cardRef(c)} | ${c.title}${c.storyPoints != null ? ` (${c.storyPoints} pt)` : ""}`}
+                          label={`${cardRef(c)} · ${c.title}${c.storyPoints != null ? ` (${c.storyPoints} pt)` : ""}`}
                         />
                       ))}
                     </Stack>
@@ -389,7 +389,7 @@ function SprintReportsPage() {
                       size="small"
                       color="error"
                       variant="outlined"
-                      label={`-${scopeEvents.filter((e) => !e.added).length} removed (${scopeEvents.filter((e) => !e.added).reduce((s, e) => s + (e.storyPoints ?? 0), 0)} pts)`}
+                      label={`−${scopeEvents.filter((e) => !e.added).length} removed (${scopeEvents.filter((e) => !e.added).reduce((s, e) => s + (e.storyPoints ?? 0), 0)} pts)`}
                     />
                   </Stack>
                 )}

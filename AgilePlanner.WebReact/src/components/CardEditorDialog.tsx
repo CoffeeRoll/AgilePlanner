@@ -77,7 +77,7 @@ interface CardOption {
 /** The workflow state that means complete - stamping CompletedAt and driving reports. */
 const CLOSED_STATE = "Closed";
 
-const toCardOption = (c: CardDto): CardOption => ({ id: c.id, label: `${cardRef(c)} | ${c.title}` });
+const toCardOption = (c: CardDto): CardOption => ({ id: c.id, label: `${cardRef(c)} · ${c.title}` });
 
 interface Props {
   card: CardDto | null;
@@ -872,7 +872,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               filterOptions={(x) => x} // options are already filtered server-side
               loading={epicSearching}
               isOptionEqualToValue={(o, v) => o.id === v.id}
-              renderInput={(params) => <TextField {...params} label="Epic" placeholder="Search epics by title or ref..." />}
+              renderInput={(params) => <TextField {...params} label="Epic" placeholder="Search epics by title or ref…" />}
             />
           )}
 
@@ -890,7 +890,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <MenuItem value="">None</MenuItem>
               {programEpicOptions.map((pe) => (
                 <MenuItem key={pe.id} value={String(pe.id)}>
-                  {pe.projectKey}-{pe.number} | {pe.title}
+                  {pe.projectKey}-{pe.number} · {pe.title}
                 </MenuItem>
               ))}
             </TextField>
@@ -1061,7 +1061,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 onChange={(e) => setDescription(e.target.value)}
                 multiline
                 minRows={4}
-                placeholder={"Add a detailed description, acceptance criteria, links...\nMarkdown, ```mermaid diagrams, and $LaTeX$ supported."}
+                placeholder={"Add a detailed description, acceptance criteria, links…\nMarkdown, ```mermaid diagrams, and $LaTeX$ supported."}
               />
             ) : (
               <Paper variant="outlined" sx={{ p: 1.5, minHeight: 96, bgcolor: "action.hover" }}>
@@ -1113,7 +1113,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                       onClick={() => openLinked(other.id)}
                       sx={{ textAlign: "left", flexGrow: 1, overflowWrap: "anywhere" }}
                     >
-                      {other.ref} | {other.title}
+                      {other.ref} · {other.title}
                     </MuiLink>
                     <IconButton size="small" title="Remove link" onClick={() => void deleteLink(l.id)} disabled={readOnly}>
                       <LinkOffIcon fontSize="inherit" />
@@ -1153,7 +1153,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               filterOptions={(x) => x} // options are already filtered server-side
               loading={linkSearching}
               isOptionEqualToValue={(o, v) => o.id === v.id}
-              renderInput={(params) => <TextField {...params} placeholder="Search items by title or ref..." />}
+              renderInput={(params) => <TextField {...params} placeholder="Search items by title or ref…" />}
             />
             <FormControlLabel
               sx={{ whiteSpace: "nowrap", mr: 0 }}
@@ -1193,7 +1193,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                   <Typography variant="caption" sx={{
                     color: "text.secondary"
                   }}>
-                    <b>{c.authorName}</b> | {new Date(c.createdAt).toLocaleString()}
+                    <b>{c.authorName}</b> · {new Date(c.createdAt).toLocaleString()}
                   </Typography>
                   {/* Comments render markdown, same as descriptions. */}
                   <MarkdownView>{c.body}</MarkdownView>
@@ -1212,7 +1212,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <Typography variant="caption" sx={{
                 color: "text.secondary"
               }}>
-                Markdown supported | Ctrl+Enter to post
+                Markdown supported · Ctrl+Enter to post
               </Typography>
               <ToggleButtonGroup
                 size="small"
@@ -1237,7 +1237,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 fullWidth
                 multiline
                 minRows={2}
-                placeholder="Write a comment... Markdown, ```mermaid diagrams, and $LaTeX$ supported."
+                placeholder="Write a comment… Markdown, ```mermaid diagrams, and $LaTeX$ supported."
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
                 onKeyDown={(e) => {
@@ -1299,7 +1299,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           <Box>
             <Button onClick={requestClose}>Cancel</Button>
             <Button variant="contained" onClick={save} disabled={!dirty || saving || readOnly}>
-              {saving ? "Saving..." : "Save"}
+              {saving ? "Saving…" : "Save"}
             </Button>
           </Box>
         </DialogActions>
@@ -1326,7 +1326,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           void remove();
         }}
       >
-        "{active.title}" will be deleted - depending on the project's settings it is archived
+        “{active.title}” will be deleted - depending on the project's settings it is archived
         (recoverable from the Archive page) or removed permanently along with its comments and
         links.
       </ConfirmDeleteDialog>

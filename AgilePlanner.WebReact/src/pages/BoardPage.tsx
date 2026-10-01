@@ -30,6 +30,7 @@ import PersonOutlineIcon from "@mui/icons-material/PersonOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
+import ChatBubbleOutlinedIcon from "@mui/icons-material/ChatBubbleOutlined";
 import ViewWeekIcon from "@mui/icons-material/ViewWeek";
 import {
   useAssignCardUserMutation,
@@ -461,7 +462,7 @@ export default function BoardPage() {
     return (
       <Typography sx={{
         color: "text.secondary"
-      }}>Loading board...</Typography>
+      }}>Loading board…</Typography>
     );
 
   return (
@@ -491,7 +492,7 @@ export default function BoardPage() {
             {boardSprints.map((s) => (
               <MenuItem key={s.id} value={String(s.id)}>
                 {s.name}
-                {s.isActive ? " | active" : ""}
+                {s.isActive ? " · active" : ""}
               </MenuItem>
             ))}
           </TextField>
@@ -947,7 +948,8 @@ export default function BoardPage() {
                                       color: "text.secondary",
                                       whiteSpace: "nowrap"
                                     }}>
-                                    💬{card.commentCount}
+                                    <ChatBubbleOutlinedIcon sx={{ fontSize: "inherit", verticalAlign: "-0.15em", mr: 0.25 }} />
+                                        {card.commentCount}
                                   </Typography>
                                 )}
                               </Stack>

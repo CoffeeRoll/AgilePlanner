@@ -115,7 +115,7 @@ export default function WorkItemBrowser({
         }}>
         <TextField
           size="small"
-          placeholder="Search..."
+          placeholder="Search…"
           value={filter.search}
           onChange={(e) => set("q", e.target.value, e.target.value === "")}
           sx={{ minWidth: 180, flexGrow: 1 }}

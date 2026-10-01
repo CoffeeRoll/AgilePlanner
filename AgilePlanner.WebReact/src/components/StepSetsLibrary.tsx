@@ -99,7 +99,7 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading...</Typography>
+        }}>Loading…</Typography>
       ) : sets.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
           <Typography sx={{
@@ -112,7 +112,7 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
         <>
           <TextField
             size="small"
-            placeholder="Search sets..."
+            placeholder="Search sets…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             sx={{ minWidth: 220, mb: 1.5 }}
@@ -163,7 +163,7 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
         onCancel={() => setConfirmDelete(null)}
         onConfirm={doDelete}
       >
-        {confirmDelete?.refCode} "{confirmDelete?.name}" will be removed.
+        {confirmDelete?.refCode} “{confirmDelete?.name}” will be removed.
         {confirmDelete && confirmDelete.usedByPlanCount > 0
           ? ` ${usedBy(confirmDelete.usedByPlanCount)} that reference it will lose these steps.`
           : ""}

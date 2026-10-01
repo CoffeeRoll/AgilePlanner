@@ -179,7 +179,7 @@ export default function CreateProjectDialog({
                 setKeyEdited(next.length > 0);
               }}
               placeholder="Auto-generated from the name"
-              helperText={keyNotice ?? "Short code used in task references, e.g. AGP -> AGP-42"}
+              helperText={keyNotice ?? "Short code used in task references, e.g. AGP → AGP-42"}
               slotProps={{
                 htmlInput: { maxLength: 6 },
                 formHelperText: { sx: { color: keyNotice ? "warning.main" : undefined } },

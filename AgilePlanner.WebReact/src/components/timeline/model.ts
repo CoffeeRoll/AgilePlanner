@@ -67,7 +67,7 @@ export function buildProgramTimeline(
     milestones: allMilestones.filter((it) => it.projectId === programId).map(toTimelineItem),
     milestoneSubLanes: children.map((child) => ({
       key: String(child.projectId),
-      label: `${child.key} | ${child.name}`,
+      label: `${child.key} · ${child.name}`,
       items: allMilestones.filter((it) => it.projectId === child.projectId).map(toTimelineItem),
     })),
     candidates: childItems,

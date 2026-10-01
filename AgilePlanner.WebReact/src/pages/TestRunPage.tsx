@@ -66,7 +66,7 @@ export default function TestRunPage() {
   if (!project || !run) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
 
   // A finished run is a record of what happened, not a worksheet: once it has an outcome
@@ -137,7 +137,7 @@ export default function TestRunPage() {
           color: "text.secondary"
         }}>
           Started {new Date(run.startedAt).toLocaleString()} by {run.createdByName}
-          {run.completedAt ? ` | completed ${new Date(run.completedAt).toLocaleString()}` : ""}
+          {run.completedAt ? ` · completed ${new Date(run.completedAt).toLocaleString()}` : ""}
         </Typography>
       </Stack>
 
@@ -283,7 +283,7 @@ export default function TestRunPage() {
               />
               <Box>
                 <Button variant="contained" disabled={!summaryDirty || savingRun} onClick={() => void saveSummary()}>
-                  {savingRun ? "Saving..." : "Save result"}
+                  {savingRun ? "Saving…" : "Save result"}
                 </Button>
               </Box>
             </>
@@ -318,7 +318,7 @@ export default function TestRunPage() {
                           Reopen {run.refCode} for editing? Its completion time will be cleared.
                         </Typography>
                         <Button size="small" variant="contained" color="warning" disabled={savingRun} onClick={() => void reopen()}>
-                          {savingRun ? "Reopening..." : "Reopen"}
+                          {savingRun ? "Reopening…" : "Reopen"}
                         </Button>
                         <Button size="small" disabled={savingRun} onClick={() => setConfirmReopen(false)}>
                           Cancel

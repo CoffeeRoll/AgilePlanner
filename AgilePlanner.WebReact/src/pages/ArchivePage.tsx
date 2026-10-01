@@ -84,7 +84,7 @@ export default function ArchivePage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
 
   return (
@@ -194,7 +194,7 @@ function ArchiveList({
         }}>
         <TextField
           size="small"
-          placeholder="Search..."
+          placeholder="Search…"
           value={o.search}
           onChange={(e) => set({ search: e.target.value })}
           sx={{ minWidth: 180, flexGrow: 1 }}
@@ -271,7 +271,7 @@ function ArchiveList({
           color: "text.secondary"
         }}>
           {health.total} item{health.total === 1 ? "" : "s"}
-          {isFiltering(o) && ` | showing ${shown.length}`}
+          {isFiltering(o) && ` · showing ${shown.length}`}
         </Typography>
         <Typography
           variant="body2"
@@ -371,7 +371,7 @@ function ClosedTab({ projectId, canEdit }: { projectId: number; canEdit: boolean
   if (isLoading) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
 
   return (
@@ -394,7 +394,7 @@ function ClosedTab({ projectId, canEdit }: { projectId: number; canEdit: boolean
             c.completedAt ? `closed ${fmtDate(c.completedAt)}` : null,
           ]
             .filter(Boolean)
-            .join(" | ")
+            .join(" · ")
         }
         renderAction={
           canEdit
@@ -455,8 +455,8 @@ function DeletedTab({
       {!archivingOn && (
         // "Nothing here" and "this project throws work away" must not look identical.
         <Alert severity="warning" sx={{ mb: 2 }}>
-          This project deletes permanently - nothing reaches this tab. Change it under Settings -&gt;
-          General -&gt; Deleted tasks.
+          This project deletes permanently - nothing reaches this tab. Change it under Settings →
+          General → Deleted tasks.
         </Alert>
       )}
       {error && (
@@ -481,7 +481,7 @@ function DeletedTab({
             c.deletedAt ? timeAgo(c.deletedAt) : null,
           ]
             .filter(Boolean)
-            .join(" | ")
+            .join(" · ")
         }
         renderAction={
           canEdit
@@ -533,7 +533,7 @@ function SprintsTab({ projectId }: { projectId: number }) {
   if (isLoading) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading...</Typography>
+    }}>Loading…</Typography>
   );
   if (sprints.filter((s) => s.status === SprintStatus.Completed).length === 0) {
     return (
@@ -547,7 +547,7 @@ function SprintsTab({ projectId }: { projectId: number }) {
     <Box>
       <TextField
         size="small"
-        placeholder="Search sprints..."
+        placeholder="Search sprints…"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         sx={{ minWidth: 220, mb: 2 }}
@@ -573,7 +573,7 @@ function SprintRow({ sprint, onOpen }: { sprint: SprintDto; onOpen: () => void }
   const { done, total, unit } = sprintAmounts(sprint, "points");
   const range =
     sprint.startDate || sprint.endDate
-      ? `${fmtDate(sprint.startDate) ?? "-"} - ${fmtDate(sprint.endDate) ?? "-"}`
+      ? `${fmtDate(sprint.startDate) ?? "-"} – ${fmtDate(sprint.endDate) ?? "-"}`
       : "No dates";
 
   return (
@@ -583,7 +583,7 @@ function SprintRow({ sprint, onOpen }: { sprint: SprintDto; onOpen: () => void }
           primary={sprint.name}
           secondary={[range, `${sprint.itemCount} item${sprint.itemCount === 1 ? "" : "s"}`, sprint.goal]
             .filter(Boolean)
-            .join(" | ")}
+            .join(" · ")}
           slotProps={{ primary: { sx: { fontWeight: 600 } }, secondary: { variant: "caption" } }}
         />
         <Chip size="small" variant="outlined" label={`${done}/${total} ${unit}`} />

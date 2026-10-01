@@ -240,7 +240,7 @@ export function RefSetHeaderRow({
           <IconButton size="small" title="Move down" disabled={entryIndex === count - 1} onClick={() => onMove(entryIndex + 1)}>
             <ArrowDownwardIcon fontSize="inherit" />
           </IconButton>
-          <IconButton size="small" title="More..." onClick={(e) => setMenuAnchor(e.currentTarget)}>
+          <IconButton size="small" title="More…" onClick={(e) => setMenuAnchor(e.currentTarget)}>
             <MoreVertIcon fontSize="inherit" />
           </IconButton>
           <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={close}>
@@ -248,10 +248,10 @@ export function RefSetHeaderRow({
             <MenuItem onClick={act(() => onInsertBlank(entryIndex + 1))}>Insert step below</MenuItem>
             <Divider />
             <MenuItem disabled={!hasLibrary} onClick={act(() => onInsertSet(entryIndex))}>
-              Insert set above...
+              Insert set above…
             </MenuItem>
             <MenuItem disabled={!hasLibrary} onClick={act(() => onInsertSet(entryIndex + 1))}>
-              Insert set below...
+              Insert set below…
             </MenuItem>
             <MenuItem disabled={!template} onClick={act(onDetach)}>
               Detach into editable steps

@@ -58,7 +58,7 @@ export default function QuickSearch() {
         <TextField
           size="small"
           fullWidth
-          placeholder="Search cards... (title or AGP-42)"
+          placeholder="Search cards… (title or AGP-42)"
           value={term}
           onChange={(e) => setTerm(e.target.value)}
           onFocus={() => setFocused(true)}
@@ -131,7 +131,7 @@ export default function QuickSearch() {
                 <ListItemText
                   primary={
                     <Typography variant="body2" color="primary">
-                      Advanced search...
+                      Advanced search…
                     </Typography>
                   }
                 />

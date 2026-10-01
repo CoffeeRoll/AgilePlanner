@@ -35,7 +35,7 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
 
   return (
     <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Complete "{sprint.name}"?</DialogTitle>
+      <DialogTitle>Complete “{sprint.name}”?</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
           <Stack direction="row" spacing={1} sx={{
@@ -91,7 +91,7 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
           Cancel
         </Button>
         <Button variant="contained" color="success" onClick={onConfirm} disabled={busy}>
-          {busy ? "Completing..." : `Complete ${noun}`}
+          {busy ? "Completing…" : `Complete ${noun}`}
         </Button>
       </DialogActions>
     </Dialog>

@@ -139,7 +139,7 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
           options={candidates}
           value={pick}
           onChange={(_, v) => setPick(v)}
-          getOptionLabel={(p) => `${p.key} | ${p.name}`}
+          getOptionLabel={(p) => `${p.key} · ${p.name}`}
           isOptionEqualToValue={(o, v) => o.id === v.id}
           renderInput={(params) => <TextField {...params} label="Add a project or program you administer" />}
           noOptionsText="No eligible projects (must be an admin, and not already parented)"
