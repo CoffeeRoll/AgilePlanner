@@ -39,11 +39,21 @@ export default function PartnerAppsMenu() {
           aria-label="Other apps"
           aria-haspopup="true"
           onClick={(e) => setAnchor(e.currentTarget)}
-          sx={{ flexShrink: 0 }}
+          sx={{
+            flexShrink: 0,
+            // Pulled flush with the toolbar's content edge, the way `edge="start"` does for the
+            // navigation button. Only from md up, because below that the navigation button is
+            // visible and already owns the edge - applying it there would drag this on top of it.
+            ml: { md: -1 },
+          }}
         >
           <AppsIcon />
         </IconButton>
       </Tooltip>
+
+      {/* Separates the waffle from the product name, so it reads as its own control rather than
+          as decoration attached to the brand. */}
+      <Divider orientation="vertical" flexItem sx={{ my: 1.5, borderColor: "currentColor", opacity: 0.3 }} />
 
       <Menu
         anchorEl={anchor}
