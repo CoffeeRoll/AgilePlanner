@@ -42,6 +42,7 @@ import {
 } from "../store/api";
 import type { PluginStateDto, UserDto } from "../types";
 import BannerSettings from "../components/BannerSettings";
+import PartnerAppsSettings from "../components/PartnerAppsSettings";
 import LinkTypesSettings from "../components/LinkTypesSettings";
 import SystemHealthSettings from "../components/SystemHealthSettings";
 import PluginSettingsDialog from "../components/PluginSettingsDialog";
@@ -93,6 +94,7 @@ export default function SystemSettingsPage() {
         <Tab label="Link types" />
         <Tab label="System health" />
         <Tab label="Banners" />
+        <Tab label="Other apps" />
       </Tabs>
 
       {/* Settings live behind the gear on each row rather than on a tab of their own. The tab
@@ -109,6 +111,8 @@ export default function SystemSettingsPage() {
       {tab === 3 && <SystemHealthSettings />}
       {/* Notices shown to every user beneath the navigation bar (AP-24). */}
       {tab === 4 && <BannerSettings />}
+      {/* The waffle menu's links (AP-25). System administrators only, as the ticket asks. */}
+      {tab === 5 && <PartnerAppsSettings />}
     </Box>
   );
 }

@@ -48,6 +48,7 @@ import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
 import QuickSearch from "./QuickSearch";
 import BannerStrip from "./BannerStrip";
+import PartnerAppsMenu from "./PartnerAppsMenu";
 import { prefKeys } from "../prefs";
 import { readPref, writePref } from "../storage";
 
@@ -87,6 +88,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           >
             <MenuIcon />
           </IconButton>
+          {/* Other apps this deployment is wired to (AP-25). Renders nothing until a system
+              administrator has configured some. */}
+          <PartnerAppsMenu />
           <Stack
             direction="row"
             spacing={1}
