@@ -44,7 +44,7 @@ import { useListView } from "../hooks/useListView";
 const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString() : null);
 
 const dateRange = (s: SprintDto) =>
-  s.startDate || s.endDate ? `${fmtDate(s.startDate) ?? "—"} – ${fmtDate(s.endDate) ?? "—"}` : "No dates";
+  s.startDate || s.endDate ? `${fmtDate(s.startDate) ?? "-"} – ${fmtDate(s.endDate) ?? "-"}` : "No dates";
 
 export function daysLeftLabel(endDate?: string | null): string | null {
   if (!endDate) return null;
@@ -170,7 +170,7 @@ export default function SprintsPage() {
       ) : sprints.length === 0 ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>No sprints yet — create one on the planning page.</Typography>
+        }}>No sprints yet - create one on the planning page.</Typography>
       ) : (
         <>
           <Stack
@@ -344,7 +344,7 @@ export default function SprintsPage() {
                             </Typography>
                           </Stack>
                         </TableCell>
-                        <TableCell sx={{ color: "text.secondary" }}>{s.goal || "—"}</TableCell>
+                        <TableCell sx={{ color: "text.secondary" }}>{s.goal || "-"}</TableCell>
                       </TableRow>
                     );
                   })}

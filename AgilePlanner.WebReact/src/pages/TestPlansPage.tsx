@@ -158,7 +158,7 @@ export default function TestPlansPage() {
       <Typography variant="caption" sx={{
         color: "text.secondary"
       }}>
-        Step-by-step procedures — run them and record every step's outcome.
+        Step-by-step procedures - run them and record every step's outcome.
       </Typography>
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ borderBottom: 1, borderColor: "divider", mt: 1, mb: 2 }}>
         <Tab label="Test plans" />

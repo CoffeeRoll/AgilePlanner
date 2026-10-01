@@ -119,7 +119,7 @@ export default function TestPlanRunsPage() {
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
           <Typography sx={{
             color: "text.secondary"
-          }}>Never run — start one to record step-by-step outcomes.</Typography>
+          }}>Never run - start one to record step-by-step outcomes.</Typography>
         </Paper>
       ) : (
         <Paper variant="outlined" sx={{ overflowX: "auto" }}>
@@ -146,7 +146,7 @@ export default function TestPlanRunsPage() {
                   <TableCell sx={{ whiteSpace: "nowrap" }}>{new Date(r.startedAt).toLocaleString()}</TableCell>
                   <TableCell>{r.createdByName}</TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>
-                    {r.completedAt ? new Date(r.completedAt).toLocaleString() : "—"}
+                    {r.completedAt ? new Date(r.completedAt).toLocaleString() : "-"}
                   </TableCell>
                   {canEdit && (
                     <TableCell align="right" onClick={(e) => e.stopPropagation()}>

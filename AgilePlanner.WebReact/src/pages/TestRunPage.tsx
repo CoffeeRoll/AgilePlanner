@@ -152,7 +152,7 @@ export default function TestRunPage() {
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>
-          This run has no steps — the plan had none when the run started.
+          This run has no steps - the plan had none when the run started.
         </Typography>
       ) : (
         <Box sx={{ overflowX: "auto" }}>
@@ -342,7 +342,7 @@ export default function TestRunPage() {
       <Typography variant="caption" sx={{
         color: "text.secondary"
       }}>
-        Work items can reference this run as {run.refCode} — open a task, type it into the
+        Work items can reference this run as {run.refCode} - open a task, type it into the
         References panel, and the run (with its live status) links up.{" "}
         <Link component={RouterLink} to={`/projects/${projectId}/testplans`}>
           Back to test plans

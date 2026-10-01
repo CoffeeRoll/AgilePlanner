@@ -259,7 +259,7 @@ export default function EpicDetailPage() {
         emptyMessage={
           isUnassigned
             ? "Every work item belongs to an epic."
-            : "Nothing assigned to this epic yet — assign work on the planning page."
+            : "Nothing assigned to this epic yet - assign work on the planning page."
         }
         onOpenCard={setSelected}
         onCardContextMenu={openMenu}

@@ -70,7 +70,7 @@ export const PROJECT_TYPE_INFO: { type: ProjectType; title: string; description:
   {
     type: ProjectType.Kanban,
     title: "Kanban",
-    description: "Continuous flow without iterations. The board is the plan, and WIP limits are enforced — drops over the limit are blocked.",
+    description: "Continuous flow without iterations. The board is the plan, and WIP limits are enforced - drops over the limit are blocked.",
     features: "Board · Backlog · Epics · Points · Enforced WIP limits",
   },
   {

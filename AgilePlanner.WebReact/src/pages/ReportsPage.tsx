@@ -322,8 +322,8 @@ function SprintReportsPage() {
                             <TableCell>
                               <CardTypeChip card={c} />
                             </TableCell>
-                            <TableCell>{c.assignedUserName ?? "—"}</TableCell>
-                            <TableCell align="right">{c.storyPoints ?? "—"}</TableCell>
+                            <TableCell>{c.assignedUserName ?? "-"}</TableCell>
+                            <TableCell align="right">{c.storyPoints ?? "-"}</TableCell>
                             <TableCell align="right">{new Date(c.completedAt!).toLocaleString()}</TableCell>
                           </TableRow>
                         ))}
@@ -398,7 +398,7 @@ function SprintReportsPage() {
                 <Typography variant="body2" sx={{
                   color: "text.secondary"
                 }}>
-                  No scope changes recorded — nothing was added to or removed from this sprint
+                  No scope changes recorded - nothing was added to or removed from this sprint
                   while it was active.
                 </Typography>
               ) : (
@@ -420,7 +420,7 @@ function SprintReportsPage() {
                             <Chip size="small" color={e.added ? "success" : "error"} variant="outlined" label={e.added ? "Added" : "Removed"} />
                           </TableCell>
                           <TableCell>{e.cardTitle}</TableCell>
-                          <TableCell align="right">{e.storyPoints ?? "—"}</TableCell>
+                          <TableCell align="right">{e.storyPoints ?? "-"}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

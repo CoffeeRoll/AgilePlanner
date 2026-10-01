@@ -159,7 +159,7 @@ export default function TimelineItemDialog({
               value={programEpicId}
               onChange={(e) => setProgramEpicId(e.target.value)}
               disabled={readOnly}
-              helperText={`Optional — when set, dates must fall within the parent's range (${project?.parentProjectName ?? "parent program"}).`}
+              helperText={`Optional - when set, dates must fall within the parent's range (${project?.parentProjectName ?? "parent program"}).`}
             >
               <MenuItem value="">None</MenuItem>
               {parentProgramEpics.map((pe) => (

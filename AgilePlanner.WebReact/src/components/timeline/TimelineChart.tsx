@@ -328,7 +328,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
     list
       .filter((m) => !m.startDate && !m.dueDate)
       .map((m) => (
-        <Tooltip key={m.id} title={`${m.title} — no date, click to set`}>
+        <Tooltip key={m.id} title={`${m.title} - no date, click to set`}>
           <Chip size="small" variant="outlined" label={m.refLabel} onClick={() => onOpen(m)} sx={{ height: 20 }} />
         </Tooltip>
       ));

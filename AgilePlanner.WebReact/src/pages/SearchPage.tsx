@@ -339,7 +339,7 @@ export default function SearchPage() {
                     <Typography variant="caption" sx={{
                       color: "text.secondary"
                     }}>
-                      —
+                      -
                     </Typography>
                   )}
                 </TableCell>
@@ -361,7 +361,7 @@ export default function SearchPage() {
                     <Typography variant="caption" sx={{
                       color: "text.secondary"
                     }}>
-                      —
+                      -
                     </Typography>
                   )}
                 </TableCell>

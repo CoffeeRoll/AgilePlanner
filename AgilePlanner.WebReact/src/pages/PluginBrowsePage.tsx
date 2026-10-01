@@ -72,7 +72,7 @@ export default function PluginBrowsePage() {
           color: "text.secondary",
           mb: 2
         }}>
-        Add features to AgilePlanner. Everything here comes from a plugin source you have added —
+        Add features to AgilePlanner. Everything here comes from a plugin source you have added -
         installing one runs its code on this server, so each install states what it can do first.
       </Typography>
 

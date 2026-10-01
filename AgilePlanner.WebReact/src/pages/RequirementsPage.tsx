@@ -155,7 +155,7 @@ export default function RequirementsPage() {
       <Typography variant="caption" sx={{
         color: "text.secondary"
       }}>
-        What must be built — linked to the docs that describe it and the work that implements it.
+        What must be built - linked to the docs that describe it and the work that implements it.
       </Typography>
 
       {canEdit && (
@@ -420,7 +420,7 @@ function CreateRequirementDialog({
           <TextField
             size="small"
             label="Description"
-            placeholder="What must be built (optional — markdown)"
+            placeholder="What must be built (optional - markdown)"
             multiline
             minRows={2}
             value={description}

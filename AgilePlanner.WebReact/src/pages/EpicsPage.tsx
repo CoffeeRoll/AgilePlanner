@@ -158,7 +158,7 @@ export default function EpicsPage() {
       ) : epics.length === 0 && !hasUnassigned ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>No epics yet — create one on the planning page.</Typography>
+        }}>No epics yet - create one on the planning page.</Typography>
       ) : (
         <>
           <Stack
@@ -340,7 +340,7 @@ export default function EpicsPage() {
                           <Chip size="small" variant="outlined" label={e.state} />
                         </TableCell>
                         <TableCell sx={{ whiteSpace: "nowrap", color: late ? "error.main" : undefined }}>
-                          {epicDates(e) ?? "—"}
+                          {epicDates(e) ?? "-"}
                           {late && " · overdue"}
                         </TableCell>
                         <TableCell align="right">{e.itemCount}</TableCell>
@@ -369,7 +369,7 @@ export default function EpicsPage() {
                   {hasUnassigned && data && (
                     <TableRow hover sx={{ cursor: "pointer" }} onClick={() => navigate(`/projects/${projectId}/epics/none`)}>
                       <TableCell>
-                        <Chip size="small" variant="outlined" label="—" />
+                        <Chip size="small" variant="outlined" label="-" />
                       </TableCell>
                       <TableCell sx={{ fontStyle: "italic" }}>No epic</TableCell>
                       <TableCell />

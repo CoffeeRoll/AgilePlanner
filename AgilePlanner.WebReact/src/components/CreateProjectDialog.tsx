@@ -191,7 +191,7 @@ export default function CreateProjectDialog({
             }}>
               {asProgram
                 ? "You'll add child projects and plan the timeline once it's created."
-                : "A board with starter columns for this type is created automatically. The type is a starting template — every feature can be toggled later in Settings."}
+                : "A board with starter columns for this type is created automatically. The type is a starting template - every feature can be toggled later in Settings."}
             </Typography>
             {error && (
               <Typography variant="caption" color="error">

@@ -17,6 +17,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import {
   useAddPluginCatalogMutation,
   useGetAvailablePluginsQuery,
@@ -164,7 +165,7 @@ function EmptyState({ sources }: { sources: { read: boolean }[] }) {
     return (
       <Alert severity="info" variant="outlined">
         <AlertTitle>No plugin sources are set up</AlertTitle>
-        Plugins come from a source you point this server at. Add one below — whoever publishes
+        Plugins come from a source you point this server at. Add one below - whoever publishes
         the plugins you want will tell you its address.
       </Alert>
     );
@@ -207,8 +208,8 @@ function RestartBanner({ pending, canRestart }: { pending: string[]; canRestart:
       <AlertTitle>Restart the API to finish</AlertTitle>
       <Typography variant="body2" gutterBottom>
         {pending.join(", ")} {pending.length === 1 ? "is" : "are"} waiting for a restart. Pages
-        contributed by a plugin already work; anything a plugin does on the server starts — or
-        stops, if it was removed — once the API restarts.
+        contributed by a plugin already work; anything a plugin does on the server starts - or
+        stops, if it was removed - once the API restarts.
       </Typography>
 
       {isSuccess ? (
@@ -411,14 +412,19 @@ function AvailablePlugin({
                 // administrator looking for a version they know exists think the catalog is broken.
                 <MenuItem key={v.version} value={v.version} disabled={!v.compatible}>
                   {v.version}
-                  {!v.compatible ? " — incompatible" : ""}
-                  {v.deprecated ? " — deprecated" : ""}
+                  {!v.compatible ? " - incompatible" : ""}
+                  {v.deprecated ? " - deprecated" : ""}
                 </MenuItem>
               ))}
             </TextField>
           ) : (
-            <Button size="small" onClick={() => setShowAll(true)} disabled={plugin.versions.length <= 1}>
-              {selected || "—"} ▾
+            <Button
+              size="small"
+              onClick={() => setShowAll(true)}
+              disabled={plugin.versions.length <= 1}
+              endIcon={<ArrowDropDownIcon />}
+            >
+              {selected || "-"}
             </Button>
           )}
 
@@ -480,7 +486,7 @@ function RemoveButton({ plugin }: { plugin: AvailablePluginDto }) {
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            Anything it has stored is kept — its settings, its permissions, and any data of its own.
+            Anything it has stored is kept - its settings, its permissions, and any data of its own.
             Installing it again picks up where you left off.
           </Typography>
         </DialogContent>
@@ -619,7 +625,7 @@ function ConfirmInstall({
                 {version.license ?? "Not stated"}
                 {version.licenseUrl && (
                   <>
-                    {" — "}
+                    {" - "}
                     <Link href={version.licenseUrl} target="_blank" rel="noopener noreferrer">
                       full text
                     </Link>

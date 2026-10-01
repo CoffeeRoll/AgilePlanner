@@ -488,7 +488,7 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
             <Typography variant="caption" sx={{
               color: "text.secondary"
             }}>
-              No active sprint — start one from the Sprints page.
+              No active sprint - start one from the Sprints page.
             </Typography>
           )}
         </Paper>

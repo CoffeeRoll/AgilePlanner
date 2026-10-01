@@ -31,7 +31,7 @@ export default function CardDetailPage() {
   }, [numeric, card, raw, navigate]);
 
   if (isError) {
-    return <Alert severity="warning">This item couldn't be loaded — it may not exist, or you may not have access.</Alert>;
+    return <Alert severity="warning">This item couldn't be loaded - it may not exist, or you may not have access.</Alert>;
   }
   if (isLoading || !card) {
     return (

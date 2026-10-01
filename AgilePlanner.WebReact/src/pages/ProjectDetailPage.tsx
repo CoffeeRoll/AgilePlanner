@@ -461,7 +461,7 @@ export default function ProjectDetailPage() {
                     }}>
                       {usesSprints
                         ? "New sprints default to having no start and end dates. Dates must be set before activating a sprint"
-                        : "A board is its own workspace with its own columns — drag items here to group them."}
+                        : "A board is its own workspace with its own columns - drag items here to group them."}
                     </Typography>
                   </Paper>
                 )}
@@ -585,7 +585,7 @@ export default function ProjectDetailPage() {
                   <Typography variant="body2" sx={{
                     color: "text.secondary"
                   }}>
-                    No epics yet{canEdit ? " — create one above to start breaking down work." : "."}
+                    No epics yet{canEdit ? " - create one above to start breaking down work." : "."}
                   </Typography>
                 )}
               </Stack>

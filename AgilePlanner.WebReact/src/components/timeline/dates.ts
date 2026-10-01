@@ -25,4 +25,4 @@ export const fmtDay = (d: Date): string => d.toLocaleDateString(undefined, { mon
 
 /** Full label for report/dashboard rows, e.g. "Aug 1, 2026"; em dash for missing dates. */
 export const fmtCalendarDay = (iso?: string | null): string =>
-  iso ? parseDay(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—";
+  iso ? parseDay(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "-";

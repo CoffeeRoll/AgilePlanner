@@ -2,6 +2,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, Chip, IconButton, Paper, Stack, Typography } from "@mui/material";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ChatBubbleOutlinedIcon from "@mui/icons-material/ChatBubbleOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import type { CardDto } from "../../types";
 import { sortCards, type CardSort } from "../../cardSort";
@@ -285,7 +286,8 @@ export default function BucketShell({
                   <Typography variant="caption" sx={{
                     color: "text.secondary"
                   }}>
-                    💬 {c.commentCount}
+                    <ChatBubbleOutlinedIcon sx={{ fontSize: "inherit", verticalAlign: "-0.15em", mr: 0.25 }} />
+                      {c.commentCount}
                   </Typography>
                 )}
                 {c.storyPoints != null && <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} />}

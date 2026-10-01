@@ -271,7 +271,7 @@ export default function ProjectSettingsPage() {
       <Typography variant="h4" sx={{
         mb: 1
       }}>
-        {project.name} — settings
+        {project.name} - settings
       </Typography>
 
       <Tabs
@@ -370,7 +370,7 @@ export default function ProjectSettingsPage() {
             onChange={(e) => setVisibility(e.target.value)}
             helperText="Non-members can never change anything either way."
           >
-            <MenuItem value="public">Everyone — any signed-in user can view (read-only)</MenuItem>
+            <MenuItem value="public">Everyone - any signed-in user can view (read-only)</MenuItem>
             <MenuItem value="members">Members only</MenuItem>
           </TextField>
 
@@ -419,7 +419,7 @@ export default function ProjectSettingsPage() {
               color: "text.secondary",
               mb: 1
             }}>
-            The project type ({projectTypeLabel(project.type)}) only chose the starting configuration —
+            The project type ({projectTypeLabel(project.type)}) only chose the starting configuration -
             these switches are the live settings.
           </Typography>
 
@@ -429,7 +429,7 @@ export default function ProjectSettingsPage() {
                 { key: "sprints", label: "Sprints", hint: "Sprint planning and activation, plus the completed-sprint archive." },
                 { key: "epics", label: "Epics", hint: "Group and track work as epics." },
                 { key: "storyPoints", label: "Story points", hint: "Estimation fields on tasks." },
-                { key: "reports", label: "Reports", hint: "Burndown, burnup, and velocity charts — needs sprints." },
+                { key: "reports", label: "Reports", hint: "Burndown, burnup, and velocity charts - needs sprints." },
                 { key: "gantt", label: "Timeline (Gantt)", hint: "Plan epics and tasks on a drag-and-drop timeline with start and due dates." },
                 { key: "testPlans", label: "Test plans", hint: "Record test procedures and link them to the requirements and work they verify." },
                 { key: "hardWip", label: "Enforce WIP limits", hint: "Block dropping tasks into board columns that are at their limit." },
@@ -835,8 +835,8 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
               secondary={
                 s.isFixed
                   ? s.name === "New"
-                    ? "Built-in start — every task begins here"
-                    : "Built-in end — tasks here count as complete"
+                    ? "Built-in start - every task begins here"
+                    : "Built-in end - tasks here count as complete"
                   : undefined
               }
             />
@@ -866,7 +866,7 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
           display: "block",
           mt: 1
         }}>
-        Deleting a state never touches its tasks — they appear in the board's "Off-board tasks" list until
+        Deleting a state never touches its tasks - they appear in the board's "Off-board tasks" list until
         they're dragged into a column.
       </Typography>
     </Box>

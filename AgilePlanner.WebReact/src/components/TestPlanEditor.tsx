@@ -552,7 +552,7 @@ function SetPickerDialog({
                 color: "text.secondary",
                 mb: 1.5
               }}>
-              <b>Copy in</b> adds editable steps you can change per plan. <b>Reference</b> links the set —
+              <b>Copy in</b> adds editable steps you can change per plan. <b>Reference</b> links the set -
               its steps stay read-only here and any later edits to the set apply to every plan that uses it.
             </Typography>
             <List disablePadding>

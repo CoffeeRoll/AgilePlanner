@@ -698,7 +698,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       </DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
-          {readOnly && !embedded && <Alert severity="info">Read-only — only project members can make changes here.</Alert>}
+          {readOnly && !embedded && <Alert severity="info">Read-only - only project members can make changes here.</Alert>}
           <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} fullWidth />
           {/* Type moved to the title-chip pop-out; this row is State / Assignee / Sprint. */}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
@@ -885,7 +885,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               value={programEpicId}
               onChange={(e) => setProgramEpicId(e.target.value)}
               disabled={readOnly}
-              helperText="Optional — when set, this epic rolls up to the program and its dates must fall within the Program Epic's range."
+              helperText="Optional - when set, this epic rolls up to the program and its dates must fall within the Program Epic's range."
             >
               <MenuItem value="">None</MenuItem>
               {programEpicOptions.map((pe) => (
@@ -1326,7 +1326,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           void remove();
         }}
       >
-        “{active.title}” will be deleted — depending on the project's settings it is archived
+        “{active.title}” will be deleted - depending on the project's settings it is archived
         (recoverable from the Archive page) or removed permanently along with its comments and
         links.
       </ConfirmDeleteDialog>

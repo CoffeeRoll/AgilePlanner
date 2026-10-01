@@ -44,7 +44,7 @@ export function duplicateNameNotice(
  */
 export function takenKeyNotice(check: ProjectKeyCheckDto | undefined, keyEdited: boolean): string | null {
   if (!check || !keyEdited || !check.requested || check.available) return null;
-  return `${check.key} is already taken — this will be saved as ${check.suggested}.`;
+  return `${check.key} is already taken - this will be saved as ${check.suggested}.`;
 }
 
 /**

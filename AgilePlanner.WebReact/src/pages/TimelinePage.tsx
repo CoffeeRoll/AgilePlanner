@@ -195,7 +195,7 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
         loose={loose}
         looseLabel="Not in an epic"
         milestones={milestones}
-        emptyText="Nothing to plan yet — create epics and tasks first."
+        emptyText="Nothing to plan yet - create epics and tasks first."
         canEdit={canEdit}
         onOpen={(it) => setSelected(cards.find((c) => c.id === it.id) ?? null)}
       />

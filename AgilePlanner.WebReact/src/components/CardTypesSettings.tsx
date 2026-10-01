@@ -27,7 +27,7 @@ import type { UpsertCardTypeDto } from "../types";
 import CardTypeChip from "./CardTypeChip";
 
 const KINDS: { value: "WorkItem" | "Container" | "Marker"; label: string; hint: string }[] = [
-  { value: "WorkItem", label: "Work item", hint: "Real work — schedulable onto sprints and the board (like Task or Bug)." },
+  { value: "WorkItem", label: "Work item", hint: "Real work - schedulable onto sprints and the board (like Task or Bug)." },
   { value: "Container", label: "Container", hint: "Groups other cards and rolls up their completion (like Epic). Not scheduled." },
   { value: "Marker", label: "Marker", hint: "A single-date marker on the timeline (like Milestone). Never on the board." },
 ];

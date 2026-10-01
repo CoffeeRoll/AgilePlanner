@@ -89,7 +89,7 @@ export function StepRow({
       <TableCell sx={{ verticalAlign: "top", pt: 1.5, color: "text.secondary" }}>{stepNo}</TableCell>
       <TableCell sx={{ verticalAlign: "top", minWidth: 200 }}>{cell(step.description, (v) => onPatch({ description: v }), "What to do")}</TableCell>
       <TableCell sx={{ verticalAlign: "top", minWidth: 200 }}>{cell(step.expectedResult, (v) => onPatch({ expectedResult: v }), "What should happen")}</TableCell>
-      <TableCell sx={{ verticalAlign: "top", minWidth: 140 }}>{cell(step.notes, (v) => onPatch({ notes: v }), "—")}</TableCell>
+      <TableCell sx={{ verticalAlign: "top", minWidth: 140 }}>{cell(step.notes, (v) => onPatch({ notes: v }), "-")}</TableCell>
       <TableCell sx={{ verticalAlign: "top" }}>
         {step.imageDataUrl ? (
           <Stack spacing={0.5} sx={{
@@ -227,7 +227,7 @@ export function RefSetHeaderRow({
               Referenced set was deleted
             </Typography>
           )}
-          <Tooltip title="Read-only — edits to this set apply to every plan that uses it.">
+          <Tooltip title="Read-only - edits to this set apply to every plan that uses it.">
             <Chip size="small" color="secondary" variant="outlined" label="Referenced" />
           </Tooltip>
         </Stack>

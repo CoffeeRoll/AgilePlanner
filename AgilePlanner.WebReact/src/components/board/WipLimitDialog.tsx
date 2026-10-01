@@ -35,7 +35,7 @@ export default function WipLimitDialog({
 
   return (
     <Dialog open={column != null} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>WIP limit — {column?.name}</DialogTitle>
+      <DialogTitle>WIP limit - {column?.name}</DialogTitle>
       <DialogContent>
         <TextField
           autoFocus

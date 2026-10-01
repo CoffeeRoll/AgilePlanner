@@ -56,7 +56,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
             flexWrap: "wrap"
           }}>
             <Meta label="Item" value={cardRef(card)} />
-            <Meta label="Points" value={card.storyPoints != null ? String(card.storyPoints) : "—"} />
+            <Meta label="Points" value={card.storyPoints != null ? String(card.storyPoints) : "-"} />
             <Meta
               label="Completed"
               value={card.completedAt ? new Date(card.completedAt).toLocaleString() : "Not completed"}
@@ -78,7 +78,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
                   <Typography variant="body2">{card.assignedUserName}</Typography>
                 </Stack>
               ) : (
-                <Typography variant="body2">—</Typography>
+                <Typography variant="body2">-</Typography>
               )}
             </Box>
           </Stack>

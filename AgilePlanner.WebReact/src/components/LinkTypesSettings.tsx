@@ -64,7 +64,7 @@ export default function LinkTypesSettings() {
               disableGutters
               secondaryAction={
                 lt.isBuiltIn ? (
-                  <LockIcon fontSize="small" color="disabled" titleAccess="Built-in — cannot be deleted" />
+                  <LockIcon fontSize="small" color="disabled" titleAccess="Built-in - cannot be deleted" />
                 ) : (
                   <IconButton edge="end" onClick={() => run(() => deleteLinkType(lt.id).unwrap())}>
                     <DeleteOutlineIcon />

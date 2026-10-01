@@ -111,7 +111,7 @@ export default function ArchivePage() {
           color: "text.secondary",
           mb: 2
         }}>
-        Work that has left the board — and what can be brought back.
+        Work that has left the board - and what can be brought back.
       </Typography>
 
       <Tabs
@@ -455,7 +455,7 @@ function DeletedTab({
       {!archivingOn && (
         // "Nothing here" and "this project throws work away" must not look identical.
         <Alert severity="warning" sx={{ mb: 2 }}>
-          This project deletes permanently — nothing reaches this tab. Change it under Settings →
+          This project deletes permanently - nothing reaches this tab. Change it under Settings →
           General → Deleted tasks.
         </Alert>
       )}
@@ -470,7 +470,7 @@ function DeletedTab({
         emptyMessage={
           archivingOn
             ? "Nothing deleted. Deleted work items land here and can be restored."
-            : "Nothing here — this project deletes permanently."
+            : "Nothing here - this project deletes permanently."
         }
         renderMeta={(c) =>
           [
@@ -573,7 +573,7 @@ function SprintRow({ sprint, onOpen }: { sprint: SprintDto; onOpen: () => void }
   const { done, total, unit } = sprintAmounts(sprint, "points");
   const range =
     sprint.startDate || sprint.endDate
-      ? `${fmtDate(sprint.startDate) ?? "—"} – ${fmtDate(sprint.endDate) ?? "—"}`
+      ? `${fmtDate(sprint.startDate) ?? "-"} – ${fmtDate(sprint.endDate) ?? "-"}`
       : "No dates";
 
   return (
