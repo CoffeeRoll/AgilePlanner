@@ -1814,6 +1814,65 @@
         }
       }
     },
+    "/api/v1/partner-apps": {
+      "get": {
+        "tags": [
+          "PartnerApps"
+        ],
+        "summary": "The menu as a reader should see it.",
+        "description": "Open to every signed-in user, and it discloses nothing a gate would protect: these are the\r\naddresses of the apps this deployment is wired to, which anybody who uses them already\r\nknows. Hiding them is the problem the ticket exists to fix.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "PartnerApps"
+        ],
+        "summary": "Replaces the whole menu, in the order given.",
+        "description": "The whole list, because it is stored as one settings value and its order is the order of the\r\narray - there is nothing to address a single entry by. Two administrators saving at once\r\nwould therefore have the later write win outright; for a short list of links changed rarely\r\nby system administrators that is a better trade than inventing ids to avoid it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePartnerAppsDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePartnerAppsDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePartnerAppsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/partner-apps/admin": {
+      "get": {
+        "tags": [
+          "PartnerApps"
+        ],
+        "summary": "Every entry, with the ones that cannot be shown explained, plus the deployment apps\r\navailable to point at.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/plugins/frontend": {
       "get": {
         "tags": [
@@ -7273,6 +7332,48 @@
         },
         "description": "The write shape, used for both create and update. Server-assigned fields (id, timestamps,\r\nauthor) are absent on purpose: a client that could set them could rewrite the audit."
       },
+      "SavePartnerAppDto": {
+        "required": [
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provider": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "description": "The write shape for one entry. Url and Provider are alternatives; exactly one is required."
+      },
+      "SavePartnerAppsDto": {
+        "required": [
+          "apps"
+        ],
+        "type": "object",
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavePartnerAppDto"
+            }
+          }
+        },
+        "description": "The whole menu, in the order it should appear."
+      },
       "SaveTestPlanStepDto": {
         "type": "object",
         "properties": {
@@ -8257,6 +8358,9 @@
     },
     {
       "name": "LinkTypes"
+    },
+    {
+      "name": "PartnerApps"
     },
     {
       "name": "PluginAssets"

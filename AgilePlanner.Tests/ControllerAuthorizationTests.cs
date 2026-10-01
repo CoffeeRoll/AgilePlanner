@@ -81,6 +81,13 @@ public class ControllerAuthorizationTests : IDisposable
             "Which of them a given reader has hidden is per-browser state and never reaches " +
             "the server at all.",
 
+        ["PartnerAppsController.Get"] =
+            "The waffle menu, which every signed-in user needs in order to navigate. It discloses " +
+            "the addresses of the apps this deployment is wired to, which anybody who uses them " +
+            "already knows - and hiding them is the problem AP-25 exists to fix. It returns only " +
+            "entries that are switched ON and currently resolve; the full list, the disabled ones " +
+            "and the reasons are behind GetForAdmin, which is system-admin only.",
+
         ["LinkTypesController.GetAll"] =
             "Link types are a global vocabulary, not project data: the card editor needs the list " +
             "to render at all. Writing them is system-admin only.",

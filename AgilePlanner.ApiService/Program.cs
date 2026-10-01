@@ -151,6 +151,7 @@ public partial class Program
         builder.Services.AddScoped<ICardLinkService, CardLinkService>();
         builder.Services.AddScoped<ILinkTypeService, LinkTypeService>();
         builder.Services.AddScoped<IBannerService, BannerService>();
+        builder.Services.AddScoped<Resources.PartnerAppsStore>();
         builder.Services.AddScoped<IWorkflowService, WorkflowService>();
 
         // Task import/export (Specs/ImportExport.md). PluginStateCatalog is shared by both ends:
