@@ -267,13 +267,40 @@ When you change the data model, add a migration from the data access project wit
 
 ## Testing
 
-Backend tests run with:
+Backend unit tests run with:
 
 ```
 dotnet run --project AgilePlanner.Tests
 ```
 
 Frontend tests run from `AgilePlanner.WebReact` with `npm test`.
+
+A handful of backend tests skip themselves rather than run, and say so: the plugin installer tests
+need a real NuGet v3 feed to install from, so they are gated on `AGP_TEST_PLUGIN_FEED` (set it to a
+feed's `index.json`) and `AGP_TEST_PLUGIN_CATALOG`. Skipping loudly is deliberate. A test that
+passed quietly while its subject was unreachable would be worse than one that is visibly not
+running.
+
+### Integration tests
+
+`AgilePlanner.IntegrationTests` is a separate project, and the command above does not include it.
+It brings up the whole stack through the AppHost, waits for the realm to be provisioned, signs in
+as the seeded `admin` user, and calls the API with a token Keycloak actually issued. Nothing needs
+to be running first. It starts and stops everything itself:
+
+```
+dotnet run --project AgilePlanner.IntegrationTests
+```
+
+So it needs a container runtime (Docker Desktop, or Podman exposing the Docker socket) and takes a
+couple of minutes, longer on a cold image cache. That is the reason it is a separate project:
+`dotnet build` and the unit tests stay fast and runnable on any machine that can compile the code.
+
+Visual Studio's Test Explorer discovers every test project in the solution, so Run All includes
+these and spends those minutes starting containers. When they fail and the unit tests pass, the
+thing to read is the run's own output: it carries the API's logs, the provisioner's, and every
+container's, which is usually enough to tell a stack that did not come up from a deployment-shaped
+defect that only shows through a real token.
 
 ## License and cost
 

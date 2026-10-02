@@ -1,9 +1,8 @@
-﻿using System.Reflection;
-using AgilePlanner.DataAccess.PlannerContext.Data;
+﻿using AgilePlanner.DataAccess.PlannerContext.Data;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using System.Reflection;
 
 namespace AgilePlanner.Tests;
 

@@ -1,5 +1,6 @@
 using AgilePlanner.IdentityProvisioner;
 using AgilePlanner.ServiceDefaults;
+using Microsoft.Extensions.Configuration;
 
 namespace AgilePlanner.Tests;
 
@@ -44,6 +45,38 @@ public class ApiAudienceTests
     }
 
     /// <summary>
+    /// And the provisioner's CONFIGURATION agrees, which the defaults above do not prove.
+    /// </summary>
+    /// <remarks>
+    /// This is the gap that actually bit. The default was right and the provisioner's
+    /// appsettings.json still pinned "account" from before the review, so configuration quietly
+    /// won: the realm got a mapper emitting an audience the API refuses, and every bearer token
+    /// came back 401. The test above passed throughout, because a default is not what the app runs
+    /// on.
+    /// <para>
+    /// Only the AppHost was affected, which is to say development and the integration tests: the
+    /// chart sets Keycloak__ApiAudience from its own values, so the deployed realm was always
+    /// right. That is the worst shape for a defect like this - broken where nobody is watching and
+    /// correct where everybody is.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public void The_provisioners_configuration_does_not_override_that_audience()
+    {
+        var options = new KeycloakOptions();
+        new ConfigurationBuilder()
+            .AddJsonFile("IdentityProvisioner.appsettings.json", optional: false)
+            .Build()
+            .GetSection(KeycloakOptions.SectionName)
+            .Bind(options);
+
+        // Bound over the defaults, exactly as the worker does it, so a value present in the file
+        // is what this sees and an absent one leaves the shared constant standing.
+        Assert.Equal(IdentityDefaults.ApiAudience, options.ApiAudience);
+        Assert.Equal(IdentityDefaults.Realm, options.Realm);
+    }
+
+    /// <summary>
     /// The companion clients must NOT be handed the API's audience. They authenticate their own
     /// users against Keycloak and have no business holding a token the planner's API accepts.
     /// </summary>
@@ -72,6 +105,6 @@ public class ApiAudienceTests
     public void The_audience_is_shaped_like_a_client_id()
     {
         Assert.DoesNotContain(' ', IdentityDefaults.ApiAudience);
-        Assert.Equal(IdentityDefaults.ApiAudience.Trim(), IdentityDefaults.ApiAudience);
+        Assert.Equal(IdentityDefaults.ApiAudience, IdentityDefaults.ApiAudience.Trim());
     }
 }

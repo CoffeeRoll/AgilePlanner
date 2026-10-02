@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <ImplicitUsings>disable</ImplicitUsings>
-    <Description>Helpers for AgilePlanner plugins that own database tables: AddPluginDbContext, per-plugin schema naming, and startup migration. Only needed by plugins with their own DbContext — the contract itself is in AgilePlanner.PluginSdk.</Description>
+    <Description>Helpers for AgilePlanner plugins that own database tables: AddPluginDbContext, per-plugin schema naming, and startup migration. Only needed by plugins with their own DbContext. The contract itself is in AgilePlanner.PluginSdk.</Description>
 
     <!-- Versioned in lockstep with AgilePlanner.PluginSdk: the two are one contract split for
          dependency reasons, not two things that evolve separately. PluginContractVersions gates
@@ -22,7 +22,7 @@
 
   <ItemGroup>
     <!-- The whole reason this project exists. These were on AgilePlanner.PluginSdk, which made
-         them declared dependencies of EVERY plugin once it is packaged — and most plugins own no
+         them declared dependencies of EVERY plugin once it is packaged, and most plugins own no
          tables at all (Gitea and Wiki.js reference no DbContext), so they restored
          the entire EF stack to use none of it. See Specs/DtoContractPackaging.md.
 

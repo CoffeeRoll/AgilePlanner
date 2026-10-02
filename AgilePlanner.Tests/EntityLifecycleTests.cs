@@ -86,7 +86,8 @@ public class EntityLifecycleTests : IDisposable
 
         await Dispatcher(hook).RaiseAsync(
             EntityKinds.Sprint, 7, ProjectId, EntityLifecycleEvent.Transitioned,
-            actorName: "alice", transition: "completed");
+            actorName: "alice", transition: "completed",
+            ct: TestContext.Current.CancellationToken);
 
         var seen = Assert.Single(hook.Seen);
         Assert.Equal(EntityKinds.Sprint, seen.EntityKind);
@@ -107,8 +108,8 @@ public class EntityLifecycleTests : IDisposable
         var hook = new RecordingHook();
         var dispatcher = Dispatcher(hook);
 
-        await dispatcher.RaiseAsync(EntityKinds.Sprint, 1, ProjectId, EntityLifecycleEvent.Created, "a");
-        await dispatcher.RaiseAsync(EntityKinds.Project, 2, ProjectId, EntityLifecycleEvent.Updated, "a");
+        await dispatcher.RaiseAsync(EntityKinds.Sprint, 1, ProjectId, EntityLifecycleEvent.Created, "a", ct: TestContext.Current.CancellationToken);
+        await dispatcher.RaiseAsync(EntityKinds.Project, 2, ProjectId, EntityLifecycleEvent.Updated, "a", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, hook.Seen.Count);
     }
@@ -119,8 +120,8 @@ public class EntityLifecycleTests : IDisposable
         var hook = new RecordingHook("recorder", EntityKinds.Sprint);
         var dispatcher = Dispatcher(hook);
 
-        await dispatcher.RaiseAsync(EntityKinds.Sprint, 1, ProjectId, EntityLifecycleEvent.Created, "a");
-        await dispatcher.RaiseAsync(EntityKinds.TestRun, 2, ProjectId, EntityLifecycleEvent.Created, "a");
+        await dispatcher.RaiseAsync(EntityKinds.Sprint, 1, ProjectId, EntityLifecycleEvent.Created, "a", ct: TestContext.Current.CancellationToken);
+        await dispatcher.RaiseAsync(EntityKinds.TestRun, 2, ProjectId, EntityLifecycleEvent.Created, "a", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(EntityKinds.Sprint, Assert.Single(hook.Seen).EntityKind);
     }
@@ -133,7 +134,7 @@ public class EntityLifecycleTests : IDisposable
     public async Task A_throwing_hook_does_not_escape_the_dispatcher()
     {
         await Dispatcher(new ThrowingHook()).RaiseAsync(
-            EntityKinds.Sprint, 1, ProjectId, EntityLifecycleEvent.Created, "a");
+            EntityKinds.Sprint, 1, ProjectId, EntityLifecycleEvent.Created, "a", ct: TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -146,7 +147,7 @@ public class EntityLifecycleTests : IDisposable
         var good = new RecordingHook();
 
         await Dispatcher(new ThrowingHook(), good).RaiseAsync(
-            EntityKinds.Sprint, 1, ProjectId, EntityLifecycleEvent.Created, "a");
+            EntityKinds.Sprint, 1, ProjectId, EntityLifecycleEvent.Created, "a", ct: TestContext.Current.CancellationToken);
 
         Assert.Single(good.Seen);
     }
@@ -154,7 +155,7 @@ public class EntityLifecycleTests : IDisposable
     [Fact]
     public async Task Raising_with_no_hooks_registered_does_nothing_and_does_not_throw()
     {
-        await Dispatcher().RaiseAsync(EntityKinds.Sprint, 1, ProjectId, EntityLifecycleEvent.Created, "a");
+        await Dispatcher().RaiseAsync(EntityKinds.Sprint, 1, ProjectId, EntityLifecycleEvent.Created, "a", ct: TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -169,7 +170,8 @@ public class EntityLifecycleTests : IDisposable
         await Dispatcher(hook).RaiseAsync(
             EntityKinds.Sprint, 1, ProjectId, EntityLifecycleEvent.Transitioned, "a",
             transition: "completed",
-            details: new Dictionary<string, string?> { ["name"] = "Sprint 1", ["committedPoints"] = "13" });
+            details: new Dictionary<string, string?> { ["name"] = "Sprint 1", ["committedPoints"] = "13" },
+            ct: TestContext.Current.CancellationToken);
 
         var seen = Assert.Single(hook.Seen);
         Assert.Equal("Sprint 1", seen.Details["name"]);

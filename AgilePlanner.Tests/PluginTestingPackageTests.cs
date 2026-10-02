@@ -163,6 +163,11 @@ public class PluginTestingPackageTests
         Assert.True(await access.IsAdminAsync(7, null));
     }
 
+    // The two below reference FakeWorkItemAccess, which is now obsolete and still published for
+    // out-of-tree plugins mid-migration. What proves a shipped double still works has to reference
+    // it, so the warning is suppressed here rather than the tests being deleted - the same trade
+    // the host makes where it registers the obsolete seam (ApiService/Program.cs).
+#pragma warning disable CS0618
     /// <summary>
     /// Invisible and absent are deliberately indistinguishable through this interface. Telling them
     /// apart would make it a way to probe for work items in projects the caller has no rights to.
@@ -187,4 +192,5 @@ public class PluginTestingPackageTests
 
         Assert.Equal("Visible", (await items.GetAsync(7, 1, None))!.Title);
     }
+#pragma warning restore CS0618
 }

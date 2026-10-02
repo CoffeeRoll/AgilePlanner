@@ -74,7 +74,15 @@ public sealed class FakeProjectAccess : IProjectAccess
 /// matches the host: this interface is the *visibility* view, and "you cannot see it" and "it does
 /// not exist" are deliberately indistinguishable through it - telling them apart would make it a
 /// way to probe for work items in projects you have no rights to.
+/// <para>
+/// Kept, not deleted, for the same reason the host keeps its adapter: a published testing package
+/// that drops a type turns an out-of-tree plugin's test suite from a warning naming the
+/// replacement into a compile error naming nothing.
+/// </para>
 /// </remarks>
+[Obsolete("Doubles the obsolete IWorkItemAccess. New plugin tests use FakePluginData: "
+    + "data.AsUser(principal).WorkItems.GetAsync(cardId, ct), which enforces capability grants "
+    + "the way the host does. See Specs/PluginDataAccess.md.")]
 public sealed class FakeWorkItemAccess(FakeProjectAccess access) : IWorkItemAccess
 {
     private readonly Dictionary<long, CardDto> _cards = [];
