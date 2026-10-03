@@ -236,9 +236,14 @@ Two things that catch people out:
 Writing a lifecycle hook or field contributor? Inject `IChangeOrigin` to tell your own plugin's
 writes from a person's, and decline to react to your own.
 
-**Superseded:** `IWorkItemAccess`, `IEstimateWriter` and `IResourceGraph` are `[Obsolete]` — they
-trusted the calling plugin to have checked (or checked nothing at all). Still registered so existing
-plugins keep running while they migrate.
+**Removed:** `IWorkItemAccess` and `IEstimateWriter` are gone, along with their host adapters
+and the `FakeWorkItemAccess` test double. They trusted the calling plugin to have checked.
+Use `IPluginData<TPlugin>` instead: `data.AsUser(User).WorkItems`, which resolves the item's
+owning project and checks for itself.
+
+**Superseded:** `IResourceGraph` is `[Obsolete]` and still registered. It attaches links with
+no permission check, so do not inject it; reach the graph through `data.AsUser(User).Graph`.
+It stays because the authorized graph surface above is what runs on it.
 
 ## Existing extension-adjacent seams
 

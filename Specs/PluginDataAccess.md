@@ -427,13 +427,20 @@ settings, and every transition it does make is audited as performed by the plugi
 
 ## Migration from the current seams
 
-**Done.** `IWorkItemAccess`, `IEstimateWriter` and `IResourceGraph` are all `[Obsolete]`, with
-messages naming what to use instead. They are **kept working, not deleted**: an out-of-tree plugin
-built against them should get a compiler warning telling it where to go, not a DI failure at startup.
-Nothing in-tree uses them — the build is clean of `CS0618`, which is how that stays true.
+**Done, and the work-item seams have since been deleted.** `IWorkItemAccess` and
+`IEstimateWriter` were `[Obsolete]` for a while, with messages naming what to use instead, on
+the argument that an out-of-tree plugin built against them should get a compiler warning
+telling it where to go rather than a DI failure at startup. That argument assumed out-of-tree
+plugins; there are none yet, the in-tree ones never used these seams, and the shims were left
+carrying nothing but their own `CS0618`. So they are gone, with their adapters and the
+`FakeWorkItemAccess` double.
 
-They differ from the replacement in ways worth naming, since "use the new one" is not self-evidently
-better:
+`IResourceGraph` stays `[Obsolete]` and registered, for a reason that is not about migration
+at all: it is the implementation `IGraphData` runs on. It goes when that is collapsed into the
+authorized surface, which is a change to live code rather than a deletion.
+
+They differed from the replacement in ways worth naming, since "use the new one" is not
+self-evidently better, and the table is the record of what was retired:
 
 | Seam | What it actually did |
 | --- | --- |
@@ -490,8 +497,8 @@ admin can still narrow any of them at any time.
    services** plus an `AsPlugin` timeout (§G). The sprint surface is reads plus membership; creating,
    activating and completing sprints is not exposed.
 5. **Migrate + deprecate.** Done — see *Migration from the current seams*. Poker, Jenkins, Wiki.js
-   and Gitea all moved onto `IPluginData`; `IWorkItemAccess`, `IEstimateWriter` and `IResourceGraph`
-   are obsolete but still registered; the graph gained its caller context as
+   and Gitea all moved onto `IPluginData`; `IWorkItemAccess` and `IEstimateWriter` are deleted
+   and `IResourceGraph` is obsolete but still registered; the graph gained its caller context as
    `IPluginDataScope.Graph` rather than by changing `IResourceGraph`'s signature.
 
 ## Decisions
