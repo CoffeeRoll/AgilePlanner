@@ -3,6 +3,11 @@
   <PropertyGroup>
     <ImplicitUsings>disable</ImplicitUsings>
 
+    <!-- Shipped as a package because the SDK's surface speaks these types, so publishing the SDK
+         drags this with it (Specs/PluginPublishing.md). Versioned with the contract rather than
+         left to the SDK default, which is how it came to be 1.0.0 without anybody choosing. -->
+    <Version>$(AgilePlannerContractVersion)</Version>
+
     <!-- Stated explicitly because the plugin installer shows a license before an administrator
          confirms an install (Specs/PluginInstallation.md). A package with no license leaves that
          field blank, and a field that is sometimes blank trains people to skip it. -->
