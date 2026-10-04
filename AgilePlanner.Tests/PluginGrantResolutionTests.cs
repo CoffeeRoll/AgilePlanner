@@ -165,7 +165,7 @@ public class PluginGrantResolutionTests : IDisposable
     [Fact]
     public async Task A_plugin_that_declares_no_manifest_gets_nothing()
     {
-        PluginCatalog.Register("Manifestless plugin", typeof(PluginGrantResolutionTests).Assembly, null);
+        PluginCatalog.Register("Manifestless plugin", typeof(PluginGrantResolutionTests).Assembly, null!);
 
         Assert.Empty(await Store().SystemApprovedAsync("Manifestless plugin", Ct));
     }

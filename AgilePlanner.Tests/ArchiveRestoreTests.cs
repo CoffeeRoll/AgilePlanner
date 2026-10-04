@@ -126,7 +126,7 @@ public class ArchiveRestoreTests : IDisposable
         older.UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var newer = AddCard(deleted: true);
         newer.UpdatedAt = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal([newer.Id, older.Id], (await Repo().GetDeletedByProjectAsync(ProjectId)).Select(c => c.Id));
     }
@@ -156,7 +156,7 @@ public class ArchiveRestoreTests : IDisposable
         card.SprintId = null;
         card.ColumnId = null;
         card.SwimlaneId = null;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var restored = await Repo().GetByIdAsync(card.Id);
         Assert.NotNull(restored);
@@ -170,7 +170,7 @@ public class ArchiveRestoreTests : IDisposable
         // Restore undoes the DELETION, not the work. A card that was closed is still closed.
         var card = AddCard(deleted: true, closed: true);
         card.IsDeleted = false;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(new DateTime(2026, 3, 3, 0, 0, 0, DateTimeKind.Utc), (await Repo().GetByIdAsync(card.Id))!.CompletedAt);
     }
@@ -183,7 +183,7 @@ public class ArchiveRestoreTests : IDisposable
         // feature that would notice if that changed.
         var deleted = AddCard(deleted: true);
         deleted.Number = 7;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(await Repo().GetMaxNumberAsync(ProjectId) >= 7);
     }

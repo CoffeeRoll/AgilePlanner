@@ -32,9 +32,9 @@ public class AuditTrailTests
         db.AuditActor = AuditActor.User("alice");
 
         db.Projects.Add(NewProject());
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var entry = Assert.Single(await db.AuditEntries.ToListAsync());
+        var entry = Assert.Single(await db.AuditEntries.ToListAsync(TestContext.Current.CancellationToken));
         Assert.Equal("Project", entry.EntityName);
         Assert.Equal(AuditAction.Created, entry.Action);
         Assert.Equal("alice", entry.UserId);
@@ -49,15 +49,15 @@ public class AuditTrailTests
         db.AuditActor = AuditActor.User("alice");
         var project = NewProject();
         db.Projects.Add(project);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         project.Name = "Renamed";
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var update = (await db.AuditEntries.ToListAsync()).Single(e => e.Action == AuditAction.Updated);
+        var update = (await db.AuditEntries.ToListAsync(TestContext.Current.CancellationToken)).Single(e => e.Action == AuditAction.Updated);
         var changes = Changes(update);
         // Only Name - an audit row listing every column would bury the actual change.
-        Assert.Equal(1, changes.EnumerateObject().Count());
+        Assert.Single(changes.EnumerateObject());
         Assert.Equal("Demo", changes.GetProperty("Name").GetProperty("from").GetString());
         Assert.Equal("Renamed", changes.GetProperty("Name").GetProperty("to").GetString());
     }
@@ -69,14 +69,14 @@ public class AuditTrailTests
         db.AuditActor = AuditActor.User("alice");
         var project = NewProject();
         db.Projects.Add(project);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Mark it modified without actually altering anything - EF flags the properties, but there
         // is no change to record.
         db.Projects.Update(project);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        Assert.Single(await db.AuditEntries.ToListAsync()); // still just the create
+        Assert.Single(await db.AuditEntries.ToListAsync(TestContext.Current.CancellationToken)); // still just the create
     }
 
     [Fact]
@@ -86,13 +86,13 @@ public class AuditTrailTests
         db.AuditActor = AuditActor.User("alice");
         var project = NewProject();
         db.Projects.Add(project);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         project.IsDeleted = true;
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // IsDeleted is an implementation detail; whoever reads the trail wants "it was deleted".
-        Assert.Contains(await db.AuditEntries.ToListAsync(),
+        Assert.Contains(await db.AuditEntries.ToListAsync(TestContext.Current.CancellationToken),
             e => e.Action == AuditAction.Deleted && e.EntityName == "Project");
     }
 
@@ -104,11 +104,11 @@ public class AuditTrailTests
 
         var project = NewProject();
         db.Projects.Add(project);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // The key doesn't exist until the insert lands, so the row is completed in a second pass -
         // an audit entry pointing at id 0 would be useless.
-        var entry = Assert.Single(await db.AuditEntries.ToListAsync());
+        var entry = Assert.Single(await db.AuditEntries.ToListAsync(TestContext.Current.CancellationToken));
         Assert.NotEqual(0, project.Id);
         Assert.Equal(project.Id, entry.EntityId);
         Assert.Equal(project.Id.ToString(), entry.EntityKey);
@@ -121,7 +121,7 @@ public class AuditTrailTests
         db.AuditActor = AuditActor.User("alice");
         var project = NewProject();
         db.Projects.Add(project);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         db.Requirements.Add(new Requirement
         {
@@ -132,9 +132,9 @@ public class AuditTrailTests
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         });
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var entry = (await db.AuditEntries.ToListAsync()).Single(e => e.EntityName == "Requirement");
+        var entry = (await db.AuditEntries.ToListAsync(TestContext.Current.CancellationToken)).Single(e => e.EntityName == "Requirement");
         Assert.Equal(project.Id, entry.ProjectId);
     }
 
@@ -145,9 +145,9 @@ public class AuditTrailTests
         db.AuditActor = AuditActor.PluginForUser("Planning poker", "alice");
 
         db.Projects.Add(NewProject());
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var entry = Assert.Single(await db.AuditEntries.ToListAsync());
+        var entry = Assert.Single(await db.AuditEntries.ToListAsync(TestContext.Current.CancellationToken));
         Assert.Equal(AuditSource.Plugin, entry.Source);
         Assert.Equal("Planning poker", entry.PluginName);
         Assert.Equal("alice", entry.UserId); // the person is still the one responsible
@@ -160,9 +160,9 @@ public class AuditTrailTests
         db.AuditActor = AuditActor.PluginAlone("Auto triage");
 
         db.Projects.Add(NewProject());
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var entry = Assert.Single(await db.AuditEntries.ToListAsync());
+        var entry = Assert.Single(await db.AuditEntries.ToListAsync(TestContext.Current.CancellationToken));
         Assert.Equal(AuditSource.Plugin, entry.Source);
         Assert.Equal("Auto triage", entry.PluginName);
         Assert.Equal("system", entry.UserId);
@@ -174,9 +174,9 @@ public class AuditTrailTests
         using var db = NewContext(nameof(An_unattributed_write_is_recorded_as_the_system_not_the_previous_user));
         // No actor set: migrations, seeding, background work.
         db.Projects.Add(NewProject());
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var entry = Assert.Single(await db.AuditEntries.ToListAsync());
+        var entry = Assert.Single(await db.AuditEntries.ToListAsync(TestContext.Current.CancellationToken));
         Assert.Equal(AuditSource.System, entry.Source);
         Assert.Equal("system", entry.UserId);
     }
@@ -188,10 +188,10 @@ public class AuditTrailTests
         db.AuditActor = AuditActor.User("alice");
 
         db.Projects.Add(NewProject());
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Exactly one row: the project. Auditing the audit row would double every write and recurse.
-        var entries = await db.AuditEntries.ToListAsync();
+        var entries = await db.AuditEntries.ToListAsync(TestContext.Current.CancellationToken);
         Assert.Single(entries);
         Assert.DoesNotContain(entries, e => e.EntityName == nameof(AuditEntry));
     }

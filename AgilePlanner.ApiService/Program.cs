@@ -185,16 +185,10 @@ public partial class Program
         builder.Services.AddScoped<IResourceGraph>(sp => sp.GetRequiredService<ResourceService>());
 #pragma warning restore CS0618
         // Host-context contracts for plugin controllers (membership gates + plugin-gate view),
-        // plus the narrow work-item seams feature plugins use to reference core data.
+        // plus the display-identity lookup a plugin UI needs to name the authors of its own rows.
         builder.Services.AddScoped<IProjectAccess, ProjectAccessAdapter>();
         builder.Services.AddScoped<IPluginGate, PluginGateAdapter>();
         builder.Services.AddScoped<IUserDirectory, UserDirectoryAdapter>();
-        // Superseded by IPluginData (Specs/PluginDataAccess.md) and unused in-tree. Still registered
-        // so an out-of-tree plugin built against them keeps working while it migrates.
-#pragma warning disable CS0618
-        builder.Services.AddScoped<IWorkItemAccess, WorkItemAccessAdapter>();
-        builder.Services.AddScoped<IEstimateWriter, EstimateWriterAdapter>();
-#pragma warning restore CS0618
         // Authorized plugin data access (Specs/PluginDataAccess.md). Every plugin data operation
         // funnels through PluginAuthorizer - the single implementation of the enforcement rule.
         builder.Services.AddScoped<IPluginEnablement, PluginEnablementAdapter>();

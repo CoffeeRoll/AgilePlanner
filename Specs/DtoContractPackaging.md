@@ -13,8 +13,8 @@ contract package and a data package. Implemented.
 ## The forcing constraint
 
 `AgilePlanner.PluginSdk` has a `ProjectReference` to `AgilePlanner.Dtos`, because the plugin data
-surface speaks the app's wire types — `IWorkItemAccess` returns `CardDto`, `IResourceGraph` speaks
-`ResourceLinkDto`. **A NuGet package cannot reference a project.** The moment the SDK ships as a
+surface speaks the app's wire types: `IPluginData`'s work-item reads return `CardDto`, its graph
+speaks `ResourceLinkDto`. **A NuGet package cannot reference a project.** The moment the SDK ships as a
 package, whatever it references has to ship as a package too.
 
 ## Decision: publish `AgilePlanner.Dtos` whole

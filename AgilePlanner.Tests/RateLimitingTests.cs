@@ -3,7 +3,6 @@ using AgilePlanner.ApiService.Resources;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using System.Net;
 using System.Reflection;
 using System.Security.Claims;
 

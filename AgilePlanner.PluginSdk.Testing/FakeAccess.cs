@@ -1,8 +1,6 @@
-using AgilePlanner.Dtos.Planner;
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.PluginSdk.Testing;
@@ -64,33 +62,4 @@ public sealed class FakeProjectAccess : IProjectAccess
         Task.FromResult(_administered.Contains(projectId));
 
     public Task<Guid?> ResolveUserIdAsync(ClaimsPrincipal? principal) => Task.FromResult(UserId);
-}
-
-/// <summary>
-/// An <see cref="IWorkItemAccess"/> backed by a dictionary.
-/// </summary>
-/// <remarks>
-/// Returns null for an item in a project the caller cannot read, rather than throwing. That
-/// matches the host: this interface is the *visibility* view, and "you cannot see it" and "it does
-/// not exist" are deliberately indistinguishable through it - telling them apart would make it a
-/// way to probe for work items in projects you have no rights to.
-/// </remarks>
-public sealed class FakeWorkItemAccess(FakeProjectAccess access) : IWorkItemAccess
-{
-    private readonly Dictionary<long, CardDto> _cards = [];
-
-    public FakeWorkItemAccess Seed(CardDto card)
-    {
-        _cards[card.Id] = card;
-        return this;
-    }
-
-    public async Task<CardDto?> GetAsync(long projectId, long cardId, CancellationToken ct)
-    {
-        if (!await access.CanAccessAsync(projectId, principal: null))
-        {
-            return null;
-        }
-        return _cards.TryGetValue(cardId, out var card) && card.ProjectId == projectId ? card : null;
-    }
 }

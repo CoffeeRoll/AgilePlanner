@@ -22,7 +22,7 @@ public class PluginAdminEndpointTests(AuthenticatedApi api)
     [Fact]
     public async Task AnAdministratorCanListWhatIsOnOffer()
     {
-        var response = await api.Admin.GetAsync(Available);
+        var response = await api.Admin.GetAsync(Available, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -30,7 +30,7 @@ public class PluginAdminEndpointTests(AuthenticatedApi api)
     [Fact]
     public async Task AnUnauthenticatedCallerIsRefused()
     {
-        var response = await api.Anonymous.GetAsync(Available);
+        var response = await api.Anonymous.GetAsync(Available, TestContext.Current.CancellationToken);
 
         // 401 rather than 200-with-empty-list. A read that quietly succeeds for anyone is how a
         // catalog URL, and the fact that a plugin is installed at all, leaks.
@@ -41,7 +41,8 @@ public class PluginAdminEndpointTests(AuthenticatedApi api)
     public async Task InstallingIsRefusedWithoutAuthorization()
     {
         var response = await api.Anonymous.PostAsJsonAsync(Base + "/install",
-            new { packageId = "AgilePlanner.Plugins.Triage", version = "2.0.0" });
+            new { packageId = "AgilePlanner.Plugins.Triage", version = "2.0.0" },
+            TestContext.Current.CancellationToken);
 
         // The one that matters most: this endpoint downloads a package and loads its assemblies
         // into the running process.
@@ -51,7 +52,7 @@ public class PluginAdminEndpointTests(AuthenticatedApi api)
     [Fact]
     public async Task RestartingIsRefusedWithoutAuthorization()
     {
-        var response = await api.Anonymous.PostAsync(Base + "/restart", content: null);
+        var response = await api.Anonymous.PostAsync(Base + "/restart", content: null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -60,7 +61,8 @@ public class PluginAdminEndpointTests(AuthenticatedApi api)
     public async Task AddingACatalogIsRefusedWithoutAuthorization()
     {
         var response = await api.Anonymous.PostAsJsonAsync(Catalogs,
-            new { url = "http://example.invalid/catalog.json" });
+            new { url = "http://example.invalid/catalog.json" },
+            TestContext.Current.CancellationToken);
 
         // A catalog is where installable code comes from, so writing one is as consequential as
         // installing.
@@ -71,7 +73,8 @@ public class PluginAdminEndpointTests(AuthenticatedApi api)
     public async Task InstallingAPluginThatIsNotOfferedIsRefused()
     {
         var response = await api.Admin.PostAsJsonAsync(Base + "/install",
-            new { packageId = "Definitely.Not.A.Real.Plugin", version = "1.0.0" });
+            new { packageId = "Definitely.Not.A.Real.Plugin", version = "1.0.0" },
+            TestContext.Current.CancellationToken);
 
         // Authorized, and still refused: being an administrator is permission to install from a
         // configured catalog, not permission to name an arbitrary package.

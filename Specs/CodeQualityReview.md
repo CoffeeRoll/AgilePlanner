@@ -463,6 +463,11 @@ that interface is for. `FakeWorkItemAccess` returns null for both an invisible i
 one, matching the host - telling them apart would make it a way to probe for work items in projects
 the caller has no rights to.
 
+`FakeWorkItemAccess` and the seam it doubled have since been removed, so the table below records
+what this review delivered rather than what ships. The null-versus-throw convention survived the
+move; where the line falls did not. `IPluginData` resolves an item's owning project itself, so an
+undeclared capability throws where a project-scoped miss used to come back as null.
+
 | Change | Where |
 | --- | --- |
 | `IPluginData` and its four scopes, capability-enforcing | `AgilePlanner.PluginSdk.Testing/FakePluginData.cs` |

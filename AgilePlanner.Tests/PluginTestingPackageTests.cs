@@ -162,29 +162,4 @@ public class PluginTestingPackageTests
         Assert.True(await access.CanEditAsync(7, null));
         Assert.True(await access.IsAdminAsync(7, null));
     }
-
-    /// <summary>
-    /// Invisible and absent are deliberately indistinguishable through this interface. Telling them
-    /// apart would make it a way to probe for work items in projects the caller has no rights to.
-    /// </summary>
-    [Fact]
-    public async Task An_unreadable_project_looks_the_same_as_a_missing_item()
-    {
-        var access = new FakeProjectAccess(); // grants nothing
-        var items = new FakeWorkItemAccess(access)
-            .Seed(new CardDto { Id = 1, ProjectId = 7, Title = "Secret" });
-
-        Assert.Null(await items.GetAsync(7, 1, None));   // exists, not readable
-        Assert.Null(await items.GetAsync(7, 999, None)); // does not exist
-    }
-
-    [Fact]
-    public async Task A_readable_project_returns_its_items()
-    {
-        var access = new FakeProjectAccess().CanRead(7);
-        var items = new FakeWorkItemAccess(access)
-            .Seed(new CardDto { Id = 1, ProjectId = 7, Title = "Visible" });
-
-        Assert.Equal("Visible", (await items.GetAsync(7, 1, None))!.Title);
-    }
 }
