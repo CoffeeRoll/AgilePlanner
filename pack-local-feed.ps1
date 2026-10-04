@@ -8,7 +8,11 @@ $ErrorActionPreference = "Stop"
 $feed = "../local-feed/nuget"
 New-Item -ItemType Directory -Force $feed | Out-Null
 Remove-Item -Force "$feed/*.nupkg" -ErrorAction SilentlyContinue
-foreach ($p in "AgilePlanner.Dtos", "AgilePlanner.PluginSdk", "AgilePlanner.PluginSdk.Data") {
+# PluginSdk.Testing is here because its own csproj says it is "published alongside the SDK it
+# fakes, and versioned with it" - and it was neither, so a plugin author following the testing
+# guidance in PLUGINS.md had nothing to restore.
+foreach ($p in "AgilePlanner.Dtos", "AgilePlanner.PluginSdk", "AgilePlanner.PluginSdk.Data",
+               "AgilePlanner.PluginSdk.Testing") {
     dotnet pack "$p/$p.csproj" -c Release -o $feed --nologo
     if ($LASTEXITCODE -ne 0) { throw "pack failed for $p" }
 }

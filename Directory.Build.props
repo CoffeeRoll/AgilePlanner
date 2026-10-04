@@ -54,4 +54,20 @@
     <NoWarn>$(NoWarn);CS1591;CS1573;CS1574;CS1570;CS1734</NoWarn>
   </PropertyGroup>
 
+  <!--
+    The version of the published contract: the SDK, the data helpers, the DTOs it speaks and the
+    testing package that doubles it. ONE number, because Specs/PluginPublishing.md asks for one
+    across both SDKs and a plugin author reconciling an npm ^3 against a NuGet [1.0,2) is the
+    papercut that document declines by construction. The npm half carries the same number in
+    packages/plugin-sdk/package.json, which MSBuild cannot reach from here.
+
+    It lives here because it was previously four answers: PluginSdk and PluginSdk.Data each said
+    1.0.0 in their own file, while Dtos and the testing package said nothing and were therefore
+    1.0.0 by SDK default. The testing package's own comment claims it is "versioned with" the SDK
+    it fakes, which was true only by coincidence and would have stopped being true at this bump.
+  -->
+  <PropertyGroup>
+    <AgilePlannerContractVersion>3.0.0</AgilePlannerContractVersion>
+  </PropertyGroup>
+
 </Project>

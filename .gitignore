@@ -234,6 +234,16 @@ PublishScripts/
 **/[Pp]ackages/*
 # except build/, which is used as an MSBuild target.
 !**/[Pp]ackages/build/
+# ...and except plugin-sdk, which is SOURCE. The rule above is the stock Visual Studio one for the
+# legacy NuGet restore directory, and it had quietly swallowed the npm half of the plugin SDK.
+# The contract types themselves are safe - this package is built FROM
+# AgilePlanner.WebReact/src/plugin-sdk, which is tracked - but its version, its build recipe and
+# the runtime stub were not in any repository, so the published 2.0.2 could not be reproduced from
+# a clean checkout. Its build output stays ignored below.
+!**/[Pp]ackages/plugin-sdk/
+packages/plugin-sdk/node_modules/
+packages/plugin-sdk/dist/
+packages/plugin-sdk/*.tgz
 # Uncomment if necessary however generally it will be regenerated when needed
 #!**/[Pp]ackages/repositories.config
 # NuGet v3's project.json files produces more ignorable files

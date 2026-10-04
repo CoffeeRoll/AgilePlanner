@@ -6,6 +6,7 @@
     <!-- Published alongside the SDK it fakes, and versioned with it: a testing package that can
          drift from the contract it doubles is worse than none, because the tests keep passing. -->
     <IsPackable>true</IsPackable>
+    <Version>$(AgilePlannerContractVersion)</Version>
     <PackageId>AgilePlanner.PluginSdk.Testing</PackageId>
     <Description>In-memory test doubles for the AgilePlanner plugin SDK. Enforces capability grants the way the host does, so a plugin whose manifest under-declares fails in tests rather than in someone's deployment.</Description>
     <PackageTags>agileplanner;plugin;testing</PackageTags>

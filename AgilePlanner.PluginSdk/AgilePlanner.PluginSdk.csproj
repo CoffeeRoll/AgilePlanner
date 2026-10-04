@@ -12,7 +12,7 @@
          compares a plugin's recorded reference against this at load time: an implicit version
          that never changes makes that check quietly inert. Raise the major when something here
          changes in a way an existing plugin would not survive. -->
-    <Version>1.0.0</Version>
+    <Version>$(AgilePlannerContractVersion)</Version>
 
     <!-- Stated explicitly because the plugin installer shows a license before an administrator
          confirms an install (Specs/PluginInstallation.md). A package with no license leaves that
