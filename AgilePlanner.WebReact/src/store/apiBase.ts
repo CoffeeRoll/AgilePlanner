@@ -40,6 +40,6 @@ export const api = createApi({
   // creating a second one. "Poker", "Pipelines" and "StageTemplates" used to be here, which meant
   // core named three plugins' nouns so those plugins could invalidate their own caches
   // (Specs/CodeQualityReview.md B2).
-  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "PluginSettings", "AvailablePlugins", "Programs", "SystemUsers", "CardTypes", "SystemHealth", "Banners", "PartnerApps"],
+  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "PluginSettings", "AvailablePlugins", "Programs", "SystemUsers", "CardTypes", "SystemHealth", "Banners", "PartnerApps", "Preferences"],
   endpoints: () => ({}),
 });

@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import enUS from "./i18n/locales/en-US.json";
 
 /**
  * The UI is written in en-US (Specs/CodeStandards.md 4.4, Specs/Internationalization.md).
@@ -14,6 +15,10 @@ import { describe, expect, it } from "vitest";
  * identifiers and not log messages, which is both what was asked for and what keeps this from
  * becoming the kind of check people disable. `let cancelled = false` is a fine variable name; a
  * button reading "Cancelled" is not.
+ *
+ * And the en-US catalog, which is where that text goes as it moves behind `t`
+ * (Specs/Internationalization.md 8). A guard that read only source files would check less with
+ * every string translated, and nothing at all by the end.
  */
 
 /** British form -> the en-US spelling to use instead. */
@@ -98,6 +103,14 @@ export function userVisibleText(line: string): string {
   return parts.join(" ");
 }
 
+/** Every string in a catalog, with the dotted key that names it. */
+function catalogEntries(node: unknown, prefix = ""): [string, string][] {
+  if (typeof node === "string") return [[prefix, node]];
+  return Object.entries(node as Record<string, unknown>).flatMap(([key, value]) =>
+    catalogEntries(value, prefix ? `${prefix}.${key}` : key),
+  );
+}
+
 describe("UI text is en-US", () => {
   it("uses no British spellings in strings or JSX text", () => {
     const offences: string[] = [];
@@ -117,6 +130,26 @@ describe("UI text is en-US", () => {
     }
 
     expect(offences, `British spellings in user-visible text:\n${offences.join("\n")}`).toEqual([]);
+  });
+
+  it("uses no British spellings in the en-US catalog", () => {
+    const entries = catalogEntries(enUS);
+    expect(entries.length).toBeGreaterThan(0);
+
+    const offences = entries.flatMap(([key, text]) =>
+      [...text.matchAll(WORDS)].map(
+        (match) => `i18n/locales/en-US.json  ${key}  "${match[0]}" -> "${FORMS[match[0].toLowerCase()]}"`,
+      ),
+    );
+
+    expect(offences, `British spellings in the en-US catalog:\n${offences.join("\n")}`).toEqual([]);
+  });
+
+  it("reads every string in a nested catalog", () => {
+    expect(catalogEntries({ banner: { label: "Colour", error: { hex: "Not a colour" } } })).toEqual([
+      ["banner.label", "Colour"],
+      ["banner.error.hex", "Not a colour"],
+    ]);
   });
 
   /** The scoping above is the whole design, so it is pinned rather than left to inspection. */

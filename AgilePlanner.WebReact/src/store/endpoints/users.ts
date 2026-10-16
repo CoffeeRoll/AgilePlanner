@@ -7,7 +7,12 @@
  */
 import { api } from "../apiBase";
 import { ProjectRole } from "../../types";
-import type { AddProjectMemberDto, ProjectMemberDto } from "../../types";
+import type {
+  AddProjectMemberDto,
+  ProjectMemberDto,
+  UpdateUserPreferencesDto,
+  UserPreferencesDto,
+} from "../../types";
 
 export const usersApi = api.injectEndpoints({
   endpoints: (build) => ({
@@ -33,6 +38,17 @@ export const usersApi = api.injectEndpoints({
       invalidatesTags: ["Members"],
     }),
 
+    // ---- The signed-in user's own preferences (Specs/Internationalization.md 5.1) ----
+    // LocaleGate reads this before the app renders, and the language picker writes it.
+    getMyPreferences: build.query<UserPreferencesDto, void>({
+      query: () => "users/me/preferences",
+      providesTags: ["Preferences"],
+    }),
+    updateMyPreferences: build.mutation<UserPreferencesDto, UpdateUserPreferencesDto>({
+      query: (body) => ({ url: "users/me/preferences", method: "PUT", body }),
+      invalidatesTags: ["Preferences"],
+    }),
+
     // ---- Users ----
     // Typeahead: filtered and capped server-side so dropdowns never pull the whole user table.
   }),
@@ -43,4 +59,6 @@ export const {
   useAddMemberMutation,
   useUpdateMemberRoleMutation,
   useRemoveMemberMutation,
+  useGetMyPreferencesQuery,
+  useUpdateMyPreferencesMutation,
 } = usersApi;

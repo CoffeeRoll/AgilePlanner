@@ -2,7 +2,11 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { Provider } from "react-redux";
 import { store } from "./store/store";
+// Initializes on import, so i18next and the page's `lang` are set before the first render, signed
+// in or not. LocaleGate then settles the user's own locale.
+import "./i18n";
 import AuthGate from "./components/AuthGate";
+import LocaleGate from "./components/LocaleGate";
 import ThemeModeProvider from "./components/ThemeModeProvider";
 import PwaUpdatePrompt from "./components/PwaUpdatePrompt";
 import App from "./App";
@@ -20,7 +24,9 @@ void loadPlugins().then(() => {
       <Provider store={store}>
         <ThemeModeProvider>
           <AuthGate>
-            <App />
+            <LocaleGate>
+              <App />
+            </LocaleGate>
           </AuthGate>
           {/* Outside AuthGate on purpose: the service worker (and installability) belong to
               the app shell, not to a signed-in session - inside, it would never register
