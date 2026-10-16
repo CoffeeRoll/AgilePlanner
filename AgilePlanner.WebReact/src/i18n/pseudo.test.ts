@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { pseudoize, pseudoizeCatalog } from "./pseudo";
+
+const ACUTE = "\u0301";
+
+describe("pseudoize", () => {
+  it("brackets, accents and pads", () => {
+    expect(pseudoize("Settings")).toBe(`[Se${ACUTE}tti${ACUTE}ngs~~~]`);
+  });
+
+  /** i18next finds placeholders by their exact text, so accenting one would break it. */
+  it("leaves interpolation, nesting and Trans tags alone", () => {
+    const out = pseudoize("Hi {{name}}, see $t(other.key) and <1>more</1>");
+    expect(out).toContain("{{name}}");
+    expect(out).toContain("$t(other.key)");
+    expect(out).toContain("<1>");
+    expect(out).toContain("</1>");
+    expect(out).toContain(`mo${ACUTE}re${ACUTE}`);
+  });
+
+  it("pads in proportion, as a longer language would", () => {
+    expect(pseudoize("x".repeat(20)).match(/~+/)?.[0]).toHaveLength(6);
+  });
+});
+
+describe("pseudoizeCatalog", () => {
+  it("keeps every key and pseudoizes every string", () => {
+    const out = pseudoizeCatalog({ a: { b: "Remove", c: { d: "Save" } } });
+    expect(out.a.b).toBe(pseudoize("Remove"));
+    expect(out.a.c.d).toBe(pseudoize("Save"));
+  });
+});

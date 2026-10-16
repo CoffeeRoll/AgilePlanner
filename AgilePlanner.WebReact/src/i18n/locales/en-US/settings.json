@@ -1,0 +1,24 @@
+{
+  "title": "Settings",
+  "profile": {
+    "title": "Profile",
+    "saved": "Profile saved.",
+    "uploadPicture": "Upload picture",
+    "removePicture": "Remove",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "save": "Save changes",
+    "saving": "Saving...",
+    "saveFailed": "Could not save.",
+    "imageFailed": "Could not load image.",
+    "canvasUnsupported": "Canvas not supported",
+    "imageUnreadable": "Could not read image",
+    "fileUnreadable": "Could not read file"
+  },
+  "language": {
+    "title": "Language",
+    "label": "Display language",
+    "automatic": "Automatic",
+    "saveFailed": "Could not save your language."
+  }
+}

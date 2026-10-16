@@ -14,6 +14,11 @@ export const prefKeys = {
   /** "1" | "0" - desktop sidebar collapsed to an icon rail. */
   sidebarCollapsed: "agileplanner.sidebar.collapsed",
   /**
+   * "1" switches the whole app to the en-XA pseudo-locale (i18n/pseudo.ts). Set by hand from the
+   * console to check the translation work; nothing in the interface writes it.
+   */
+  pseudoLocale: "agileplanner.i18n.pseudo",
+  /**
    * JSON map of banner id to the `updatedAt` of the version this reader dismissed (AP-24).
    *
    * Per browser rather than per account: a dismissal is a reading convenience, and storing the

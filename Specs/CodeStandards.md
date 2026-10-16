@@ -452,6 +452,13 @@ messages that reach a user are covered by the rule and by review.
 Not covered: user-authored content. Banner text, card titles, comments and project names are data,
 and the product never rewrites what somebody typed.
 
+**New text goes in the catalog from the start.** Write it in
+`AgilePlanner.WebReact/src/i18n/locales/en-US/<feature>.json` and render it with `t`, never as a
+literal in a component. `src/i18n/untranslated.test.ts` fails on literal text in any file that is
+not on its `WAITING` list of files still to be moved, so a new component is held to this from its
+first line. A literal that has to stay, such as a product name, is marked `i18n-exempt:` with the
+reason.
+
 See `Specs/Internationalization.md` for what localizing any of this would take.
 
 ### 4.5 Dates follow the app's locale

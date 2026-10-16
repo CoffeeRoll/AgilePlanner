@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import enUS from "./i18n/locales/en-US.json";
+import { enUS } from "./i18n/locales/en-US";
 
 /**
  * The UI is written in en-US (Specs/CodeStandards.md 4.4, Specs/Internationalization.md).
@@ -138,7 +138,9 @@ describe("UI text is en-US", () => {
 
     const offences = entries.flatMap(([key, text]) =>
       [...text.matchAll(WORDS)].map(
-        (match) => `i18n/locales/en-US.json  ${key}  "${match[0]}" -> "${FORMS[match[0].toLowerCase()]}"`,
+        // The first part of a key names its feature file: settings.profile.title is in settings.json.
+        (match) =>
+          `i18n/locales/en-US/${key.split(".")[0]}.json  ${key}  "${match[0]}" -> "${FORMS[match[0].toLowerCase()]}"`,
       ),
     );
 

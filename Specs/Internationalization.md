@@ -1,7 +1,8 @@
 # Consistent language and internationalization
 
 **Status:** Phases 1 to 3 are built (section 8): the spelling fixes and their guard, the per-user
-locale on the server, and the locale mechanism in the web client. Phases 4 and 5 are a plan.
+locale on the server, and the locale mechanism in the web client. Phase 4 is under way, a feature
+at a time (section 8.2). Phase 5 is a plan.
 
 **Scope, as decided:** build the i18n MECHANISM and ship en-US only. No second locale yet, and no
 plugin work in this effort (section 7 says what that defers and what it costs). The goal is that
@@ -214,6 +215,13 @@ symbolic keys (`t("banner.error.backgroundColor")`).
 and is genuinely faster to adopt, and it breaks every translation the moment someone fixes a typo
 in the English - which, given section 2.1 is literally a typo-fixing exercise, is not a hypothetical here.
 
+**As built.** One file per feature, `src/i18n/locales/en-US/<feature>.json`, joined in that
+folder's `index.ts` under the feature's name, so `settings.json` holds the keys that start
+`settings.`. One namespace, so a call site never names one. One file per feature rather than one
+for everything, because phase 4 moves the interface a feature at a time: each step adds its own
+file instead of editing one that every other open branch is editing too. A plural is stored the
+i18next way, `count_one` and `count_other`, and called as `t("count", { count })`.
+
 ### 5.3 Library
 
 | Option | Verdict |
@@ -366,7 +374,7 @@ Scoped to the mechanism, en-US only.
 | 1 | Fix the four strings; add the guard; add `CodeStandards.md` section 4.4 | None. Do now. | Built |
 | 2 | `UserSetting` table and the per-user locale endpoint | None | Built |
 | 3 | `react-i18next`, locale negotiation, `lang` attribute; a shared date helper; the 32 call sites pass the app locale explicitly | Phase 2 | Built |
-| 4 | Core UI strings into catalogs, feature by feature, en-US only, with the numbers inside them (section 5.4) | Phase 3 | Planned |
+| 4 | Core UI strings into catalogs, feature by feature, en-US only, with the numbers inside them (section 5.4) | Phase 3 | In progress (8.2) |
 | 5 | Server message codes for anything a user reads; prose stays for operators | Phase 4 | Planned |
 
 Phases 1 to 3 are the ones that change the architecture. Phase 4 is bulk work that can proceed a
@@ -383,18 +391,63 @@ whether or not it goes through `t`. Three checks that work with en-US alone:
 
 - The guard from section 4.1, extended: once a feature's strings are in catalogs, a test asserts no
   user-visible literal remains in that feature's components.
-- A pseudo-locale in development only - `en-XA`, every string wrapped in brackets and padded.
+- A pseudo-locale, off by default - `en-XA`, every string wrapped in brackets and padded.
   Anything unbracketed on screen never went through `t`. This is the cheap version of a second
   locale and is worth having even though no real locale ships.
 - Catalog completeness: a test that every key referenced in source exists in `en-US.json`, and that
   the file carries no key nothing references.
 
 Built in phase 3, with the first catalog: the completeness check, in two halves. A key used but
-missing is a type error, because `i18next.d.ts` types `t` against `en-US.json`. A key present but
-unused fails `src/i18n/catalog.test.ts`. The spelling guard also reads the catalog now, since that
-is where user-visible text goes as it moves behind `t`; a guard that read only source files would
-check less with every string translated. The pseudo-locale waits for phase 4, when there are
-strings in catalogs for it to bracket.
+missing is a type error, because `i18next.d.ts` types `t` against the en-US catalog. A key present
+but unused fails `src/i18n/catalog.test.ts`. The spelling guard also reads the catalog now, since
+that is where user-visible text goes as it moves behind `t`; a guard that read only source files
+would check less with every string translated. The other two checks were built at the start of
+phase 4 (section 8.2).
+
+### 8.2 Phase 4, a feature at a time
+
+The first phase 4 change built the tooling and moved the Settings page with it. Each later change
+moves one feature area and nothing else.
+
+**The guard.** `src/i18n/untranslated.test.ts` reads every source file with the TypeScript parser
+and fails on text a user reads that is written in the source rather than the catalog: JSX text, a
+display attribute or property (`label="..."`, `title: "..."`), a string rendered directly, or a
+sentence anywhere. Every file is held to it except the ones on its `WAITING` list, which at the
+start was 88 files and about 1,600 strings: the rest of this phase, written down. The list only
+shrinks. A file whose text has all moved fails until it comes off, and a new file is held to the
+rule from its first line, so the backlog cannot grow while it is being worked through. A literal
+that has to stay, such as a product name, is marked `i18n-exempt:` with the reason, and a bare
+marker fails.
+
+Parsed rather than matched a line at a time, unlike the spelling guard. A miss there costs one
+misspelling; a false alarm here would make a finished file need excuses to pass. The two Vite
+plugins under `src/plugin-sdk/` are skipped, because they run at build time and their messages are
+for the developer running the build.
+
+**The pseudo-locale.** `en-XA` brackets, accents and pads every catalog string, so text without
+brackets on screen never went through `t`. It covers what the parser cannot see, such as a word in
+an array of options. It was planned as development-only. It ships in every build instead, behind
+a switch nothing in the interface writes, so it works on a deployed instance, which is where this
+gets tested:
+
+    localStorage.setItem("agileplanner.i18n.pseudo", "1")      then reload
+    localStorage.removeItem("agileplanner.i18n.pseudo")        then reload, to switch off
+
+**The order.** One change per area, so each one can be reviewed, and reverted, on its own:
+
+1. Settings (done with the tooling)
+2. The app shell: navigation, the welcome page, banners, search, the update prompt
+3. Dashboard and projects
+4. Boards and cards
+5. Sprints and planning
+6. Epics, the timeline and programs
+7. Requirements
+8. Test plans and runs
+9. Reports, the archive, import and export
+10. Project settings
+11. System settings and plugins
+
+The `WAITING` list is the file-level truth. When it is empty, phase 4 is done.
 
 ## 9. Rejected
 

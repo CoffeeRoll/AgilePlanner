@@ -1,5 +1,5 @@
 import "i18next";
-import type enUS from "./locales/en-US.json";
+import type { Catalog } from "./locales/en-US";
 
 /**
  * Types every `t` key against the en-US catalog, so a key that does not exist is a build error
@@ -8,6 +8,6 @@ import type enUS from "./locales/en-US.json";
 declare module "i18next" {
   interface CustomTypeOptions {
     defaultNS: "translation";
-    resources: { translation: typeof enUS };
+    resources: { translation: Catalog };
   }
 }
