@@ -318,7 +318,7 @@ function Editor({
       <DialogTitle>{isNew ? "New banner" : "Edit banner"}</DialogTitle>
       <DialogContent>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          A banner is built from segments, so one notice can mix colours and links. Colours are hex
+          A banner is built from segments, so one notice can mix colors and links. Colors are hex
           values such as #c62828. Links may be http(s) or a path in this app such as /projects.
         </Typography>
 
@@ -352,7 +352,7 @@ function Editor({
                 sx={{ flexGrow: 1 }}
               />
               <TextField
-                label="Colour"
+                label="Color"
                 placeholder="#c62828"
                 value={segment.color ?? ""}
                 onChange={(e) => setSegment(i, { color: e.target.value || null })}

@@ -1,0 +1,388 @@
+# Consistent language and internationalization
+
+**Status:** Design. Nothing here is built. The spelling fixes in section 3 are small enough to land
+on their own; everything from section 5 onward is a plan.
+
+**Scope, as decided:** build the i18n MECHANISM and ship en-US only. No second locale yet, and no
+plugin work in this effort (section 7 says what that defers and what it costs). The goal is that
+adding a locale later is a translation job rather than an architecture job.
+
+**Ticket:** AP-26, which asks for two different things: one spelling corrected now, and support for
+other languages "designed later". This spec treats them as what they are - a defect and an
+architecture - and keeps them apart.
+
+**Relates to:** `Specs/CodeStandards.md` section 4.3 (characters in source files, the nearest existing
+rule), `Specs/PluginSdk.md` and `Specs/FrontendPlugins.md` (the contract plugins are held to),
+`Specs/PluginPublishing.md` (what a contract change costs).
+
+---
+
+## 1. What the ticket says
+
+> There is at least one instance of a British English spelling in the UI (colour). All the text
+> should default to being en-us and support for other languages designed later.
+
+Both halves are accurate. The first is smaller than it sounds and the second is larger.
+
+## 2. What is actually true today
+
+Audited rather than assumed, because "at least one" needed a number.
+
+### 2.1 Four user-visible British spellings
+
+| Where | Text |
+| --- | --- |
+| `AgilePlanner.ApiService/Services/BannerService.cs:172` | "Background colour must be a hex value such as #f5f5f5." |
+| `AgilePlanner.ApiService/Services/BannerService.cs:197` | "Segment colour must be a hex value such as #c62828, not {color}." |
+| `AgilePlanner.WebReact/src/components/BannerSettings.tsx:321` | "...one notice can mix colours and links. Colours are hex..." |
+| `AgilePlanner.WebReact/src/components/BannerSettings.tsx:355` | `label="Colour"` |
+
+All four are in the banner feature. A wider sweep for British forms (`behaviour`, `licence`,
+`organisation`, `catalogue`, `-ise`, `-isation`) across `*.cs`, `*.ts` and `*.tsx` finds 99
+occurrences in 54 files, and every other one is a **comment, an identifier, or a doc string** -
+`licence` appears only in C# doc comments, `cancelled` only as a local variable. The identifiers
+were already en-US throughout: the C# property is `BackgroundColor`, the DTO field is `color`, and
+the prose drifted away from them rather than the reverse.
+
+That matters for scope. This is not a codebase-wide dialect problem. It is four strings, written in
+one sitting, by someone whose fingers default to British spelling.
+
+### 2.2 Dates already ignore the rule entirely
+
+`toLocaleDateString()` / `toLocaleString()` are called **32 times across 19 files**, every one of
+them with no locale argument or an explicit `undefined`:
+
+```tsx
+new Date(card.createdAt).toLocaleDateString()
+d.toLocaleDateString(undefined, { day: "numeric", month: "short" })
+```
+
+No argument means *the browser's* locale. So the product already mixes dialects, and more visibly
+than a misspelled label: a reader whose browser is en-GB sees `16/10/2026` sitting next to en-US
+prose, and one in de-DE sees `16.10.2026`. The ticket's premise - that the text should "default to
+being en-us" - is already false for every date on every page, and nobody filed that.
+
+This is the finding that should shape the work. Spelling is a typo; formatting is a decision nobody
+made.
+
+### 2.3 There is no i18n infrastructure, and nowhere to put a preference
+
+- No i18n library, in either `package.json`. No message catalogs, no locale context, no `lang`
+  attribute management.
+- `SystemSetting` is instance-wide key/value; `PluginSetting` is per plugin. **There is no
+  per-user settings table**, and `User` carries no preference columns. A user-chosen locale has
+  nowhere to live today.
+- The server produces user-visible prose. `BannerService` returns `(null, "Background colour must
+  be a hex value such as #f5f5f5.")` and the UI displays that string verbatim. The same pattern
+  runs through validation across the API.
+
+### 2.4 Plugins contribute text the host never sees
+
+`PluginHost` is the entire surface a frontend plugin is handed:
+
+```ts
+export interface PluginHost {
+  /** The plugin's own id, as declared in its manifest. Scopes anything the host looks up. */
+  id: string;
+}
+```
+
+Plugins return plain strings, resolved once when the factory runs:
+
+```ts
+export interface ProjectNavItem {
+  label: string;
+  ...
+}
+```
+
+So a plugin's navigation label, its route titles, its slot content and its own component text are
+English baked in at build time, with no way to ask the host what language the reader wants. Five
+first-party plugins ship this way, and the template a third party copies does too.
+
+---
+
+## 3. Decision: en-US is the source language
+
+**Rule.** All user-visible text, in core and in first-party plugins, is written in en-US. This
+covers UI strings, server messages that reach a user, email and notification bodies, and plugin
+manifest `name`/`summary`. It also covers comments and identifiers, which are already consistent
+and cost nothing to keep that way.
+
+**Why en-US rather than en-GB:** the identifiers, the DTO field names and the public SDK surface are
+already en-US (`color`, `BackgroundColor`, `ProviderChipColor`), as is every dependency's API. A
+product whose labels say "Colour" while its own API says `color` makes translators and plugin
+authors reconcile two dialects for no benefit.
+
+**Where the rule lives:** `Specs/CodeStandards.md`, as a new section 4.4 beside the character rule in
+section 4.3. Same shape of rule, same place to look.
+
+**Not covered:** user-authored content. Banner text, card titles, comments and project names are
+data. The product never rewrites what somebody typed.
+
+## 4. The immediate change
+
+1. Correct the four strings in section 2.1.
+2. Add the guard in section 4.1.
+3. Add section 4.4 to `CodeStandards.md`.
+
+Deliberately **not** in this step: the 32 date calls. Fixing those means deciding what locale the
+app formats in, which is section 6, and a half-decision there would be worse than the current honest
+inconsistency.
+
+### 4.1 A guard, because nobody catches this by eye
+
+The ASCII sweep taught this the expensive way: a rule about characters in source files cannot be
+enforced by review. The same applies here, and the evidence is that four instances shipped through
+a review that was looking at the code.
+
+A `vitest` test over the source tree, matching a word list of British forms whose en-US spelling
+differs, failing with file and line. It belongs beside the existing source-level tests rather than
+in a lint config, because the repo already keeps this kind of rule as a test that fails.
+
+Two things it must get right or it will be disabled within a month:
+
+- **Scope it to text, not tokens.** `cancelled` as a local variable is fine; `label="Colour"` is
+  not. The practical rule is to match inside string literals and JSX text and ignore the rest,
+  accepting that a comment saying "colour" slips through. A stricter version that flags comments is
+  defensible - comments are code here - but it should be a separate, noisier opt-in.
+- **Allow deliberate exceptions.** A quoted error message from a dependency, or a proper noun, will
+  eventually need to stay. One suppression comment, and a test that asserts suppressions carry a
+  reason.
+
+## 5. Designing for other languages
+
+Everything below is unbuilt. The point of writing it now is that two decisions in it are expensive
+to reverse once plugins exist in the wild, and plugins exist now.
+
+### 5.1 Where the locale comes from
+
+In order, first match wins:
+
+1. An explicit user preference, stored server-side (below).
+2. `navigator.languages`.
+3. `en-US`.
+
+**Not the Keycloak `locale` claim.** It was considered and is not worth it. Because (1) persists
+the preference, the claim could only ever matter on a user's first sign-in, before they have set
+anything - and it is empty unless the realm has internationalization enabled AND that user chose a
+language in Keycloak's account console. On a fresh realm that is nobody, so the practical effect is
+a third source that is almost always blank, bought with a realm setting, a protocol mapper and a
+provisioner change. `navigator.languages` is a better first guess and costs nothing.
+
+What would change the answer: an organization that wants language managed centrally in its
+directory, for all the companion services at once rather than per app. Then the claim is the only
+mechanism that works, and the mapper is the same shape as the `groups` one the provisioner already
+adds for ArtifactKeeper.
+
+(1) needs somewhere to live, and there is nowhere (section 2.3). Two options:
+
+| Option | For | Against |
+| --- | --- | --- |
+| A column on `User` | One migration, trivially queryable, no new concepts | `User` becomes the dumping ground for every future preference |
+| A `UserSetting` key/value table, mirroring `SystemSetting` | Matches a pattern already in the schema; the next preference is free | A table and a repository for one string |
+
+**Decided: a `UserSetting` table.** The preference is persisted server-side rather than in the
+browser, so signing in on a second device does not mean setting it again - which is the whole
+reason to store it at all. Not a column on `User`, because "theme", "density", "default project"
+and "notification channel" are all obviously coming, and the banner dismissal work already wanted
+per-user state and settled for `localStorage` precisely because there was nowhere server-side to
+put it. One table pays for several features.
+
+### 5.2 Catalogs: keys, not source text
+
+Two conventions exist. Source text as the key (`t("Background color must be a hex value")`) or
+symbolic keys (`t("banner.error.backgroundColor")`).
+
+**Recommendation: symbolic keys**, namespaced by feature. Source-as-key reads better in the diff
+and is genuinely faster to adopt, and it breaks every translation the moment someone fixes a typo
+in the English - which, given section 2.1 is literally a typo-fixing exercise, is not a hypothetical here.
+
+### 5.3 Library
+
+| Option | Verdict |
+| --- | --- |
+| `react-i18next` | **Recommended.** Carries the pieces that are tedious and easy to get wrong: plural rules per locale, interpolation, lazy namespace loading, a React context and hook. Lazy namespaces matter for plugins (section 7.2). |
+| FormatJS / `react-intl` | Equivalent in capability, ICU message syntax is more precise for plurals and gender. Heavier, and the ICU syntax is a second thing for a plugin author to learn. |
+| Hand-rolled | Rejected. The repo's preference for few dependencies is real, but plural rules for ~40 locales are not a thing to write, and `Intl.PluralRules` only solves the selection, not the catalogs, loading or React integration. |
+
+### 5.4 Dates, numbers and the `lang` attribute
+
+Once there is an app locale, every `toLocaleDateString()` call passes it explicitly, and
+`document.documentElement.lang` is set from it. Formatting goes through a small number of shared
+helpers rather than 32 call sites, so the next change of mind is one edit. `Intl` does the work; no
+date library is needed for this.
+
+### 5.5 Right-to-left
+
+Out of scope. MUI supports it through `direction` on the theme plus a stylis plugin, which is two
+lines; the real cost is auditing hard-coded `marginLeft`, `textAlign: "left"` and chevron icons
+across the UI. With no second locale chosen, there is nothing to verify such an audit against, so
+it waits for a locale that actually needs it.
+
+## 6. Server-side text
+
+The server currently writes prose for users (section 2.3). Three ways out:
+
+| Option | Consequence |
+| --- | --- |
+| Localize on the server via `Accept-Language` | Resource files per locale in the API, and every plugin backend needs the same. The server starts owning presentation. |
+| Return codes and data; the client renders text | Correct separation, and the client already has the catalogs. A large refactor: every validation message becomes a code plus arguments. |
+| **Hybrid** | Codes for anything a user reads; prose stays for logs, operator-facing errors and the deployment's own diagnostics. |
+
+**Recommendation: the hybrid**, phased. Note the cost honestly: this codebase's error messages are
+unusually specific, and that specificity is a feature - "No configured catalog offers
+'AgilePlanner.Plugins.Triage' 2.0.0" tells an administrator exactly what went wrong. Flattening
+those into codes would be a real loss, so the split is not "server messages are bad" but "a message
+a user sees needs a code; a message an operator sees needs detail".
+
+## 7. Plugins
+
+This is the part that constrains the design, because the contract is published and five plugins
+plus a template consume it.
+
+### 7.1 The locale has to reach the plugin
+
+Add it to `PluginHost`:
+
+```ts
+export interface PluginHost {
+  id: string;
+  /** The active locale, e.g. "en-US". */
+  locale: string;
+  /** Translate a key from this plugin's own namespace. */
+  t: (key: string, vars?: Record<string, string | number>) => string;
+}
+```
+
+Additive, so it is a **minor** SDK bump, not a major. `SDK_MAJOR` stays 3 and no installed plugin
+is refused by the loader. A plugin built against the older contract simply never calls `t`.
+
+### 7.2 Plugins own their translations; the host must not
+
+A plugin's catalogs ship with the plugin, not in core. The host owns the active locale and the
+mechanism; the plugin owns its words. Anything else means a plugin cannot be translated without a
+core release, which defeats the point of the plugin boundary.
+
+Two mechanisms, both workable:
+
+- **Bundled.** The plugin imports its own catalogs and registers them with `host` at factory time.
+  Simplest, and costs bundle size for every locale whether or not it is used.
+- **Fetched.** The plugin ships `locales/<locale>.json` beside its bundle, served from the same
+  plugin asset route the frontend module already comes from, and registered as a lazy namespace.
+  More moving parts, and the only option that scales past a handful of locales.
+
+**Recommendation: fetched**, with bundling allowed for a plugin that only ships one or two locales.
+The asset route exists already, so this is cheaper than it sounds.
+
+> **Deferred to a later effort.** All of section 7 is out of scope here. Core gets the mechanism
+> first; plugins keep their build-time English and simply do not participate. Nothing breaks: a
+> plugin that never calls `t` renders exactly as it does today.
+
+### 7.3 The staleness trap, and why it does not force a major bump
+
+`ProjectNavItem.label` is a `string`, produced once when the factory runs. If the reader changes
+language without a reload, every plugin label is stale, and the host cannot fix that for them -
+the string is already a string.
+
+The obvious repair is to make labels lazy, which looks like a breaking change to a published
+contract. It is not, if the type becomes a **union**:
+
+```ts
+label: string | (() => string);
+```
+
+Every existing plugin still satisfies it, so `SDK_MAJOR` stays 3; the host resolves the value at
+render time; a plugin that wants to follow the locale returns a function. The same applies to route
+titles and slot labels.
+
+**Correcting the first draft of this spec,** which claimed that deferring this converts a minor
+bump into a major one. It does not. The union is backwards compatible whenever it is made, so
+deferring the whole of section 7 costs nothing in version terms.
+
+The ordering that does matter is *within* the plugin effort: ship `t` and the lazy labels
+together. Shipping `t` on its own invites authors to compute labels eagerly - `label: host.t(...)`
+reads perfectly and can never become reactive - and correcting that afterwards is a behavioural
+migration every author has to act on, even though the type change itself stays additive. One
+release with both, not two with one each.
+
+### 7.4 Plugin metadata in the catalog
+
+`catalog.json` carries each plugin's `name`, `summary` and publisher, rendered on the Plugins
+administration page. Localizing it means the catalog entry's `name` becomes either a string or a
+locale map, and the generator derives it from the csproj and `package.json`, which have one
+description each.
+
+**Defer.** It is an administrator-only surface, the schema change is additive whenever it happens,
+and the mechanism it needs (locale maps in a static document) is unrelated to everything above.
+
+### 7.5 Plugin backends
+
+A plugin controller returning `Invalid("...")` has the same problem as core's. Same hybrid rule,
+same phase. The SDK should offer the code-and-arguments shape so plugin authors are not inventing
+their own.
+
+## 8. Sequencing
+
+Scoped to the mechanism, en-US only.
+
+| Phase | What | Gate |
+| --- | --- | --- |
+| 1 | Fix the four strings; add the guard; add `CodeStandards.md` section 4.4 | None. Do now. |
+| 2 | `UserSetting` table and the per-user locale endpoint | None |
+| 3 | `react-i18next`, locale negotiation, `lang` attribute; shared date and number helpers; the 32 call sites pass the app locale explicitly | Phase 2 |
+| 4 | Core UI strings into catalogs, feature by feature, en-US only | Phase 3 |
+| 5 | Server message codes for anything a user reads; prose stays for operators | Phase 4 |
+
+Phases 1 to 3 are the ones that change the architecture. Phase 4 is bulk work that can proceed a
+page at a time without blocking anything, and phase 5 is the only part that touches the API's
+contract.
+
+**Out of this effort:** all plugin work (section 7), right-to-left (section 5.5), plugin catalog
+metadata (section 7.4), and any second locale. Each is noted where it would attach.
+
+### 8.1 How this gets proved without a second locale
+
+A mechanism with one locale is easy to ship broken, because every string still renders correctly
+whether or not it goes through `t`. Three checks that work with en-US alone:
+
+- The guard from section 4.1, extended: once a feature's strings are in catalogs, a test asserts no
+  user-visible literal remains in that feature's components.
+- A pseudo-locale in development only - `en-XA`, every string wrapped in brackets and padded.
+  Anything unbracketed on screen never went through `t`. This is the cheap version of a second
+  locale and is worth having even though no real locale ships.
+- Catalog completeness: a test that every key referenced in source exists in `en-US.json`, and that
+  the file carries no key nothing references.
+
+## 9. Rejected
+
+| Option | Why not |
+| --- | --- |
+| Adopt en-GB instead | Every identifier, DTO field and dependency API is already en-US (section 3) |
+| Fix the dates now, with the spelling | Requires choosing the app locale, which is phase 2. A half-answer here is worse than today's visible inconsistency |
+| Machine-translate the first locale to prove the pipeline | Proves the plumbing and nothing about the product. A real locale with real review, or none |
+| Let plugins read the host's catalogs | Couples a plugin's words to a core release and breaks the plugin boundary (section 7.2) |
+| Localize user-authored content | Banner text, card titles and comments are data, not product text (section 3) |
+
+## 10. Questions, answered
+
+Resolved on 2026-10-16:
+
+1. **`UserSetting` table or a column on `User`?** The table (section 5.1). The preference persists
+   server-side so a second device does not start from scratch.
+2. **Which locale is the second one?** None yet. This effort builds the mechanism and ships en-US,
+   which removes right-to-left and non-trivial plural rules from scope (sections 5.3, 5.5).
+3. **Should the provisioner add a Keycloak `locale` claim mapper?** No - see section 5.1 for why it
+   would be a usually-empty third source, and the one condition that would change the answer.
+4. **Do plugins get translated in lockstep?** No. Deferred entirely (section 7), which costs
+   nothing in SDK version terms; the only constraint carried forward is that `t` and lazy labels
+   ship in the same release.
+
+Still open:
+
+5. Whether the guard in section 4.1 should flag comments as well as user-visible strings. Comments
+   are code by this repo's convention, which argues yes; the noise argues for a separate opt-in.
+   Decide when writing it.
+6. Whether phase 5's codes replace the server's prose or sit alongside it. The messages are
+   unusually specific and that specificity is a feature; a code plus the existing detail may be
+   better than a code instead of it.

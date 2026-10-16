@@ -426,6 +426,34 @@ Two things are explicitly **not** violations:
   cannot: the `·` separating a key from a title in resource providers, the `…` marking a truncated
   URL. These are deliberate and few. Everything a developer reads, rather than a user, is ASCII.
 
+### 4.4 Language in user-visible text
+
+**en-US.** Every string a user reads is written in American English: UI labels and prose, server
+messages that reach a browser, notification and email bodies, and a plugin manifest's `name` and
+`summary`. Comments and identifiers follow the same spelling, which costs nothing because they
+already do.
+
+Not en-GB, because the identifiers, DTO fields and public SDK surface are already en-US
+(`color`, `BackgroundColor`, `ProviderChipColor`), as is every dependency's API. A product whose
+label says "Colour" while its own API says `color` makes translators and plugin authors reconcile
+two dialects for no benefit.
+
+This is a defect when it slips, not a preference. A form reading **Colour** shipped past review,
+alongside the prose beneath it and two server messages, all written in one sitting. Review does not
+catch it, so `AgilePlanner.WebReact/src/uiLanguage.test.ts` does: it matches a list of British
+forms against string literals and JSX text, and names the file, the line and the en-US spelling to
+use. It deliberately ignores comments, identifiers and `console` calls - `let cancelled = false` is
+idiomatic, a button reading "Cancelled" is not.
+
+The server side is **not** guarded by a test. Every C# string literal would include log and
+operator messages, which are out of scope, and a check that noisy gets switched off. Server
+messages that reach a user are covered by the rule and by review.
+
+Not covered: user-authored content. Banner text, card titles, comments and project names are data,
+and the product never rewrites what somebody typed.
+
+See `Specs/Internationalization.md` for what localizing any of this would take.
+
 ## 5. Comments and documentation
 
 Comments explain **why**, not what. The code already says what it does.

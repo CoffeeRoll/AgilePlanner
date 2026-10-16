@@ -169,7 +169,7 @@ public partial class BannerService(
         var background = NormalizeColor(dto.BackgroundColor);
         if (background is not null && !HexColor().IsMatch(background))
         {
-            return (null, "Background colour must be a hex value such as #f5f5f5.");
+            return (null, "Background color must be a hex value such as #f5f5f5.");
         }
 
         var segments = new List<BannerSegment>();
@@ -194,7 +194,7 @@ public partial class BannerService(
             var color = NormalizeColor(s.Color);
             if (color is not null && !HexColor().IsMatch(color))
             {
-                return (null, $"Segment colour must be a hex value such as #c62828, not {color}.");
+                return (null, $"Segment color must be a hex value such as #c62828, not {color}.");
             }
 
             var href = string.IsNullOrWhiteSpace(s.Href) ? null : s.Href.Trim();
