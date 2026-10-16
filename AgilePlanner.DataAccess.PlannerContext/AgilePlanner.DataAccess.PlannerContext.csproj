@@ -7,6 +7,23 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="13.4.6" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.10" />
+    <!--
+      SECURITY PINS, not dependencies this project uses. DataProtection pulls both transitively and
+      10.0.10 of each carries a high-severity advisory (GHSA-r955-8q5j-3h83 for Xml,
+      GHSA-846f-f764-76mx for Pkcs), so they are named here to force the patched 10.0.13.
+
+      Pinned rather than solved by bumping DataProtection.EntityFrameworkCore itself, which is the
+      obvious move and is not free: its 10.0.13 requires Microsoft.EntityFrameworkCore 10.0.13,
+      which would pull the EF family forward here and oblige the plugins repository to follow
+      (Specs/CodeStandards.md 3.2). That is a coherent change and a larger one than a security
+      patch should carry.
+
+      Drop these two lines whenever DataProtection.EntityFrameworkCore is next bumped, and check
+      with `dotnet list package` and its vulnerable plus include-transitive switches afterwards,
+      rather than assuming the bump covered it.
+    -->
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.13" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.10" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.10">
       <PrivateAssets>all</PrivateAssets>
