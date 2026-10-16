@@ -408,6 +408,25 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
     ];
 
     /// <summary>
+    /// ArtifactKeeper's mappers: the realm's roles, in a FLAT claim named "groups".
+    /// </summary>
+    /// <remarks>
+    /// Flat, where Grafana's is nested, and that is not an inconsistency to tidy up. Grafana reads
+    /// a role path and every published example of one assumes Keycloak's own
+    /// <c>realm_access.roles</c> shape. ArtifactKeeper has no Keycloak-specific knowledge at all -
+    /// the strings "realm_access" and "resource_access" do not appear in its binary - and reads one
+    /// configured claim name, so a dotted name would be looked up literally and match nothing.
+    /// <para>
+    /// Pair this with the deployment setting OIDC_GROUPS_CLAIM to "groups" and OIDC_ADMIN_GROUP to
+    /// the realm role that should confer administration; the chart does both.
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<JsonObject> ArtifactKeeperClientMappers() =>
+    [
+        RealmRoleMapper("realm-roles", "groups"),
+    ];
+
+    /// <summary>
     /// A mapper putting the user's realm roles into a claim, everywhere a client might read it.
     /// </summary>
     /// <remarks>

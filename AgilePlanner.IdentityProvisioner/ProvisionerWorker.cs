@@ -59,10 +59,12 @@ public sealed class ProvisionerWorker(
                 options.Realm, options.WikiClientId, options.WikiClientSecret, stoppingToken);
             await keycloak.EnsureConfidentialClientAsync(
                 options.Realm, options.JenkinsClientId, options.JenkinsClientSecret, stoppingToken);
-            // ArtifactKeeper needs no mappers: it reads preferred_username, email and name, which
-            // the realm already emits.
+            // ArtifactKeeper needs the realm's roles, like Grafana below and for the same reason:
+            // it decides who is an administrator from a claim. Without them every federated user
+            // arrives as an ordinary account and somebody has to flip a flag in its database.
             await keycloak.EnsureConfidentialClientAsync(
-                options.Realm, options.ArtifactKeeperClientId, options.ArtifactKeeperClientSecret, stoppingToken);
+                options.Realm, options.ArtifactKeeperClientId, options.ArtifactKeeperClientSecret, stoppingToken,
+                KeycloakAdminClient.ArtifactKeeperClientMappers());
             // Grafana, when telemetry is enabled. Created unconditionally, like ArtifactKeeper
             // above: an unused client costs nothing, and making it conditional would mean a realm
             // provisioned before telemetry was turned on could not federate without re-running
