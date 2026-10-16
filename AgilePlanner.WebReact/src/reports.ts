@@ -1,5 +1,6 @@
 import type { CardDto, SprintDto, SprintScopeEventDto } from "./types";
 import { formatDate } from "./format";
+import { parseDay } from "./components/timeline/dates";
 
 /** What the charts measure: story points, or the number of tasks. */
 export type Measure = "points" | "tasks";
@@ -55,8 +56,8 @@ export function buildBurn(
   scopeEvents: SprintScopeEventDto[] = [],
 ): BurnSeries | null {
   if (!sprint.startDate || !sprint.endDate) return null;
-  const start = new Date(sprint.startDate);
-  const end = new Date(sprint.endDate);
+  const start = parseDay(sprint.startDate);
+  const end = parseDay(sprint.endDate);
   if (end < start) return null;
 
   const total = sprintTotal(sprint, cards, measure);

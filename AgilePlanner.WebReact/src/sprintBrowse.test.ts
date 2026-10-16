@@ -1,6 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { SprintStatus, type SprintDto } from "./types";
-import { filterSortSprints, sprintProgress, type SprintBrowseOptions } from "./sprintBrowse";
+import {
+  daysLeftLabel,
+  endsInMonth,
+  filterSortSprints,
+  sprintProgress,
+  type SprintBrowseOptions,
+} from "./sprintBrowse";
+
+// West of UTC, where a calendar day read as an instant shows the day before. Set before anything
+// formats; components/timeline/dates.test.ts says why.
+const zone = process.env.TZ;
+process.env.TZ = "America/New_York";
+afterAll(() => {
+  if (zone === undefined) delete process.env.TZ;
+  else process.env.TZ = zone;
+});
 
 const sprint = (over: Partial<SprintDto> & { id: number; name: string }): SprintDto => ({
   projectId: 1,
@@ -133,5 +148,22 @@ describe("sprintProgress", () => {
   it("is zero rather than NaN for an empty sprint", () => {
     expect(sprintProgress(sprint({ id: 1, name: "Empty" }), "points")).toBe(0);
     expect(sprintProgress(sprint({ id: 1, name: "Empty" }), "tasks")).toBe(0);
+  });
+});
+
+describe("sprint end dates west of UTC", () => {
+  const oct16Evening = new Date(2026, 9, 16, 21, 0);
+
+  it("endsInMonth reads the end as a day, so a sprint ending Nov 1 is not October's", () => {
+    expect(endsInMonth(sprint({ id: 1, name: "S", endDate: "2026-11-01T00:00:00Z" }), oct16Evening)).toBe(false);
+    expect(endsInMonth(sprint({ id: 2, name: "S", endDate: "2026-10-31T00:00:00Z" }), oct16Evening)).toBe(true);
+  });
+
+  it("daysLeftLabel counts calendar days, turning over at local midnight rather than 8pm", () => {
+    expect(daysLeftLabel("2026-10-20T00:00:00Z", oct16Evening)).toBe("4 days left");
+    expect(daysLeftLabel("2026-10-17T00:00:00Z", oct16Evening)).toBe("1 day left");
+    expect(daysLeftLabel("2026-10-16T00:00:00Z", oct16Evening)).toBe("ends today");
+    expect(daysLeftLabel("2026-10-14T00:00:00Z", oct16Evening)).toBe("2 days overdue");
+    expect(daysLeftLabel(null)).toBeNull();
   });
 });

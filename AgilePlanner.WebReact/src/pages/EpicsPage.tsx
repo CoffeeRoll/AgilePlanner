@@ -43,10 +43,11 @@ import {
 } from "../epicBrowse";
 import { useListView } from "../hooks/useListView";
 import { formatDate } from "../format";
+import { parseDay } from "../components/timeline/dates";
 
 
 const fmtDate = (d?: string | null) =>
-  d ? formatDate(d, "monthDayYear") : null;
+  d ? formatDate(parseDay(d), "monthDayYear") : null;
 
 export const epicDates = (e: CardDto) =>
   e.startDate || e.dueDate ? `${fmtDate(e.startDate) ?? "…"} – ${fmtDate(e.dueDate) ?? "…"}` : null;
