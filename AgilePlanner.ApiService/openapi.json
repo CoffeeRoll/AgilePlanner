@@ -5229,6 +5229,51 @@
         }
       }
     },
+    "/api/v1/users/me/preferences": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "The requesting user's preferences.",
+        "description": "Only ever \"me\". There is deliberately no route taking a user id: nobody, administrators\r\nincluded, has a reason to read or set another person's language, and an endpoint that could\r\nwould need an authorization rule this one does not.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Replaces the requesting user's preferences.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserPreferencesDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserPreferencesDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserPreferencesDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/projects/{projectId}/workflow": {
       "get": {
         "tags": [
@@ -8517,6 +8562,19 @@
             ]
           }
         }
+      },
+      "UpdateUserPreferencesDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One of the deployment's supported locales, in any case. Null or blank clears the choice."
+          }
+        },
+        "description": "A replacement for the user's preferences. Each field is the new value, and null clears it."
       },
       "UpsertCardTypeDto": {
         "required": [

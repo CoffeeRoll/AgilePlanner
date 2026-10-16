@@ -12,7 +12,8 @@ namespace AgilePlanner.ApiService.Controllers;
 [Route("api/v1/users")]
 public class UsersController(
     IUserService svc,
-    IProjectMemberService members) : PlannerControllerBase
+    IProjectMemberService members,
+    IUserPreferencesService preferences) : PlannerControllerBase
 {
     // With search/limit this is a capped typeahead query; without them it returns everything
     // (kept for legacy callers - the SPA always passes a limit).
@@ -66,6 +67,37 @@ public class UsersController(
 
         var updated = await svc.UpdateProfileAsync(userId.Value, dto);
         return updated is null ? NotFound() : Ok(updated);
+    }
+
+    /// <summary>
+    /// The requesting user's preferences.
+    /// </summary>
+    /// <remarks>
+    /// Only ever "me". There is deliberately no route taking a user id: nobody, administrators
+    /// included, has a reason to read or set another person's language, and an endpoint that could
+    /// would need an authorization rule this one does not.
+    /// </remarks>
+    [HttpGet("me/preferences")]
+    public async Task<IActionResult> GetMyPreferences()
+    {
+        var userId = await members.ResolveUserIdAsync(User);
+        return userId is null ? NotFound() : Ok(await preferences.GetAsync(userId.Value));
+    }
+
+    /// <summary>
+    /// Replaces the requesting user's preferences.
+    /// </summary>
+    [HttpPut("me/preferences")]
+    public async Task<IActionResult> UpdateMyPreferences(UpdateUserPreferencesDto dto)
+    {
+        var userId = await members.ResolveUserIdAsync(User);
+        if (userId is null)
+        {
+            return NotFound();
+        }
+
+        var (updated, error) = await preferences.UpdateAsync(userId.Value, dto);
+        return error is null ? Ok(updated) : Invalid(error);
     }
 
     // The three writes below administer OTHER people's accounts, so they are system-admin only.

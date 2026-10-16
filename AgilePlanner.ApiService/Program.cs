@@ -132,6 +132,7 @@ public partial class Program
         builder.Services.AddScoped<ICardLinkRepository, CardLinkRepository>();
         builder.Services.AddScoped<ILinkTypeRepository, LinkTypeRepository>();
         builder.Services.AddScoped<IBannerRepository, BannerRepository>();
+        builder.Services.AddScoped<IUserSettingRepository, UserSettingRepository>();
         builder.Services.AddScoped<IWorkflowStateRepository, WorkflowStateRepository>();
         builder.Services.AddScoped<ICardTypeDefinitionRepository, CardTypeDefinitionRepository>();
 
@@ -151,6 +152,7 @@ public partial class Program
         builder.Services.AddScoped<ICardLinkService, CardLinkService>();
         builder.Services.AddScoped<ILinkTypeService, LinkTypeService>();
         builder.Services.AddScoped<IBannerService, BannerService>();
+        builder.Services.AddScoped<IUserPreferencesService, UserPreferencesService>();
         builder.Services.AddScoped<Resources.PartnerAppsStore>();
         builder.Services.AddScoped<IWorkflowService, WorkflowService>();
 
