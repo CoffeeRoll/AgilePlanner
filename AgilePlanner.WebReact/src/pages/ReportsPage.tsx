@@ -36,6 +36,7 @@ import CardTypeChip from "../components/CardTypeChip";
 import { useCloneCard } from "../hooks/useCloneCard";
 import ArchivedCardDialog from "../components/ArchivedCardDialog";
 import ProgramReportsPage from "./ProgramReportsPage";
+import { formatDate } from "../format";
 
 /** Programs get the per-project health report; everything else gets the sprint charts. */
 export default function ReportsPage() {
@@ -120,7 +121,7 @@ function SprintReportsPage() {
     }
     rows.push(["Scope changes"], ["When", "Change", "Card", "Points"]);
     for (const e of scopeEvents) {
-      rows.push([new Date(e.occurredAt).toLocaleString(), e.added ? "Added" : "Removed", e.cardTitle, e.storyPoints ?? ""]);
+      rows.push([formatDate(e.occurredAt, "dateTime"), e.added ? "Added" : "Removed", e.cardTitle, e.storyPoints ?? ""]);
     }
     rows.push([], ["Sprint items"], ["Ref", "Title", "Type", "State", "Assignee", "Points", "Completed at"]);
     for (const c of cards) {
@@ -131,7 +132,7 @@ function SprintReportsPage() {
         c.state,
         c.assignedUserName ?? "",
         c.storyPoints ?? "",
-        c.completedAt ? new Date(c.completedAt).toLocaleString() : "",
+        c.completedAt ? formatDate(c.completedAt, "dateTime") : "",
       ]);
     }
     downloadCsv(`${sprint.name.replace(/[^\w-]+/g, "_")}-report.csv`, rows);
@@ -324,7 +325,7 @@ function SprintReportsPage() {
                             </TableCell>
                             <TableCell>{c.assignedUserName ?? "-"}</TableCell>
                             <TableCell align="right">{c.storyPoints ?? "-"}</TableCell>
-                            <TableCell align="right">{new Date(c.completedAt!).toLocaleString()}</TableCell>
+                            <TableCell align="right">{formatDate(c.completedAt!, "dateTime")}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -415,7 +416,7 @@ function SprintReportsPage() {
                     <TableBody>
                       {scopeEvents.map((e) => (
                         <TableRow key={e.id}>
-                          <TableCell sx={{ whiteSpace: "nowrap" }}>{new Date(e.occurredAt).toLocaleString()}</TableCell>
+                          <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDate(e.occurredAt, "dateTime")}</TableCell>
                           <TableCell>
                             <Chip size="small" color={e.added ? "success" : "error"} variant="outlined" label={e.added ? "Added" : "Removed"} />
                           </TableCell>

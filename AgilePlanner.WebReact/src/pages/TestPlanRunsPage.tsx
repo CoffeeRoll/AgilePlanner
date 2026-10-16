@@ -30,6 +30,7 @@ import type { TestRunDto } from "../types";
 import { canEditProject } from "../permissions";
 import { runStatusInfo } from "../testRunStatus";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
+import { formatDate } from "../format";
 
 /** A test plan's run history on its own page: open a run, start a new one, or delete a run. */
 export default function TestPlanRunsPage() {
@@ -143,10 +144,10 @@ export default function TestPlanRunsPage() {
                   <TableCell>
                     <Chip size="small" color={runStatusInfo(r.status).color} label={runStatusInfo(r.status).label} />
                   </TableCell>
-                  <TableCell sx={{ whiteSpace: "nowrap" }}>{new Date(r.startedAt).toLocaleString()}</TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDate(r.startedAt, "dateTime")}</TableCell>
                   <TableCell>{r.createdByName}</TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>
-                    {r.completedAt ? new Date(r.completedAt).toLocaleString() : "-"}
+                    {r.completedAt ? formatDate(r.completedAt, "dateTime") : "-"}
                   </TableCell>
                   {canEdit && (
                     <TableCell align="right" onClick={(e) => e.stopPropagation()}>

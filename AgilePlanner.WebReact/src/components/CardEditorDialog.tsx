@@ -67,6 +67,7 @@ import PriorityIcon, { PRIORITIES } from "./PriorityIcon";
 import UserAvatar from "./UserAvatar";
 import { formatMinutes, parseDuration } from "../time";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
+import { formatDate } from "../format";
 
 /** Option shape for the searchable card pickers (epic, link target). */
 interface CardOption {
@@ -959,7 +960,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 </Typography>
               </Stack>
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                Created {new Date(active.createdAt).toLocaleDateString()}
+                Created {formatDate(active.createdAt)}
               </Typography>
             </Box>
           </Stack>
@@ -1193,7 +1194,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                   <Typography variant="caption" sx={{
                     color: "text.secondary"
                   }}>
-                    <b>{c.authorName}</b> · {new Date(c.createdAt).toLocaleString()}
+                    <b>{c.authorName}</b> · {formatDate(c.createdAt, "dateTime")}
                   </Typography>
                   {/* Comments render markdown, same as descriptions. */}
                   <MarkdownView>{c.body}</MarkdownView>

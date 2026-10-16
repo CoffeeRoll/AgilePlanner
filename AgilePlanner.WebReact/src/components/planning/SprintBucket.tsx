@@ -7,6 +7,7 @@ import { useGetCardsBySprintQuery } from "../../store/api";
 import type { SprintDto } from "../../types";
 import ExportBucketMenu from "../transfer/ExportBucketMenu";
 import BucketShell, { type BucketProps } from "./BucketShell";
+import { formatDate } from "../../format";
 
 /**
  * One sprint's bucket on the planning page (or a dateless "board" when the project has
@@ -42,8 +43,8 @@ export default function SprintBucket({
   // Dateless "boards" never show a date range even if the underlying sprint carries one.
   const dates =
     usesSprints && (sprint.startDate || sprint.endDate)
-      ? `${sprint.startDate ? new Date(sprint.startDate).toLocaleDateString() : "-"} → ${
-          sprint.endDate ? new Date(sprint.endDate).toLocaleDateString() : "-"
+      ? `${sprint.startDate ? formatDate(sprint.startDate) : "-"} → ${
+          sprint.endDate ? formatDate(sprint.endDate) : "-"
         }`
       : null;
 

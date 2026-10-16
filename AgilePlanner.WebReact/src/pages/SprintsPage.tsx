@@ -39,9 +39,10 @@ import {
   type SprintStatusFilter,
 } from "../sprintBrowse";
 import { useListView } from "../hooks/useListView";
+import { formatDate } from "../format";
 
 
-const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString() : null);
+const fmtDate = (d?: string | null) => (d ? formatDate(d) : null);
 
 const dateRange = (s: SprintDto) =>
   s.startDate || s.endDate ? `${fmtDate(s.startDate) ?? "-"} – ${fmtDate(s.endDate) ?? "-"}` : "No dates";

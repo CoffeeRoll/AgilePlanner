@@ -29,6 +29,7 @@ import {
 import { ProjectRole, type TestRunStepDto } from "../types";
 import { canEditProject } from "../permissions";
 import { RUN_STATUSES, STEP_STATUSES, runStatusInfo, stepStatusInfo, suggestRunStatus } from "../testRunStatus";
+import { formatDate } from "../format";
 
 /**
  * The manual test runner: work through a run's (snapshotted) steps as a grid - one step per
@@ -136,8 +137,8 @@ export default function TestRunPage() {
         <Typography variant="caption" sx={{
           color: "text.secondary"
         }}>
-          Started {new Date(run.startedAt).toLocaleString()} by {run.createdByName}
-          {run.completedAt ? ` · completed ${new Date(run.completedAt).toLocaleString()}` : ""}
+          Started {formatDate(run.startedAt, "dateTime")} by {run.createdByName}
+          {run.completedAt ? ` · completed ${formatDate(run.completedAt, "dateTime")}` : ""}
         </Typography>
       </Stack>
 
@@ -299,7 +300,7 @@ export default function TestRunPage() {
                   <Typography variant="caption" sx={{
                     color: "text.secondary"
                   }}>
-                    This run finished {run.completedAt ? new Date(run.completedAt).toLocaleString() : ""} and can no
+                    This run finished {run.completedAt ? formatDate(run.completedAt, "dateTime") : ""} and can no
                     longer be edited. Start a new run from the test plan to test again.
                   </Typography>
                   {isAdmin &&

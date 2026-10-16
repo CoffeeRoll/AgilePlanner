@@ -46,6 +46,7 @@ import { runStatusInfo } from "../testRunStatus";
 import { PLAN_STATUSES } from "../testPlanStatus";
 import { type DraftStep, blankStep, parseSetSteps, refEntry, serializeSteps, stepsKey } from "../testSteps";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
+import { formatDate } from "../format";
 
 /**
  * The test plan editor: procedures as an ordered GRID of steps (one row each - description,
@@ -453,7 +454,7 @@ export default function TestPlanEditor({
                       <Typography variant="body2" sx={{
                         color: "text.secondary"
                       }}>
-                        {new Date(r.startedAt).toLocaleString()} · {r.createdByName}
+                        {formatDate(r.startedAt, "dateTime")} · {r.createdByName}
                       </Typography>
                     </Stack>
                   }
@@ -478,7 +479,7 @@ export default function TestPlanEditor({
         <Typography variant="caption" sx={{
           color: "text.secondary"
         }}>
-          Created {new Date(full.createdAt).toLocaleDateString()} by {full.createdByName} · Work items can
+          Created {formatDate(full.createdAt)} by {full.createdByName} · Work items can
           reference this as {full.refCode}, and each run as its RUN-n ref.
         </Typography>
       </Stack>

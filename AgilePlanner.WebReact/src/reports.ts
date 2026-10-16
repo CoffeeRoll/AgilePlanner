@@ -1,4 +1,5 @@
 import type { CardDto, SprintDto, SprintScopeEventDto } from "./types";
+import { formatDate } from "./format";
 
 /** What the charts measure: story points, or the number of tasks. */
 export type Measure = "points" | "tasks";
@@ -98,7 +99,7 @@ export function buildBurn(
   });
 
   return {
-    labels: days.map((d) => d.toLocaleDateString(undefined, { month: "short", day: "numeric" })),
+    labels: days.map((d) => formatDate(d, "monthDay")),
     total,
     // Smooth ideal line; the chart formats tick/tooltip values as integers.
     ideal: days.map((_, i) => (n <= 1 ? 0 : total * (1 - i / (n - 1)))),

@@ -4,6 +4,8 @@
  * straight into a local formatter, or negative-offset timezones render the previous day.
  */
 
+import { formatDate } from "../../format";
+
 const MS_DAY = 86_400_000;
 
 /** Local midnight of an ISO date's calendar day (ignores the time/zone part). */
@@ -21,8 +23,8 @@ export const daysBetween = (a: Date, b: Date): number =>
 export const toIso = (d: Date): string => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString();
 
 /** Short in-chart label, e.g. "Aug 1". */
-export const fmtDay = (d: Date): string => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+export const fmtDay = (d: Date): string => formatDate(d, "monthDay");
 
 /** Full label for report/dashboard rows, e.g. "Aug 1, 2026"; em dash for missing dates. */
 export const fmtCalendarDay = (iso?: string | null): string =>
-  iso ? parseDay(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "-";
+  iso ? formatDate(parseDay(iso), "monthDayYear") : "-";
