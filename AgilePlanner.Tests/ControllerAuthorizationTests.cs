@@ -101,6 +101,14 @@ public class ControllerAuthorizationTests : IDisposable
             "Describes the caller to themselves.",
         ["UsersController.UpdateMe"] =
             "Edits the caller's own profile, which needs no role.",
+        ["UsersController.GetMyPreferences"] =
+            "The caller's own preferences, resolved from their token - there is no route taking " +
+            "another user's id, so nothing here reaches anybody else's settings. The supported " +
+            "locales it also returns describe the deployment, not any person.",
+        ["UsersController.UpdateMyPreferences"] =
+            "Changes only the caller's own preferences, and each value is checked against what the " +
+            "deployment supports before it is stored, so the endpoint cannot be used to write " +
+            "arbitrary data into the shared table.",
 
         ["ProjectController.GetAll"] =
             "A listing filtered to AccessibleProjectIdsAsync plus public projects, so the gate is " +

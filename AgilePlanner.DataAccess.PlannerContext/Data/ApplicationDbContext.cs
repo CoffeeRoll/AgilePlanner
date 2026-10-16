@@ -132,6 +132,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         public DbSet<TestStepTemplate> TestStepTemplates { get; set; }
 
         public DbSet<SystemSetting> SystemSettings { get; set; }
+        public DbSet<UserSetting> UserSettings { get; set; }
 
         /// <summary>
         /// Per-plugin configuration at system and project scope. See PluginSetting.
@@ -213,6 +214,17 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             modelBuilder.Entity<SystemSetting>()
                 .HasIndex(s => s.Key)
                 .IsUnique();
+
+            // One value per user and key. Cascades with the user, because a preference with no owner
+            // is not data anybody can see, change or be affected by.
+            modelBuilder.Entity<UserSetting>()
+                .HasIndex(s => new { s.UserId, s.Key })
+                .IsUnique();
+            modelBuilder.Entity<UserSetting>()
+                .HasOne(s => s.User)
+                .WithMany()
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             // One value per plugin, key and scope. ProjectId null is the system-wide row, which
             // Postgres treats as distinct from every other null - so this constraint does NOT stop
