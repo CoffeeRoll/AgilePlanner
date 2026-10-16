@@ -1,4 +1,5 @@
 ﻿using AgilePlanner.ApiService.Resources;
+using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Text;
@@ -84,6 +85,19 @@ public class PluginCatalogReaderTests : IDisposable
     /// <summary>
     /// A catalog offering one plugin at the given SDK ranges, newest first.
     /// </summary>
+    /// <summary>
+    /// The SDK major THIS host provides, read the way PluginCatalogReader.HostSdkMajor reads it.
+    /// </summary>
+    /// <remarks>
+    /// Not the literal "^1" these tests used to carry. That was correct for as long as the SDK was
+    /// 1.x and became a false assertion the moment the contract moved to 3.0.0: the catalog
+    /// fixtures offered ^1, nothing matched, LatestCompatible went null and two tests failed for a
+    /// reason that had nothing to do with what they were testing. The rule under test is "the same
+    /// major as this host", so the fixture has to ask what that is.
+    /// </remarks>
+    private static string HostSdkRange =>
+        $"^{typeof(IAgilePlannerPlugin).Assembly.GetName().Version?.Major ?? 1}";
+
     private static string CatalogWith(params string[] sdkRanges)
     {
         var versions = string.Join(",", sdkRanges.Select((sdk, i) => $$"""
@@ -144,9 +158,9 @@ public class PluginCatalogReaderTests : IDisposable
     [Fact]
     public async Task DecidesCompatibilityAgainstThisServersSdk()
     {
-        // ^1 matches this host; ^2 and ^99 do not. Decided here rather than in the browser, so
+        // This host's own major matches; ^99 does not. Decided here rather than in the browser, so
         // there is one copy of the rule.
-        var reader = NewReader(Serve("catalog.json", CatalogWith("^99", "^1")));
+        var reader = NewReader(Serve("catalog.json", CatalogWith("^99", HostSdkRange)));
 
         var plugin = (await reader.ReadAsync(CancellationToken.None)).Plugins.Single();
 
@@ -194,7 +208,7 @@ public class PluginCatalogReaderTests : IDisposable
     [Fact]
     public async Task FindsOnlyWhatACatalogDescribes()
     {
-        var reader = NewReader(Serve("catalog.json", CatalogWith("^1")));
+        var reader = NewReader(Serve("catalog.json", CatalogWith(HostSdkRange)));
 
         Assert.NotNull(await reader.FindAsync("AgilePlanner.Plugins.Gitea", null, CancellationToken.None));
         // The catalog is the trust boundary: something it does not describe cannot be installed,
