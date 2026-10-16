@@ -27,22 +27,26 @@
     <PackageReference Include="Aspire.Keycloak.Authentication" Version="13.4.6-preview.1.26319.6" />
     <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="13.4.6" />
     <PackageReference Include="MagicMapper" Version="14.0.1" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.13" />
     <!-- Writes openapi.json at BUILD time, so the contract is a versioned file that can be
          diffed between releases and attached to one, rather than something you can only obtain
          from a running instance (Specs/CodeQualityReview.md B4). -->
-    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.10">
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.13">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.13" />
     <!-- Deliberately 2.x, not the newest. Microsoft.AspNetCore.OpenApi builds against
          Microsoft.OpenApi 2.x, and its XML-comment source generator assigns
          IOpenApiMediaType.Example, which 3.x made read-only - so 3.x fails the build in
          generated code. This reference is still needed: without it resolution falls back
          to the 2.0.0 floor, which has a published advisory. Revisit when ASP.NET Core
-         itself moves to Microsoft.OpenApi 3. -->
-    <PackageReference Include="Microsoft.OpenApi" Version="2.10.0" />
+         itself moves to Microsoft.OpenApi 3.
+
+         The exact version tracks what Microsoft.AspNetCore.OpenApi asks for: at 10.0.13 that is
+         2.12.2, and holding this at 2.10.0 made the restore fail outright with NU1605 rather than
+         quietly resolving upward. Still 2.x, which is the part that matters. -->
+    <PackageReference Include="Microsoft.OpenApi" Version="2.12.2" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
   </ItemGroup>
