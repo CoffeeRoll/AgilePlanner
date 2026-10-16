@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
+import { useTranslation } from "react-i18next";import {
   Box,
   CircularProgress,
   ClickAwayListener,
@@ -28,7 +28,7 @@ import CardEditorDialog from "./CardEditorDialog";
  */
 export default function QuickSearch() {
   const navigate = useNavigate();
-  const [term, setTerm] = useState("");
+  const { t } = useTranslation();  const [term, setTerm] = useState("");
   const [focused, setFocused] = useState(false);
   const [selected, setSelected] = useState<CardDto | null>(null);
   const anchorRef = useRef<HTMLDivElement | null>(null);
@@ -58,7 +58,7 @@ export default function QuickSearch() {
         <TextField
           size="small"
           fullWidth
-          placeholder="Search cards… (title or AGP-42)"
+          placeholder={t("shell.search.placeholder")}
           value={term}
           onChange={(e) => setTerm(e.target.value)}
           onFocus={() => setFocused(true)}
@@ -124,14 +124,14 @@ export default function QuickSearch() {
                     px: 2,
                     py: 1.5
                   }}>
-                  No matches.
+                  {t("shell.search.noMatches")}
                 </Typography>
               )}
               <ListItemButton onClick={goAdvanced} sx={{ borderTop: 1, borderColor: "divider" }}>
                 <ListItemText
                   primary={
                     <Typography variant="body2" color="primary">
-                      Advanced search…
+                      {t("shell.search.advanced")}
                     </Typography>
                   }
                 />

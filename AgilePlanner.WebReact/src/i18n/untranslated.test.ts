@@ -30,16 +30,12 @@ import { describe, expect, it } from "vitest";
 
 /** Files whose text has not moved to the catalog yet. Phase 4 takes them off a feature at a time. */
 const WAITING = new Set<string>([
-  "apiError.ts",
-  "auth.ts",
   "cardSort.ts",
   "ciStatus.ts",
   "components/ActiveSprintProgress.tsx",
-  "components/AppLayout.tsx",
   "components/ArchivedCardDialog.tsx",
   "components/AssignEpicsDialog.tsx",
   "components/BannerSettings.tsx",
-  "components/BannerStrip.tsx",
   "components/CardEditorDialog.tsx",
   "components/CardMarkers.tsx",
   "components/CardSubtasks.tsx",
@@ -47,22 +43,17 @@ const WAITING = new Set<string>([
   "components/CloneCardButton.tsx",
   "components/CompleteSprintDialog.tsx",
   "components/ConfirmCloseDialog.tsx",
-  "components/ConfirmDeleteDialog.tsx",
   "components/CreateProjectDialog.tsx",
   "components/EditSprintDialog.tsx",
   "components/LinkTypesSettings.tsx",
-  "components/MarkdownView.tsx",
   "components/MeasureToggle.tsx",
-  "components/PartnerAppsMenu.tsx",
   "components/PartnerAppsSettings.tsx",
   "components/PluginInstallSection.tsx",
   "components/PluginSettingsDialog.tsx",
   "components/PluginSettingsForm.tsx",
   "components/PriorityIcon.tsx",
   "components/ProgramChildrenManager.tsx",
-  "components/PwaUpdatePrompt.tsx",
   "components/QuickAddDialog.tsx",
-  "components/QuickSearch.tsx",
   "components/ReferencesPanel.tsx",
   "components/RequirementEditor.tsx",
   "components/StepSetsLibrary.tsx",
@@ -70,7 +61,6 @@ const WAITING = new Set<string>([
   "components/SystemHealthSettings.tsx",
   "components/TestPlanEditor.tsx",
   "components/TimelineItemDialog.tsx",
-  "components/WelcomePage.tsx",
   "components/WorkItemBrowser.tsx",
   "components/board/WipLimitDialog.tsx",
   "components/planning/BacklogBucket.tsx",
@@ -156,10 +146,12 @@ function targetName(node: ts.Node): string | null {
 }
 
 /**
- * Whether a string ends up on screen as it is: a JSX child, or a branch of one. Not through a
- * call, so `{t("settings.title")}` is a key and not text.
+ * Whether a string ends up on screen as it is: as a JSX child, or as the value of a display
+ * attribute or property. It is followed through what passes a value along unchanged:
+ * parentheses, the branches of a condition, `name || "Untitled"`, `"a" + b`. Not through a call,
+ * so `{t("settings.title")}` is a key and not text.
  */
-function renderedDirectly(node: ts.Node): boolean {
+function shownAsIs(node: ts.Node): boolean {
   let child: ts.Node = node;
   let current = node.parent;
   for (;;) {
@@ -175,8 +167,19 @@ function renderedDirectly(node: ts.Node): boolean {
         op === ts.SyntaxKind.QuestionQuestionToken ||
         op === ts.SyntaxKind.PlusToken;
       if (!passes || (op !== ts.SyntaxKind.PlusToken && current.left === child)) return false;
+    } else if (ts.isJsxExpression(current)) {
+      const owner = current.parent;
+      if (ts.isJsxElement(owner) || ts.isJsxFragment(owner)) return true;
+      return ts.isJsxAttribute(owner) && DISPLAY.test(owner.name.getText());
+    } else if (ts.isJsxAttribute(current)) {
+      return DISPLAY.test(current.name.getText());
+    } else if (ts.isPropertyAssignment(current) && current.initializer === child) {
+      return DISPLAY.test(current.name.getText());
+    } else if ((ts.isBindingElement(current) || ts.isParameter(current)) && current.initializer === child) {
+      // A default, as in `{ confirmLabel = "Delete" }`: shown whenever the caller passes nothing.
+      return DISPLAY.test(current.name.getText());
     } else {
-      return ts.isJsxExpression(current) && (ts.isJsxElement(current.parent) || ts.isJsxFragment(current.parent));
+      return false;
     }
     child = current;
     current = current.parent;
@@ -211,7 +214,7 @@ export function findText(source: string, fileName: string): Finding[] {
     if (text !== null && hasWords(text)) {
       const name = targetName(node);
       if (name && NEVER_DISPLAY.test(name)) return;
-      if ((name && DISPLAY.test(name)) || renderedDirectly(node) || isSentence(text)) report(node, text);
+      if (shownAsIs(node) || isSentence(text)) report(node, text);
       return;
     }
 
@@ -287,6 +290,20 @@ describe("findText", () => {
     expect(texts('<TextField label="First name" />')).toEqual(["First name"]);
     expect(texts('<Dialog confirmLabel="Delete" />')).toEqual(["Delete"]);
     expect(texts('const s = { label: "Done" };')).toEqual(["Done"]);
+  });
+
+  /** One word in a branch is not a sentence, so only following the branch finds it. */
+  it("sees a display attribute or property through a condition", () => {
+    expect(texts('<Tooltip title={displayName || "Account"} />')).toEqual(["Account"]);
+    expect(texts('<NavRow label={collapsed ? "Expand" : "Collapse"} />')).toEqual(["Expand", "Collapse"]);
+    expect(texts('const row = { label: open ? "Hide" : "Show" };')).toEqual(["Hide", "Show"]);
+    expect(texts('<div className={wide ? "wide panel" : "panel"} />')).toEqual([]);
+  });
+
+  it("sees the default of a display prop", () => {
+    expect(texts('function Dialog({ confirmLabel = "Delete" }: Props) {}')).toEqual(["Delete"]);
+    expect(texts('function Row(title = "Untitled") {}')).toEqual(["Untitled"]);
+    expect(texts('function Grid({ density = "compact" }: Props) {}')).toEqual([]);
   });
 
   it("sees strings rendered directly, through a condition", () => {

@@ -7,7 +7,7 @@ import {
   DialogTitle,
   Typography,
 } from "@mui/material";
-
+import { useTranslation } from "react-i18next";
 interface Props {
   open: boolean;
   /** The question, e.g. "Delete requirement?". Phrased as a question, because it is one. */
@@ -46,9 +46,10 @@ export default function ConfirmDeleteDialog({
   children,
   onCancel,
   onConfirm,
-  confirmLabel = "Delete",
+  confirmLabel,
   busy = false,
 }: Props) {
+  const { t } = useTranslation();
   return (
     <Dialog open={open} onClose={busy ? undefined : onCancel} maxWidth="xs" fullWidth>
       <DialogTitle>{title}</DialogTitle>
@@ -58,10 +59,10 @@ export default function ConfirmDeleteDialog({
       <DialogActions>
         {/* Cancel first, and not the error colour: the safe choice should be the easy one. */}
         <Button onClick={onCancel} disabled={busy}>
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button color="error" variant="contained" onClick={onConfirm} disabled={busy}>
-          {confirmLabel}
+          {confirmLabel ?? t("common.delete")}
         </Button>
       </DialogActions>
     </Dialog>

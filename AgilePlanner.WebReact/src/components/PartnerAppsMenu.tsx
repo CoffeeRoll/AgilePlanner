@@ -11,7 +11,7 @@ import {
 } from "@mui/material";
 import AppsIcon from "@mui/icons-material/Apps";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import { useGetPartnerAppsQuery } from "../store/api";
+import { useTranslation } from "react-i18next";import { useGetPartnerAppsQuery } from "../store/api";
 
 /**
  * The waffle beside the product name: the other apps this deployment is wired to (AP-25).
@@ -26,17 +26,17 @@ import { useGetPartnerAppsQuery } from "../store/api";
 export default function PartnerAppsMenu() {
   const { data: apps = [] } = useGetPartnerAppsQuery();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-
+  const { t } = useTranslation();
   if (apps.length === 0) {
     return null;
   }
 
   return (
     <>
-      <Tooltip title="Other apps">
+      <Tooltip title={t("shell.partnerApps.title")}>
         <IconButton
           color="inherit"
-          aria-label="Other apps"
+          aria-label={t("shell.partnerApps.title")}
           aria-haspopup="true"
           onClick={(e) => setAnchor(e.currentTarget)}
           sx={{
@@ -64,7 +64,7 @@ export default function PartnerAppsMenu() {
         slotProps={{ paper: { sx: { minWidth: 220 } } }}
       >
         <Typography variant="caption" sx={{ px: 2, py: 0.5, display: "block", color: "text.secondary" }}>
-          Other apps
+          {t("shell.partnerApps.title")}
         </Typography>
         <Divider />
         {apps.map((app, i) => (

@@ -5,6 +5,7 @@
 // Keycloak URL.
 
 import { config } from "./config";
+import { i18n } from "./i18n";
 import { readJsonPref, removePref, writeJsonPref } from "./storage";
 
 interface Tokens {
@@ -49,7 +50,7 @@ async function postToken(body: URLSearchParams): Promise<Record<string, unknown>
     body,
   });
   if (!res.ok) {
-    let message = `Authentication failed (${res.status})`;
+    let message = i18n.t("welcome.signIn.failedStatus", { status: res.status });
     try {
       const err = (await res.json()) as { error_description?: string; error?: string };
       message = err.error_description || err.error || message;

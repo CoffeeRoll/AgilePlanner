@@ -1,3 +1,5 @@
+import { i18n } from "./i18n";
+
 /**
  * Turns whatever a failed API call threw into something worth showing a person.
  *
@@ -11,7 +13,7 @@
  *  - RFC 7807 ProblemDetails (`detail`, falling back to `title`) - plugin refusals, quota breaches;
  *  - a real `Error` (network failure, thrown client-side).
  */
-export function apiErrorMessage(e: unknown, fallback = "Something went wrong."): string {
+export function apiErrorMessage(e: unknown, fallback = i18n.t("common.error")): string {
   const data = (e as { data?: unknown } | null)?.data;
 
   if (typeof data === "string" && data.trim()) {

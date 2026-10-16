@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Alert, Button, Snackbar } from "@mui/material";
-import { registerSW } from "virtual:pwa-register";
+import { useTranslation } from "react-i18next";import { registerSW } from "virtual:pwa-register";
 
 /**
  * Service-worker registration plus the "new version" toast.
@@ -10,7 +10,7 @@ import { registerSW } from "virtual:pwa-register";
  * would throw away their unsaved text. This offers the reload instead.
  */
 export default function PwaUpdatePrompt() {
-  const [needRefresh, setNeedRefresh] = useState(false);
+  const { t } = useTranslation();  const [needRefresh, setNeedRefresh] = useState(false);
   const [offlineReady, setOfflineReady] = useState(false);
   const [update, setUpdate] = useState<(() => Promise<void>) | null>(null);
 
@@ -34,7 +34,7 @@ export default function PwaUpdatePrompt() {
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
       >
         <Alert severity="success" variant="filled" onClose={() => setOfflineReady(false)}>
-          AgilePlanner is ready to work offline.
+          {t("shell.update.offlineReady")}
         </Alert>
       </Snackbar>
 
@@ -44,12 +44,12 @@ export default function PwaUpdatePrompt() {
           variant="filled"
           action={
             <Button color="inherit" size="small" onClick={() => void update?.()}>
-              Reload
+              {t("shell.update.reload")}
             </Button>
           }
           onClose={() => setNeedRefresh(false)}
         >
-          A new version is available.
+          {t("shell.update.available")}
         </Alert>
       </Snackbar>
     </>

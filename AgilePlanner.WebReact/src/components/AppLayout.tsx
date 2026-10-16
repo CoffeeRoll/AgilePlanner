@@ -39,7 +39,7 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import ViewTimelineIcon from "@mui/icons-material/ViewTimeline";
 import LogoutIcon from "@mui/icons-material/Logout";
 import { Link as RouterLink, useLocation } from "react-router-dom";
-import { logout } from "../auth";
+import { useTranslation } from "react-i18next";import { logout } from "../auth";
 import { useGetBoardQuery, useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectsQuery } from "../store/api";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
@@ -59,7 +59,7 @@ const DRAWER_WIDTH_COLLAPSED = 60;
 const LAST_PROJECT_KEY = prefKeys.sidebarProject;
 
 export default function AppLayout({ children }: { children: ReactNode }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const { t } = useTranslation();  const [mobileOpen, setMobileOpen] = useState(false);
   // The banner strip is part of the FIXED top bar, so everything below it is cleared by
   // spacers rather than by document flow. The strip reports its height as banners are added,
   // dismissed, or wrap on a narrow window; a fixed guess would overlap or gap the page.
@@ -83,7 +83,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             color="inherit"
             edge="start"
             onClick={() => setMobileOpen(true)}
-            aria-label="Open navigation"
+            aria-label={t("shell.openNavigation")}
             sx={{ display: { md: "none" } }}
           >
             <MenuIcon />
@@ -110,13 +110,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 fontWeight: 600,
                 display: { xs: "none", sm: "block" }
               }}>
-              AgilePlanner
+              {t("common.productName")}
             </Typography>
           </Stack>
           <Box sx={{ flexGrow: 1 }} />
           <QuickSearch />
-          <Tooltip title="Advanced search">
-            <IconButton color="inherit" component={RouterLink} to="/search" aria-label="Advanced search">
+          <Tooltip title={t("shell.advancedSearch")}>
+            <IconButton color="inherit" component={RouterLink} to="/search" aria-label={t("shell.advancedSearch")}>
               <ManageSearchIcon />
             </IconButton>
           </Tooltip>
@@ -242,16 +242,16 @@ function NavRow({
 /** Instance administration, to the right of the account menu - realm admins only (the
  * server enforces it too). */
 function SystemSettingsButton() {
-  const { data: me } = useGetMeQuery();
+  const { t } = useTranslation();  const { data: me } = useGetMeQuery();
   const location = useLocation();
   if (!me?.isSystemAdmin) return null;
   return (
-    <Tooltip title="System settings">
+    <Tooltip title={t("shell.systemSettings")}>
       <IconButton
         color="inherit"
         component={RouterLink}
         to="/system"
-        aria-label="System settings"
+        aria-label={t("shell.systemSettings")}
         sx={{ opacity: location.pathname === "/system" ? 1 : 0.85 }}
       >
         <AdminPanelSettingsIcon />
@@ -262,15 +262,15 @@ function SystemSettingsButton() {
 
 /** Top-right account menu: profile & settings, theme, log out. */
 function UserMenu() {
-  const { data: me } = useGetMeQuery();
+  const { t } = useTranslation();  const { data: me } = useGetMeQuery();
   const { mode: themeMode, toggle: toggleTheme } = useThemeMode();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const displayName = me ? `${me.firstName ?? ""} ${me.lastName ?? ""}`.trim() || me.username : "";
 
   return (
     <>
-      <Tooltip title={displayName || "Account"}>
-        <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)} aria-label="Account menu">
+      <Tooltip title={displayName || t("shell.account.fallbackName")}>
+        <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)} aria-label={t("shell.account.menu")}>
           <UserAvatar name={displayName} imageUrl={me?.profileImageUrl} size={32} tooltip={false} />
         </IconButton>
       </Tooltip>
@@ -294,20 +294,20 @@ function UserMenu() {
           <ListItemIcon>
             <SettingsIcon fontSize="small" />
           </ListItemIcon>
-          Profile & settings
+          {t("shell.account.profile")}
         </MenuItem>
         <MenuItem onClick={toggleTheme}>
           <ListItemIcon>
             {themeMode === "dark" ? <LightModeIcon fontSize="small" /> : <DarkModeIcon fontSize="small" />}
           </ListItemIcon>
-          {themeMode === "dark" ? "Light mode" : "Dark mode"}
+          {themeMode === "dark" ? t("shell.account.lightMode") : t("shell.account.darkMode")}
         </MenuItem>
         <Divider />
         <MenuItem onClick={logout}>
           <ListItemIcon>
             <LogoutIcon fontSize="small" />
           </ListItemIcon>
-          Log out
+          {t("shell.account.logOut")}
         </MenuItem>
       </Menu>
     </>
@@ -324,6 +324,7 @@ function SidebarContent({
   onNavigate: () => void;
 }) {
   const location = useLocation();
+  const { t } = useTranslation();
   const { data: projects = [] } = useGetProjectsQuery();
 
   // Falls back to an assigned project when the route doesn't name one; public projects are
@@ -358,7 +359,7 @@ function SidebarContent({
   // Projects live on the dashboard now, and System sits in the top bar beside the account
   // menu - so this is just the one entry.
   const items = [
-    { label: "Dashboard", icon: <SpaceDashboardIcon />, to: "/", selected: location.pathname === "/" },
+    { label: t("shell.nav.dashboard"), icon: <SpaceDashboardIcon />, to: "/", selected: location.pathname === "/" },
   ];
 
   return (
@@ -366,7 +367,7 @@ function SidebarContent({
       <Box sx={{ flexGrow: 1, overflowY: "auto", overflowX: "hidden" }}>
         <List>
           {items.map((item) => (
-            <NavRow key={item.label} {...item} collapsed={collapsed} onNavigate={onNavigate} />
+            <NavRow key={item.to} {...item} collapsed={collapsed} onNavigate={onNavigate} />
           ))}
         </List>
 
@@ -379,7 +380,7 @@ function SidebarContent({
               subheader={
                 collapsed ? undefined : (
                   <ListSubheader component="div" sx={{ lineHeight: "32px" }}>
-                    Project
+                    {t("shell.nav.project")}
                   </ListSubheader>
                 )
               }
@@ -394,7 +395,7 @@ function SidebarContent({
                     color: "text.secondary"
                   }}>
                     {current.key}
-                    {current.myRole == null ? " · read-only" : ""}
+                    {current.myRole == null ? ` · ${t("shell.nav.readOnly")}` : ""}
                   </Typography>
                 </Box>
               )}
@@ -411,7 +412,7 @@ function SidebarContent({
           <List>
             <NavRow
               icon={collapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
-              label={collapsed ? "Expand menu" : "Collapse menu"}
+              label={collapsed ? t("shell.nav.expand") : t("shell.nav.collapse")}
               onClick={onToggleCollapsed}
               collapsed={collapsed}
               onNavigate={() => {}}
@@ -436,7 +437,7 @@ function ProjectNav({
   onNavigate: () => void;
 }) {
   const isProgram = project.type === ProjectType.Program;
-  const { data: boards = [] } = useGetBoardsByProjectQuery(project.id, { skip: isProgram });
+  const { t } = useTranslation();  const { data: boards = [] } = useGetBoardsByProjectQuery(project.id, { skip: isProgram });
   // The project-level board (sprint boards also appear in this list).
   const primaryBoard = boards.find((b) => b.sprintId == null) ?? boards[0];
   const features = projectFeatures(project);
@@ -445,20 +446,20 @@ function ProjectNav({
   const isAdmin = project.myRole === ProjectRole.Admin;
   // Settings is now its own admin-only nav row (it used to sit beside the project switcher).
   const settingsItem = isAdmin
-    ? [{ order: 130, label: "Settings", icon: <SettingsIcon fontSize="small" />, to: `${base}/settings`, selected: pathname === `${base}/settings` }]
+    ? [{ order: 130, label: t("shell.nav.settings"), icon: <SettingsIcon fontSize="small" />, to: `${base}/settings`, selected: pathname === `${base}/settings` }]
     : [];
 
   const render = (item: { label: string; icon: ReactNode; to: string; selected: boolean }) => (
-    <NavRow key={item.label} {...item} indent collapsed={collapsed} onNavigate={onNavigate} />
+    <NavRow key={item.to} {...item} indent collapsed={collapsed} onNavigate={onNavigate} />
   );
 
   // Programs are planning/visibility only: Timeline, Dashboard, Reports, Team.
   if (isProgram) {
     const programItems = [
-      { order: 10, label: "Timeline", icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/timeline`, selected: pathname === `${base}/timeline` },
-      { order: 20, label: "Dashboard", icon: <SpaceDashboardIcon fontSize="small" />, to: `${base}/dashboard`, selected: pathname === `${base}/dashboard` },
-      { order: 30, label: "Reports", icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` },
-      { order: 40, label: "Team", icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
+      { order: 10, label: t("shell.nav.timeline"), icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/timeline`, selected: pathname === `${base}/timeline` },
+      { order: 20, label: t("shell.nav.dashboard"), icon: <SpaceDashboardIcon fontSize="small" />, to: `${base}/dashboard`, selected: pathname === `${base}/dashboard` },
+      { order: 30, label: t("shell.nav.reports"), icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` },
+      { order: 40, label: t("shell.nav.team"), icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
       ...settingsItem,
     ];
     return <>{programItems.map(render)}</>;
@@ -469,29 +470,29 @@ function ProjectNav({
   // (e.g. the pipelines plugin's "Pipelines") are merged in by their declared order.
   const coreItems = [
     ...(primaryBoard
-      ? [{ order: 10, label: "Board", icon: <ViewKanbanIcon fontSize="small" />, to: `/boards/${primaryBoard.id}`, selected: onBoardOfProject }]
+      ? [{ order: 10, label: t("shell.nav.board"), icon: <ViewKanbanIcon fontSize="small" />, to: `/boards/${primaryBoard.id}`, selected: onBoardOfProject }]
       : []),
-    { order: 20, label: "Planning", icon: <ListAltIcon fontSize="small" />, to: base, selected: pathname === base },
+    { order: 20, label: t("shell.nav.planning"), icon: <ListAltIcon fontSize="small" />, to: base, selected: pathname === base },
     ...(features.sprints
-      ? [{ order: 30, label: "Sprints", icon: <DirectionsRunIcon fontSize="small" />, to: `${base}/sprints`, selected: pathname === `${base}/sprints` }]
+      ? [{ order: 30, label: t("shell.nav.sprints"), icon: <DirectionsRunIcon fontSize="small" />, to: `${base}/sprints`, selected: pathname === `${base}/sprints` }]
       : []),
     ...(features.epics
-      ? [{ order: 40, label: "Epics", icon: <AccountTreeIcon fontSize="small" />, to: `${base}/epics`, selected: pathname === `${base}/epics` }]
+      ? [{ order: 40, label: t("shell.nav.epics"), icon: <AccountTreeIcon fontSize="small" />, to: `${base}/epics`, selected: pathname === `${base}/epics` }]
       : []),
     ...(features.gantt
-      ? [{ order: 50, label: "Timeline", icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/gantt`, selected: pathname === `${base}/gantt` }]
+      ? [{ order: 50, label: t("shell.nav.timeline"), icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/gantt`, selected: pathname === `${base}/gantt` }]
       : []),
-    { order: 60, label: "Requirements", icon: <FactCheckIcon fontSize="small" />, to: `${base}/requirements`, selected: pathname === `${base}/requirements` },
+    { order: 60, label: t("shell.nav.requirements"), icon: <FactCheckIcon fontSize="small" />, to: `${base}/requirements`, selected: pathname === `${base}/requirements` },
     ...(features.reports
-      ? [{ order: 70, label: "Reports", icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` }]
+      ? [{ order: 70, label: t("shell.nav.reports"), icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` }]
       : []),
     ...(features.testPlans
-      ? [{ order: 90, label: "Test plans", icon: <ChecklistIcon fontSize="small" />, to: `${base}/testplans`, selected: pathname === `${base}/testplans` }]
+      ? [{ order: 90, label: t("shell.nav.testPlans"), icon: <ChecklistIcon fontSize="small" />, to: `${base}/testplans`, selected: pathname === `${base}/testplans` }]
       : []),
     // Archive is NOT gated on sprints: deleted work exists in every project, and the settings
     // page promises it is recoverable from here.
-    { order: 110, label: "Archive", icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive` },
-    { order: 120, label: "Team", icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
+    { order: 110, label: t("shell.nav.archive"), icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive` },
+    { order: 120, label: t("shell.nav.team"), icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
     ...settingsItem,
   ];
   const subItems = [

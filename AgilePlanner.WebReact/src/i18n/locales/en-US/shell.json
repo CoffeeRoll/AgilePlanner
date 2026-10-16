@@ -1,0 +1,48 @@
+{
+  "openNavigation": "Open navigation",
+  "advancedSearch": "Advanced search",
+  "systemSettings": "System settings",
+  "account": {
+    "fallbackName": "Account",
+    "menu": "Account menu",
+    "profile": "Profile & settings",
+    "lightMode": "Light mode",
+    "darkMode": "Dark mode",
+    "logOut": "Log out"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "project": "Project",
+    "readOnly": "read-only",
+    "expand": "Expand menu",
+    "collapse": "Collapse menu",
+    "settings": "Settings",
+    "timeline": "Timeline",
+    "reports": "Reports",
+    "team": "Team",
+    "board": "Board",
+    "planning": "Planning",
+    "sprints": "Sprints",
+    "epics": "Epics",
+    "requirements": "Requirements",
+    "testPlans": "Test plans",
+    "archive": "Archive"
+  },
+  "search": {
+    "placeholder": "Search cards… (title or AGP-42)",
+    "noMatches": "No matches.",
+    "advanced": "Advanced search…"
+  },
+  "banner": {
+    "hideHint": "Hide this notice. It reappears only if an administrator edits it.",
+    "dismiss": "Dismiss notice"
+  },
+  "update": {
+    "offlineReady": "$t(common.productName) is ready to work offline.",
+    "available": "A new version is available.",
+    "reload": "Reload"
+  },
+  "partnerApps": {
+    "title": "Other apps"
+  }
+}
