@@ -25,6 +25,7 @@ import { CardType, type CardDto, type UserDto } from "../types";
 import { cardRef, cardTypeLabel } from "../labels";
 import CardTypeChip from "../components/CardTypeChip";
 import { fmtCalendarDay } from "../components/timeline/dates";
+import { formatDate } from "../format";
 import { useDebounced } from "../hooks/useDebounced";
 import CardEditorDialog from "../components/CardEditorDialog";
 import UserAvatar from "../components/UserAvatar";
@@ -366,8 +367,8 @@ export default function SearchPage() {
                   )}
                 </TableCell>
                 <TableCell sx={{ whiteSpace: "nowrap" }}>{fmtCalendarDay(c.dueDate)}</TableCell>
-                <TableCell sx={{ whiteSpace: "nowrap" }}>{fmtCalendarDay(c.createdAt)}</TableCell>
-                <TableCell sx={{ whiteSpace: "nowrap" }}>{fmtCalendarDay(c.updatedAt)}</TableCell>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDate(c.createdAt, "monthDayYear")}</TableCell>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDate(c.updatedAt, "monthDayYear")}</TableCell>
               </TableRow>
             ))}
             {results.length === 0 && !isFetching && (

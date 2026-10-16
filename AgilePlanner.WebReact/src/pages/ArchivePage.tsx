@@ -35,6 +35,7 @@ import { canEditProject } from "../permissions";
 import { cardPath, cardRef } from "../labels";
 import { apiErrorMessage } from "../apiError";
 import { formatDate, timeAgo } from "../format";
+import { parseDay } from "../components/timeline/dates";
 import { useCloneCard } from "../hooks/useCloneCard";
 import ArchivedCardDialog from "../components/ArchivedCardDialog";
 import CardTypeChip from "../components/CardTypeChip";
@@ -54,7 +55,10 @@ import { sprintAmounts } from "../sprintBrowse";
 type ArchiveTab = "closed" | "deleted" | "sprints";
 const TABS: ArchiveTab[] = ["closed", "deleted", "sprints"];
 
+// Two parsers because the tabs show two kinds of date: when a card closed is an instant, while a
+// sprint's start and end are calendar days stored at UTC midnight (components/timeline/dates.ts).
 const fmtDate = (d?: string | null) => (d ? formatDate(d) : null);
+const fmtDay = (d?: string | null) => (d ? formatDate(parseDay(d)) : null);
 
 /**
  * The Archive: work that has left the board, and what can be brought back.
@@ -573,7 +577,7 @@ function SprintRow({ sprint, onOpen }: { sprint: SprintDto; onOpen: () => void }
   const { done, total, unit } = sprintAmounts(sprint, "points");
   const range =
     sprint.startDate || sprint.endDate
-      ? `${fmtDate(sprint.startDate) ?? "-"} – ${fmtDate(sprint.endDate) ?? "-"}`
+      ? `${fmtDay(sprint.startDate) ?? "-"} – ${fmtDay(sprint.endDate) ?? "-"}`
       : "No dates";
 
   return (

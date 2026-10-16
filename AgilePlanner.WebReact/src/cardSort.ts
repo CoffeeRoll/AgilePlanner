@@ -1,4 +1,5 @@
 import type { CardDto } from "./types";
+import { parseDay } from "./components/timeline/dates";
 
 /**
  * Display-only ordering for the planning columns. This is a pure view concern - the server's
@@ -28,7 +29,7 @@ export function sortCards(cards: CardDto[], sort: CardSort): CardDto[] {
     sort === "priority"
       ? c.priority ?? null
       : c.dueDate
-        ? new Date(c.dueDate).getTime()
+        ? parseDay(c.dueDate).getTime()
         : null;
 
   // Higher priority first (5 = Very high); soonest due date first.

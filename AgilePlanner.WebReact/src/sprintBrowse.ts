@@ -1,5 +1,6 @@
 import { SprintStatus, type SprintDto } from "./types";
 import { ascendingOn } from "./browse";
+import { daysBetween, parseDay } from "./components/timeline/dates";
 
 /** Filter and sort for the sprints browse hub. Pure, so it can be tested without a component. */
 
@@ -64,9 +65,19 @@ export const sprintAmounts = (s: SprintDto, measure: "points" | "tasks") => ({
 
 export const endsInMonth = (s: SprintDto, today = new Date()): boolean => {
   if (!s.endDate) return false;
-  const end = new Date(s.endDate);
+  const end = parseDay(s.endDate);
   return end.getFullYear() === today.getFullYear() && end.getMonth() === today.getMonth();
 };
+
+/** "3 days left", "ends today" or "2 days overdue", counted in calendar days so it turns over at local midnight. */
+export function daysLeftLabel(endDate?: string | null, today = new Date()): string | null {
+  if (!endDate) return null;
+  const days = daysBetween(today, parseDay(endDate));
+  if (days > 1) return `${days} days left`;
+  if (days === 1) return "1 day left";
+  if (days === 0) return "ends today";
+  return `${-days} day${days === -1 ? "" : "s"} overdue`;
+}
 
 /**
  * Sort is one ascending comparator per column, flipped by the flag, with a stable tiebreak on id.

@@ -1,6 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { buildBurn, completedAmount, sprintTotal } from "./reports";
 import type { CardDto, SprintDto, SprintScopeEventDto } from "./types";
+
+// West of UTC, where a calendar day read as an instant shows the day before. Set before anything
+// formats; components/timeline/dates.test.ts says why.
+const zone = process.env.TZ;
+process.env.TZ = "America/New_York";
+afterAll(() => {
+  if (zone === undefined) delete process.env.TZ;
+  else process.env.TZ = zone;
+});
 
 const sprint = (over: Partial<SprintDto> = {}): SprintDto =>
   (({
@@ -77,6 +86,14 @@ describe("buildBurn", () => {
     expect(burn.scope[0]).toBe(2);
     expect(burn.scope[3]).toBe(5);
     expect(burn.scope[burn.scope.length - 1]).toBe(5); // always ends at full scope
+  });
+
+  it("plots the sprint's own days west of UTC, not the day before each", () => {
+    // Done at 11am New York time on the last day.
+    const cards = [card({ storyPoints: 1, completedAt: "2026-07-05T15:00:00Z" })];
+    const burn = buildBurn(sprint(), cards, "points")!;
+    expect(burn.labels).toEqual(["Jul 1", "Jul 2", "Jul 3", "Jul 4", "Jul 5"]);
+    expect(burn.remaining[4]).toBe(0);
   });
 });
 

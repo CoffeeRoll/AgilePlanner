@@ -34,27 +34,20 @@ import {
   sprintAmounts,
   sprintProgress,
   endsInMonth,
+  daysLeftLabel,
   type SprintBrowseOptions,
   type SprintSortKey,
   type SprintStatusFilter,
 } from "../sprintBrowse";
 import { useListView } from "../hooks/useListView";
 import { formatDate } from "../format";
+import { parseDay } from "../components/timeline/dates";
 
 
-const fmtDate = (d?: string | null) => (d ? formatDate(d) : null);
+const fmtDate = (d?: string | null) => (d ? formatDate(parseDay(d)) : null);
 
 const dateRange = (s: SprintDto) =>
   s.startDate || s.endDate ? `${fmtDate(s.startDate) ?? "-"} – ${fmtDate(s.endDate) ?? "-"}` : "No dates";
-
-export function daysLeftLabel(endDate?: string | null): string | null {
-  if (!endDate) return null;
-  const days = Math.ceil((new Date(endDate).getTime() - Date.now()) / 86_400_000);
-  if (days > 1) return `${days} days left`;
-  if (days === 1) return "1 day left";
-  if (days === 0) return "ends today";
-  return `${-days} day${days === -1 ? "" : "s"} overdue`;
-}
 
 export function statusChip(sprint: SprintDto) {
   if (sprint.isActive) return <Chip size="small" color="warning" label="Active" />;
