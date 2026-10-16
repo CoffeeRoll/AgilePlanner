@@ -1,0 +1,72 @@
+{
+  "types": {
+    "generic": {
+      "title": "Generic",
+      "description": "A flexible workspace with every feature available and nothing enforced. Good default when you're not sure.",
+      "features": "Board · Backlog · Sprints · Epics · Points · Reports"
+    },
+    "scrum": {
+      "title": "Scrum",
+      "description": "Time-boxed sprints: plan the backlog into iterations, track the active sprint on the board, review burndown and velocity.",
+      "features": "Board · Backlog · Sprints · Epics · Points · Reports"
+    },
+    "kanban": {
+      "title": "Kanban",
+      "description": "Continuous flow without iterations. The board is the plan, and WIP limits are enforced - drops over the limit are blocked.",
+      "features": "Board · Backlog · Epics · Points · Enforced WIP limits"
+    },
+    "waterfall": {
+      "title": "Waterfall",
+      "description": "Sequential phases (requirements → design → implementation → verification). Deliverables are organized as epics and planned on a timeline.",
+      "features": "Phase board · Backlog · Epics · Timeline (Gantt)"
+    },
+    "issueTracker": {
+      "title": "Issue tracker",
+      "description": "Lightweight ticket flow: open → in progress → resolved → closed. Priority drives ordering.",
+      "features": "Ticket board · Backlog · Priorities"
+    },
+    "program": {
+      "title": "Program"
+    }
+  },
+  "roles": {
+    "admin": "Admin",
+    "member": "Member",
+    "observer": "Observer"
+  },
+  "create": {
+    "newProject": "New project",
+    "newProgram": "New program",
+    "chooseType": "What kind of project is this?",
+    "programIntro": "A program is a planning and visibility environment. It parents projects and other programs, plans Program Epics and Milestones on a master timeline, and rolls up child progress on its dashboard.",
+    "recommended": "Recommended default",
+    "changeType": "Change type",
+    "name": "Name",
+    "key": "Key",
+    "keyPlaceholder": "Auto-generated from the name",
+    "keyHelp": "Short code used in task references, e.g. AGP → AGP-42",
+    "description": "Description",
+    "programHint": "You'll add child projects and plan the timeline once it's created.",
+    "projectHint": "A board with starter columns for this type is created automatically. The type is a starting template - every feature can be toggled later in Settings.",
+    "next": "Next",
+    "submit": "Create",
+    "failed": "Couldn't create it."
+  },
+  "identity": {
+    "duplicateProject": "You already have a project called “{{name}}”. Names don't have to be unique, so this is allowed.",
+    "duplicateProgram": "You already have a program called “{{name}}”. Names don't have to be unique, so this is allowed.",
+    "keyTaken": "{{key}} is already taken - this will be saved as {{suggested}}.",
+    "keyAssigned": "{{requested}} was taken, so this was created as {{assigned}}."
+  },
+  "team": {
+    "title": "Team",
+    "subtitle": "Everyone on {{name}}, and how to reach them.",
+    "search": "Search people…",
+    "noAccess": "You need to be a member of this project to view its team.",
+    "empty": "This project has no members yet.",
+    "noMatch": "No one matches “{{filter}}”.",
+    "copied": "Email copied",
+    "you": "You",
+    "copyEmail": "Copy email"
+  }
+}

@@ -1,4 +1,4 @@
-import i18next from "i18next";
+import i18next, { type i18n as I18n } from "i18next";
 import { initReactI18next } from "react-i18next";
 import { enUS } from "./locales/en-US";
 import { DEFAULT_LOCALE } from "./negotiate";
@@ -13,8 +13,10 @@ import { PSEUDO_LOCALE, pseudoEnabled, pseudoizeCatalog } from "./pseudo";
  * (Specs/Internationalization.md 2.2).
  *
  * This module holds the locale. LocaleGate chooses it.
+ *
+ * Typed explicitly: the plugin SDK's declaration build cannot name the inferred type (TS2883).
  */
-export const i18n = i18next.createInstance();
+export const i18n: I18n = i18next.createInstance();
 
 /** True when the en-XA pseudo-locale is switched on (pseudo.ts). It then overrides every choice. */
 export const pseudoActive = pseudoEnabled();

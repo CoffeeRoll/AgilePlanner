@@ -42,12 +42,22 @@ import UserAvatar from "../components/UserAvatar";
 import SlotHost from "../components/SlotHost";
 import { CoreSlots, type DashboardSlotContext } from "../plugin-sdk/coreSlots";
 import { formatDate } from "../format";
+import { i18n } from "../i18n";
+import { useTranslation } from "react-i18next";
 
-function greeting(): string {
+/**
+ * The greeting for the time of day. The name goes inside the phrase rather than after it, so a
+ * translation can put it where its language does.
+ */
+function greeting(name: string): string {
   const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 18) return "Good afternoon";
-  return "Good evening";
+  if (h < 12) {
+    return name ? i18n.t("dashboard.greeting.morningName", { name }) : i18n.t("dashboard.greeting.morning");
+  }
+  if (h < 18) {
+    return name ? i18n.t("dashboard.greeting.afternoonName", { name }) : i18n.t("dashboard.greeting.afternoon");
+  }
+  return name ? i18n.t("dashboard.greeting.eveningName", { name }) : i18n.t("dashboard.greeting.evening");
 }
 
 /** Containers and markers aren't "work items" for the purposes of a count - driven by the
@@ -60,6 +70,7 @@ const isWorkItem = (c: CardDto) => c.schedulable;
  * also where projects and programs are created - there's no separate Projects page.
  */
 export default function DashboardPage() {
+  const { t } = useTranslation();
   const { data: me } = useGetMeQuery();
   const { data: projects = [] } = useGetProjectsQuery();
   const { data: myCards = [] } = useGetMyCardsQuery();
@@ -97,8 +108,7 @@ export default function DashboardPage() {
         }}>
         <Box>
           <Typography variant="h4">
-            {greeting()}
-            {firstName ? `, ${firstName}` : ""}
+            {greeting(firstName)}
           </Typography>
           <Typography variant="body2" sx={{
             color: "text.secondary"
@@ -109,12 +119,12 @@ export default function DashboardPage() {
         <Stack direction="row" spacing={1}>
           {canCreateProgram && (
             <Button variant="outlined" startIcon={<AccountBalanceIcon />} onClick={() => setCreating("program")}>
-              New program
+              {t("projects.create.newProgram")}
             </Button>
           )}
           {canCreateProject && (
             <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating("project")}>
-              New project
+              {t("projects.create.newProject")}
             </Button>
           )}
         </Stack>
@@ -129,32 +139,32 @@ export default function DashboardPage() {
               <ListItemText
                 primary={<Typography sx={{
                   fontWeight: 600
-                }}>All projects</Typography>}
-                secondary={`Your work across ${myProjects.length} project${myProjects.length === 1 ? "" : "s"}`}
+                }}>{t("dashboard.allProjects")}</Typography>}
+                secondary={t("dashboard.workAcross", { count: myProjects.length })}
               />
             </ListItemButton>
 
             <ProjectGroup
-              label="Favorited projects"
+              label={t("dashboard.groups.favorites")}
               projects={favorites}
               selectedId={selectedId}
               onSelect={setSelectedId}
             />
             <ProjectGroup
-              label="Your projects"
+              label={t("dashboard.groups.mine")}
               projects={myUnstarred}
               selectedId={selectedId}
               onSelect={setSelectedId}
               emptyText={
                 projects.length === 0
-                  ? "No projects yet."
+                  ? t("dashboard.groups.noProjects")
                   : myProjects.length === 0
-                    ? "You're not a member of any project."
+                    ? t("dashboard.groups.notAMember")
                     : undefined
               }
             />
             <ProjectGroup
-              label="Other projects"
+              label={t("dashboard.groups.others")}
               projects={otherProjects}
               selectedId={selectedId}
               onSelect={setSelectedId}
@@ -199,9 +209,12 @@ export default function DashboardPage() {
 /** The star that pins a project to the Favorited section. */
 function FavoriteToggle({ project }: { project: ProjectDto }) {
   const [setFavorite, { isLoading }] = useSetProjectFavoriteMutation();
-  const label = project.isFavorite ? `Unfavorite ${project.name}` : `Favorite ${project.name}`;
+  const { t } = useTranslation();
+  const label = project.isFavorite
+    ? t("dashboard.favorite.removeNamed", { name: project.name })
+    : t("dashboard.favorite.addNamed", { name: project.name });
   return (
-    <Tooltip title={project.isFavorite ? "Remove from favorites" : "Add to favorites"}>
+    <Tooltip title={project.isFavorite ? t("dashboard.favorite.remove") : t("dashboard.favorite.add")}>
       {/* Span keeps the tooltip working while the button is disabled mid-request. */}
       <span>
         <IconButton
@@ -240,6 +253,7 @@ function ProjectGroup({
   onSelect: (id: number) => void;
   emptyText?: string;
 }) {
+  const { t } = useTranslation();
   if (projects.length === 0 && !emptyText) return null;
 
   return (
@@ -284,13 +298,13 @@ function ProjectGroup({
                 alignItems: "center"
               }}>
                 <FavoriteToggle project={p} />
-                <Tooltip title="Open project">
+                <Tooltip title={t("dashboard.openProject")}>
                   <IconButton
                     edge="end"
                     size="small"
                     component={RouterLink}
                     to={`/projects/${p.id}`}
-                    aria-label={`Open ${p.name}`}
+                    aria-label={t("dashboard.openNamed", { name: p.name })}
                   >
                     <LaunchIcon fontSize="small" />
                   </IconButton>
@@ -312,7 +326,7 @@ function ProjectGroup({
                     </Typography>
                   </Stack>
                 }
-                secondary={`${projectTypeLabel(p.type)}${p.myRole == null ? " · read-only" : ""}`}
+                secondary={`${projectTypeLabel(p.type)}${p.myRole == null ? ` · ${t("dashboard.readOnly")}` : ""}`}
               />
             </ListItemButton>
           </ListItem>
@@ -333,6 +347,7 @@ function AllProjectsSummary({
   myOpen: CardDto[];
 }) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const myOpenPoints = myOpen.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
 
   // Group assigned tasks by project so multi-project work stays readable.
@@ -345,21 +360,21 @@ function AllProjectsSummary({
   return (
     <Stack spacing={2}>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3, 1fr)" }, gap: 1.5 }}>
-        <Stat label="Projects" value={String(myProjects.length)} />
-        <Stat label="Your open items" value={String(myOpen.length)} />
-        <Stat label="Your open points" value={String(myOpenPoints)} />
+        <Stat label={t("dashboard.stats.projects")} value={String(myProjects.length)} />
+        <Stat label={t("dashboard.stats.yourOpenItems")} value={String(myOpen.length)} />
+        <Stat label={t("dashboard.stats.yourOpenPoints")} value={String(myOpenPoints)} />
       </Box>
 
       <Card>
         <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
           <Typography variant="h6" gutterBottom>
-            Your assigned tasks
+            {t("dashboard.assigned.title")}
           </Typography>
           {myOpen.length === 0 ? (
             <Typography variant="body2" sx={{
               color: "text.secondary"
             }}>
-              Nothing is assigned to you right now.
+              {t("dashboard.assigned.none")}
             </Typography>
           ) : (
             byProject.map(({ project, cards }) => (
@@ -391,7 +406,7 @@ function AllProjectsSummary({
                         secondary={c.epicTitle ?? undefined}
                         slotProps={{ primary: { variant: "body2", noWrap: true }, secondary: { variant: "caption", noWrap: true } }}
                       />
-                      {c.storyPoints != null && <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 1 }} />}
+                      {c.storyPoints != null && <Chip size="small" variant="outlined" label={t("dashboard.points", { count: c.storyPoints })} sx={{ ml: 1 }} />}
                     </ListItemButton>
                   </ListItem>
                 ))}
@@ -409,6 +424,7 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
   const { data: cards = [] } = useGetProjectCardsQuery(project.id);
   const { data: sprints = [] } = useGetSprintsQuery(project.id);
   const { data: members = [] } = useGetMembersQuery(project.id);
+  const { t } = useTranslation();
 
   const isAdmin = project.myRole === ProjectRole.Admin;
   const features = projectFeatures(project);
@@ -442,9 +458,9 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
               </Typography>
               <Chip size="small" variant="outlined" label={project.key} />
               <Chip size="small" label={projectTypeLabel(project.type)} />
-              {isAdmin && <Chip size="small" color="primary" variant="outlined" label="Admin" />}
-              {project.isPublic && <Chip size="small" variant="outlined" label="Public" />}
-              {project.myRole == null && <Chip size="small" label="Read-only" />}
+              {isAdmin && <Chip size="small" color="primary" variant="outlined" label={t("projects.roles.admin")} />}
+              {project.isPublic && <Chip size="small" variant="outlined" label={t("dashboard.chips.public")} />}
+              {project.myRole == null && <Chip size="small" label={t("dashboard.chips.readOnly")} />}
             </Stack>
             {project.description && (
               <Typography
@@ -459,7 +475,7 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
             <Typography variant="caption" sx={{
               color: "text.secondary"
             }}>
-              Created {formatDate(project.createdAt)}
+              {t("dashboard.created", { date: formatDate(project.createdAt) })}
             </Typography>
           </Box>
           {/* One way in: programs redirect from here to their timeline, projects land on
@@ -470,15 +486,15 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
             component={RouterLink}
             to={`/projects/${project.id}`}
           >
-            Open project
+            {t("dashboard.openProject")}
           </Button>
         </Stack>
       </Paper>
 
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3, 1fr)" }, gap: 1.5 }}>
-        <Stat label="Open items" value={String(open.length)} />
-        <Stat label="Completed" value={String(work.length - open.length)} />
-        <Stat label="Your open items" value={String(mine.length)} />
+        <Stat label={t("dashboard.stats.openItems")} value={String(open.length)} />
+        <Stat label={t("dashboard.stats.completed")} value={String(work.length - open.length)} />
+        <Stat label={t("dashboard.stats.yourOpenItems")} value={String(mine.length)} />
       </Box>
 
       {features.sprints && (
@@ -489,7 +505,7 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
             <Typography variant="caption" sx={{
               color: "text.secondary"
             }}>
-              No active sprint - start one from the Sprints page.
+              {t("dashboard.noActiveSprint")}
             </Typography>
           )}
         </Paper>
@@ -499,7 +515,7 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
         <Card>
           <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
             <Typography variant="h6" gutterBottom>
-              Your tasks here
+              {t("dashboard.yourTasksHere")}
             </Typography>
             <List dense disablePadding>
               {mine.map((c) => (
@@ -516,7 +532,7 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
                       {cardRef(c)}
                     </Typography>
                     <ListItemText primary={c.title} slotProps={{ primary: { variant: "body2", noWrap: true } }} />
-                    {c.storyPoints != null && <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 1 }} />}
+                    {c.storyPoints != null && <Chip size="small" variant="outlined" label={t("dashboard.points", { count: c.storyPoints })} sx={{ ml: 1 }} />}
                   </ListItemButton>
                 </ListItem>
               ))}
@@ -527,7 +543,7 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
 
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Typography variant="subtitle2" gutterBottom>
-          Members
+          {t("dashboard.members.title")}
         </Typography>
         <Stack direction="row" spacing={0.75} useFlexGap sx={{
           flexWrap: "wrap"
@@ -539,7 +555,7 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
             <Typography variant="caption" sx={{
               color: "text.secondary"
             }}>
-              No members yet.
+              {t("dashboard.members.none")}
             </Typography>
           )}
         </Stack>

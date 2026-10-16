@@ -1,40 +1,44 @@
+import { i18n } from "./i18n";
 import { CardType, ProjectType } from "./types";
 
-export function projectTypeLabel(t: ProjectType): string {
-  switch (t) {
+// Both run outside React, so they translate through the instance. They are called while
+// rendering, so the locale they use is the active one.
+
+export function projectTypeLabel(type: ProjectType): string {
+  switch (type) {
     case ProjectType.Scrum:
-      return "Scrum";
+      return i18n.t("projects.types.scrum.title");
     case ProjectType.Waterfall:
-      return "Waterfall";
+      return i18n.t("projects.types.waterfall.title");
     case ProjectType.IssueTracker:
-      return "Issue tracker";
+      return i18n.t("projects.types.issueTracker.title");
     case ProjectType.Generic:
-      return "Generic";
+      return i18n.t("projects.types.generic.title");
     case ProjectType.Program:
-      return "Program";
+      return i18n.t("projects.types.program.title");
     default:
-      return "Kanban";
+      return i18n.t("projects.types.kanban.title");
   }
 }
 
-export function cardTypeLabel(t: CardType): string {
-  switch (t) {
+export function cardTypeLabel(type: CardType): string {
+  switch (type) {
     case CardType.Bug:
-      return "Bug";
+      return i18n.t("cards.types.bug");
     case CardType.Story:
-      return "Story";
+      return i18n.t("cards.types.story");
     case CardType.Epic:
-      return "Epic";
+      return i18n.t("cards.types.epic");
     case CardType.Feature:
-      return "Feature";
+      return i18n.t("cards.types.feature");
     case CardType.ProgramEpic:
-      return "Program Epic";
+      return i18n.t("cards.types.programEpic");
     case CardType.Milestone:
-      return "Milestone";
+      return i18n.t("cards.types.milestone");
     case CardType.Subtask:
-      return "Subtask";
+      return i18n.t("cards.types.subtask");
     default:
-      return "Task";
+      return i18n.t("cards.types.task");
   }
 }
 

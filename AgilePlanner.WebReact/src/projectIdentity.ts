@@ -8,6 +8,7 @@
  * difference that goes wrong when the wording is written twice.
  */
 
+import { i18n } from "./i18n";
 import type { ProjectDto, ProjectKeyCheckDto } from "./types";
 import { ProjectType } from "./types";
 
@@ -31,8 +32,11 @@ export function duplicateNameNotice(
   const clash = projects.find((p) => p.id !== selfId && p.name.trim().toLowerCase() === wanted);
   if (!clash) return null;
 
-  const kind = clash.type === ProjectType.Program ? "program" : "project";
-  return `You already have a ${kind} called “${clash.name}”. Names don't have to be unique, so this is allowed.`;
+  // Two messages rather than one with the noun swapped in: "a project" and "a program" do not
+  // decline the same way in every language.
+  return clash.type === ProjectType.Program
+    ? i18n.t("projects.identity.duplicateProgram", { name: clash.name })
+    : i18n.t("projects.identity.duplicateProject", { name: clash.name });
 }
 
 /**
@@ -44,7 +48,7 @@ export function duplicateNameNotice(
  */
 export function takenKeyNotice(check: ProjectKeyCheckDto | undefined, keyEdited: boolean): string | null {
   if (!check || !keyEdited || !check.requested || check.available) return null;
-  return `${check.key} is already taken - this will be saved as ${check.suggested}.`;
+  return i18n.t("projects.identity.keyTaken", { key: check.key, suggested: check.suggested });
 }
 
 /**
@@ -57,5 +61,5 @@ export function takenKeyNotice(check: ProjectKeyCheckDto | undefined, keyEdited:
 export function assignedKeyNotice(requestedKey: string | null, assignedKey: string): string | null {
   const wanted = (requestedKey ?? "").trim().toUpperCase();
   if (!wanted || wanted === assignedKey.toUpperCase()) return null;
-  return `${wanted} was taken, so this was created as ${assignedKey}.`;
+  return i18n.t("projects.identity.keyAssigned", { requested: wanted, assigned: assignedKey });
 }
