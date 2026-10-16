@@ -12,10 +12,14 @@ import {
 } from "@mui/material";
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import { useGetMeQuery, useUpdateMeMutation } from "../store/api";
+import { useTranslation } from "react-i18next";
 import UserAvatar from "../components/UserAvatar";
 import LanguageSettings from "../components/LanguageSettings";
+import { i18n } from "../i18n";
 
 // Resize/crop an uploaded image to a small square JPEG data URL so avatars stay tiny.
+// Outside React, so it translates through the instance; the message is built when the read
+// fails, in whatever locale is active then.
 function toResizedDataUrl(file: File, size = 128): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -26,22 +30,23 @@ function toResizedDataUrl(file: File, size = 128): Promise<string> {
         canvas.width = size;
         canvas.height = size;
         const ctx = canvas.getContext("2d");
-        if (!ctx) return reject(new Error("Canvas not supported"));
+        if (!ctx) return reject(new Error(i18n.t("settings.profile.canvasUnsupported")));
         const scale = Math.max(size / img.width, size / img.height);
         const w = img.width * scale;
         const h = img.height * scale;
         ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
         resolve(canvas.toDataURL("image/jpeg", 0.85));
       };
-      img.onerror = () => reject(new Error("Could not read image"));
+      img.onerror = () => reject(new Error(i18n.t("settings.profile.imageUnreadable")));
       img.src = reader.result as string;
     };
-    reader.onerror = () => reject(new Error("Could not read file"));
+    reader.onerror = () => reject(new Error(i18n.t("settings.profile.fileUnreadable")));
     reader.readAsDataURL(file);
   });
 }
 
 export default function ProfilePage() {
+  const { t } = useTranslation();
   const { data: me } = useGetMeQuery();
   const [updateMe, { isLoading: saving }] = useUpdateMeMutation();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -71,7 +76,7 @@ export default function ProfilePage() {
     try {
       setImage(await toResizedDataUrl(file));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load image.");
+      setError(e instanceof Error ? e.message : t("settings.profile.imageFailed"));
     }
   };
 
@@ -82,7 +87,7 @@ export default function ProfilePage() {
       await updateMe({ firstName: firstName || null, lastName: lastName || null, profileImageUrl: image }).unwrap();
       setSaved(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save.");
+      setError(e instanceof Error ? e.message : t("settings.profile.saveFailed"));
     }
   };
 
@@ -93,13 +98,13 @@ export default function ProfilePage() {
       <Typography variant="h4" sx={{
         mb: 2
       }}>
-        Settings
+        {t("settings.title")}
       </Typography>
 
       <Card>
         <CardContent>
           <Typography variant="h6" gutterBottom>
-            Profile
+            {t("settings.profile.title")}
           </Typography>
           {error && (
             <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
@@ -108,7 +113,7 @@ export default function ProfilePage() {
           )}
           {saved && (
             <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSaved(false)}>
-              Profile saved.
+              {t("settings.profile.saved")}
             </Alert>
           )}
 
@@ -126,11 +131,11 @@ export default function ProfilePage() {
                 startIcon={<PhotoCameraIcon />}
                 onClick={() => fileRef.current?.click()}
               >
-                Upload picture
+                {t("settings.profile.uploadPicture")}
               </Button>
               {image && (
                 <Button color="inherit" sx={{ ml: 1 }} onClick={() => setImage(null)}>
-                  Remove
+                  {t("settings.profile.removePicture")}
                 </Button>
               )}
               <input
@@ -155,11 +160,11 @@ export default function ProfilePage() {
           <Divider sx={{ mb: 3 }} />
 
           <Stack spacing={2}>
-            <TextField label="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-            <TextField label="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+            <TextField label={t("settings.profile.firstName")} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+            <TextField label={t("settings.profile.lastName")} value={lastName} onChange={(e) => setLastName(e.target.value)} />
             <Box>
               <Button variant="contained" onClick={save} disabled={!dirty || saving}>
-                {saving ? "Saving..." : "Save changes"}
+                {saving ? t("settings.profile.saving") : t("settings.profile.save")}
               </Button>
             </Box>
           </Stack>

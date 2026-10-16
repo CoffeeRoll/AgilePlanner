@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import enUS from "./locales/en-US.json";
+import { enUS } from "./locales/en-US";
 
 /**
  * The en-US catalog carries no key the source never uses (Specs/Internationalization.md 8.1).
@@ -19,7 +19,14 @@ function catalogKeys(node: unknown, prefix = ""): string[] {
   );
 }
 
+/**
+ * The key the source writes. A plural is stored as `tasks_one` and `tasks_other`, but called as
+ * `t("tasks", { count })`, and i18next picks the form.
+ */
+export const sourceKey = (key: string) => key.replace(/_(?:ordinal_)?(?:zero|one|two|few|many|other)$/, "");
+
 const SRC = join(import.meta.dirname, "..");
+const CATALOG = join(import.meta.dirname, "locales", "en-US");
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -41,12 +48,32 @@ describe("the en-US catalog", () => {
 
     // A key is used when it appears quoted. That covers t("..."), and any other way a key is
     // written down literally.
-    const unused = keys.filter((key) => ![`"${key}"`, `'${key}'`, `\`${key}\``].some((q) => source.includes(q)));
+    const unused = keys.filter((key) => {
+      const k = sourceKey(key);
+      return ![`"${k}"`, `'${k}'`, `\`${k}\``].some((q) => source.includes(q));
+    });
 
-    expect(unused, `Keys in en-US.json that no source file uses:\n${unused.join("\n")}`).toEqual([]);
+    expect(unused, `Keys in the en-US catalog that no source file uses:\n${unused.join("\n")}`).toEqual([]);
+  });
+
+  /** A feature file that is not in index.ts is never loaded, and its strings never shown. */
+  it("loads every feature file", () => {
+    const files = readdirSync(CATALOG)
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => f.replace(/\.json$/, ""))
+      .sort();
+    expect(Object.keys(enUS).sort()).toEqual(files);
   });
 
   it("names nested keys with dots", () => {
     expect(catalogKeys({ a: { b: "x", c: { d: "y" } } })).toEqual(["a.b", "a.c.d"]);
+  });
+
+  it("reads a plural as the key the source calls", () => {
+    expect(sourceKey("sprints.count_one")).toBe("sprints.count");
+    expect(sourceKey("sprints.count_other")).toBe("sprints.count");
+    expect(sourceKey("place_ordinal_two")).toBe("place");
+    // Not a plural: the suffix has to be one of the plural categories.
+    expect(sourceKey("settings.save_button")).toBe("settings.save_button");
   });
 });

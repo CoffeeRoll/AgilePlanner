@@ -1,7 +1,8 @@
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
-import enUS from "./locales/en-US.json";
+import { enUS } from "./locales/en-US";
 import { DEFAULT_LOCALE } from "./negotiate";
+import { PSEUDO_LOCALE, pseudoEnabled, pseudoizeCatalog } from "./pseudo";
 
 /**
  * The app's i18next instance, and the one place the active locale is held.
@@ -15,6 +16,12 @@ import { DEFAULT_LOCALE } from "./negotiate";
  */
 export const i18n = i18next.createInstance();
 
+/** True when the en-XA pseudo-locale is switched on (pseudo.ts). It then overrides every choice. */
+export const pseudoActive = pseudoEnabled();
+
+/** The locale the app starts in, and goes back to when nobody is signed in. */
+export const BASE_LOCALE = pseudoActive ? PSEUDO_LOCALE : DEFAULT_LOCALE;
+
 // Registered before init, so init's own change sets `lang` on first load too. Guarded because
 // tests import this under node, where there is no document.
 i18n.on("languageChanged", (locale) => {
@@ -22,12 +29,16 @@ i18n.on("languageChanged", (locale) => {
 });
 
 void i18n.use(initReactI18next).init({
-  lng: DEFAULT_LOCALE,
+  lng: BASE_LOCALE,
   fallbackLng: DEFAULT_LOCALE,
   // Look up exactly the locale chosen. The default also tries the bare language ("en"), which
   // has no catalog of its own.
   load: "currentOnly",
-  resources: { [DEFAULT_LOCALE]: { translation: enUS } },
+  resources: {
+    [DEFAULT_LOCALE]: { translation: enUS },
+    // Built from en-US at startup, and only when switched on, so it costs nothing otherwise.
+    ...(pseudoActive ? { [PSEUDO_LOCALE]: { translation: pseudoizeCatalog(enUS) } } : {}),
+  },
   // React escapes what it renders. Escaping here as well would put "&amp;" on screen.
   interpolation: { escapeValue: false },
   // The catalog is bundled, so there is nothing to wait for, and the first render has it.

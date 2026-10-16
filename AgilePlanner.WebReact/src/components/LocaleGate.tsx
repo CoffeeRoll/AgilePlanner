@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Box, CircularProgress } from "@mui/material";
 import { useGetMyPreferencesQuery } from "../store/api";
-import { i18n } from "../i18n";
-import { DEFAULT_LOCALE, settledLocale } from "../i18n/negotiate";
+import { BASE_LOCALE, i18n, pseudoActive } from "../i18n";
+import { settledLocale } from "../i18n/negotiate";
+import { PSEUDO_LOCALE } from "../i18n/pseudo";
 
 /**
  * Settles the app's locale before the app renders, and renders all of it again when the locale
@@ -17,7 +18,8 @@ import { DEFAULT_LOCALE, settledLocale } from "../i18n/negotiate";
  */
 export default function LocaleGate({ children }: { children: ReactNode }) {
   const { data, isError } = useGetMyPreferencesQuery();
-  const target = settledLocale(data, isError, navigator.languages);
+  // The pseudo-locale is a testing switch, so it wins over the user's choice while it is on.
+  const target = pseudoActive ? PSEUDO_LOCALE : settledLocale(data, isError, navigator.languages);
   const [applied, setApplied] = useState<string | null>(null);
 
   useEffect(() => {
@@ -31,10 +33,11 @@ export default function LocaleGate({ children }: { children: ReactNode }) {
     };
   }, [target]);
 
-  // Back to the default on sign-out, so the welcome page is not left in the last user's language.
+  // Back to the starting locale on sign-out, so the welcome page is not left in the last user's
+  // language.
   useEffect(() => {
     return () => {
-      void i18n.changeLanguage(DEFAULT_LOCALE);
+      void i18n.changeLanguage(BASE_LOCALE);
     };
   }, []);
 
