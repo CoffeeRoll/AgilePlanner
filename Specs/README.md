@@ -62,6 +62,7 @@ The contract a third party integrates against. Start with PluginSdk, then Plugin
 | [QuickAdd](QuickAdd.md) | Partial | One dialog that creates any type into any bucket, replacing the per-project default type. |
 | [MobileLayout](MobileLayout.md) | Design | Making the installed PWA usable on a phone. |
 | [DataView](DataView.md) | Design | One component for the four browse pages: filter bar, sort, table and cards. |
+| [Internationalization](Internationalization.md) | Design | en-US as the source language, and what localizing core and plugins would take. |
 
 ## Deployment and identity
 
