@@ -15,14 +15,14 @@ import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import { login } from "../auth";
-
+import { useTranslation } from "react-i18next";
 /**
  * Landing page for unauthenticated users: what the app does, how to get started, and the
  * sign-in form. Self-registration is intentionally not offered - accounts are provisioned
  * by an administrator.
  */
 export default function WelcomePage() {
-  return (
+  const { t } = useTranslation();  return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default", display: "grid", placeItems: "center", p: 3 }}>
       <Box
         sx={{
@@ -47,7 +47,7 @@ export default function WelcomePage() {
             <Typography variant="h3" color="primary" sx={{
               fontWeight: 700
             }}>
-              AgilePlanner
+              {t("common.productName")}
             </Typography>
           </Stack>
           <Typography
@@ -56,35 +56,34 @@ export default function WelcomePage() {
               color: "text.secondary",
               mb: 3
             }}>
-            Plan, track, and deliver work - kanban boards, sprints, epics, and reports in one place.
+            {t("welcome.tagline")}
           </Typography>
 
           <Stack spacing={2}>
             <Feature
               icon={<ListAltIcon color="primary" />}
-              title="Plan your backlog"
-              text="Capture work as tasks, estimate with story points, and break big efforts into epics."
+              title={t("welcome.features.backlog.title")}
+              text={t("welcome.features.backlog.text")}
             />
             <Feature
               icon={<DirectionsRunIcon color="primary" />}
-              title="Run sprints"
-              text="Drag work into time-boxed sprints and track the active sprint on your project board."
+              title={t("welcome.features.sprints.title")}
+              text={t("welcome.features.sprints.text")}
             />
             <Feature
               icon={<AccountTreeIcon color="primary" />}
-              title="Track dependencies"
-              text="Link related work - blockers, prerequisites, and follow-ups - so nothing gets lost."
+              title={t("welcome.features.dependencies.title")}
+              text={t("welcome.features.dependencies.text")}
             />
             <Feature
               icon={<BarChartIcon color="primary" />}
-              title="See progress"
-              text="Burndown and burnup charts, velocity, and a full archive of completed sprints."
+              title={t("welcome.features.progress.title")}
+              text={t("welcome.features.progress.text")}
             />
           </Stack>
 
           <Alert severity="info" sx={{ mt: 3 }}>
-            New here? Accounts are provisioned by your administrator - self-registration is not
-            available. Once signed in, a project admin adds you to the projects you'll work on.
+            {t("welcome.newHere")}
           </Alert>
         </Box>
 
@@ -116,7 +115,7 @@ function Feature({ icon, title, text }: { icon: React.ReactNode; title: string; 
 }
 
 function LoginCard() {
-  const [username, setUsername] = useState("");
+  const { t } = useTranslation();  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -129,7 +128,7 @@ function LoginCard() {
       await login(username.trim(), password);
       // AuthGate's onAuthChange listener flips to the app.
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign in failed.");
+      setError(err instanceof Error ? err.message : t("welcome.signIn.failed"));
     } finally {
       setBusy(false);
     }
@@ -141,7 +140,7 @@ function LoginCard() {
         <Typography variant="h5" sx={{
           mb: 0.5
         }}>
-          Sign in
+          {t("welcome.signIn.title")}
         </Typography>
         <Typography
           variant="body2"
@@ -149,13 +148,13 @@ function LoginCard() {
             color: "text.secondary",
             mb: 2
           }}>
-          Use the account provided by your administrator.
+          {t("welcome.signIn.hint")}
         </Typography>
         <form onSubmit={submit}>
           <Stack spacing={2}>
             {error && <Alert severity="error">{error}</Alert>}
             <TextField
-              label="Username"
+              label={t("welcome.signIn.username")}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoFocus
@@ -163,7 +162,7 @@ function LoginCard() {
               required
             />
             <TextField
-              label="Password"
+              label={t("welcome.signIn.password")}
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -171,7 +170,7 @@ function LoginCard() {
               required
             />
             <Button type="submit" variant="contained" size="large" disabled={busy || !username || !password}>
-              {busy ? "Signing in…" : "Sign in"}
+              {busy ? t("welcome.signIn.submitting") : t("welcome.signIn.submit")}
             </Button>
           </Stack>
         </form>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Box, Typography } from "@mui/material";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { useTranslation } from "react-i18next";import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
@@ -12,7 +12,7 @@ import "katex/dist/katex.min.css";
  * its error and the source instead of failing the whole document.
  */
 function MermaidDiagram({ code }: { code: string }) {
-  const [svg, setSvg] = useState<string | null>(null);
+  const { t } = useTranslation();  const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Mermaid needs a unique element id per render.
   const idRef = useRef(`mermaid-${Math.random().toString(36).slice(2)}`);
@@ -32,14 +32,14 @@ function MermaidDiagram({ code }: { code: string }) {
         // Mermaid can leave a failed render element behind; clean it up.
         document.getElementById(idRef.current)?.remove();
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : "The diagram could not be rendered.");
+          setError(e instanceof Error ? e.message : t("common.markdown.diagramFailed"));
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [code]);
+  }, [code, t]);
 
   if (error) {
     return (
@@ -47,7 +47,7 @@ function MermaidDiagram({ code }: { code: string }) {
         <Typography variant="caption" color="error" sx={{
           display: "block"
         }}>
-          Mermaid: {error}
+          {t("common.markdown.diagramError", { error })}
         </Typography>
         <Box component="pre" sx={{ bgcolor: "board.cell", p: 1.5, borderRadius: 1, overflowX: "auto" }}>
           <code>{code}</code>
@@ -63,7 +63,7 @@ function MermaidDiagram({ code }: { code: string }) {
           color: "text.secondary",
           display: "block",
           my: 1
-        }}>Rendering diagram…
+        }}>{t("common.markdown.rendering")}
               </Typography>
     );
   }

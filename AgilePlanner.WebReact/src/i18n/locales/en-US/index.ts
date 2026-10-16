@@ -1,4 +1,7 @@
+import common from "./common.json";
 import settings from "./settings.json";
+import shell from "./shell.json";
+import welcome from "./welcome.json";
 
 /**
  * The en-US catalog: one file per feature, each under its feature's name, so a key reads
@@ -8,7 +11,7 @@ import settings from "./settings.json";
  * feature at a time. Each step adds its own file here instead of editing one that every other open
  * branch is editing too. A translator gets the same unit of work.
  */
-export const enUS = { settings };
+export const enUS = { common, settings, shell, welcome };
 
 /** The shape every locale's catalog has to match. `t` keys are typed against it. */
 export type Catalog = typeof enUS;

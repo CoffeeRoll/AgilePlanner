@@ -1,0 +1,32 @@
+{
+  "tagline": "Plan, track, and deliver work - kanban boards, sprints, epics, and reports in one place.",
+  "features": {
+    "backlog": {
+      "title": "Plan your backlog",
+      "text": "Capture work as tasks, estimate with story points, and break big efforts into epics."
+    },
+    "sprints": {
+      "title": "Run sprints",
+      "text": "Drag work into time-boxed sprints and track the active sprint on your project board."
+    },
+    "dependencies": {
+      "title": "Track dependencies",
+      "text": "Link related work - blockers, prerequisites, and follow-ups - so nothing gets lost."
+    },
+    "progress": {
+      "title": "See progress",
+      "text": "Burndown and burnup charts, velocity, and a full archive of completed sprints."
+    }
+  },
+  "newHere": "New here? Accounts are provisioned by your administrator - self-registration is not available. Once signed in, a project admin adds you to the projects you'll work on.",
+  "signIn": {
+    "title": "Sign in",
+    "hint": "Use the account provided by your administrator.",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "failed": "Sign in failed.",
+    "failedStatus": "Authentication failed ({{status}})"
+  }
+}

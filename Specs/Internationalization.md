@@ -435,8 +435,9 @@ gets tested:
 
 **The order.** One change per area, so each one can be reviewed, and reverted, on its own:
 
-1. Settings (done with the tooling)
-2. The app shell: navigation, the welcome page, banners, search, the update prompt
+1. Settings (done, with the tooling)
+2. The app shell: navigation, the welcome page, banners, search, the update prompt (done, with
+   the shared pieces below)
 3. Dashboard and projects
 4. Boards and cards
 5. Sprints and planning
@@ -448,6 +449,11 @@ gets tested:
 11. System settings and plugins
 
 The `WAITING` list is the file-level truth. When it is empty, phase 4 is done.
+
+**Shared words go in `common.json`**: the product name, Cancel, Delete, the generic "Something went
+wrong." Only words that mean the same in every context belong there. Anything whose wording could
+differ by screen, even if it is the same English today, gets a key in its own feature's file, so a
+translator can choose differently for each place.
 
 ## 9. Rejected
 

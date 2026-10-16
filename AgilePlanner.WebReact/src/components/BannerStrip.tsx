@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Box, Chip, IconButton, Link, Tooltip, Typography, useTheme } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
-import { Link as RouterLink, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";import { Link as RouterLink, useLocation } from "react-router-dom";
 import {
   activeProjectId,
   bannerBackground,
@@ -84,7 +84,7 @@ export default function BannerStrip({
 
 function BannerRow({ banner, onHide }: { banner: BannerDto; onHide: () => void }) {
   const theme = useTheme();
-
+  const { t } = useTranslation();
   const background = bannerBackground(banner.backgroundColor, theme.palette.background.paper);
   // An administrator picks the background; nobody picks a foreground for the segments that did
   // not set one. Deriving it means a dark background does not produce dark-on-dark text, which is
@@ -129,11 +129,11 @@ function BannerRow({ banner, onHide }: { banner: BannerDto; onHide: () => void }
       </Typography>
 
       {banner.isDismissible && (
-        <Tooltip title="Hide this notice. It reappears only if an administrator edits it.">
+        <Tooltip title={t("shell.banner.hideHint")}>
           <span>
             <IconButton
               size="small"
-              aria-label="Dismiss notice"
+              aria-label={t("shell.banner.dismiss")}
               onClick={onHide}
               // Out of flow, so it cannot shift the centred text off centre.
               sx={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", color: "inherit" }}

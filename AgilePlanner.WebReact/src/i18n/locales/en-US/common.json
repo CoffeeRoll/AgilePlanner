@@ -1,0 +1,11 @@
+{
+  "productName": "AgilePlanner",
+  "error": "Something went wrong.",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "markdown": {
+    "diagramFailed": "The diagram could not be rendered.",
+    "diagramError": "Mermaid: {{error}}",
+    "rendering": "Rendering diagram…"
+  }
+}
