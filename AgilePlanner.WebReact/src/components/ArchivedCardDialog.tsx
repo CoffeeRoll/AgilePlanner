@@ -18,6 +18,7 @@ import { cardRef } from "../labels";
 import CardTypeChip from "./CardTypeChip";
 import MarkdownView from "./MarkdownView";
 import UserAvatar from "./UserAvatar";
+import { formatDate } from "../format";
 
 interface Props {
   card: CardDto;
@@ -59,7 +60,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
             <Meta label="Points" value={card.storyPoints != null ? String(card.storyPoints) : "-"} />
             <Meta
               label="Completed"
-              value={card.completedAt ? new Date(card.completedAt).toLocaleString() : "Not completed"}
+              value={card.completedAt ? formatDate(card.completedAt, "dateTime") : "Not completed"}
             />
             <Box>
               <Typography
@@ -120,7 +121,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
                   <Typography variant="caption" sx={{
                     color: "text.secondary"
                   }}>
-                    <b>{c.authorName}</b> · {new Date(c.createdAt).toLocaleString()}
+                    <b>{c.authorName}</b> · {formatDate(c.createdAt, "dateTime")}
                   </Typography>
                   <MarkdownView>{c.body}</MarkdownView>
                 </Box>

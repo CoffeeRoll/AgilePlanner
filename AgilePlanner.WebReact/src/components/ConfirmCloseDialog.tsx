@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 import type { CardDto } from "../types";
 import { cardRef } from "../labels";
+import { formatDate } from "../format";
 
 /**
  * Confirms closing a work item from somewhere other than the board, and warns before REOPENING one.
@@ -39,9 +40,9 @@ export default function ConfirmCloseDialog({
   onCancel: () => void;
 }) {
   const ref = cardRef(card);
-  const today = new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const today = formatDate(new Date(), "monthDay");
   const completed = card.completedAt
-    ? new Date(card.completedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+    ? formatDate(card.completedAt, "monthDayYear")
     : null;
 
   if (mode === "reopen") {

@@ -1,7 +1,7 @@
 # Consistent language and internationalization
 
-**Status:** Design. Nothing here is built. The spelling fixes in section 3 are small enough to land
-on their own; everything from section 5 onward is a plan.
+**Status:** Phases 1 to 3 are built (section 8): the spelling fixes and their guard, the per-user
+locale on the server, and the locale mechanism in the web client. Phases 4 and 5 are a plan.
 
 **Scope, as decided:** build the i18n MECHANISM and ship en-US only. No second locale yet, and no
 plugin work in this effort (section 7 says what that defers and what it costs). The goal is that
@@ -189,6 +189,22 @@ and "notification channel" are all obviously coming, and the banner dismissal wo
 per-user state and settled for `localStorage` precisely because there was nowhere server-side to
 put it. One table pays for several features.
 
+**As built.** `GET/PUT /api/v1/users/me/preferences` stores the choice and returns it with the list
+of supported locales, so the list lives in one place (`SupportedLocales.cs`) rather than being
+repeated in the client. In the web client, `negotiateLocale` (`src/i18n/negotiate.ts`) applies the
+order above, and `LocaleGate` holds the app back until the server has answered, so the first screen
+is already in the right language. A failed request still settles, on en-US. A preference is not
+worth a page that never loads. The user picks a language on the Settings page.
+
+Two consequences, both deliberate:
+
+- **Signed out, the app is en-US.** The supported list arrives with the user's preferences, which
+  need a session. This matters once a second locale exists, for the welcome page only, and the
+  fix then is to serve the list without a session.
+- **A change of locale remounts the app** rather than re-rendering it. Dates held in a `useMemo`,
+  or a chart's axis labels, would otherwise keep the old locale until their data changed. A
+  language change is rare and deliberate, and unsaved input on the page is the price.
+
 ### 5.2 Catalogs: keys, not source text
 
 Two conventions exist. Source text as the key (`t("Background color must be a hex value")`) or
@@ -212,6 +228,25 @@ Once there is an app locale, every `toLocaleDateString()` call passes it explici
 `document.documentElement.lang` is set from it. Formatting goes through a small number of shared
 helpers rather than 32 call sites, so the next change of mind is one edit. `Intl` does the work; no
 date library is needed for this.
+
+**As built.** `formatDate(value, format)` in `src/format.ts` reads the locale from the i18next
+instance and offers six named formats (`date`, `dateTime`, `monthDay`, `monthDayYear`, `monthYear`,
+`weekdayMonthDay`). Each one prints exactly what the call it replaced printed in en-US, so moving
+the 32 calls changed nothing for an en-US reader. What changed is everyone else: a reader whose
+browser is en-GB or de-DE now sees en-US dates, matching the en-US text around them.
+`src/localeFormatting.test.ts` fails on any `toLocaleDateString()`, `toLocaleString()` or
+`Intl` formatter outside `format.ts`, with the file and line. The i18next instance also sets
+`lang`, so the attribute cannot disagree with the text.
+
+**Numbers are not done, on purpose.** Unlike dates, they do not follow the browser today:
+`toFixed` and template strings always print `1.5`, so there is nothing inconsistent to fix while
+en-US is the only locale. Most of them sit inside sentences ("3/5 tasks (60%)"), and phase 4 moves
+those sentences into catalogs, where i18next formats the numbers in the same locale. A standalone
+helper now would have no callers. The guard already rejects `n.toLocaleString()`, so a number that
+needs formatting before then gets a helper in `format.ts`.
+
+**Not covered: sorting.** `localeCompare` (22 calls) still sorts in the browser's locale. It waits
+for a second locale, where a difference in order can actually be seen and checked.
 
 ### 5.5 Right-to-left
 
@@ -326,13 +361,13 @@ their own.
 
 Scoped to the mechanism, en-US only.
 
-| Phase | What | Gate |
-| --- | --- | --- |
-| 1 | Fix the four strings; add the guard; add `CodeStandards.md` section 4.4 | None. Do now. |
-| 2 | `UserSetting` table and the per-user locale endpoint | None |
-| 3 | `react-i18next`, locale negotiation, `lang` attribute; shared date and number helpers; the 32 call sites pass the app locale explicitly | Phase 2 |
-| 4 | Core UI strings into catalogs, feature by feature, en-US only | Phase 3 |
-| 5 | Server message codes for anything a user reads; prose stays for operators | Phase 4 |
+| Phase | What | Gate | Status |
+| --- | --- | --- | --- |
+| 1 | Fix the four strings; add the guard; add `CodeStandards.md` section 4.4 | None. Do now. | Built |
+| 2 | `UserSetting` table and the per-user locale endpoint | None | Built |
+| 3 | `react-i18next`, locale negotiation, `lang` attribute; a shared date helper; the 32 call sites pass the app locale explicitly | Phase 2 | Built |
+| 4 | Core UI strings into catalogs, feature by feature, en-US only, with the numbers inside them (section 5.4) | Phase 3 | Planned |
+| 5 | Server message codes for anything a user reads; prose stays for operators | Phase 4 | Planned |
 
 Phases 1 to 3 are the ones that change the architecture. Phase 4 is bulk work that can proceed a
 page at a time without blocking anything, and phase 5 is the only part that touches the API's
@@ -353,6 +388,13 @@ whether or not it goes through `t`. Three checks that work with en-US alone:
   locale and is worth having even though no real locale ships.
 - Catalog completeness: a test that every key referenced in source exists in `en-US.json`, and that
   the file carries no key nothing references.
+
+Built in phase 3, with the first catalog: the completeness check, in two halves. A key used but
+missing is a type error, because `i18next.d.ts` types `t` against `en-US.json`. A key present but
+unused fails `src/i18n/catalog.test.ts`. The spelling guard also reads the catalog now, since that
+is where user-visible text goes as it moves behind `t`; a guard that read only source files would
+check less with every string translated. The pseudo-locale waits for phase 4, when there are
+strings in catalogs for it to bracket.
 
 ## 9. Rejected
 

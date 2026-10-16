@@ -1,0 +1,60 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { formatDate } from "./format";
+import { i18n } from "./i18n";
+import { DEFAULT_LOCALE } from "./i18n/negotiate";
+
+// Local time, so the expectations hold in any timezone the tests run in.
+const OCT_16 = new Date(2026, 9, 16, 15, 4, 5);
+
+describe("formatDate", () => {
+  afterEach(async () => {
+    await i18n.changeLanguage(DEFAULT_LOCALE);
+  });
+
+  /**
+   * Moving 32 call sites onto these presets must not change a single date an en-US reader sees.
+   * Each expectation is the call it replaced, run in en-US. Compared to the call rather than to a
+   * literal because ICU versions disagree about the space before "PM".
+   */
+  it("prints exactly what the old toLocale calls printed in en-US", () => {
+    const en = "en-US";
+    expect(formatDate(OCT_16)).toBe(OCT_16.toLocaleDateString(en));
+    expect(formatDate(OCT_16, "dateTime")).toBe(OCT_16.toLocaleString(en));
+    expect(formatDate(OCT_16, "monthDay")).toBe(OCT_16.toLocaleDateString(en, { day: "numeric", month: "short" }));
+    expect(formatDate(OCT_16, "monthDayYear")).toBe(
+      OCT_16.toLocaleDateString(en, { day: "numeric", month: "short", year: "numeric" }),
+    );
+    expect(formatDate(OCT_16, "monthYear")).toBe(OCT_16.toLocaleDateString(en, { month: "short", year: "numeric" }));
+    expect(formatDate(OCT_16, "weekdayMonthDay")).toBe(
+      OCT_16.toLocaleDateString(en, { weekday: "long", month: "long", day: "numeric" }),
+    );
+    // And for a reader: the formats the comments in format.ts promise.
+    expect(formatDate(OCT_16)).toBe("10/16/2026");
+    expect(formatDate(OCT_16, "monthDayYear")).toBe("Oct 16, 2026");
+  });
+
+  /**
+   * The point of the helper. Node formats in en-US by default, so only a locale that is NOT the
+   * default proves the app's locale is passed through rather than the runtime's. Formatting in
+   * en-US first also proves a cached formatter does not outlive a change of locale.
+   */
+  it("follows the app's locale, not the runtime's", async () => {
+    expect(formatDate(OCT_16)).toBe("10/16/2026");
+
+    await i18n.changeLanguage("de-DE");
+
+    expect(formatDate(OCT_16)).toBe("16.10.2026");
+    expect(formatDate(OCT_16, "monthDayYear")).toBe("16. Okt. 2026");
+  });
+
+  it("accepts what the call sites pass: a Date, an ISO string or a timestamp", () => {
+    expect(formatDate("2026-10-16T15:04:05")).toBe("10/16/2026");
+    expect(formatDate(OCT_16.getTime())).toBe("10/16/2026");
+  });
+
+  /** Intl throws on an invalid date. The calls this replaced did not, and a page should not. */
+  it("does not throw on a value that is not a date", () => {
+    expect(formatDate("not a date")).toBe("Invalid Date");
+    expect(formatDate(Number.NaN, "dateTime")).toBe("Invalid Date");
+  });
+});

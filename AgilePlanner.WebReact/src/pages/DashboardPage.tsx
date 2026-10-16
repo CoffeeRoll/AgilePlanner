@@ -41,6 +41,7 @@ import CreateProjectDialog from "../components/CreateProjectDialog";
 import UserAvatar from "../components/UserAvatar";
 import SlotHost from "../components/SlotHost";
 import { CoreSlots, type DashboardSlotContext } from "../plugin-sdk/coreSlots";
+import { formatDate } from "../format";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -102,7 +103,7 @@ export default function DashboardPage() {
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+            {formatDate(new Date(), "weekdayMonthDay")}
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
@@ -458,7 +459,7 @@ function ProjectDetail({ project, myOpen }: { project: ProjectDto; myOpen: CardD
             <Typography variant="caption" sx={{
               color: "text.secondary"
             }}>
-              Created {new Date(project.createdAt).toLocaleDateString()}
+              Created {formatDate(project.createdAt)}
             </Typography>
           </Box>
           {/* One way in: programs redirect from here to their timeline, projects land on

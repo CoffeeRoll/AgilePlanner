@@ -17,6 +17,7 @@ import { REQUIREMENT_STATUSES } from "../requirementStatus";
 import MarkdownView from "./MarkdownView";
 import ReferencesPanel from "./ReferencesPanel";
 import { requirementActions, requirementTabs } from "../plugin-registry";
+import { formatDate } from "../format";
 
 /**
  * One requirement document: title, status, markdown body (Write / Preview / plugin views), and the
@@ -235,7 +236,7 @@ export default function RequirementEditor({
         <Typography variant="caption" sx={{
           color: "text.secondary"
         }}>
-          Created {new Date(requirement.createdAt).toLocaleDateString()} by {requirement.createdByName} · Work items
+          Created {formatDate(requirement.createdAt)} by {requirement.createdByName} · Work items
           can reference this as {requirement.refCode}.
         </Typography>
       </Stack>

@@ -33,6 +33,7 @@ import type { TestStepTemplateDto } from "../types";
 import { type DraftStep, parseSetSteps, serializeSteps } from "../testSteps";
 import StepsGrid from "./StepsGrid";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
+import { formatDate } from "../format";
 
 const usedBy = (n: number) => (n > 0 ? `${n} plan${n === 1 ? "" : "s"}` : "unused");
 
@@ -201,7 +202,7 @@ function SetRow({
           {usedBy(set.usedByPlanCount)}
         </Typography>
       </TableCell>
-      <TableCell sx={{ whiteSpace: "nowrap" }}>{new Date(set.updatedAt).toLocaleDateString()}</TableCell>
+      <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDate(set.updatedAt)}</TableCell>
       <TableCell>{set.createdByName}</TableCell>
       {canEdit && (
         <TableCell align="right" onClick={(e) => e.stopPropagation()}>

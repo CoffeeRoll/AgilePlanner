@@ -9,6 +9,7 @@ import { CardType } from "../../types";
 import Expandable from "../Expandable";
 import { addDays, daysBetween, fmtDay, parseDay, startOfDay, toIso } from "./dates";
 import { isOverdue as isItemOverdue } from "./model";
+import { formatDate } from "../../format";
 
 const DAY_W = 24; // px per day
 const ROW_H = 40;
@@ -173,7 +174,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
   const months = useMemo(() => {
     const bands: { label: string; days: number }[] = [];
     for (let i = 0; i < totalDays; i++) {
-      const label = addDays(chartStart, i).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+      const label = formatDate(addDays(chartStart, i), "monthYear");
       if (bands.length > 0 && bands[bands.length - 1].label === label) bands[bands.length - 1].days++;
       else bands.push({ label, days: 1 });
     }

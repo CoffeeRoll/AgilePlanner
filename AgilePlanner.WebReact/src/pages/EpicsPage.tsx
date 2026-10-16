@@ -42,10 +42,11 @@ import {
   type EpicStatusFilter,
 } from "../epicBrowse";
 import { useListView } from "../hooks/useListView";
+import { formatDate } from "../format";
 
 
 const fmtDate = (d?: string | null) =>
-  d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : null;
+  d ? formatDate(d, "monthDayYear") : null;
 
 export const epicDates = (e: CardDto) =>
   e.startDate || e.dueDate ? `${fmtDate(e.startDate) ?? "…"} – ${fmtDate(e.dueDate) ?? "…"}` : null;

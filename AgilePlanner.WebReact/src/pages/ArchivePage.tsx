@@ -34,7 +34,7 @@ import { SprintStatus, type CardDto, type SprintDto } from "../types";
 import { canEditProject } from "../permissions";
 import { cardPath, cardRef } from "../labels";
 import { apiErrorMessage } from "../apiError";
-import { timeAgo } from "../format";
+import { formatDate, timeAgo } from "../format";
 import { useCloneCard } from "../hooks/useCloneCard";
 import ArchivedCardDialog from "../components/ArchivedCardDialog";
 import CardTypeChip from "../components/CardTypeChip";
@@ -54,7 +54,7 @@ import { sprintAmounts } from "../sprintBrowse";
 type ArchiveTab = "closed" | "deleted" | "sprints";
 const TABS: ArchiveTab[] = ["closed", "deleted", "sprints"];
 
-const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString() : null);
+const fmtDate = (d?: string | null) => (d ? formatDate(d) : null);
 
 /**
  * The Archive: work that has left the board, and what can be brought back.

@@ -454,6 +454,18 @@ and the product never rewrites what somebody typed.
 
 See `Specs/Internationalization.md` for what localizing any of this would take.
 
+### 4.5 Dates follow the app's locale
+
+**Format a date with `formatDate` from `AgilePlanner.WebReact/src/format.ts`**, never with
+`toLocaleDateString()` or `toLocaleString()`. Called without a locale, those use the BROWSER's, so a
+reader whose browser was en-GB saw `16/10/2026` beside en-US text, on every page. `formatDate`
+passes the app's locale and offers a small set of named formats. If none fits, add one there rather
+than passing options at the call site, so that how a kind of date reads stays one edit.
+
+`src/localeFormatting.test.ts` fails on any other call, with the file and line. It also rejects
+`Intl` formatters and `n.toLocaleString()`, because numbers follow the browser in exactly the same
+way. A number that needs formatting gets a helper in `format.ts` too.
+
 ## 5. Comments and documentation
 
 Comments explain **why**, not what. The code already says what it does.

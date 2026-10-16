@@ -13,6 +13,7 @@ import {
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import { useGetMeQuery, useUpdateMeMutation } from "../store/api";
 import UserAvatar from "../components/UserAvatar";
+import LanguageSettings from "../components/LanguageSettings";
 
 // Resize/crop an uploaded image to a small square JPEG data URL so avatars stay tiny.
 function toResizedDataUrl(file: File, size = 128): Promise<string> {
@@ -165,6 +166,7 @@ export default function ProfilePage() {
         </CardContent>
       </Card>
 
+      <LanguageSettings />
     </Box>
   );
 }

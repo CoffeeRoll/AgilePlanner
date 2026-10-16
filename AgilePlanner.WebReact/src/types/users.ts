@@ -47,3 +47,16 @@ export interface UpdateProfileDto {
   lastName?: string | null;
   profileImageUrl?: string | null;
 }
+
+/** The signed-in user's own preferences (users/me/preferences). */
+export interface UserPreferencesDto {
+  /** The locale they chose, or null when they never chose and the browser decides. */
+  locale: string | null;
+  /** Every locale this deployment can render, as the server spells them. */
+  supportedLocales: string[];
+}
+
+/** Replaces the whole set, so a field left null is cleared. */
+export interface UpdateUserPreferencesDto {
+  locale: string | null;
+}

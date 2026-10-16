@@ -36,8 +36,9 @@ import EditSprintDialog from "../components/EditSprintDialog";
 import { daysLeftLabel, statusChip } from "./SprintsPage";
 import SlotHost from "../components/SlotHost";
 import { CoreSlots, type SprintSlotContext } from "../plugin-sdk/coreSlots";
+import { formatDate } from "../format";
 
-const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString() : null);
+const fmtDate = (d?: string | null) => (d ? formatDate(d) : null);
 
 /**
  * One sprint, at its own URL: its progress, its lifecycle actions, and its contents as a
