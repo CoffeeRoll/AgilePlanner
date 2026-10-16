@@ -15,8 +15,14 @@ import type { CardDto, ProjectDto, RequirementDto } from "../types";
  * 1 -> 2: the named `PipelineAction` and `PipelineStepPicker` slots were replaced by the generic
  * `slots` mechanism below. A plugin built against 1 declares fields that no longer exist, so the
  * loader skips it with a message rather than letting it fail somewhere inside its own render.
+ *
+ * 2 -> 3: moved with the contract as a whole, which Specs/PluginPublishing.md requires - one
+ * version across both SDKs, both majors moving when either half changes shape. The backend half
+ * dropped IWorkItemAccess and IEstimateWriter. Nothing in THIS half changed, and it still has to
+ * move: a plugin author sees one contract, and contractVersion.test.ts holds the two numbers
+ * together.
  */
-export const SDK_MAJOR = 2;
+export const SDK_MAJOR = 3;
 
 export type ProviderChipColor = "primary" | "secondary" | "success" | "info" | "warning" | "error" | "default";
 
