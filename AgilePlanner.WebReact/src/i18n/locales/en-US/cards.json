@@ -165,5 +165,43 @@
   },
   "detail": {
     "notFound": "This item couldn't be loaded - it may not exist, or you may not have access."
+  },
+  "browser": {
+    "search": "Search…",
+    "state": "State",
+    "anyState": "Any state",
+    "assignee": "Assignee",
+    "anyone": "Anyone",
+    "unassigned": "Unassigned",
+    "type": "Type",
+    "anyType": "Any type",
+    "group": "Group",
+    "sort": "Sort",
+    "sortBy": {
+      "order": "Planned order",
+      "ref": "Ref",
+      "title": "Title",
+      "state": "State",
+      "points": "Points",
+      "assignee": "Assignee"
+    },
+    "noneMatch_one": "The only item doesn't match these filters.",
+    "noneMatch_other": "None of the {{count}} items match these filters.",
+    "clearFilters": "Clear filters",
+    "showing": "Showing {{shown}} of {{total}}",
+    "points": "{{count}} pt",
+    "groupBy": {
+      "none": "No grouping",
+      "state": "State",
+      "assignee": "Assignee",
+      "epic": "Epic"
+    },
+    "groups": {
+      "unassigned": "Unassigned",
+      "sprintFallback": "Sprint {{id}}",
+      "backlog": "Backlog",
+      "epicFallback": "Epic {{id}}",
+      "noEpic": "No epic"
+    }
   }
 }

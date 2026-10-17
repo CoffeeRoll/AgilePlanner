@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
@@ -52,6 +53,7 @@ export default function SprintDetailPage() {
   const projectId = Number(projectIdParam);
   const sprintId = Number(sprintIdParam);
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const { data: project } = useGetProjectQuery(projectId);
   const { data: sprint, isLoading, isError } = useGetSprintQuery(sprintId);
@@ -77,15 +79,15 @@ export default function SprintDetailPage() {
   if (isLoading) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
   if (isError || !sprint) {
     return (
       <Box>
         <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse} sx={{ mb: 2 }}>
-          Sprints
+          {t("sprints.title")}
         </Button>
-        <Alert severity="error">That sprint couldn't be loaded - it may have been deleted.</Alert>
+        <Alert severity="error">{t("sprints.detail.notFound")}</Alert>
       </Box>
     );
   }
@@ -95,7 +97,6 @@ export default function SprintDetailPage() {
   const total = sprintTotal(sprint, cards, measure);
   const done = completedAmount(cards, measure);
   const pct = total > 0 ? (done / total) * 100 : 0;
-  const unit = measure === "points" ? "pts" : "tasks";
 
   const byState = new Map<string, number>();
   for (const c of cards) byState.set(c.state, (byState.get(c.state) ?? 0) + 1);
@@ -107,8 +108,8 @@ export default function SprintDetailPage() {
   const daysLeft = sprint.isActive ? daysLeftLabel(sprint.endDate) : null;
   const dates =
     sprint.startDate || sprint.endDate
-      ? `${fmtDate(sprint.startDate) ?? "-"} – ${fmtDate(sprint.endDate) ?? "-"}`
-      : "No dates";
+      ? t("sprints.dates", { start: fmtDate(sprint.startDate) ?? "-", end: fmtDate(sprint.endDate) ?? "-" })
+      : t("sprints.noDates");
 
   // Activation requires dates; when missing, open the editor (prefilled) instead of failing.
   const requestActivate = () => {
@@ -144,7 +145,7 @@ export default function SprintDetailPage() {
           mb: 1
         }}>
         <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse}>
-          Sprints
+          {t("sprints.title")}
         </Button>
         <MeasureToggle value={measure} onChange={setMeasure} />
       </Stack>
@@ -190,7 +191,7 @@ export default function SprintDetailPage() {
               display: "block",
               mt: 0.5
             }}>
-            {dates} · {cards.length} item{cards.length === 1 ? "" : "s"}
+            {dates} · {t("sprints.items", { count: cards.length })}
           </Typography>
         </Box>
         <Stack
@@ -202,12 +203,12 @@ export default function SprintDetailPage() {
           }}>
           {isAdmin && !isDone && (
             <Button size="small" startIcon={<EditIcon />} onClick={() => setEditing({ sprint, forActivation: false })}>
-              Edit
+              {t("sprints.detail.edit")}
             </Button>
           )}
           {canAct && !sprint.isActive && !isDone && (
             <Button size="small" variant="outlined" startIcon={<PlayArrowIcon />} onClick={requestActivate}>
-              Activate
+              {t("sprints.detail.activate")}
             </Button>
           )}
           {canAct && sprint.isActive && (
@@ -218,7 +219,7 @@ export default function SprintDetailPage() {
               startIcon={<CheckCircleIcon />}
               onClick={() => setCompleting(sprint)}
             >
-              Complete
+              {t("sprints.detail.complete")}
             </Button>
           )}
           {isDone && (
@@ -228,7 +229,7 @@ export default function SprintDetailPage() {
               component={RouterLink}
               to={`/projects/${projectId}/reports`}
             >
-              Report
+              {t("sprints.detail.report")}
             </Button>
           )}
         </Stack>
@@ -261,7 +262,7 @@ export default function SprintDetailPage() {
             color: "text.secondary",
             whiteSpace: "nowrap"
           }}>
-          {Math.round(pct)}%
+          {t("sprints.detail.percent", { value: Math.round(pct) })}
         </Typography>
       </Stack>
       <Typography
@@ -270,7 +271,7 @@ export default function SprintDetailPage() {
           color: "text.secondary",
           mt: 0.75
         }}>
-        {done}/{total} {unit} done
+        {t(measure === "tasks" ? "sprints.detail.doneOfTasks" : "sprints.detail.doneOfPoints", { done, total })}
       </Typography>
 
       {(byState.size > 0 || assignees.length > 0) && (
@@ -284,7 +285,7 @@ export default function SprintDetailPage() {
             mt: 1.5
           }}>
           {[...byState].map(([state, count]) => (
-            <Chip key={state} size="small" variant="outlined" label={`${count} ${state}`} />
+            <Chip key={state} size="small" variant="outlined" label={t("sprints.detail.stateCount", { count, state })} />
           ))}
           <Box sx={{ flexGrow: 1 }} />
           {assignees.map((c) => (
@@ -301,17 +302,17 @@ export default function SprintDetailPage() {
           color: "text.secondary",
           mb: 1
         }}>
-        Contents ({cards.length})
+        {t("sprints.detail.contents", { count: cards.length })}
       </Typography>
       <WorkItemBrowser
         cards={cards}
         groupOptions={[
-          { value: "none", label: "No grouping" },
-          { value: "state", label: "State" },
-          { value: "assignee", label: "Assignee" },
-          { value: "epic", label: "Epic" },
+          { value: "none", label: t("cards.browser.groupBy.none") },
+          { value: "state", label: t("cards.browser.groupBy.state") },
+          { value: "assignee", label: t("cards.browser.groupBy.assignee") },
+          { value: "epic", label: t("cards.browser.groupBy.epic") },
         ]}
-        emptyMessage="Nothing planned into this sprint yet."
+        emptyMessage={t("sprints.detail.empty")}
         onOpenCard={setSelected}
         onCardContextMenu={openMenu}
       />

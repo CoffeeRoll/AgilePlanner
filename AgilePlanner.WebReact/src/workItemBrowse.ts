@@ -1,6 +1,7 @@
 import type { CardDto } from "./types";
 import { cardRef } from "./labels";
 import { descendingOn } from "./browse";
+import { i18n } from "./i18n";
 
 /**
  * Filtering, sorting and grouping for a list of work items.
@@ -107,23 +108,23 @@ export function groupWorkItems(
       case "assignee":
         return c.assignedUserName
           ? { key: c.assignedUserName, label: c.assignedUserName, missing: false }
-          : { key: UNASSIGNED, label: "Unassigned", missing: true };
+          : { key: UNASSIGNED, label: i18n.t("cards.browser.groups.unassigned"), missing: true };
       case "sprint":
         return c.sprintId != null
           ? {
               key: `s${c.sprintId}`,
-              label: labels.sprintName?.(c.sprintId) ?? `Sprint ${c.sprintId}`,
+              label: labels.sprintName?.(c.sprintId) ?? i18n.t("cards.browser.groups.sprintFallback", { id: c.sprintId }),
               missing: false,
             }
-          : { key: "backlog", label: "Backlog", missing: true };
+          : { key: "backlog", label: i18n.t("cards.browser.groups.backlog"), missing: true };
       default:
         return c.epicId != null
           ? {
               key: `e${c.epicId}`,
-              label: labels.epicName?.(c.epicId) ?? `Epic ${c.epicId}`,
+              label: labels.epicName?.(c.epicId) ?? i18n.t("cards.browser.groups.epicFallback", { id: c.epicId }),
               missing: false,
             }
-          : { key: "noepic", label: "No epic", missing: true };
+          : { key: "noepic", label: i18n.t("cards.browser.groups.noEpic"), missing: true };
     }
   };
 

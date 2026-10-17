@@ -1,6 +1,7 @@
 import { SprintStatus, type SprintDto } from "./types";
 import { ascendingOn } from "./browse";
 import { daysBetween, parseDay } from "./components/timeline/dates";
+import { i18n } from "./i18n";
 
 /** Filter and sort for the sprints browse hub. Pure, so it can be tested without a component. */
 
@@ -73,10 +74,9 @@ export const endsInMonth = (s: SprintDto, today = new Date()): boolean => {
 export function daysLeftLabel(endDate?: string | null, today = new Date()): string | null {
   if (!endDate) return null;
   const days = daysBetween(today, parseDay(endDate));
-  if (days > 1) return `${days} days left`;
-  if (days === 1) return "1 day left";
-  if (days === 0) return "ends today";
-  return `${-days} day${days === -1 ? "" : "s"} overdue`;
+  if (days > 0) return i18n.t("sprints.daysLeft", { count: days });
+  if (days === 0) return i18n.t("sprints.endsToday");
+  return i18n.t("sprints.overdue", { count: -days });
 }
 
 /**

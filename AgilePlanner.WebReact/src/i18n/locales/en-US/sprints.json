@@ -1,0 +1,77 @@
+{
+  "title": "Sprints",
+  "intro": "Time-boxed batches of work. Create sprints and plan work into them on the planning page.",
+  "planWork": "Plan work",
+  "none": "No sprints yet - create one on the planning page.",
+  "search": "Search sprints…",
+  "status": {
+    "label": "Status",
+    "live": "Active & planned",
+    "any": "Any status",
+    "active": "Active",
+    "planned": "Planned",
+    "completed": "Completed"
+  },
+  "chip": {
+    "active": "Active",
+    "planned": "Planned",
+    "completed": "Completed"
+  },
+  "sort": {
+    "label": "Sort",
+    "start": "Start date",
+    "end": "End date",
+    "name": "Name",
+    "progress": "Progress",
+    "items": "Items"
+  },
+  "view": {
+    "label": "View mode",
+    "table": "Table view",
+    "cards": "Card view"
+  },
+  "count_one": "{{count}} sprint",
+  "count_other": "{{count}} sprints",
+  "showing": "showing {{count}}",
+  "health": {
+    "active": "{{count}} active",
+    "planned": "{{count}} planned",
+    "ending": "{{count}} ending this month"
+  },
+  "noMatch": "No sprints match these filters.",
+  "noneToShow": "No sprints to show.",
+  "clearFilters": "Clear filters",
+  "columns": {
+    "sprint": "Sprint",
+    "status": "Status",
+    "dates": "Dates",
+    "items": "Items",
+    "progress": "Progress",
+    "goal": "Goal"
+  },
+  "progressPoints": "{{done}}/{{total}} pts",
+  "progressTasks": "{{done}}/{{total}} tasks",
+  "empty": "empty",
+  "items_one": "{{count}} item",
+  "items_other": "{{count}} items",
+  "dates": "{{start}} – {{end}}",
+  "noDates": "No dates",
+  "daysLeft_one": "{{count}} day left",
+  "daysLeft_other": "{{count}} days left",
+  "endsToday": "ends today",
+  "overdue_one": "{{count}} day overdue",
+  "overdue_other": "{{count}} days overdue",
+  "detail": {
+    "notFound": "That sprint couldn't be loaded - it may have been deleted.",
+    "edit": "Edit",
+    "activate": "Activate",
+    "complete": "Complete",
+    "report": "Report",
+    "percent": "{{value}}%",
+    "doneOfPoints": "{{done}}/{{total}} pts done",
+    "doneOfTasks": "{{done}}/{{total}} tasks done",
+    "stateCount": "{{count}} {{state}}",
+    "contents": "Contents ({{count}})",
+    "empty": "Nothing planned into this sprint yet."
+  }
+}
