@@ -2,7 +2,7 @@
 
 **Status:** Phases 1 to 4 are built (section 8): the spelling fixes and their guard, the per-user
 locale on the server, the locale mechanism in the web client, and every page's text moved into
-the catalog (section 8.2). Phase 5 is a plan.
+the catalog (section 8.2). Phase 5 is planned in steps (section 8.3).
 
 **Scope, as decided:** build the i18n MECHANISM and ship en-US only. No second locale yet, and no
 plugin work in this effort (section 7 says what that defers and what it costs). The goal is that
@@ -289,6 +289,9 @@ unusually specific, and that specificity is a feature - "No configured catalog o
 those into codes would be a real loss, so the split is not "server messages are bad" but "a message
 a user sees needs a code; a message an operator sees needs detail".
 
+**Decided in section 8.3:** a code does not replace the prose. It travels beside it, with the
+message's specifics as arguments, so nothing an administrator reads today gets vaguer.
+
 ## 7. Plugins
 
 This is the part that constrains the design, because the contract is published and five plugins
@@ -384,8 +387,8 @@ Scoped to the mechanism, en-US only.
 | 1 | Fix the four strings; add the guard; add `CodeStandards.md` section 4.4 | None. Do now. | Built |
 | 2 | `UserSetting` table and the per-user locale endpoint | None | Built |
 | 3 | `react-i18next`, locale negotiation, `lang` attribute; a shared date helper; the 32 call sites pass the app locale explicitly | Phase 2 | Built |
-| 4 | Core UI strings into catalogs, feature by feature, en-US only, with the numbers inside them (section 5.4) | Phase 3 | In progress (8.2) |
-| 5 | Server message codes for anything a user reads; prose stays for operators | Phase 4 | Planned |
+| 4 | Core UI strings into catalogs, feature by feature, en-US only, with the numbers inside them (section 5.4) | Phase 3 | Built (8.2) |
+| 5 | Server message codes for anything a user reads; prose stays for operators | Phase 4 | Planned (8.3) |
 
 Phases 1 to 3 are the ones that change the architecture. Phase 4 is bulk work that can proceed a
 page at a time without blocking anything, and phase 5 is the only part that touches the API's
@@ -511,6 +514,91 @@ stay as they are. The task export, which the app does read back in, is JSON whos
 are a format rather than text, so a file exported in one language imports in any other. Only
 the dialogs around it are translated.
 
+### 8.3 Phase 5, server message codes
+
+**What the API sends today.** Every rejection is already RFC 7807 ProblemDetails, through
+`PlannerControllerBase.Invalid(detail)` and `Invalid(detail, extensions)`, and the plugin exception
+filter adds structured fields (`plugin`, `capability`, `limit`) beside its detail. What a user
+reads, though, is the English `detail`, and it is written in three kinds of place:
+
+- **Rules thrown as exceptions.** About 27 exceptions with messages, most in the card, program and
+  workflow services, passed through by controllers as `Invalid(ex.Message)`.
+- **Validation strings.** About 40 literals returned straight from controllers and stores: banners,
+  the partner-apps menu, user preferences, card types, link types, card links, members, sprints,
+  test runs, the resource resolver, plugin catalogs, installs and settings, and the rate limiter.
+  Two endpoints still answer with a bare string rather than ProblemDetails (`Conflict("...")` in
+  test runs, `NotFound("...")` in card types), and two DTOs carry an English explanation in a
+  successful response (`PartnerAppDto.Detail`, `TelemetryStatusDto.Detail`).
+- **The import preview.** About 20 blockers and notices in `TaskImportService` and `ImportResolver`,
+  several with the count built into the English ("{n} link(s) point outside this file").
+
+Log lines, the deployment's startup diagnostics and model-binding errors stay prose. Logs are for
+operators, and a 400 from `[ApiController]` validation means the client sent something it should
+have caught, so its reader is a developer.
+
+**The client reads errors three ways.** `apiErrorMessage` understands ProblemDetails, and 9 files
+use it. About 18 test `e instanceof Error` instead, which an RTK Query rejection never is, so the
+server's message is replaced by "Something went wrong." there. Seven call sites read `e.data` as a
+string; it has been an object since the API moved to ProblemDetails, and rendering it either
+crashes the page, because React will not render an object, or prints "[object Object]".
+
+**Decision (question 6): codes sit alongside the prose.** A coded error carries:
+
+- `code`: a stable dotted identifier named by area, like the catalog keys (`programs.childCycle`),
+  never reused for a different meaning.
+- `args`: the values the message needs, as values: counts as numbers, calendar days as ISO dates,
+  names and refs as given. The client formats and pluralizes them.
+- `detail`: the English sentence, unchanged, for logs, curl, operators, plugins that do not know
+  the code, and a client older than its catalog.
+
+The client renders `errors.<code>` with `args` when its catalog has the key, and falls back to
+`detail` when it does not, so a missing entry regresses to today's English, never to a blank or a
+raw code. This keeps what section 6 calls a feature: the specifics travel as arguments, so "No
+configured catalog offers {package} {version}" is exactly as precise in every language.
+
+**Steps.** Steps 1 and 2 set things up and go as one PR each. Steps 3 to 5 are the same change in
+different areas, so they go as one PR with a commit per area, the way phase 4 finished. Steps 6
+and 7 close it out together.
+
+1. **One way to read an error, client only.** Every catch goes through `apiErrorMessage`: the
+   ~18 `instanceof Error` sites and the 7 that read `data` as a string. A test like
+   `localeFormatting.test.ts` fails on either pattern outside `apiError.ts`. This fixes the crash
+   and shows the server's own messages where they were being replaced. Nothing changes on the
+   server, and it waits for nothing else.
+2. **The contract, proven on banners.** On the server: an `ApiError` record (code, args,
+   detail), an `ApiErrorException` carrying one, `Invalid(ApiError)` on `PlannerControllerBase`,
+   and an exception filter that maps `ApiErrorException` to its ProblemDetails, the same pattern
+   as the plugin filter. On the client: `apiErrorMessage` renders `errors.<code>` with `args` and
+   falls back to `detail`; a new `errors.json` catalog; and a `day` formatter beside `lowercase`,
+   so a message's calendar dates read the way the rest of the app writes them
+   (`{{start, day}}`). The `errors.*` keys are looked up by code at run time, so the frontend's
+   unused-key check skips them and step 7's server test covers them instead. The banners'
+   messages are the first codes, end to end, with tests for a known code, an unknown one and a
+   plural.
+3. **Rules thrown as exceptions.** Services throw `ApiErrorException` for anything a user reads,
+   and controllers lose their `catch (InvalidOperationException ex) { return Invalid(ex.Message); }`
+   blocks. Those blocks also turn any framework `InvalidOperationException` raised inside the call
+   (LINQ's "Sequence contains no elements", for one) into a 400 carrying that text, so removing
+   them closes a leak too. Cards, programs, workflows, columns, projects, export.
+4. **Validation strings.** The literal `Invalid("...")` calls and returned error strings listed
+   above, the two bare-string responses, plugin install results, and the two DTO explanations,
+   which gain a code and args the same way (through AutoMapper, as every conversion does).
+5. **The import preview.** Blockers, notices and `ImportResolver`'s notes. Notices already carry
+   a `kind` and a count; they gain a code and args, and "link(s)" becomes real plural forms.
+6. **The SDK's shape.** `PluginControllerBase` gets `Invalid(ApiError)`, and the plugin filter
+   puts codes on its two cases (`plugins.accessDenied`, `plugins.quotaExceeded`). Additive, so no
+   plugin breaks. Plugins coding their own messages, in their own namespace and translated by
+   their own catalogs, stays with the deferred plugin work (section 7.5).
+7. **Guards.** `Invalid(string)` goes once nothing calls it, so the compiler holds every
+   controller to codes. A test in `AgilePlanner.Tests` fails on a `throw new
+   InvalidOperationException` with a message under `Services/`, which the compiler cannot see,
+   and a second checks that every code the server declares has an `errors.*` entry in the en-US
+   catalog and every entry has a code. Server tests that asserted a message's English assert its
+   code instead, which also stops them breaking when a sentence is reworded.
+
+**Out of phase 5:** a second locale (there is still none), model-binding messages and log text,
+for the reasons above.
+
 ## 9. Rejected
 
 | Option | Why not |
@@ -535,11 +623,15 @@ Resolved on 2026-10-16:
    nothing in SDK version terms; the only constraint carried forward is that `t` and lazy labels
    ship in the same release.
 
+Resolved on 2026-10-17:
+
+6. **Do phase 5's codes replace the server's prose or sit alongside it?** Alongside (section
+   8.3). A code and its arguments for the client to render, with the English `detail` kept for
+   operators, for anything that does not know the code, and as the fallback when the catalog
+   has no entry.
+
 Still open:
 
 5. Whether the guard in section 4.1 should flag comments as well as user-visible strings. Comments
    are code by this repo's convention, which argues yes; the noise argues for a separate opt-in.
    Decide when writing it.
-6. Whether phase 5's codes replace the server's prose or sit alongside it. The messages are
-   unusually specific and that specificity is a feature; a code plus the existing detail may be
-   better than a code instead of it.
