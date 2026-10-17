@@ -37,7 +37,6 @@ const WAITING = new Set<string>([
   "components/BannerSettings.tsx",
   "components/CardTypesSettings.tsx",
   "components/LinkTypesSettings.tsx",
-  "components/MeasureToggle.tsx",
   "components/PartnerAppsSettings.tsx",
   "components/PluginInstallSection.tsx",
   "components/PluginSettingsDialog.tsx",
@@ -49,7 +48,6 @@ const WAITING = new Set<string>([
   "components/SystemHealthSettings.tsx",
   "components/TestPlanEditor.tsx",
   "components/TimelineItemDialog.tsx",
-  "components/WorkItemBrowser.tsx",
   "components/timeline/TimelineChart.tsx",
   "components/transfer/ExportTasksDialog.tsx",
   "components/transfer/ImportTasksDialog.tsx",
@@ -66,8 +64,6 @@ const WAITING = new Set<string>([
   "pages/RequirementEditorPage.tsx",
   "pages/RequirementsPage.tsx",
   "pages/SearchPage.tsx",
-  "pages/SprintDetailPage.tsx",
-  "pages/SprintsPage.tsx",
   "pages/SystemSettingsPage.tsx",
   "pages/TestPlanEditorPage.tsx",
   "pages/TestPlanRunsPage.tsx",
@@ -76,11 +72,9 @@ const WAITING = new Set<string>([
   "pages/TimelinePage.tsx",
   "pluginRows.ts",
   "requirementStatus.ts",
-  "sprintBrowse.ts",
   "taskTransfer.ts",
   "testPlanStatus.ts",
   "testRunStatus.ts",
-  "workItemBrowse.ts",
 ]);
 
 /** Attribute and property names whose string value is shown to a user. */

@@ -12,5 +12,10 @@
     "diagramFailed": "The diagram could not be rendered.",
     "diagramError": "Mermaid: {{error}}",
     "rendering": "Rendering diagram…"
+  },
+  "measure": {
+    "label": "Progress measure",
+    "points": "Points",
+    "tasks": "Tasks"
   }
 }

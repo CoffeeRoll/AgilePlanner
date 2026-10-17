@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   Box,
   Button,
@@ -59,6 +60,7 @@ export default function WorkItemBrowser({
   onCardContextMenu: (e: React.MouseEvent, card: CardDto) => void;
 }) {
   const [params, setParams] = useSearchParams();
+  const { t } = useTranslation();
 
   const filter: WorkItemFilter = {
     search: params.get("q") ?? "",
@@ -115,7 +117,7 @@ export default function WorkItemBrowser({
         }}>
         <TextField
           size="small"
-          placeholder="Search…"
+          placeholder={t("cards.browser.search")}
           value={filter.search}
           onChange={(e) => set("q", e.target.value, e.target.value === "")}
           sx={{ minWidth: 180, flexGrow: 1 }}
@@ -123,12 +125,12 @@ export default function WorkItemBrowser({
         <TextField
           select
           size="small"
-          label="State"
+          label={t("cards.browser.state")}
           value={filter.state}
           onChange={(e) => set("state", e.target.value, e.target.value === "")}
           sx={{ minWidth: 130 }}
         >
-          <MenuItem value="">Any state</MenuItem>
+          <MenuItem value="">{t("cards.browser.anyState")}</MenuItem>
           {facets.states.map((s) => (
             <MenuItem key={s} value={s}>
               {s}
@@ -138,13 +140,13 @@ export default function WorkItemBrowser({
         <TextField
           select
           size="small"
-          label="Assignee"
+          label={t("cards.browser.assignee")}
           value={filter.assignee}
           onChange={(e) => set("assignee", e.target.value, e.target.value === "")}
           sx={{ minWidth: 140 }}
         >
-          <MenuItem value="">Anyone</MenuItem>
-          {facets.hasUnassigned && <MenuItem value={UNASSIGNED}>Unassigned</MenuItem>}
+          <MenuItem value="">{t("cards.browser.anyone")}</MenuItem>
+          {facets.hasUnassigned && <MenuItem value={UNASSIGNED}>{t("cards.browser.unassigned")}</MenuItem>}
           {facets.assignees.map((a) => (
             <MenuItem key={a} value={a}>
               {a}
@@ -154,22 +156,22 @@ export default function WorkItemBrowser({
         <TextField
           select
           size="small"
-          label="Type"
+          label={t("cards.browser.type")}
           value={filter.type}
           onChange={(e) => set("type", e.target.value, e.target.value === "")}
           sx={{ minWidth: 120 }}
         >
-          <MenuItem value="">Any type</MenuItem>
-          {facets.types.map((t) => (
-            <MenuItem key={t.id} value={String(t.id)}>
-              {t.name}
+          <MenuItem value="">{t("cards.browser.anyType")}</MenuItem>
+          {facets.types.map((type) => (
+            <MenuItem key={type.id} value={String(type.id)}>
+              {type.name}
             </MenuItem>
           ))}
         </TextField>
         <TextField
           select
           size="small"
-          label="Group"
+          label={t("cards.browser.group")}
           value={group}
           onChange={(e) => set("group", e.target.value, e.target.value === defaultGroup)}
           sx={{ minWidth: 120 }}
@@ -183,17 +185,17 @@ export default function WorkItemBrowser({
         <TextField
           select
           size="small"
-          label="Sort"
+          label={t("cards.browser.sort")}
           value={filter.sort}
           onChange={(e) => set("sort", e.target.value, e.target.value === "order")}
           sx={{ minWidth: 130 }}
         >
-          <MenuItem value="order">Planned order</MenuItem>
-          <MenuItem value="ref">Ref</MenuItem>
-          <MenuItem value="title">Title</MenuItem>
-          <MenuItem value="state">State</MenuItem>
-          <MenuItem value="points">Points</MenuItem>
-          <MenuItem value="assignee">Assignee</MenuItem>
+          <MenuItem value="order">{t("cards.browser.sortBy.order")}</MenuItem>
+          <MenuItem value="ref">{t("cards.browser.sortBy.ref")}</MenuItem>
+          <MenuItem value="title">{t("cards.browser.sortBy.title")}</MenuItem>
+          <MenuItem value="state">{t("cards.browser.sortBy.state")}</MenuItem>
+          <MenuItem value="points">{t("cards.browser.sortBy.points")}</MenuItem>
+          <MenuItem value="assignee">{t("cards.browser.sortBy.assignee")}</MenuItem>
         </TextField>
       </Stack>
 
@@ -203,10 +205,10 @@ export default function WorkItemBrowser({
           <Typography gutterBottom sx={{
             color: "text.secondary"
           }}>
-            None of the {cards.length} item{cards.length === 1 ? "" : "s"} match these filters.
+            {t("cards.browser.noneMatch", { count: cards.length })}
           </Typography>
           <Button size="small" onClick={clear}>
-            Clear filters
+            {t("cards.browser.clearFilters")}
           </Button>
         </Paper>
       ) : (
@@ -219,7 +221,7 @@ export default function WorkItemBrowser({
                 display: "block",
                 mb: 0.5
               }}>
-              Showing {shown.length} of {cards.length}
+              {t("cards.browser.showing", { shown: shown.length, total: cards.length })}
             </Typography>
           )}
           {groups.map((g) => (
@@ -264,6 +266,7 @@ function WorkItemRow({
   onOpen: (c: CardDto) => void;
   onContextMenu: (e: React.MouseEvent, c: CardDto) => void;
 }) {
+  const { t } = useTranslation();
   const done = c.completedAt != null;
   return (
     <ListItem disablePadding disableGutters>
@@ -274,7 +277,7 @@ function WorkItemRow({
         sx={{
           borderRadius: 1,
           bgcolor: c.isFlagged ? "board.flagged" : undefined,
-          borderLeft: (t) => (c.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
+          borderLeft: (theme) => (c.isBlocked ? `3px solid ${theme.palette.error.main}` : undefined),
         }}
       >
         <CardTypeChip card={c} sx={{ mr: 1, minWidth: 64 }} />
@@ -301,7 +304,7 @@ function WorkItemRow({
         </Stack>
         <Chip size="small" variant="outlined" label={c.state} sx={{ ml: 1 }} />
         {c.storyPoints != null && (
-          <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 0.5 }} />
+          <Chip size="small" variant="outlined" label={t("cards.browser.points", { count: c.storyPoints })} sx={{ ml: 0.5 }} />
         )}
         {c.assignedUserName && (
           <Box sx={{ ml: 1 }}>

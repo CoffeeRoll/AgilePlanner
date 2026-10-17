@@ -163,6 +163,7 @@ describe("sprint end dates west of UTC", () => {
     expect(daysLeftLabel("2026-10-20T00:00:00Z", oct16Evening)).toBe("4 days left");
     expect(daysLeftLabel("2026-10-17T00:00:00Z", oct16Evening)).toBe("1 day left");
     expect(daysLeftLabel("2026-10-16T00:00:00Z", oct16Evening)).toBe("ends today");
+    expect(daysLeftLabel("2026-10-15T00:00:00Z", oct16Evening)).toBe("1 day overdue");
     expect(daysLeftLabel("2026-10-14T00:00:00Z", oct16Evening)).toBe("2 days overdue");
     expect(daysLeftLabel(null)).toBeNull();
   });

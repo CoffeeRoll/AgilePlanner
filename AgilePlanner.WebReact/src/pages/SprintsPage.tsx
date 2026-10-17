@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import {
   Box,
@@ -42,17 +43,20 @@ import {
 import { useListView } from "../hooks/useListView";
 import { formatDate } from "../format";
 import { parseDay } from "../components/timeline/dates";
+import { i18n } from "../i18n";
 
 
 const fmtDate = (d?: string | null) => (d ? formatDate(parseDay(d)) : null);
 
 const dateRange = (s: SprintDto) =>
-  s.startDate || s.endDate ? `${fmtDate(s.startDate) ?? "-"} – ${fmtDate(s.endDate) ?? "-"}` : "No dates";
+  s.startDate || s.endDate
+    ? i18n.t("sprints.dates", { start: fmtDate(s.startDate) ?? "-", end: fmtDate(s.endDate) ?? "-" })
+    : i18n.t("sprints.noDates");
 
 export function statusChip(sprint: SprintDto) {
-  if (sprint.isActive) return <Chip size="small" color="warning" label="Active" />;
-  if (isCompleted(sprint)) return <Chip size="small" label="Completed" />;
-  return <Chip size="small" variant="outlined" label="Planned" />;
+  if (sprint.isActive) return <Chip size="small" color="warning" label={i18n.t("sprints.chip.active")} />;
+  if (isCompleted(sprint)) return <Chip size="small" label={i18n.t("sprints.chip.completed")} />;
+  return <Chip size="small" variant="outlined" label={i18n.t("sprints.chip.planned")} />;
 }
 
 /**
@@ -67,6 +71,7 @@ export default function SprintsPage() {
   const navigate = useNavigate();
   const { data: project } = useGetProjectQuery(projectId);
   const { data: sprints = [], isLoading } = useGetSprintsQuery(projectId);
+  const { t } = useTranslation();
 
   const [measure, setMeasure] = useState<Measure>("points");
   const [search, setSearch] = useState("");
@@ -124,7 +129,7 @@ export default function SprintsPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   return (
@@ -138,13 +143,13 @@ export default function SprintsPage() {
           flexWrap: "wrap",
           gap: 1
         }}>
-        <Typography variant="h4">Sprints</Typography>
+        <Typography variant="h4">{t("sprints.title")}</Typography>
         <Stack direction="row" spacing={1.5} sx={{
           alignItems: "center"
         }}>
           <MeasureToggle value={measure} onChange={setMeasure} />
           <Button startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${projectId}`}>
-            Plan work
+            {t("sprints.planWork")}
           </Button>
         </Stack>
       </Stack>
@@ -154,17 +159,17 @@ export default function SprintsPage() {
           color: "text.secondary",
           mb: 2
         }}>
-        Time-boxed batches of work. Create sprints and plan work into them on the planning page.
+        {t("sprints.intro")}
       </Typography>
 
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>{t("common.loading")}</Typography>
       ) : sprints.length === 0 ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>No sprints yet - create one on the planning page.</Typography>
+        }}>{t("sprints.none")}</Typography>
       ) : (
         <>
           <Stack
@@ -178,7 +183,7 @@ export default function SprintsPage() {
             }}>
             <TextField
               size="small"
-              placeholder="Search sprints…"
+              placeholder={t("sprints.search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               sx={{ minWidth: 200, flexGrow: 1 }}
@@ -186,30 +191,30 @@ export default function SprintsPage() {
             <TextField
               select
               size="small"
-              label="Status"
+              label={t("sprints.status.label")}
               value={status}
               onChange={(e) => setStatus(e.target.value as SprintStatusFilter)}
               sx={{ minWidth: 160 }}
             >
-              <MenuItem value="live">Active &amp; planned</MenuItem>
-              <MenuItem value="any">Any status</MenuItem>
-              <MenuItem value="active">Active</MenuItem>
-              <MenuItem value="planned">Planned</MenuItem>
-              <MenuItem value="completed">Completed</MenuItem>
+              <MenuItem value="live">{t("sprints.status.live")}</MenuItem>
+              <MenuItem value="any">{t("sprints.status.any")}</MenuItem>
+              <MenuItem value="active">{t("sprints.status.active")}</MenuItem>
+              <MenuItem value="planned">{t("sprints.status.planned")}</MenuItem>
+              <MenuItem value="completed">{t("sprints.status.completed")}</MenuItem>
             </TextField>
             <TextField
               select
               size="small"
-              label="Sort"
+              label={t("sprints.sort.label")}
               value={sort}
               onChange={(e) => chooseSort(e.target.value as SprintSortKey)}
               sx={{ minWidth: 150 }}
             >
-              <MenuItem value="start">Start date</MenuItem>
-              <MenuItem value="end">End date</MenuItem>
-              <MenuItem value="name">Name</MenuItem>
-              <MenuItem value="progress">Progress</MenuItem>
-              <MenuItem value="items">Items</MenuItem>
+              <MenuItem value="start">{t("sprints.sort.start")}</MenuItem>
+              <MenuItem value="end">{t("sprints.sort.end")}</MenuItem>
+              <MenuItem value="name">{t("sprints.sort.name")}</MenuItem>
+              <MenuItem value="progress">{t("sprints.sort.progress")}</MenuItem>
+              <MenuItem value="items">{t("sprints.sort.items")}</MenuItem>
             </TextField>
             <Box sx={{ flexGrow: 1 }} />
             <ToggleButtonGroup
@@ -217,15 +222,15 @@ export default function SprintsPage() {
               exclusive
               value={view}
               onChange={(_, v) => v && setViewMode(v)}
-              aria-label="View mode"
+              aria-label={t("sprints.view.label")}
             >
-              <ToggleButton value="table" aria-label="Table view">
-                <Tooltip title="Table view">
+              <ToggleButton value="table" aria-label={t("sprints.view.table")}>
+                <Tooltip title={t("sprints.view.table")}>
                   <ViewListIcon fontSize="small" />
                 </Tooltip>
               </ToggleButton>
-              <ToggleButton value="cards" aria-label="Card view">
-                <Tooltip title="Card view">
+              <ToggleButton value="cards" aria-label={t("sprints.view.cards")}>
+                <Tooltip title={t("sprints.view.cards")}>
                   <ViewModuleIcon fontSize="small" />
                 </Tooltip>
               </ToggleButton>
@@ -245,8 +250,8 @@ export default function SprintsPage() {
             <Typography variant="body2" sx={{
               color: "text.secondary"
             }}>
-              {sprints.length} sprint{sprints.length === 1 ? "" : "s"}
-              {status === "live" && health.hidden > 0 && ` · showing ${shown.length}`}
+              {t("sprints.count", { count: sprints.length })}
+              {status === "live" && health.hidden > 0 && ` · ${t("sprints.showing", { count: shown.length })}`}
             </Typography>
             <Typography
               variant="body2"
@@ -255,7 +260,7 @@ export default function SprintsPage() {
                 color: "text.secondary",
                 cursor: "pointer"
               }}>
-              {health.active} active
+              {t("sprints.health.active", { count: health.active })}
             </Typography>
             <Typography
               variant="body2"
@@ -264,7 +269,7 @@ export default function SprintsPage() {
                 color: "text.secondary",
                 cursor: "pointer"
               }}>
-              {health.planned} planned
+              {t("sprints.health.planned", { count: health.planned })}
             </Typography>
             <Typography
               variant="body2"
@@ -272,7 +277,7 @@ export default function SprintsPage() {
               sx={{ cursor: "pointer" }}
               onClick={() => setEndingThisMonth((v) => !v)}
             >
-              {health.ending} ending this month
+              {t("sprints.health.ending", { count: health.ending })}
             </Typography>
           </Stack>
 
@@ -281,13 +286,11 @@ export default function SprintsPage() {
               <Typography gutterBottom sx={{
                 color: "text.secondary"
               }}>
-                {narrowed
-                  ? "No sprints match these filters."
-                  : "No sprints to show."}
+                {narrowed ? t("sprints.noMatch") : t("sprints.noneToShow")}
               </Typography>
               {narrowed && (
                 <Button size="small" onClick={clearFilters}>
-                  Clear filters
+                  {t("sprints.clearFilters")}
                 </Button>
               )}
             </Paper>
@@ -302,17 +305,17 @@ export default function SprintsPage() {
               <Table size="small">
                 <TableHead>
                   <TableRow>
-                    {sortHeader("name", "Sprint")}
-                    <TableCell>Status</TableCell>
-                    {sortHeader("start", "Dates")}
-                    {sortHeader("items", "Items", "right")}
-                    {sortHeader("progress", "Progress")}
-                    <TableCell>Goal</TableCell>
+                    {sortHeader("name", t("sprints.columns.sprint"))}
+                    <TableCell>{t("sprints.columns.status")}</TableCell>
+                    {sortHeader("start", t("sprints.columns.dates"))}
+                    {sortHeader("items", t("sprints.columns.items"), "right")}
+                    {sortHeader("progress", t("sprints.columns.progress"))}
+                    <TableCell>{t("sprints.columns.goal")}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {shown.map((s) => {
-                    const { done, total, unit } = sprintAmounts(s, measure);
+                    const { done, total } = sprintAmounts(s, measure);
                     return (
                       <TableRow key={s.id} hover sx={{ cursor: "pointer" }} onClick={() => open(s.id)}>
                         <TableCell sx={{ fontWeight: 600 }}>{s.name}</TableCell>
@@ -334,7 +337,7 @@ export default function SprintsPage() {
                                 color: "text.secondary",
                                 whiteSpace: "nowrap"
                               }}>
-                              {done}/{total} {unit}
+                              {t(measure === "tasks" ? "sprints.progressTasks" : "sprints.progressPoints", { done, total })}
                             </Typography>
                           </Stack>
                         </TableCell>
@@ -353,7 +356,8 @@ export default function SprintsPage() {
 }
 
 function SprintCard({ sprint, measure, onOpen }: { sprint: SprintDto; measure: Measure; onOpen: () => void }) {
-  const { done, total, unit } = sprintAmounts(sprint, measure);
+  const { t } = useTranslation();
+  const { done, total } = sprintAmounts(sprint, measure);
   const daysLeft = sprint.isActive ? daysLeftLabel(sprint.endDate) : null;
 
   return (
@@ -412,14 +416,14 @@ function SprintCard({ sprint, measure, onOpen }: { sprint: SprintDto; measure: M
             color: "text.secondary",
             whiteSpace: "nowrap"
           }}>
-          {sprint.itemCount === 0 ? "empty" : `${done}/${total} ${unit}`}
+          {sprint.itemCount === 0 ? t("sprints.empty") : t(measure === "tasks" ? "sprints.progressTasks" : "sprints.progressPoints", { done, total })}
         </Typography>
       </Stack>
 
       <Typography variant="caption" sx={{
         color: "text.secondary"
       }}>
-        {sprint.itemCount} item{sprint.itemCount === 1 ? "" : "s"}
+        {t("sprints.items", { count: sprint.itemCount })}
       </Typography>
     </Paper>
   );

@@ -454,8 +454,8 @@ gets tested:
 3. Dashboard and projects (done)
 4. Boards and cards, in two changes because together they are some 230 strings: the board, its
    quick-add and card markers, then the card editor (both done)
-5. Sprints and planning, in two changes: the planning page and its buckets (done), then the sprint
-   pages
+5. Sprints and planning, in two changes: the planning page and its buckets, then the sprint pages
+   (both done)
 6. Epics, the timeline and programs
 7. Requirements
 8. Test plans and runs
