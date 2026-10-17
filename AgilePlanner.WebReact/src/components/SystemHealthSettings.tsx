@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   AlertTitle,
@@ -31,6 +32,19 @@ import {
   useSetSystemHealthEnabledMutation,
 } from "../store/api";
 import type { HealthMetricsDto } from "../types";
+import { formatList } from "../format";
+import { i18n } from "../i18n";
+
+const STATUS_KEYS = {
+  Healthy: "systemSettings.health.status.healthy",
+  Degraded: "systemSettings.health.status.degraded",
+  Unhealthy: "systemSettings.health.status.unhealthy",
+  Unknown: "systemSettings.health.status.unknown",
+} as const;
+
+/** A health status in the reader's language. One this does not know is shown as the API sent it. */
+const statusLabel = (status: string) =>
+  status in STATUS_KEYS ? i18n.t(STATUS_KEYS[status as keyof typeof STATUS_KEYS]) : status;
 
 /**
  * System health: is anything wrong, and is the system keeping up.
@@ -48,6 +62,7 @@ import type { HealthMetricsDto } from "../types";
 export default function SystemHealthSettings() {
   const { data, isLoading, isError, refetch } = useGetSystemHealthQuery();
   const [setEnabled, { isLoading: saving }] = useSetSystemHealthEnabledMutation();
+  const { t } = useTranslation();
 
   const state = telemetryState(data?.telemetry);
   const enabled = Boolean(data?.telemetry.settingEnabled);
@@ -55,8 +70,7 @@ export default function SystemHealthSettings() {
   return (
     <Box>
       <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
-        How this instance is behaving right now. Health checks run regardless; the rest needs
-        telemetry enabled on the deployment.
+        {t("systemSettings.health.intro")}
       </Typography>
 
       <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
@@ -68,20 +82,19 @@ export default function SystemHealthSettings() {
               onChange={(e) => setEnabled(e.target.checked)}
             />
           }
-          label="Show system health for this instance"
+          label={t("systemSettings.health.show")}
         />
         <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
           {/* Says plainly what this switch does NOT do. Somebody who expects it to start
               collecting metrics will otherwise read the empty state below as a bug. */}
-          This controls whether the numbers are shown. It does not start or stop collecting them:
-          that is a deployment setting, read once when the service starts.
+          {t("systemSettings.health.showHint")}
         </Typography>
       </Paper>
 
       {isLoading && <CircularProgress size={24} />}
       {isError && (
         <Alert severity="error">
-          Could not read system health from the API.
+          {t("systemSettings.health.loadFailed")}
         </Alert>
       )}
 
@@ -91,21 +104,20 @@ export default function SystemHealthSettings() {
 
           {state === "off" && (
             <Alert severity="info">
-              System health is switched off for this instance. Turn it on above to see request
-              rates, latency and database activity.
+              {t("systemSettings.health.off")}
             </Alert>
           )}
 
           {state === "unconfigured" && (
             <Alert severity="info">
-              <AlertTitle>No metrics to show</AlertTitle>
+              <AlertTitle>{t("systemSettings.health.noMetrics")}</AlertTitle>
               {data.telemetry.detail}
             </Alert>
           )}
 
           {state === "unreachable" && (
             <Alert severity="warning" onClose={() => refetch()}>
-              <AlertTitle>The metrics store is not responding</AlertTitle>
+              <AlertTitle>{t("systemSettings.health.unreachable")}</AlertTitle>
               {data.telemetry.detail}
             </Alert>
           )}
@@ -125,26 +137,27 @@ export default function SystemHealthSettings() {
  * on a deployment that never enabled telemetry.
  */
 function Checks({ checks }: { checks: { name: string; status: string; description?: string | null; durationMs: number }[] }) {
+  const { t } = useTranslation();
   const overall = overallStatus(checks);
   return (
     <Box>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1 }}>
-        <Typography variant="h6">Service status</Typography>
+        <Typography variant="h6">{t("systemSettings.health.serviceStatus")}</Typography>
         <Chip
           size="small"
-          label={overall}
+          label={statusLabel(overall)}
           color={overall === "Healthy" ? "success" : overall === "Degraded" ? "warning" : "error"}
         />
       </Stack>
       {checks.length === 0 ? (
-        <Alert severity="warning">This instance reported no health checks.</Alert>
+        <Alert severity="warning">{t("systemSettings.health.noChecks")}</Alert>
       ) : (
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Check</TableCell>
-              <TableCell>Status</TableCell>
-              <TableCell align="right">Took</TableCell>
+              <TableCell>{t("systemSettings.health.columns.check")}</TableCell>
+              <TableCell>{t("systemSettings.health.columns.status")}</TableCell>
+              <TableCell align="right">{t("systemSettings.health.columns.took")}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -159,9 +172,9 @@ function Checks({ checks }: { checks: { name: string; status: string; descriptio
                   )}
                 </TableCell>
                 <TableCell>
-                  <Chip size="small" label={c.status} color={checkSeverity(c.status)} />
+                  <Chip size="small" label={statusLabel(c.status)} color={checkSeverity(c.status)} />
                 </TableCell>
-                <TableCell align="right">{Math.round(c.durationMs)} ms</TableCell>
+                <TableCell align="right">{t("systemSettings.health.duration", { value: Math.round(c.durationMs) })}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -184,70 +197,71 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 function Metrics({ metrics }: { metrics: HealthMetricsDto }) {
-  const down = metrics.targets.filter((t) => !t.up);
+  const { t } = useTranslation();
+  const down = metrics.targets.filter((target) => !target.up);
   return (
     <Stack spacing={3}>
       <Box>
         <Typography variant="h6" sx={{ mb: 1 }}>
-          Traffic, last 5 minutes
+          {t("systemSettings.health.traffic")}
         </Typography>
         <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap" }}>
           <Stat
-            label="Requests"
+            label={t("systemSettings.health.requests")}
             value={formatRate(metrics.requestsPerSecond)}
-            hint="Health probes are excluded, so an idle system reads zero."
+            hint={t("systemSettings.health.requestsHint")}
           />
           <Stat
-            label="Errors"
+            label={t("systemSettings.health.errors")}
             value={formatPercent(metrics.errorRate)}
-            hint="Server errors only. A rejected login or a stale link is the API working."
+            hint={t("systemSettings.health.errorsHint")}
           />
-          <Stat label="Median" value={formatDuration(metrics.latencyP50Seconds)} />
+          <Stat label={t("systemSettings.health.median")} value={formatDuration(metrics.latencyP50Seconds)} />
           <Stat
-            label="95th percentile"
+            label={t("systemSettings.health.p95")}
             value={formatDuration(metrics.latencyP95Seconds)}
-            hint="Distinguishes slow for everyone from slow for some."
+            hint={t("systemSettings.health.p95Hint")}
           />
-          <Stat label="In flight" value={formatCount(metrics.activeRequests)} />
+          <Stat label={t("systemSettings.health.inFlight")} value={formatCount(metrics.activeRequests)} />
         </Stack>
       </Box>
 
       <Box>
         <Typography variant="h6" sx={{ mb: 1 }}>
-          Database
+          {t("systemSettings.health.database")}
         </Typography>
         <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap" }}>
           <Stat
-            label="Connections in use"
+            label={t("systemSettings.health.connections")}
             value={formatRatio(metrics.dbConnectionsUsed, metrics.dbConnectionsMax)}
-            hint="Approaching the maximum is the usual cause of latency that looks like a slow database."
+            hint={t("systemSettings.health.connectionsHint")}
           />
-          <Stat label="Query 95th percentile" value={formatDuration(metrics.dbQueryP95Seconds)} />
+          <Stat label={t("systemSettings.health.queryP95")} value={formatDuration(metrics.dbQueryP95Seconds)} />
         </Stack>
       </Box>
 
       <Box>
         <Typography variant="h6" sx={{ mb: 1 }}>
-          Monitored services
+          {t("systemSettings.health.services")}
         </Typography>
         {metrics.targets.length === 0 ? (
-          <Alert severity="info">Nothing is being scraped yet.</Alert>
+          <Alert severity="info">{t("systemSettings.health.noTargets")}</Alert>
         ) : (
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-            {metrics.targets.map((t) => (
+            {metrics.targets.map((target) => (
               <Chip
-                key={t.job}
+                key={target.job}
                 size="small"
-                label={t.job}
-                color={t.up ? "success" : "error"}
-                variant={t.up ? "outlined" : "filled"}
+                label={target.job}
+                color={target.up ? "success" : "error"}
+                variant={target.up ? "outlined" : "filled"}
               />
             ))}
           </Stack>
         )}
         {down.length > 0 && (
           <Alert severity="warning" sx={{ mt: 1 }}>
-            Not responding: {down.map((t) => t.job).join(", ")}.
+            {t("systemSettings.health.notResponding", { list: formatList(down.map((target) => target.job)) })}
           </Alert>
         )}
       </Box>

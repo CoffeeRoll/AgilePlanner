@@ -1,7 +1,15 @@
 import type { PluginStateDto } from "./types";
 
 /** What a row says about a plugin, in one word. */
-export type PluginRowState = "Needs approval" | "Disabled" | "Loaded";
+export type PluginRowState = "approval" | "disabled" | "loaded";
+
+/** The word each state shows, as a catalog key. The states themselves are code values, so
+ * sorting and filtering never depend on a translation. */
+export const PLUGIN_ROW_STATE_LABEL = {
+  approval: "plugins.states.approval",
+  disabled: "plugins.states.disabled",
+  loaded: "plugins.states.loaded",
+} as const satisfies Record<PluginRowState, string>;
 
 /**
  * Which single word describes this plugin.
@@ -20,12 +28,12 @@ export type PluginRowState = "Needs approval" | "Disabled" | "Loaded";
  */
 export function pluginRowState(plugin: PluginStateDto): PluginRowState {
   if (plugin.capabilitiesNeedingApproval.length > 0 || plugin.needsReapproval) {
-    return "Needs approval";
+    return "approval";
   }
-  return plugin.enabled ? "Loaded" : "Disabled";
+  return plugin.enabled ? "loaded" : "disabled";
 }
 
-const ORDER: Record<PluginRowState, number> = { "Needs approval": 0, Disabled: 1, Loaded: 2 };
+const ORDER: Record<PluginRowState, number> = { approval: 0, disabled: 1, loaded: 2 };
 
 /**
  * Attention first, then alphabetical.

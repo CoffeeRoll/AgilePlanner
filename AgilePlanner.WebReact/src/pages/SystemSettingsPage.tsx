@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router-dom";
 import {
   Alert,
@@ -27,6 +28,7 @@ import {
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import SettingsIcon from "@mui/icons-material/Settings";
 import {
+  PLUGIN_ROW_STATE_LABEL,
   comparePluginRows,
   pluginMatches,
   pluginRowState,
@@ -61,25 +63,26 @@ export default function SystemSettingsPage() {
   const { data: me } = useGetMeQuery();
   const isSystemAdmin = Boolean(me?.isSystemAdmin);
   const [tab, setTab] = useState(0);
+  const { t } = useTranslation();
 
   if (me && !isSystemAdmin) {
     return (
       <Alert severity="warning">
-        System settings are only available to system administrators.
+        {t("systemSettings.adminOnly")}
       </Alert>
     );
   }
 
   return (
     <Box sx={{ maxWidth: 860 }}>
-      <Typography variant="h4">System settings</Typography>
+      <Typography variant="h4">{t("systemSettings.title")}</Typography>
       <Typography
         variant="body2"
         sx={{
           color: "text.secondary",
           mb: 2
         }}>
-        Instance-wide administration - visible to system administrators only.
+        {t("systemSettings.intro")}
       </Typography>
 
       <Tabs
@@ -89,12 +92,12 @@ export default function SystemSettingsPage() {
         allowScrollButtonsMobile
         sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}
       >
-        <Tab label="Plugins" />
-        <Tab label="Users" />
-        <Tab label="Link types" />
-        <Tab label="System health" />
-        <Tab label="Banners" />
-        <Tab label="Other apps" />
+        <Tab label={t("systemSettings.tabs.plugins")} />
+        <Tab label={t("systemSettings.tabs.users")} />
+        <Tab label={t("systemSettings.tabs.linkTypes")} />
+        <Tab label={t("systemSettings.tabs.health")} />
+        <Tab label={t("systemSettings.tabs.banners")} />
+        <Tab label={t("systemSettings.tabs.otherApps")} />
       </Tabs>
 
       {/* Settings live behind the gear on each row rather than on a tab of their own. The tab
@@ -123,6 +126,7 @@ function Plugins({ enabled }: { enabled: boolean }) {
     skip: !enabled,
   });
   const [setEnabled, { isLoading: saving }] = useSetPluginEnabledMutation();
+  const { t } = useTranslation();
 
   return (
     <Box>
@@ -132,9 +136,7 @@ function Plugins({ enabled }: { enabled: boolean }) {
           color: "text.secondary",
           mb: 1.5
         }}>
-        Dynamically loaded integrations. Disabling a plugin takes effect immediately: its reference
-        providers stop resolving, searching, and enriching, and its UI actions disappear. Existing
-        references are kept (they just stop refreshing).
+        {t("plugins.list.intro")}
       </Typography>
 
       {/* At the top: finding a new plugin is a thing you arrive here wanting to do, and at the
@@ -142,7 +144,7 @@ function Plugins({ enabled }: { enabled: boolean }) {
       {enabled && (
         <Box sx={{ mb: 2 }}>
           <Button component={RouterLink} to="/system/plugins" variant="outlined">
-            Browse plugins
+            {t("plugins.list.browse")}
           </Button>
         </Box>
       )}
@@ -150,15 +152,14 @@ function Plugins({ enabled }: { enabled: boolean }) {
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>{t("common.loading")}</Typography>
       ) : isError ? (
-        <Alert severity="error">The plugin list couldn't be loaded.</Alert>
+        <Alert severity="error">{t("plugins.list.loadFailed")}</Alert>
       ) : plugins.length === 0 ? (
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>
-          No plugins are loaded. Drop plugin folders into the API's <code>plugins/</code> directory
-          and restart - see PLUGINS.md.
+          <Trans i18nKey="plugins.list.none" components={{ code: <code /> }} />
         </Typography>
       ) : (
         <PluginList
@@ -176,9 +177,9 @@ function Plugins({ enabled }: { enabled: boolean }) {
 
 
 const STATE_COLOR: Record<PluginRowState, "success" | "warning" | "default"> = {
-  "Needs approval": "warning",
-  Disabled: "default",
-  Loaded: "success",
+  approval: "warning",
+  disabled: "default",
+  loaded: "success",
 };
 
 function PluginList({
@@ -198,19 +199,20 @@ function PluginList({
   const [filter, setFilter] = useState<"all" | "enabled" | "disabled" | "attention">("all");
   // One row open at a time, so the page never becomes a wall of expanded panels.
   const [open, setOpen] = useState<string | null>(null);
+  const { t } = useTranslation();
 
   const rows = plugins
     .map((p) => ({ plugin: p, state: pluginRowState(p) }))
     .sort(comparePluginRows);
 
-  const attention = rows.filter((r) => r.state === "Needs approval").length;
-  const disabled = rows.filter((r) => r.state === "Disabled").length;
+  const attention = rows.filter((r) => r.state === "approval").length;
+  const disabled = rows.filter((r) => r.state === "disabled").length;
 
   const needle = query.trim().toLowerCase();
   const shown = rows.filter(({ plugin, state }) => {
     if (filter === "enabled" && !plugin.enabled) return false;
     if (filter === "disabled" && plugin.enabled) return false;
-    if (filter === "attention" && state !== "Needs approval") return false;
+    if (filter === "attention" && state !== "approval") return false;
     return pluginMatches(plugin, needle);
   });
 
@@ -220,14 +222,15 @@ function PluginList({
           Counts at zero say nothing rather than showing a zero. */}
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1, flexWrap: "wrap" }}>
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {plugins.length} {plugins.length === 1 ? "plugin" : "plugins"}
-          {disabled > 0 && ` - ${disabled} disabled`}
+          {disabled > 0
+            ? t("plugins.list.countDisabled", { count: plugins.length, disabled })
+            : t("plugins.list.count", { count: plugins.length })}
         </Typography>
         {attention > 0 && (
           <Chip
             size="small"
             color="warning"
-            label={`${attention} needs approval`}
+            label={t("plugins.list.needsApproval", { count: attention })}
             onClick={() => setFilter("attention")}
           />
         )}
@@ -236,7 +239,7 @@ function PluginList({
       <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: "wrap", gap: 1 }}>
         <TextField
           size="small"
-          placeholder="Search plugins"
+          placeholder={t("plugins.list.search")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           sx={{ flexGrow: 1, minWidth: 200 }}
@@ -247,17 +250,17 @@ function PluginList({
           value={filter}
           onChange={(_, v) => v && setFilter(v)}
         >
-          <ToggleButton value="all">All</ToggleButton>
-          <ToggleButton value="enabled">Enabled</ToggleButton>
-          <ToggleButton value="disabled">Disabled</ToggleButton>
-          <ToggleButton value="attention">Needs attention</ToggleButton>
+          <ToggleButton value="all">{t("plugins.list.filters.all")}</ToggleButton>
+          <ToggleButton value="enabled">{t("plugins.list.filters.enabled")}</ToggleButton>
+          <ToggleButton value="disabled">{t("plugins.list.filters.disabled")}</ToggleButton>
+          <ToggleButton value="attention">{t("plugins.list.filters.attention")}</ToggleButton>
         </ToggleButtonGroup>
       </Stack>
 
       {shown.length === 0 ? (
         // Distinct from having none installed: the fix is to change the search.
         <Alert severity="info" variant="outlined">
-          No installed plugins match. {plugins.length} installed in total.
+          {t("plugins.list.noMatch", { count: plugins.length })}
         </Alert>
       ) : (
         <Stack spacing={0.5}>
@@ -310,6 +313,7 @@ function PluginRow({
   onConfigure: () => void;
   onToggle: (name: string, enabled: boolean) => void;
 }) {
+  const { t } = useTranslation();
   // Two chips, then a count. All of them are in the expansion, so nothing is lost.
   const shownKeys = plugin.providerKeys.slice(0, 2);
   const extraKeys = plugin.providerKeys.length - shownKeys.length;
@@ -331,7 +335,7 @@ function PluginRow({
         <Typography
           variant="caption"
           noWrap
-          title={plugin.version ? `Loaded version ${plugin.version}` : "This build carries no version"}
+          title={plugin.version ? t("plugins.list.loadedVersion", { version: plugin.version }) : t("plugins.list.noVersion")}
           sx={{ color: "text.secondary", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}
         >
           {plugin.version ?? "-"}
@@ -345,8 +349,8 @@ function PluginRow({
         </Stack>
 
         {/* Never truncates: this is the column the page is scanned for. */}
-        <Chip size="small" color={STATE_COLOR[state]} label={state} sx={{ flexShrink: 0 }} />
-        <Tooltip title={`Configure ${plugin.name}`}>
+        <Chip size="small" color={STATE_COLOR[state]} label={t(PLUGIN_ROW_STATE_LABEL[state])} sx={{ flexShrink: 0 }} />
+        <Tooltip title={t("plugins.list.configure", { name: plugin.name })}>
           <IconButton
             size="small"
             sx={{ flexShrink: 0 }}
@@ -373,10 +377,12 @@ function PluginRow({
               checked={plugin.enabled}
               disabled={saving}
               onChange={(_, checked) => onToggle(plugin.name, checked)}
-              slotProps={{ input: { "aria-label": `Enable ${plugin.name}` } }}
+              slotProps={{ input: { "aria-label": t("plugins.list.enable", { name: plugin.name }) } }}
             />
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {plugin.enabled ? "Enabled" : "Disabled"} - {plugin.assemblyName}
+              {plugin.enabled
+                ? t("plugins.list.enabledAssembly", { assembly: plugin.assemblyName })
+                : t("plugins.list.disabledAssembly", { assembly: plugin.assemblyName })}
             </Typography>
           </Stack>
           <PluginCapabilities plugin={plugin} />
@@ -391,6 +397,7 @@ function PluginRow({
 function UserPermissions({ enabled }: { enabled: boolean }) {
   const { data: users = [], isLoading, isError } = useGetSystemUsersQuery(undefined, { skip: !enabled });
   const [setPermissions, { isLoading: saving }] = useSetUserPermissionsMutation();
+  const { t } = useTranslation();
 
   const displayName = (u: UserDto) =>
     u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username;
@@ -412,21 +419,21 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
           color: "text.secondary",
           mb: 1.5
         }}>
-        Who can create projects and programs. System admins can always create both.
+        {t("systemSettings.users.intro")}
       </Typography>
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>{t("common.loading")}</Typography>
       ) : isError ? (
-        <Alert severity="error">The user list couldn't be loaded.</Alert>
+        <Alert severity="error">{t("systemSettings.users.loadFailed")}</Alert>
       ) : (
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>User</TableCell>
-              <TableCell align="center">Create projects</TableCell>
-              <TableCell align="center">Create programs</TableCell>
+              <TableCell>{t("systemSettings.users.columns.user")}</TableCell>
+              <TableCell align="center">{t("systemSettings.users.columns.createProjects")}</TableCell>
+              <TableCell align="center">{t("systemSettings.users.columns.createPrograms")}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -451,7 +458,7 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
                 </TableCell>
                 <TableCell align="center">
                   {u.isSystemAdmin ? (
-                    <Chip size="small" label="Admin" />
+                    <Chip size="small" label={t("systemSettings.users.admin")} />
                   ) : (
                     <FormControlLabel
                       control={
@@ -469,7 +476,7 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
                 </TableCell>
                 <TableCell align="center">
                   {u.isSystemAdmin ? (
-                    <Chip size="small" label="Admin" />
+                    <Chip size="small" label={t("systemSettings.users.admin")} />
                   ) : (
                     <FormControlLabel
                       control={
@@ -505,6 +512,7 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
  */
 function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
   const [setGrants, { isLoading: saving }] = useSetPluginGrantsMutation();
+  const { t } = useTranslation();
   const requested = [...plugin.requiredCapabilities, ...plugin.optionalCapabilities];
 
   if (requested.length === 0 && !plugin.requiresSystemActor) {
@@ -533,23 +541,23 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
         <Typography variant="caption" sx={{
           color: "text.secondary"
         }}>
-          Core data access
+          {t("plugins.capabilities.title")}
         </Typography>
         {plugin.autoGranted && (
           <Chip
             size="small"
             color="info"
             variant="outlined"
-            label="Not reviewed"
-            title="These came from installing the plugin, not from a decision. Approve or revoke any of them to record yours."
+            label={t("plugins.capabilities.notReviewed")}
+            title={t("plugins.capabilities.notReviewedHint")}
           />
         )}
         {plugin.needsReapproval && (
           <Chip
             size="small"
             color="warning"
-            label="Asks for more - review"
-            title="This plugin now requests something beyond what was approved. What it already had keeps working; the new request is denied until you approve it."
+            label={t("plugins.capabilities.asksForMore")}
+            title={t("plugins.capabilities.asksForMoreHint")}
           />
         )}
       </Stack>
@@ -581,15 +589,15 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
               size="small"
               variant={on ? "filled" : "outlined"}
               color={on ? "success" : needsApproval ? "warning" : "default"}
-              label={required ? `${cap} (required)` : cap}
+              label={required ? t("plugins.capabilities.required", { capability: cap }) : cap}
               disabled={saving}
               onClick={() => toggle(cap, !on)}
               title={
                 on
-                  ? "Granted - click to revoke"
+                  ? t("plugins.capabilities.granted")
                   : needsApproval
-                    ? "Not granted. This one can't be undone if it goes wrong, so it always needs an explicit yes - click to approve."
-                    : "Not granted - click to approve"
+                    ? t("plugins.capabilities.needsExplicitYes")
+                    : t("plugins.capabilities.notGranted")
               }
             />
           );
@@ -604,8 +612,7 @@ function PluginCapabilities({ plugin }: { plugin: PluginStateDto }) {
             display: "block",
             mt: 0.75
           }}>
-          Also asks to act on its own, without a user. That is decided per project by each
-          project's admin, and is off until they turn it on.
+          {t("plugins.capabilities.systemActor")}
         </Typography>
       )}
     </Box>

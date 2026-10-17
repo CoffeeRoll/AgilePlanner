@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router-dom";
 import {
   Alert,
@@ -35,6 +36,7 @@ export default function PluginBrowsePage() {
   const { data } = useGetAvailablePluginsQuery();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const { t } = useTranslation();
 
   const counts = useMemo(() => {
     const plugins = data?.plugins ?? [];
@@ -49,7 +51,7 @@ export default function PluginBrowsePage() {
   if (me && !me.isSystemAdmin) {
     return (
       <Alert severity="warning">
-        Installing plugins is limited to system administrators.
+        {t("plugins.browse.adminOnly")}
       </Alert>
     );
   }
@@ -58,22 +60,21 @@ export default function PluginBrowsePage() {
     <Box sx={{ maxWidth: 900 }}>
       <Breadcrumbs sx={{ mb: 1 }}>
         <Link component={RouterLink} to="/system" underline="hover" color="inherit">
-          System settings
+          {t("systemSettings.title")}
         </Link>
         <Typography sx={{
           color: "text.primary"
-        }}>Plugins</Typography>
+        }}>{t("plugins.browse.crumb")}</Typography>
       </Breadcrumbs>
 
-      <Typography variant="h4">Browse plugins</Typography>
+      <Typography variant="h4">{t("plugins.browse.title")}</Typography>
       <Typography
         variant="body2"
         sx={{
           color: "text.secondary",
           mb: 2
         }}>
-        Add features to AgilePlanner. Everything here comes from a plugin source you have added -
-        installing one runs its code on this server, so each install states what it can do first.
+        {t("plugins.browse.intro")}
       </Typography>
 
       <Stack
@@ -86,7 +87,7 @@ export default function PluginBrowsePage() {
         <TextField
           size="small"
           fullWidth
-          placeholder="Search by name or description"
+          placeholder={t("plugins.browse.search")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           slotProps={{ input: { startAdornment: <SearchIcon fontSize="small" sx={{ mr: 1, opacity: 0.6 }} /> } }}
@@ -99,17 +100,17 @@ export default function PluginBrowsePage() {
           value={filter}
           onChange={(_, v: Filter | null) => v && setFilter(v)}
         >
-          <ToggleButton value="all">All ({counts.all})</ToggleButton>
-          <ToggleButton value="available">Not installed ({counts.available})</ToggleButton>
-          <ToggleButton value="installed">Installed ({counts.installed})</ToggleButton>
-          <ToggleButton value="updates">Updates ({counts.updates})</ToggleButton>
+          <ToggleButton value="all">{t("plugins.browse.filters.all", { count: counts.all })}</ToggleButton>
+          <ToggleButton value="available">{t("plugins.browse.filters.available", { count: counts.available })}</ToggleButton>
+          <ToggleButton value="installed">{t("plugins.browse.filters.installed", { count: counts.installed })}</ToggleButton>
+          <ToggleButton value="updates">{t("plugins.browse.filters.updates", { count: counts.updates })}</ToggleButton>
         </ToggleButtonGroup>
       </Stack>
 
       <PluginInstallSection query={query} filter={filter} />
 
       <Button component={RouterLink} to="/system" sx={{ mt: 3 }}>
-        Back to system settings
+        {t("plugins.browse.back")}
       </Button>
     </Box>
   );

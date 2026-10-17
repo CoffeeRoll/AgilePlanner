@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Box,
@@ -93,6 +94,7 @@ export default function BannerSettings({ projectId }: { projectId?: number }) {
   const [error, setError] = useState<string | null>(null);
   /** The banner being dragged, or null. Matches how the board tracks a dragged card. */
   const [dragged, setDragged] = useState<number | null>(null);
+  const { t } = useTranslation();
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -116,15 +118,15 @@ export default function BannerSettings({ projectId }: { projectId?: number }) {
   return (
     <Card>
       <CardHeader
-        title="Banners"
+        title={t("banners.title")}
         subheader={
           scoped
-            ? "Notices shown to everyone viewing this project, below the navigation bar"
-            : "Notices shown to everyone, directly below the navigation bar"
+            ? t("banners.subtitleProject")
+            : t("banners.subtitleSystem")
         }
         action={
           <Button startIcon={<AddIcon />} onClick={() => setEditing({ id: null, draft: structuredClone(BLANK) })}>
-            New banner
+            {t("banners.new")}
           </Button>
         }
       />
@@ -137,14 +139,13 @@ export default function BannerSettings({ projectId }: { projectId?: number }) {
 
         {banners.length === 0 ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            No banners yet. Nothing is shown above the app until one is added and switched on.
-            {scoped && " Project banners appear only while somebody is viewing this project."}
+            {scoped ? t("banners.noneProject") : t("banners.none")}
           </Typography>
         ) : (
           <>
             {banners.length > 1 && (
               <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1 }}>
-                Drag a banner by its handle to change the order they appear in.
+                {t("banners.orderHint")}
               </Typography>
             )}
             <Stack spacing={1}>
@@ -218,6 +219,7 @@ function Row({
   onDelete: () => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const background = bannerBackground(banner.backgroundColor, theme.palette.background.paper);
 
   return (
@@ -239,14 +241,14 @@ function Row({
       }}
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-        <Tooltip title="Drag to reorder">
+        <Tooltip title={t("banners.drag")}>
           {/* The span carries the drag, not the icon: MUI's SvgIcon does not take `draggable`. */}
           <Box
             component="span"
             draggable
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
-            aria-label="Drag to reorder"
+            aria-label={t("banners.drag")}
             sx={{ display: "flex", cursor: "grab", color: "text.secondary" }}
           >
             <DragIndicatorIcon fontSize="small" />
@@ -275,19 +277,19 @@ function Row({
         </Box>
 
         {banner.isDismissible && (
-          <Tooltip title="Readers may permanently hide this for themselves">
-            <Chip size="small" variant="outlined" label="Dismissible" />
+          <Tooltip title={t("banners.dismissibleHint")}>
+            <Chip size="small" variant="outlined" label={t("banners.dismissible")} />
           </Tooltip>
         )}
 
-        <Tooltip title={banner.isActive ? "Shown to everyone" : "Hidden, but kept"}>
+        <Tooltip title={banner.isActive ? t("banners.shown") : t("banners.hidden")}>
           <Switch size="small" checked={banner.isActive} onChange={onToggleActive} />
         </Tooltip>
 
-        <IconButton size="small" aria-label="Edit banner" onClick={onEdit}>
+        <IconButton size="small" aria-label={t("banners.edit")} onClick={onEdit}>
           <EditIcon fontSize="small" />
         </IconButton>
-        <IconButton size="small" aria-label="Delete banner" onClick={onDelete}>
+        <IconButton size="small" aria-label={t("banners.delete")} onClick={onDelete}>
           <DeleteOutlineIcon fontSize="small" />
         </IconButton>
       </Stack>
@@ -309,17 +311,17 @@ function Editor({
   onSave: () => void;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const background = bannerBackground(draft.backgroundColor, theme.palette.background.paper);
   const setSegment = (i: number, patch: Partial<BannerSegmentDto>) =>
     onChange({ ...draft, segments: draft.segments.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
 
   return (
     <Dialog open fullWidth maxWidth="md" onClose={onCancel}>
-      <DialogTitle>{isNew ? "New banner" : "Edit banner"}</DialogTitle>
+      <DialogTitle>{isNew ? t("banners.new") : t("banners.editTitle")}</DialogTitle>
       <DialogContent>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
-          A banner is built from segments, so one notice can mix colors and links. Colors are hex
-          values such as #c62828. Links may be http(s) or a path in this app such as /projects.
+          {t("banners.editorHint")}
         </Typography>
 
         <Box
@@ -345,14 +347,14 @@ function Editor({
           {draft.segments.map((segment, i) => (
             <Stack key={i} direction="row" spacing={1} sx={{ alignItems: "center" }}>
               <TextField
-                label={`Segment ${i + 1}`}
+                label={t("banners.segment", { number: i + 1 })}
                 value={segment.text}
                 onChange={(e) => setSegment(i, { text: e.target.value })}
                 size="small"
                 sx={{ flexGrow: 1 }}
               />
               <TextField
-                label="Color"
+                label={t("banners.color")}
                 placeholder="#c62828"
                 value={segment.color ?? ""}
                 onChange={(e) => setSegment(i, { color: e.target.value || null })}
@@ -360,8 +362,8 @@ function Editor({
                 sx={{ width: 120 }}
               />
               <TextField
-                label="Link"
-                placeholder="/projects"
+                label={t("banners.link")}
+                placeholder="/projects" // i18n-exempt: an example path in this app, the same in every language
                 value={segment.href ?? ""}
                 onChange={(e) => setSegment(i, { href: e.target.value || null })}
                 size="small"
@@ -374,11 +376,11 @@ function Editor({
                     onChange={(e) => setSegment(i, { bold: e.target.checked })}
                   />
                 }
-                label="Bold"
+                label={t("banners.bold")}
               />
               <IconButton
                 size="small"
-                aria-label={`Remove segment ${i + 1}`}
+                aria-label={t("banners.removeSegment", { number: i + 1 })}
                 disabled={draft.segments.length === 1}
                 onClick={() => onChange({ ...draft, segments: draft.segments.filter((_, j) => j !== i) })}
               >
@@ -397,16 +399,16 @@ function Editor({
                 })
               }
             >
-              Add segment
+              {t("banners.addSegment")}
             </Button>
           </Box>
         </Stack>
 
         <Stack direction="row" spacing={2} sx={{ mt: 2, alignItems: "center", flexWrap: "wrap" }} useFlexGap>
           <TextField
-            label="Background"
-            placeholder="#fff4e5"
-            helperText="Hex only"
+            label={t("banners.background")}
+            placeholder="#fff4e5" // i18n-exempt: an example hex color value
+            helperText={t("banners.hexOnly")}
             value={draft.backgroundColor ?? ""}
             onChange={(e) => onChange({ ...draft, backgroundColor: e.target.value || null })}
             size="small"
@@ -416,7 +418,7 @@ function Editor({
             control={
               <Switch checked={draft.isActive} onChange={(e) => onChange({ ...draft, isActive: e.target.checked })} />
             }
-            label="Shown to everyone"
+            label={t("banners.shown")}
           />
           <FormControlLabel
             control={
@@ -425,28 +427,26 @@ function Editor({
                 onChange={(e) => onChange({ ...draft, isDismissible: e.target.checked })}
               />
             }
-            label="Readers may dismiss"
+            label={t("banners.readersMayDismiss")}
           />
         </Stack>
 
         {draft.isDismissible && (
           <Alert severity="info" sx={{ mt: 2 }}>
-            Readers can hide this for themselves, and it stays hidden until the banner is edited.
-            Leave this off for anything they must keep seeing.
+            {t("banners.dismissibleNote")}
           </Alert>
         )}
 
         {!isNew && (
           <Alert severity="info" sx={{ mt: 2 }}>
-            Saving shows this banner again to everyone who had dismissed it. Reordering the list
-            does not.
+            {t("banners.editNote")}
           </Alert>
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button onClick={onCancel}>{t("common.cancel")}</Button>
         <Button variant="contained" onClick={onSave}>
-          Save
+          {t("common.save")}
         </Button>
       </DialogActions>
     </Dialog>

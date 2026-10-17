@@ -1,8 +1,8 @@
 # Consistent language and internationalization
 
-**Status:** Phases 1 to 3 are built (section 8): the spelling fixes and their guard, the per-user
-locale on the server, and the locale mechanism in the web client. Phase 4 is under way, a feature
-at a time (section 8.2). Phase 5 is a plan.
+**Status:** Phases 1 to 4 are built (section 8): the spelling fixes and their guard, the per-user
+locale on the server, the locale mechanism in the web client, and every page's text moved into
+the catalog (section 8.2). Phase 5 is a plan.
 
 **Scope, as decided:** build the i18n MECHANISM and ship en-US only. No second locale yet, and no
 plugin work in this effort (section 7 says what that defers and what it costs). The goal is that
@@ -429,7 +429,8 @@ display attribute or property (`label="..."`, `title: "..."`), a string rendered
 sentence anywhere. Every file is held to it except the ones on its `WAITING` list, which at the
 start was 88 files and about 1,600 strings: the rest of this phase, written down. The list only
 shrinks. A file whose text has all moved fails until it comes off, and a new file is held to the
-rule from its first line, so the backlog cannot grow while it is being worked through. A literal
+rule from its first line, so the backlog cannot grow while it is being worked through. It emptied
+with step 11 and was removed, so every file is held to the guard now. A literal
 that has to stay, such as a product name, is marked `i18n-exempt:` with the reason, and a bare
 marker fails.
 
@@ -471,10 +472,12 @@ gets tested:
 8. Test plans and runs (done)
 9. Reports, the archive, import and export, with search (done). Steps 7 to 9 went as one
    change, a commit per step
-10. Project settings
-11. System settings and plugins
+10. Project settings (done)
+11. System settings and plugins (done). Steps 10 and 11 went as one change
 
-The `WAITING` list is the file-level truth. When it is empty, phase 4 is done.
+The `WAITING` list was the file-level truth. It emptied with step 11 and was removed: phase 4 is
+done. The exemptions left are values that read the same in any language: example addresses,
+paths and hex colors in placeholders, and a shell command.
 
 **Shared words go in `common.json`**: the product name, Cancel, Delete, the generic "Something went
 wrong." Only words that mean the same in every context belong there. Anything whose wording could

@@ -1,0 +1,130 @@
+{
+  "notFound": "Project not found.",
+  "adminOnly": "Only a project admin can configure boards and manage members.",
+  "backToProject": "Back to project",
+  "title": "{{name}} - settings",
+  "saving": "Saving…",
+  "tabs": {
+    "general": "General",
+    "features": "Features",
+    "members": "Members",
+    "workflows": "Workflows",
+    "cardTypes": "Card types",
+    "banners": "Banners",
+    "transfer": "Import & export",
+    "danger": "Danger zone"
+  },
+  "general": {
+    "partOfProgramProgram": "This program is part of the <parent/> program. It inherits program planning constraints; remove it from the parent program's settings to detach.",
+    "partOfProgramProject": "This project is part of the <parent/> program. It inherits program planning constraints; remove it from the parent program's settings to detach.",
+    "parentFallback": "program",
+    "noParent": "This project has no parent program. A program admin can add it to a program from the program's settings.",
+    "name": "Name",
+    "key": "Key",
+    "keyChange": "Every task here becomes {{newKey}}-42 instead of {{oldKey}}-42. Links written down elsewhere with the old ref will stop resolving.",
+    "keyHint": "Short code used in task references, e.g. AGP → AGP-42",
+    "description": "Description",
+    "saveDetails": "Save details",
+    "visibility": "Visibility",
+    "visibilityHint": "Non-members can never change anything either way.",
+    "visibilityPublic": "Everyone - any signed-in user can view (read-only)",
+    "visibilityMembers": "Members only",
+    "deleted": "Deleted tasks",
+    "deletedEffectiveArchive": "Currently effective: archive.",
+    "deletedEffectiveDelete": "Currently effective: delete permanently.",
+    "deletedInheritParent": "Inherit from parent",
+    "deletedInheritDefault": "Inherit (default: archive)",
+    "deletedArchive": "Archive (recoverable)",
+    "deletedDelete": "Delete permanently",
+    "closing": "Closing tasks",
+    "closingHintAsk": "Confirm before closing a task from the card editor rather than the board. Currently effective: ask. Dragging on the board is never interrupted.",
+    "closingHintDontAsk": "Confirm before closing a task from the card editor rather than the board. Currently effective: don't ask. Dragging on the board is never interrupted.",
+    "closingInheritParent": "Inherit from parent",
+    "closingInheritDefault": "Inherit (default: ask)",
+    "closingAsk": "Ask before closing",
+    "closingNever": "Close without asking"
+  },
+  "features": {
+    "intro": "The project type ({{type}}) only chose the starting configuration - these switches are the live settings.",
+    "sprints": "Sprints",
+    "sprintsHint": "Sprint planning and activation, plus the completed-sprint archive.",
+    "epics": "Epics",
+    "epicsHint": "Group and track work as epics.",
+    "storyPoints": "Story points",
+    "storyPointsHint": "Estimation fields on tasks.",
+    "reports": "Reports",
+    "reportsHint": "Burndown, burnup, and velocity charts - needs sprints.",
+    "gantt": "Timeline (Gantt)",
+    "ganttHint": "Plan epics and tasks on a drag-and-drop timeline with start and due dates.",
+    "testPlans": "Test plans",
+    "testPlansHint": "Record test procedures and link them to the requirements and work they verify.",
+    "hardWip": "Enforce WIP limits",
+    "hardWipHint": "Block dropping tasks into board columns that are at their limit.",
+    "integrations": "Integrations",
+    "integrationsIntro": "Plugins enabled on this server. Turning one off here hides its references, search results, and actions in this project only.",
+    "unattended": "Allow this plugin to act on its own, without a user",
+    "unattendedHint": "Needed for background automation. Anything it does is recorded as done by the plugin.",
+    "unattendedMay": "It may: {{list}}."
+  },
+  "members": {
+    "columns": {
+      "user": "User",
+      "email": "Email",
+      "role": "Role"
+    },
+    "roles": {
+      "member": "Member",
+      "admin": "Admin",
+      "observer": "Observer"
+    },
+    "remove": "Remove member",
+    "add": "Add a member",
+    "noUsers": "No matching users",
+    "user": "User",
+    "userPlaceholder": "Search by name or email",
+    "role": "Role",
+    "hint": "A user can't see this project until you add them here. Observers can view everything but change nothing."
+  },
+  "transfer": {
+    "intro": "An export is a JSON file of this project's work items, carrying no project assignment, so it can be imported into any project. An import shows you what it will do before it does anything.",
+    "export": "Export tasks",
+    "import": "Import tasks"
+  },
+  "danger": {
+    "intro": "Deleting a project permanently removes its boards, tasks, sprints, and history.",
+    "confirm": "Delete “{{name}}” and all of its work?",
+    "deleteProject": "Delete project"
+  },
+  "workflows": {
+    "intro": "The states tasks move through, per task type. Board columns map to these states.",
+    "taskType": "Task type",
+    "fixedStart": "Built-in start - every task begins here",
+    "fixedEnd": "Built-in end - tasks here count as complete",
+    "deleteState": "Delete state",
+    "addPlaceholder": "Add a state (e.g. In Progress)",
+    "deleteHint": "Deleting a state never touches its tasks - they appear in the board's “Off-board tasks” list until they're dragged into a column."
+  },
+  "cardTypes": {
+    "intro": "The card types available in this project. Custom types are inherited by every project under this one in the program hierarchy.",
+    "builtIn": "Built-in types",
+    "custom": "Custom types",
+    "noCustom": "No custom types yet.",
+    "color": "Type color",
+    "saveType": "Save type",
+    "edit": "Edit",
+    "editType": "Edit type",
+    "deleteType": "Delete type",
+    "add": "Add a type",
+    "name": "Name",
+    "namePlaceholder": "e.g. Spike",
+    "kind": "Base kind",
+    "kinds": {
+      "workItem": "Work item",
+      "workItemHint": "Real work - schedulable onto sprints and the board (like Task or Bug).",
+      "container": "Container",
+      "containerHint": "Groups other cards and rolls up their completion (like Epic). Not scheduled.",
+      "marker": "Marker",
+      "markerHint": "A single-date marker on the timeline (like Milestone). Never on the board."
+    }
+  }
+}

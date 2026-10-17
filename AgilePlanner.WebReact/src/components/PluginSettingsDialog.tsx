@@ -6,6 +6,7 @@ import {
   DialogTitle,
   Typography,
 } from "@mui/material";
+import { useTranslation } from "react-i18next";
 import {
   useGetSystemPluginSettingValuesQuery,
   useResetSystemPluginSettingValueMutation,
@@ -35,12 +36,13 @@ export default function PluginSettingsDialog({
   open: boolean;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle sx={{ pb: 0.5 }}>
-        {name} settings
+        {t("plugins.settings.title", { name })}
         <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
-          These override deployment configuration and apply on the next request, with no restart.
+          {t("plugins.settings.intro")}
         </Typography>
       </DialogTitle>
       <DialogContent>
@@ -62,6 +64,7 @@ function Settings({
   const { data, isLoading } = useGetSystemPluginSettingValuesQuery(name);
   const [save, { isLoading: saving, error: saveError }] = useSetSystemPluginSettingValuesMutation();
   const [reset] = useResetSystemPluginSettingValueMutation();
+  const { t } = useTranslation();
 
   if (isLoading) {
     return null;
@@ -71,10 +74,10 @@ function Settings({
     return (
       <>
         <Alert severity="info" variant="outlined" sx={{ mb: 2 }}>
-          {name} has nothing to configure here.
+          {t("plugins.settings.nothing", { name })}
         </Alert>
         <Button size="small" onClick={onClose}>
-          Close
+          {t("plugins.settings.close")}
         </Button>
       </>
     );
@@ -85,7 +88,7 @@ function Settings({
       fields={data?.fields ?? []}
       disabled={!enabled}
       saving={saving}
-      error={saveError ? "The settings couldn't be saved." : undefined}
+      error={saveError ? t("plugins.form.saveFailed") : undefined}
       onSave={(values) => void save({ name, values })}
       onReset={(key) => void reset({ name, key })}
     />

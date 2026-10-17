@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Box,
@@ -48,6 +49,7 @@ export default function PartnerAppsSettings() {
   const [draft, setDraft] = useState<SavePartnerAppDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
+  const { t } = useTranslation();
 
   const apps = draft ?? (data ? toDraft(data.apps) : []);
   const providers = data?.availableProviders ?? [];
@@ -72,18 +74,18 @@ export default function PartnerAppsSettings() {
   return (
     <Card>
       <CardHeader
-        title="Other apps"
-        subheader="Shown in the waffle menu beside the AgilePlanner name, to everyone"
+        title={t("systemSettings.partnerApps.title")}
+        subheader={t("systemSettings.partnerApps.subtitle")}
         action={
           <Stack direction="row" spacing={1}>
             <Button
               startIcon={<AddIcon />}
               onClick={() => setDraft([...apps, { label: "", url: "", provider: null, enabled: true }])}
             >
-              Add app
+              {t("systemSettings.partnerApps.add")}
             </Button>
             <Button variant="contained" disabled={!dirty || saving} onClick={() => void save()}>
-              {dirty ? "Save changes" : "Saved"}
+              {dirty ? t("systemSettings.partnerApps.saveChanges") : t("systemSettings.partnerApps.saved")}
             </Button>
           </Stack>
         }
@@ -96,13 +98,12 @@ export default function PartnerAppsSettings() {
         )}
 
         <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 2 }}>
-          An app either follows this deployment, so its address stays correct when hostnames change,
-          or uses an address you type. Drag by the handle to change the order.
+          {t("systemSettings.partnerApps.intro")}
         </Typography>
 
         {!isLoading && apps.length === 0 && (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            No apps yet. The waffle menu stays hidden until there is something in it.
+            {t("systemSettings.partnerApps.none")}
           </Typography>
         )}
 
@@ -132,7 +133,7 @@ export default function PartnerAppsSettings() {
                 }}
               >
                 <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }} useFlexGap>
-                  <Tooltip title="Drag to reorder">
+                  <Tooltip title={t("systemSettings.partnerApps.drag")}>
                     {/* The span carries the drag: MUI's SvgIcon does not take `draggable`. Only the
                         handle starts one, so a click that drifts inside a text field does not. */}
                     <Box
@@ -140,7 +141,7 @@ export default function PartnerAppsSettings() {
                       draggable
                       onDragStart={() => setDragged(i)}
                       onDragEnd={() => setDragged(null)}
-                      aria-label="Drag to reorder"
+                      aria-label={t("systemSettings.partnerApps.drag")}
                       sx={{ display: "flex", cursor: "grab", color: "text.secondary" }}
                     >
                       <DragIndicatorIcon fontSize="small" />
@@ -148,7 +149,7 @@ export default function PartnerAppsSettings() {
                   </Tooltip>
 
                   <TextField
-                    label="Name"
+                    label={t("systemSettings.partnerApps.name")}
                     value={app.label}
                     onChange={(e) => update(i, { label: e.target.value })}
                     size="small"
@@ -157,7 +158,7 @@ export default function PartnerAppsSettings() {
 
                   <TextField
                     select
-                    label="Address from"
+                    label={t("systemSettings.partnerApps.source")}
                     value={app.provider ? FROM_DEPLOYMENT : "typed"}
                     onChange={(e) =>
                       // Switching source clears the other one, so an entry can never carry both -
@@ -169,16 +170,16 @@ export default function PartnerAppsSettings() {
                     size="small"
                     sx={{ width: 160 }}
                     disabled={providers.length === 0}
-                    helperText={providers.length === 0 ? "None configured" : undefined}
+                    helperText={providers.length === 0 ? t("systemSettings.partnerApps.noProviders") : undefined}
                   >
-                    <MenuItem value="typed">An address</MenuItem>
-                    <MenuItem value={FROM_DEPLOYMENT}>This deployment</MenuItem>
+                    <MenuItem value="typed">{t("systemSettings.partnerApps.typed")}</MenuItem>
+                    <MenuItem value={FROM_DEPLOYMENT}>{t("systemSettings.partnerApps.deployment")}</MenuItem>
                   </TextField>
 
                   {app.provider ? (
                     <TextField
                       select
-                      label="App"
+                      label={t("systemSettings.partnerApps.app")}
                       value={app.provider}
                       onChange={(e) => update(i, { provider: e.target.value })}
                       size="small"
@@ -192,8 +193,8 @@ export default function PartnerAppsSettings() {
                     </TextField>
                   ) : (
                     <TextField
-                      label="Address"
-                      placeholder="https://example.com"
+                      label={t("systemSettings.partnerApps.address")}
+                      placeholder="https://example.com" // i18n-exempt: an example address, the same in every language
                       value={app.url ?? ""}
                       onChange={(e) => update(i, { url: e.target.value })}
                       size="small"
@@ -201,7 +202,7 @@ export default function PartnerAppsSettings() {
                     />
                   )}
 
-                  <Tooltip title={app.enabled ? "Shown to everyone" : "Hidden, but kept"}>
+                  <Tooltip title={app.enabled ? t("systemSettings.partnerApps.shown") : t("systemSettings.partnerApps.hidden")}>
                     <Switch
                       size="small"
                       checked={app.enabled}
@@ -211,7 +212,7 @@ export default function PartnerAppsSettings() {
 
                   <IconButton
                     size="small"
-                    aria-label={`Remove ${app.label || "app"}`}
+                    aria-label={app.label ? t("systemSettings.partnerApps.remove", { name: app.label }) : t("systemSettings.partnerApps.removeUnnamed")}
                     onClick={() => setDraft(apps.filter((_, j) => j !== i))}
                   >
                     <DeleteOutlineIcon fontSize="small" />
