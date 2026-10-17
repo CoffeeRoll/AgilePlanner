@@ -63,7 +63,7 @@ import { cardActions } from "../plugin-registry";
 import { useDebounced } from "../hooks/useDebounced";
 import MarkdownView from "./MarkdownView";
 import ReferencesPanel from "./ReferencesPanel";
-import PriorityIcon, { PRIORITIES } from "./PriorityIcon";
+import PriorityIcon, { PRIORITIES, priorityLabel } from "./PriorityIcon";
 import UserAvatar from "./UserAvatar";
 import { formatMinutes, parseDuration } from "../time";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
@@ -936,7 +936,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                     alignItems: "center"
                   }}>
                     <PriorityIcon value={p.value} />
-                    <span>{p.label}</span>
+                    <span>{priorityLabel(p.value)}</span>
                   </Stack>
                 </MenuItem>
               ))}

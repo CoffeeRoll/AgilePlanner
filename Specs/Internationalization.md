@@ -253,6 +253,11 @@ those sentences into catalogs, where i18next formats the numbers in the same loc
 helper now would have no callers. The guard already rejects `n.toLocaleString()`, so a number that
 needs formatting before then gets a helper in `format.ts`.
 
+**Lists have one.** `formatList()` in `format.ts`, added with the board in phase 4, joins names in
+the app's locale through `Intl.ListFormat`. A hand-written `join(", ")` is English punctuation; in
+en-US the two print the same, so the change shows only in other locales. The guard rejects a bare
+`Intl.ListFormat` like the other formatters.
+
 **Not covered: sorting.** `localeCompare` (22 calls) still sorts in the browser's locale. It waits
 for a second locale, where a difference in order can actually be seen and checked.
 
@@ -426,9 +431,10 @@ for the developer running the build.
 
 It gets sharper as features move, because each one shows it something it missed. So far it also
 follows a value through conditions and templates into a display attribute, reads the defaults of
-display props, and reads what a function named for display text returns (`projectTypeLabel()`).
-Sharpening it can put a file back on the list: `sprintBrowse.ts` went on when the last of these
-found its "3 days left". A catalog key held as data, as in the project-type list, is not text; it
+display props, reads what a function named for display text returns (`projectTypeLabel()`), and
+reads a `note:` or a `name:` property (`{ name: "Unassigned" }`, but not a form field's
+`name="email"`). Sharpening it can put a file back on the list: `sprintBrowse.ts` went on when the
+function rule found its "3 days left". A catalog key held as data, as in the project-type list, is not text; it
 is translated where it is shown, and only a key the catalog really has gets through.
 
 **The pseudo-locale.** `en-XA` brackets, accents and pads every catalog string, so text without
@@ -446,7 +452,8 @@ gets tested:
 2. The app shell: navigation, the welcome page, banners, search, the update prompt (done, with
    the shared pieces below)
 3. Dashboard and projects (done)
-4. Boards and cards
+4. Boards and cards, in two changes because together they are some 230 strings: the board, its
+   quick-add and card markers (done), then the card editor
 5. Sprints and planning
 6. Epics, the timeline and programs
 7. Requirements

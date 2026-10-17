@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from "@mui/material";
+import { useTranslation } from "react-i18next";
 import { useUpdateColumnMutation } from "../../store/api";
 import type { BoardColumnDto } from "../../types";
 
@@ -20,6 +21,7 @@ export default function WipLimitDialog({
   onError: (e: unknown) => void;
 }) {
   const [updateColumn] = useUpdateColumnMutation();
+  const { t } = useTranslation();
   const [value, setValue] = useState(column?.wipLimit != null ? String(column.wipLimit) : "");
 
   const save = (wipLimit: number | null) => {
@@ -35,29 +37,27 @@ export default function WipLimitDialog({
 
   return (
     <Dialog open={column != null} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>WIP limit - {column?.name}</DialogTitle>
+      <DialogTitle>{t("board.wip.title", { column: column?.name })}</DialogTitle>
       <DialogContent>
         <TextField
           autoFocus
           fullWidth
           type="number"
-          label="Maximum items in this column"
+          label={t("board.wip.label")}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="No limit"
+          placeholder={t("board.wip.placeholder")}
           slotProps={{ htmlInput: { min: 1 } }}
           sx={{ mt: 1 }}
           helperText={
-            hardWip
-              ? "This project enforces WIP limits: moves into a full column are blocked."
-              : "Advisory: the column count turns red when over the limit. Enable “WIP limits” in project settings to block moves into full columns."
+            hardWip ? t("board.wip.enforced") : t("board.wip.advisory")
           }
         />
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{t("common.cancel")}</Button>
         <Button disabled={column?.wipLimit == null} onClick={() => save(null)}>
-          Clear limit
+          {t("board.wip.clear")}
         </Button>
         <Button
           variant="contained"
@@ -67,7 +67,7 @@ export default function WipLimitDialog({
           }
           onClick={() => save(value === "" ? null : Number(value))}
         >
-          Save
+          {t("common.save")}
         </Button>
       </DialogActions>
     </Dialog>

@@ -1,3 +1,4 @@
+import { i18n } from "./i18n";
 import { CardType, ProjectType, type CardTypeDefinitionDto, type CreateCardDto } from "./types";
 
 /**
@@ -92,7 +93,7 @@ export function adjustDestination(
       ? { destination, note: null }
       : {
           destination: PROJECT_ONLY,
-          note: `${type.name}s live on the timeline, so this one is not placed in a bucket.`,
+          note: i18n.t("cards.quickAdd.notes.timeline", { type: type.name }),
         };
   }
 
@@ -100,7 +101,7 @@ export function adjustDestination(
   if (!type.schedulable && (destination.kind === "sprint" || destination.kind === "boardCell")) {
     return {
       destination: BACKLOG,
-      note: `${type.name}s are not scheduled into a sprint, so this one goes to the backlog.`,
+      note: i18n.t("cards.quickAdd.notes.notInSprint", { type: type.name }),
     };
   }
 
@@ -108,7 +109,7 @@ export function adjustDestination(
   if (type.canContainChildren && !type.schedulable && destination.kind === "epic") {
     return {
       destination: BACKLOG,
-      note: `${type.name}s are not nested inside an epic, so this one goes to the backlog.`,
+      note: i18n.t("cards.quickAdd.notes.notInEpic", { type: type.name }),
     };
   }
 

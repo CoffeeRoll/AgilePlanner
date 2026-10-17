@@ -67,6 +67,9 @@ import UserAvatar from "../components/UserAvatar";
 import { readPref, writePref } from "../storage";
 import SlotHost from "../components/SlotHost";
 import { CoreSlots, type BoardSlotContext } from "../plugin-sdk/coreSlots";
+import { formatList } from "../format";
+import { i18n } from "../i18n";
+import { useTranslation } from "react-i18next";
 
 const COL_WIDTH = 280;
 /** Every card on the board renders at exactly this height so columns stay visually regular.
@@ -103,17 +106,29 @@ function SprintColumns({
 /** Sub-label describing which cards the current board scope shows. A non-sprint project plans
  * dateless "boards" (really sprints), so the noun flips accordingly. */
 function scopeLabel(scopeSprint: SprintDto | null, activeSprints: SprintDto[], usesSprints: boolean): string {
-  const noun = usesSprints ? "sprint" : "board";
-  if (scopeSprint) return scopeSprint.isActive ? `Active ${noun}` : usesSprints ? "Sprint board" : "Board";
-  if (activeSprints.length === 0) return `Backlog - no active ${noun}s`;
-  return activeSprints.length === 1
-    ? `Active ${noun}: ${activeSprints[0].name}`
-    : `${activeSprints.length} active ${noun}s`;
+  // A phrase per noun rather than one with the noun swapped in, and plurals the catalog's way:
+  // "sprint" + "s" is English, and the two nouns need not decline alike anywhere else.
+  if (scopeSprint) {
+    if (scopeSprint.isActive) {
+      return usesSprints ? i18n.t("board.scope.activeSprint") : i18n.t("board.scope.activeBoard");
+    }
+    return usesSprints ? i18n.t("board.scope.sprintBoard") : i18n.t("board.scope.board");
+  }
+  if (activeSprints.length === 0) {
+    return usesSprints ? i18n.t("board.scope.noActiveSprints") : i18n.t("board.scope.noActiveBoards");
+  }
+  if (activeSprints.length === 1) {
+    const name = activeSprints[0].name;
+    return usesSprints ? i18n.t("board.scope.oneActiveSprint", { name }) : i18n.t("board.scope.oneActiveBoard", { name });
+  }
+  const count = activeSprints.length;
+  return usesSprints ? i18n.t("board.scope.activeSprints", { count }) : i18n.t("board.scope.activeBoards", { count });
 }
 
 export default function BoardPage() {
   const boardId = Number(useParams().boardId);
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { data: board } = useGetBoardQuery(boardId);
   const projectId = board?.projectId ?? 0;
   const { data: project } = useGetProjectQuery(projectId, { skip: !projectId });
@@ -226,7 +241,7 @@ export default function BoardPage() {
           known.add(c.assignedUserId);
           userLanes.push({
             key: c.assignedUserId,
-            name: c.assignedUserName ?? "Former member",
+            name: c.assignedUserName ?? t("board.lanes.formerMember"),
             laneId: null,
             userId: c.assignedUserId,
             imageUrl: c.assignedUserImageUrl,
@@ -235,18 +250,18 @@ export default function BoardPage() {
       }
       // People alphabetically; the catch-all Unassigned lane pinned to the bottom.
       userLanes.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", undefined, { sensitivity: "base" }));
-      return [...userLanes, { key: "unassigned", name: "Unassigned", laneId: null, userId: null }];
+      return [...userLanes, { key: "unassigned", name: t("board.lanes.unassigned"), laneId: null, userId: null }];
     }
     if (swimlanes.length === 0) {
       return [{ key: "general", name: null, laneId: null, userId: null }];
     }
     return [
-      { key: "general", name: "General", laneId: null, userId: null },
+      { key: "general", name: t("board.lanes.general"), laneId: null, userId: null },
       ...[...swimlanes]
         .sort((a, b) => a.position - b.position)
         .map((s) => ({ key: `lane-${s.id}`, name: s.name, laneId: s.id, userId: null })),
     ];
-  }, [laneMode, members, cards, swimlanes]);
+  }, [laneMode, members, cards, swimlanes, t]);
 
   // On the project board (no scope sprint), show a UNION of columns: the project board's own,
   // then any extra columns from each active sprint's board (deduped by workflow state), so a card
@@ -284,7 +299,7 @@ export default function BoardPage() {
     const scopes: Record<number, string[]> = {};
     if (activeSprints.every((s) => sprintColumnsMap[s.id] != null)) {
       const boards = [
-        { name: "Project board", cols: base },
+        { name: t("board.projectBoard"), cols: base },
         ...activeSprints.map((s) => ({ name: s.name, cols: sprintColumnsMap[s.id]! })),
       ];
       for (const c of merged) {
@@ -301,7 +316,7 @@ export default function BoardPage() {
       }
     }
     return { orderedColumns: merged, columnScopes: scopes, borrowedIds: borrowed };
-  }, [columns, scopeSprintId, activeSprints, sprintColumnsMap]);
+  }, [columns, scopeSprintId, activeSprints, sprintColumnsMap, t]);
 
   // The board places cards by workflow STATE: a card shows in the column whose mapped state
   // matches its state. Cards whose state no column maps to go to the orphan panel instead
@@ -344,7 +359,7 @@ export default function BoardPage() {
       // Server rule violations (board minimums, WIP, program rules) come back as a plain
       // string body - show that instead of a generic message.
       const data = (e as { data?: unknown })?.data;
-      setError(typeof data === "string" ? data : e instanceof Error ? e.message : "Something went wrong.");
+      setError(typeof data === "string" ? data : e instanceof Error ? e.message : t("common.error"));
     }
   };
 
@@ -436,7 +451,7 @@ export default function BoardPage() {
   const { openMenu: openCardMenu, menu: cardMenu } = useCardFlagMenu({
     canEdit,
     onOpen: setSelected,
-    onError: (e) => setError(e instanceof Error ? e.message : "Something went wrong."),
+    onError: (e) => setError(e instanceof Error ? e.message : t("common.error")),
   });
 
   /**
@@ -462,7 +477,7 @@ export default function BoardPage() {
     return (
       <Typography sx={{
         color: "text.secondary"
-      }}>Loading board…</Typography>
+      }}>{t("board.loading")}</Typography>
     );
 
   return (
@@ -486,13 +501,13 @@ export default function BoardPage() {
             value={scopeSprint ? String(scopeSprint.id) : "project"}
             onChange={(e) => selectScope(e.target.value)}
             sx={{ minWidth: 240, "& .MuiSelect-select": { fontWeight: 600 } }}
-            aria-label="Select board"
+            aria-label={t("board.select")}
           >
-            <MenuItem value="project">Project board</MenuItem>
+            <MenuItem value="project">{t("board.projectBoard")}</MenuItem>
             {boardSprints.map((s) => (
               <MenuItem key={s.id} value={String(s.id)}>
                 {s.name}
-                {s.isActive ? " · active" : ""}
+                {s.isActive ? ` · ${t("board.activeSuffix")}` : ""}
               </MenuItem>
             ))}
           </TextField>
@@ -513,12 +528,12 @@ export default function BoardPage() {
             alignItems: "center",
             flexWrap: "wrap"
           }}>
-          <ToggleButtonGroup size="small" exclusive value={laneMode} onChange={changeLaneMode} aria-label="Swimlane mode">
+          <ToggleButtonGroup size="small" exclusive value={laneMode} onChange={changeLaneMode} aria-label={t("board.lanes.mode")}>
             <ToggleButton value="configured" sx={{ px: 1.5, textTransform: "none" }}>
-              Swimlanes
+              {t("board.lanes.configured")}
             </ToggleButton>
             <ToggleButton value="assignee" sx={{ px: 1.5, textTransform: "none" }}>
-              By assignee
+              {t("board.lanes.byAssignee")}
             </ToggleButton>
           </ToggleButtonGroup>
 
@@ -527,26 +542,26 @@ export default function BoardPage() {
             context={{ projectId, boardId: activeBoardId, canEdit }}
           />
           {collapsibleLaneKeys.length > 1 && (
-            <Tooltip title={allLanesCollapsed ? "Expand all swimlanes" : "Collapse all swimlanes"}>
+            <Tooltip title={allLanesCollapsed ? t("board.lanes.expandAll") : t("board.lanes.collapseAll")}>
               <IconButton
                 size="small"
                 onClick={() => setCollapsedLanes(allLanesCollapsed ? new Set() : new Set(collapsibleLaneKeys))}
-                aria-label={allLanesCollapsed ? "Expand all swimlanes" : "Collapse all swimlanes"}
+                aria-label={allLanesCollapsed ? t("board.lanes.expandAll") : t("board.lanes.collapseAll")}
               >
                 {allLanesCollapsed ? <UnfoldMoreIcon fontSize="small" /> : <UnfoldLessIcon fontSize="small" />}
               </IconButton>
             </Tooltip>
           )}
           <Button size="small" component={RouterLink} to={`/projects/${board.projectId}`}>
-            {usesSprints ? "Backlog & sprints" : "Backlog & boards"}
+            {usesSprints ? t("board.backlogSprints") : t("board.backlogBoards")}
           </Button>
           {isAdmin && (
             <>
               <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setColDialog(true)}>
-                Column
+                {t("board.addColumnButton")}
               </Button>
               <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setLaneDialog(true)}>
-                Swimlane
+                {t("board.addSwimlaneButton")}
               </Button>
             </>
           )}
@@ -563,7 +578,7 @@ export default function BoardPage() {
         <Typography sx={{
           color: "text.secondary"
         }}>
-          This board has no columns yet. {isAdmin ? "Add one to get started." : "An admin needs to add columns."}
+          {t("board.empty")} {isAdmin ? t("board.emptyAdmin") : t("board.emptyMember")}
         </Typography>
       ) : (
         <Stack direction="row" spacing={2} sx={{
@@ -611,7 +626,7 @@ export default function BoardPage() {
                           minWidth: 0
                         }}>
                         {from && (
-                          <Tooltip title={`Not on every board in this combined view - only defined on: ${from.join(", ")}`}>
+                          <Tooltip title={t("board.column.notEverywhere", { boards: formatList(from) })}>
                             <AltRouteIcon fontSize="inherit" color="secondary" />
                           </Tooltip>
                         )}
@@ -622,11 +637,11 @@ export default function BoardPage() {
                         </Typography>
                       </Stack>
                       {from ? (
-                        <Tooltip title={from.join(", ")}>
+                        <Tooltip title={formatList(from)}>
                           <Typography variant="caption" color="secondary" noWrap sx={{
                             display: "block"
                           }}>
-                            Only on: {from.join(", ")}
+                            {t("board.column.onlyOn", { boards: formatList(from) })}
                           </Typography>
                         </Tooltip>
                       ) : (
@@ -638,7 +653,7 @@ export default function BoardPage() {
                               color: "text.secondary",
                               display: "block"
                             }}>
-                            State: {columnState(col)}
+                            {t("board.column.state", { state: columnState(col) })}
                           </Typography>
                         )
                       )}
@@ -649,8 +664,10 @@ export default function BoardPage() {
                       <Tooltip
                         title={
                           col.wipLimit != null
-                            ? `${count} of ${col.wipLimit} WIP limit${features.hardWip ? " (enforced)" : " (advisory)"}`
-                            : `${count} item${count === 1 ? "" : "s"}`
+                            ? features.hardWip
+                              ? t("board.column.wipEnforced", { count, limit: col.wipLimit })
+                              : t("board.column.wipAdvisory", { count, limit: col.wipLimit })
+                            : t("board.items", { count })
                         }
                       >
                         <Chip
@@ -666,7 +683,7 @@ export default function BoardPage() {
                           <>
                             <IconButton
                               size="small"
-                              title="Move left"
+                              title={t("board.column.moveLeft")}
                               disabled={baseIndex <= 0}
                               onClick={() => moveColumn(col.id, -1)}
                             >
@@ -674,13 +691,13 @@ export default function BoardPage() {
                             </IconButton>
                             <IconButton
                               size="small"
-                              title="Move right"
+                              title={t("board.column.moveRight")}
                               disabled={baseIndex < 0 || baseIndex >= baseOrder.length - 1}
                               onClick={() => moveColumn(col.id, 1)}
                             >
                               <ChevronRightIcon fontSize="inherit" />
                             </IconButton>
-                            <Tooltip title="Set WIP limit">
+                            <Tooltip title={t("board.column.setWip")}>
                               <IconButton
                                 size="small"
                                 onClick={() => setWipCol(col)}
@@ -690,7 +707,7 @@ export default function BoardPage() {
                             </Tooltip>
                             <IconButton
                               size="small"
-                              title={atMinimum ? "Boards need at least two columns" : "Delete column"}
+                              title={atMinimum ? t("board.column.minimum") : t("board.column.delete")}
                               disabled={atMinimum}
                               onClick={() => run(() => deleteColumn(col.id).unwrap())}
                             >
@@ -726,7 +743,7 @@ export default function BoardPage() {
                         cursor: "pointer",
                         "&:hover": { bgcolor: "action.hover" }
                       }}>
-                      <IconButton size="small" sx={{ p: 0 }} aria-label={laneCollapsed ? "Expand swimlane" : "Collapse swimlane"}>
+                      <IconButton size="small" sx={{ p: 0 }} aria-label={laneCollapsed ? t("board.lanes.expand") : t("board.lanes.collapse")}>
                         {laneCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
                       </IconButton>
                       {laneMode === "assignee" ? (
@@ -746,14 +763,14 @@ export default function BoardPage() {
                         {lane.name}
                       </Typography>
                       {laneCollapsed && (
-                        <Chip size="small" label={`${laneCount} item${laneCount === 1 ? "" : "s"}`} />
+                        <Chip size="small" label={t("board.items", { count: laneCount })} />
                       )}
                       {/* Always deletable - the implicit General lane keeps the board from
                           ever going laneless. */}
                       {laneMode === "configured" && isAdmin && lane.laneId != null && (
                         <IconButton
                           size="small"
-                          title="Delete swimlane"
+                          title={t("board.lanes.delete")}
                           onClick={(e) => {
                             e.stopPropagation();
                             void run(() => deleteSwimlane(lane.laneId!).unwrap());
@@ -939,7 +956,7 @@ export default function BoardPage() {
                                   />
                                 )}
                                 {card.storyPoints != null && (
-                                  <Chip size="small" variant="outlined" label={`${card.storyPoints}`} title="Story points" />
+                                  <Chip size="small" variant="outlined" label={`${card.storyPoints}`} title={t("board.storyPoints")} />
                                 )}
                                 {card.commentCount > 0 && (
                                   <Typography
@@ -969,7 +986,7 @@ export default function BoardPage() {
                               sx={{ justifyContent: "flex-start" }}
                               onClick={() => setQuickAdd(cellDestination(col.id, lane, col.name))}
                             >
-                              Add a card
+                              {t("board.addCard")}
                             </Button>
                           ) : null}
                         </Paper>
@@ -999,7 +1016,7 @@ export default function BoardPage() {
           >
             <Typography sx={{
               fontWeight: 600
-            }}>Off-board tasks</Typography>
+            }}>{t("board.offBoard.title")}</Typography>
             <Typography
               variant="caption"
               sx={{
@@ -1007,7 +1024,7 @@ export default function BoardPage() {
                 display: "block",
                 mb: 1
               }}>
-              These tasks are in a state no column shows. Drag one into a column to bring it back.
+              {t("board.offBoard.hint")}
             </Typography>
             <Stack spacing={0.75}>
               {orphans.map((card) => (
@@ -1083,39 +1100,39 @@ export default function BoardPage() {
 
       {/* Add column dialog */}
       <Dialog open={colDialog} onClose={() => setColDialog(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Add column</DialogTitle>
+        <DialogTitle>{t("board.addColumn.title")}</DialogTitle>
         <DialogContent>
           <TextField
             autoFocus
             fullWidth
-            label="Column name"
+            label={t("board.addColumn.name")}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             sx={{ mt: 1 }}
           />
           <TextField
             fullWidth
-            label="Workflow state"
+            label={t("board.addColumn.state")}
             value={newColState}
             onChange={(e) => setNewColState(e.target.value)}
-            placeholder={newName.trim() || "Defaults to the column name"}
-            helperText={`Which state this column shows. Tasks dragged here enter that state; "Closed" means complete.`}
+            placeholder={newName.trim() || t("board.addColumn.statePlaceholder")}
+            helperText={t("board.addColumn.stateHelp")}
             sx={{ mt: 2 }}
           />
           <TextField
             fullWidth
             type="number"
-            label="WIP limit (optional)"
+            label={t("board.addColumn.wip")}
             value={newColWip}
             onChange={(e) => setNewColWip(e.target.value)}
-            placeholder="No limit"
+            placeholder={t("board.addColumn.wipPlaceholder")}
             slotProps={{ htmlInput: { min: 1 } }}
-            helperText="Maximum items in the column; editable later by clicking the column's count chip."
+            helperText={t("board.addColumn.wipHelp")}
             sx={{ mt: 2 }}
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setColDialog(false)}>Cancel</Button>
+          <Button onClick={() => setColDialog(false)}>{t("common.cancel")}</Button>
           <Button
             variant="contained"
             disabled={!newName.trim()}
@@ -1135,31 +1152,31 @@ export default function BoardPage() {
               })
             }
           >
-            Add
+            {t("common.add")}
           </Button>
         </DialogActions>
       </Dialog>
 
       {/* WIP-limit dialog: view/set/clear a column's limit. */}
       {wipCol && (
-        <WipLimitDialog key={wipCol.id} column={wipCol} hardWip={features.hardWip} onClose={() => setWipCol(null)} onError={(e) => setError(e instanceof Error ? e.message : "Something went wrong.")} />
+        <WipLimitDialog key={wipCol.id} column={wipCol} hardWip={features.hardWip} onClose={() => setWipCol(null)} onError={(e) => setError(e instanceof Error ? e.message : t("common.error"))} />
       )}
 
       {/* Add swimlane dialog */}
       <Dialog open={laneDialog} onClose={() => setLaneDialog(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Add swimlane</DialogTitle>
+        <DialogTitle>{t("board.addSwimlane.title")}</DialogTitle>
         <DialogContent>
           <TextField
             autoFocus
             fullWidth
-            label="Swimlane name"
+            label={t("board.addSwimlane.name")}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             sx={{ mt: 1 }}
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setLaneDialog(false)}>Cancel</Button>
+          <Button onClick={() => setLaneDialog(false)}>{t("common.cancel")}</Button>
           <Button
             variant="contained"
             disabled={!newName.trim()}
@@ -1175,7 +1192,7 @@ export default function BoardPage() {
               })
             }
           >
-            Add
+            {t("common.add")}
           </Button>
         </DialogActions>
       </Dialog>

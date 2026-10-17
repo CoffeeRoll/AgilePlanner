@@ -13,6 +13,7 @@ import {
 import BlockIcon from "@mui/icons-material/Block";
 import FlagIcon from "@mui/icons-material/Flag";
 import LaunchIcon from "@mui/icons-material/Launch";
+import { useTranslation } from "react-i18next";
 import { useFlagCardMutation, useLazyGetCardQuery } from "../store/api";
 import type { CardDto } from "../types";
 
@@ -64,6 +65,7 @@ export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
   menu: ReactNode;
 } {
   const [flagCard] = useFlagCardMutation();
+  const { t } = useTranslation();
   const [fetchCard] = useLazyGetCardQuery();
   const [ctx, setCtx] = useState<{ x: number; y: number; card: FlagMenuCard } | null>(null);
   const [blocking, setBlocking] = useState<{ card: FlagMenuCard; reason: string } | null>(null);
@@ -133,42 +135,42 @@ export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
             <ListItemIcon>
               <LaunchIcon fontSize="small" />
             </ListItemIcon>
-            Open
+            {t("cards.flagMenu.open")}
           </MenuItem>
         )}
         <MenuItem onClick={toggleFlag}>
           <ListItemIcon>
             <FlagIcon fontSize="small" color="warning" />
           </ListItemIcon>
-          {ctx?.card.isFlagged ? "Remove flag" : "Add flag"}
+          {ctx?.card.isFlagged ? t("cards.flagMenu.removeFlag") : t("cards.flagMenu.addFlag")}
         </MenuItem>
         <MenuItem onClick={toggleBlocked}>
           <ListItemIcon>
             <BlockIcon fontSize="small" color="error" />
           </ListItemIcon>
-          {ctx?.card.isBlocked ? "Mark as unblocked" : "Mark as blocked…"}
+          {ctx?.card.isBlocked ? t("cards.flagMenu.unblock") : t("cards.flagMenu.block")}
         </MenuItem>
       </Menu>
 
       {blocking && (
         <Dialog open onClose={() => setBlocking(null)} fullWidth maxWidth="xs">
-          <DialogTitle>Mark "{blocking.card.title}" as blocked</DialogTitle>
+          <DialogTitle>{t("cards.flagMenu.blockTitle", { title: blocking.card.title })}</DialogTitle>
           <DialogContent>
             <TextField
               autoFocus
               fullWidth
               multiline
-              label="Reason (optional)"
-              placeholder="What is it waiting on?"
+              label={t("cards.flagMenu.reason")}
+              placeholder={t("cards.flagMenu.reasonPlaceholder")}
               value={blocking.reason}
               onChange={(e) => setBlocking({ ...blocking, reason: e.target.value })}
               sx={{ mt: 1 }}
             />
           </DialogContent>
           <DialogActions>
-            <Button onClick={() => setBlocking(null)}>Cancel</Button>
+            <Button onClick={() => setBlocking(null)}>{t("common.cancel")}</Button>
             <Button variant="contained" color="error" startIcon={<BlockIcon />} onClick={confirmBlock}>
-              Mark blocked
+              {t("cards.flagMenu.confirmBlock")}
             </Button>
           </DialogActions>
         </Dialog>
