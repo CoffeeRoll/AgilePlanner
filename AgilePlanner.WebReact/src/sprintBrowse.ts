@@ -61,7 +61,6 @@ export const sprintProgress = (s: SprintDto, measure: "points" | "tasks"): numbe
 export const sprintAmounts = (s: SprintDto, measure: "points" | "tasks") => ({
   done: measure === "tasks" ? s.doneItemCount : s.donePoints,
   total: measure === "tasks" ? s.itemCount : s.committedPoints || s.totalPoints,
-  unit: measure === "tasks" ? "tasks" : "pts",
 });
 
 export const endsInMonth = (s: SprintDto, today = new Date()): boolean => {

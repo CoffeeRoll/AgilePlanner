@@ -32,7 +32,6 @@ import { enUS } from "./locales/en-US";
 /** Files whose text has not moved to the catalog yet. Phase 4 takes them off a feature at a time. */
 const WAITING = new Set<string>([
   "ciStatus.ts",
-  "components/ArchivedCardDialog.tsx",
   "components/BannerSettings.tsx",
   "components/CardTypesSettings.tsx",
   "components/LinkTypesSettings.tsx",
@@ -41,16 +40,10 @@ const WAITING = new Set<string>([
   "components/PluginSettingsDialog.tsx",
   "components/PluginSettingsForm.tsx",
   "components/SystemHealthSettings.tsx",
-  "components/transfer/ExportTasksDialog.tsx",
-  "components/transfer/ImportTasksDialog.tsx",
-  "pages/ArchivePage.tsx",
   "pages/PluginBrowsePage.tsx",
   "pages/ProjectSettingsPage.tsx",
-  "pages/ReportsPage.tsx",
-  "pages/SearchPage.tsx",
   "pages/SystemSettingsPage.tsx",
   "pluginRows.ts",
-  "taskTransfer.ts",
 ]);
 
 /** Attribute and property names whose string value is shown to a user. */

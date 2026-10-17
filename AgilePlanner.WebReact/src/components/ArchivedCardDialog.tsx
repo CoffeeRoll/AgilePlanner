@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import { useTranslation } from "react-i18next";
 import { useGetCommentsQuery } from "../store/api";
 import type { CardDto } from "../types";
 import { cardRef } from "../labels";
@@ -35,6 +36,7 @@ interface Props {
  */
 export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: Props) {
   const { data: comments = [] } = useGetCommentsQuery(card.id);
+  const { t } = useTranslation();
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
@@ -46,7 +48,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             {card.title}
           </Typography>
-          <IconButton size="small" onClick={onClose}>
+          <IconButton size="small" onClick={onClose} aria-label={t("archive.card.close")}>
             <CloseIcon />
           </IconButton>
         </Stack>
@@ -56,11 +58,11 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
           <Stack direction="row" spacing={3} useFlexGap sx={{
             flexWrap: "wrap"
           }}>
-            <Meta label="Item" value={cardRef(card)} />
-            <Meta label="Points" value={card.storyPoints != null ? String(card.storyPoints) : "-"} />
+            <Meta label={t("archive.card.item")} value={cardRef(card)} />
+            <Meta label={t("archive.card.points")} value={card.storyPoints != null ? String(card.storyPoints) : "-"} />
             <Meta
-              label="Completed"
-              value={card.completedAt ? formatDate(card.completedAt, "dateTime") : "Not completed"}
+              label={t("archive.card.completed")}
+              value={card.completedAt ? formatDate(card.completedAt, "dateTime") : t("archive.card.notCompleted")}
             />
             <Box>
               <Typography
@@ -69,7 +71,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
                   color: "text.secondary",
                   display: "block"
                 }}>
-                Assignee
+                {t("archive.card.assignee")}
               </Typography>
               {card.assignedUserName ? (
                 <Stack direction="row" spacing={1} sx={{
@@ -91,7 +93,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
                 color: "text.secondary",
                 display: "block"
               }}>
-              Description
+              {t("archive.card.description")}
             </Typography>
             {card.description ? (
               <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
@@ -101,18 +103,18 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
               <Typography variant="body2" sx={{
                 color: "text.secondary"
               }}>
-                <em>No description.</em>
+                <em>{t("archive.card.noDescription")}</em>
               </Typography>
             )}
           </Box>
 
           <Divider />
-          <Typography variant="subtitle2">Comments</Typography>
+          <Typography variant="subtitle2">{t("archive.card.comments")}</Typography>
           {comments.length === 0 ? (
             <Typography variant="body2" sx={{
               color: "text.secondary"
             }}>
-              No comments.
+              {t("archive.card.noComments")}
             </Typography>
           ) : (
             <Stack spacing={1}>
@@ -131,10 +133,10 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={onClose}>{t("archive.card.close")}</Button>
         {onClone && (
           <Button variant="contained" startIcon={<ContentCopyIcon />} disabled={cloning} onClick={() => onClone(card)}>
-            {cloning ? "Cloning…" : "Clone to backlog"}
+            {cloning ? t("archive.card.cloning") : t("archive.card.clone")}
           </Button>
         )}
       </DialogActions>

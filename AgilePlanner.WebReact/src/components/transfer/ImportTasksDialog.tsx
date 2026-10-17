@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import {
   Alert,
   Button,
@@ -16,6 +17,8 @@ import {
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { useImportTasksMutation, usePreviewTaskImportMutation } from "../../store/api";
 import { apiErrorMessage } from "../../apiError";
+import { formatList } from "../../format";
+import { importResultText } from "../../taskTransfer";
 import type { ImportDecisionsDto, ImportPreviewDto } from "../../types";
 
 interface Props {
@@ -45,6 +48,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
   const [done, setDone] = useState<{ text: string; cardIds: number[] } | null>(null);
   const [runPreview, { isLoading: previewing }] = usePreviewTaskImportMutation();
   const [runImport, { isLoading: importing }] = useImportTasksMutation();
+  const { t } = useTranslation();
 
   const busy = previewing || importing;
 
@@ -72,7 +76,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
       })
       .catch(() => {
         setFile(null);
-        setError("That file is not readable JSON.");
+        setError(t("transfer.import.notJson"));
       });
   };
 
@@ -90,16 +94,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
     runImport({ projectId, document: file.document, decisions })
       .unwrap()
       .then((result) => {
-        const parts = [
-          `Imported ${result.created} task${result.created === 1 ? "" : "s"}` +
-            (result.firstRef && result.lastRef && result.created > 0
-              ? ` as ${result.firstRef} to ${result.lastRef}`
-              : ""),
-          result.replaced > 0 ? `${result.replaced} replaced` : null,
-          result.joined > 0 ? `${result.joined} epic(s) joined` : null,
-          ...result.notices.map((n) => n.message),
-        ].filter(Boolean);
-        setDone({ text: parts.join(". ") + ".", cardIds: result.cardIds });
+        setDone({ text: importResultText(result), cardIds: result.cardIds });
         onImported?.(result.cardIds);
       })
       .catch((e) => setError(apiErrorMessage(e)));
@@ -109,7 +104,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
 
   return (
     <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Import tasks into {projectLabel}</DialogTitle>
+      <DialogTitle>{t("transfer.import.title", { project: projectLabel })}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
           {error && <Alert severity="error">{error}</Alert>}
@@ -120,7 +115,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
             <>
               <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
                 <Button variant="outlined" component="label" disabled={busy}>
-                  Choose file...
+                  {t("transfer.import.chooseFile")}
                   <input
                     hidden
                     type="file"
@@ -129,7 +124,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                   />
                 </Button>
                 <Typography variant="body2" sx={{ color: "text.secondary", overflowWrap: "anywhere" }}>
-                  {file?.name ?? "No file chosen"}
+                  {file?.name ?? t("transfer.import.noFile")}
                 </Typography>
               </Stack>
 
@@ -137,11 +132,18 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                 <>
                   <Typography variant="body2" sx={{ color: "text.secondary" }}>
                     {preview.exportedFrom
-                      ? `Exported from "${preview.exportedFrom.projectName}" (${preview.exportedFrom.projectKey}). `
+                      ? `${t("transfer.import.exportedFrom", {
+                          name: preview.exportedFrom.projectName,
+                          key: preview.exportedFrom.projectKey,
+                        })} `
                       : ""}
-                    {preview.itemCount} task{preview.itemCount === 1 ? "" : "s"}, {preview.commentCount}{" "}
-                    comment{preview.commentCount === 1 ? "" : "s"}, {preview.linkCount} link
-                    {preview.linkCount === 1 ? "" : "s"}.
+                    {t("transfer.import.contents", {
+                      list: formatList([
+                        t("transfer.import.tasks", { count: preview.itemCount }),
+                        t("transfer.import.comments", { count: preview.commentCount }),
+                        t("transfer.import.links", { count: preview.linkCount }),
+                      ]),
+                    })}
                   </Typography>
 
                   {blocked ? (
@@ -155,18 +157,27 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                   ) : (
                     <Stack spacing={2} divider={<Divider flexItem />}>
                       <Typography variant="body2">
-                        <b>
-                          {preview.createCount} task{preview.createCount === 1 ? "" : "s"} will be created
-                        </b>
-                        {preview.firstNewRef && preview.lastNewRef
-                          ? ` as ${preview.firstNewRef} to ${preview.lastNewRef}`
-                          : ""}
-                        {preview.replaceCount > 0 ? `, ${preview.replaceCount} replaced` : ""}
-                        {preview.joinCount > 0 ? `, ${preview.joinCount} epic(s) joined` : ""}.
+                        {preview.firstNewRef && preview.lastNewRef ? (
+                          <Trans
+                            i18nKey="transfer.import.willCreateRange"
+                            count={preview.createCount}
+                            components={{
+                              b: <b />,
+                              // The refs go in as the tags' children, which React renders as
+                              // text: only numbers are interpolated into a <Trans> string.
+                              first: <span>{preview.firstNewRef}</span>,
+                              last: <span>{preview.lastNewRef}</span>,
+                            }}
+                          />
+                        ) : (
+                          <Trans i18nKey="transfer.import.willCreate" count={preview.createCount} components={{ b: <b /> }} />
+                        )}
+                        {preview.replaceCount > 0 && ` ${t("transfer.import.willReplace", { count: preview.replaceCount })}`}
+                        {preview.joinCount > 0 && ` ${t("transfer.import.willJoin", { count: preview.joinCount })}`}
                       </Typography>
 
                       {preview.sprints.length > 0 && (
-                        <Section title="Sprints">
+                        <Section title={t("transfer.import.sections.sprints")}>
                           {preview.sprints.map((s) => (
                             <Stack
                               key={s.name}
@@ -179,12 +190,15 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                               </Typography>
                               {s.existsHere ? (
                                 <>
-                                  <Chip size="small" label="join it" />
+                                  <Chip size="small" label={t("transfer.import.joinSprint")} />
                                   {/* Stated as arithmetic: 20 points becoming 34 is a different
                                       sprint, and that is a decision, not a note. */}
                                   <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                                    +{s.addedPoints} pts ({s.currentPoints ?? 0} -{">"}{" "}
-                                    {(s.currentPoints ?? 0) + s.addedPoints})
+                                    {t("transfer.import.sprintPoints", {
+                                      added: s.addedPoints,
+                                      from: s.currentPoints ?? 0,
+                                      to: (s.currentPoints ?? 0) + s.addedPoints,
+                                    })}
                                   </Typography>
                                 </>
                               ) : (
@@ -204,8 +218,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                                   }
                                   label={
                                     <Typography variant="caption">
-                                      not here - create it (otherwise these {s.itemCount} item(s) import
-                                      unassigned)
+                                      {t("transfer.import.createSprint", { count: s.itemCount })}
                                     </Typography>
                                   }
                                 />
@@ -216,11 +229,9 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                       )}
 
                       {preview.sameItems.length > 0 && (
-                        <Section title="Already here">
+                        <Section title={t("transfer.import.sections.same")}>
                           <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                            This file came from this project, so these refs are identities rather than
-                            coincidences. Replace overwrites the fields the file carries and leaves the rest
-                            alone.
+                            {t("transfer.import.sameExplain")}
                           </Typography>
                           {preview.sameItems.map((m) => (
                             <FormControlLabel
@@ -240,7 +251,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                               }
                               label={
                                 <Typography variant="body2">
-                                  Replace {m.existingRef} with “{m.title}”
+                                  {t("transfer.import.replaceItem", { ref: m.existingRef, title: m.title })}
                                 </Typography>
                               }
                             />
@@ -249,11 +260,9 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                       )}
 
                       {preview.titleMatches.length > 0 && (
-                        <Section title="Same title as an existing task">
+                        <Section title={t("transfer.import.sections.titles")}>
                           <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                            {preview.titleMatches.length} incoming task(s) share a title with something here.
-                            They are being created as new items - titles collide honestly, and merging two
-                            different tasks cannot be undone by deleting one.
+                            {t("transfer.import.titleMatches", { count: preview.titleMatches.length })}
                           </Typography>
                           {preview.titleMatches.map((m) => (
                             <Typography key={m.ref} variant="body2" sx={{ color: "text.secondary" }}>
@@ -264,7 +273,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                       )}
 
                       {preview.plugins.length > 0 && (
-                        <Section title="Plugin data">
+                        <Section title={t("transfer.import.sections.plugins")}>
                           {preview.plugins.map((p) => (
                             <Stack key={p.key} spacing={0.25}>
                               <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
@@ -272,7 +281,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                                   {p.name}
                                 </Typography>
                                 {p.installed ? (
-                                  <Chip size="small" color="success" variant="outlined" label="import" />
+                                  <Chip size="small" color="success" variant="outlined" label={t("transfer.import.pluginImport")} />
                                 ) : (
                                   <FormControlLabel
                                     control={
@@ -288,14 +297,13 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                                         }
                                       />
                                     }
-                                    label={<Typography variant="caption">keep for later</Typography>}
+                                    label={<Typography variant="caption">{t("transfer.import.keepForLater")}</Typography>}
                                   />
                                 )}
                               </Stack>
                               {!p.installed && (
                                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                                  Not installed here. Install {p.name}
-                                  {p.version ? ` ${p.version}` : ""} to use this data, or it is dropped.
+                                  {t("transfer.import.pluginMissing", { plugin: p.version ? `${p.name} ${p.version}` : p.name })}
                                 </Typography>
                               )}
                             </Stack>
@@ -304,7 +312,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                       )}
 
                       {preview.attention.length > 0 && (
-                        <Section title="Needs attention">
+                        <Section title={t("transfer.import.sections.attention")}>
                           {preview.attention.map((n) => (
                             <Stack key={n.kind + n.message} direction="row" spacing={1}>
                               <WarningAmberIcon color="warning" fontSize="small" />
@@ -323,7 +331,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={busy}>
-          {done ? "Close" : "Cancel"}
+          {done ? t("transfer.import.close") : t("common.cancel")}
         </Button>
         {!done && (
           <Button
@@ -331,7 +339,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
             onClick={confirm}
             disabled={busy || preview == null || blocked || preview.itemCount === 0}
           >
-            {importing ? "Importing…" : `Import ${preview?.itemCount ?? 0} tasks`}
+            {importing ? t("transfer.import.importing") : t("transfer.import.submit", { count: preview?.itemCount ?? 0 })}
           </Button>
         )}
       </DialogActions>

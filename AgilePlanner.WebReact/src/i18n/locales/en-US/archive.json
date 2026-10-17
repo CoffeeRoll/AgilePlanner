@@ -1,0 +1,81 @@
+{
+  "title": "Archive",
+  "reports": "Reports",
+  "intro": "Work that has left the board - and what can be brought back.",
+  "tabs": {
+    "closed": "Closed work",
+    "deleted": "Deleted",
+    "sprints": "Completed sprints"
+  },
+  "filter": {
+    "search": "Search…",
+    "type": "Type",
+    "anyType": "Any type",
+    "assignee": "Assignee",
+    "anyone": "Anyone",
+    "when": "When",
+    "anyTime": "Any time",
+    "month": "Last month",
+    "quarter": "Last 3 months",
+    "year": "Last year",
+    "sort": "Sort",
+    "sortDate": "Date",
+    "sortRef": "Ref",
+    "sortTitle": "Title",
+    "sortPoints": "Points",
+    "sortAssignee": "Assignee"
+  },
+  "count_one": "{{count}} item",
+  "count_other": "{{count}} items",
+  "showing": "showing {{count}}",
+  "health": {
+    "recent": "{{count}} this month",
+    "neverInSprint": "{{count}} never in a sprint"
+  },
+  "noneMatch_one": "The only item doesn't match these filters.",
+  "noneMatch_other": "None of the {{count}} items match these filters.",
+  "clearFilters": "Clear filters",
+  "points": "{{count}} pt",
+  "sprintFallback": "Sprint {{id}}",
+  "closed": {
+    "empty": "Nothing has been closed in this project yet.",
+    "neverInSprint": "never in a sprint",
+    "closedOn": "closed {{date}}"
+  },
+  "deleted": {
+    "permanent": "This project deletes permanently - nothing reaches this tab. Change it under Settings → General → Deleted tasks.",
+    "empty": "Nothing deleted. Deleted work items land here and can be restored.",
+    "emptyPermanent": "Nothing here - this project deletes permanently.",
+    "by": "deleted by {{name}}",
+    "plain": "deleted",
+    "restore": "Restore to the backlog",
+    "restored": "{{ref}} restored to the backlog.",
+    "restoreFailed": "Restore failed."
+  },
+  "sprints": {
+    "none": "No completed sprints yet.",
+    "search": "Search sprints…",
+    "noMatch": "No completed sprints match that search.",
+    "dates": "{{start}} – {{end}}",
+    "noDates": "No dates",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "points": "{{done}}/{{total}} pts"
+  },
+  "card": {
+    "item": "Item",
+    "points": "Points",
+    "completed": "Completed",
+    "notCompleted": "Not completed",
+    "assignee": "Assignee",
+    "description": "Description",
+    "noDescription": "No description.",
+    "comments": "Comments",
+    "noComments": "No comments.",
+    "close": "Close",
+    "cloning": "Cloning…",
+    "clone": "Clone to backlog",
+    "cloned": "“{{title}}” cloned to the backlog.",
+    "cloneFailed": "Clone failed."
+  }
+}

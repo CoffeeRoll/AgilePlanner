@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Button,
@@ -43,6 +44,7 @@ export default function ExportTasksDialog({ projectId, label, scope, onClose }: 
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useTranslation();
   const { data: count } = useGetTaskExportCountQuery({ projectId, params: exportScopeParams(scope) });
 
   const minimal = options.mode === "minimal";
@@ -53,7 +55,7 @@ export default function ExportTasksDialog({ projectId, label, scope, onClose }: 
     setError(null);
     downloadTaskExport(projectId, scope, options)
       .then(onClose)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : "The export could not be produced."))
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : t("transfer.export.failed")))
       .finally(() => setBusy(false));
   };
 
@@ -76,10 +78,10 @@ export default function ExportTasksDialog({ projectId, label, scope, onClose }: 
     <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
       <DialogTitle>
         <Stack direction="row" spacing={2} sx={{ alignItems: "baseline", justifyContent: "space-between" }}>
-          <span>Export - {label}</span>
+          <span>{t("transfer.export.title", { scope: label })}</span>
           {count && (
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {count.count} item{count.count === 1 ? "" : "s"}
+              {t("transfer.export.items", { count: count.count })}
             </Typography>
           )}
         </Stack>
@@ -88,14 +90,13 @@ export default function ExportTasksDialog({ projectId, label, scope, onClose }: 
         <Stack spacing={2}>
           {count && !count.withinLimit && (
             <Alert severity="warning">
-              An import accepts at most {count.limit} items, and this selection holds {count.count}. Export it
-              a sprint or an epic at a time.
+              {t("transfer.export.overLimit", { limit: count.limit, count: count.count })}
             </Alert>
           )}
           {error && <Alert severity="error">{error}</Alert>}
 
           <div>
-            <Typography variant="subtitle2">Mode</Typography>
+            <Typography variant="subtitle2">{t("transfer.export.mode")}</Typography>
             <RadioGroup
               value={options.mode}
               onChange={(e) => set({ mode: e.target.value as TaskExportOptions["mode"] })}
@@ -103,12 +104,12 @@ export default function ExportTasksDialog({ projectId, label, scope, onClose }: 
               <FormControlLabel
                 value="full"
                 control={<Radio size="small" />}
-                label="Full - everything, for a backup or a move"
+                label={t("transfer.export.full")}
               />
               <FormControlLabel
                 value="minimal"
                 control={<Radio size="small" />}
-                label="Minimal - type, title and description only"
+                label={t("transfer.export.minimal")}
               />
             </RadioGroup>
             {/* Links are refs INTO the file, so they resolve against nothing in the target and
@@ -122,39 +123,38 @@ export default function ExportTasksDialog({ projectId, label, scope, onClose }: 
                   onChange={(e) => set({ links: e.target.checked })}
                 />
               }
-              label="Include links between exported tasks"
+              label={t("transfer.export.links")}
             />
           </div>
 
           <div>
             <Typography variant="subtitle2" sx={{ color: minimal ? "text.disabled" : undefined }}>
-              Included (full mode)
+              {t("transfer.export.included")}
             </Typography>
             <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap" }}>
               {([
-                ["comments", "Comments"],
-                ["pluginData", "Plugin data"],
-                ["resources", "Resources"],
+                ["comments", t("transfer.export.comments")],
+                ["pluginData", t("transfer.export.pluginData")],
+                ["resources", t("transfer.export.resources")],
               ] as [keyof TaskExportOptions, string][]).map(included)}
             </Stack>
           </div>
 
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            Minimal exports import with nothing to decide. Full exports restore a project. The file
-            contains no project assignment, so it can be imported into any project.
+            {t("transfer.export.explain")}
           </Typography>
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={busy}>
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button
           variant="contained"
           onClick={download}
           disabled={busy || count?.withinLimit === false || count?.count === 0}
         >
-          {busy ? "Exporting…" : "Export JSON"}
+          {busy ? t("transfer.export.exporting") : t("transfer.export.submit")}
         </Button>
       </DialogActions>
     </Dialog>

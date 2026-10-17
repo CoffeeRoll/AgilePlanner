@@ -1,0 +1,35 @@
+{
+  "title": "Search",
+  "intro": "Everything you have access to. Combine the text search (title or a ref like AGP-42) with filters, and sort the results.",
+  "placeholder": "Search by title or ref…",
+  "filter": {
+    "project": "Project",
+    "allProjects": "All projects",
+    "type": "Type",
+    "anyType": "Any type",
+    "state": "State",
+    "statePlaceholder": "e.g. New, Closed",
+    "tag": "Tag",
+    "assignee": "Assignee"
+  },
+  "searching": "Searching…",
+  "results_one": "{{count}} result",
+  "results_other": "{{count}} results",
+  "exportNeedsProject": "Choose a project to export - an export file belongs to one project.",
+  "export_one": "Export {{count}} result",
+  "export_other": "Export {{count}} results",
+  "columns": {
+    "ref": "Ref",
+    "type": "Type",
+    "title": "Title",
+    "state": "State",
+    "priority": "Priority",
+    "assignee": "Assignee",
+    "due": "Due",
+    "created": "Created",
+    "updated": "Updated"
+  },
+  "none": "No matching items.",
+  "showMore": "Show more ({{shown}} of {{total}})",
+  "exportScope": "these search results"
+}

@@ -258,6 +258,11 @@ the app's locale through `Intl.ListFormat`. A hand-written `join(", ")` is Engli
 en-US the two print the same, so the change shows only in other locales. The guard rejects a bare
 `Intl.ListFormat` like the other formatters.
 
+**Relative times too.** `timeAgo()` built "2d ago" by hand until phase 4 moved it onto
+`Intl.RelativeTimeFormat`, narrow and always numeric, which in en-US prints exactly the same
+("5m ago", "1d ago", never "yesterday"). Intl has no "just now", so that one is in the
+catalog.
+
 **Not covered: sorting.** `localeCompare` (22 calls) still sorts in the browser's locale. It waits
 for a second locale, where a difference in order can actually be seen and checked.
 
@@ -462,9 +467,10 @@ gets tested:
    (both done)
 6. Epics, the timeline and programs, in three changes: the epic pages, the timeline, then
    programs (all done)
-7. Requirements
-8. Test plans and runs
-9. Reports, the archive, import and export
+7. Requirements (done)
+8. Test plans and runs (done)
+9. Reports, the archive, import and export, with search (done). Steps 7 to 9 went as one
+   change, a commit per step
 10. Project settings
 11. System settings and plugins
 
@@ -488,15 +494,19 @@ rather than code fixing the bold part first and the rest after. Only numbers are
 such a string: user text could be read as markup.
 
 A component with no words of its own, like the program timeline's icon, is a self-closing tag
-(`<icon/>`). A tag that wraps words must not be named after an HTML void element such as `link`,
+(`<icon/>`). The same kind of tag carries text that has to sit inside such a sentence, like the
+import preview's card refs: the component brings the text as its children
+(`first: <span>{ref}</span>`), and React renders children as text, so it can never be read as
+markup. A tag that wraps words must not be named after an HTML void element such as `link`,
 `img` or `br`: `<Trans>` parses tags as HTML does, closes those on the spot, and leaves the words
 outside. The timeline's first draft did exactly that with `<link>`; `catalog.test.ts` checks for
 it now.
 
-**Exported files follow their reader.** The program report's CSV is read by people in a
-spreadsheet and never imported back, so its column headers are translated; its file name stays
-as it is. A file the app reads back in is a different case, settled with import and export in
-step 9.
+**Exported files follow their reader.** The program and sprint report CSVs are read by people in
+a spreadsheet and never imported back, so their column headers are translated; their file names
+stay as they are. The task export, which the app does read back in, is JSON whose field names
+are a format rather than text, so a file exported in one language imports in any other. Only
+the dialogs around it are translated.
 
 ## 9. Rejected
 

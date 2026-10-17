@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { exportOptionParams, exportScopeParams, filenameFrom } from "./taskTransfer";
+import { exportOptionParams, exportScopeParams, filenameFrom, importResultText } from "./taskTransfer";
+import type { ImportResultDto } from "./types";
 
 describe("exportScopeParams", () => {
   it("names each planning bucket by what it is", () => {
@@ -34,5 +35,31 @@ describe("filenameFrom", () => {
     expect(filenameFrom('attachment; filename="agileplanner-agp-tasks-2026-08-11.json"'))
       .toBe("agileplanner-agp-tasks-2026-08-11.json");
     expect(filenameFrom(null)).toBeNull();
+  });
+});
+
+describe("importResultText", () => {
+  const result = (over: Partial<ImportResultDto>): ImportResultDto => ({
+    created: 0,
+    replaced: 0,
+    joined: 0,
+    cardIds: [],
+    notices: [],
+    ...over,
+  });
+
+  it("says what the import did, a sentence per part", () => {
+    expect(importResultText(result({ created: 3, firstRef: "AP-10", lastRef: "AP-12", replaced: 1, joined: 2 }))).toBe(
+      "Imported 3 tasks as AP-10 to AP-12. 1 existing task replaced. 2 epics joined.",
+    );
+    expect(importResultText(result({ created: 1 }))).toBe("Imported 1 task.");
+  });
+
+  /** The server's notices end in a full stop of their own; joining with ". " printed a second one. */
+  it("adds no stop of its own after a server notice", () => {
+    const notice = { kind: "link", message: "2 link(s) point outside this file and were dropped.", count: 2 };
+    const text = importResultText(result({ created: 2, notices: [notice] }));
+    expect(text).toBe("Imported 2 tasks. 2 link(s) point outside this file and were dropped.");
+    expect(text).not.toContain("..");
   });
 });

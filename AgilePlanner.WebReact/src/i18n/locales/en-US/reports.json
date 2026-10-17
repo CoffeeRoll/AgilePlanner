@@ -1,0 +1,82 @@
+{
+  "title": "Reports",
+  "exportCsv": "Export CSV",
+  "chartMeasure": "Chart measure",
+  "sprint": "Sprint",
+  "noSprints": "No sprints",
+  "sprintActive": "{{name}} (active)",
+  "sprintCompleted": "{{name}} (completed)",
+  "pickSprint": "Select a sprint to see its report.",
+  "stats": {
+    "committed": "Committed",
+    "completed": "Completed",
+    "remaining": "Remaining",
+    "progress": "Progress"
+  },
+  "amountPoints": "{{value}} pts",
+  "amountTasks": "{{value}} tasks",
+  "percent": "{{value}}%",
+  "tabs": {
+    "burndown": "Burndown",
+    "burnup": "Burnup",
+    "velocity": "Velocity"
+  },
+  "series": {
+    "ideal": "Ideal",
+    "remainingPoints": "Remaining (pts)",
+    "remainingTasks": "Remaining (tasks)",
+    "completedPoints": "Completed (pts)",
+    "completedTasks": "Completed (tasks)",
+    "scope": "Scope",
+    "committedPoints": "Committed points"
+  },
+  "needDates": {
+    "burndown": "Set the sprint's start and end dates to see the burndown chart.",
+    "burnup": "Set the sprint's start and end dates to see the burnup chart."
+  },
+  "velocityCaption": "Committed points by completed sprint",
+  "velocityEmpty": "Velocity appears once at least one sprint has been completed.",
+  "completedItems": "Completed items",
+  "noneCompleted": "No items have been completed in this sprint.",
+  "columns": {
+    "ref": "Ref",
+    "item": "Item",
+    "type": "Type",
+    "assignee": "Assignee",
+    "points": "Points",
+    "completed": "Completed"
+  },
+  "notCompleted": "Not completed ({{count}})",
+  "pointsShort": "{{count}} pt",
+  "scope": {
+    "title": "Scope changes",
+    "addedSummary": "+{{count}} added ({{points}} pts)",
+    "removedSummary": "−{{count}} removed ({{points}} pts)",
+    "none": "No scope changes recorded - nothing was added to or removed from this sprint while it was active.",
+    "columns": {
+      "when": "When",
+      "change": "Change",
+      "card": "Card"
+    },
+    "added": "Added",
+    "removed": "Removed"
+  },
+  "csv": {
+    "title": "Sprint report",
+    "project": "Project",
+    "measure": "Measure",
+    "points": "points",
+    "tasks": "tasks",
+    "day": "Day",
+    "items": "Sprint items",
+    "columns": {
+      "ref": "Ref",
+      "title": "Title",
+      "type": "Type",
+      "state": "State",
+      "assignee": "Assignee",
+      "points": "Points",
+      "completedAt": "Completed at"
+    }
+  }
+}

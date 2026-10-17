@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
@@ -71,6 +72,7 @@ export default function ArchivePage() {
   const projectId = Number(useParams().projectId);
   const [params, setParams] = useSearchParams();
   const { data: project } = useGetProjectQuery(projectId);
+  const { t } = useTranslation();
 
   const tab = (TABS.includes(params.get("tab") as ArchiveTab) ? params.get("tab") : "closed") as ArchiveTab;
   const setTab = (next: ArchiveTab) => {
@@ -88,7 +90,7 @@ export default function ArchivePage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   return (
@@ -102,10 +104,10 @@ export default function ArchivePage() {
           flexWrap: "wrap",
           gap: 1
         }}>
-        <Typography variant="h4">Archive</Typography>
+        <Typography variant="h4">{t("archive.title")}</Typography>
         {project.enableReports && (
           <Button startIcon={<BarChartIcon />} component={RouterLink} to={`/projects/${projectId}/reports`}>
-            Reports
+            {t("archive.reports")}
           </Button>
         )}
       </Stack>
@@ -115,7 +117,7 @@ export default function ArchivePage() {
           color: "text.secondary",
           mb: 2
         }}>
-        Work that has left the board - and what can be brought back.
+        {t("archive.intro")}
       </Typography>
 
       <Tabs
@@ -125,17 +127,17 @@ export default function ArchivePage() {
         allowScrollButtonsMobile
         sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}
       >
-        <Tab value="closed" label="Closed work" />
+        <Tab value="closed" label={t("archive.tabs.closed")} />
         <Tab
           value="deleted"
           label={
             <Badge badgeContent={deleted.length} color="default" sx={{ pr: deleted.length ? 2 : 0 }}>
-              Deleted
+              {t("archive.tabs.deleted")}
             </Badge>
           }
         />
         {/* A project without sprints has nothing to show here, but still has an Archive. */}
-        {project.enableSprints && <Tab value="sprints" label="Completed sprints" />}
+        {project.enableSprints && <Tab value="sprints" label={t("archive.tabs.sprints")} />}
       </Tabs>
 
       {tab === "closed" && <ClosedTab projectId={projectId} canEdit={canEditProject(project)} />}
@@ -170,6 +172,7 @@ function ArchiveList({
   onOpen: (card: CardDto) => void;
 }) {
   const [o, setO] = useState<ArchiveBrowseOptions>(emptyArchiveOptions);
+  const { t } = useTranslation();
   const set = (patch: Partial<ArchiveBrowseOptions>) => setO((prev) => ({ ...prev, ...patch }));
 
   const facets = useMemo(() => archiveFacets(cards), [cards]);
@@ -198,7 +201,7 @@ function ArchiveList({
         }}>
         <TextField
           size="small"
-          placeholder="Search…"
+          placeholder={t("archive.filter.search")}
           value={o.search}
           onChange={(e) => set({ search: e.target.value })}
           sx={{ minWidth: 180, flexGrow: 1 }}
@@ -206,27 +209,27 @@ function ArchiveList({
         <TextField
           select
           size="small"
-          label="Type"
+          label={t("archive.filter.type")}
           value={o.type}
           onChange={(e) => set({ type: e.target.value })}
           sx={{ minWidth: 120 }}
         >
-          <MenuItem value="">Any type</MenuItem>
-          {facets.types.map((t) => (
-            <MenuItem key={t.id} value={String(t.id)}>
-              {t.name}
+          <MenuItem value="">{t("archive.filter.anyType")}</MenuItem>
+          {facets.types.map((type) => (
+            <MenuItem key={type.id} value={String(type.id)}>
+              {type.name}
             </MenuItem>
           ))}
         </TextField>
         <TextField
           select
           size="small"
-          label="Assignee"
+          label={t("archive.filter.assignee")}
           value={o.assignee}
           onChange={(e) => set({ assignee: e.target.value })}
           sx={{ minWidth: 140 }}
         >
-          <MenuItem value="">Anyone</MenuItem>
+          <MenuItem value="">{t("archive.filter.anyone")}</MenuItem>
           {facets.assignees.map((a) => (
             <MenuItem key={a} value={a}>
               {a}
@@ -236,29 +239,29 @@ function ArchiveList({
         <TextField
           select
           size="small"
-          label="When"
+          label={t("archive.filter.when")}
           value={o.when}
           onChange={(e) => set({ when: e.target.value as ArchiveWhen })}
           sx={{ minWidth: 140 }}
         >
-          <MenuItem value="any">Any time</MenuItem>
-          <MenuItem value="month">Last month</MenuItem>
-          <MenuItem value="quarter">Last 3 months</MenuItem>
-          <MenuItem value="year">Last year</MenuItem>
+          <MenuItem value="any">{t("archive.filter.anyTime")}</MenuItem>
+          <MenuItem value="month">{t("archive.filter.month")}</MenuItem>
+          <MenuItem value="quarter">{t("archive.filter.quarter")}</MenuItem>
+          <MenuItem value="year">{t("archive.filter.year")}</MenuItem>
         </TextField>
         <TextField
           select
           size="small"
-          label="Sort"
+          label={t("archive.filter.sort")}
           value={o.sort}
           onChange={(e) => set({ sort: e.target.value as ArchiveSortKey })}
           sx={{ minWidth: 130 }}
         >
-          <MenuItem value="when">Date</MenuItem>
-          <MenuItem value="ref">Ref</MenuItem>
-          <MenuItem value="title">Title</MenuItem>
-          <MenuItem value="points">Points</MenuItem>
-          <MenuItem value="assignee">Assignee</MenuItem>
+          <MenuItem value="when">{t("archive.filter.sortDate")}</MenuItem>
+          <MenuItem value="ref">{t("archive.filter.sortRef")}</MenuItem>
+          <MenuItem value="title">{t("archive.filter.sortTitle")}</MenuItem>
+          <MenuItem value="points">{t("archive.filter.sortPoints")}</MenuItem>
+          <MenuItem value="assignee">{t("archive.filter.sortAssignee")}</MenuItem>
         </TextField>
       </Stack>
 
@@ -274,8 +277,8 @@ function ArchiveList({
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>
-          {health.total} item{health.total === 1 ? "" : "s"}
-          {isFiltering(o) && ` · showing ${shown.length}`}
+          {t("archive.count", { count: health.total })}
+          {isFiltering(o) && ` · ${t("archive.showing", { count: shown.length })}`}
         </Typography>
         <Typography
           variant="body2"
@@ -284,7 +287,7 @@ function ArchiveList({
             color: "text.secondary",
             cursor: "pointer"
           }}>
-          {health.recent} this month
+          {t("archive.health.recent", { count: health.recent })}
         </Typography>
         {showSprintColumn && (
           <Typography
@@ -293,7 +296,7 @@ function ArchiveList({
             sx={{ cursor: "pointer" }}
             onClick={() => set({ neverInSprint: !o.neverInSprint })}
           >
-            {health.neverInSprint} never in a sprint
+            {t("archive.health.neverInSprint", { count: health.neverInSprint })}
           </Typography>
         )}
       </Stack>
@@ -303,10 +306,10 @@ function ArchiveList({
           <Typography gutterBottom sx={{
             color: "text.secondary"
           }}>
-            None of the {cards.length} item{cards.length === 1 ? "" : "s"} match these filters.
+            {t("archive.noneMatch", { count: cards.length })}
           </Typography>
           <Button size="small" onClick={() => setO(emptyArchiveOptions)}>
-            Clear filters
+            {t("archive.clearFilters")}
           </Button>
         </Paper>
       ) : (
@@ -328,7 +331,7 @@ function ArchiveList({
                     slotProps={{ primary: { variant: "body2", noWrap: true }, secondary: { variant: "caption" } }}
                   />
                   {c.storyPoints != null && (
-                    <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} sx={{ ml: 1 }} />
+                    <Chip size="small" variant="outlined" label={t("archive.points", { count: c.storyPoints })} sx={{ ml: 1 }} />
                   )}
                   {c.assignedUserName && (
                     <Box sx={{ ml: 1 }}>
@@ -348,6 +351,7 @@ function ArchiveList({
 /** Everything completed, whether or not it ever belonged to a sprint. */
 function ClosedTab({ projectId, canEdit }: { projectId: number; canEdit: boolean }) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { data: cards = [], isLoading } = useGetArchiveQuery({ projectId, scope: "closed" });
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
   const { clone, cloning } = useCloneCard(projectId);
@@ -356,8 +360,8 @@ function ClosedTab({ projectId, canEdit }: { projectId: number; canEdit: boolean
 
   const sprintName = useMemo(() => {
     const byId = new Map(sprints.map((s) => [s.id, s.name]));
-    return (id: number) => byId.get(id) ?? `Sprint ${id}`;
-  }, [sprints]);
+    return (id: number) => byId.get(id) ?? t("archive.sprintFallback", { id });
+  }, [sprints, t]);
 
   // Clone mints a NEW card in the backlog; the finished original stays untouched so sprint history
   // and reports keep telling the truth. That is a different act from restoring a deleted card,
@@ -366,16 +370,16 @@ function ClosedTab({ projectId, canEdit }: { projectId: number; canEdit: boolean
     setError(null);
     try {
       await clone(card);
-      setSnack(`"${card.title}" cloned to the backlog.`);
+      setSnack(t("archive.card.cloned", { title: card.title }));
     } catch (e) {
-      setError(apiErrorMessage(e, "Clone failed."));
+      setError(apiErrorMessage(e, t("archive.card.cloneFailed")));
     }
   };
 
   if (isLoading) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   return (
@@ -390,12 +394,12 @@ function ClosedTab({ projectId, canEdit }: { projectId: number; canEdit: boolean
         showSprintColumn
         // A closed card is still a live card, so its own page works.
         onOpen={(c) => navigate(cardPath(c))}
-        emptyMessage="Nothing has been closed in this project yet."
+        emptyMessage={t("archive.closed.empty")}
         renderMeta={(c) =>
           [
             cardRef(c),
-            c.sprintId != null ? sprintName(c.sprintId) : "never in a sprint",
-            c.completedAt ? `closed ${fmtDate(c.completedAt)}` : null,
+            c.sprintId != null ? sprintName(c.sprintId) : t("archive.closed.neverInSprint"),
+            c.completedAt ? t("archive.closed.closedOn", { date: fmtDate(c.completedAt) }) : null,
           ]
             .filter(Boolean)
             .join(" · ")
@@ -403,7 +407,7 @@ function ClosedTab({ projectId, canEdit }: { projectId: number; canEdit: boolean
         renderAction={
           canEdit
             ? (c) => (
-                <Tooltip title="Clone to backlog">
+                <Tooltip title={t("archive.card.clone")}>
                   <span>
                     <IconButton edge="end" size="small" disabled={cloning} onClick={() => cloneCard(c)}>
                       <ContentCopyIcon fontSize="small" />
@@ -438,6 +442,7 @@ function DeletedTab({
   archivingOn: boolean;
 }) {
   const [restore, { isLoading: restoring }] = useRestoreCardMutation();
+  const { t } = useTranslation();
   const [snack, setSnack] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // A deleted card has no page to open: every ordinary card query filters it out, so /cards/{ref}
@@ -448,9 +453,9 @@ function DeletedTab({
     setError(null);
     try {
       await restore(card.id).unwrap();
-      setSnack(`${cardRef(card)} restored to the backlog.`);
+      setSnack(t("archive.deleted.restored", { ref: cardRef(card) }));
     } catch (e) {
-      setError(apiErrorMessage(e, "Restore failed."));
+      setError(apiErrorMessage(e, t("archive.deleted.restoreFailed")));
     }
   };
 
@@ -459,8 +464,7 @@ function DeletedTab({
       {!archivingOn && (
         // "Nothing here" and "this project throws work away" must not look identical.
         <Alert severity="warning" sx={{ mb: 2 }}>
-          This project deletes permanently - nothing reaches this tab. Change it under Settings →
-          General → Deleted tasks.
+          {t("archive.deleted.permanent")}
         </Alert>
       )}
       {error && (
@@ -471,17 +475,13 @@ function DeletedTab({
       <ArchiveList
         cards={cards}
         onOpen={setViewing}
-        emptyMessage={
-          archivingOn
-            ? "Nothing deleted. Deleted work items land here and can be restored."
-            : "Nothing here - this project deletes permanently."
-        }
+        emptyMessage={archivingOn ? t("archive.deleted.empty") : t("archive.deleted.emptyPermanent")}
         renderMeta={(c) =>
           [
             cardRef(c),
             // No name for rows deleted before the audit trail existed: say "deleted" plainly
             // rather than attributing it to someone who may not have done it.
-            c.deletedByName ? `deleted by ${c.deletedByName}` : "deleted",
+            c.deletedByName ? t("archive.deleted.by", { name: c.deletedByName }) : t("archive.deleted.plain"),
             c.deletedAt ? timeAgo(c.deletedAt) : null,
           ]
             .filter(Boolean)
@@ -490,7 +490,7 @@ function DeletedTab({
         renderAction={
           canEdit
             ? (c) => (
-                <Tooltip title="Restore to the backlog">
+                <Tooltip title={t("archive.deleted.restore")}>
                   <span>
                     <IconButton edge="end" size="small" disabled={restoring} onClick={() => restoreCard(c)}>
                       <RestoreFromTrashIcon fontSize="small" />
@@ -525,6 +525,7 @@ function SprintsTab({ projectId }: { projectId: number }) {
   const { data: sprints = [], isLoading } = useGetSprintsQuery(projectId);
   const [search, setSearch] = useState("");
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const completed = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -537,13 +538,13 @@ function SprintsTab({ projectId }: { projectId: number }) {
   if (isLoading) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
   if (sprints.filter((s) => s.status === SprintStatus.Completed).length === 0) {
     return (
       <Typography sx={{
         color: "text.secondary"
-      }}>No completed sprints yet.</Typography>
+      }}>{t("archive.sprints.none")}</Typography>
     );
   }
 
@@ -551,7 +552,7 @@ function SprintsTab({ projectId }: { projectId: number }) {
     <Box>
       <TextField
         size="small"
-        placeholder="Search sprints…"
+        placeholder={t("archive.sprints.search")}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         sx={{ minWidth: 220, mb: 2 }}
@@ -559,7 +560,7 @@ function SprintsTab({ projectId }: { projectId: number }) {
       {completed.length === 0 ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>No completed sprints match that search.</Typography>
+        }}>{t("archive.sprints.noMatch")}</Typography>
       ) : (
         <Paper variant="outlined">
           <List dense disablePadding>
@@ -574,23 +575,24 @@ function SprintsTab({ projectId }: { projectId: number }) {
 }
 
 function SprintRow({ sprint, onOpen }: { sprint: SprintDto; onOpen: () => void }) {
-  const { done, total, unit } = sprintAmounts(sprint, "points");
+  const { t } = useTranslation();
+  const { done, total } = sprintAmounts(sprint, "points");
   const range =
     sprint.startDate || sprint.endDate
-      ? `${fmtDay(sprint.startDate) ?? "-"} – ${fmtDay(sprint.endDate) ?? "-"}`
-      : "No dates";
+      ? t("archive.sprints.dates", { start: fmtDay(sprint.startDate) ?? "-", end: fmtDay(sprint.endDate) ?? "-" })
+      : t("archive.sprints.noDates");
 
   return (
     <ListItem disableGutters disablePadding divider>
       <ListItemButton onClick={onOpen}>
         <ListItemText
           primary={sprint.name}
-          secondary={[range, `${sprint.itemCount} item${sprint.itemCount === 1 ? "" : "s"}`, sprint.goal]
+          secondary={[range, t("archive.sprints.items", { count: sprint.itemCount }), sprint.goal]
             .filter(Boolean)
             .join(" · ")}
           slotProps={{ primary: { sx: { fontWeight: 600 } }, secondary: { variant: "caption" } }}
         />
-        <Chip size="small" variant="outlined" label={`${done}/${total} ${unit}`} />
+        <Chip size="small" variant="outlined" label={t("archive.sprints.points", { done, total })} />
       </ListItemButton>
     </ListItem>
   );
