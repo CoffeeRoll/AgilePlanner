@@ -460,7 +460,7 @@ gets tested:
    quick-add and card markers, then the card editor (both done)
 5. Sprints and planning, in two changes: the planning page and its buckets, then the sprint pages
    (both done)
-6. Epics, the timeline and programs, in three changes: the epic pages (done), then the timeline,
+6. Epics, the timeline and programs, in three changes: the epic pages, the timeline (both done),
    then programs
 7. Requirements
 8. Test plans and runs
@@ -486,6 +486,12 @@ case, real plural forms, or, for casing, a `{{type, lowercase}}` formatter (regi
 sentence with its tags, so a translation can move the bold part where its word order needs it,
 rather than code fixing the bold part first and the rest after. Only numbers are interpolated into
 such a string: user text could be read as markup.
+
+A component with no words of its own, like the program timeline's icon, is a self-closing tag
+(`<icon/>`). A tag that wraps words must not be named after an HTML void element such as `link`,
+`img` or `br`: `<Trans>` parses tags as HTML does, closes those on the spot, and leaves the words
+outside. The timeline's first draft did exactly that with `<link>`; `catalog.test.ts` checks for
+it now.
 
 ## 9. Rejected
 

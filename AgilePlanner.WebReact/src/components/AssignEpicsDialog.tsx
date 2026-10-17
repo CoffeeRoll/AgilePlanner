@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Button,
@@ -41,6 +42,7 @@ export default function AssignEpicsDialog({
   onClose: () => void;
 }) {
   const [assign, { isLoading: saving }] = useAssignCardProgramEpicMutation();
+  const { t } = useTranslation();
   const [checked, setChecked] = useState<Set<number>>(
     () => new Set(candidates.filter((c) => c.programEpicId === programEpic.cardId).map((c) => c.cardId)),
   );
@@ -77,9 +79,11 @@ export default function AssignEpicsDialog({
     if (failed.length > 0) {
       const first = failed[0] as PromiseRejectedResult;
       setError(
-        `${failed.length} of ${changed.length} assignment(s) failed: ${
-          (first.reason as { data?: string })?.data || "unknown error"
-        }`,
+        t("timeline.assign.failed", {
+          count: changed.length,
+          failed: failed.length,
+          reason: (first.reason as { data?: string })?.data || t("timeline.assign.unknownError"),
+        }),
       );
       return;
     }
@@ -89,7 +93,7 @@ export default function AssignEpicsDialog({
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
-        Assign epics to {programEpic.projectKey}-{programEpic.number}
+        {t("timeline.assign.title", { ref: `${programEpic.projectKey}-${programEpic.number}` })}
         <Typography
           variant="caption"
           sx={{
@@ -107,7 +111,7 @@ export default function AssignEpicsDialog({
               color: "text.secondary",
               p: 2.5
             }}>
-            No epics in this program's child projects yet.
+            {t("timeline.assign.none")}
           </Typography>
         ) : (
           <List dense disablePadding sx={{ maxHeight: 420, overflow: "auto" }}>
@@ -119,14 +123,14 @@ export default function AssignEpicsDialog({
                     const elsewhere = c.programEpicId != null && c.programEpicId !== programEpic.cardId;
                     const range =
                       c.startDate || c.dueDate
-                        ? `${dayLabel(c.startDate) ?? "…"} – ${dayLabel(c.dueDate) ?? "…"}`
-                        : "unscheduled";
+                        ? t("timeline.assign.dates", { start: dayLabel(c.startDate) ?? "…", end: dayLabel(c.dueDate) ?? "…" })
+                        : t("timeline.assign.unscheduled");
                     return (
                       <ListItem key={c.cardId} disablePadding>
                         <ListItemButton
                           onClick={() => toggle(c.cardId)}
                           disabled={saving}
-                          aria-label={`${checked.has(c.cardId) ? "Unassign" : "Assign"} ${c.projectKey}-${c.number} ${c.title}`}
+                          aria-label={t(checked.has(c.cardId) ? "timeline.assign.unassignItem" : "timeline.assign.assignItem", { ref: `${c.projectKey}-${c.number}`, title: c.title })}
                         >
                           <ListItemIcon sx={{ minWidth: 36 }}>
                             <Checkbox edge="start" size="small" checked={checked.has(c.cardId)} tabIndex={-1} disableRipple />
@@ -139,7 +143,7 @@ export default function AssignEpicsDialog({
                                 <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
                                   {c.projectKey}-{c.number} · {c.title}
                                 </Typography>
-                                {elsewhere && <Chip size="small" variant="outlined" label="under another Program Epic" />}
+                                {elsewhere && <Chip size="small" variant="outlined" label={t("timeline.assign.elsewhere")} />}
                               </Stack>
                             }
                             secondary={range}
@@ -160,9 +164,9 @@ export default function AssignEpicsDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{t("common.cancel")}</Button>
         <Button variant="contained" onClick={save} disabled={saving || changed.length === 0}>
-          {saving ? "Assigning…" : changed.length > 0 ? `Apply ${changed.length} change${changed.length === 1 ? "" : "s"}` : "Apply"}
+          {saving ? t("timeline.assign.saving") : changed.length > 0 ? t("timeline.assign.applyChanges", { count: changed.length }) : t("timeline.assign.apply")}
         </Button>
       </DialogActions>
     </Dialog>

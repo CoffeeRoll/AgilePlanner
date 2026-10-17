@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Box,
@@ -42,6 +43,7 @@ export default function TimelineItemDialog({
   canEdit: boolean;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const isCreate = card == null;
   const type = card?.type ?? createType ?? CardType.ProgramEpic;
   const isMilestone = type === CardType.Milestone;
@@ -109,7 +111,7 @@ export default function TimelineItemDialog({
       }
       onClose();
     } catch (e) {
-      setError((e as { data?: string })?.data || "Couldn't save.");
+      setError((e as { data?: string })?.data || t("timeline.item.saveFailed"));
     }
   };
 
@@ -118,16 +120,16 @@ export default function TimelineItemDialog({
       await deleteCard(card!.id).unwrap();
       onClose();
     } catch (e) {
-      setError((e as { data?: string })?.data || "Couldn't delete.");
+      setError((e as { data?: string })?.data || t("timeline.item.deleteFailed"));
     }
   };
 
-  const label = isMilestone ? "Milestone" : "Program Epic";
+  const typeName = isMilestone ? t("timeline.item.milestone") : t("timeline.item.programEpic");
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
-        {isCreate ? `New ${label}` : card?.title}
+        {isCreate ? (isMilestone ? t("timeline.item.newMilestone") : t("timeline.item.newProgramEpic")) : card?.title}
         {!isCreate && (
           <Typography
             variant="caption"
@@ -135,7 +137,7 @@ export default function TimelineItemDialog({
               color: "text.secondary",
               display: "block"
             }}>
-            {card?.projectKey}-{card?.number} · {label}
+            {card?.projectKey}-{card?.number} · {typeName}
           </Typography>
         )}
       </DialogTitle>
@@ -144,7 +146,7 @@ export default function TimelineItemDialog({
           mt: 1
         }}>
           <TextField
-            label="Title"
+            label={t("timeline.item.title")}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             autoFocus
@@ -155,13 +157,13 @@ export default function TimelineItemDialog({
           {offersParentEpic && (
             <TextField
               select
-              label="Parent Program Epic"
+              label={t("timeline.item.parent")}
               value={programEpicId}
               onChange={(e) => setProgramEpicId(e.target.value)}
               disabled={readOnly}
-              helperText={`Optional - when set, dates must fall within the parent's range (${project?.parentProjectName ?? "parent program"}).`}
+              helperText={project?.parentProjectName ? t("timeline.item.parentHint", { program: project.parentProjectName }) : t("timeline.item.parentHintUnnamed")}
             >
-              <MenuItem value="">None</MenuItem>
+              <MenuItem value="">{t("common.none")}</MenuItem>
               {parentProgramEpics.map((pe) => (
                 <MenuItem key={pe.id} value={String(pe.id)}>
                   {pe.projectKey}-{pe.number} · {pe.title}
@@ -172,7 +174,7 @@ export default function TimelineItemDialog({
 
           {isMilestone ? (
             <TextField
-              label="Date"
+              label={t("timeline.item.date")}
               type="date"
               slotProps={{ inputLabel: { shrink: true } }}
               value={dueDate}
@@ -182,7 +184,7 @@ export default function TimelineItemDialog({
           ) : (
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               <TextField
-                label="Start date"
+                label={t("timeline.item.startDate")}
                 type="date"
                 slotProps={{ inputLabel: { shrink: true } }}
                 value={startDate}
@@ -191,14 +193,14 @@ export default function TimelineItemDialog({
                 sx={{ flex: 1 }}
               />
               <TextField
-                label="Due date"
+                label={t("timeline.item.dueDate")}
                 type="date"
                 slotProps={{ inputLabel: { shrink: true } }}
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
                 disabled={readOnly}
                 error={Boolean(startDate && dueDate && dueDate < startDate)}
-                helperText={startDate && dueDate && dueDate < startDate ? "Due date is before the start date." : undefined}
+                helperText={startDate && dueDate && dueDate < startDate ? t("timeline.item.dueBeforeStart") : undefined}
                 sx={{ flex: 1 }}
               />
             </Stack>
@@ -214,25 +216,25 @@ export default function TimelineItemDialog({
               <Stack direction="row" spacing={1} sx={{
                 alignItems: "center"
               }}>
-                <Typography variant="body2">Delete?</Typography>
+                <Typography variant="body2">{t("timeline.item.confirmDelete")}</Typography>
                 <Button size="small" color="error" onClick={remove}>
-                  Yes
+                  {t("timeline.item.yes")}
                 </Button>
                 <Button size="small" onClick={() => setConfirmingDelete(false)}>
-                  No
+                  {t("timeline.item.no")}
                 </Button>
               </Stack>
             ) : (
               <Button size="small" color="error" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmingDelete(true)}>
-                Delete
+                {t("common.delete")}
               </Button>
             )}
           </Box>
         )}
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={onClose}>{t("timeline.item.close")}</Button>
         {!readOnly && (
           <Button variant="contained" onClick={save} disabled={creating || updating || !title.trim()}>
-            {isCreate ? "Create" : "Save"}
+            {isCreate ? t("timeline.item.create") : t("common.save")}
           </Button>
         )}
       </DialogActions>

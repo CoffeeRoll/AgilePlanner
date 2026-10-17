@@ -19,4 +19,22 @@ describe("Trans with the catalog", () => {
     expect(render(1)).toBe("<b>1 unfinished item (8 pts)</b> will return to the backlog for re-planning.");
     expect(render(3)).toBe("<b>3 unfinished items (8 pts)</b> will return to the backlog for re-planning.");
   });
+
+  /** A component mid-sentence: one that wraps the catalog's words, and one with none of its own. */
+  it("puts a link or an icon where the sentence says", () => {
+    const link = renderToStaticMarkup(
+      <I18nextProvider i18n={i18n}>
+        <Trans i18nKey="timeline.disabledAdmin" components={{ a: <a href="/settings" /> }} />
+      </I18nextProvider>,
+    );
+    expect(link).toContain('Enable it under <a href="/settings">Settings');
+    expect(link).toContain("Features</a>.");
+
+    const icon = renderToStaticMarkup(
+      <I18nextProvider i18n={i18n}>
+        <Trans i18nKey="timeline.program.introAssign" components={{ icon: <i /> }} />
+      </I18nextProvider>,
+    );
+    expect(icon).toContain(" <i></i> button to assign child-project epics");
+  });
 });

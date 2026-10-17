@@ -24,6 +24,9 @@ describe("pseudoize", () => {
     expect(named).toContain("<strong>");
     expect(named).toContain("</strong>");
     expect(named).toContain(`i${ACUTE}te${ACUTE}ms`);
+    // A self-closing tag, which places a component with no words of its own: the program
+    // timeline's icon.
+    expect(pseudoize("use the <icon/> button")).toContain("<icon/>");
   });
 
   it("pads in proportion, as a longer language would", () => {
