@@ -1,0 +1,73 @@
+{
+  "title": "Epics",
+  "intro": "Themes of work. Create epics and assign work to them on the planning page.",
+  "planWork": "Plan work",
+  "none": "No epics yet - create one on the planning page.",
+  "search": "Search epics…",
+  "status": {
+    "label": "Status",
+    "open": "Open",
+    "any": "Any status"
+  },
+  "contents": {
+    "label": "Contents",
+    "any": "Any contents",
+    "work": "Has open work",
+    "empty": "Empty"
+  },
+  "sort": {
+    "label": "Sort",
+    "due": "Due date",
+    "ref": "Ref",
+    "title": "Title",
+    "progress": "Progress",
+    "items": "Items",
+    "updated": "Recently updated"
+  },
+  "view": {
+    "label": "View mode",
+    "table": "Table view",
+    "cards": "Card view"
+  },
+  "count_one": "{{count}} epic",
+  "count_other": "{{count}} epics",
+  "health": {
+    "open": "{{count}} open",
+    "overdue": "{{count}} overdue",
+    "empty": "{{count}} empty"
+  },
+  "noMatch": "No epics match these filters.",
+  "noneToShow": "No epics to show.",
+  "clearFilters": "Clear filters",
+  "columns": {
+    "ref": "Ref",
+    "epic": "Epic",
+    "status": "Status",
+    "dates": "Dates",
+    "items": "Items",
+    "progress": "Progress"
+  },
+  "dates": "{{start}} – {{end}}",
+  "overdue": "overdue",
+  "progressPoints": "{{done}}/{{total}} pts",
+  "progressTasks": "{{done}}/{{total}} tasks",
+  "empty": "empty",
+  "items_one": "{{count}} item",
+  "items_other": "{{count}} items",
+  "noEpic": {
+    "title": "No epic",
+    "description": "Work not assigned to any epic"
+  },
+  "detail": {
+    "notFound": "That epic couldn't be found.",
+    "openCard": "Open card",
+    "percent": "{{value}}%",
+    "doneOfPoints": "{{done}}/{{total}} pts done",
+    "doneOfTasks": "{{done}}/{{total}} tasks done",
+    "stateCount": "{{count}} {{state}}",
+    "work": "Work in this epic ({{count}})",
+    "unassignedWork": "Unassigned work ({{count}})",
+    "empty": "Nothing assigned to this epic yet - assign work on the planning page.",
+    "emptyUnassigned": "Every work item belongs to an epic."
+  }
+}
