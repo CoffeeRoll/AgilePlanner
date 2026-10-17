@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import {
   Alert,
@@ -36,11 +37,12 @@ export default function ProgramReportsPage() {
   const programId = Number(useParams().projectId);
   const { data: project } = useGetProjectQuery(programId);
   const { data: report, isLoading, isError } = useGetProgramReportQuery(programId);
+  const { t } = useTranslation();
 
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   const rows = report?.rows ?? [];
@@ -65,10 +67,23 @@ export default function ProgramReportsPage() {
       r.nextMilestoneDate ? fmtCalendarDay(r.nextMilestoneDate) : "",
     ];
     downloadCsv(`${report.programKey}-report.csv`, [
-      ["Program report", report.programName],
+      [t("programs.reports.csv.title"), report.programName],
       [],
-      ["Key", "Name", "Tasks done", "Tasks total", "Epics done", "Epics total", "Epics overdue", "Milestones done", "Milestones total", "Milestones overdue", "Next milestone", "Next milestone date"],
-      rowOf(report.own, `${report.programKey} (program)`),
+      [
+        t("programs.reports.csv.key"),
+        t("programs.reports.csv.name"),
+        t("programs.reports.csv.tasksDone"),
+        t("programs.reports.csv.tasksTotal"),
+        t("programs.reports.csv.epicsDone"),
+        t("programs.reports.csv.epicsTotal"),
+        t("programs.reports.csv.epicsOverdue"),
+        t("programs.reports.csv.milestonesDone"),
+        t("programs.reports.csv.milestonesTotal"),
+        t("programs.reports.csv.milestonesOverdue"),
+        t("programs.reports.csv.nextMilestone"),
+        t("programs.reports.csv.nextMilestoneDate"),
+      ],
+      rowOf(report.own, t("programs.reports.csv.programRow", { key: report.programKey })),
       ...report.rows.map((r) => rowOf(r)),
     ]);
   };
@@ -84,16 +99,16 @@ export default function ProgramReportsPage() {
           flexWrap: "wrap",
           gap: 1
         }}>
-        <Typography variant="h4">{project.name} reports</Typography>
+        <Typography variant="h4">{t("programs.reports.title", { name: project.name })}</Typography>
         <Stack direction="row" spacing={1}>
           <Button size="small" startIcon={<FileDownloadIcon />} onClick={exportCsv} disabled={!report}>
-            Export CSV
+            {t("programs.reports.exportCsv")}
           </Button>
           <Button size="small" startIcon={<ViewTimelineIcon />} component={RouterLink} to={`/projects/${programId}/timeline`}>
-            Timeline
+            {t("programs.links.timeline")}
           </Button>
           <Button size="small" startIcon={<SpaceDashboardIcon />} component={RouterLink} to={`/projects/${programId}/dashboard`}>
-            Dashboard
+            {t("programs.links.dashboard")}
           </Button>
         </Stack>
       </Stack>
@@ -103,24 +118,23 @@ export default function ProgramReportsPage() {
           color: "text.secondary",
           mb: 2
         }}>
-        Per-project health across the program. Each row aggregates that child's whole subtree;
-        anything past due and not complete counts as overdue.
+        {t("programs.reports.intro")}
       </Typography>
 
       {isError ? (
-        <Alert severity="warning">This program's report couldn't be loaded.</Alert>
+        <Alert severity="warning">{t("programs.reports.loadFailed")}</Alert>
       ) : isLoading || !report ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>{t("common.loading")}</Typography>
       ) : (
         <Stack spacing={2}>
           {totalOverdue > 0 ? (
             <Alert severity="error" icon={<WarningAmberIcon />}>
-              {totalOverdue} item{totalOverdue === 1 ? " is" : "s are"} behind schedule across the program.
+              {t("programs.reports.behind", { count: totalOverdue })}
             </Alert>
           ) : (
-            <Alert severity="success">Nothing is behind schedule.</Alert>
+            <Alert severity="success">{t("programs.reports.onSchedule")}</Alert>
           )}
 
           {/* The program's own plan (Program Epics + program milestones). */}
@@ -129,13 +143,13 @@ export default function ProgramReportsPage() {
               <Typography variant="subtitle2" gutterBottom sx={{
                 color: "text.secondary"
               }}>
-                Program plan
+                {t("programs.reports.plan")}
               </Typography>
               <Stack direction="row" spacing={3} useFlexGap sx={{
                 flexWrap: "wrap"
               }}>
-                <CountStat label="Program Epics complete" done={own.completedEpics} total={own.totalEpics} overdue={own.overdueEpics} />
-                <CountStat label="Program milestones complete" done={own.completedMilestones} total={own.totalMilestones} overdue={own.overdueMilestones} />
+                <CountStat kind="epics" done={own.completedEpics} total={own.totalEpics} overdue={own.overdueEpics} />
+                <CountStat kind="milestones" done={own.completedMilestones} total={own.totalMilestones} overdue={own.overdueMilestones} />
                 {own.nextMilestoneTitle && (
                   <NextMilestone title={own.nextMilestoneTitle} date={own.nextMilestoneDate} overdue={own.nextMilestoneOverdue} />
                 )}
@@ -151,17 +165,17 @@ export default function ProgramReportsPage() {
                   color: "text.secondary",
                   p: 2.5
                 }}>
-                No child projects yet - add some in the program's settings.
+                {t("programs.reports.noChildren")}
               </Typography>
             ) : (
               <Table size="small">
                 <TableHead>
                   <TableRow>
-                    <TableCell>Project</TableCell>
-                    <TableCell sx={{ minWidth: 220 }}>Tasks</TableCell>
-                    <TableCell align="center">Epics</TableCell>
-                    <TableCell align="center">Milestones</TableCell>
-                    <TableCell>Next milestone</TableCell>
+                    <TableCell>{t("programs.reports.columns.project")}</TableCell>
+                    <TableCell sx={{ minWidth: 220 }}>{t("programs.reports.columns.tasks")}</TableCell>
+                    <TableCell align="center">{t("programs.reports.columns.epics")}</TableCell>
+                    <TableCell align="center">{t("programs.reports.columns.milestones")}</TableCell>
+                    <TableCell>{t("programs.reports.columns.nextMilestone")}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -179,6 +193,7 @@ export default function ProgramReportsPage() {
 }
 
 function ReportRow({ row }: { row: ProgramReportRowDto }) {
+  const { t } = useTranslation();
   const taskPct = pct(row.doneTasks, row.totalTasks);
   return (
     <TableRow hover>
@@ -211,7 +226,7 @@ function ReportRow({ row }: { row: ProgramReportRowDto }) {
               color: "text.secondary",
               whiteSpace: "nowrap"
             }}>
-            {row.doneTasks}/{row.totalTasks} ({taskPct}%)
+            {t("programs.reports.taskProgress", { done: row.doneTasks, total: row.totalTasks, pct: taskPct })}
           </Typography>
         </Stack>
       </TableCell>
@@ -236,7 +251,8 @@ function ReportRow({ row }: { row: ProgramReportRowDto }) {
   );
 }
 
-function CountCell({ done, total, overdue, kind }: { done: number; total: number; overdue: number; kind: string }) {
+function CountCell({ done, total, overdue, kind }: { done: number; total: number; overdue: number; kind: "epic" | "milestone" }) {
+  const { t } = useTranslation();
   if (total === 0) {
     return (
       <Typography variant="caption" sx={{
@@ -257,7 +273,7 @@ function CountCell({ done, total, overdue, kind }: { done: number; total: number
         {done}/{total}
       </Typography>
       {overdue > 0 && (
-        <Tooltip title={`${overdue} ${kind}${overdue === 1 ? "" : "s"} overdue`}>
+        <Tooltip title={t(kind === "epic" ? "programs.reports.overdueEpics" : "programs.reports.overdueMilestones", { count: overdue })}>
           <Chip size="small" color="error" icon={<WarningAmberIcon />} label={overdue} sx={{ height: 20 }} />
         </Tooltip>
       )}
@@ -265,16 +281,17 @@ function CountCell({ done, total, overdue, kind }: { done: number; total: number
   );
 }
 
-function CountStat({ label, done, total, overdue }: { label: string; done: number; total: number; overdue: number }) {
+function CountStat({ kind, done, total, overdue }: { kind: "epics" | "milestones"; done: number; total: number; overdue: number }) {
+  const { t } = useTranslation();
   if (total === 0) return null;
   return (
     <Stack direction="row" spacing={0.75} sx={{
       alignItems: "center"
     }}>
       <Typography variant="body2">
-        {done}/{total} {label.toLowerCase()}
+        {t(kind === "epics" ? "programs.reports.epicsComplete" : "programs.reports.milestonesComplete", { done, total })}
       </Typography>
-      {overdue > 0 && <Chip size="small" color="error" icon={<WarningAmberIcon />} label={`${overdue} overdue`} sx={{ height: 20 }} />}
+      {overdue > 0 && <Chip size="small" color="error" icon={<WarningAmberIcon />} label={t("programs.reports.overdueCount", { count: overdue })} sx={{ height: 20 }} />}
     </Stack>
   );
 }

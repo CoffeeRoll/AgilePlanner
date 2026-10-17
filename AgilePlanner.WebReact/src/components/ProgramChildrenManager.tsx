@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Autocomplete,
@@ -33,6 +34,7 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
   const { data: allProjects = [] } = useGetProjectsQuery();
   const [attach, { isLoading: attaching }] = useAttachProgramChildMutation();
   const [detach] = useDetachProgramChildMutation();
+  const { t } = useTranslation();
 
   const [pick, setPick] = useState<ProjectDto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
       await attach({ programId, childProjectId: pick.id }).unwrap();
       setPick(null);
     } catch (e) {
-      setError((e as { data?: string })?.data || "Couldn't add that project.");
+      setError((e as { data?: string })?.data || t("programs.children.addFailed"));
     }
   };
 
@@ -62,14 +64,14 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
     try {
       await detach({ programId, childProjectId: childId }).unwrap();
     } catch (e) {
-      setError((e as { data?: string })?.data || "Couldn't remove it.");
+      setError((e as { data?: string })?.data || t("programs.children.removeFailed"));
     }
   };
 
   return (
     <Box>
       <Typography variant="subtitle1" gutterBottom>
-        Child projects & programs
+        {t("programs.children.title")}
       </Typography>
       <Typography
         variant="body2"
@@ -77,8 +79,7 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
           color: "text.secondary",
           mb: 1.5
         }}>
-        Projects under this program follow its plan: their epics parent to Program Epics with dates
-        inside range. You can only add projects you administer.
+        {t("programs.children.intro")}
       </Typography>
 
       {error && (
@@ -91,7 +92,7 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>
-          No children yet.
+          {t("programs.children.none")}
         </Typography>
       ) : (
         <List dense disablePadding>
@@ -100,7 +101,7 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
               key={c.id}
               disableGutters
               secondaryAction={
-                <IconButton edge="end" size="small" title="Remove from program" onClick={() => remove(c.id)}>
+                <IconButton edge="end" size="small" title={t("programs.children.remove")} onClick={() => remove(c.id)}>
                   <LinkOffIcon fontSize="small" />
                 </IconButton>
               }
@@ -117,7 +118,7 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
                       label={c.key}
                     />
                     <Typography variant="body2">{c.name}</Typography>
-                    {c.type === ProjectType.Program && <Chip size="small" label="Program" />}
+                    {c.type === ProjectType.Program && <Chip size="small" label={t("programs.children.program")} />}
                   </Stack>
                 }
               />
@@ -141,11 +142,11 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
           onChange={(_, v) => setPick(v)}
           getOptionLabel={(p) => `${p.key} · ${p.name}`}
           isOptionEqualToValue={(o, v) => o.id === v.id}
-          renderInput={(params) => <TextField {...params} label="Add a project or program you administer" />}
-          noOptionsText="No eligible projects (must be an admin, and not already parented)"
+          renderInput={(params) => <TextField {...params} label={t("programs.children.pick")} />}
+          noOptionsText={t("programs.children.noOptions")}
         />
         <Button variant="contained" onClick={add} disabled={!pick || attaching}>
-          Add
+          {t("common.add")}
         </Button>
       </Stack>
     </Box>

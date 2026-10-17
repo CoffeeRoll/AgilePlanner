@@ -1,0 +1,74 @@
+{
+  "links": {
+    "timeline": "Timeline",
+    "dashboard": "Dashboard"
+  },
+  "dashboard": {
+    "title": "{{name}} dashboard",
+    "onlyPrograms": "This page is only for programs.",
+    "intro": "Progress across the program, by tasks completed.",
+    "children_one": "{{count}} direct child.",
+    "children_other": "{{count}} direct children.",
+    "noAccess": "You don't have access to this program.",
+    "overall": "Overall progress",
+    "overallTasks": "{{done}}/{{total}} tasks ({{pct}}%)",
+    "epics": "Program Epics ({{count}})",
+    "noEpics": "No Program Epics yet.",
+    "milestones": "Milestones",
+    "dates": "{{start}} – {{end}}",
+    "epicTasks": "{{done}}/{{total}} tasks"
+  },
+  "reports": {
+    "title": "{{name}} reports",
+    "exportCsv": "Export CSV",
+    "intro": "Per-project health across the program. Each row aggregates that child's whole subtree; anything past due and not complete counts as overdue.",
+    "loadFailed": "This program's report couldn't be loaded.",
+    "behind_one": "{{count}} item is behind schedule across the program.",
+    "behind_other": "{{count}} items are behind schedule across the program.",
+    "onSchedule": "Nothing is behind schedule.",
+    "plan": "Program plan",
+    "epicsComplete": "{{done}}/{{total}} program epics complete",
+    "milestonesComplete": "{{done}}/{{total}} program milestones complete",
+    "overdueCount": "{{count}} overdue",
+    "noChildren": "No child projects yet - add some in the program's settings.",
+    "columns": {
+      "project": "Project",
+      "tasks": "Tasks",
+      "epics": "Epics",
+      "milestones": "Milestones",
+      "nextMilestone": "Next milestone"
+    },
+    "taskProgress": "{{done}}/{{total}} ({{pct}}%)",
+    "overdueEpics_one": "{{count}} epic overdue",
+    "overdueEpics_other": "{{count}} epics overdue",
+    "overdueMilestones_one": "{{count}} milestone overdue",
+    "overdueMilestones_other": "{{count}} milestones overdue",
+    "csv": {
+      "title": "Program report",
+      "programRow": "{{key}} (program)",
+      "key": "Key",
+      "name": "Name",
+      "tasksDone": "Tasks done",
+      "tasksTotal": "Tasks total",
+      "epicsDone": "Epics done",
+      "epicsTotal": "Epics total",
+      "epicsOverdue": "Epics overdue",
+      "milestonesDone": "Milestones done",
+      "milestonesTotal": "Milestones total",
+      "milestonesOverdue": "Milestones overdue",
+      "nextMilestone": "Next milestone",
+      "nextMilestoneDate": "Next milestone date"
+    }
+  },
+  "children": {
+    "title": "Child projects & programs",
+    "intro": "Projects under this program follow its plan: their epics parent to Program Epics with dates inside range. You can only add projects you administer.",
+    "none": "No children yet.",
+    "remove": "Remove from program",
+    "program": "Program",
+    "pick": "Add a project or program you administer",
+    "noOptions": "No eligible projects (must be an admin, and not already parented)",
+    "addFailed": "Couldn't add that project.",
+    "removeFailed": "Couldn't remove it."
+  }
+}

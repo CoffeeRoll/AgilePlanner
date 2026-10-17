@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import {
   Alert,
@@ -25,6 +26,7 @@ export default function ProgramDashboardPage() {
   const programId = Number(useParams().projectId);
   const { data: project } = useGetProjectQuery(programId);
   const { data: timeline, isLoading, isError } = useGetProgramTimelineQuery(programId);
+  const { t } = useTranslation();
 
   const items = useMemo(() => timeline?.items ?? [], [timeline]);
   // This program's OWN Program Epics and Milestones (the timeline also carries the direct
@@ -42,9 +44,9 @@ export default function ProgramDashboardPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
-  if (project.type !== ProjectType.Program) return <Alert severity="info">This page is only for programs.</Alert>;
+  if (project.type !== ProjectType.Program) return <Alert severity="info">{t("programs.dashboard.onlyPrograms")}</Alert>;
 
   return (
     <Box sx={{ maxWidth: 1000 }}>
@@ -57,9 +59,9 @@ export default function ProgramDashboardPage() {
           flexWrap: "wrap",
           gap: 1
         }}>
-        <Typography variant="h4">{project.name} dashboard</Typography>
+        <Typography variant="h4">{t("programs.dashboard.title", { name: project.name })}</Typography>
         <Button size="small" variant="outlined" startIcon={<ViewTimelineIcon />} component={RouterLink} to={`/projects/${programId}/timeline`}>
-          Timeline
+          {t("programs.links.timeline")}
         </Button>
       </Stack>
       <Typography
@@ -68,16 +70,15 @@ export default function ProgramDashboardPage() {
           color: "text.secondary",
           mb: 2
         }}>
-        Progress across the program, by tasks completed. {children.length} direct child
-        {children.length === 1 ? "" : "ren"}.
+        {t("programs.dashboard.intro")} {t("programs.dashboard.children", { count: children.length })}
       </Typography>
 
       {isError ? (
-        <Alert severity="warning">You don't have access to this program.</Alert>
+        <Alert severity="warning">{t("programs.dashboard.noAccess")}</Alert>
       ) : isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>{t("common.loading")}</Typography>
       ) : (
         <Stack spacing={2}>
           {/* Overall */}
@@ -85,14 +86,14 @@ export default function ProgramDashboardPage() {
             <Typography variant="subtitle2" gutterBottom sx={{
               color: "text.secondary"
             }}>
-              Overall progress
+              {t("programs.dashboard.overall")}
             </Typography>
             <Stack direction="row" spacing={1} sx={{
               alignItems: "center"
             }}>
               <LinearProgress variant="determinate" value={totals.pct} sx={{ flexGrow: 1, height: 10, borderRadius: 5 }} />
               <Typography variant="body2" sx={{ whiteSpace: "nowrap" }}>
-                {totals.done}/{totals.total} tasks ({totals.pct}%)
+                {t("programs.dashboard.overallTasks", { done: totals.done, total: totals.total, pct: totals.pct })}
               </Typography>
             </Stack>
             {children.length > 0 && (
@@ -125,13 +126,13 @@ export default function ProgramDashboardPage() {
             <Typography variant="subtitle2" gutterBottom sx={{
               color: "text.secondary"
             }}>
-              Program Epics ({programEpics.length})
+              {t("programs.dashboard.epics", { count: programEpics.length })}
             </Typography>
             {programEpics.length === 0 ? (
               <Typography variant="body2" sx={{
                 color: "text.secondary"
               }}>
-                No Program Epics yet.
+                {t("programs.dashboard.noEpics")}
               </Typography>
             ) : (
               <Stack spacing={1.5}>
@@ -148,7 +149,7 @@ export default function ProgramDashboardPage() {
               <Typography variant="subtitle2" gutterBottom sx={{
                 color: "text.secondary"
               }}>
-                Milestones
+                {t("programs.dashboard.milestones")}
               </Typography>
               <Stack spacing={1}>
                 {milestones
@@ -179,6 +180,7 @@ export default function ProgramDashboardPage() {
 }
 
 function EpicRow({ item }: { item: ProgramTimelineItemDto }) {
+  const { t } = useTranslation();
   const pct = item.totalTasks > 0 ? Math.round((item.doneTasks / item.totalTasks) * 100) : 0;
   return (
     <Box>
@@ -206,7 +208,7 @@ function EpicRow({ item }: { item: ProgramTimelineItemDto }) {
             color: "text.secondary",
             whiteSpace: "nowrap"
           }}>
-          {fmtCalendarDay(item.startDate)} – {fmtCalendarDay(item.dueDate)}
+          {t("programs.dashboard.dates", { start: fmtCalendarDay(item.startDate), end: fmtCalendarDay(item.dueDate) })}
         </Typography>
       </Stack>
       <Stack direction="row" spacing={1} sx={{
@@ -219,7 +221,7 @@ function EpicRow({ item }: { item: ProgramTimelineItemDto }) {
             color: "text.secondary",
             whiteSpace: "nowrap"
           }}>
-          {item.doneTasks}/{item.totalTasks} tasks
+          {t("programs.dashboard.epicTasks", { done: item.doneTasks, total: item.totalTasks })}
         </Typography>
       </Stack>
     </Box>
