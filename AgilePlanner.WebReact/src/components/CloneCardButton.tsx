@@ -11,6 +11,7 @@ import {
   Typography,
 } from "@mui/material";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import { useTranslation } from "react-i18next";
 import { useCreateCardMutation, useGetProjectsQuery } from "../store/api";
 import type { CardDto } from "../types";
 import { cardRef } from "../labels";
@@ -28,6 +29,7 @@ export default function CloneCardButton({ card }: { card: CardDto }) {
   const [target, setTarget] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [createCard, { isLoading: cloning }] = useCreateCardMutation();
+  const { t } = useTranslation();
 
   if (cloneTargets.length === 0) {
     return null;
@@ -55,21 +57,21 @@ export default function CloneCardButton({ card }: { card: CardDto }) {
         assignedUserId: targetId === card.projectId ? card.assignedUserId : undefined,
       }).unwrap();
       setOpen(false);
-      setMessage(`"${card.title}" cloned to the ${project?.key ?? ""} backlog.`);
+      setMessage(t("cards.clone.done", { title: card.title, project: project?.key ?? "" }));
     } catch (e) {
       setOpen(false);
-      setMessage(e instanceof Error ? e.message : "Clone failed.");
+      setMessage(e instanceof Error ? e.message : t("cards.clone.failed"));
     }
   };
 
   return (
     <>
       <Button startIcon={<ContentCopyIcon />} onClick={openDialog}>
-        Clone
+        {t("cards.clone.button")}
       </Button>
 
       <Dialog open={open} onClose={() => setOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Clone {cardRef(card)}</DialogTitle>
+        <DialogTitle>{t("cards.clone.title", { ref: cardRef(card) })}</DialogTitle>
         <DialogContent>
           <Typography
             variant="body2"
@@ -77,14 +79,13 @@ export default function CloneCardButton({ card }: { card: CardDto }) {
               color: "text.secondary",
               mb: 2
             }}>
-            Copies the title, description, type, priority, and points into the chosen
-            project's backlog. Comments and completion aren't copied.
+            {t("cards.clone.help")}
           </Typography>
           <TextField
             select
             fullWidth
             size="small"
-            label="Clone into"
+            label={t("cards.clone.into")}
             value={target}
             onChange={(e) => setTarget(e.target.value)}
           >
@@ -96,9 +97,9 @@ export default function CloneCardButton({ card }: { card: CardDto }) {
           </TextField>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
           <Button variant="contained" disabled={cloning || !target} onClick={() => void clone()}>
-            {cloning ? "Cloning…" : "Clone"}
+            {cloning ? t("cards.clone.cloning") : t("cards.clone.button")}
           </Button>
         </DialogActions>
       </Dialog>

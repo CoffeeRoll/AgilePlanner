@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 import SyncIcon from "@mui/icons-material/Sync";
+import { useTranslation } from "react-i18next";
 import {
   useAttachEntityResourceMutation,
   useDetachResourceMutation,
@@ -77,6 +78,7 @@ export default function ReferencesPanel({
   const [refresh] = useRefreshResourceMutation();
 
   const [input, setInput] = useState("");
+  const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
 
   // Typeahead over every provider (work items, requirements, Gitea, wiki pages) so a
@@ -98,7 +100,7 @@ export default function ReferencesPanel({
       .then(() => setInput(""))
       .catch((e: unknown) => {
         const data = (e as { data?: unknown })?.data;
-        setError(typeof data === "string" ? data : "That couldn't be resolved into a reference.");
+        setError(typeof data === "string" ? data : t("references.resolveFailed"));
       });
   };
 
@@ -111,7 +113,7 @@ export default function ReferencesPanel({
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>
-          No references. Paste a Gitea PR/issue, a wiki page, any URL, or a ref like AGP-42 / REQ-7.
+          {t("references.empty")}
         </Typography>
       ) : (
         <Stack spacing={0.75}>
@@ -126,7 +128,7 @@ export default function ReferencesPanel({
                   minWidth: 140,
                   flexShrink: 0
                 }}>
-                {l.direction === "outgoing" ? l.relation : `referenced by`}
+                {l.direction === "outgoing" ? l.relation : t("references.referencedBy")}
               </Typography>
               <Chip
                 size="small"
@@ -154,7 +156,7 @@ export default function ReferencesPanel({
                 <Chip size="small" color={statusColor(l.resource.status)} label={l.resource.status} />
               )}
               {refreshable(l.resource) && (
-                <Tooltip title="Refresh title/status from the source">
+                <Tooltip title={t("references.refresh")}>
                   <IconButton size="small" onClick={() => void refresh(l.resource.id)}>
                     <SyncIcon fontSize="inherit" />
                   </IconButton>
@@ -162,7 +164,7 @@ export default function ReferencesPanel({
               )}
               <IconButton
                 size="small"
-                title="Remove reference"
+                title={t("references.remove")}
                 onClick={() => void detach(l.id)}
                 disabled={readOnly}
               >
@@ -223,7 +225,7 @@ export default function ReferencesPanel({
             renderInput={(params) => (
               <TextField
                 {...params}
-                placeholder="Search work items, requirements, Gitea, wiki - or paste any URL…"
+                placeholder={t("references.search")}
                 onKeyDown={(e) => {
                   // Enter attaches the raw text - unless the Autocomplete already used the
                   // keypress to select a highlighted option (which attaches via onChange).
@@ -234,7 +236,7 @@ export default function ReferencesPanel({
             )}
           />
           <Button size="small" variant="outlined" disabled={attaching || !input.trim()} onClick={() => add()}>
-            Add reference
+            {t("references.add")}
           </Button>
         </Stack>
       )}

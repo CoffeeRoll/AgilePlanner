@@ -12,6 +12,7 @@ import {
 import type { CardDto } from "../types";
 import { cardRef } from "../labels";
 import { formatDate } from "../format";
+import { useTranslation } from "react-i18next";
 
 /**
  * Confirms closing a work item from somewhere other than the board, and warns before REOPENING one.
@@ -39,6 +40,7 @@ export default function ConfirmCloseDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const ref = cardRef(card);
   const today = formatDate(new Date(), "monthDay");
   const completed = card.completedAt
@@ -48,22 +50,23 @@ export default function ConfirmCloseDialog({
   if (mode === "reopen") {
     return (
       <Dialog open onClose={onCancel} maxWidth="xs" fullWidth>
-        <DialogTitle>Reopen {ref}?</DialogTitle>
+        <DialogTitle>{t("cards.close.reopenTitle", { ref })}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
             {/* The data-loss part, and the reason this warning is NOT gated on the project setting:
                 moving off Closed sets CompletedAt back to null, so the original date is gone. */}
-            “{card.title}” was completed{completed ? ` on ${completed}` : ""}. Reopening clears that
-            date - if it is closed again later it will count on the new date instead
-            {sprintName ? `, and ${sprintName}'s report will change` : ""}.
+            {completed
+              ? t("cards.close.completedOn", { title: card.title, date: completed })
+              : t("cards.close.completed", { title: card.title })}{" "}
+            {sprintName ? t("cards.close.reopenClearsSprint", { sprint: sprintName }) : t("cards.close.reopenClears")}
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={onCancel}>Cancel</Button>
+          <Button onClick={onCancel}>{t("common.cancel")}</Button>
           <Button color="warning" variant="contained" onClick={onConfirm}>
-            Reopen
+            {t("cards.close.reopen")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -72,12 +75,12 @@ export default function ConfirmCloseDialog({
 
   return (
     <Dialog open onClose={onCancel} maxWidth="xs" fullWidth>
-      <DialogTitle>Close {ref}?</DialogTitle>
+      <DialogTitle>{t("cards.close.closeTitle", { ref })}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>
-          “{card.title}” will be marked complete today ({today}).
+          {t("cards.close.willComplete", { title: card.title, date: today })}
         </Typography>
         {/* Each line appears only when it applies - a confirmation that lists things that aren't
             true is worse than one that says nothing. */}
@@ -85,7 +88,7 @@ export default function ConfirmCloseDialog({
           {sprintName && (
             <ListItem disableGutters sx={{ py: 0 }}>
               <ListItemText
-                primary={`It counts toward ${sprintName}'s burndown.`}
+                primary={t("cards.close.countsToward", { sprint: sprintName })}
                 slotProps={{ primary: { variant: "body2", color: "text.secondary" } }}
               />
             </ListItem>
@@ -96,7 +99,7 @@ export default function ConfirmCloseDialog({
                 // No sibling count: knowing whether this is the LAST open item would mean fetching
                 // the whole project to draw a dialog. Naming the epic is the honest, cheap half -
                 // it says a roll-up may follow without claiming to know that it will.
-                primary={`It rolls up to ${card.epicTitle}, which closes once all its work is done.`}
+                primary={t("cards.close.rollsUp", { epic: card.epicTitle })}
                 slotProps={{ primary: { variant: "body2", color: "text.secondary" } }}
               />
             </ListItem>
@@ -104,9 +107,9 @@ export default function ConfirmCloseDialog({
         </List>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button onClick={onCancel}>{t("common.cancel")}</Button>
         <Button color="primary" variant="contained" onClick={onConfirm}>
-          Close task
+          {t("cards.close.closeTask")}
         </Button>
       </DialogActions>
     </Dialog>

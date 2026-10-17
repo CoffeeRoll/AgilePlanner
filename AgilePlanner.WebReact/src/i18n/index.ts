@@ -46,3 +46,8 @@ void i18n.use(initReactI18next).init({
   // The catalog is bundled, so there is nothing to wait for, and the first render has it.
   initAsync: false,
 });
+
+// `{{type, lowercase}}`: English lowercases a type name mid-sentence ("This epic groups..."),
+// German capitalizes every noun. A formatter puts that choice in the catalog, where each language
+// makes its own, instead of in code that would make it for all of them.
+i18n.services.formatter?.add("lowercase", (value: unknown) => String(value).toLowerCase());

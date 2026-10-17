@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Box, Button, Checkbox, IconButton, LinearProgress, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
+import { useTranslation } from "react-i18next";
 import {
   useCreateCardMutation,
   useDeleteCardMutation,
@@ -28,6 +29,7 @@ export default function CardSubtasks({
   canEdit: boolean;
 }) {
   const { data: subtasks = [] } = useGetSubtasksQuery(parentId);
+  const { t } = useTranslation();
   const [createCard, { isLoading: adding }] = useCreateCardMutation();
   const [setState] = useSetCardStateMutation();
   const [deleteCard] = useDeleteCardMutation();
@@ -52,12 +54,12 @@ export default function CardSubtasks({
           alignItems: "center",
           mb: 0.5
         }}>
-        <Typography variant="subtitle2">Subtasks</Typography>
+        <Typography variant="subtitle2">{t("cards.subtasks.title")}</Typography>
         {subtasks.length > 0 && (
           <Typography variant="caption" sx={{
             color: "text.secondary"
           }}>
-            {done}/{subtasks.length} done
+            {t("cards.subtasks.done", { done, total: subtasks.length })}
           </Typography>
         )}
       </Stack>
@@ -99,8 +101,8 @@ export default function CardSubtasks({
                 {s.title}
               </Typography>
               {canEdit && (
-                <Tooltip title="Delete subtask">
-                  <IconButton size="small" onClick={() => deleteCard(s.id)} aria-label="Delete subtask">
+                <Tooltip title={t("cards.subtasks.delete")}>
+                  <IconButton size="small" onClick={() => deleteCard(s.id)} aria-label={t("cards.subtasks.delete")}>
                     <DeleteOutlineIcon fontSize="inherit" />
                   </IconButton>
                 </Tooltip>
@@ -117,7 +119,7 @@ export default function CardSubtasks({
           <TextField
             size="small"
             fullWidth
-            placeholder="Add a subtask"
+            placeholder={t("cards.subtasks.placeholder")}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
@@ -125,7 +127,7 @@ export default function CardSubtasks({
             }}
           />
           <Button variant="outlined" disabled={adding || !title.trim()} onClick={add}>
-            Add
+            {t("common.add")}
           </Button>
         </Stack>
       )}

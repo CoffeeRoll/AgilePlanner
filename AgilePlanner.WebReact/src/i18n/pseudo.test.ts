@@ -16,6 +16,8 @@ describe("pseudoize", () => {
     expect(out).toContain("<1>");
     expect(out).toContain("</1>");
     expect(out).toContain(`mo${ACUTE}re${ACUTE}`);
+    // A placeholder with a format, which the card editor's type note uses.
+    expect(pseudoize("This {{type, lowercase}} groups")).toContain("{{type, lowercase}}");
   });
 
   it("pads in proportion, as a longer language would", () => {
