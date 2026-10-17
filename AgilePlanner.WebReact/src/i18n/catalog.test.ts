@@ -11,13 +11,16 @@ import { enUS } from "./locales/en-US";
  * will be paid to translate.
  */
 
-/** "settings.language.title" for every string in a catalog. */
-function catalogKeys(node: unknown, prefix = ""): string[] {
-  if (typeof node === "string") return [prefix];
+/** Every string in a catalog with its dotted key: ["settings.language.title", "Language"]. */
+function catalogEntries(node: unknown, prefix = ""): [string, string][] {
+  if (typeof node === "string") return [[prefix, node]];
   return Object.entries(node as Record<string, unknown>).flatMap(([key, value]) =>
-    catalogKeys(value, prefix ? `${prefix}.${key}` : key),
+    catalogEntries(value, prefix ? `${prefix}.${key}` : key),
   );
 }
+
+/** "settings.language.title" for every string in a catalog. */
+const catalogKeys = (node: unknown) => catalogEntries(node).map(([key]) => key);
 
 /**
  * The key the source writes. A plural is stored as `tasks_one` and `tasks_other`, but called as
@@ -69,6 +72,19 @@ describe("the en-US catalog", () => {
     const incomplete = [...plurals].filter((k) => !keys.has(`${k}_one`) || !keys.has(`${k}_other`));
     expect(plurals.size).toBeGreaterThan(0);
     expect(incomplete, `Plurals missing their _one or _other form:\n${incomplete.join("\n")}`).toEqual([]);
+  });
+
+  /**
+   * <Trans> parses tags the way HTML does, and in HTML a void element such as <link> or <img> holds
+   * nothing. It closes on the spot, so the words meant to go inside land after it, outside the link.
+   * A tag that wraps words needs another name; a self-closing <br/> is fine.
+   */
+  it("wraps no words in a tag that HTML keeps empty", () => {
+    const voidTag = /<(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)>/;
+    const wrapping = catalogEntries(enUS)
+      .filter(([, text]) => voidTag.test(text))
+      .map(([key]) => key);
+    expect(wrapping, `These wrap words in a void element's tag; rename the tag:\n${wrapping.join("\n")}`).toEqual([]);
   });
 
   /** A feature file that is not in index.ts is never loaded, and its strings never shown. */

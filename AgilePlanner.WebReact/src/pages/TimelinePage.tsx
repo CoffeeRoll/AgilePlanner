@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import {
   Alert,
@@ -46,11 +47,12 @@ type TimelineOrder = "default" | "startDate";
 export default function TimelinePage() {
   const projectId = Number(useParams().projectId);
   const { data: project } = useGetProjectQuery(projectId);
+  const { t } = useTranslation();
 
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
   return project.type === ProjectType.Program ? (
     <ProgramTimeline project={project} />
@@ -63,6 +65,7 @@ export default function TimelinePage() {
 
 function ProjectTimeline({ project }: { project: ProjectDto }) {
   const { data: cards = [] } = useGetProjectCardsQuery(project.id);
+  const { t } = useTranslation();
   const canEdit = canEditProject(project);
   const features = projectFeatures(project);
 
@@ -123,18 +126,13 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
   if (!features.gantt) {
     return (
       <Alert severity="info">
-        The timeline is disabled for this project.
         {project.myRole === ProjectRole.Admin ? (
-          <>
-            {" "}
-            Enable it under{" "}
-            <Link component={RouterLink} to={`/projects/${project.id}/settings`}>
-              Settings → Features
-            </Link>
-            .
-          </>
+          <Trans
+            i18nKey="timeline.disabledAdmin"
+            components={{ a: <Link component={RouterLink} to={`/projects/${project.id}/settings`} /> }}
+          />
         ) : (
-          " A project admin can enable it in the project settings."
+          t("timeline.disabled")
         )}
       </Alert>
     );
@@ -151,7 +149,7 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
           flexWrap: "wrap",
           gap: 1
         }}>
-        <Typography variant="h4">Timeline</Typography>
+        <Typography variant="h4">{t("timeline.title")}</Typography>
         <Stack
           direction="row"
           spacing={1}
@@ -162,21 +160,21 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
           <TextField
             select
             size="small"
-            label="Order"
+            label={t("timeline.order.label")}
             value={order}
             onChange={(e) => setOrder(e.target.value as TimelineOrder)}
             sx={{ minWidth: 140 }}
           >
-            <MenuItem value="default">Default</MenuItem>
-            <MenuItem value="startDate">Start date</MenuItem>
+            <MenuItem value="default">{t("timeline.order.default")}</MenuItem>
+            <MenuItem value="startDate">{t("timeline.order.startDate")}</MenuItem>
           </TextField>
           {canEdit && (
             <Button size="small" variant="outlined" startIcon={<FlagIcon />} onClick={() => setCreatingMilestone(true)}>
-              Milestone
+              {t("timeline.add.milestone")}
             </Button>
           )}
           <Button size="small" startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${project.id}`}>
-            Plan work
+            {t("timeline.planWork")}
           </Button>
         </Stack>
       </Stack>
@@ -186,16 +184,15 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
           color: "text.secondary",
           mb: 2
         }}>
-        Gantt-style planning: drag a bar to move it, drag its edges to change the start or due date,
-        click it to open the item. Milestones live on the pinned lane below the dates.
+        {t("timeline.intro")}
       </Typography>
 
       <TimelineChart
         groups={groups}
         loose={loose}
-        looseLabel="Not in an epic"
+        looseLabel={t("timeline.loose")}
         milestones={milestones}
-        emptyText="Nothing to plan yet - create epics and tasks first."
+        emptyText={t("timeline.empty")}
         canEdit={canEdit}
         onOpen={(it) => setSelected(cards.find((c) => c.id === it.id) ?? null)}
       />
@@ -221,6 +218,7 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
   const programId = project.id;
   const { data: timeline, isLoading, isError } = useGetProgramTimelineQuery(programId);
   const [fetchCard] = useLazyGetCardQuery();
+  const { t } = useTranslation();
 
   const canEdit = canEditProject(project);
   const [selected, setSelected] = useState<CardDto | null>(null);
@@ -243,7 +241,7 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
     fetchCard(it.id)
       .unwrap()
       .then(setSelected)
-      .catch(() => setError("Couldn't open that item."));
+      .catch(() => setError(t("timeline.program.openFailed")));
   };
 
   return (
@@ -257,20 +255,20 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
           flexWrap: "wrap",
           gap: 1
         }}>
-        <Typography variant="h4">Program timeline</Typography>
+        <Typography variant="h4">{t("timeline.program.title")}</Typography>
         <Stack direction="row" spacing={1} sx={{
           flexWrap: "wrap"
         }}>
           <Button size="small" startIcon={<SpaceDashboardIcon />} component={RouterLink} to={`/projects/${programId}/dashboard`}>
-            Dashboard
+            {t("timeline.program.dashboard")}
           </Button>
           {canEdit && (
             <>
               <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setCreating(CardType.ProgramEpic)}>
-                Program Epic
+                {t("timeline.add.programEpic")}
               </Button>
               <Button size="small" variant="outlined" startIcon={<FlagIcon />} onClick={() => setCreating(CardType.Milestone)}>
-                Milestone
+                {t("timeline.add.milestone")}
               </Button>
             </>
           )}
@@ -282,10 +280,11 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
           color: "text.secondary",
           mb: 2
         }}>
-        The master timeline for {project.name}. Program Epics show progress by tasks completed
-        across their child epics; use a Program Epic's{" "}
-        <PlaylistAddCheckIcon fontSize="inherit" sx={{ verticalAlign: "text-bottom" }} /> button to
-        assign child-project epics in bulk.
+        {t("timeline.program.introFor", { name: project.name })}{" "}
+        <Trans
+          i18nKey="timeline.program.introAssign"
+          components={{ icon: <PlaylistAddCheckIcon fontSize="inherit" sx={{ verticalAlign: "text-bottom" }} /> }}
+        />
       </Typography>
 
       {error && (
@@ -295,30 +294,30 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
       )}
 
       {isError ? (
-        <Alert severity="warning">This program's timeline couldn't be loaded.</Alert>
+        <Alert severity="warning">{t("timeline.program.loadFailed")}</Alert>
       ) : isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>{t("common.loading")}</Typography>
       ) : (
         <TimelineChart
           groups={groups}
           loose={loose}
-          looseLabel="Not in a Program Epic"
+          looseLabel={t("timeline.program.loose")}
           milestones={milestones}
           milestoneSubLanes={milestoneSubLanes}
-          emptyText={`No Program Epics or Milestones yet.${canEdit ? " Create one above to start planning." : ""}`}
+          emptyText={canEdit ? t("timeline.program.emptyCanEdit") : t("timeline.program.empty")}
           canEdit={canEdit}
           defaultCollapsed
           onOpen={openItem}
           groupAction={
             canEdit
               ? (item) => (
-                  <Tooltip title="Assign child epics">
+                  <Tooltip title={t("timeline.program.assign")}>
                     <IconButton
                       size="small"
                       onClick={() => setAssignFor(rawById.get(item.id) ?? null)}
-                      aria-label="Assign child epics"
+                      aria-label={t("timeline.program.assign")}
                     >
                       <PlaylistAddCheckIcon fontSize="small" />
                     </IconButton>

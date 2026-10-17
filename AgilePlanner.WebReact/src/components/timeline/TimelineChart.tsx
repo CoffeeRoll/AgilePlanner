@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Alert, Box, Button, Chip, IconButton, Paper, Tooltip, Typography } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
@@ -91,13 +92,14 @@ interface TimelineChartProps {
  */
 export default function TimelineChart({ groups, loose, looseLabel, milestones, milestoneSubLanes = [], emptyText, canEdit, defaultCollapsed = false, onOpen, groupAction }: TimelineChartProps) {
   const [scheduleCard] = useScheduleCardMutation();
+  const { t } = useTranslation();
   const [drag, setDrag] = useState<DragState | null>(null);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [collapseInitialized, setCollapseInitialized] = useState(!defaultCollapsed);
   const [laneExpanded, setLaneExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fail = (e: unknown) => setError((e as { data?: string })?.data || "Couldn't reschedule.");
+  const fail = (e: unknown) => setError((e as { data?: string })?.data || t("timeline.chart.rescheduleFailed"));
 
   const items = useMemo(() => {
     const all = new Map<number, TimelineItem>();
@@ -273,14 +275,14 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
         {weekends.map((i) => (
           <Box key={i} sx={{ position: "absolute", left: i * DAY_W, width: DAY_W, top: 0, bottom: 0, bgcolor: "board.bucket" }} />
         ))}
-        <Box sx={{ position: "absolute", left: todayX, width: 0, top: 0, bottom: 0, borderLeft: (t) => `2px solid ${t.palette.error.main}`, opacity: 0.6 }} />
+        <Box sx={{ position: "absolute", left: todayX, width: 0, top: 0, bottom: 0, borderLeft: (theme) => `2px solid ${theme.palette.error.main}`, opacity: 0.6 }} />
         {list.map((m) => {
           const bar = barOf(m);
           if (!bar) return null;
           const overdue = isOverdue(m);
           const x = daysBetween(chartStart, bar.start) * DAY_W + (DAY_W - DIAMOND) / 2 + (offsets.get(m.id) ?? 0) * 7;
           return (
-            <Tooltip key={m.id} title={`${m.refLabel} · ${m.title} · ${fmtDay(bar.start)}${m.closed ? " · done" : overdue ? " · OVERDUE" : ""}`}>
+            <Tooltip key={m.id} title={`${m.refLabel} · ${m.title} · ${fmtDay(bar.start)}${m.closed ? ` · ${t("timeline.chart.done")}` : overdue ? ` · ${t("timeline.chart.overdue")}` : ""}`}>
               <Box
                 onPointerDown={(e) => (canEdit ? beginDrag(e, m, "move") : onOpen(m))}
                 sx={{
@@ -329,7 +331,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
     list
       .filter((m) => !m.startDate && !m.dueDate)
       .map((m) => (
-        <Tooltip key={m.id} title={`${m.title} - no date, click to set`}>
+        <Tooltip key={m.id} title={t("timeline.chart.noDate", { title: m.title })}>
           <Chip size="small" variant="outlined" label={m.refLabel} onClick={() => onOpen(m)} sx={{ height: 20 }} />
         </Tooltip>
       ));
@@ -348,11 +350,11 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
           <Box sx={{ display: "flex", position: "sticky", top: 0, zIndex: 3, bgcolor: "background.paper", borderBottom: 2, borderColor: "divider", height: HEADER_H }}>
             <Box sx={{ width: LABEL_W, flexShrink: 0, position: "sticky", left: 0, zIndex: 4, bgcolor: "background.paper", borderRight: 1, borderColor: "divider", display: "flex", alignItems: "center", pl: 1 }}>
               {collapsibleIds.length > 0 && (
-                <Tooltip title={allCollapsed ? "Expand all" : "Collapse all"}>
+                <Tooltip title={allCollapsed ? t("timeline.chart.expandAll") : t("timeline.chart.collapseAll")}>
                   <IconButton
                     size="small"
                     onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(collapsibleIds))}
-                    aria-label={allCollapsed ? "Expand all" : "Collapse all"}
+                    aria-label={allCollapsed ? t("timeline.chart.expandAll") : t("timeline.chart.collapseAll")}
                   >
                     {allCollapsed ? <UnfoldMoreIcon fontSize="small" /> : <UnfoldLessIcon fontSize="small" />}
                   </IconButton>
@@ -409,7 +411,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
                       size="small"
                       sx={{ p: 0, flexShrink: 0 }}
                       onClick={() => setLaneExpanded((v) => !v)}
-                      aria-label={laneExpanded ? "Hide per-project milestones" : "Show per-project milestones"}
+                      aria-label={laneExpanded ? t("timeline.chart.hideProjectMilestones") : t("timeline.chart.showProjectMilestones")}
                     >
                       {laneExpanded ? <ExpandMoreIcon fontSize="small" /> : <ChevronRightIcon fontSize="small" />}
                     </IconButton>
@@ -421,7 +423,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
                       color: "text.secondary",
                       flexShrink: 0
                     }}>
-                    Milestones
+                    {t("timeline.chart.milestones")}
                   </Typography>
                   {unscheduledChips(mainLaneItems)}
                 </Box>
@@ -580,6 +582,7 @@ interface TimelineRowProps {
 }
 
 function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, canEdit, dragging, overdue, collapsible, collapsed, stripe, action, onToggleCollapse, onBeginDrag, onOpen, onScheduleDefault }: TimelineRowProps) {
+  const { t } = useTranslation();
   const epicLike = isEpicLike(item.type);
   const barColor = item.closed ? DONE_COLOR : epicLike ? fallbackColor(item) : "#1b6ec2";
   const progressPct = item.progress && item.progress.total > 0 ? Math.round((item.progress.done / item.progress.total) * 100) : null;
@@ -587,7 +590,7 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
   const x = bar ? daysBetween(chartStart, bar.start) * DAY_W : 0;
   const w = bar ? (daysBetween(bar.start, bar.due) + 1) * DAY_W - 4 : 0;
 
-  const dateLabel = bar ? `${fmtDay(bar.start)} – ${fmtDay(bar.due)}` : "Unscheduled";
+  const dateLabel = bar ? t("timeline.chart.dates", { start: fmtDay(bar.start), end: fmtDay(bar.due) }) : t("timeline.chart.unscheduled");
 
   return (
     <Box sx={{ display: "flex", height: ROW_H, borderTop: 1, borderColor: "divider" }}>
@@ -624,7 +627,7 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
               e.stopPropagation();
               onToggleCollapse?.();
             }}
-            aria-label={collapsed ? "Expand" : "Collapse"}
+            aria-label={collapsed ? t("timeline.chart.expand") : t("timeline.chart.collapse")}
           >
             {collapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
           </IconButton>
@@ -652,8 +655,8 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
               lineHeight: 1
             }}>
             {dateLabel}
-            {item.progress && item.progress.total > 0 ? ` · ${item.progress.done}/${item.progress.total} done` : ""}
-            {overdue ? " · OVERDUE" : ""}
+            {item.progress && item.progress.total > 0 ? ` · ${t("timeline.chart.progress", { done: item.progress.done, total: item.progress.total })}` : ""}
+            {overdue ? ` · ${t("timeline.chart.overdue")}` : ""}
           </Typography>
         </Box>
         {action != null && (
@@ -668,7 +671,7 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
         {weekends.map((i) => (
           <Box key={i} sx={{ position: "absolute", left: i * DAY_W, width: DAY_W, top: 0, bottom: 0, bgcolor: "board.bucket" }} />
         ))}
-        <Box sx={{ position: "absolute", left: todayX, width: 0, top: 0, bottom: 0, borderLeft: (t) => `2px solid ${t.palette.error.main}`, opacity: 0.6 }} />
+        <Box sx={{ position: "absolute", left: todayX, width: 0, top: 0, bottom: 0, borderLeft: (theme) => `2px solid ${theme.palette.error.main}`, opacity: 0.6 }} />
 
         {bar ? (
           <Box
@@ -706,7 +709,7 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
             )}
             <Box component="span" sx={{ position: "relative", zIndex: 1, overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>
               {item.title}
-              {progressPct != null ? ` · ${progressPct}%` : ""}
+              {progressPct != null ? ` · ${t("timeline.chart.percent", { value: progressPct })}` : ""}
             </Box>
             {canEdit && (
               <>
@@ -735,7 +738,7 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
               onClick={onScheduleDefault}
               sx={{ position: "absolute", left: todayX + 6, top: 5, textTransform: "none", fontSize: 12 }}
             >
-              + Schedule
+              {t("timeline.chart.schedule")}
             </Button>
           )
         )}
