@@ -1,3 +1,4 @@
+import archive from "./archive.json";
 import board from "./board.json";
 import cards from "./cards.json";
 import common from "./common.json";
@@ -7,10 +8,15 @@ import planning from "./planning.json";
 import programs from "./programs.json";
 import projects from "./projects.json";
 import references from "./references.json";
+import reports from "./reports.json";
+import requirements from "./requirements.json";
+import search from "./search.json";
 import settings from "./settings.json";
 import shell from "./shell.json";
 import sprints from "./sprints.json";
+import testPlans from "./testPlans.json";
 import timeline from "./timeline.json";
+import transfer from "./transfer.json";
 import welcome from "./welcome.json";
 
 /**
@@ -21,7 +27,7 @@ import welcome from "./welcome.json";
  * feature at a time. Each step adds its own file here instead of editing one that every other open
  * branch is editing too. A translator gets the same unit of work.
  */
-export const enUS = { board, cards, common, dashboard, epics, planning, programs, projects, references, settings, shell, sprints, timeline, welcome };
+export const enUS = { archive, board, cards, common, dashboard, epics, planning, programs, projects, references, reports, requirements, search, settings, shell, sprints, testPlans, timeline, transfer, welcome };
 
 /** The shape every locale's catalog has to match. `t` keys are typed against it. */
 export type Catalog = typeof enUS;

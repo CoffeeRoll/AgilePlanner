@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
@@ -65,6 +66,7 @@ export default function RequirementsPage() {
   const navigate = useNavigate();
   const { data: project } = useGetProjectQuery(projectId);
   const { data: requirements = [], isLoading } = useGetRequirementsQuery(projectId, { skip: !projectId });
+  const { t } = useTranslation();
 
   const [createRequirement, { isLoading: creating }] = useCreateRequirementMutation();
   const [deleteRequirement] = useDeleteRequirementMutation();
@@ -72,7 +74,7 @@ export default function RequirementsPage() {
   const canEdit = canEditProject(project);
 
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
 
   // Filters / sort.
   const [search, setSearch] = useState("");
@@ -144,18 +146,18 @@ export default function RequirementsPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   const filtered = requirements.length > 0 && shown.length === 0;
 
   return (
     <Box>
-      <Typography variant="h4">Requirements</Typography>
+      <Typography variant="h4">{t("requirements.title")}</Typography>
       <Typography variant="caption" sx={{
         color: "text.secondary"
       }}>
-        What must be built - linked to the docs that describe it and the work that implements it.
+        {t("requirements.intro")}
       </Typography>
 
       {canEdit && (
@@ -167,7 +169,7 @@ export default function RequirementsPage() {
             mt: 1
           }}>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingOpen(true)}>
-            New requirement
+            {t("requirements.new")}
           </Button>
         </Stack>
       )}
@@ -181,13 +183,13 @@ export default function RequirementsPage() {
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>{t("common.loading")}</Typography>
       ) : requirements.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
           <Typography sx={{
             color: "text.secondary"
           }}>
-            No requirements yet.{canEdit ? " Create the first one to start capturing what must be built." : ""}
+            {canEdit ? t("requirements.noneCanEdit") : t("requirements.none")}
           </Typography>
         </Paper>
       ) : (
@@ -204,7 +206,7 @@ export default function RequirementsPage() {
             }}>
             <TextField
               size="small"
-              placeholder="Search requirements…"
+              placeholder={t("requirements.search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               sx={{ minWidth: 220, flex: 1 }}
@@ -212,43 +214,43 @@ export default function RequirementsPage() {
             <TextField
               select
               size="small"
-              label="Status"
+              label={t("requirements.filter.status")}
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               sx={{ minWidth: 150 }}
             >
-              <MenuItem value="">Any status</MenuItem>
+              <MenuItem value="">{t("requirements.filter.anyStatus")}</MenuItem>
               {REQUIREMENT_STATUSES.map((s) => (
                 <MenuItem key={s.value} value={s.value}>
-                  {s.label}
+                  {t(s.labelKey)}
                 </MenuItem>
               ))}
             </TextField>
             <TextField
               select
               size="small"
-              label="Coverage"
+              label={t("requirements.filter.coverage")}
               value={coverage}
               onChange={(e) => setCoverage(e.target.value as CoverageFilter)}
               sx={{ minWidth: 160 }}
             >
-              <MenuItem value="all">Any</MenuItem>
-              <MenuItem value="linked">Has links</MenuItem>
-              <MenuItem value="none">Not implemented</MenuItem>
+              <MenuItem value="all">{t("requirements.filter.anyCoverage")}</MenuItem>
+              <MenuItem value="linked">{t("requirements.filter.linked")}</MenuItem>
+              <MenuItem value="none">{t("requirements.filter.notImplemented")}</MenuItem>
             </TextField>
             <TextField
               select
               size="small"
-              label="Sort"
+              label={t("requirements.sort.label")}
               value={sort}
               onChange={(e) => chooseSort(e.target.value as SortKey)}
               sx={{ minWidth: 160 }}
             >
-              <MenuItem value="updated">Recently updated</MenuItem>
-              <MenuItem value="ref">Ref</MenuItem>
-              <MenuItem value="title">Title</MenuItem>
-              <MenuItem value="status">Status</MenuItem>
-              <MenuItem value="links">Links</MenuItem>
+              <MenuItem value="updated">{t("requirements.sort.updated")}</MenuItem>
+              <MenuItem value="ref">{t("requirements.sort.ref")}</MenuItem>
+              <MenuItem value="title">{t("requirements.sort.title")}</MenuItem>
+              <MenuItem value="status">{t("requirements.sort.status")}</MenuItem>
+              <MenuItem value="links">{t("requirements.sort.links")}</MenuItem>
             </TextField>
             <Box sx={{ flexGrow: 1 }} />
             <ToggleButtonGroup
@@ -256,15 +258,15 @@ export default function RequirementsPage() {
               exclusive
               value={view}
               onChange={(_, v) => v && setViewMode(v)}
-              aria-label="View mode"
+              aria-label={t("requirements.view.label")}
             >
-              <ToggleButton value="table" aria-label="Table view">
-                <Tooltip title="Table view">
+              <ToggleButton value="table" aria-label={t("requirements.view.table")}>
+                <Tooltip title={t("requirements.view.table")}>
                   <ViewListIcon fontSize="small" />
                 </Tooltip>
               </ToggleButton>
-              <ToggleButton value="cards" aria-label="Card view">
-                <Tooltip title="Card view">
+              <ToggleButton value="cards" aria-label={t("requirements.view.cards")}>
+                <Tooltip title={t("requirements.view.cards")}>
                   <ViewModuleIcon fontSize="small" />
                 </Tooltip>
               </ToggleButton>
@@ -283,7 +285,7 @@ export default function RequirementsPage() {
             <Typography variant="body2" sx={{
               color: "text.secondary"
             }}>
-              {requirements.length} requirement{requirements.length === 1 ? "" : "s"}
+              {t("requirements.count", { count: requirements.length })}
             </Typography>
             <Typography
               variant="body2"
@@ -292,7 +294,7 @@ export default function RequirementsPage() {
                 color: "text.secondary",
                 cursor: "pointer"
               }}>
-              {draftCount} draft
+              {t("requirements.health.draft", { count: draftCount })}
             </Typography>
             <Typography
               variant="body2"
@@ -300,7 +302,7 @@ export default function RequirementsPage() {
               sx={{ cursor: "pointer" }}
               onClick={() => setCoverage(coverage === "none" ? "all" : "none")}
             >
-              {unlinkedCount} not implemented
+              {t("requirements.health.notImplemented", { count: unlinkedCount })}
             </Typography>
           </Stack>
 
@@ -309,10 +311,10 @@ export default function RequirementsPage() {
               <Typography gutterBottom sx={{
                 color: "text.secondary"
               }}>
-                No requirements match these filters.
+                {t("requirements.noMatch")}
               </Typography>
               <Button size="small" onClick={clearFilters}>
-                Clear filters
+                {t("requirements.clearFilters")}
               </Button>
             </Paper>
           ) : view === "cards" ? (
@@ -332,11 +334,11 @@ export default function RequirementsPage() {
               <Table size="small" sx={{ minWidth: 720 }}>
                 <TableHead>
                   <TableRow>
-                    {sortHeader("ref", "Ref")}
-                    {sortHeader("title", "Title")}
-                    {sortHeader("status", "Status")}
-                    {sortHeader("links", "Links", "right")}
-                    {sortHeader("updated", "Updated")}
+                    {sortHeader("ref", t("requirements.columns.ref"))}
+                    {sortHeader("title", t("requirements.columns.title"))}
+                    {sortHeader("status", t("requirements.columns.status"))}
+                    {sortHeader("links", t("requirements.columns.links"), "right")}
+                    {sortHeader("updated", t("requirements.columns.updated"))}
                     {canEdit && <TableCell />}
                   </TableRow>
                 </TableHead>
@@ -366,12 +368,11 @@ export default function RequirementsPage() {
 
       <ConfirmDeleteDialog
         open={confirmDelete != null}
-        title="Delete requirement?"
+        title={t("requirements.delete.title")}
         onCancel={() => setConfirmDelete(null)}
         onConfirm={doDelete}
       >
-        {confirmDelete?.refCode} “{confirmDelete?.title}” will be removed. Work items that
-        reference it keep their link, but it will no longer resolve.
+        {t("requirements.delete.body", { ref: confirmDelete?.refCode, title: confirmDelete?.title })}
       </ConfirmDeleteDialog>
     </Box>
   );
@@ -390,6 +391,7 @@ function CreateRequirementDialog({
 }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const { t } = useTranslation();
 
   // Start blank each time the dialog opens.
   useEffect(() => {
@@ -401,7 +403,7 @@ function CreateRequirementDialog({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>New requirement</DialogTitle>
+      <DialogTitle>{t("requirements.new")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{
           mt: 0.5
@@ -409,7 +411,7 @@ function CreateRequirementDialog({
           <TextField
             autoFocus
             size="small"
-            label="Title"
+            label={t("requirements.fields.title")}
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -419,8 +421,8 @@ function CreateRequirementDialog({
           />
           <TextField
             size="small"
-            label="Description"
-            placeholder="What must be built (optional - markdown)"
+            label={t("requirements.fields.description")}
+            placeholder={t("requirements.create.descriptionHint")}
             multiline
             minRows={2}
             value={description}
@@ -429,9 +431,9 @@ function CreateRequirementDialog({
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{t("common.cancel")}</Button>
         <Button variant="contained" disabled={busy || !title.trim()} onClick={() => onCreate(title, description)}>
-          Create
+          {t("requirements.create.submit")}
         </Button>
       </DialogActions>
     </Dialog>
@@ -449,6 +451,7 @@ function RequirementTableRow({
   onOpen: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const closeMenu = () => setMenuAnchor(null);
   const status = requirementStatusInfo(requirement.status);
@@ -469,7 +472,7 @@ function RequirementTableRow({
           <Typography variant="caption" sx={{
             color: "warning.main"
           }}>
-            none
+            {t("requirements.linksNone")}
           </Typography>
         )}
       </TableCell>
@@ -482,7 +485,7 @@ function RequirementTableRow({
       </TableCell>
       {canEdit && (
         <TableCell align="right" sx={{ whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
-          <IconButton size="small" aria-label="More actions" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+          <IconButton size="small" aria-label={t("requirements.actions.more")} onClick={(e) => setMenuAnchor(e.currentTarget)}>
             <MoreVertIcon fontSize="small" />
           </IconButton>
           <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
@@ -492,7 +495,7 @@ function RequirementTableRow({
                 onOpen();
               }}
             >
-              Edit
+              {t("requirements.actions.edit")}
             </MenuItem>
             <MenuItem
               onClick={() => {
@@ -501,7 +504,7 @@ function RequirementTableRow({
               }}
               sx={{ color: "error.main" }}
             >
-              Delete
+              {t("common.delete")}
             </MenuItem>
           </Menu>
         </TableCell>
@@ -521,6 +524,7 @@ function RequirementCard({
   onOpen: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const closeMenu = () => setMenuAnchor(null);
   const status = requirementStatusInfo(requirement.status);
@@ -554,7 +558,7 @@ function RequirementCard({
             WebkitBoxOrient: "vertical",
             overflow: "hidden"
           }}>
-          {desc || "No description yet."}
+          {desc || t("requirements.noDescription")}
         </Typography>
         <Stack
           direction="row"
@@ -573,23 +577,23 @@ function RequirementCard({
               fontSize: "inherit"
             }} />
             <Typography variant="caption" color={requirement.linkCount ? "text.secondary" : "warning.main"}>
-              {requirement.linkCount > 0 ? `${requirement.linkCount} link${requirement.linkCount === 1 ? "" : "s"}` : "no links"}
+              {requirement.linkCount > 0 ? t("requirements.links", { count: requirement.linkCount }) : t("requirements.noLinks")}
             </Typography>
           </Stack>
         </Stack>
         <Typography variant="caption" sx={{
           color: "text.secondary"
         }}>
-          updated {timeAgo(requirement.updatedAt)}
+          {t("requirements.updated", { when: timeAgo(requirement.updatedAt) })}
         </Typography>
       </CardContent>
       <CardActions sx={{ justifyContent: "space-between" }}>
         <Button size="small" onClick={onOpen}>
-          {canEdit ? "Open" : "View"}
+          {canEdit ? t("requirements.actions.open") : t("requirements.actions.view")}
         </Button>
         {canEdit && (
           <>
-            <IconButton size="small" aria-label="More actions" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+            <IconButton size="small" aria-label={t("requirements.actions.more")} onClick={(e) => setMenuAnchor(e.currentTarget)}>
               <MoreVertIcon fontSize="small" />
             </IconButton>
             <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
@@ -599,7 +603,7 @@ function RequirementCard({
                   onOpen();
                 }}
               >
-                Edit
+                {t("requirements.actions.edit")}
               </MenuItem>
               <MenuItem
                 onClick={() => {
@@ -608,7 +612,7 @@ function RequirementCard({
                 }}
                 sx={{ color: "error.main" }}
               >
-                Delete
+                {t("common.delete")}
               </MenuItem>
             </Menu>
           </>

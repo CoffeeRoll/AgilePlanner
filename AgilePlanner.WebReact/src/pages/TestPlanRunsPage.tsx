@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
@@ -37,6 +38,7 @@ export default function TestPlanRunsPage() {
   const projectId = Number(useParams().projectId);
   const planId = Number(useParams().planId);
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const { data: project } = useGetProjectQuery(projectId);
   const { data: plan } = useGetTestPlanQuery(planId, { skip: !planId });
@@ -45,7 +47,7 @@ export default function TestPlanRunsPage() {
   const [deleteRun] = useDeleteTestRunMutation();
 
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
   const canEdit = canEditProject(project);
   const hasSteps = (plan?.steps?.length ?? 0) > 0;
 
@@ -71,7 +73,7 @@ export default function TestPlanRunsPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   return (
@@ -82,7 +84,7 @@ export default function TestPlanRunsPage() {
         onClick={() => navigate(`/projects/${projectId}/testplans/${planId}`)}
         sx={{ mb: 1 }}
       >
-        {plan ? `${plan.refCode} ${plan.title}` : "Test plan"}
+        {plan ? `${plan.refCode} ${plan.title}` : t("testPlans.runs.planFallback")}
       </Button>
 
       <Stack
@@ -94,12 +96,12 @@ export default function TestPlanRunsPage() {
           gap: 1,
           mb: 2
         }}>
-        <Typography variant="h5">Runs</Typography>
+        <Typography variant="h5">{t("testPlans.runs.title")}</Typography>
         {canEdit && (
-          <Tooltip title={hasSteps ? "" : "Add steps before running"}>
+          <Tooltip title={hasSteps ? "" : t("testPlans.addStepsFirst")}>
             <span>
               <Button variant="contained" color="success" startIcon={<PlayArrowIcon />} disabled={!hasSteps || starting} onClick={runAgain}>
-                Run again
+                {t("testPlans.runs.runAgain")}
               </Button>
             </span>
           </Tooltip>
@@ -115,23 +117,23 @@ export default function TestPlanRunsPage() {
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>{t("common.loading")}</Typography>
       ) : runs.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
           <Typography sx={{
             color: "text.secondary"
-          }}>Never run - start one to record step-by-step outcomes.</Typography>
+          }}>{t("testPlans.runs.none")}</Typography>
         </Paper>
       ) : (
         <Paper variant="outlined" sx={{ overflowX: "auto" }}>
           <Table size="small" sx={{ minWidth: 640 }}>
             <TableHead>
               <TableRow>
-                <TableCell>Run</TableCell>
-                <TableCell>Result</TableCell>
-                <TableCell>Started</TableCell>
-                <TableCell>Tester</TableCell>
-                <TableCell>Completed</TableCell>
+                <TableCell>{t("testPlans.runs.columns.run")}</TableCell>
+                <TableCell>{t("testPlans.runs.columns.result")}</TableCell>
+                <TableCell>{t("testPlans.runs.columns.started")}</TableCell>
+                <TableCell>{t("testPlans.runs.columns.tester")}</TableCell>
+                <TableCell>{t("testPlans.runs.columns.completed")}</TableCell>
                 {canEdit && <TableCell />}
               </TableRow>
             </TableHead>
@@ -151,8 +153,8 @@ export default function TestPlanRunsPage() {
                   </TableCell>
                   {canEdit && (
                     <TableCell align="right" onClick={(e) => e.stopPropagation()}>
-                      <Tooltip title="Delete run">
-                        <IconButton size="small" onClick={() => setConfirm(r)} aria-label="Delete run">
+                      <Tooltip title={t("testPlans.runs.delete")}>
+                        <IconButton size="small" onClick={() => setConfirm(r)} aria-label={t("testPlans.runs.delete")}>
                           <DeleteOutlineIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
@@ -167,11 +169,11 @@ export default function TestPlanRunsPage() {
 
       <ConfirmDeleteDialog
         open={confirm != null}
-        title="Delete run?"
+        title={t("testPlans.runs.deleteTitle")}
         onCancel={() => setConfirm(null)}
         onConfirm={doDelete}
       >
-        {confirm?.refCode} and its recorded step results will be permanently removed.
+        {t("testPlans.runs.deleteBody", { ref: confirm?.refCode })}
       </ConfirmDeleteDialog>
     </Box>
   );

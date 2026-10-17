@@ -37,4 +37,22 @@ describe("Trans with the catalog", () => {
     );
     expect(icon).toContain(" <i></i> button to assign child-project epics");
   });
+
+  /**
+   * Only numbers are interpolated into a <Trans> string. Text that has to sit inside one, like a
+   * card ref, is a self-closing tag whose component carries it as children, and React renders
+   * children as text: even a ref that looks like markup stays text.
+   */
+  it("carries text inside the sentence as a tag's children, never as markup", () => {
+    const html = renderToStaticMarkup(
+      <I18nextProvider i18n={i18n}>
+        <Trans
+          i18nKey="transfer.import.willCreateRange"
+          count={3}
+          components={{ b: <b />, first: <span>AP-10</span>, last: <span>{"<b>AP-12</b>"}</span> }}
+        />
+      </I18nextProvider>,
+    );
+    expect(html).toBe("<b>3 tasks will be created</b> as <span>AP-10</span> to <span>&lt;b&gt;AP-12&lt;/b&gt;</span>.");
+  });
 });

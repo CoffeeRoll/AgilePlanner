@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import {
   Alert,
@@ -50,6 +51,7 @@ function SprintReportsPage() {
   const projectId = Number(useParams().projectId);
   const { data: project } = useGetProjectQuery(projectId);
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
+  const { t } = useTranslation();
 
   const completedSprints = useMemo(() => sprints.filter((s) => s.status === SprintStatus.Completed), [sprints]);
 
@@ -73,7 +75,9 @@ function SprintReportsPage() {
 
   // Charts can measure story points or the number of tasks.
   const [measure, setMeasure] = useState<Measure>("points");
-  const unit = measure === "points" ? "pts" : "tasks";
+  const amount = (value: number) => t(measure === "tasks" ? "reports.amountTasks" : "reports.amountPoints", { value });
+  const remainingLabel = t(measure === "tasks" ? "reports.series.remainingTasks" : "reports.series.remainingPoints");
+  const completedLabel = t(measure === "tasks" ? "reports.series.completedTasks" : "reports.series.completedPoints");
   // Chart axes/tooltips: whole numbers only (no "0.000000").
   const intFmt = (v: number | null) => (v == null ? "" : Math.round(v).toString());
 
@@ -94,9 +98,9 @@ function SprintReportsPage() {
   const doClone = async (c: CardDto) => {
     try {
       await clone(c);
-      setSnack(`"${c.title}" cloned to the backlog.`);
+      setSnack(t("archive.card.cloned", { title: c.title }));
     } catch (e) {
-      setSnack(e instanceof Error ? e.message : "Clone failed.");
+      setSnack(e instanceof Error ? e.message : t("archive.card.cloneFailed"));
     }
   };
 
@@ -104,26 +108,41 @@ function SprintReportsPage() {
   const exportCsv = () => {
     if (!sprint) return;
     const rows: CsvValue[][] = [
-      ["Sprint report", sprint.name],
-      ["Project", project?.name ?? ""],
-      ["Measure", measure],
-      ["Committed", total],
-      ["Completed", done],
-      ["Remaining", Math.max(total - done, 0)],
+      [t("reports.csv.title"), sprint.name],
+      [t("reports.csv.project"), project?.name ?? ""],
+      [t("reports.csv.measure"), t(measure === "tasks" ? "reports.csv.tasks" : "reports.csv.points")],
+      [t("reports.stats.committed"), total],
+      [t("reports.stats.completed"), done],
+      [t("reports.stats.remaining"), Math.max(total - done, 0)],
       [],
     ];
     if (burn) {
-      rows.push(["Day", "Ideal", `Remaining (${unit})`, `Completed (${unit})`, "Scope"]);
+      rows.push([t("reports.csv.day"), t("reports.series.ideal"), remainingLabel, completedLabel, t("reports.series.scope")]);
       burn.labels.forEach((label, i) =>
         rows.push([label, Math.round(burn.ideal[i]), burn.remaining[i], burn.completed[i], burn.scope[i]]),
       );
       rows.push([]);
     }
-    rows.push(["Scope changes"], ["When", "Change", "Card", "Points"]);
+    rows.push(
+      [t("reports.scope.title")],
+      [t("reports.scope.columns.when"), t("reports.scope.columns.change"), t("reports.scope.columns.card"), t("reports.columns.points")],
+    );
     for (const e of scopeEvents) {
-      rows.push([formatDate(e.occurredAt, "dateTime"), e.added ? "Added" : "Removed", e.cardTitle, e.storyPoints ?? ""]);
+      rows.push([formatDate(e.occurredAt, "dateTime"), e.added ? t("reports.scope.added") : t("reports.scope.removed"), e.cardTitle, e.storyPoints ?? ""]);
     }
-    rows.push([], ["Sprint items"], ["Ref", "Title", "Type", "State", "Assignee", "Points", "Completed at"]);
+    rows.push(
+      [],
+      [t("reports.csv.items")],
+      [
+        t("reports.csv.columns.ref"),
+        t("reports.csv.columns.title"),
+        t("reports.csv.columns.type"),
+        t("reports.csv.columns.state"),
+        t("reports.csv.columns.assignee"),
+        t("reports.csv.columns.points"),
+        t("reports.csv.columns.completedAt"),
+      ],
+    );
     for (const c of cards) {
       rows.push([
         cardRef(c),
@@ -141,7 +160,7 @@ function SprintReportsPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   return (
@@ -155,7 +174,7 @@ function SprintReportsPage() {
           gap: 1,
           mb: 2
         }}>
-        <Typography variant="h4">Reports</Typography>
+        <Typography variant="h4">{t("reports.title")}</Typography>
         <Stack
           direction="row"
           spacing={1.5}
@@ -164,35 +183,38 @@ function SprintReportsPage() {
             flexWrap: "wrap"
           }}>
           <Button size="small" startIcon={<FileDownloadIcon />} onClick={exportCsv} disabled={!sprint}>
-            Export CSV
+            {t("reports.exportCsv")}
           </Button>
           <ToggleButtonGroup
             size="small"
             exclusive
             value={measure}
             onChange={(_, v: Measure | null) => v && setMeasure(v)}
-            aria-label="Chart measure"
+            aria-label={t("reports.chartMeasure")}
           >
             <ToggleButton value="points" sx={{ px: 1.5, textTransform: "none" }}>
-              Points
+              {t("common.measure.points")}
             </ToggleButton>
             <ToggleButton value="tasks" sx={{ px: 1.5, textTransform: "none" }}>
-              Tasks
+              {t("common.measure.tasks")}
             </ToggleButton>
           </ToggleButtonGroup>
           <TextField
             select
             size="small"
-            label="Sprint"
+            label={t("reports.sprint")}
             value={sprintId}
             onChange={(e) => setSprintId(Number(e.target.value))}
             sx={{ minWidth: 220 }}
           >
-            {sprints.length === 0 && <MenuItem value="">No sprints</MenuItem>}
+            {sprints.length === 0 && <MenuItem value="">{t("reports.noSprints")}</MenuItem>}
             {sprints.map((s) => (
               <MenuItem key={s.id} value={s.id}>
-                {s.name}
-                {s.isActive ? " (active)" : s.status === SprintStatus.Completed ? " (completed)" : ""}
+                {s.isActive
+                  ? t("reports.sprintActive", { name: s.name })
+                  : s.status === SprintStatus.Completed
+                    ? t("reports.sprintCompleted", { name: s.name })
+                    : s.name}
               </MenuItem>
             ))}
           </TextField>
@@ -202,15 +224,15 @@ function SprintReportsPage() {
       {!sprint ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Select a sprint to see its report.</Typography>
+        }}>{t("reports.pickSprint")}</Typography>
       ) : (
         <Stack spacing={3}>
           {/* Summary */}
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, 1fr)" }, gap: 2 }}>
-            <Stat label="Committed" value={`${total} ${unit}`} />
-            <Stat label="Completed" value={`${done} ${unit}`} />
-            <Stat label="Remaining" value={`${Math.max(total - done, 0)} ${unit}`} />
-            <Stat label="Progress" value={`${pct}%`} />
+            <Stat label={t("reports.stats.committed")} value={amount(total)} />
+            <Stat label={t("reports.stats.completed")} value={amount(done)} />
+            <Stat label={t("reports.stats.remaining")} value={amount(Math.max(total - done, 0))} />
+            <Stat label={t("reports.stats.progress")} value={t("reports.percent", { value: pct })} />
           </Box>
 
           {/* Charts beside the completed-items list; stacked on narrow screens */}
@@ -219,9 +241,9 @@ function SprintReportsPage() {
             <Card>
               <CardContent>
                 <Tabs value={report} onChange={(_, v) => setReport(v)} sx={{ mb: 1.5 }}>
-                  <Tab value="burndown" label="Burndown" />
-                  <Tab value="burnup" label="Burnup" />
-                  <Tab value="velocity" label="Velocity" />
+                  <Tab value="burndown" label={t("reports.tabs.burndown")} />
+                  <Tab value="burnup" label={t("reports.tabs.burnup")} />
+                  <Tab value="velocity" label={t("reports.tabs.velocity")} />
                 </Tabs>
 
                 {report === "burndown" &&
@@ -231,12 +253,12 @@ function SprintReportsPage() {
                       xAxis={[{ data: burn.labels, scaleType: "point" }]}
                       yAxis={[{ valueFormatter: intFmt }]}
                       series={[
-                        { data: burn.ideal, label: "Ideal", color: "#bdbdbd", showMark: false, curve: "linear", valueFormatter: intFmt },
-                        { data: burn.remaining, label: `Remaining (${unit})`, color: "#1b6ec2", curve: "linear", valueFormatter: intFmt },
+                        { data: burn.ideal, label: t("reports.series.ideal"), color: "#bdbdbd", showMark: false, curve: "linear", valueFormatter: intFmt },
+                        { data: burn.remaining, label: remainingLabel, color: "#1b6ec2", curve: "linear", valueFormatter: intFmt },
                       ]}
                     />
                   ) : (
-                    <Alert severity="info">Set the sprint's start and end dates to see the burndown chart.</Alert>
+                    <Alert severity="info">{t("reports.needDates.burndown")}</Alert>
                   ))}
 
                 {report === "burnup" &&
@@ -246,11 +268,11 @@ function SprintReportsPage() {
                       xAxis={[{ data: burn.labels, scaleType: "point" }]}
                       yAxis={[{ valueFormatter: intFmt }]}
                       series={[
-                        { data: burn.completed, label: `Completed (${unit})`, color: "#2e7d32", curve: "linear", valueFormatter: intFmt },
+                        { data: burn.completed, label: completedLabel, color: "#2e7d32", curve: "linear", valueFormatter: intFmt },
                         {
                           // Rises as work is added to the sprint over time (scope creep).
                           data: burn.scope,
-                          label: "Scope",
+                          label: t("reports.series.scope"),
                           color: "#bdbdbd",
                           showMark: false,
                           curve: "stepAfter",
@@ -259,7 +281,7 @@ function SprintReportsPage() {
                       ]}
                     />
                   ) : (
-                    <Alert severity="info">Set the sprint's start and end dates to see the burnup chart.</Alert>
+                    <Alert severity="info">{t("reports.needDates.burnup")}</Alert>
                   ))}
 
                 {report === "velocity" &&
@@ -268,7 +290,7 @@ function SprintReportsPage() {
                       <Typography variant="body2" sx={{
                         color: "text.secondary"
                       }}>
-                        Committed points by completed sprint
+                        {t("reports.velocityCaption")}
                       </Typography>
                       <BarChart
                         height={280}
@@ -277,7 +299,7 @@ function SprintReportsPage() {
                         series={[
                           {
                             data: completedSprints.map((s) => s.committedPoints ?? 0),
-                            label: "Committed points",
+                            label: t("reports.series.committedPoints"),
                             color: "#1b6ec2",
                             valueFormatter: intFmt,
                           },
@@ -285,7 +307,7 @@ function SprintReportsPage() {
                       />
                     </>
                   ) : (
-                    <Alert severity="info">Velocity appears once at least one sprint has been completed.</Alert>
+                    <Alert severity="info">{t("reports.velocityEmpty")}</Alert>
                   ))}
               </CardContent>
             </Card>
@@ -294,25 +316,25 @@ function SprintReportsPage() {
             <Card>
               <CardContent>
                 <Typography variant="h6" gutterBottom>
-                  Completed items
+                  {t("reports.completedItems")}
                 </Typography>
                 {completedCards.length === 0 ? (
                   <Typography variant="body2" sx={{
                     color: "text.secondary"
                   }}>
-                    No items have been completed in this sprint.
+                    {t("reports.noneCompleted")}
                   </Typography>
                 ) : (
                   <Box sx={{ overflowX: "auto" }}>
                     <Table size="small">
                       <TableHead>
                         <TableRow>
-                          <TableCell>Ref</TableCell>
-                          <TableCell>Item</TableCell>
-                          <TableCell>Type</TableCell>
-                          <TableCell>Assignee</TableCell>
-                          <TableCell align="right">Points</TableCell>
-                          <TableCell align="right">Completed</TableCell>
+                          <TableCell>{t("reports.columns.ref")}</TableCell>
+                          <TableCell>{t("reports.columns.item")}</TableCell>
+                          <TableCell>{t("reports.columns.type")}</TableCell>
+                          <TableCell>{t("reports.columns.assignee")}</TableCell>
+                          <TableCell align="right">{t("reports.columns.points")}</TableCell>
+                          <TableCell align="right">{t("reports.columns.completed")}</TableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
@@ -336,7 +358,7 @@ function SprintReportsPage() {
                 {openCards.length > 0 && (
                   <>
                     <Typography variant="subtitle2" sx={{ mt: 2 }}>
-                      Not completed ({openCards.length})
+                      {t("reports.notCompleted", { count: openCards.length })}
                     </Typography>
                     <Stack
                       direction="row"
@@ -353,7 +375,7 @@ function SprintReportsPage() {
                           variant="outlined"
                           clickable
                           onClick={() => setSelected(c)}
-                          label={`${cardRef(c)} · ${c.title}${c.storyPoints != null ? ` (${c.storyPoints} pt)` : ""}`}
+                          label={`${cardRef(c)} · ${c.title}${c.storyPoints != null ? ` (${t("reports.pointsShort", { count: c.storyPoints })})` : ""}`}
                         />
                       ))}
                     </Stack>
@@ -376,7 +398,7 @@ function SprintReportsPage() {
                   gap: 1
                 }}>
                 <Typography variant="h6" gutterBottom>
-                  Scope changes
+                  {t("reports.scope.title")}
                 </Typography>
                 {scopeEvents.length > 0 && (
                   <Stack direction="row" spacing={1}>
@@ -384,13 +406,19 @@ function SprintReportsPage() {
                       size="small"
                       color="success"
                       variant="outlined"
-                      label={`+${scopeEvents.filter((e) => e.added).length} added (${scopeEvents.filter((e) => e.added).reduce((s, e) => s + (e.storyPoints ?? 0), 0)} pts)`}
+                      label={t("reports.scope.addedSummary", {
+                        count: scopeEvents.filter((e) => e.added).length,
+                        points: scopeEvents.filter((e) => e.added).reduce((s, e) => s + (e.storyPoints ?? 0), 0),
+                      })}
                     />
                     <Chip
                       size="small"
                       color="error"
                       variant="outlined"
-                      label={`−${scopeEvents.filter((e) => !e.added).length} removed (${scopeEvents.filter((e) => !e.added).reduce((s, e) => s + (e.storyPoints ?? 0), 0)} pts)`}
+                      label={t("reports.scope.removedSummary", {
+                        count: scopeEvents.filter((e) => !e.added).length,
+                        points: scopeEvents.filter((e) => !e.added).reduce((s, e) => s + (e.storyPoints ?? 0), 0),
+                      })}
                     />
                   </Stack>
                 )}
@@ -399,18 +427,17 @@ function SprintReportsPage() {
                 <Typography variant="body2" sx={{
                   color: "text.secondary"
                 }}>
-                  No scope changes recorded - nothing was added to or removed from this sprint
-                  while it was active.
+                  {t("reports.scope.none")}
                 </Typography>
               ) : (
                 <Box sx={{ overflowX: "auto" }}>
                   <Table size="small">
                     <TableHead>
                       <TableRow>
-                        <TableCell>When</TableCell>
-                        <TableCell>Change</TableCell>
-                        <TableCell>Card</TableCell>
-                        <TableCell align="right">Points</TableCell>
+                        <TableCell>{t("reports.scope.columns.when")}</TableCell>
+                        <TableCell>{t("reports.scope.columns.change")}</TableCell>
+                        <TableCell>{t("reports.scope.columns.card")}</TableCell>
+                        <TableCell align="right">{t("reports.columns.points")}</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -418,7 +445,7 @@ function SprintReportsPage() {
                         <TableRow key={e.id}>
                           <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDate(e.occurredAt, "dateTime")}</TableCell>
                           <TableCell>
-                            <Chip size="small" color={e.added ? "success" : "error"} variant="outlined" label={e.added ? "Added" : "Removed"} />
+                            <Chip size="small" color={e.added ? "success" : "error"} variant="outlined" label={e.added ? t("reports.scope.added") : t("reports.scope.removed")} />
                           </TableCell>
                           <TableCell>{e.cardTitle}</TableCell>
                           <TableCell align="right">{e.storyPoints ?? "-"}</TableCell>

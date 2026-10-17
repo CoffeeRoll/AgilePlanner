@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Box, Button, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -12,26 +13,27 @@ export default function TestPlanEditorPage() {
   const projectId = Number(useParams().projectId);
   const planId = Number(useParams().planId);
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const { data: project } = useGetProjectQuery(projectId);
   const { data: plan, isLoading } = useGetTestPlanQuery(planId, { skip: !planId });
   const [deleteTestPlan] = useDeleteTestPlanMutation();
 
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
   const canEdit = canEditProject(project);
   const backToPlans = () => navigate(`/projects/${projectId}/testplans`);
 
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   return (
     <Box>
       <Button size="small" startIcon={<ArrowBackIcon />} onClick={backToPlans} sx={{ mb: 1 }}>
-        Test plans
+        {t("testPlans.title")}
       </Button>
 
       {error && (
@@ -43,7 +45,7 @@ export default function TestPlanEditorPage() {
       {isLoading || !plan ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>{isLoading ? "Loading…" : "Test plan not found."}</Typography>
+        }}>{isLoading ? t("common.loading") : t("testPlans.planNotFound")}</Typography>
       ) : (
         <TestPlanEditor
           plan={plan}

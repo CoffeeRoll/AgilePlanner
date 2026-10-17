@@ -10,7 +10,8 @@
 
 import { getAccessToken } from "./auth";
 import { config } from "./config";
-import type { TaskExportOptions } from "./types";
+import { i18n } from "./i18n";
+import type { ImportResultDto, TaskExportOptions } from "./types";
 
 export type ExportScope =
   | { kind: "project" }
@@ -71,7 +72,7 @@ export async function downloadTaskExport(
     { headers: token ? { Authorization: `Bearer ${token}` } : {} },
   );
   if (!response.ok) {
-    throw new Error((await response.text()) || "The export could not be produced.");
+    throw new Error((await response.text()) || i18n.t("transfer.export.failed"));
   }
 
   const blob = await response.blob();
@@ -81,6 +82,24 @@ export async function downloadTaskExport(
   link.download = filenameFrom(response.headers.get("content-disposition")) ?? "agileplanner-tasks.json";
   link.click();
   URL.revokeObjectURL(url);
+}
+
+/**
+ * What an import did, as sentences: each part carries its own full stop and they are joined with a
+ * space. The server's notices are sentences already, so joining every part with ". " printed a
+ * second stop after each notice.
+ */
+export function importResultText(result: ImportResultDto): string {
+  return [
+    result.firstRef && result.lastRef && result.created > 0
+      ? i18n.t("transfer.import.importedTasksRange", { count: result.created, first: result.firstRef, last: result.lastRef })
+      : i18n.t("transfer.import.importedTasks", { count: result.created }),
+    result.replaced > 0 ? i18n.t("transfer.import.replaced", { count: result.replaced }) : null,
+    result.joined > 0 ? i18n.t("transfer.import.joined", { count: result.joined }) : null,
+    ...result.notices.map((n) => n.message),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** The server's filename out of the Content-Disposition header, when it sent one. */

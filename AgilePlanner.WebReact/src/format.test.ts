@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { formatDate, formatList } from "./format";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { formatDate, formatList, timeAgo } from "./format";
 import { i18n } from "./i18n";
 import { DEFAULT_LOCALE } from "./i18n/negotiate";
 
@@ -75,5 +75,33 @@ describe("formatList", () => {
   it("follows the app's locale", async () => {
     await i18n.changeLanguage("de-DE");
     expect(formatList(["A", "B", "C"])).toBe("A, B und C");
+  });
+});
+
+describe("timeAgo", () => {
+  const ago = (seconds: number) => new Date(OCT_16.getTime() - seconds * 1000).toISOString();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(OCT_16);
+  });
+  afterEach(async () => {
+    vi.useRealTimers();
+    await i18n.changeLanguage(DEFAULT_LOCALE);
+  });
+
+  /** It moved from hand-built English onto Intl, so in en-US it has to print what it printed. */
+  it("prints what the hand-built English printed, in en-US", () => {
+    expect(timeAgo(ago(30))).toBe("just now");
+    expect(timeAgo(ago(5 * 60))).toBe("5m ago");
+    expect(timeAgo(ago(3 * 3600))).toBe("3h ago");
+    expect(timeAgo(ago(86400))).toBe("1d ago");
+    expect(timeAgo(ago(45 * 86400))).toBe("1mo ago");
+    expect(timeAgo(ago(800 * 86400))).toBe("2y ago");
+  });
+
+  it("follows the app's locale", async () => {
+    await i18n.changeLanguage("de-DE");
+    expect(timeAgo(ago(2 * 86400))).toBe("vor 2 Tagen");
   });
 });

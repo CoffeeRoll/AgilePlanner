@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Box,
@@ -34,8 +35,9 @@ import { type DraftStep, parseSetSteps, serializeSteps } from "../testSteps";
 import StepsGrid from "./StepsGrid";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import { formatDate } from "../format";
+import { i18n } from "../i18n";
 
-const usedBy = (n: number) => (n > 0 ? `${n} plan${n === 1 ? "" : "s"}` : "unused");
+const usedBy = (n: number) => (n > 0 ? i18n.t("testPlans.sets.usedBy", { count: n }) : i18n.t("testPlans.sets.unused"));
 
 /**
  * The project's reusable step-set library: browse, create, edit, duplicate, and delete the
@@ -46,9 +48,10 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
   const { data: sets = [], isLoading } = useGetTestStepTemplatesQuery(projectId);
   const [createSet] = useCreateTestStepTemplateMutation();
   const [deleteSet] = useDeleteTestStepTemplateMutation();
+  const { t } = useTranslation();
 
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
 
   const [search, setSearch] = useState("");
   // null = closed; { set: undefined } = new; { set } = edit an existing one.
@@ -63,7 +66,7 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
   }, [sets, search]);
 
   const duplicate = (s: TestStepTemplateDto) => {
-    createSet({ projectId, name: `${s.name} (copy)`, stepsJson: s.stepsJson })
+    createSet({ projectId, name: t("testPlans.sets.copyName", { name: s.name }), stepsJson: s.stepsJson })
       .unwrap()
       .catch(fail);
   };
@@ -86,7 +89,7 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
             mb: 1.5
           }}>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({})}>
-            New set
+            {t("testPlans.sets.new")}
           </Button>
         </Stack>
       )}
@@ -100,20 +103,20 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>{t("common.loading")}</Typography>
       ) : sets.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
           <Typography sx={{
             color: "text.secondary"
           }}>
-            No reusable sets yet.{canEdit ? " Create one, or save a plan's steps as a set from the plan editor." : ""}
+            {canEdit ? t("testPlans.sets.noneCanEdit") : t("testPlans.sets.none")}
           </Typography>
         </Paper>
       ) : (
         <>
           <TextField
             size="small"
-            placeholder="Search sets…"
+            placeholder={t("testPlans.sets.search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             sx={{ minWidth: 220, mb: 1.5 }}
@@ -122,12 +125,12 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
             <Table size="small" sx={{ minWidth: 680 }}>
               <TableHead>
                 <TableRow>
-                  <TableCell>Ref</TableCell>
-                  <TableCell>Name</TableCell>
-                  <TableCell align="right">Steps</TableCell>
-                  <TableCell>Used by</TableCell>
-                  <TableCell>Updated</TableCell>
-                  <TableCell>Created by</TableCell>
+                  <TableCell>{t("testPlans.sets.columns.ref")}</TableCell>
+                  <TableCell>{t("testPlans.sets.columns.name")}</TableCell>
+                  <TableCell align="right">{t("testPlans.sets.columns.steps")}</TableCell>
+                  <TableCell>{t("testPlans.sets.columns.usedBy")}</TableCell>
+                  <TableCell>{t("testPlans.sets.columns.updated")}</TableCell>
+                  <TableCell>{t("testPlans.sets.columns.createdBy")}</TableCell>
                   {canEdit && <TableCell />}
                 </TableRow>
               </TableHead>
@@ -160,14 +163,17 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
 
       <ConfirmDeleteDialog
         open={confirmDelete != null}
-        title="Delete step set?"
+        title={t("testPlans.sets.deleteTitle")}
         onCancel={() => setConfirmDelete(null)}
         onConfirm={doDelete}
       >
-        {confirmDelete?.refCode} “{confirmDelete?.name}” will be removed.
         {confirmDelete && confirmDelete.usedByPlanCount > 0
-          ? ` ${usedBy(confirmDelete.usedByPlanCount)} that reference it will lose these steps.`
-          : ""}
+          ? t("testPlans.sets.deleteBodyUsed", {
+              ref: confirmDelete.refCode,
+              name: confirmDelete.name,
+              count: confirmDelete.usedByPlanCount,
+            })
+          : t("testPlans.sets.deleteBody", { ref: confirmDelete?.refCode, name: confirmDelete?.name })}
       </ConfirmDeleteDialog>
     </Box>
   );
@@ -186,6 +192,7 @@ function SetRow({
   onDuplicate: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const closeMenu = () => setMenuAnchor(null);
   const count = parseSetSteps(set.stepsJson).length;
@@ -206,7 +213,7 @@ function SetRow({
       <TableCell>{set.createdByName}</TableCell>
       {canEdit && (
         <TableCell align="right" onClick={(e) => e.stopPropagation()}>
-          <IconButton size="small" aria-label="More actions" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+          <IconButton size="small" aria-label={t("testPlans.actions.more")} onClick={(e) => setMenuAnchor(e.currentTarget)}>
             <MoreVertIcon fontSize="small" />
           </IconButton>
           <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
@@ -216,7 +223,7 @@ function SetRow({
                 onOpen();
               }}
             >
-              Edit
+              {t("testPlans.actions.edit")}
             </MenuItem>
             <MenuItem
               onClick={() => {
@@ -224,7 +231,7 @@ function SetRow({
                 onDuplicate();
               }}
             >
-              Duplicate
+              {t("testPlans.sets.duplicate")}
             </MenuItem>
             <MenuItem
               onClick={() => {
@@ -233,7 +240,7 @@ function SetRow({
               }}
               sx={{ color: "error.main" }}
             >
-              Delete
+              {t("common.delete")}
             </MenuItem>
           </Menu>
         </TableCell>
@@ -261,6 +268,7 @@ function SetEditorDialog({
 }) {
   const [createSet, { isLoading: creating }] = useCreateTestStepTemplateMutation();
   const [updateSet, { isLoading: updating }] = useUpdateTestStepTemplateMutation();
+  const { t } = useTranslation();
 
   const [name, setName] = useState("");
   const [steps, setSteps] = useState<DraftStep[]>([]);
@@ -281,19 +289,19 @@ function SetEditorDialog({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle>{set ? `Edit ${set.refCode}` : "New step set"}</DialogTitle>
+      <DialogTitle>{set ? t("testPlans.sets.editTitle", { ref: set.refCode }) : t("testPlans.sets.newTitle")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{
           mt: 0.5
         }}>
           {set && set.usedByPlanCount > 0 && (
-            <Alert severity="info">Saving updates the {usedBy(set.usedByPlanCount)} that reference this set.</Alert>
+            <Alert severity="info">{t("testPlans.sets.savingUpdates", { count: set.usedByPlanCount })}</Alert>
           )}
           <TextField
             autoFocus
             size="small"
-            label="Set name"
-            placeholder="e.g. Log in as admin"
+            label={t("testPlans.sets.name")}
+            placeholder={t("testPlans.sets.namePlaceholder")}
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -301,17 +309,17 @@ function SetEditorDialog({
           />
           <Box>
             <Typography variant="subtitle2" gutterBottom>
-              Steps
+              {t("testPlans.sets.steps")}
             </Typography>
             <StepsGrid steps={steps} onChange={setSteps} canEdit={canEdit} onError={onError} />
           </Box>
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>{canEdit ? "Cancel" : "Close"}</Button>
+        <Button onClick={onClose}>{canEdit ? t("common.cancel") : t("testPlans.close")}</Button>
         {canEdit && (
           <Button variant="contained" disabled={!name.trim() || creating || updating} onClick={save}>
-            {set ? "Save" : "Create set"}
+            {set ? t("common.save") : t("testPlans.sets.create")}
           </Button>
         )}
       </DialogActions>

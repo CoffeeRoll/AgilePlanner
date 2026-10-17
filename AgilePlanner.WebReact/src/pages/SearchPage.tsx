@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
   Autocomplete,
@@ -45,18 +46,19 @@ const TYPE_OPTIONS = [
 ];
 
 /** Every column is sortable; these are the widths that keep them from jumping around as the
- * data changes (the table is fixed-layout and scrolls horizontally instead of squeezing). */
-const COLUMNS: { field: string; label: string; width: number; firstClickDescending: boolean }[] = [
-  { field: "ref", label: "Ref", width: 110, firstClickDescending: false },
-  { field: "type", label: "Type", width: 120, firstClickDescending: false },
-  { field: "title", label: "Title", width: 340, firstClickDescending: false },
-  { field: "state", label: "State", width: 120, firstClickDescending: false },
-  { field: "priority", label: "Priority", width: 130, firstClickDescending: true },
-  { field: "assignee", label: "Assignee", width: 180, firstClickDescending: false },
-  { field: "due", label: "Due", width: 120, firstClickDescending: false },
-  { field: "created", label: "Created", width: 120, firstClickDescending: true },
-  { field: "updated", label: "Updated", width: 120, firstClickDescending: true },
-];
+ * data changes (the table is fixed-layout and scrolls horizontally instead of squeezing). Each
+ * label is a catalog key, named labelKey so that code still reading `.label` stops compiling. */
+const COLUMNS = [
+  { field: "ref", labelKey: "search.columns.ref", width: 110, firstClickDescending: false },
+  { field: "type", labelKey: "search.columns.type", width: 120, firstClickDescending: false },
+  { field: "title", labelKey: "search.columns.title", width: 340, firstClickDescending: false },
+  { field: "state", labelKey: "search.columns.state", width: 120, firstClickDescending: false },
+  { field: "priority", labelKey: "search.columns.priority", width: 130, firstClickDescending: true },
+  { field: "assignee", labelKey: "search.columns.assignee", width: 180, firstClickDescending: false },
+  { field: "due", labelKey: "search.columns.due", width: 120, firstClickDescending: false },
+  { field: "created", labelKey: "search.columns.created", width: 120, firstClickDescending: true },
+  { field: "updated", labelKey: "search.columns.updated", width: 120, firstClickDescending: true },
+] as const satisfies readonly { field: string; labelKey: string; width: number; firstClickDescending: boolean }[];
 
 const TABLE_WIDTH = COLUMNS.reduce((sum, c) => sum + c.width, 0);
 
@@ -70,6 +72,7 @@ const userLabel = (u: UserDto) =>
  */
 export default function SearchPage() {
   const [params] = useSearchParams();
+  const { t } = useTranslation();
   const [term, setTerm] = useState(params.get("q") ?? "");
   const [projectId, setProjectId] = useState("");
   const [type, setType] = useState("");
@@ -171,7 +174,7 @@ export default function SearchPage() {
       <Typography variant="h4" sx={{
         mb: 1
       }}>
-        Search
+        {t("search.title")}
       </Typography>
       <Typography
         variant="body2"
@@ -179,8 +182,7 @@ export default function SearchPage() {
           color: "text.secondary",
           mb: 2
         }}>
-        Everything you have access to. Combine the text search (title or a ref like AGP-42)
-        with filters, and sort the results.
+        {t("search.intro")}
       </Typography>
 
       <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
@@ -188,7 +190,7 @@ export default function SearchPage() {
           <TextField
             autoFocus
             fullWidth
-            placeholder="Search by title or ref…"
+            placeholder={t("search.placeholder")}
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             slotProps={{
@@ -209,24 +211,24 @@ export default function SearchPage() {
               flexWrap: "wrap",
               alignItems: "center"
             }}>
-            <TextField select size="small" label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)} sx={{ minWidth: 180 }}>
-              <MenuItem value="">All projects</MenuItem>
+            <TextField select size="small" label={t("search.filter.project")} value={projectId} onChange={(e) => setProjectId(e.target.value)} sx={{ minWidth: 180 }}>
+              <MenuItem value="">{t("search.filter.allProjects")}</MenuItem>
               {projects.map((p) => (
                 <MenuItem key={p.id} value={String(p.id)}>
                   {p.key} · {p.name}
                 </MenuItem>
               ))}
             </TextField>
-            <TextField select size="small" label="Type" value={type} onChange={(e) => setType(e.target.value)} sx={{ minWidth: 140 }}>
-              <MenuItem value="">Any type</MenuItem>
-              {TYPE_OPTIONS.map((t) => (
-                <MenuItem key={t} value={String(t)}>
-                  {cardTypeLabel(t)}
+            <TextField select size="small" label={t("search.filter.type")} value={type} onChange={(e) => setType(e.target.value)} sx={{ minWidth: 140 }}>
+              <MenuItem value="">{t("search.filter.anyType")}</MenuItem>
+              {TYPE_OPTIONS.map((option) => (
+                <MenuItem key={option} value={String(option)}>
+                  {cardTypeLabel(option)}
                 </MenuItem>
               ))}
             </TextField>
-            <TextField size="small" label="State" placeholder="e.g. New, Closed" value={state} onChange={(e) => setState(e.target.value)} sx={{ width: 150 }} />
-            <TextField size="small" label="Tag" value={tag} onChange={(e) => setTag(e.target.value)} sx={{ width: 150 }} />
+            <TextField size="small" label={t("search.filter.state")} placeholder={t("search.filter.statePlaceholder")} value={state} onChange={(e) => setState(e.target.value)} sx={{ width: 150 }} />
+            <TextField size="small" label={t("search.filter.tag")} value={tag} onChange={(e) => setTag(e.target.value)} sx={{ width: 150 }} />
             <Autocomplete
               size="small"
               sx={{ minWidth: 200 }}
@@ -237,7 +239,7 @@ export default function SearchPage() {
               onInputChange={(_, v) => setAssigneeSearch(v)}
               getOptionLabel={userLabel}
               isOptionEqualToValue={(o, v) => o.id === v.id}
-              renderInput={(p) => <TextField {...p} label="Assignee" />}
+              renderInput={(p) => <TextField {...p} label={t("search.filter.assignee")} />}
             />
           </Stack>
         </Stack>
@@ -249,7 +251,7 @@ export default function SearchPage() {
         sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
       >
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {isFetching ? "Searching…" : `${total} result${total === 1 ? "" : "s"}`}
+          {isFetching ? t("search.searching") : t("search.results", { count: total })}
         </Typography>
         {/* Exports EVERY match, not the rows on screen: this page is paged, so exporting what is
             displayed would produce a file that silently depended on how far someone had scrolled.
@@ -259,7 +261,7 @@ export default function SearchPage() {
             against one project, so that is the one thing it needs chosen. */}
         {total > 0 && (
           <Tooltip
-            title={projectId ? "" : "Choose a project to export - an export file belongs to one project."}
+            title={projectId ? "" : t("search.exportNeedsProject")}
           >
             <span>
               <Button
@@ -268,7 +270,7 @@ export default function SearchPage() {
                 disabled={!projectId}
                 onClick={() => setExporting(true)}
               >
-                Export {total} result{total === 1 ? "" : "s"}
+                {t("search.export", { count: total })}
               </Button>
             </span>
           </Tooltip>
@@ -298,7 +300,7 @@ export default function SearchPage() {
                       // otherwise the affordance is invisible until you happen to hover.
                       sx={{ "& .MuiTableSortLabel-icon": { opacity: active ? 1 : 0.35 } }}
                     >
-                      {col.label}
+                      {t(col.labelKey)}
                     </TableSortLabel>
                   </TableCell>
                 );
@@ -322,8 +324,8 @@ export default function SearchPage() {
                       flexWrap: "wrap"
                     }}>
                     <Typography variant="body2">{c.title}</Typography>
-                    {(c.tags ?? []).map((t) => (
-                      <Chip key={t} size="small" variant="outlined" label={t} sx={{ height: 18, fontSize: 11 }} />
+                    {(c.tags ?? []).map((name) => (
+                      <Chip key={name} size="small" variant="outlined" label={name} sx={{ height: 18, fontSize: 11 }} />
                     ))}
                   </Stack>
                 </TableCell>
@@ -381,7 +383,7 @@ export default function SearchPage() {
                       py: 2,
                       textAlign: "center"
                     }}>
-                    No matching items.
+                    {t("search.none")}
                   </Typography>
                 </TableCell>
               </TableRow>
@@ -394,7 +396,7 @@ export default function SearchPage() {
         <Box sx={{ textAlign: "center", mt: 2 }}>
           {/* Fetch the next page from where the loaded rows end (not a bigger single page). */}
           <Button onClick={() => setOffset(results.length)} disabled={isFetching}>
-            {isFetching ? "Loading…" : `Show more (${results.length} of ${total})`}
+            {isFetching ? t("common.loading") : t("search.showMore", { shown: results.length, total })}
           </Button>
         </Box>
       )}
@@ -404,7 +406,7 @@ export default function SearchPage() {
       {exporting && projectId && (
         <ExportTasksDialog
           projectId={Number(projectId)}
-          label="these search results"
+          label={t("search.exportScope")}
           scope={{
             kind: "search",
             // The QUERY travels, not the page: the server re-runs it and takes all of it.
