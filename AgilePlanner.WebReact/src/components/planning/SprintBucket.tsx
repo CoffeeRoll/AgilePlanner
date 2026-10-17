@@ -3,6 +3,7 @@ import AddIcon from "@mui/icons-material/Add";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import EditIcon from "@mui/icons-material/Edit";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import { useTranslation } from "react-i18next";
 import { useGetCardsBySprintQuery } from "../../store/api";
 import type { SprintDto } from "../../types";
 import ExportBucketMenu from "../transfer/ExportBucketMenu";
@@ -38,15 +39,17 @@ export default function SprintBucket({
   onToggleCollapse?: () => void;
 }) {
   const { data: cards = [] } = useGetCardsBySprintQuery(sprint.id);
+  const { t } = useTranslation();
   const totalPoints = cards.reduce((sum, c) => sum + (c.storyPoints ?? 0), 0);
   const donePoints = cards.reduce((sum, c) => sum + (c.completedAt ? c.storyPoints ?? 0 : 0), 0);
 
   // Dateless "boards" never show a date range even if the underlying sprint carries one.
   const dates =
     usesSprints && (sprint.startDate || sprint.endDate)
-      ? `${sprint.startDate ? formatDate(parseDay(sprint.startDate)) : "-"} → ${
-          sprint.endDate ? formatDate(parseDay(sprint.endDate)) : "-"
-        }`
+      ? t("planning.sprint.dates", {
+          start: sprint.startDate ? formatDate(parseDay(sprint.startDate)) : "-",
+          end: sprint.endDate ? formatDate(parseDay(sprint.endDate)) : "-",
+        })
       : null;
 
   return (
@@ -59,7 +62,7 @@ export default function SprintBucket({
             alignItems: "center",
             flexWrap: "wrap"
           }}>
-          {sprint.isActive && <Chip size="small" color="warning" label="Active" />}
+          {sprint.isActive && <Chip size="small" color="warning" label={t("planning.sprint.active")} />}
           <Typography
             sx={{
               fontWeight: 600,
@@ -86,7 +89,7 @@ export default function SprintBucket({
             color: "text.secondary"
           }}>
             {dates ? `${dates} · ` : ""}
-            {donePoints}/{totalPoints} pts done
+            {t("planning.sprint.pointsDone", { done: donePoints, total: totalPoints })}
           </Typography>
         </Stack>
       }
@@ -103,8 +106,12 @@ export default function SprintBucket({
           {rest.canEdit && (
             <>
             {onEdit && (
-              <Tooltip title={usesSprints ? "Edit sprint" : "Edit board"}>
-                <IconButton size="small" onClick={onEdit} aria-label="Edit sprint">
+              <Tooltip title={usesSprints ? t("planning.sprint.editSprint") : t("planning.sprint.editBoard")}>
+                <IconButton
+                  size="small"
+                  onClick={onEdit}
+                  aria-label={usesSprints ? t("planning.sprint.editSprint") : t("planning.sprint.editBoard")}
+                >
                   <EditIcon fontSize="inherit" />
                 </IconButton>
               </Tooltip>
@@ -112,20 +119,24 @@ export default function SprintBucket({
             {/* New capability rather than a replacement: there was previously no way to create
                 a card straight into a sprint, only to add it to the backlog and drag it. */}
             {onQuickAdd && (
-              <Tooltip title={usesSprints ? "Add an item to this sprint" : "Add an item to this board"}>
-                <IconButton size="small" onClick={onQuickAdd} aria-label="Add an item to this sprint">
+              <Tooltip title={usesSprints ? t("planning.sprint.addToSprint") : t("planning.sprint.addToBoard")}>
+                <IconButton
+                  size="small"
+                  onClick={onQuickAdd}
+                  aria-label={usesSprints ? t("planning.sprint.addToSprint") : t("planning.sprint.addToBoard")}
+                >
                   <AddIcon fontSize="inherit" />
                 </IconButton>
               </Tooltip>
             )}
             {!sprint.isActive && (
               <Button size="small" variant="outlined" startIcon={<PlayArrowIcon />} onClick={onActivate}>
-                Activate
+                {t("planning.sprint.activate")}
               </Button>
             )}
             {sprint.isActive && (
               <Button size="small" variant="outlined" color="success" startIcon={<CheckCircleIcon />} onClick={onComplete}>
-                Complete
+                {t("planning.sprint.complete")}
               </Button>
             )}
             </>

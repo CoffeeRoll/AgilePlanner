@@ -8,11 +8,15 @@ import { parseDay } from "./components/timeline/dates";
  */
 export type CardSort = "default" | "priority" | "dueDate";
 
-export const CARD_SORTS: { value: CardSort; label: string }[] = [
-  { value: "default", label: "Default" },
-  { value: "priority", label: "Priority" },
-  { value: "dueDate", label: "Due date" },
-];
+/**
+ * Each holds a catalog key, translated where it is shown. Named labelKey so that code still
+ * reading `.label` stops compiling instead of showing a key.
+ */
+export const CARD_SORTS = [
+  { value: "default", labelKey: "planning.sort.default" },
+  { value: "priority", labelKey: "planning.sort.priority" },
+  { value: "dueDate", labelKey: "planning.sort.dueDate" },
+] as const satisfies readonly { value: CardSort; labelKey: string }[];
 
 export const isCardSort = (v: string | null): v is CardSort =>
   CARD_SORTS.some((s) => s.value === v);

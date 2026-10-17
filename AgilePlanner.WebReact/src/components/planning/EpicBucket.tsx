@@ -1,6 +1,7 @@
 import { Chip, IconButton, LinearProgress, Stack, Tooltip, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
+import { useTranslation } from "react-i18next";
 import type { CardDto } from "../../types";
 import { cardRef } from "../../labels";
 import ExportBucketMenu from "../transfer/ExportBucketMenu";
@@ -26,6 +27,7 @@ export interface EpicBucketProps extends BucketProps {
 export default function EpicBucket({
   epic, cards, onDropOnCard, onEditEpic, onQuickAdd, collapsed, onToggleCollapse, ...rest
 }: EpicBucketProps) {
+  const { t } = useTranslation();
   // Full list drives the progress bar; BucketShell filters what's shown.
   const totalPoints = cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
   const donePoints = cards.reduce((s, c) => s + (c.completedAt ? c.storyPoints ?? 0 : 0), 0);
@@ -39,7 +41,7 @@ export default function EpicBucket({
       onToggleCollapse={onToggleCollapse}
       onDropOnCard={onDropOnCard}
       rowVariant="epic"
-      emptyNoun="tasks"
+      emptyKind="tasks"
       // Dragging an epic member shows the "remove from epic" strip above the buckets, which
       // shifts layout - the deferred drag start keeps the browser from cancelling the drag.
       deferDragStart
@@ -78,15 +80,15 @@ export default function EpicBucket({
             scope={{ kind: "epic", epicId: epic.id }}
           />
           {onEditEpic && (
-            <Tooltip title="Edit epic">
-              <IconButton size="small" onClick={onEditEpic} aria-label="Edit epic">
+            <Tooltip title={t("planning.epic.edit")}>
+              <IconButton size="small" onClick={onEditEpic} aria-label={t("planning.epic.edit")}>
                 <EditIcon fontSize="inherit" />
               </IconButton>
             </Tooltip>
           )}
           {rest.canEdit && onQuickAdd && (
-            <Tooltip title="Add an item to this epic">
-              <IconButton size="small" onClick={onQuickAdd} aria-label="Add an item to this epic">
+            <Tooltip title={t("planning.epic.add")}>
+              <IconButton size="small" onClick={onQuickAdd} aria-label={t("planning.epic.add")}>
                 <AddIcon fontSize="inherit" />
               </IconButton>
             </Tooltip>
@@ -108,7 +110,7 @@ export default function EpicBucket({
               color: "text.secondary",
               whiteSpace: "nowrap"
             }}>
-            {donePoints}/{totalPoints} pts · {cards.length} item{cards.length === 1 ? "" : "s"}
+            {t("planning.epic.points", { done: donePoints, total: totalPoints })} · {t("planning.items", { count: cards.length })}
           </Typography>
         </Stack>
       }

@@ -454,7 +454,8 @@ gets tested:
 3. Dashboard and projects (done)
 4. Boards and cards, in two changes because together they are some 230 strings: the board, its
    quick-add and card markers, then the card editor (both done)
-5. Sprints and planning
+5. Sprints and planning, in two changes: the planning page and its buckets (done), then the sprint
+   pages
 6. Epics, the timeline and programs
 7. Requirements
 8. Test plans and runs
@@ -474,6 +475,12 @@ each feature moved: appending "s" for a plural, swapping a noun into a shared se
 optional clause mid-sentence, lowercasing a name to sit inside one. Each became whole phrases per
 case, real plural forms, or, for casing, a `{{type, lowercase}}` formatter (registered in
 `i18n/index.ts`) that English uses and German, which capitalizes nouns, leaves out.
+
+**Markup inside a sentence goes through `<Trans>`**, as in the complete-sprint dialog's
+"<b>3 unfinished items (8 pts)</b> will return to the backlog". The catalog holds the whole
+sentence with its tags, so a translation can move the bold part where its word order needs it,
+rather than code fixing the bold part first and the rest after. Only numbers are interpolated into
+such a string: user text could be read as markup.
 
 ## 9. Rejected
 

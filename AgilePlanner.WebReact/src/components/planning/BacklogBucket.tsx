@@ -1,6 +1,7 @@
 import { useGetBacklogQuery, useReorderCardMutation } from "../../store/api";
 import { type CardDto } from "../../types";
 import BucketShell, { type BucketProps } from "./BucketShell";
+import { useTranslation } from "react-i18next";
 
 /**
  * The backlog column's bucket: cards with no sprint, with list reordering. Not collapsible - the
@@ -15,6 +16,7 @@ export default function BacklogBucket({
   ...rest
 }: BucketProps & { projectId: number; onError: (e: unknown) => void }) {
   const { data: cards = [] } = useGetBacklogQuery(projectId);
+  const { t } = useTranslation();
   const [reorderCard] = useReorderCardMutation();
 
   const inBacklog = (c: CardDto) => (c.sprintId ?? null) === null;
@@ -53,7 +55,7 @@ export default function BacklogBucket({
 
   return (
     <BucketShell
-      title="Backlog"
+      title={t("planning.panels.backlog")}
       cards={cards}
       hideTitle
       {...rest}

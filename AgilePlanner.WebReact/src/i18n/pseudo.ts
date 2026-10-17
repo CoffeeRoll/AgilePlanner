@@ -26,8 +26,9 @@ export const pseudoEnabled = (): boolean => readPref(prefKeys.pseudoLocale) === 
 // (Specs/CodeStandards.md 4.3), where a table of accented letters would not.
 const ACUTE = "\u0301";
 
-// Interpolation, nesting and <Trans> tags pass through untouched, or i18next could not find them.
-const TOKEN = /(\{\{[^}]*\}\}|\$t\([^)]*\)|<\/?\d+\s*\/?>)/;
+// Interpolation, nesting and <Trans> tags, numbered or named (<1>, <b>), pass through untouched,
+// or i18next could not find them.
+const TOKEN = /(\{\{[^}]*\}\}|\$t\([^)]*\)|<\/?[A-Za-z0-9]+\s*\/?>)/;
 
 /** Brackets, accents every vowel and pads. Placeholders such as {{name}} are left alone. */
 export function pseudoize(text: string): string {
