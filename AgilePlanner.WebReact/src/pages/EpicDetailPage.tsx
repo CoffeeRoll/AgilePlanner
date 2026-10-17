@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink, Navigate, useParams } from "react-router-dom";
 import { Alert, Box, Button, Chip, Divider, LinearProgress, Stack, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -39,6 +40,7 @@ export default function EpicDetailPage() {
   const { data: epicsResult, isLoading: epicsLoading } = useGetProjectEpicsQuery(projectId);
   const { data: cards = [], isLoading: cardsLoading } = useGetEpicItemsQuery({ projectId, epicId });
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
+  const { t } = useTranslation();
 
   const [measure, setMeasure] = useState<Measure>("points");
   const [selected, setSelected] = useState<CardDto | null>(null);
@@ -53,8 +55,8 @@ export default function EpicDetailPage() {
 
   const sprintName = useMemo(() => {
     const byId = new Map(sprints.map((s) => [s.id, s.name]));
-    return (id: number) => byId.get(id) ?? `Sprint ${id}`;
-  }, [sprints]);
+    return (id: number) => byId.get(id) ?? t("cards.browser.groups.sprintFallback", { id });
+  }, [sprints, t]);
 
   const backToBrowse = `/projects/${projectId}/epics`;
   const epic = epicsResult?.epics.find((e) => e.id === epicId);
@@ -62,7 +64,7 @@ export default function EpicDetailPage() {
   if (epicsLoading || cardsLoading) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   // Someone edited the URL, or the card's type changed so it is no longer a container. Rendering an
@@ -73,9 +75,9 @@ export default function EpicDetailPage() {
     ) : (
       <Box>
         <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse} sx={{ mb: 2 }}>
-          Epics
+          {t("epics.title")}
         </Button>
-        <Alert severity="error">That epic couldn't be found.</Alert>
+        <Alert severity="error">{t("epics.detail.notFound")}</Alert>
       </Box>
     );
   }
@@ -83,7 +85,6 @@ export default function EpicDetailPage() {
   const total = measure === "tasks" ? cards.length : cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
   const done = completedAmount(cards, measure);
   const pct = total > 0 ? (done / total) * 100 : 0;
-  const unit = measure === "points" ? "pts" : "tasks";
 
   const byState = new Map<string, number>();
   for (const c of cards) byState.set(c.state, (byState.get(c.state) ?? 0) + 1);
@@ -106,7 +107,7 @@ export default function EpicDetailPage() {
           mb: 1
         }}>
         <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse}>
-          Epics
+          {t("epics.title")}
         </Button>
         <MeasureToggle value={measure} onChange={setMeasure} />
       </Stack>
@@ -148,7 +149,7 @@ export default function EpicDetailPage() {
                 <Chip size="small" variant="outlined" label={epic.state} />
               </>
             ) : (
-              <Typography variant="h4">No epic</Typography>
+              <Typography variant="h4">{t("epics.noEpic.title")}</Typography>
             )}
           </Stack>
           <Typography
@@ -159,8 +160,8 @@ export default function EpicDetailPage() {
               mt: 0.5
             }}>
             {isUnassigned
-              ? "Work not assigned to any epic"
-              : [dates, late ? "overdue" : null, `${cards.length} item${cards.length === 1 ? "" : "s"}`]
+              ? t("epics.noEpic.description")
+              : [dates, late ? t("epics.overdue") : null, t("epics.items", { count: cards.length })]
                   .filter(Boolean)
                   .join(" · ")}
           </Typography>
@@ -172,7 +173,7 @@ export default function EpicDetailPage() {
             onClick={() => setSelected(epic)}
             sx={{ flexShrink: 0 }}
           >
-            Open card
+            {t("epics.detail.openCard")}
           </Button>
         )}
       </Stack>
@@ -204,7 +205,7 @@ export default function EpicDetailPage() {
             color: "text.secondary",
             whiteSpace: "nowrap"
           }}>
-          {Math.round(pct)}%
+          {t("epics.detail.percent", { value: Math.round(pct) })}
         </Typography>
       </Stack>
       <Typography
@@ -213,7 +214,7 @@ export default function EpicDetailPage() {
           color: "text.secondary",
           mt: 0.75
         }}>
-        {done}/{total} {unit} done
+        {t(measure === "tasks" ? "epics.detail.doneOfTasks" : "epics.detail.doneOfPoints", { done, total })}
       </Typography>
 
       {(byState.size > 0 || assignees.length > 0) && (
@@ -227,7 +228,7 @@ export default function EpicDetailPage() {
             mt: 1.5
           }}>
           {[...byState].map(([state, count]) => (
-            <Chip key={state} size="small" variant="outlined" label={`${count} ${state}`} />
+            <Chip key={state} size="small" variant="outlined" label={t("epics.detail.stateCount", { count, state })} />
           ))}
           <Box sx={{ flexGrow: 1 }} />
           {assignees.map((c) => (
@@ -244,23 +245,19 @@ export default function EpicDetailPage() {
           color: "text.secondary",
           mb: 1
         }}>
-        {isUnassigned ? "Unassigned work" : "Work in this epic"} ({cards.length})
+        {t(isUnassigned ? "epics.detail.unassignedWork" : "epics.detail.work", { count: cards.length })}
       </Typography>
       <WorkItemBrowser
         cards={cards}
         defaultGroup="sprint"
         groupOptions={[
-          { value: "none", label: "No grouping" },
-          { value: "sprint", label: "Sprint" },
-          { value: "state", label: "State" },
-          { value: "assignee", label: "Assignee" },
+          { value: "none", label: t("cards.browser.groupBy.none") },
+          { value: "sprint", label: t("cards.browser.groupBy.sprint") },
+          { value: "state", label: t("cards.browser.groupBy.state") },
+          { value: "assignee", label: t("cards.browser.groupBy.assignee") },
         ]}
         sprintName={sprintName}
-        emptyMessage={
-          isUnassigned
-            ? "Every work item belongs to an epic."
-            : "Nothing assigned to this epic yet - assign work on the planning page."
-        }
+        emptyMessage={isUnassigned ? t("epics.detail.emptyUnassigned") : t("epics.detail.empty")}
         onOpenCard={setSelected}
         onCardContextMenu={openMenu}
       />

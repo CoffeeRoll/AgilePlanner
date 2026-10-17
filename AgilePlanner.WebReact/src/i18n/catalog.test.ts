@@ -56,6 +56,21 @@ describe("the en-US catalog", () => {
     expect(unused, `Keys in the en-US catalog that no source file uses:\n${unused.join("\n")}`).toEqual([]);
   });
 
+  /**
+   * English needs both forms. With only one of them, i18next finds nothing for the count the other
+   * covers and shows the raw key: "epics.items" for exactly one item. Most plurals are only shown
+   * by components no test renders, so this is the test that sees them.
+   */
+  it("gives every plural both English forms", () => {
+    const keys = new Set(catalogKeys(enUS));
+    const plurals = new Set(
+      [...keys].filter((k) => /_(?:zero|one|two|few|many|other)$/.test(k) && !k.includes("_ordinal_")).map(sourceKey),
+    );
+    const incomplete = [...plurals].filter((k) => !keys.has(`${k}_one`) || !keys.has(`${k}_other`));
+    expect(plurals.size).toBeGreaterThan(0);
+    expect(incomplete, `Plurals missing their _one or _other form:\n${incomplete.join("\n")}`).toEqual([]);
+  });
+
   /** A feature file that is not in index.ts is never loaded, and its strings never shown. */
   it("loads every feature file", () => {
     const files = readdirSync(CATALOG)

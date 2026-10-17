@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import {
   Box,
@@ -44,13 +45,16 @@ import {
 import { useListView } from "../hooks/useListView";
 import { formatDate } from "../format";
 import { parseDay } from "../components/timeline/dates";
+import { i18n } from "../i18n";
 
 
 const fmtDate = (d?: string | null) =>
   d ? formatDate(parseDay(d), "monthDayYear") : null;
 
 export const epicDates = (e: CardDto) =>
-  e.startDate || e.dueDate ? `${fmtDate(e.startDate) ?? "…"} – ${fmtDate(e.dueDate) ?? "…"}` : null;
+  e.startDate || e.dueDate
+    ? i18n.t("epics.dates", { start: fmtDate(e.startDate) ?? "…", end: fmtDate(e.dueDate) ?? "…" })
+    : null;
 
 /**
  * Epics browse hub: search, filter and sort over the project's containers, opening one at its own
@@ -65,6 +69,7 @@ export default function EpicsPage() {
   const navigate = useNavigate();
   const { data: project } = useGetProjectQuery(projectId);
   const { data, isLoading } = useGetProjectEpicsQuery(projectId);
+  const { t } = useTranslation();
 
   const epics = data?.epics ?? [];
 
@@ -118,7 +123,7 @@ export default function EpicsPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   const hasUnassigned = (data?.unassignedItemCount ?? 0) > 0;
@@ -134,13 +139,13 @@ export default function EpicsPage() {
           flexWrap: "wrap",
           gap: 1
         }}>
-        <Typography variant="h4">Epics</Typography>
+        <Typography variant="h4">{t("epics.title")}</Typography>
         <Stack direction="row" spacing={1.5} sx={{
           alignItems: "center"
         }}>
           <MeasureToggle value={measure} onChange={setMeasure} />
           <Button startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${projectId}`}>
-            Plan work
+            {t("epics.planWork")}
           </Button>
         </Stack>
       </Stack>
@@ -150,17 +155,17 @@ export default function EpicsPage() {
           color: "text.secondary",
           mb: 2
         }}>
-        Themes of work. Create epics and assign work to them on the planning page.
+        {t("epics.intro")}
       </Typography>
 
       {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>{t("common.loading")}</Typography>
       ) : epics.length === 0 && !hasUnassigned ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>No epics yet - create one on the planning page.</Typography>
+        }}>{t("epics.none")}</Typography>
       ) : (
         <>
           <Stack
@@ -174,7 +179,7 @@ export default function EpicsPage() {
             }}>
             <TextField
               size="small"
-              placeholder="Search epics…"
+              placeholder={t("epics.search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               sx={{ minWidth: 200, flexGrow: 1 }}
@@ -182,40 +187,40 @@ export default function EpicsPage() {
             <TextField
               select
               size="small"
-              label="Status"
+              label={t("epics.status.label")}
               value={status}
               onChange={(e) => setStatus(e.target.value as EpicStatusFilter)}
               sx={{ minWidth: 130 }}
             >
-              <MenuItem value="open">Open</MenuItem>
-              <MenuItem value="any">Any status</MenuItem>
+              <MenuItem value="open">{t("epics.status.open")}</MenuItem>
+              <MenuItem value="any">{t("epics.status.any")}</MenuItem>
             </TextField>
             <TextField
               select
               size="small"
-              label="Contents"
+              label={t("epics.contents.label")}
               value={contents}
               onChange={(e) => setContents(e.target.value as EpicContentsFilter)}
               sx={{ minWidth: 150 }}
             >
-              <MenuItem value="any">Any contents</MenuItem>
-              <MenuItem value="work">Has open work</MenuItem>
-              <MenuItem value="empty">Empty</MenuItem>
+              <MenuItem value="any">{t("epics.contents.any")}</MenuItem>
+              <MenuItem value="work">{t("epics.contents.work")}</MenuItem>
+              <MenuItem value="empty">{t("epics.contents.empty")}</MenuItem>
             </TextField>
             <TextField
               select
               size="small"
-              label="Sort"
+              label={t("epics.sort.label")}
               value={sort}
               onChange={(e) => chooseSort(e.target.value as EpicSortKey)}
               sx={{ minWidth: 150 }}
             >
-              <MenuItem value="due">Due date</MenuItem>
-              <MenuItem value="ref">Ref</MenuItem>
-              <MenuItem value="title">Title</MenuItem>
-              <MenuItem value="progress">Progress</MenuItem>
-              <MenuItem value="items">Items</MenuItem>
-              <MenuItem value="updated">Recently updated</MenuItem>
+              <MenuItem value="due">{t("epics.sort.due")}</MenuItem>
+              <MenuItem value="ref">{t("epics.sort.ref")}</MenuItem>
+              <MenuItem value="title">{t("epics.sort.title")}</MenuItem>
+              <MenuItem value="progress">{t("epics.sort.progress")}</MenuItem>
+              <MenuItem value="items">{t("epics.sort.items")}</MenuItem>
+              <MenuItem value="updated">{t("epics.sort.updated")}</MenuItem>
             </TextField>
             <Box sx={{ flexGrow: 1 }} />
             <ToggleButtonGroup
@@ -223,15 +228,15 @@ export default function EpicsPage() {
               exclusive
               value={view}
               onChange={(_, v) => v && setViewMode(v)}
-              aria-label="View mode"
+              aria-label={t("epics.view.label")}
             >
-              <ToggleButton value="table" aria-label="Table view">
-                <Tooltip title="Table view">
+              <ToggleButton value="table" aria-label={t("epics.view.table")}>
+                <Tooltip title={t("epics.view.table")}>
                   <ViewListIcon fontSize="small" />
                 </Tooltip>
               </ToggleButton>
-              <ToggleButton value="cards" aria-label="Card view">
-                <Tooltip title="Card view">
+              <ToggleButton value="cards" aria-label={t("epics.view.cards")}>
+                <Tooltip title={t("epics.view.cards")}>
                   <ViewModuleIcon fontSize="small" />
                 </Tooltip>
               </ToggleButton>
@@ -251,7 +256,7 @@ export default function EpicsPage() {
             <Typography variant="body2" sx={{
               color: "text.secondary"
             }}>
-              {health.total} epic{health.total === 1 ? "" : "s"}
+              {t("epics.count", { count: health.total })}
             </Typography>
             <Typography
               variant="body2"
@@ -260,7 +265,7 @@ export default function EpicsPage() {
                 color: "text.secondary",
                 cursor: "pointer"
               }}>
-              {health.open} open
+              {t("epics.health.open", { count: health.open })}
             </Typography>
             <Typography
               variant="body2"
@@ -268,7 +273,7 @@ export default function EpicsPage() {
               sx={{ cursor: "pointer" }}
               onClick={() => setOverdueOnly((v) => !v)}
             >
-              {health.overdue} overdue
+              {t("epics.health.overdue", { count: health.overdue })}
             </Typography>
             <Typography
               variant="body2"
@@ -276,7 +281,7 @@ export default function EpicsPage() {
               sx={{ cursor: "pointer" }}
               onClick={() => setContents(contents === "empty" ? "any" : "empty")}
             >
-              {health.empty} empty
+              {t("epics.health.empty", { count: health.empty })}
             </Typography>
           </Stack>
 
@@ -285,11 +290,11 @@ export default function EpicsPage() {
               <Typography gutterBottom sx={{
                 color: "text.secondary"
               }}>
-                {narrowed ? "No epics match these filters." : "No epics to show."}
+                {narrowed ? t("epics.noMatch") : t("epics.noneToShow")}
               </Typography>
               {narrowed && (
                 <Button size="small" onClick={clearFilters}>
-                  Clear filters
+                  {t("epics.clearFilters")}
                 </Button>
               )}
             </Paper>
@@ -305,7 +310,7 @@ export default function EpicsPage() {
                   itemCount={data.unassignedItemCount}
                   done={measure === "tasks" ? data.unassignedDoneItemCount : data.unassignedDonePoints}
                   total={measure === "tasks" ? data.unassignedItemCount : data.unassignedTotalPoints}
-                  unit={measure === "tasks" ? "tasks" : "pts"}
+                  measure={measure}
                   onOpen={() => navigate(`/projects/${projectId}/epics/none`)}
                 />
               )}
@@ -315,17 +320,17 @@ export default function EpicsPage() {
               <Table size="small">
                 <TableHead>
                   <TableRow>
-                    {sortHeader("ref", "Ref")}
-                    {sortHeader("title", "Epic")}
-                    <TableCell>Status</TableCell>
-                    {sortHeader("due", "Dates")}
-                    {sortHeader("items", "Items", "right")}
-                    {sortHeader("progress", "Progress")}
+                    {sortHeader("ref", t("epics.columns.ref"))}
+                    {sortHeader("title", t("epics.columns.epic"))}
+                    <TableCell>{t("epics.columns.status")}</TableCell>
+                    {sortHeader("due", t("epics.columns.dates"))}
+                    {sortHeader("items", t("epics.columns.items"), "right")}
+                    {sortHeader("progress", t("epics.columns.progress"))}
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {shown.map((e) => {
-                    const { done, total, unit } = epicAmounts(e, measure);
+                    const { done, total } = epicAmounts(e, measure);
                     const late = isEpicOverdue(e);
                     return (
                       <TableRow key={e.id} hover sx={{ cursor: "pointer" }} onClick={() => open(e.id)}>
@@ -343,7 +348,7 @@ export default function EpicsPage() {
                         </TableCell>
                         <TableCell sx={{ whiteSpace: "nowrap", color: late ? "error.main" : undefined }}>
                           {epicDates(e) ?? "-"}
-                          {late && " · overdue"}
+                          {late && ` · ${t("epics.overdue")}`}
                         </TableCell>
                         <TableCell align="right">{e.itemCount}</TableCell>
                         <TableCell sx={{ minWidth: 140 }}>
@@ -361,7 +366,7 @@ export default function EpicsPage() {
                                 color: "text.secondary",
                                 whiteSpace: "nowrap"
                               }}>
-                              {done}/{total} {unit}
+                              {t(measure === "tasks" ? "epics.progressTasks" : "epics.progressPoints", { done, total })}
                             </Typography>
                           </Stack>
                         </TableCell>
@@ -373,14 +378,14 @@ export default function EpicsPage() {
                       <TableCell>
                         <Chip size="small" variant="outlined" label="-" />
                       </TableCell>
-                      <TableCell sx={{ fontStyle: "italic" }}>No epic</TableCell>
+                      <TableCell sx={{ fontStyle: "italic" }}>{t("epics.noEpic.title")}</TableCell>
                       <TableCell />
                       <TableCell />
                       <TableCell align="right">{data.unassignedItemCount}</TableCell>
                       <TableCell sx={{ color: "text.secondary" }}>
                         {measure === "tasks"
-                          ? `${data.unassignedDoneItemCount}/${data.unassignedItemCount} tasks`
-                          : `${data.unassignedDonePoints}/${data.unassignedTotalPoints} pts`}
+                          ? t("epics.progressTasks", { done: data.unassignedDoneItemCount, total: data.unassignedItemCount })
+                          : t("epics.progressPoints", { done: data.unassignedDonePoints, total: data.unassignedTotalPoints })}
                       </TableCell>
                     </TableRow>
                   )}
@@ -395,7 +400,8 @@ export default function EpicsPage() {
 }
 
 function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; onOpen: () => void }) {
-  const { done, total, unit } = epicAmounts(epic, measure);
+  const { t } = useTranslation();
+  const { done, total } = epicAmounts(epic, measure);
   const late = isEpicOverdue(epic);
   const dates = epicDates(epic);
 
@@ -440,7 +446,7 @@ function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; 
       {dates && (
         <Typography variant="caption" color={late ? "error.main" : "text.secondary"}>
           {dates}
-          {late && " · overdue"}
+          {late && ` · ${t("epics.overdue")}`}
         </Typography>
       )}
 
@@ -460,14 +466,14 @@ function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; 
             color: "text.secondary",
             whiteSpace: "nowrap"
           }}>
-          {epic.itemCount === 0 ? "empty" : `${done}/${total} ${unit}`}
+          {epic.itemCount === 0 ? t("epics.empty") : t(measure === "tasks" ? "epics.progressTasks" : "epics.progressPoints", { done, total })}
         </Typography>
       </Stack>
 
       <Typography variant="caption" sx={{
         color: "text.secondary"
       }}>
-        {epic.itemCount} item{epic.itemCount === 1 ? "" : "s"}
+        {t("epics.items", { count: epic.itemCount })}
       </Typography>
     </Paper>
   );
@@ -477,15 +483,16 @@ function NoEpicCard({
   itemCount,
   done,
   total,
-  unit,
+  measure,
   onOpen,
 }: {
   itemCount: number;
   done: number;
   total: number;
-  unit: string;
+  measure: Measure;
   onOpen: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Paper
       variant="outlined"
@@ -506,12 +513,12 @@ function NoEpicCard({
         <HelpOutlineIcon fontSize="small" color="disabled" />
         <Typography sx={{
           fontWeight: 600
-        }}>No epic</Typography>
+        }}>{t("epics.noEpic.title")}</Typography>
       </Stack>
       <Typography variant="caption" sx={{
         color: "text.secondary"
       }}>
-        Work not assigned to any epic
+        {t("epics.noEpic.description")}
       </Typography>
 
       <Box sx={{ flexGrow: 1 }} />
@@ -530,14 +537,14 @@ function NoEpicCard({
             color: "text.secondary",
             whiteSpace: "nowrap"
           }}>
-          {done}/{total} {unit}
+          {t(measure === "tasks" ? "epics.progressTasks" : "epics.progressPoints", { done, total })}
         </Typography>
       </Stack>
 
       <Typography variant="caption" sx={{
         color: "text.secondary"
       }}>
-        {itemCount} item{itemCount === 1 ? "" : "s"}
+        {t("epics.items", { count: itemCount })}
       </Typography>
     </Paper>
   );

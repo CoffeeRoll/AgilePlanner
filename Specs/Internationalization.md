@@ -409,6 +409,10 @@ that is where user-visible text goes as it moves behind `t`; a guard that read o
 would check less with every string translated. The other two checks were built at the start of
 phase 4 (section 8.2).
 
+Added during phase 4: the same test checks that every plural has both English forms, `_one` and
+`_other`. With one missing, i18next shows the raw key for the count that form covers, and most
+plurals are shown only by components no test renders.
+
 ### 8.2 Phase 4, a feature at a time
 
 The first phase 4 change built the tooling and moved the Settings page with it. Each later change
@@ -456,7 +460,8 @@ gets tested:
    quick-add and card markers, then the card editor (both done)
 5. Sprints and planning, in two changes: the planning page and its buckets, then the sprint pages
    (both done)
-6. Epics, the timeline and programs
+6. Epics, the timeline and programs, in three changes: the epic pages (done), then the timeline,
+   then programs
 7. Requirements
 8. Test plans and runs
 9. Reports, the archive, import and export

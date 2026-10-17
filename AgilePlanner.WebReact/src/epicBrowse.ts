@@ -38,7 +38,6 @@ export const epicProgress = (e: CardDto, measure: "points" | "tasks"): number =>
 export const epicAmounts = (e: CardDto, measure: "points" | "tasks") => ({
   done: measure === "tasks" ? e.doneItemCount : e.donePoints,
   total: measure === "tasks" ? e.itemCount : e.totalPoints,
-  unit: measure === "tasks" ? "tasks" : "pts",
 });
 
 /** Behind schedule, using the app's single definition of "late" (see overdue.ts) with the epic's

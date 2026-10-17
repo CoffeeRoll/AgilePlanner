@@ -54,8 +54,6 @@ const WAITING = new Set<string>([
   "format.ts",
   "images.ts",
   "pages/ArchivePage.tsx",
-  "pages/EpicDetailPage.tsx",
-  "pages/EpicsPage.tsx",
   "pages/PluginBrowsePage.tsx",
   "pages/ProgramDashboardPage.tsx",
   "pages/ProgramReportsPage.tsx",

@@ -192,6 +192,7 @@
     "points": "{{count}} pt",
     "groupBy": {
       "none": "No grouping",
+      "sprint": "Sprint",
       "state": "State",
       "assignee": "Assignee",
       "epic": "Epic"
