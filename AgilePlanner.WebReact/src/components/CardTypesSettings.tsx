@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Box,
   Button,
@@ -26,14 +27,17 @@ import {
 import type { UpsertCardTypeDto } from "../types";
 import CardTypeChip from "./CardTypeChip";
 
-const KINDS: { value: "WorkItem" | "Container" | "Marker"; label: string; hint: string }[] = [
-  { value: "WorkItem", label: "Work item", hint: "Real work - schedulable onto sprints and the board (like Task or Bug)." },
-  { value: "Container", label: "Container", hint: "Groups other cards and rolls up their completion (like Epic). Not scheduled." },
-  { value: "Marker", label: "Marker", hint: "A single-date marker on the timeline (like Milestone). Never on the board." },
-];
+/** The base kinds. Each holds catalog keys, named labelKey and hintKey so that code still reading
+ * `.label` stops compiling instead of showing a key. */
+const KINDS = [
+  { value: "WorkItem", labelKey: "projectSettings.cardTypes.kinds.workItem", hintKey: "projectSettings.cardTypes.kinds.workItemHint" },
+  { value: "Container", labelKey: "projectSettings.cardTypes.kinds.container", hintKey: "projectSettings.cardTypes.kinds.containerHint" },
+  { value: "Marker", labelKey: "projectSettings.cardTypes.kinds.marker", hintKey: "projectSettings.cardTypes.kinds.markerHint" },
+] as const satisfies readonly { value: "WorkItem" | "Container" | "Marker"; labelKey: string; hintKey: string }[];
 
 /** A small round swatch wrapping a native color input. */
 function ColorSwatch({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
+  const { t } = useTranslation();
   return (
     <Box
       component="label"
@@ -50,7 +54,7 @@ function ColorSwatch({ value, onChange }: { value: string; onChange: (hex: strin
     >
       <input
         type="color"
-        aria-label="Type color"
+        aria-label={t("projectSettings.cardTypes.color")}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         style={{ opacity: 0, width: "100%", height: "100%", cursor: "pointer", border: 0, padding: 0 }}
@@ -75,6 +79,7 @@ export default function CardTypesSettings({
   const [createType] = useCreateCardTypeMutation();
   const [updateType] = useUpdateCardTypeMutation();
   const [deleteType] = useDeleteCardTypeMutation();
+  const { t } = useTranslation();
 
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"WorkItem" | "Container" | "Marker">("WorkItem");
@@ -82,15 +87,24 @@ export default function CardTypesSettings({
 
   const [editing, setEditing] = useState<{ id: number; name: string; color: string } | null>(null);
 
-  const builtins = types.filter((t) => t.isBuiltIn);
-  const customs = types.filter((t) => !t.isBuiltIn);
+  const builtins = types.filter((type) => type.isBuiltIn);
+  const customs = types.filter((type) => !type.isBuiltIn);
+
+  const kindLabel = (value: string) => {
+    const known = KINDS.find((k) => k.value === value);
+    return known ? t(known.labelKey) : value;
+  };
+  const kindHint = (value: string) => {
+    const known = KINDS.find((k) => k.value === value);
+    return known ? t(known.hintKey) : null;
+  };
 
   const run = async (fn: () => Promise<unknown>) => {
     try {
       await fn();
     } catch (e) {
       const detail = (e as { data?: unknown })?.data;
-      onError(typeof detail === "string" ? detail : "Something went wrong.");
+      onError(typeof detail === "string" ? detail : t("common.error"));
     }
   };
 
@@ -119,12 +133,11 @@ export default function CardTypesSettings({
           color: "text.secondary",
           mb: 2
         }}>
-        The card types available in this project. Custom types are inherited by every project under
-        this one in the program hierarchy.
+        {t("projectSettings.cardTypes.intro")}
       </Typography>
 
       <Typography variant="subtitle2" gutterBottom>
-        Built-in types
+        {t("projectSettings.cardTypes.builtIn")}
       </Typography>
       <Stack
         direction="row"
@@ -134,25 +147,25 @@ export default function CardTypesSettings({
           flexWrap: "wrap",
           mb: 3
         }}>
-        {builtins.map((t) => (
-          <CardTypeChip key={t.type} card={{ type: t.type, typeName: t.name, typeColor: t.color }} />
+        {builtins.map((type) => (
+          <CardTypeChip key={type.type} card={{ type: type.type, typeName: type.name, typeColor: type.color }} />
         ))}
       </Stack>
 
       <Typography variant="subtitle2" gutterBottom>
-        Custom types
+        {t("projectSettings.cardTypes.custom")}
       </Typography>
       {customs.length === 0 ? (
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>
-          No custom types yet.
+          {t("projectSettings.cardTypes.noCustom")}
         </Typography>
       ) : (
         <List dense disablePadding>
-          {customs.map((t) =>
-            editing?.id === t.type ? (
-              <ListItem key={t.type} disableGutters sx={{ gap: 1 }}>
+          {customs.map((type) =>
+            editing?.id === type.type ? (
+              <ListItem key={type.type} disableGutters sx={{ gap: 1 }}>
                 <ColorSwatch value={editing.color} onChange={(c) => setEditing({ ...editing, color: c })} />
                 <TextField
                   size="small"
@@ -161,33 +174,33 @@ export default function CardTypesSettings({
                   onKeyDown={(e) => e.key === "Enter" && saveEdit()}
                   sx={{ flexGrow: 1 }}
                 />
-                <Tooltip title="Save">
-                  <IconButton size="small" onClick={saveEdit} aria-label="Save type">
+                <Tooltip title={t("common.save")}>
+                  <IconButton size="small" onClick={saveEdit} aria-label={t("projectSettings.cardTypes.saveType")}>
                     <CheckIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
-                <Tooltip title="Cancel">
-                  <IconButton size="small" onClick={() => setEditing(null)} aria-label="Cancel">
+                <Tooltip title={t("common.cancel")}>
+                  <IconButton size="small" onClick={() => setEditing(null)} aria-label={t("common.cancel")}>
                     <CloseIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
               </ListItem>
             ) : (
               <ListItem
-                key={t.type}
+                key={type.type}
                 disableGutters
                 secondaryAction={
                   <Stack direction="row" spacing={0.5}>
-                    <Tooltip title="Edit">
-                      <IconButton size="small" onClick={() => setEditing({ id: t.type, name: t.name, color: t.color })} aria-label="Edit type">
+                    <Tooltip title={t("projectSettings.cardTypes.edit")}>
+                      <IconButton size="small" onClick={() => setEditing({ id: type.type, name: type.name, color: type.color })} aria-label={t("projectSettings.cardTypes.editType")}>
                         <EditIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
-                    <Tooltip title="Delete">
+                    <Tooltip title={t("common.delete")}>
                       <IconButton
                         size="small"
-                        onClick={() => run(() => deleteType({ projectId, typeId: t.type }).unwrap())}
-                        aria-label="Delete type"
+                        onClick={() => run(() => deleteType({ projectId, typeId: type.type }).unwrap())}
+                        aria-label={t("projectSettings.cardTypes.deleteType")}
                       >
                         <DeleteOutlineIcon fontSize="small" />
                       </IconButton>
@@ -195,8 +208,8 @@ export default function CardTypesSettings({
                   </Stack>
                 }
               >
-                <CardTypeChip card={{ type: t.type, typeName: t.name, typeColor: t.color }} sx={{ mr: 1 }} />
-                <ListItemText secondary={KINDS.find((k) => k.value === t.kind)?.label ?? t.kind} />
+                <CardTypeChip card={{ type: type.type, typeName: type.name, typeColor: type.color }} sx={{ mr: 1 }} />
+                <ListItemText secondary={kindLabel(type.kind)} />
               </ListItem>
             ),
           )}
@@ -206,7 +219,7 @@ export default function CardTypesSettings({
       <Divider sx={{ my: 2 }} />
 
       <Typography variant="subtitle2" gutterBottom>
-        Add a type
+        {t("projectSettings.cardTypes.add")}
       </Typography>
       <Stack
         direction="row"
@@ -219,8 +232,8 @@ export default function CardTypesSettings({
         <ColorSwatch value={color} onChange={setColor} />
         <TextField
           size="small"
-          label="Name"
-          placeholder="e.g. Spike"
+          label={t("projectSettings.cardTypes.name")}
+          placeholder={t("projectSettings.cardTypes.namePlaceholder")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && create()}
@@ -228,19 +241,19 @@ export default function CardTypesSettings({
         <TextField
           select
           size="small"
-          label="Base kind"
+          label={t("projectSettings.cardTypes.kind")}
           value={kind}
           onChange={(e) => setKind(e.target.value as typeof kind)}
           sx={{ minWidth: 150 }}
         >
           {KINDS.map((k) => (
             <MenuItem key={k.value} value={k.value}>
-              {k.label}
+              {t(k.labelKey)}
             </MenuItem>
           ))}
         </TextField>
         <Button variant="contained" disabled={!name.trim()} onClick={create}>
-          Add
+          {t("common.add")}
         </Button>
       </Stack>
       <Typography
@@ -250,7 +263,7 @@ export default function CardTypesSettings({
           display: "block",
           mt: 0.5
         }}>
-        {KINDS.find((k) => k.value === kind)?.hint}
+        {kindHint(kind)}
       </Typography>
     </Box>
   );

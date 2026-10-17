@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
@@ -52,6 +53,7 @@ import { CardType, ProjectRole, ProjectType, type ProjectPluginDto, type UserDto
 import PluginSettingsForm from "../components/PluginSettingsForm";
 import { projectTypeLabel } from "../labels";
 import { useDebounced } from "../hooks/useDebounced";
+import { formatList } from "../format";
 import UserAvatar from "../components/UserAvatar";
 import ProgramChildrenManager from "../components/ProgramChildrenManager";
 import BannerSettings from "../components/BannerSettings";
@@ -64,6 +66,18 @@ import { CoreSlots, type ProjectSettingsSlotContext } from "../plugin-sdk/coreSl
 
 const userLabel = (u: UserDto) =>
   u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username;
+
+/** The feature switches. Each holds catalog keys, named labelKey and hintKey so that code still
+ * reading `.label` stops compiling instead of showing a key. */
+const FEATURES = [
+  { key: "sprints", labelKey: "projectSettings.features.sprints", hintKey: "projectSettings.features.sprintsHint" },
+  { key: "epics", labelKey: "projectSettings.features.epics", hintKey: "projectSettings.features.epicsHint" },
+  { key: "storyPoints", labelKey: "projectSettings.features.storyPoints", hintKey: "projectSettings.features.storyPointsHint" },
+  { key: "reports", labelKey: "projectSettings.features.reports", hintKey: "projectSettings.features.reportsHint" },
+  { key: "gantt", labelKey: "projectSettings.features.gantt", hintKey: "projectSettings.features.ganttHint" },
+  { key: "testPlans", labelKey: "projectSettings.features.testPlans", hintKey: "projectSettings.features.testPlansHint" },
+  { key: "hardWip", labelKey: "projectSettings.features.hardWip", hintKey: "projectSettings.features.hardWipHint" },
+] as const;
 
 export default function ProjectSettingsPage() {
   const projectId = Number(useParams().projectId);
@@ -79,6 +93,7 @@ export default function ProjectSettingsPage() {
   const [updateProject, { isLoading: savingBehavior }] = useUpdateProjectMutation();
   const [deleteProject, { isLoading: deleting }] = useDeleteProjectMutation();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const [tab, setTab] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -183,7 +198,7 @@ export default function ProjectSettingsPage() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setError(e instanceof Error ? e.message : t("common.error"));
     }
   };
 
@@ -253,15 +268,15 @@ export default function ProjectSettingsPage() {
   if (isLoading) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
-  if (!project) return <Typography>Project not found.</Typography>;
+  if (!project) return <Typography>{t("projectSettings.notFound")}</Typography>;
   if (!isAdmin)
     return (
       <Alert severity="warning">
-        Only a project admin can configure boards and manage members.{" "}
+        {t("projectSettings.adminOnly")}{" "}
         <Link component={RouterLink} to={`/projects/${projectId}`}>
-          Back to project
+          {t("projectSettings.backToProject")}
         </Link>
       </Alert>
     );
@@ -271,7 +286,7 @@ export default function ProjectSettingsPage() {
       <Typography variant="h4" sx={{
         mb: 1
       }}>
-        {project.name} - settings
+        {t("projectSettings.title", { name: project.name })}
       </Typography>
 
       <Tabs
@@ -281,14 +296,14 @@ export default function ProjectSettingsPage() {
         allowScrollButtonsMobile
         sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}
       >
-        <Tab label="General" />
-        <Tab label="Features" />
-        <Tab label="Members" />
-        <Tab label="Workflows" />
-        <Tab label="Card types" />
-        <Tab label="Banners" />
-        <Tab label="Import & export" />
-        <Tab label="Danger zone" />
+        <Tab label={t("projectSettings.tabs.general")} />
+        <Tab label={t("projectSettings.tabs.features")} />
+        <Tab label={t("projectSettings.tabs.members")} />
+        <Tab label={t("projectSettings.tabs.workflows")} />
+        <Tab label={t("projectSettings.tabs.cardTypes")} />
+        <Tab label={t("projectSettings.tabs.banners")} />
+        <Tab label={t("projectSettings.tabs.transfer")} />
+        <Tab label={t("projectSettings.tabs.danger")} />
       </Tabs>
 
       {error && (
@@ -304,14 +319,15 @@ export default function ProjectSettingsPage() {
               from the program side) - so this is a read-only notice, not a selector. */}
           {project.parentProjectId != null ? (
             <Alert severity="info" icon={<AccountBalanceIcon />}>
-              This {isProgram ? "program" : "project"} is part of the{" "}
-              <strong>{project.parentProjectName ?? "program"}</strong> program. It inherits program
-              planning constraints; remove it from the parent program's settings to detach.
+              <Trans
+                i18nKey={isProgram ? "projectSettings.general.partOfProgramProgram" : "projectSettings.general.partOfProgramProject"}
+                // The parent's name goes in as the tag's children, which React renders as text.
+                components={{ parent: <strong>{project.parentProjectName ?? t("projectSettings.general.parentFallback")}</strong> }}
+              />
             </Alert>
           ) : !isProgram ? (
             <Alert severity="info" variant="outlined">
-              This project has no parent program. A program admin can add it to a program from the
-              program's settings.
+              {t("projectSettings.general.noParent")}
             </Alert>
           ) : null}
 
@@ -324,7 +340,7 @@ export default function ProjectSettingsPage() {
           )}
 
           <TextField
-            label="Name"
+            label={t("projectSettings.general.name")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
@@ -333,7 +349,7 @@ export default function ProjectSettingsPage() {
           />
 
           <TextField
-            label="Key"
+            label={t("projectSettings.general.key")}
             value={keyText}
             onChange={(e) => setKeyText(e.target.value.toUpperCase())}
             slotProps={{
@@ -343,13 +359,13 @@ export default function ProjectSettingsPage() {
             helperText={
               keyNotice ??
               (keyChanged
-                ? `Every task here becomes ${keyText.trim() || "?"}-42 instead of ${project.key}-42. Links written down elsewhere with the old ref will stop resolving.`
-                : "Short code used in task references, e.g. AGP → AGP-42")
+                ? t("projectSettings.general.keyChange", { newKey: keyText.trim() || "?", oldKey: project.key })
+                : t("projectSettings.general.keyHint"))
             }
           />
 
           <TextField
-            label="Description"
+            label={t("projectSettings.general.description")}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             multiline
@@ -357,7 +373,7 @@ export default function ProjectSettingsPage() {
 
           <Box>
             <Button variant="contained" onClick={saveIdentity} disabled={!identityDirty || !name.trim() || savingBehavior}>
-              {savingBehavior ? "Saving…" : "Save details"}
+              {savingBehavior ? t("projectSettings.saving") : t("projectSettings.general.saveDetails")}
             </Button>
           </Box>
 
@@ -365,46 +381,50 @@ export default function ProjectSettingsPage() {
 
           <TextField
             select
-            label="Visibility"
+            label={t("projectSettings.general.visibility")}
             value={visibility}
             onChange={(e) => setVisibility(e.target.value)}
-            helperText="Non-members can never change anything either way."
+            helperText={t("projectSettings.general.visibilityHint")}
           >
-            <MenuItem value="public">Everyone - any signed-in user can view (read-only)</MenuItem>
-            <MenuItem value="members">Members only</MenuItem>
+            <MenuItem value="public">{t("projectSettings.general.visibilityPublic")}</MenuItem>
+            <MenuItem value="members">{t("projectSettings.general.visibilityMembers")}</MenuItem>
           </TextField>
 
           <TextField
             select
-            label="Deleted tasks"
+            label={t("projectSettings.general.deleted")}
             value={deleteBehavior}
             onChange={(e) => setDeleteBehavior(e.target.value)}
-            helperText={`Currently effective: ${
-              project.effectiveArchiveDeletedCards ? "archive" : "delete permanently"
-            }.`}
+            helperText={
+              project.effectiveArchiveDeletedCards
+                ? t("projectSettings.general.deletedEffectiveArchive")
+                : t("projectSettings.general.deletedEffectiveDelete")
+            }
           >
-            <MenuItem value="inherit">Inherit{project.parentProjectId != null ? " from parent" : " (default: archive)"}</MenuItem>
-            <MenuItem value="archive">Archive (recoverable)</MenuItem>
-            <MenuItem value="delete">Delete permanently</MenuItem>
+            <MenuItem value="inherit">{project.parentProjectId != null ? t("projectSettings.general.deletedInheritParent") : t("projectSettings.general.deletedInheritDefault")}</MenuItem>
+            <MenuItem value="archive">{t("projectSettings.general.deletedArchive")}</MenuItem>
+            <MenuItem value="delete">{t("projectSettings.general.deletedDelete")}</MenuItem>
           </TextField>
 
           <TextField
             select
-            label="Closing tasks"
+            label={t("projectSettings.general.closing")}
             value={closeBehavior}
             onChange={(e) => setCloseBehavior(e.target.value)}
-            helperText={`Confirm before closing a task from the card editor rather than the board. Currently effective: ${
-              project.effectiveConfirmDirectClose ? "ask" : "don't ask"
-            }. Dragging on the board is never interrupted.`}
+            helperText={
+              project.effectiveConfirmDirectClose
+                ? t("projectSettings.general.closingHintAsk")
+                : t("projectSettings.general.closingHintDontAsk")
+            }
           >
-            <MenuItem value="inherit">Inherit{project.parentProjectId != null ? " from parent" : " (default: ask)"}</MenuItem>
-            <MenuItem value="ask">Ask before closing</MenuItem>
-            <MenuItem value="never">Close without asking</MenuItem>
+            <MenuItem value="inherit">{project.parentProjectId != null ? t("projectSettings.general.closingInheritParent") : t("projectSettings.general.closingInheritDefault")}</MenuItem>
+            <MenuItem value="ask">{t("projectSettings.general.closingAsk")}</MenuItem>
+            <MenuItem value="never">{t("projectSettings.general.closingNever")}</MenuItem>
           </TextField>
 
           <Box>
             <Button variant="contained" onClick={saveBehavior} disabled={!generalDirty || savingBehavior}>
-              {savingBehavior ? "Saving…" : "Save"}
+              {savingBehavior ? t("projectSettings.saving") : t("common.save")}
             </Button>
           </Box>
         </Stack>
@@ -419,26 +439,15 @@ export default function ProjectSettingsPage() {
               color: "text.secondary",
               mb: 1
             }}>
-            The project type ({projectTypeLabel(project.type)}) only chose the starting configuration -
-            these switches are the live settings.
+            {t("projectSettings.features.intro", { type: projectTypeLabel(project.type) })}
           </Typography>
 
           <Stack spacing={0.5}>
-            {(
-              [
-                { key: "sprints", label: "Sprints", hint: "Sprint planning and activation, plus the completed-sprint archive." },
-                { key: "epics", label: "Epics", hint: "Group and track work as epics." },
-                { key: "storyPoints", label: "Story points", hint: "Estimation fields on tasks." },
-                { key: "reports", label: "Reports", hint: "Burndown, burnup, and velocity charts - needs sprints." },
-                { key: "gantt", label: "Timeline (Gantt)", hint: "Plan epics and tasks on a drag-and-drop timeline with start and due dates." },
-                { key: "testPlans", label: "Test plans", hint: "Record test procedures and link them to the requirements and work they verify." },
-                { key: "hardWip", label: "Enforce WIP limits", hint: "Block dropping tasks into board columns that are at their limit." },
-              ] as { key: "sprints" | "epics" | "storyPoints" | "reports" | "gantt" | "testPlans" | "hardWip"; label: string; hint: string }[]
-            ).map((f) => (
+            {FEATURES.map((f) => (
               <Box key={f.key}>
                 <FormControlLabel
                   control={<Switch checked={feat[f.key]} onChange={(_, v) => setFeat({ ...feat, [f.key]: v })} />}
-                  label={f.label}
+                  label={t(f.labelKey)}
                 />
                 <Typography
                   variant="caption"
@@ -448,7 +457,7 @@ export default function ProjectSettingsPage() {
                     ml: 5.75,
                     mt: -1
                   }}>
-                  {f.hint}
+                  {t(f.hintKey)}
                 </Typography>
               </Box>
             ))}
@@ -458,15 +467,14 @@ export default function ProjectSettingsPage() {
             <Box sx={{
               mt: 3
             }}>
-              <Typography variant="subtitle1">Integrations</Typography>
+              <Typography variant="subtitle1">{t("projectSettings.features.integrations")}</Typography>
               <Typography
                 variant="body2"
                 sx={{
                   color: "text.secondary",
                   mb: 0.5
                 }}>
-                Plugins enabled on this server. Turning one off here hides its references,
-                search results, and actions in this project only.
+                {t("projectSettings.features.integrationsIntro")}
               </Typography>
               <Stack spacing={1}>
                 {projectPlugins.map((p) => (
@@ -501,7 +509,7 @@ export default function ProjectSettingsPage() {
             mt: 3
           }}>
             <Button variant="contained" onClick={saveFeatures} disabled={!featuresDirty || savingBehavior}>
-              {savingBehavior ? "Saving…" : "Save"}
+              {savingBehavior ? t("projectSettings.saving") : t("common.save")}
             </Button>
           </Box>
         </Box>
@@ -513,9 +521,9 @@ export default function ProjectSettingsPage() {
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell>User</TableCell>
-                <TableCell>Email</TableCell>
-                <TableCell>Role</TableCell>
+                <TableCell>{t("projectSettings.members.columns.user")}</TableCell>
+                <TableCell>{t("projectSettings.members.columns.email")}</TableCell>
+                <TableCell>{t("projectSettings.members.columns.role")}</TableCell>
                 <TableCell />
               </TableRow>
             </TableHead>
@@ -542,13 +550,13 @@ export default function ProjectSettingsPage() {
                         )
                       }
                     >
-                      <MenuItem value={ProjectRole.Member}>Member</MenuItem>
-                      <MenuItem value={ProjectRole.Admin}>Admin</MenuItem>
-                      <MenuItem value={ProjectRole.Observer}>Observer</MenuItem>
+                      <MenuItem value={ProjectRole.Member}>{t("projectSettings.members.roles.member")}</MenuItem>
+                      <MenuItem value={ProjectRole.Admin}>{t("projectSettings.members.roles.admin")}</MenuItem>
+                      <MenuItem value={ProjectRole.Observer}>{t("projectSettings.members.roles.observer")}</MenuItem>
                     </TextField>
                   </TableCell>
                   <TableCell align="right">
-                    <IconButton onClick={() => run(() => removeMember({ projectId, userId: m.userId }).unwrap())}>
+                    <IconButton onClick={() => run(() => removeMember({ projectId, userId: m.userId }).unwrap())} aria-label={t("projectSettings.members.remove")}>
                       <DeleteOutlineIcon />
                     </IconButton>
                   </TableCell>
@@ -558,7 +566,7 @@ export default function ProjectSettingsPage() {
           </Table>
 
           <Typography variant="subtitle2" sx={{ mt: 3 }}>
-            Add a member
+            {t("projectSettings.members.add")}
           </Typography>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{
             mt: 1
@@ -574,7 +582,7 @@ export default function ProjectSettingsPage() {
               filterOptions={(x) => x} // options are already filtered server-side
               getOptionLabel={userLabel}
               isOptionEqualToValue={(o, v) => o.id === v.id}
-              noOptionsText="No matching users"
+              noOptionsText={t("projectSettings.members.noUsers")}
               renderOption={(props, u) => (
                 <li {...props} key={u.id}>
                   <Stack direction="row" spacing={1} sx={{
@@ -595,19 +603,19 @@ export default function ProjectSettingsPage() {
                   </Stack>
                 </li>
               )}
-              renderInput={(params) => <TextField {...params} label="User" placeholder="Search by name or email" />}
+              renderInput={(params) => <TextField {...params} label={t("projectSettings.members.user")} placeholder={t("projectSettings.members.userPlaceholder")} />}
             />
             <TextField
               select
               size="small"
-              label="Role"
+              label={t("projectSettings.members.role")}
               value={addRole}
               onChange={(e) => setAddRole(Number(e.target.value))}
               sx={{ minWidth: 120 }}
             >
-              <MenuItem value={ProjectRole.Member}>Member</MenuItem>
-              <MenuItem value={ProjectRole.Admin}>Admin</MenuItem>
-              <MenuItem value={ProjectRole.Observer}>Observer</MenuItem>
+              <MenuItem value={ProjectRole.Member}>{t("projectSettings.members.roles.member")}</MenuItem>
+              <MenuItem value={ProjectRole.Admin}>{t("projectSettings.members.roles.admin")}</MenuItem>
+              <MenuItem value={ProjectRole.Observer}>{t("projectSettings.members.roles.observer")}</MenuItem>
             </TextField>
             <Button
               variant="contained"
@@ -622,7 +630,7 @@ export default function ProjectSettingsPage() {
                 })
               }
             >
-              Add
+              {t("common.add")}
             </Button>
           </Stack>
           <Typography
@@ -632,7 +640,7 @@ export default function ProjectSettingsPage() {
               display: "block",
               mt: 1
             }}>
-            A user can't see this project until you add them here. Observers can view everything but change nothing.
+            {t("projectSettings.members.hint")}
           </Typography>
         </Box>
       )}
@@ -653,16 +661,14 @@ export default function ProjectSettingsPage() {
       {tab === 6 && (
         <Stack spacing={2} sx={{ maxWidth: 520 }}>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            An export is a JSON file of this project's work items, carrying no project assignment, so
-            it can be imported into any project. An import shows you what it will do before it does
-            anything.
+            {t("projectSettings.transfer.intro")}
           </Typography>
           <Stack direction="row" spacing={1}>
             <Button variant="outlined" onClick={() => setExporting(true)}>
-              Export tasks
+              {t("projectSettings.transfer.export")}
             </Button>
             <Button variant="outlined" onClick={() => setImporting(true)}>
-              Import tasks
+              {t("projectSettings.transfer.import")}
             </Button>
           </Stack>
         </Stack>
@@ -703,7 +709,7 @@ export default function ProjectSettingsPage() {
               color: "text.secondary",
               mb: 1.5
             }}>
-            Deleting a project permanently removes its boards, tasks, sprints, and history.
+            {t("projectSettings.danger.intro")}
           </Typography>
           {confirmDelete ? (
             <Stack
@@ -715,7 +721,7 @@ export default function ProjectSettingsPage() {
                 flexWrap: "wrap"
               }}>
               <Typography variant="body2" color="error">
-                Delete "{project.name}" and all of its work?
+                {t("projectSettings.danger.confirm", { name: project.name })}
               </Typography>
               <Button
                 size="small"
@@ -729,10 +735,10 @@ export default function ProjectSettingsPage() {
                   })
                 }
               >
-                Delete
+                {t("common.delete")}
               </Button>
               <Button size="small" onClick={() => setConfirmDelete(false)}>
-                Cancel
+                {t("common.cancel")}
               </Button>
             </Stack>
           ) : (
@@ -742,7 +748,7 @@ export default function ProjectSettingsPage() {
               startIcon={<DeleteOutlineIcon />}
               onClick={() => setConfirmDelete(true)}
             >
-              Delete project
+              {t("projectSettings.danger.deleteProject")}
             </Button>
           )}
         </Box>
@@ -764,14 +770,15 @@ export default function ProjectSettingsPage() {
 function WorkflowSettings({ projectId, onError }: { projectId: number; onError: (message: string) => void }) {
   const [cardType, setCardType] = useState<CardType>(CardType.Task);
   const [newState, setNewState] = useState("");
+  const { t } = useTranslation();
 
   const { data: states = [] } = useGetWorkflowQuery({ projectId, cardType });
   // Types that carry a workflow: the schedulable/container built-ins plus every custom type
   // (markers like Milestone have no board workflow to configure).
   const { data: cardTypes = [] } = useGetCardTypesQuery(projectId);
   const workflowTypes = [
-    ...cardTypes.filter((t) => t.isBuiltIn && [CardType.Task, CardType.Bug, CardType.Story, CardType.Feature, CardType.Epic].includes(t.type)),
-    ...cardTypes.filter((t) => !t.isBuiltIn && !t.timelineMarker),
+    ...cardTypes.filter((type) => type.isBuiltIn && [CardType.Task, CardType.Bug, CardType.Story, CardType.Feature, CardType.Epic].includes(type.type)),
+    ...cardTypes.filter((type) => !type.isBuiltIn && !type.timelineMarker),
   ];
   const [addState] = useAddWorkflowStateMutation();
   const [deleteState] = useDeleteWorkflowStateMutation();
@@ -781,7 +788,7 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
       await fn();
     } catch (e) {
       const detail = (e as { data?: unknown })?.data;
-      onError(typeof detail === "string" ? detail : "Something went wrong.");
+      onError(typeof detail === "string" ? detail : t("common.error"));
     }
   };
 
@@ -800,20 +807,20 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
           color: "text.secondary",
           mb: 2
         }}>
-        The states tasks move through, per task type. Board columns map to these states.
+        {t("projectSettings.workflows.intro")}
       </Typography>
 
       <TextField
         select
         size="small"
-        label="Task type"
+        label={t("projectSettings.workflows.taskType")}
         value={cardType}
         onChange={(e) => setCardType(Number(e.target.value))}
         sx={{ minWidth: 160, mb: 1 }}
       >
-        {workflowTypes.map((t) => (
-          <MenuItem key={t.type} value={t.type}>
-            {t.name}
+        {workflowTypes.map((type) => (
+          <MenuItem key={type.type} value={type.type}>
+            {type.name}
           </MenuItem>
         ))}
       </TextField>
@@ -824,7 +831,7 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
             key={s.id}
             secondaryAction={
               s.isFixed ? undefined : (
-                <IconButton edge="end" size="small" onClick={() => run(() => deleteState({ projectId, stateId: s.id }).unwrap())}>
+                <IconButton edge="end" size="small" onClick={() => run(() => deleteState({ projectId, stateId: s.id }).unwrap())} aria-label={t("projectSettings.workflows.deleteState")}>
                   <DeleteOutlineIcon fontSize="small" />
                 </IconButton>
               )
@@ -835,8 +842,8 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
               secondary={
                 s.isFixed
                   ? s.name === "New"
-                    ? "Built-in start - every task begins here"
-                    : "Built-in end - tasks here count as complete"
+                    ? t("projectSettings.workflows.fixedStart")
+                    : t("projectSettings.workflows.fixedEnd")
                   : undefined
               }
             />
@@ -848,7 +855,7 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
         <TextField
           size="small"
           fullWidth
-          placeholder="Add a state (e.g. In Progress)"
+          placeholder={t("projectSettings.workflows.addPlaceholder")}
           value={newState}
           onChange={(e) => setNewState(e.target.value)}
           onKeyDown={(e) => {
@@ -856,7 +863,7 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
           }}
         />
         <Button variant="contained" disabled={!newState.trim()} onClick={add}>
-          Add
+          {t("common.add")}
         </Button>
       </Stack>
       <Typography
@@ -866,8 +873,7 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
           display: "block",
           mt: 1
         }}>
-        Deleting a state never touches its tasks - they appear in the board's "Off-board tasks" list until
-        they're dragged into a column.
+        {t("projectSettings.workflows.deleteHint")}
       </Typography>
     </Box>
   );
@@ -885,6 +891,7 @@ function ProjectPluginSettings({ projectId, name }: { projectId: number; name: s
   const { data } = useGetProjectPluginSettingValuesQuery({ projectId, name });
   const [save, { isLoading: saving, error: saveError }] = useSetProjectPluginSettingValuesMutation();
   const [reset] = useResetProjectPluginSettingValueMutation();
+  const { t } = useTranslation();
 
   const fields = data?.fields ?? [];
   if (fields.length === 0) {
@@ -896,7 +903,7 @@ function ProjectPluginSettings({ projectId, name }: { projectId: number; name: s
       <PluginSettingsForm
         fields={fields}
         saving={saving}
-        error={saveError ? "The settings couldn't be saved." : undefined}
+        error={saveError ? t("plugins.form.saveFailed") : undefined}
         onSave={(values) => void save({ projectId, name, values })}
         onReset={(key) => void reset({ projectId, name, key })}
       />
@@ -917,6 +924,7 @@ function ProjectPluginSettings({ projectId, name }: { projectId: number; name: s
  */
 function UnattendedToggle({ projectId, plugin }: { projectId: number; plugin: ProjectPluginDto }) {
   const [save, { isLoading }] = useSetProjectPluginSettingsMutation();
+  const { t } = useTranslation();
 
   return (
     <Box sx={{ pl: 4, pb: 0.5 }}>
@@ -938,13 +946,13 @@ function UnattendedToggle({ projectId, plugin }: { projectId: number; plugin: Pr
         }
         label={
           <Box>
-            <Typography variant="body2">Allow this plugin to act on its own, without a user</Typography>
+            <Typography variant="body2">{t("projectSettings.features.unattended")}</Typography>
             <Typography variant="caption" sx={{
               color: "text.secondary"
             }}>
-              Needed for background automation. Anything it does is recorded as done by the plugin.
+              {t("projectSettings.features.unattendedHint")}
               {plugin.effectiveCapabilities.length > 0 &&
-                ` It may: ${plugin.effectiveCapabilities.join(", ")}.`}
+                ` ${t("projectSettings.features.unattendedMay", { list: formatList(plugin.effectiveCapabilities) })}`}
             </Typography>
           </Box>
         }

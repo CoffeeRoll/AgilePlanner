@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Button,
@@ -22,6 +23,7 @@ export default function LinkTypesSettings() {
   const { data: linkTypes = [] } = useGetLinkTypesQuery();
   const [addLinkType] = useAddLinkTypeMutation();
   const [deleteLinkType] = useDeleteLinkTypeMutation();
+  const { t } = useTranslation();
 
   const [forward, setForward] = useState("");
   const [reverse, setReverse] = useState("");
@@ -32,7 +34,7 @@ export default function LinkTypesSettings() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setError(e instanceof Error ? e.message : t("common.error"));
     }
   };
 
@@ -47,8 +49,8 @@ export default function LinkTypesSettings() {
   return (
     <Card>
       <CardHeader
-        title="Task link types"
-        subheader="Relations available when linking work items, across all projects"
+        title={t("systemSettings.linkTypes.title")}
+        subheader={t("systemSettings.linkTypes.subtitle")}
       />
       <CardContent>
         {error && (
@@ -64,9 +66,9 @@ export default function LinkTypesSettings() {
               disableGutters
               secondaryAction={
                 lt.isBuiltIn ? (
-                  <LockIcon fontSize="small" color="disabled" titleAccess="Built-in - cannot be deleted" />
+                  <LockIcon fontSize="small" color="disabled" titleAccess={t("systemSettings.linkTypes.builtInLocked")} />
                 ) : (
-                  <IconButton edge="end" onClick={() => run(() => deleteLinkType(lt.id).unwrap())}>
+                  <IconButton edge="end" onClick={() => run(() => deleteLinkType(lt.id).unwrap())} aria-label={t("systemSettings.linkTypes.delete")}>
                     <DeleteOutlineIcon />
                   </IconButton>
                 )
@@ -74,36 +76,36 @@ export default function LinkTypesSettings() {
             >
               <ListItemText
                 primary={`${lt.forwardLabel}${lt.reverseLabel !== lt.forwardLabel ? ` / ${lt.reverseLabel}` : ""}`}
-                secondary={lt.isBuiltIn ? "Built-in" : "Custom"}
+                secondary={lt.isBuiltIn ? t("systemSettings.linkTypes.builtIn") : t("systemSettings.linkTypes.custom")}
               />
             </ListItem>
           ))}
         </List>
 
         <Typography variant="subtitle2" sx={{ mt: 1 }}>
-          Add a link type
+          {t("systemSettings.linkTypes.add")}
         </Typography>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{
           mt: 1
         }}>
           <TextField
             size="small"
-            label="Forward label"
-            placeholder="e.g. Duplicates"
+            label={t("systemSettings.linkTypes.forward")}
+            placeholder={t("systemSettings.linkTypes.forwardPlaceholder")}
             value={forward}
             onChange={(e) => setForward(e.target.value)}
             sx={{ flex: 1 }}
           />
           <TextField
             size="small"
-            label="Reverse label"
-            placeholder="e.g. Is duplicated by"
+            label={t("systemSettings.linkTypes.reverse")}
+            placeholder={t("systemSettings.linkTypes.reversePlaceholder")}
             value={reverse}
             onChange={(e) => setReverse(e.target.value)}
             sx={{ flex: 1 }}
           />
           <Button variant="contained" disabled={!forward.trim()} onClick={add}>
-            Add
+            {t("common.add")}
           </Button>
         </Stack>
         <Typography
@@ -113,7 +115,7 @@ export default function LinkTypesSettings() {
             display: "block",
             mt: 1
           }}>
-          Leave the reverse label empty for symmetric relations (like "Relates to").
+          {t("systemSettings.linkTypes.hint")}
         </Typography>
       </CardContent>
     </Card>

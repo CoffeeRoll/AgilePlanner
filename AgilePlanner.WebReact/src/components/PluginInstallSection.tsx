@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   AlertTitle,
@@ -27,6 +28,7 @@ import {
   useUninstallPluginMutation,
 } from "../store/api";
 import type { AvailablePluginDto, PluginCatalogSourceDto, PluginVersionDto } from "../types";
+import { formatList } from "../format";
 
 /**
  * The plugin sources, and the list of what they offer.
@@ -48,12 +50,13 @@ export default function PluginInstallSection({
   // spinning silently.
   const [bulk, setBulk] = useState<{ done: number; total: number; failed: string[] } | null>(null);
   const [installPlugin] = useInstallPluginMutation();
+  const { t } = useTranslation();
 
   if (isLoading) {
     return null;
   }
   if (isError || !data) {
-    return <Alert severity="error">The plugin catalogs couldn't be read.</Alert>;
+    return <Alert severity="error">{t("plugins.install.catalogsFailed")}</Alert>;
   }
 
   const needle = query.trim().toLowerCase();
@@ -105,13 +108,11 @@ export default function PluginInstallSection({
           sx={{ mb: 1 }}
           action={
             <Button size="small" onClick={() => void updateAll()} disabled={bulk !== null}>
-              {bulk ? `Updating ${bulk.done}/${bulk.total}...` : `Update all (${updatable.length})`}
+              {bulk ? t("plugins.install.updating", { done: bulk.done, total: bulk.total }) : t("plugins.install.updateAll", { count: updatable.length })}
             </Button>
           }
         >
-          {updatable.length === 1
-            ? "1 plugin has a compatible update."
-            : `${updatable.length} plugins have compatible updates.`}
+          {t("plugins.install.updates", { count: updatable.length })}
         </Alert>
       )}
 
@@ -123,8 +124,12 @@ export default function PluginInstallSection({
           onClose={() => setBulk(null)}
         >
           {bulk.failed.length > 0
-            ? `Updated ${bulk.total - bulk.failed.length} of ${bulk.total}. Failed: ${bulk.failed.join(", ")}.`
-            : `Updated ${bulk.total}. Restart the API to finish.`}
+            ? t("plugins.install.updatedSome", {
+                done: bulk.total - bulk.failed.length,
+                total: bulk.total,
+                failed: formatList(bulk.failed),
+              })
+            : t("plugins.install.updatedAll", { count: bulk.total })}
         </Alert>
       )}
       <Sources sources={data.sources} onRetry={() => void refetch()} retrying={isFetching} />
@@ -136,7 +141,7 @@ export default function PluginInstallSection({
           // Distinct from having nothing at all: the sources are fine, the search excluded
           // everything, and the fix is to change the search rather than the configuration.
           <Alert severity="info" variant="outlined">
-            No plugins match. {data.plugins.length} available in total.
+            {t("plugins.install.noMatch", { count: data.plugins.length })}
           </Alert>
         ) : (
           <Stack spacing={1}>
@@ -161,12 +166,12 @@ export default function PluginInstallSection({
  * this screen.
  */
 function EmptyState({ sources }: { sources: { read: boolean }[] }) {
+  const { t } = useTranslation();
   if (sources.length === 0) {
     return (
       <Alert severity="info" variant="outlined">
-        <AlertTitle>No plugin sources are set up</AlertTitle>
-        Plugins come from a source you point this server at. Add one below - whoever publishes
-        the plugins you want will tell you its address.
+        <AlertTitle>{t("plugins.install.empty.noSourcesTitle")}</AlertTitle>
+        {t("plugins.install.empty.noSources")}
       </Alert>
     );
   }
@@ -174,17 +179,16 @@ function EmptyState({ sources }: { sources: { read: boolean }[] }) {
   if (sources.every((s) => !s.read)) {
     return (
       <Alert severity="warning" variant="outlined">
-        <AlertTitle>The plugin sources could not be reached</AlertTitle>
-        Nothing can be listed until at least one of them answers. The errors are shown above; Retry
-        once whatever they point at is reachable.
+        <AlertTitle>{t("plugins.install.empty.unreachableTitle")}</AlertTitle>
+        {t("plugins.install.empty.unreachable")}
       </Alert>
     );
   }
 
   return (
     <Alert severity="info" variant="outlined">
-      <AlertTitle>Nothing to install</AlertTitle>
-      The plugin sources were read successfully and list no plugins.
+      <AlertTitle>{t("plugins.install.empty.nothingTitle")}</AlertTitle>
+      {t("plugins.install.empty.nothing")}
     </Alert>
   );
 }
@@ -198,6 +202,7 @@ function EmptyState({ sources }: { sources: { read: boolean }[] }) {
  */
 function RestartBanner({ pending, canRestart }: { pending: string[]; canRestart: boolean }) {
   const [restart, { isLoading, isSuccess, error }] = useRestartApiMutation();
+  const { t } = useTranslation();
 
   if (pending.length === 0) {
     return null;
@@ -205,33 +210,32 @@ function RestartBanner({ pending, canRestart }: { pending: string[]; canRestart:
 
   return (
     <Alert severity="warning" sx={{ mb: 2 }}>
-      <AlertTitle>Restart the API to finish</AlertTitle>
+      <AlertTitle>{t("plugins.install.restartTitle")}</AlertTitle>
       <Typography variant="body2" gutterBottom>
-        {pending.join(", ")} {pending.length === 1 ? "is" : "are"} waiting for a restart. Pages
-        contributed by a plugin already work; anything a plugin does on the server starts - or
-        stops, if it was removed - once the API restarts.
+        {t("plugins.install.restartPending", { count: pending.length, names: formatList(pending) })}
       </Typography>
 
       {isSuccess ? (
-        <Typography variant="body2">Restarting. Reload this page in a few seconds.</Typography>
+        <Typography variant="body2">{t("plugins.install.restarting")}</Typography>
       ) : canRestart ? (
         <Stack direction="row" spacing={1} sx={{
           alignItems: "center"
         }}>
           <Button size="small" variant="outlined" color="inherit" disabled={isLoading}
                   onClick={() => void restart()}>
-            {isLoading ? "Restarting…" : "Restart now"}
+            {isLoading ? t("plugins.install.restartingButton") : t("plugins.install.restartNow")}
           </Button>
-          <Typography variant="caption">Takes a few seconds. Anyone using AgilePlanner will see it reconnect.</Typography>
+          <Typography variant="caption">{t("plugins.install.restartHint")}</Typography>
           {error != null && (
             <Typography variant="caption" color="error">
-              {(error as { data?: { message?: string } })?.data?.message ?? "The restart couldn't be started."}
+              {(error as { data?: { message?: string } })?.data?.message ?? t("plugins.install.restartFailed")}
             </Typography>
           )}
         </Stack>
       ) : (
         // Not offered where nothing would bring the API back: one click would be an outage.
         <Typography variant="caption" component="pre" sx={{ m: 0 }}>
+          {/* i18n-exempt: a shell command, typed exactly as written whatever the language */}
           docker compose restart api
         </Typography>
       )}
@@ -257,12 +261,13 @@ function Sources({
   const [add, { isLoading: adding, error: addError }] = useAddPluginCatalogMutation();
   const [remove] = useRemovePluginCatalogMutation();
   const [url, setUrl] = useState("");
+  const { t } = useTranslation();
 
   const failed = sources.filter((s) => !s.read);
 
   return (
     <Stack spacing={1}>
-      <Typography variant="subtitle2">Plugin sources</Typography>
+      <Typography variant="subtitle2">{t("plugins.install.sources")}</Typography>
 
       {sources.map((source) => (
         <Stack
@@ -297,12 +302,12 @@ function Sources({
           {/* Set by the deployment: removable on the server, not from here. Shown rather than
               hidden, so the list explains itself instead of looking arbitrarily inconsistent. */}
           {source.locked ? (
-            <Tooltip title="Set up by whoever runs this server. Change it there.">
-              <Chip size="small" variant="outlined" label="From the server" />
+            <Tooltip title={t("plugins.install.lockedHint")}>
+              <Chip size="small" variant="outlined" label={t("plugins.install.locked")} />
             </Tooltip>
           ) : (
             <Button size="small" color="error" onClick={() => void remove({ url: source.url })}>
-              Remove
+              {t("plugins.install.remove")}
             </Button>
           )}
         </Stack>
@@ -310,7 +315,7 @@ function Sources({
 
       {addError != null && (
         <Alert severity="error">
-          {(addError as { data?: { message?: string } })?.data?.message ?? "That catalog couldn't be added."}
+          {(addError as { data?: { message?: string } })?.data?.message ?? t("plugins.install.addFailed")}
         </Alert>
       )}
 
@@ -320,9 +325,9 @@ function Sources({
         <TextField
           size="small"
           fullWidth
-          label="Add a plugin source"
-          placeholder="https://example.com/catalog.json"
-          helperText="The address of a catalog. Whoever publishes the plugins you want will tell you what it is."
+          label={t("plugins.install.addSource")}
+          placeholder="https://example.com/catalog.json" // i18n-exempt: an example address, the same in every language
+          helperText={t("plugins.install.addSourceHint")}
           value={url}
           onChange={(e) => setUrl(e.target.value)}
         />
@@ -333,11 +338,11 @@ function Sources({
           disabled={adding || url.trim().length === 0}
           onClick={() => void add({ url: url.trim() }).unwrap().then(() => setUrl("")).catch(() => {})}
         >
-          {adding ? "Adding…" : "Add"}
+          {adding ? t("plugins.install.adding") : t("common.add")}
         </Button>
         {failed.length > 0 && (
           <Button size="small" sx={{ mt: 0.5 }} onClick={onRetry} disabled={retrying}>
-            {retrying ? "Retrying…" : "Retry"}
+            {retrying ? t("plugins.install.retrying") : t("plugins.install.retry")}
           </Button>
         )}
       </Stack>
@@ -355,6 +360,7 @@ function AvailablePlugin({
   // Defaults to the newest COMPATIBLE version, not the newest - which may need a server upgrade.
   const [selected, setSelected] = useState(plugin.latestCompatibleVersion ?? plugin.versions[0]?.version ?? "");
   const [showAll, setShowAll] = useState(false);
+  const { t } = useTranslation();
   const version = plugin.versions.find((v) => v.version === selected);
 
   return (
@@ -379,8 +385,8 @@ function AvailablePlugin({
             <Typography sx={{
               fontWeight: 600
             }}>{plugin.name}</Typography>
-            {plugin.installed && <Chip size="small" label={`Installed ${plugin.installedVersion ?? ""}`} />}
-            {plugin.updateAvailable && <Chip size="small" color="info" label="Update available" />}
+            {plugin.installed && <Chip size="small" label={t("plugins.install.installedVersion", { version: plugin.installedVersion ?? "" })} />}
+            {plugin.updateAvailable && <Chip size="small" color="info" label={t("plugins.install.updateAvailable")} />}
           </Stack>
           <Typography variant="body2" sx={{
             color: "text.secondary"
@@ -390,8 +396,9 @@ function AvailablePlugin({
           <Typography variant="caption" sx={{
             color: "text.secondary"
           }}>
-            {plugin.publisher ? `${plugin.publisher} · ` : ""}
-            from {plugin.catalogName}
+            {plugin.publisher
+              ? t("plugins.install.fromPublisher", { publisher: plugin.publisher, catalog: plugin.catalogName })
+              : t("plugins.install.fromCatalog", { catalog: plugin.catalogName })}
           </Typography>
         </Box>
 
@@ -402,7 +409,7 @@ function AvailablePlugin({
             <TextField
               select
               size="small"
-              label="Version"
+              label={t("plugins.install.version")}
               value={selected}
               onChange={(e) => setSelected(e.target.value)}
               sx={{ minWidth: 190 }}
@@ -411,9 +418,13 @@ function AvailablePlugin({
                 // Incompatible versions are LISTED and disabled. Hiding them makes an
                 // administrator looking for a version they know exists think the catalog is broken.
                 <MenuItem key={v.version} value={v.version} disabled={!v.compatible}>
-                  {v.version}
-                  {!v.compatible ? " - incompatible" : ""}
-                  {v.deprecated ? " - deprecated" : ""}
+                  {!v.compatible && v.deprecated
+                    ? t("plugins.install.versionIncompatibleDeprecated", { version: v.version })
+                    : !v.compatible
+                      ? t("plugins.install.versionIncompatible", { version: v.version })
+                      : v.deprecated
+                        ? t("plugins.install.versionDeprecated", { version: v.version })
+                        : v.version}
                 </MenuItem>
               ))}
             </TextField>
@@ -436,7 +447,7 @@ function AvailablePlugin({
                 disabled={!version?.compatible}
                 onClick={() => version && onInstall(version)}
               >
-                {plugin.updateAvailable ? "Update" : plugin.installed ? "Reinstall" : "Install"}
+                {plugin.updateAvailable ? t("plugins.install.update") : plugin.installed ? t("plugins.install.reinstall") : t("plugins.install.install")}
               </Button>
             </span>
           </Tooltip>
@@ -470,28 +481,27 @@ function AvailablePlugin({
 function RemoveButton({ plugin }: { plugin: AvailablePluginDto }) {
   const [uninstall, { isLoading }] = useUninstallPluginMutation();
   const [asking, setAsking] = useState(false);
+  const { t } = useTranslation();
 
   return (
     <>
       <Button size="small" color="error" disabled={isLoading} onClick={() => setAsking(true)}>
-        {isLoading ? "Removing…" : "Remove"}
+        {isLoading ? t("plugins.install.removing") : t("plugins.install.remove")}
       </Button>
       <Dialog open={asking} onClose={() => setAsking(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Remove {plugin.name}?</DialogTitle>
+        <DialogTitle>{t("plugins.install.removeTitle", { name: plugin.name })}</DialogTitle>
         <DialogContent dividers>
           <Typography variant="body2" gutterBottom>
-            Its pages disappear straight away. Anything it does on the server keeps working until
-            the API is restarted.
+            {t("plugins.install.removePages")}
           </Typography>
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            Anything it has stored is kept - its settings, its permissions, and any data of its own.
-            Installing it again picks up where you left off.
+            {t("plugins.install.removeKeeps")}
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setAsking(false)}>Cancel</Button>
+          <Button onClick={() => setAsking(false)}>{t("common.cancel")}</Button>
           <Button
             color="error"
             variant="contained"
@@ -500,7 +510,7 @@ function RemoveButton({ plugin }: { plugin: AvailablePluginDto }) {
               setAsking(false);
             }}
           >
-            Remove
+            {t("plugins.install.remove")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -523,6 +533,7 @@ function ConfirmInstall({
   onClose: () => void;
 }) {
   const [install, { isLoading, data: result, error, reset }] = useInstallPluginMutation();
+  const { t } = useTranslation();
 
   const close = () => {
     reset();
@@ -538,7 +549,7 @@ function ConfirmInstall({
   return (
     <Dialog open onClose={close} maxWidth="sm" fullWidth>
       <DialogTitle>
-        Install {plugin.name} {version.version}?
+        {t("plugins.install.confirmTitle", { name: plugin.name, version: version.version })}
       </DialogTitle>
       <DialogContent dividers>
         {result?.installed ? (
@@ -549,27 +560,28 @@ function ConfirmInstall({
           <Stack spacing={2}>
             {error != null && (
               <Alert severity="error">
-                {(error as { data?: { message?: string } })?.data?.message ?? "The plugin couldn't be installed."}
+                {(error as { data?: { message?: string } })?.data?.message ?? t("plugins.install.installFailed")}
               </Alert>
             )}
 
             <Box>
-              <Typography variant="subtitle2">From</Typography>
+              <Typography variant="subtitle2">{t("plugins.install.from")}</Typography>
               <Typography variant="body2" sx={{
                 color: "text.secondary"
               }}>
-                {plugin.publisher ? `${plugin.publisher}, via ` : ""}
-                {plugin.catalogName}
+                {plugin.publisher
+                  ? t("plugins.install.viaPublisher", { publisher: plugin.publisher, catalog: plugin.catalogName })
+                  : plugin.catalogName}
               </Typography>
             </Box>
 
             <Box>
-              <Typography variant="subtitle2">Permissions</Typography>
+              <Typography variant="subtitle2">{t("plugins.install.permissions")}</Typography>
               {capabilities.length === 0 && !version.requiresSystemActor ? (
                 <Typography variant="body2" sx={{
                   color: "text.secondary"
                 }}>
-                  Asks for no access to your projects' data.
+                  {t("plugins.install.noAccess")}
                 </Typography>
               ) : (
                 <>
@@ -601,7 +613,7 @@ function ConfirmInstall({
                         color: "warning.main",
                         mt: 1
                       }}>
-                      Asks to act with no user present. Off until a project turns it on.
+                      {t("plugins.install.noUser")}
                     </Typography>
                   )}
                 </>
@@ -612,22 +624,21 @@ function ConfirmInstall({
                   permissions list that quietly covers half the plugin is worse than none, because
                   it reads as a boundary. See Specs/PluginArchitecture.md, "Trust model". */}
               <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1 }}>
-                Covers what the plugin's server code may touch. Its pages run inside AgilePlanner
-                with no sandbox, so installing one means trusting its author with this instance.
+                {t("plugins.install.trust")}
               </Typography>
             </Box>
 
             <Box>
-              <Typography variant="subtitle2">License</Typography>
+              <Typography variant="subtitle2">{t("plugins.install.license")}</Typography>
               <Typography variant="body2" sx={{
                 color: "text.secondary"
               }}>
-                {version.license ?? "Not stated"}
+                {version.license ?? t("plugins.install.notStated")}
                 {version.licenseUrl && (
                   <>
                     {" - "}
                     <Link href={version.licenseUrl} target="_blank" rel="noopener noreferrer">
-                      full text
+                      {t("plugins.install.fullText")}
                     </Link>
                   </>
                 )}
@@ -635,22 +646,20 @@ function ConfirmInstall({
             </Box>
 
             <Alert severity="info">
-              Runs with the server's permissions. Its pages work as soon as it is installed; anything
-              it does on the server starts after the API is restarted.
-              {version.ownsTables && " It creates its own database tables on first start."}
+              {version.ownsTables ? t("plugins.install.runsWithTables") : t("plugins.install.runsWith")}
             </Alert>
           </Stack>
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={close}>{result?.installed ? "Close" : "Cancel"}</Button>
+        <Button onClick={close}>{result?.installed ? t("plugins.install.close") : t("common.cancel")}</Button>
         {!result?.installed && (
           <Button
             variant="contained"
             disabled={isLoading}
             onClick={() => void install({ packageId: plugin.id, version: version.version })}
           >
-            {isLoading ? "Installing…" : "Install"}
+            {isLoading ? t("plugins.install.installing") : t("plugins.install.install")}
           </Button>
         )}
       </DialogActions>

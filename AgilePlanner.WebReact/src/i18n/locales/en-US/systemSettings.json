@@ -1,0 +1,97 @@
+{
+  "adminOnly": "System settings are only available to system administrators.",
+  "title": "System settings",
+  "intro": "Instance-wide administration - visible to system administrators only.",
+  "tabs": {
+    "plugins": "Plugins",
+    "users": "Users",
+    "linkTypes": "Link types",
+    "health": "System health",
+    "banners": "Banners",
+    "otherApps": "Other apps"
+  },
+  "users": {
+    "intro": "Who can create projects and programs. System admins can always create both.",
+    "loadFailed": "The user list couldn't be loaded.",
+    "columns": {
+      "user": "User",
+      "createProjects": "Create projects",
+      "createPrograms": "Create programs"
+    },
+    "admin": "Admin"
+  },
+  "linkTypes": {
+    "title": "Task link types",
+    "subtitle": "Relations available when linking work items, across all projects",
+    "builtInLocked": "Built-in - cannot be deleted",
+    "delete": "Delete link type",
+    "builtIn": "Built-in",
+    "custom": "Custom",
+    "add": "Add a link type",
+    "forward": "Forward label",
+    "forwardPlaceholder": "e.g. Duplicates",
+    "reverse": "Reverse label",
+    "reversePlaceholder": "e.g. Is duplicated by",
+    "hint": "Leave the reverse label empty for symmetric relations (like “Relates to”)."
+  },
+  "health": {
+    "intro": "How this instance is behaving right now. Health checks run regardless; the rest needs telemetry enabled on the deployment.",
+    "show": "Show system health for this instance",
+    "showHint": "This controls whether the numbers are shown. It does not start or stop collecting them: that is a deployment setting, read once when the service starts.",
+    "loadFailed": "Could not read system health from the API.",
+    "off": "System health is switched off for this instance. Turn it on above to see request rates, latency and database activity.",
+    "noMetrics": "No metrics to show",
+    "unreachable": "The metrics store is not responding",
+    "serviceStatus": "Service status",
+    "status": {
+      "healthy": "Healthy",
+      "degraded": "Degraded",
+      "unhealthy": "Unhealthy",
+      "unknown": "Unknown"
+    },
+    "columns": {
+      "check": "Check",
+      "status": "Status",
+      "took": "Took"
+    },
+    "duration": "{{value}} ms",
+    "noChecks": "This instance reported no health checks.",
+    "traffic": "Traffic, last 5 minutes",
+    "requests": "Requests",
+    "requestsHint": "Health probes are excluded, so an idle system reads zero.",
+    "errors": "Errors",
+    "errorsHint": "Server errors only. A rejected login or a stale link is the API working.",
+    "median": "Median",
+    "p95": "95th percentile",
+    "p95Hint": "Distinguishes slow for everyone from slow for some.",
+    "inFlight": "In flight",
+    "database": "Database",
+    "connections": "Connections in use",
+    "connectionsHint": "Approaching the maximum is the usual cause of latency that looks like a slow database.",
+    "queryP95": "Query 95th percentile",
+    "services": "Monitored services",
+    "noTargets": "Nothing is being scraped yet.",
+    "notResponding": "Not responding: {{list}}."
+  },
+  "partnerApps": {
+    "title": "Other apps",
+    "subtitle": "Shown in the waffle menu beside the $t(common.productName) name, to everyone",
+    "add": "Add app",
+    "saveChanges": "Save changes",
+    "saved": "Saved",
+    "intro": "An app either follows this deployment, so its address stays correct when hostnames change, or uses an address you type. Drag by the handle to change the order.",
+    "none": "No apps yet. The waffle menu stays hidden until there is something in it.",
+    "drag": "Drag to reorder",
+    "name": "Name",
+    "source": "Address from",
+    "noProviders": "None configured",
+    "typed": "An address",
+    "deployment": "This deployment",
+    "app": "App",
+    "address": "Address",
+    "shown": "Shown to everyone",
+    "hidden": "Hidden, but kept",
+    "remove": "Remove {{name}}",
+    "removeUnnamed": "Remove app"
+  }
+}

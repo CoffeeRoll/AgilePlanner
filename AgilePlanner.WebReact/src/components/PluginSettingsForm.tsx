@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Box,
@@ -40,6 +41,7 @@ export default function PluginSettingsForm({
   // Edits only. A key absent from here is a key the server should not touch - which is what keeps
   // a secret the client never received from being blanked when the form around it is saved.
   const [edits, setEdits] = useState<Record<string, string>>({});
+  const { t } = useTranslation();
 
   // Drop pending edits once the saved values come back, so the fields show what is stored rather
   // than what was typed. Keyed on the server's own view of each field.
@@ -53,8 +55,7 @@ export default function PluginSettingsForm({
     return (
       <Typography variant="body2" sx={{
         color: "text.secondary"
-      }}>This plugin has no settings.
-              </Typography>
+      }}>{t("plugins.form.none")}</Typography>
     );
   }
 
@@ -94,7 +95,7 @@ export default function PluginSettingsForm({
                 value={current}
                 onChange={(e) => set(e.target.value)}
                 placeholder={
-                  field.kind === "Secret" && field.hasValue ? "•••••••• (unchanged)" : undefined
+                  field.kind === "Secret" && field.hasValue ? t("plugins.form.secretUnchanged") : undefined
                 }
                 slotProps={{ inputLabel: { shrink: true } }}
               >
@@ -126,10 +127,10 @@ export default function PluginSettingsForm({
               <Box sx={{ flexGrow: 1 }} />
               <SourceChip field={field} />
               {field.isOverridden && (
-                <Tooltip title="Delete the stored value and go back to what this inherits">
+                <Tooltip title={t("plugins.form.resetHint")}>
                   <span>
                     <Button size="small" disabled={disabled || saving} onClick={() => onReset(field.key)}>
-                      Reset
+                      {t("plugins.form.reset")}
                     </Button>
                   </span>
                 </Tooltip>
@@ -146,11 +147,11 @@ export default function PluginSettingsForm({
           disabled={disabled || saving || !dirty}
           onClick={() => onSave(edits)}
         >
-          {saving ? "Saving…" : "Save"}
+          {saving ? t("plugins.form.saving") : t("common.save")}
         </Button>
         {dirty && (
           <Button size="small" disabled={saving} onClick={() => setEdits({})}>
-            Discard changes
+            {t("plugins.form.discard")}
           </Button>
         )}
       </Stack>
@@ -166,16 +167,17 @@ export default function PluginSettingsForm({
  * will silently override what someone typed - or whether Reset does anything at all.
  */
 function SourceChip({ field }: { field: PluginSettingFieldDto }) {
+  const { t } = useTranslation();
   const [label, tooltip] =
     field.source === "Project"
-      ? ["Set for this project", "Stored against this project"]
+      ? [t("plugins.form.sources.project"), t("plugins.form.sources.projectHint")]
       : field.source === "System"
-        ? ["Set here", "Stored for the whole instance"]
+        ? [t("plugins.form.sources.system"), t("plugins.form.sources.systemHint")]
         : field.source === "Configuration"
-          ? ["From deployment config", "Inherited from an environment variable; saving here overrides it"]
+          ? [t("plugins.form.sources.configuration"), t("plugins.form.sources.configurationHint")]
           : field.source === "Default"
-            ? ["Default", "The plugin's own default"]
-            : ["Not set", "Nothing supplies a value"];
+            ? [t("plugins.form.sources.default"), t("plugins.form.sources.defaultHint")]
+            : [t("plugins.form.sources.unset"), t("plugins.form.sources.unsetHint")];
 
   return (
     <Tooltip title={tooltip}>

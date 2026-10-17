@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -7,10 +7,9 @@ import { enUS } from "./locales/en-US";
 /**
  * Text a user reads goes through `t` (Specs/Internationalization.md 8.1).
  *
- * Every source file is held to that except the ones in WAITING, which are the phase 4 work still
- * to do. The list only shrinks. A file whose text has all moved fails here until it comes off, and
- * a NEW file is held to the rule from its first line, so the backlog cannot grow while it is being
- * worked through.
+ * Every source file is held to that. Phase 4 moved the interface a feature at a time, behind a
+ * list of files still to do; the list emptied when the last feature moved and went with it, so
+ * there is nowhere left to park a file that is not ready.
  *
  * Read with the TypeScript parser rather than a line at a time. The spelling guard can live with
  * an approximation, because a miss there costs one misspelling. A false alarm here costs more: a
@@ -28,23 +27,6 @@ import { enUS } from "./locales/en-US";
  * check for what it misses (pseudo.ts). A literal that has to stay is marked `i18n-exempt:` with a
  * reason, on its own line or the line above.
  */
-
-/** Files whose text has not moved to the catalog yet. Phase 4 takes them off a feature at a time. */
-const WAITING = new Set<string>([
-  "ciStatus.ts",
-  "components/BannerSettings.tsx",
-  "components/CardTypesSettings.tsx",
-  "components/LinkTypesSettings.tsx",
-  "components/PartnerAppsSettings.tsx",
-  "components/PluginInstallSection.tsx",
-  "components/PluginSettingsDialog.tsx",
-  "components/PluginSettingsForm.tsx",
-  "components/SystemHealthSettings.tsx",
-  "pages/PluginBrowsePage.tsx",
-  "pages/ProjectSettingsPage.tsx",
-  "pages/SystemSettingsPage.tsx",
-  "pluginRows.ts",
-]);
 
 /** Attribute and property names whose string value is shown to a user. */
 const DISPLAY =
@@ -225,13 +207,13 @@ describe("user-visible text is in the catalog", () => {
   const files = sourceFiles(SRC);
   const findings = new Map(files.map((f) => [relative(f), findText(readFileSync(f, "utf8"), f)]));
 
-  it("leaves no literal text outside the files still waiting", () => {
+  it("leaves no literal text in any source file", () => {
     // A scan of nothing finds nothing, so prove it is looking.
     expect(files.length).toBeGreaterThan(50);
 
-    const offences = [...findings]
-      .filter(([file]) => !WAITING.has(file))
-      .flatMap(([file, found]) => found.map((f) => `${file}:${f.line}  "${f.text}"`));
+    const offences = [...findings].flatMap(([file, found]) =>
+      found.map((f) => `${file}:${f.line}  "${f.text}"`),
+    );
 
     expect(
       offences,
@@ -239,12 +221,6 @@ describe("user-visible text is in the catalog", () => {
         "i18n/locales/en-US and call t(), or mark it i18n-exempt: with the reason it stays:\n" +
         offences.join("\n"),
     ).toEqual([]);
-  });
-
-  /** Keeps the list honest, so it always says how much of phase 4 is left. */
-  it("lists only files that still have text to move", () => {
-    const stale = [...WAITING].filter((file) => !existsSync(join(SRC, file)) || !findings.get(file)?.length);
-    expect(stale, `Take these off WAITING; they have no literal text left:\n${stale.join("\n")}`).toEqual([]);
   });
 
   it("gives every exemption its reason", () => {

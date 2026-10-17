@@ -29,11 +29,11 @@ const plugin = (over: Partial<PluginStateDto> = {}): PluginStateDto =>
 
 describe("plugin row state", () => {
   it("is Loaded for a healthy enabled plugin", () => {
-    expect(pluginRowState(plugin())).toBe("Loaded");
+    expect(pluginRowState(plugin())).toBe("loaded");
   });
 
   it("is Disabled when switched off", () => {
-    expect(pluginRowState(plugin({ enabled: false }))).toBe("Disabled");
+    expect(pluginRowState(plugin({ enabled: false }))).toBe("disabled");
   });
 
   it("is Needs approval when a capability is ungranted, even while enabled", () => {
@@ -42,11 +42,11 @@ describe("plugin row state", () => {
     // decision surfaces.
     const state = pluginRowState(plugin({ capabilitiesNeedingApproval: ["workitems:delete"] }));
 
-    expect(state).toBe("Needs approval");
+    expect(state).toBe("approval");
   });
 
   it("is Needs approval when the manifest changed and wants re-approval", () => {
-    expect(pluginRowState(plugin({ needsReapproval: true }))).toBe("Needs approval");
+    expect(pluginRowState(plugin({ needsReapproval: true }))).toBe("approval");
   });
 
   it("reports needing approval ahead of being disabled", () => {
@@ -55,16 +55,16 @@ describe("plugin row state", () => {
       plugin({ enabled: false, capabilitiesNeedingApproval: ["workitems:delete"] }),
     );
 
-    expect(state).toBe("Needs approval");
+    expect(state).toBe("approval");
   });
 });
 
 describe("ordering", () => {
   it("puts plugins wanting attention above the alphabet", () => {
     const rows = [
-      { plugin: plugin({ name: "Alpha" }), state: "Loaded" as const },
-      { plugin: plugin({ name: "Zulu" }), state: "Needs approval" as const },
-      { plugin: plugin({ name: "Mike" }), state: "Disabled" as const },
+      { plugin: plugin({ name: "Alpha" }), state: "loaded" as const },
+      { plugin: plugin({ name: "Zulu" }), state: "approval" as const },
+      { plugin: plugin({ name: "Mike" }), state: "disabled" as const },
     ];
 
     const sorted = [...rows].sort(comparePluginRows).map((r) => r.plugin.name);
@@ -76,8 +76,8 @@ describe("ordering", () => {
 
   it("falls back to alphabetical within a state", () => {
     const rows = [
-      { plugin: plugin({ name: "Wiki.js" }), state: "Loaded" as const },
-      { plugin: plugin({ name: "Gitea" }), state: "Loaded" as const },
+      { plugin: plugin({ name: "Wiki.js" }), state: "loaded" as const },
+      { plugin: plugin({ name: "Gitea" }), state: "loaded" as const },
     ];
 
     expect([...rows].sort(comparePluginRows).map((r) => r.plugin.name)).toEqual(["Gitea", "Wiki.js"]);
