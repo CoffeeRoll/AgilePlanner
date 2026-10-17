@@ -1,0 +1,96 @@
+{
+  "title": "Requirements",
+  "intro": "What must be built - linked to the docs that describe it and the work that implements it.",
+  "new": "New requirement",
+  "none": "No requirements yet.",
+  "noneCanEdit": "No requirements yet. Create the first one to start capturing what must be built.",
+  "search": "Search requirements…",
+  "status": {
+    "draft": "Draft",
+    "inReview": "In review",
+    "approved": "Approved",
+    "implemented": "Implemented",
+    "obsolete": "Obsolete"
+  },
+  "filter": {
+    "status": "Status",
+    "anyStatus": "Any status",
+    "coverage": "Coverage",
+    "anyCoverage": "Any",
+    "linked": "Has links",
+    "notImplemented": "Not implemented"
+  },
+  "sort": {
+    "label": "Sort",
+    "updated": "Recently updated",
+    "ref": "Ref",
+    "title": "Title",
+    "status": "Status",
+    "links": "Links"
+  },
+  "view": {
+    "label": "View mode",
+    "table": "Table view",
+    "cards": "Card view"
+  },
+  "count_one": "{{count}} requirement",
+  "count_other": "{{count}} requirements",
+  "health": {
+    "draft": "{{count}} draft",
+    "notImplemented": "{{count}} not implemented"
+  },
+  "noMatch": "No requirements match these filters.",
+  "clearFilters": "Clear filters",
+  "columns": {
+    "ref": "Ref",
+    "title": "Title",
+    "status": "Status",
+    "links": "Links",
+    "updated": "Updated"
+  },
+  "linksNone": "none",
+  "links_one": "{{count}} link",
+  "links_other": "{{count}} links",
+  "noLinks": "no links",
+  "noDescription": "No description yet.",
+  "updated": "updated {{when}}",
+  "actions": {
+    "open": "Open",
+    "view": "View",
+    "edit": "Edit",
+    "more": "More actions"
+  },
+  "delete": {
+    "title": "Delete requirement?",
+    "body": "{{ref}} “{{title}}” will be removed. Work items that reference it keep their link, but it will no longer resolve."
+  },
+  "fields": {
+    "title": "Title",
+    "status": "Status",
+    "description": "Description"
+  },
+  "create": {
+    "descriptionHint": "What must be built (optional - markdown)",
+    "submit": "Create"
+  },
+  "editor": {
+    "viewMode": "Body view mode",
+    "write": "Write",
+    "preview": "Preview",
+    "body": "Description & acceptance criteria (markdown)",
+    "bodyPlaceholder": "## Summary\n\n## Acceptance criteria\n- [ ] …",
+    "empty": "Nothing written yet.",
+    "unsaved": "Unsaved changes",
+    "saving": "Saving…",
+    "references": "References",
+    "referencesHint": "Link the pages that elaborate this requirement and the work items / PRs that implement it.",
+    "created": "Created {{date}} by {{name}} · Work items can reference this as {{ref}}."
+  },
+  "page": {
+    "notFound": "Requirement not found.",
+    "discardTitle": "Discard unsaved changes?",
+    "discardBody": "{{ref}} has edits that haven't been saved. Leaving now discards them.",
+    "keepEditing": "Keep editing",
+    "discard": "Discard"
+  }
+}

@@ -1,26 +1,38 @@
 import { i18n } from "./i18n";
 
-/** Compact relative time ("2d ago") for list timestamps. */
+const relativeFormatters = new Map<string, Intl.RelativeTimeFormat>();
+
+/**
+ * Compact relative time ("2d ago") for list timestamps, in the app's locale. Narrow and always
+ * numeric, which in en-US prints exactly what the hand-built English did: "1d ago", never
+ * "yesterday". Intl has no "just now", so that one is in the catalog.
+ */
 export function timeAgo(iso: string): string {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return "just now";
-  const units: [number, string][] = [
-    [60, "m"],
-    [3600, "h"],
-    [86400, "d"],
-    [2592000, "mo"],
-    [31536000, "y"],
+  if (s < 60) return i18n.t("common.justNow");
+  const units: [number, Intl.RelativeTimeFormatUnit][] = [
+    [60, "minute"],
+    [3600, "hour"],
+    [86400, "day"],
+    [2592000, "month"],
+    [31536000, "year"],
   ];
   let value = s;
-  let suffix = "s";
+  let unit: Intl.RelativeTimeFormatUnit = "second";
   for (let i = units.length - 1; i >= 0; i--) {
     if (s >= units[i][0]) {
       value = s / units[i][0];
-      suffix = units[i][1];
+      unit = units[i][1];
       break;
     }
   }
-  return `${Math.floor(value)}${suffix} ago`;
+  const locale = i18n.language;
+  let formatter = relativeFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.RelativeTimeFormat(locale, { style: "narrow", numeric: "always" });
+    relativeFormatters.set(locale, formatter);
+  }
+  return formatter.format(-Math.floor(value), unit);
 }
 
 /** A one-line plain-text description snippet from a markdown body, for browse cards. */
@@ -69,7 +81,7 @@ export function formatDate(value: Date | string | number, format: DateFormat = "
   const date = value instanceof Date ? value : new Date(value);
   // Intl throws on an invalid date, where toLocaleDateString printed "Invalid Date". One bad value
   // from the API should cost one cell, not the page.
-  if (Number.isNaN(date.getTime())) return "Invalid Date";
+  if (Number.isNaN(date.getTime())) return i18n.t("common.invalidDate");
 
   const locale = i18n.language;
   const key = `${locale}|${format}`;

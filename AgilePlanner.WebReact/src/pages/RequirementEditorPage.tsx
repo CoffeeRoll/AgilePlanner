@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
@@ -27,6 +28,7 @@ export default function RequirementEditorPage() {
   const projectId = Number(useParams().projectId);
   const requirementId = Number(useParams().requirementId);
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const { data: project } = useGetProjectQuery(projectId);
   const { data: requirement, isLoading } = useGetRequirementQuery(requirementId, { skip: !requirementId });
@@ -34,7 +36,7 @@ export default function RequirementEditorPage() {
   const [deleteRequirement] = useDeleteRequirementMutation();
 
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
   const canEdit = canEditProject(project);
 
   // Unsaved-edit guard: the old single-page editor silently discarded changes when you clicked
@@ -77,13 +79,13 @@ export default function RequirementEditorPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   return (
     <Box>
       <Button size="small" startIcon={<ArrowBackIcon />} onClick={leave} sx={{ mb: 1 }}>
-        Requirements
+        {t("requirements.title")}
       </Button>
 
       {error && (
@@ -95,7 +97,7 @@ export default function RequirementEditorPage() {
       {isLoading || !requirement ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>{isLoading ? "Loading…" : "Requirement not found."}</Typography>
+        }}>{isLoading ? t("common.loading") : t("requirements.page.notFound")}</Typography>
       ) : (
         <RequirementEditor
           requirement={requirement}
@@ -113,14 +115,14 @@ export default function RequirementEditorPage() {
       )}
 
       <Dialog open={confirmLeave} onClose={() => setConfirmLeave(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Discard unsaved changes?</DialogTitle>
+        <DialogTitle>{t("requirements.page.discardTitle")}</DialogTitle>
         <DialogContent>
           <Typography variant="body2">
-            {requirement?.refCode} has edits that haven't been saved. Leaving now discards them.
+            {t("requirements.page.discardBody", { ref: requirement?.refCode })}
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setConfirmLeave(false)}>Keep editing</Button>
+          <Button onClick={() => setConfirmLeave(false)}>{t("requirements.page.keepEditing")}</Button>
           <Button
             color="error"
             variant="contained"
@@ -130,19 +132,18 @@ export default function RequirementEditorPage() {
               backToList();
             }}
           >
-            Discard
+            {t("requirements.page.discard")}
           </Button>
         </DialogActions>
       </Dialog>
 
       <ConfirmDeleteDialog
         open={confirmDelete}
-        title="Delete requirement?"
+        title={t("requirements.delete.title")}
         onCancel={() => setConfirmDelete(false)}
         onConfirm={doDelete}
       >
-        {requirement?.refCode} “{requirement?.title}” will be removed. Work items that reference
-        it keep their link, but it will no longer resolve.
+        {t("requirements.delete.body", { ref: requirement?.refCode, title: requirement?.title })}
       </ConfirmDeleteDialog>
     </Box>
   );

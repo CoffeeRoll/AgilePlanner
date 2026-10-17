@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Button,
   Chip,
@@ -45,6 +46,7 @@ export default function RequirementEditor({
   const [title, setTitle] = useState(requirement.title);
   const [body, setBody] = useState(requirement.body);
   const [status, setStatus] = useState(requirement.status);
+  const { t } = useTranslation();
 
   // Write/Preview like a GitHub comment box, plus any body views contributed by frontend
   // plugins (e.g. the wikijs plugin's live "Wiki page" tab). Documents with content open
@@ -94,7 +96,7 @@ export default function RequirementEditor({
           <TextField
             fullWidth
             size="small"
-            label="Title"
+            label={t("requirements.fields.title")}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             disabled={!canEdit}
@@ -103,7 +105,7 @@ export default function RequirementEditor({
           <TextField
             select
             size="small"
-            label="Status"
+            label={t("requirements.fields.status")}
             value={status}
             onChange={(e) => setStatus(e.target.value)}
             disabled={!canEdit}
@@ -111,7 +113,7 @@ export default function RequirementEditor({
           >
             {REQUIREMENT_STATUSES.map((s) => (
               <MenuItem key={s.value} value={s.value}>
-                {s.label}
+                {t(s.labelKey)}
               </MenuItem>
             ))}
           </TextField>
@@ -132,13 +134,13 @@ export default function RequirementEditor({
             onChange={(_, v: string | null) => {
               if (v) setMode(v);
             }}
-            aria-label="Body view mode"
+            aria-label={t("requirements.editor.viewMode")}
           >
             <ToggleButton value="write" disabled={!canEdit} sx={{ px: 1.5, textTransform: "none" }}>
-              Write
+              {t("requirements.editor.write")}
             </ToggleButton>
             <ToggleButton value="preview" sx={{ px: 1.5, textTransform: "none" }}>
-              Preview
+              {t("requirements.editor.preview")}
             </ToggleButton>
             {visibleTabs.map((tab) => (
               <ToggleButton key={tab.id} value={tab.id} sx={{ px: 1.5, textTransform: "none" }}>
@@ -160,10 +162,10 @@ export default function RequirementEditor({
             fullWidth
             multiline
             minRows={14}
-            label="Description & acceptance criteria (markdown)"
+            label={t("requirements.editor.body")}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder={"## Summary\n\n## Acceptance criteria\n- [ ] …"}
+            placeholder={t("requirements.editor.bodyPlaceholder")}
           />
         ) : activeTab ? (
           <activeTab.View requirement={requirement} canEdit={canEdit} />
@@ -175,7 +177,7 @@ export default function RequirementEditor({
               <Typography variant="body2" sx={{
                 color: "text.secondary"
               }}>
-                Nothing written yet.
+                {t("requirements.editor.empty")}
               </Typography>
             )}
           </Paper>
@@ -190,7 +192,7 @@ export default function RequirementEditor({
               alignItems: "center"
             }}>
             <Button color="error" size="small" startIcon={<DeleteOutlineIcon />} onClick={onDelete}>
-              Delete
+              {t("common.delete")}
             </Button>
             <Stack direction="row" spacing={1.5} sx={{
               alignItems: "center"
@@ -199,7 +201,7 @@ export default function RequirementEditor({
                 <Typography variant="caption" sx={{
                   color: "text.secondary"
                 }}>
-                  Unsaved changes
+                  {t("requirements.editor.unsaved")}
                 </Typography>
               )}
               <Button
@@ -210,21 +212,21 @@ export default function RequirementEditor({
                   setMode("preview"); // render the markdown once saved
                 }}
               >
-                {saving ? "Saving…" : "Save"}
+                {saving ? t("requirements.editor.saving") : t("common.save")}
               </Button>
             </Stack>
           </Stack>
         )}
 
         <Divider />
-        <Typography variant="subtitle1">References</Typography>
+        <Typography variant="subtitle1">{t("requirements.editor.references")}</Typography>
         <Typography
           variant="caption"
           sx={{
             color: "text.secondary",
             mt: -1.5
           }}>
-          Link the pages that elaborate this requirement and the work items / PRs that implement it.
+          {t("requirements.editor.referencesHint")}
         </Typography>
         <ReferencesPanel
           subject="requirements"
@@ -236,8 +238,11 @@ export default function RequirementEditor({
         <Typography variant="caption" sx={{
           color: "text.secondary"
         }}>
-          Created {formatDate(requirement.createdAt)} by {requirement.createdByName} · Work items
-          can reference this as {requirement.refCode}.
+          {t("requirements.editor.created", {
+            date: formatDate(requirement.createdAt),
+            name: requirement.createdByName,
+            ref: requirement.refCode,
+          })}
         </Typography>
       </Stack>
     </Paper>
