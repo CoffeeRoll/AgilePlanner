@@ -453,7 +453,7 @@ gets tested:
    the shared pieces below)
 3. Dashboard and projects (done)
 4. Boards and cards, in two changes because together they are some 230 strings: the board, its
-   quick-add and card markers (done), then the card editor
+   quick-add and card markers, then the card editor (both done)
 5. Sprints and planning
 6. Epics, the timeline and programs
 7. Requirements
@@ -468,6 +468,12 @@ The `WAITING` list is the file-level truth. When it is empty, phase 4 is done.
 wrong." Only words that mean the same in every context belong there. Anything whose wording could
 differ by screen, even if it is the same English today, gets a key in its own feature's file, so a
 translator can choose differently for each place.
+
+**Grammar belongs to the catalog, not the code.** Code that builds English had to stop doing so as
+each feature moved: appending "s" for a plural, swapping a noun into a shared sentence, splicing an
+optional clause mid-sentence, lowercasing a name to sit inside one. Each became whole phrases per
+case, real plural forms, or, for casing, a `{{type, lowercase}}` formatter (registered in
+`i18n/index.ts`) that English uses and German, which capitalizes nouns, leaves out.
 
 ## 9. Rejected
 

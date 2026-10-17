@@ -1,0 +1,9 @@
+{
+  "resolveFailed": "That couldn't be resolved into a reference.",
+  "empty": "No references. Paste a Gitea PR/issue, a wiki page, any URL, or a ref like AGP-42 / REQ-7.",
+  "referencedBy": "referenced by",
+  "refresh": "Refresh title/status from the source",
+  "remove": "Remove reference",
+  "search": "Search work items, requirements, Gitea, wiki - or paste any URL…",
+  "add": "Add reference"
+}

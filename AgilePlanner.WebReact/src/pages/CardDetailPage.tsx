@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import { useTranslation } from "react-i18next";
 import { useGetCardByRefQuery, useGetCardQuery, useGetProjectQuery } from "../store/api";
 import { cardPath } from "../labels";
 import CardEditorDialog from "../components/CardEditorDialog";
@@ -15,6 +16,7 @@ import CardEditorDialog from "../components/CardEditorDialog";
 export default function CardDetailPage() {
   const raw = useParams().cardRef ?? "";
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const numeric = /^\d+$/.test(raw);
   const byId = useGetCardQuery(Number(raw), { skip: !numeric });
@@ -31,13 +33,13 @@ export default function CardDetailPage() {
   }, [numeric, card, raw, navigate]);
 
   if (isError) {
-    return <Alert severity="warning">This item couldn't be loaded - it may not exist, or you may not have access.</Alert>;
+    return <Alert severity="warning">{t("cards.detail.notFound")}</Alert>;
   }
   if (isLoading || !card) {
     return (
       <Typography sx={{
         color: "text.secondary"
-      }}>Loading…</Typography>
+      }}>{t("common.loading")}</Typography>
     );
   }
 
@@ -51,7 +53,7 @@ export default function CardDetailPage() {
           mb: 2
         }}>
         <Button size="small" startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)}>
-          Back
+          {t("common.back")}
         </Button>
         {project && (
           <Button size="small" component={RouterLink} to={`/projects/${project.id}`}>

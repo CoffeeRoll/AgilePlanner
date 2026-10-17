@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Autocomplete,
@@ -179,6 +180,7 @@ function TypeColorPopover({
   color: string;
   onColor: (c: string) => void;
 }) {
+  const { t } = useTranslation();
   const isCustom = !!color && !EPIC_COLORS.includes(color);
   const colorable = isColorable(type);
   return (
@@ -198,13 +200,13 @@ function TypeColorPopover({
                 color: "text.secondary",
                 display: "block"
               }}>
-              Type
+              {t("cards.editor.type")}
             </Typography>
             <Typography variant="body2">{typeName}</Typography>
             <Typography variant="caption" sx={{
               color: "text.secondary"
             }}>
-              A {typeName.toLowerCase()} groups other items, so its type can't be changed.
+              {t("cards.editor.typeLocked", { type: typeName })}
             </Typography>
           </Box>
         ) : (
@@ -212,14 +214,14 @@ function TypeColorPopover({
             select
             fullWidth
             size="small"
-            label="Type"
+            label={t("cards.editor.type")}
             value={type}
             onChange={(e) => onType(Number(e.target.value))}
             sx={{ mb: 1.5 }}
           >
-            {typeOptions.map((t) => (
-              <MenuItem key={t.value} value={t.value}>
-                {t.label}
+            {typeOptions.map((option) => (
+              <MenuItem key={option.value} value={option.value}>
+                {option.label}
               </MenuItem>
             ))}
           </TextField>
@@ -235,7 +237,7 @@ function TypeColorPopover({
                 display: "block",
                 mb: 0.5
               }}>
-              Color
+              {t("cards.editor.color")}
             </Typography>
             <Stack
               direction="row"
@@ -260,7 +262,7 @@ function TypeColorPopover({
                 />
               ))}
               {/* Custom color via the native picker; shows the chosen hex when off-palette. */}
-              <Tooltip title="Custom color">
+              <Tooltip title={t("cards.editor.customColor")}>
                 <Box
                   component="label"
                   sx={{
@@ -278,7 +280,7 @@ function TypeColorPopover({
                 >
                   <input
                     type="color"
-                    aria-label="Custom color"
+                    aria-label={t("cards.editor.customColor")}
                     value={color || "#7E57C2"}
                     onChange={(e) => onColor(e.target.value)}
                     style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer", border: 0, padding: 0 }}
@@ -288,7 +290,7 @@ function TypeColorPopover({
             </Stack>
             <Divider sx={{ my: 1 }} />
             <Button size="small" fullWidth disabled={!color} onClick={() => onColor("")}>
-              Clear color
+              {t("cards.editor.clearColor")}
             </Button>
           </>
         )}
@@ -316,6 +318,7 @@ function Shell({ embedded, onClose, children }: { embedded: boolean; onClose: ()
 export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp = false, embedded = false, variant = "compact" }: Props) {
   const full = variant === "full";
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [updateCard, { isLoading: saving }] = useUpdateCardMutation();
   const [deleteCard] = useDeleteCardMutation();
   const [addComment] = useAddCommentMutation();
@@ -355,8 +358,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const { data: cardTypes = [] } = useGetCardTypesQuery(active?.projectId ?? 0, { skip: !active });
   const pickableBuiltins = [CardType.Task, CardType.Bug, CardType.Story, CardType.Epic, CardType.Feature, CardType.Milestone];
   const typeOptions = cardTypes
-    .filter((t) => !t.isBuiltIn || pickableBuiltins.includes(t.type))
-    .map((t) => ({ value: t.type, label: t.name }));
+    .filter((ct) => !ct.isBuiltIn || pickableBuiltins.includes(ct.type))
+    .map((ct) => ({ value: ct.type, label: ct.name }));
 
   // Read-only when the host says so OR the caller can't edit the active card's project.
   const readOnly = readOnlyProp || (cardProject != null && !canEditProject(cardProject));
@@ -384,7 +387,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [color, setColor] = useState("");
   // The type + color pop-out anchored to the title chip.
   const [chipAnchor, setChipAnchor] = useState<HTMLElement | null>(null);
-  const currentType = cardTypes.find((t) => t.type === type);
+  const currentType = cardTypes.find((ct) => ct.type === type);
   const typeName = currentType?.name ?? cardTypeLabel(type);
   // A container type (a built-in epic or a custom Container) can't be switched - doing so would
   // strand everything parented to it.
@@ -611,7 +614,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       setLinkSel(null);
       setLinkSearch("");
     } catch (e) {
-      setLinkError(e instanceof Error ? e.message : "Could not create the link.");
+      setLinkError(e instanceof Error ? e.message : t("cards.editor.linkFailed"));
     }
   };
 
@@ -621,8 +624,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     const other = isSource
       ? { id: l.targetCardId, ref: l.targetRef, title: l.targetTitle }
       : { id: l.sourceCardId, ref: l.sourceRef, title: l.sourceTitle };
-    const lt = linkTypes.find((t) => t.id === l.linkTypeId);
-    const relationLabel = lt ? (isSource ? lt.forwardLabel : lt.reverseLabel) : "Linked to";
+    const lt = linkTypes.find((linkType) => linkType.id === l.linkTypeId);
+    const relationLabel = lt ? (isSource ? lt.forwardLabel : lt.reverseLabel) : t("cards.editor.linkedTo");
     return { relationLabel, other };
   };
 
@@ -630,7 +633,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     void fetchCard(otherId)
       .unwrap()
       .then((target) => guard(() => setOverride(target)))
-      .catch(() => setLinkError("Couldn't open the linked item."));
+      .catch(() => setLinkError(t("cards.editor.openLinkedFailed")));
   };
 
   return (
@@ -640,7 +643,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           alignItems: "center"
         }}>
           {override && (
-            <IconButton size="small" title="Back" onClick={() => guard(() => setOverride(null))}>
+            <IconButton size="small" title={t("common.back")} onClick={() => guard(() => setOverride(null))}>
               <ArrowBackIcon />
             </IconButton>
           )}
@@ -659,8 +662,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             }
           />
           {!readOnly && (
-            <Tooltip title="Change type & color">
-              <IconButton size="small" aria-label="Change type and color" onClick={(e) => setChipAnchor(e.currentTarget)}>
+            <Tooltip title={t("cards.editor.changeTypeColor")}>
+              <IconButton size="small" aria-label={t("cards.editor.changeTypeColorLabel")} onClick={(e) => setChipAnchor(e.currentTarget)}>
                 <EditIcon fontSize="small" />
               </IconButton>
             </Tooltip>
@@ -680,10 +683,10 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             {cardRef(active)}
           </Typography>
           {!embedded && !full && (
-            <Tooltip title="Open full editor">
+            <Tooltip title={t("cards.editor.openFull")}>
               <IconButton
                 size="small"
-                aria-label="Open full editor"
+                aria-label={t("cards.editor.openFull")}
                 onClick={() => guard(() => { onClose(); navigate(cardPath(active)); })}
               >
                 <OpenInFullIcon fontSize="small" />
@@ -699,20 +702,20 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       </DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
-          {readOnly && !embedded && <Alert severity="info">Read-only - only project members can make changes here.</Alert>}
-          <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} fullWidth />
+          {readOnly && !embedded && <Alert severity="info">{t("cards.editor.readOnly")}</Alert>}
+          <TextField label={t("cards.editor.title")} value={title} onChange={(e) => setTitle(e.target.value)} fullWidth />
           {/* Type moved to the title-chip pop-out; this row is State / Assignee / Sprint. */}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField
               select
-              label="State"
+              label={t("cards.editor.state")}
               value={state}
               onChange={(e) => setState(e.target.value)}
-              helperText={state === "Closed" ? "Closed = complete" : undefined}
+              helperText={state === "Closed" ? t("cards.editor.closedHelp") : undefined}
               sx={{ flex: 1 }}
             >
               {/* Current value stays selectable even if it left the workflow (orphan state). */}
-              {!workflow.some((s) => s.name === state) && <MenuItem value={state}>{state} (retired)</MenuItem>}
+              {!workflow.some((s) => s.name === state) && <MenuItem value={state}>{t("cards.editor.retired", { state })}</MenuItem>}
               {workflow.map((s) => (
                 <MenuItem key={s.id} value={s.name}>
                   {s.name}
@@ -721,12 +724,12 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             </TextField>
             <TextField
               select
-              label="Assignee"
+              label={t("cards.editor.assignee")}
               value={assignee}
               onChange={(e) => setAssignee(e.target.value)}
               sx={{ flex: 1 }}
             >
-              <MenuItem value="">Unassigned</MenuItem>
+              <MenuItem value="">{t("cards.editor.unassigned")}</MenuItem>
               {members.map((m) => (
                 <MenuItem key={m.userId} value={m.userId}>
                   <Stack direction="row" spacing={1} sx={{
@@ -744,23 +747,23 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             {typeSchedulable && (
               <TextField
                 select
-                label={features.sprints ? "Sprint" : "Board"}
+                label={features.sprints ? t("cards.editor.sprint") : t("cards.editor.board")}
                 value={sprint}
                 onChange={(e) => setSprint(e.target.value)}
                 sx={{ flex: 1 }}
               >
-                <MenuItem value="">Backlog</MenuItem>
+                <MenuItem value="">{t("cards.editor.backlog")}</MenuItem>
                 {sprints.map((s) => (
                   <MenuItem key={s.id} value={String(s.id)}>
                     {s.name}
-                    {s.isActive ? " (active)" : ""}
+                    {s.isActive ? ` ${t("cards.editor.activeSuffix")}` : ""}
                   </MenuItem>
                 ))}
               </TextField>
             )}
             {features.storyPoints && type !== CardType.Milestone && (
               <TextField
-                label="Story points"
+                label={t("cards.editor.storyPoints")}
                 type="number"
                 value={storyPoints}
                 onChange={(e) => setStoryPoints(e.target.value)}
@@ -773,7 +776,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           {/* A milestone is a single point in time - one date, mirrored onto both bounds. */}
           {type === CardType.Milestone ? (
             <TextField
-              label="Date"
+              label={t("cards.editor.date")}
               type="date"
               slotProps={{ inputLabel: { shrink: true } }}
               value={dueDate || startDate}
@@ -786,7 +789,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           ) : (
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               <TextField
-                label="Start date"
+                label={t("cards.editor.startDate")}
                 type="date"
                 slotProps={{ inputLabel: { shrink: true } }}
                 value={startDate}
@@ -794,14 +797,14 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 sx={{ flex: 1 }}
               />
               <TextField
-                label="Due date"
+                label={t("cards.editor.dueDate")}
                 type="date"
                 slotProps={{ inputLabel: { shrink: true } }}
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
                 sx={{ flex: 1 }}
                 helperText={
-                  startDate && dueDate && dueDate < startDate ? "Due date is before the start date." : undefined
+                  startDate && dueDate && dueDate < startDate ? t("cards.editor.dueBeforeStart") : undefined
                 }
                 error={Boolean(startDate && dueDate && dueDate < startDate)}
               />
@@ -812,21 +815,21 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           {full && (
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField
-              label="Time allocated"
+              label={t("cards.editor.allocated")}
               value={allocated}
               onChange={(e) => setAllocated(e.target.value)}
-              placeholder="e.g. 2h 30m"
+              placeholder={t("cards.editor.allocatedPlaceholder")}
               error={parseDuration(allocated) === undefined}
-              helperText={parseDuration(allocated) === undefined ? "Use hours/minutes, e.g. 2h 30m" : undefined}
+              helperText={parseDuration(allocated) === undefined ? t("cards.editor.allocatedHelp") : undefined}
               sx={{ flex: 1 }}
             />
             <TextField
-              label="Time spent"
+              label={t("cards.editor.spent")}
               value={spent}
               onChange={(e) => setSpent(e.target.value)}
-              placeholder="e.g. 45m"
+              placeholder={t("cards.editor.spentPlaceholder")}
               error={parseDuration(spent) === undefined}
-              helperText={parseDuration(spent) === undefined ? "Use hours/minutes, e.g. 45m" : undefined}
+              helperText={parseDuration(spent) === undefined ? t("cards.editor.spentHelp") : undefined}
               sx={{ flex: 1 }}
             />
           </Stack>
@@ -849,12 +852,12 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                     sx={{ flexGrow: 1, height: 8, borderRadius: 4 }}
                   />
                   <Typography variant="caption" color={over ? "error" : "text.secondary"} sx={{ whiteSpace: "nowrap" }}>
-                    {formatMinutes(used ?? 0)} / {formatMinutes(alloc)} ({pct}%)
+                    {t("cards.editor.timeUsage", { used: formatMinutes(used ?? 0), allocated: formatMinutes(alloc), pct })}
                   </Typography>
                 </Stack>
                 {over && (
                   <Typography variant="caption" color="error">
-                    Over allocation by {formatMinutes((used ?? 0) - alloc)}.
+                    {t("cards.editor.overBy", { amount: formatMinutes((used ?? 0) - alloc) })}
                   </Typography>
                 )}
               </Box>
@@ -873,7 +876,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               filterOptions={(x) => x} // options are already filtered server-side
               loading={epicSearching}
               isOptionEqualToValue={(o, v) => o.id === v.id}
-              renderInput={(params) => <TextField {...params} label="Epic" placeholder="Search epics by title or ref…" />}
+              renderInput={(params) => <TextField {...params} label={t("cards.editor.epic")} placeholder={t("cards.editor.epicSearch")} />}
             />
           )}
 
@@ -882,13 +885,13 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           {showProgramEpic && (
             <TextField
               select
-              label="Program Epic"
+              label={t("cards.editor.programEpic")}
               value={programEpicId}
               onChange={(e) => setProgramEpicId(e.target.value)}
               disabled={readOnly}
-              helperText="Optional - when set, this epic rolls up to the program and its dates must fall within the Program Epic's range."
+              helperText={t("cards.editor.programEpicHelp")}
             >
-              <MenuItem value="">None</MenuItem>
+              <MenuItem value="">{t("common.none")}</MenuItem>
               {programEpicOptions.map((pe) => (
                 <MenuItem key={pe.id} value={String(pe.id)}>
                   {pe.projectKey}-{pe.number} · {pe.title}
@@ -911,7 +914,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               value.map((tag, index) => <Chip size="small" label={tag} {...getItemProps({ index })} />)
             }
             renderInput={(params) => (
-              <TextField {...params} label="Tags" placeholder={readOnly ? undefined : "Type a tag and press Enter"} />
+              <TextField {...params} label={t("cards.editor.tags")} placeholder={readOnly ? undefined : t("cards.editor.tagsPlaceholder")} />
             )}
           />
 
@@ -924,12 +927,12 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField
               select
-              label="Priority"
+              label={t("cards.editor.priority")}
               value={priority}
               onChange={(e) => setPriority(e.target.value)}
               sx={{ flex: 1 }}
             >
-              <MenuItem value="">None</MenuItem>
+              <MenuItem value="">{t("common.none")}</MenuItem>
               {PRIORITIES.map((p) => (
                 <MenuItem key={p.value} value={String(p.value)}>
                   <Stack direction="row" spacing={1} sx={{
@@ -946,7 +949,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 server no longer accepts a change to it either. */}
             <Box sx={{ flex: 1 }}>
               <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
-                Created by
+                {t("cards.editor.createdBy")}
               </Typography>
               <Stack direction="row" spacing={1} sx={{ alignItems: "center", minHeight: 40 }}>
                 <UserAvatar
@@ -956,11 +959,11 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                   tooltip={false}
                 />
                 <Typography noWrap title={active.createdByName}>
-                  {active.createdByName || "Unknown"}
+                  {active.createdByName || t("cards.editor.unknown")}
                 </Typography>
               </Stack>
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                Created {formatDate(active.createdAt)}
+                {t("cards.editor.created", { date: formatDate(active.createdAt) })}
               </Typography>
             </Box>
           </Stack>
@@ -996,7 +999,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                       }
                       sx={{ minWidth: 200, flex: 1 }}
                     >
-                      <MenuItem value="">None</MenuItem>
+                      <MenuItem value="">{t("common.none")}</MenuItem>
                       {(f.options ?? []).map((o) => (
                         <MenuItem key={o} value={o}>
                           {o}
@@ -1036,7 +1039,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <Typography variant="subtitle2" sx={{
                 color: "text.secondary"
               }}>
-                Description
+                {t("cards.editor.description")}
               </Typography>
               <ToggleButtonGroup
                 size="small"
@@ -1045,13 +1048,13 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 onChange={(_, v: "write" | "preview" | null) => {
                   if (v) setDescMode(v);
                 }}
-                aria-label="Description view mode"
+                aria-label={t("cards.editor.descriptionMode")}
               >
                 <ToggleButton value="write" disabled={readOnly} sx={{ px: 1.5, py: 0.25, textTransform: "none" }}>
-                  Write
+                  {t("cards.editor.write")}
                 </ToggleButton>
                 <ToggleButton value="preview" sx={{ px: 1.5, py: 0.25, textTransform: "none" }}>
-                  Preview
+                  {t("cards.editor.preview")}
                 </ToggleButton>
               </ToggleButtonGroup>
             </Stack>
@@ -1062,7 +1065,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 onChange={(e) => setDescription(e.target.value)}
                 multiline
                 minRows={4}
-                placeholder={"Add a detailed description, acceptance criteria, links…\nMarkdown, ```mermaid diagrams, and $LaTeX$ supported."}
+                placeholder={t("cards.editor.descriptionPlaceholder")}
               />
             ) : (
               <Paper variant="outlined" sx={{ p: 1.5, minHeight: 96, bgcolor: "action.hover" }}>
@@ -1072,7 +1075,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                   <Typography variant="body2" sx={{
                     color: "text.secondary"
                   }}>
-                    No description yet.
+                    {t("cards.editor.noDescription")}
                   </Typography>
                 )}
               </Paper>
@@ -1082,12 +1085,12 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           {full && (
           <>
           <Divider />
-          <Typography variant="subtitle1">Linked work</Typography>
+          <Typography variant="subtitle1">{t("cards.editor.linkedWork")}</Typography>
           {links.length === 0 ? (
             <Typography variant="body2" sx={{
               color: "text.secondary"
             }}>
-              No linked items.
+              {t("cards.editor.noLinks")}
             </Typography>
           ) : (
             <Stack spacing={0.75}>
@@ -1116,7 +1119,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                     >
                       {other.ref} · {other.title}
                     </MuiLink>
-                    <IconButton size="small" title="Remove link" onClick={() => void deleteLink(l.id)} disabled={readOnly}>
+                    <IconButton size="small" title={t("cards.editor.removeLink")} onClick={() => void deleteLink(l.id)} disabled={readOnly}>
                       <LinkOffIcon fontSize="inherit" />
                     </IconButton>
                   </Stack>
@@ -1154,7 +1157,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               filterOptions={(x) => x} // options are already filtered server-side
               loading={linkSearching}
               isOptionEqualToValue={(o, v) => o.id === v.id}
-              renderInput={(params) => <TextField {...params} placeholder="Search items by title or ref…" />}
+              renderInput={(params) => <TextField {...params} placeholder={t("cards.editor.linkSearch")} />}
             />
             <FormControlLabel
               sx={{ whiteSpace: "nowrap", mr: 0 }}
@@ -1165,27 +1168,27 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                   onChange={(e) => setLinkAllProjects(e.target.checked)}
                 />
               }
-              label={<Typography variant="body2">All projects</Typography>}
+              label={<Typography variant="body2">{t("cards.editor.allProjects")}</Typography>}
             />
             <Button size="small" variant="outlined" disabled={!linkSel || readOnly} onClick={createLink}>
-              Link
+              {t("cards.editor.link")}
             </Button>
           </Stack>
 
           <Divider />
           {/* The reference graph: external resources (Gitea, Wiki.js, URLs) and cross-item refs. */}
-          <Typography variant="subtitle1">References</Typography>
+          <Typography variant="subtitle1">{t("cards.editor.references")}</Typography>
           <ReferencesPanel subject="cards" subjectId={active.id} projectId={active.projectId} readOnly={readOnly} />
           </>
           )}
 
           <Divider />
-          <Typography variant="subtitle1">Comments</Typography>
+          <Typography variant="subtitle1">{t("cards.editor.comments")}</Typography>
           {comments.length === 0 ? (
             <Typography variant="body2" sx={{
               color: "text.secondary"
             }}>
-              No comments yet.
+              {t("cards.editor.noComments")}
             </Typography>
           ) : (
             <Stack spacing={1}>
@@ -1213,7 +1216,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <Typography variant="caption" sx={{
                 color: "text.secondary"
               }}>
-                Markdown supported · Ctrl+Enter to post
+                {t("cards.editor.commentHint")}
               </Typography>
               <ToggleButtonGroup
                 size="small"
@@ -1222,13 +1225,13 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 onChange={(_, v: "write" | "preview" | null) => {
                   if (v) setCommentMode(v);
                 }}
-                aria-label="Comment view mode"
+                aria-label={t("cards.editor.commentMode")}
               >
                 <ToggleButton value="write" sx={{ px: 1.5, py: 0.25, textTransform: "none" }}>
-                  Write
+                  {t("cards.editor.write")}
                 </ToggleButton>
                 <ToggleButton value="preview" disabled={!newComment.trim()} sx={{ px: 1.5, py: 0.25, textTransform: "none" }}>
-                  Preview
+                  {t("cards.editor.preview")}
                 </ToggleButton>
               </ToggleButtonGroup>
             </Stack>
@@ -1238,7 +1241,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 fullWidth
                 multiline
                 minRows={2}
-                placeholder="Write a comment… Markdown, ```mermaid diagrams, and $LaTeX$ supported."
+                placeholder={t("cards.editor.commentPlaceholder")}
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
                 onKeyDown={(e) => {
@@ -1269,7 +1272,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 onClick={postComment}
                 disabled={!newComment.trim() || readOnly}
               >
-                Post comment
+                {t("cards.editor.postComment")}
               </Button>
             </Stack>
           </Box>
@@ -1279,7 +1282,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         <DialogActions sx={{ justifyContent: "space-between" }}>
           <Box>
             <Button color="error" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmingDelete(true)} disabled={readOnly}>
-              Delete
+              {t("common.delete")}
             </Button>
             {full && <CloneCardButton card={active} />}
             {/* Plugin-contributed actions (e.g. gitea's "Create branch"); each decides its own
@@ -1293,14 +1296,14 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 startIcon={<OpenInFullIcon />}
                 onClick={() => guard(() => { onClose(); navigate(cardPath(active)); })}
               >
-                Full editor
+                {t("cards.editor.fullEditor")}
               </Button>
             )}
           </Box>
           <Box>
-            <Button onClick={requestClose}>Cancel</Button>
+            <Button onClick={requestClose}>{t("common.cancel")}</Button>
             <Button variant="contained" onClick={save} disabled={!dirty || saving || readOnly}>
-              {saving ? "Saving…" : "Save"}
+              {saving ? t("cards.editor.saving") : t("common.save")}
             </Button>
           </Box>
         </DialogActions>
@@ -1320,30 +1323,28 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       {/* Delete confirmation */}
       <ConfirmDeleteDialog
         open={confirmingDelete}
-        title={`Delete ${cardRef(active)}?`}
+        title={t("cards.editor.deleteTitle", { ref: cardRef(active) })}
         onCancel={() => setConfirmingDelete(false)}
         onConfirm={() => {
           setConfirmingDelete(false);
           void remove();
         }}
       >
-        “{active.title}” will be deleted - depending on the project's settings it is archived
-        (recoverable from the Archive page) or removed permanently along with its comments and
-        links.
+        {t("cards.editor.deleteBody", { title: active.title })}
       </ConfirmDeleteDialog>
 
       {/* Discard-unsaved-changes confirmation */}
       <Dialog open={pendingNav != null} onClose={() => setPendingNav(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>Discard unsaved changes?</DialogTitle>
+        <DialogTitle>{t("cards.editor.discardTitle")}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            You have unsaved edits on {cardRef(active)}. They'll be lost if you continue.
+            {t("cards.editor.discardBody", { ref: cardRef(active) })}
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setPendingNav(null)}>Keep editing</Button>
+          <Button onClick={() => setPendingNav(null)}>{t("cards.editor.keepEditing")}</Button>
           <Button
             color="error"
             variant="contained"
@@ -1353,7 +1354,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               go?.();
             }}
           >
-            Discard
+            {t("cards.editor.discard")}
           </Button>
         </DialogActions>
       </Dialog>
