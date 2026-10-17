@@ -80,3 +80,22 @@ export function formatDate(value: Date | string | number, format: DateFormat = "
   }
   return formatter.format(date);
 }
+
+const listFormatters = new Map<string, Intl.ListFormat>();
+
+/**
+ * Names joined as a list in the app's locale. A hand-written `join(", ")` is English punctuation:
+ * German writes "A, B und C", and Japanese uses no commas at all.
+ *
+ * A "unit" list, which has no "and": in en-US it is exactly `join(", ")`, so moving to this
+ * changes nothing an en-US reader sees.
+ */
+export function formatList(items: readonly string[]): string {
+  const locale = i18n.language;
+  let formatter = listFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.ListFormat(locale, { type: "unit", style: "short" });
+    listFormatters.set(locale, formatter);
+  }
+  return formatter.format(items);
+}

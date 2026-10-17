@@ -8,5 +8,57 @@
     "programEpic": "Program Epic",
     "milestone": "Milestone",
     "subtask": "Subtask"
+  },
+  "priority": {
+    "veryHigh": "Very high",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low",
+    "veryLow": "Very low",
+    "tooltip": "Priority: {{label}}"
+  },
+  "markers": {
+    "flagged": "Flagged",
+    "blocked": "Blocked",
+    "blockedReason": "Blocked: {{reason}}"
+  },
+  "flagMenu": {
+    "open": "Open",
+    "addFlag": "Add flag",
+    "removeFlag": "Remove flag",
+    "block": "Mark as blocked…",
+    "unblock": "Mark as unblocked",
+    "blockTitle": "Mark \"{{title}}\" as blocked",
+    "reason": "Reason (optional)",
+    "reasonPlaceholder": "What is it waiting on?",
+    "confirmBlock": "Mark blocked"
+  },
+  "quickAdd": {
+    "title": "Add an item",
+    "type": "Type",
+    "noTypes": "This project has no card types to create.",
+    "titleLabel": "Title",
+    "column": "Column",
+    "addTo": "Add to",
+    "addedTo": "Added to {{place}}",
+    "fromTimeline": "Placed from the timeline",
+    "timeline": "Timeline",
+    "backlog": "Backlog",
+    "sprintOption": "Sprint: {{name}}",
+    "boardOption": "Board: {{name}}",
+    "epicOption": "Epic: {{name}}",
+    "sprintFallback": "Sprint",
+    "epicFallback": "Epic",
+    "description": "Description",
+    "addDescription": "Add description",
+    "again": "Create another",
+    "createAndOpen": "Create and open",
+    "adding": "Adding…",
+    "failed": "The item could not be created.",
+    "notes": {
+      "timeline": "{{type}}s live on the timeline, so this one is not placed in a bucket.",
+      "notInSprint": "{{type}}s are not scheduled into a sprint, so this one goes to the backlog.",
+      "notInEpic": "{{type}}s are not nested inside an epic, so this one goes to the backlog."
+    }
   }
 }

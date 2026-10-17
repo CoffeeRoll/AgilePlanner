@@ -1,8 +1,10 @@
 {
   "productName": "AgilePlanner",
   "error": "Something went wrong.",
+  "add": "Add",
   "cancel": "Cancel",
   "delete": "Delete",
+  "save": "Save",
   "loading": "Loading…",
   "markdown": {
     "diagramFailed": "The diagram could not be rendered.",

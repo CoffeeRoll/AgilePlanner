@@ -1,0 +1,82 @@
+{
+  "scope": {
+    "activeSprint": "Active sprint",
+    "activeBoard": "Active board",
+    "sprintBoard": "Sprint board",
+    "board": "Board",
+    "noActiveSprints": "Backlog - no active sprints",
+    "noActiveBoards": "Backlog - no active boards",
+    "oneActiveSprint": "Active sprint: {{name}}",
+    "oneActiveBoard": "Active board: {{name}}",
+    "activeSprints_one": "{{count}} active sprint",
+    "activeSprints_other": "{{count}} active sprints",
+    "activeBoards_one": "{{count}} active board",
+    "activeBoards_other": "{{count}} active boards"
+  },
+  "lanes": {
+    "formerMember": "Former member",
+    "unassigned": "Unassigned",
+    "general": "General",
+    "mode": "Swimlane mode",
+    "configured": "Swimlanes",
+    "byAssignee": "By assignee",
+    "expandAll": "Expand all swimlanes",
+    "collapseAll": "Collapse all swimlanes",
+    "expand": "Expand swimlane",
+    "collapse": "Collapse swimlane",
+    "delete": "Delete swimlane"
+  },
+  "projectBoard": "Project board",
+  "loading": "Loading board…",
+  "select": "Select board",
+  "activeSuffix": "active",
+  "backlogSprints": "Backlog & sprints",
+  "backlogBoards": "Backlog & boards",
+  "addColumnButton": "Column",
+  "addSwimlaneButton": "Swimlane",
+  "empty": "This board has no columns yet.",
+  "emptyAdmin": "Add one to get started.",
+  "emptyMember": "An admin needs to add columns.",
+  "column": {
+    "notEverywhere": "Not on every board in this combined view - only defined on: {{boards}}",
+    "onlyOn": "Only on: {{boards}}",
+    "state": "State: {{state}}",
+    "wipEnforced": "{{count}} of {{limit}} WIP limit (enforced)",
+    "wipAdvisory": "{{count}} of {{limit}} WIP limit (advisory)",
+    "moveLeft": "Move left",
+    "moveRight": "Move right",
+    "setWip": "Set WIP limit",
+    "minimum": "Boards need at least two columns",
+    "delete": "Delete column"
+  },
+  "items_one": "{{count}} item",
+  "items_other": "{{count}} items",
+  "storyPoints": "Story points",
+  "addCard": "Add a card",
+  "offBoard": {
+    "title": "Off-board tasks",
+    "hint": "These tasks are in a state no column shows. Drag one into a column to bring it back."
+  },
+  "addColumn": {
+    "title": "Add column",
+    "name": "Column name",
+    "state": "Workflow state",
+    "statePlaceholder": "Defaults to the column name",
+    "stateHelp": "Which state this column shows. Tasks dragged here enter that state; \"Closed\" means complete.",
+    "wip": "WIP limit (optional)",
+    "wipPlaceholder": "No limit",
+    "wipHelp": "Maximum items in the column; editable later by clicking the column's count chip."
+  },
+  "addSwimlane": {
+    "title": "Add swimlane",
+    "name": "Swimlane name"
+  },
+  "wip": {
+    "title": "WIP limit - {{column}}",
+    "label": "Maximum items in this column",
+    "placeholder": "No limit",
+    "enforced": "This project enforces WIP limits: moves into a full column are blocked.",
+    "advisory": "Advisory: the column count turns red when over the limit. Enable “WIP limits” in project settings to block moves into full columns.",
+    "clear": "Clear limit"
+  }
+}

@@ -12,13 +12,14 @@ import { describe, expect, it } from "vitest";
 
 /**
  * A call that formats in a locale the caller did not choose, or builds its own formatter that
- * could. Numbers too: `n.toLocaleString()` follows the browser exactly as a date does.
+ * could. Numbers too: `n.toLocaleString()` follows the browser exactly as a date does. Lists as
+ * well, which have formatList().
  *
  * Not `localeCompare` or `Intl.DisplayNames`. Sorting is a separate question, and the language
  * picker names each language in that language on purpose.
  */
 const LOCALE_FORMATTING =
-  /\.toLocale(?:Date|Time)?String\(|\bIntl\.(?:DateTimeFormat|NumberFormat|RelativeTimeFormat)\b/;
+  /\.toLocale(?:Date|Time)?String\(|\bIntl\.(?:DateTimeFormat|NumberFormat|RelativeTimeFormat|ListFormat)\b/;
 
 const SRC = join(import.meta.dirname, ".");
 const ALLOWED = new Set(["format.ts"]);
@@ -71,6 +72,7 @@ describe("dates follow the app locale", () => {
     expect(LOCALE_FORMATTING.test("total.toLocaleString()")).toBe(true);
     expect(LOCALE_FORMATTING.test('new Intl.DateTimeFormat("en-US")')).toBe(true);
     expect(LOCALE_FORMATTING.test("Intl.NumberFormat(undefined, opts)")).toBe(true);
+    expect(LOCALE_FORMATTING.test('new Intl.ListFormat("en", { type: "unit" })')).toBe(true);
 
     expect(LOCALE_FORMATTING.test('formatDate(card.createdAt, "dateTime")')).toBe(false);
     expect(LOCALE_FORMATTING.test("a.name.localeCompare(b.name)")).toBe(false);

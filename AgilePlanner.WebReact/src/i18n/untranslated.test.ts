@@ -37,7 +37,6 @@ const WAITING = new Set<string>([
   "components/AssignEpicsDialog.tsx",
   "components/BannerSettings.tsx",
   "components/CardEditorDialog.tsx",
-  "components/CardMarkers.tsx",
   "components/CardSubtasks.tsx",
   "components/CardTypesSettings.tsx",
   "components/CloneCardButton.tsx",
@@ -50,9 +49,7 @@ const WAITING = new Set<string>([
   "components/PluginInstallSection.tsx",
   "components/PluginSettingsDialog.tsx",
   "components/PluginSettingsForm.tsx",
-  "components/PriorityIcon.tsx",
   "components/ProgramChildrenManager.tsx",
-  "components/QuickAddDialog.tsx",
   "components/ReferencesPanel.tsx",
   "components/RequirementEditor.tsx",
   "components/StepSetsLibrary.tsx",
@@ -61,7 +58,6 @@ const WAITING = new Set<string>([
   "components/TestPlanEditor.tsx",
   "components/TimelineItemDialog.tsx",
   "components/WorkItemBrowser.tsx",
-  "components/board/WipLimitDialog.tsx",
   "components/planning/BacklogBucket.tsx",
   "components/planning/BucketShell.tsx",
   "components/planning/EpicBucket.tsx",
@@ -71,11 +67,9 @@ const WAITING = new Set<string>([
   "components/transfer/ExportBucketMenu.tsx",
   "components/transfer/ExportTasksDialog.tsx",
   "components/transfer/ImportTasksDialog.tsx",
-  "components/useCardFlagMenu.tsx",
   "format.ts",
   "images.ts",
   "pages/ArchivePage.tsx",
-  "pages/BoardPage.tsx",
   "pages/CardDetailPage.tsx",
   "pages/EpicDetailPage.tsx",
   "pages/EpicsPage.tsx",
@@ -107,7 +101,7 @@ const WAITING = new Set<string>([
 
 /** Attribute and property names whose string value is shown to a user. */
 const DISPLAY =
-  /^(?:label|title|placeholder|alt|primary|secondary|tooltip|description|subheader|header|text|message|caption|aria-label|aria-description)$|(?:Label|Text|Title|Message|Description|Placeholder)$/;
+  /^(?:label|title|placeholder|alt|primary|secondary|tooltip|description|subheader|header|heading|subtitle|text|message|caption|note|hint|notice|warning|aria-label|aria-description)$|(?:Label|Text|Title|Message|Description|Placeholder|Note|Hint|Notice)$/;
 
 /**
  * Functions whose return value is display text: projectTypeLabel(), daysLeftLabel(),
@@ -203,8 +197,10 @@ function shownAsIs(node: ts.Node): boolean {
       (ts.isPropertyAssignment(current) || ts.isVariableDeclaration(current)) &&
       current.initializer === child
     ) {
-      // `title: "Done"`, and `const label = ...`.
-      return DISPLAY.test(current.name.getText());
+      // `title: "Done"`, and `const label = ...`. A property called `name` too, as in a board's
+      // `{ name: "Unassigned" }` lane. Not a JSX attribute called name, which names a form field.
+      const name = current.name.getText();
+      return DISPLAY.test(name) || (ts.isPropertyAssignment(current) && name === "name");
     } else if ((ts.isBindingElement(current) || ts.isParameter(current)) && current.initializer === child) {
       // A default, as in `{ confirmLabel = "Delete" }`: shown whenever the caller passes nothing.
       return DISPLAY.test(current.name.getText());
@@ -344,6 +340,16 @@ describe("findText", () => {
     expect(texts('<ListItemText secondary={`${type}${ro ? " - read-only" : ""}`} />')).toEqual(["- read-only"]);
     expect(texts("const label = fav ? `Unfavorite ${name}` : `Favorite ${name}`;")).toEqual(["Unfavorite", "Favorite"]);
     expect(texts('const url = `${base}/projects/${id}`;')).toEqual([]);
+  });
+
+  it("sees a name property, and not a form field's name", () => {
+    expect(texts('const lane = { key: "general", name: "General" };')).toEqual(["General"]);
+    expect(texts('<input name="email" />')).toEqual([]);
+  });
+
+  /** quickAdd.ts returned its explanations as `note`, starting with a value: invisible before. */
+  it("sees a note, even one that starts with a value", () => {
+    expect(texts("const r = { note: `${type.name}s live on the timeline.` };")).toEqual(["s live on the timeline."]);
   });
 
   it("sees what a label function returns", () => {

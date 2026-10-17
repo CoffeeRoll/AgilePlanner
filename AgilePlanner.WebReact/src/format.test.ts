@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { formatDate } from "./format";
+import { formatDate, formatList } from "./format";
 import { i18n } from "./i18n";
 import { DEFAULT_LOCALE } from "./i18n/negotiate";
 
@@ -56,5 +56,24 @@ describe("formatDate", () => {
   it("does not throw on a value that is not a date", () => {
     expect(formatDate("not a date")).toBe("Invalid Date");
     expect(formatDate(Number.NaN, "dateTime")).toBe("Invalid Date");
+  });
+});
+
+describe("formatList", () => {
+  afterEach(async () => {
+    await i18n.changeLanguage(DEFAULT_LOCALE);
+  });
+
+  /** It replaced `join(", ")`, so in en-US it has to print exactly that. */
+  it("prints what join(\", \") printed, in en-US", () => {
+    const boards = ["Project board", "Sprint 3", "Sprint 4"];
+    expect(formatList(boards)).toBe(boards.join(", "));
+    expect(formatList(["A", "B"])).toBe("A, B");
+    expect(formatList(["A"])).toBe("A");
+  });
+
+  it("follows the app's locale", async () => {
+    await i18n.changeLanguage("de-DE");
+    expect(formatList(["A", "B", "C"])).toBe("A, B und C");
   });
 });

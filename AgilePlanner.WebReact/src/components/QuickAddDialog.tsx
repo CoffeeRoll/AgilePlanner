@@ -34,6 +34,7 @@ import {
   type Destination,
 } from "../quickAdd";
 import { readPref, writePref } from "../storage";
+import { useTranslation } from "react-i18next";
 
 /** Readable text over a hex background, by perceived luminance (mirrors CardTypeChip). */
 function readableText(hex: string): string {
@@ -125,6 +126,7 @@ function QuickAddForm({
   onOpenCard,
 }: QuickAddProps) {
   const [createCard, { isLoading: saving }] = useCreateCardMutation();
+  const { t } = useTranslation();
   const { data: allTypes = [] } = useGetCardTypesQuery(projectId, { skip: !projectId });
   // A program plans only program-level types, none of which is scheduled into a sprint or an
   // epic, so neither list is worth fetching there.
@@ -171,10 +173,10 @@ function QuickAddForm({
     const id = Number(rawId);
     if (kind === "sprint") {
       const sprint = sprints.find((s) => s.id === id);
-      setDestinationChoice({ kind: "sprint", sprintId: id, label: sprint?.name ?? "Sprint" });
+      setDestinationChoice({ kind: "sprint", sprintId: id, label: sprint?.name ?? t("cards.quickAdd.sprintFallback") });
     } else if (kind === "epic") {
       const epic = epics.find((e) => e.id === id);
-      setDestinationChoice({ kind: "epic", epicId: id, label: epic?.title ?? "Epic" });
+      setDestinationChoice({ kind: "epic", epicId: id, label: epic?.title ?? t("cards.quickAdd.epicFallback") });
     }
   };
 
@@ -218,7 +220,7 @@ function QuickAddForm({
       }
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The item could not be created.");
+      setError(e instanceof Error ? e.message : t("cards.quickAdd.failed"));
     }
   };
 
@@ -226,7 +228,7 @@ function QuickAddForm({
 
   return (
     <>
-      <DialogTitle sx={{ pb: 1 }}>Add an item</DialogTitle>
+      <DialogTitle sx={{ pb: 1 }}>{t("cards.quickAdd.title")}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2} sx={{ mt: 0.5 }}>
           {error && <Alert severity="error">{error}</Alert>}
@@ -234,24 +236,24 @@ function QuickAddForm({
           {/* Chips rather than a select: one tap, and the colors match the cards they create. */}
           <Box>
             <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 0.75 }}>
-              Type
+              {t("cards.quickAdd.type")}
             </Typography>
             <Stack direction="row" spacing={0.75} sx={{ flexWrap: "wrap", gap: 0.75 }}>
-              {types.map((t) => {
-                const active = t.type === type;
-                const builtIn = isBuiltInCardType(t.type);
+              {types.map((ct) => {
+                const active = ct.type === type;
+                const builtIn = isBuiltInCardType(ct.type);
                 return (
                   <Chip
-                    key={t.type}
-                    label={t.name}
+                    key={ct.type}
+                    label={ct.name}
                     size="small"
                     clickable
-                    onClick={() => setTypeChoice(t.type)}
-                    color={builtIn && active ? cardTypeColor(t.type) : "default"}
+                    onClick={() => setTypeChoice(ct.type)}
+                    color={builtIn && active ? cardTypeColor(ct.type) : "default"}
                     variant={active ? "filled" : "outlined"}
                     sx={
                       !builtIn && active
-                        ? { bgcolor: t.color, color: readableText(t.color) }
+                        ? { bgcolor: ct.color, color: readableText(ct.color) }
                         : undefined
                     }
                   />
@@ -259,7 +261,7 @@ function QuickAddForm({
               })}
               {types.length === 0 && (
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                  This project has no card types to create.
+                  {t("cards.quickAdd.noTypes")}
                 </Typography>
               )}
             </Stack>
@@ -267,7 +269,7 @@ function QuickAddForm({
 
           <TextField
             inputRef={titleRef}
-            label="Title"
+            label={t("cards.quickAdd.titleLabel")}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
@@ -284,39 +286,39 @@ function QuickAddForm({
           <Box>
             <TextField
               select
-              label={destination.kind === "boardCell" ? "Column" : "Add to"}
+              label={destination.kind === "boardCell" ? t("cards.quickAdd.column") : t("cards.quickAdd.addTo")}
               size="small"
               value={destinationValue}
               onChange={(e) => chooseDestination(e.target.value)}
               disabled={destinationFixed}
               helperText={
                 destination.kind === "boardCell"
-                  ? `Added to ${destination.label}`
+                  ? t("cards.quickAdd.addedTo", { place: destination.label })
                   : destination.kind === "project"
-                    ? "Placed from the timeline"
+                    ? t("cards.quickAdd.fromTimeline")
                     : undefined
               }
               sx={{ minWidth: 240 }}
             >
               {destinationFixed ? (
                 <MenuItem value="">
-                  {destination.kind === "boardCell" ? destination.label : "Timeline"}
+                  {destination.kind === "boardCell" ? destination.label : t("cards.quickAdd.timeline")}
                 </MenuItem>
               ) : (
                 [
                   <MenuItem key="backlog" value="backlog">
-                    Backlog
+                    {t("cards.quickAdd.backlog")}
                   </MenuItem>,
                   ...sprints
                     .filter((s) => !s.completedAt)
                     .map((s) => (
                       <MenuItem key={`sprint:${s.id}`} value={`sprint:${s.id}`}>
-                        {usesSprints ? "Sprint" : "Board"}: {s.name}
+                        {usesSprints ? t("cards.quickAdd.sprintOption", { name: s.name }) : t("cards.quickAdd.boardOption", { name: s.name })}
                       </MenuItem>
                     )),
                   ...epics.map((e) => (
                     <MenuItem key={`epic:${e.id}`} value={`epic:${e.id}`}>
-                      Epic: {e.title}
+                      {t("cards.quickAdd.epicOption", { name: e.title })}
                     </MenuItem>
                   )),
                 ]
@@ -333,7 +335,7 @@ function QuickAddForm({
 
           {showDescription ? (
             <TextField
-              label="Description"
+              label={t("cards.quickAdd.description")}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               fullWidth
@@ -343,7 +345,7 @@ function QuickAddForm({
           ) : (
             <Box>
               <Link component="button" type="button" variant="body2" onClick={() => setShowDescription(true)}>
-                Add description
+                {t("cards.quickAdd.addDescription")}
               </Link>
             </Box>
           )}
@@ -352,17 +354,17 @@ function QuickAddForm({
       <DialogActions sx={{ justifyContent: "space-between", px: 3 }}>
         <FormControlLabel
           control={<Checkbox size="small" checked={again} onChange={(e) => setAgain(e.target.checked)} />}
-          label={<Typography variant="body2">Create another</Typography>}
+          label={<Typography variant="body2">{t("cards.quickAdd.again")}</Typography>}
         />
         <Stack direction="row" spacing={1}>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           {onOpenCard && (
             <Button onClick={() => void submit(true)} disabled={!canSubmit}>
-              Create and open
+              {t("cards.quickAdd.createAndOpen")}
             </Button>
           )}
           <Button variant="contained" onClick={() => void submit(false)} disabled={!canSubmit}>
-            {saving ? "Adding…" : "Add"}
+            {saving ? t("cards.quickAdd.adding") : t("common.add")}
           </Button>
         </Stack>
       </DialogActions>
