@@ -69,6 +69,7 @@ import UserAvatar from "./UserAvatar";
 import { formatMinutes, parseDuration } from "../time";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import { formatDate } from "../format";
+import { apiErrorMessage } from "../apiError";
 
 /** Option shape for the searchable card pickers (epic, link target). */
 interface CardOption {
@@ -614,7 +615,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       setLinkSel(null);
       setLinkSearch("");
     } catch (e) {
-      setLinkError(e instanceof Error ? e.message : t("cards.editor.linkFailed"));
+      setLinkError(apiErrorMessage(e, t("cards.editor.linkFailed")));
     }
   };
 

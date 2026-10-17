@@ -12,6 +12,7 @@ import { getAccessToken } from "./auth";
 import { config } from "./config";
 import { i18n } from "./i18n";
 import type { ImportResultDto, TaskExportOptions } from "./types";
+import { apiErrorMessage } from "./apiError";
 
 export type ExportScope =
   | { kind: "project" }
@@ -72,7 +73,7 @@ export async function downloadTaskExport(
     { headers: token ? { Authorization: `Bearer ${token}` } : {} },
   );
   if (!response.ok) {
-    throw new Error((await response.text()) || i18n.t("transfer.export.failed"));
+    throw new Error(exportFailureMessage(await response.text()));
   }
 
   const blob = await response.blob();
@@ -82,6 +83,21 @@ export async function downloadTaskExport(
   link.download = filenameFrom(response.headers.get("content-disposition")) ?? "agileplanner-tasks.json";
   link.click();
   URL.revokeObjectURL(url);
+}
+
+/**
+ * What a failed export's response says. The body is ProblemDetails JSON, or now and then plain
+ * text, and it is read the way every other API error is (apiErrorMessage) rather than shown
+ * raw, which is what used to put the JSON itself in front of the user.
+ */
+export function exportFailureMessage(body: string): string {
+  let data: unknown = body;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    // Not JSON: a plain-text body is its own message.
+  }
+  return apiErrorMessage({ data }, i18n.t("transfer.export.failed"));
 }
 
 /**

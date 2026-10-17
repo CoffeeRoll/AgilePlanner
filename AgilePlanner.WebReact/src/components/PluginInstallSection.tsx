@@ -29,6 +29,7 @@ import {
 } from "../store/api";
 import type { AvailablePluginDto, PluginCatalogSourceDto, PluginVersionDto } from "../types";
 import { formatList } from "../format";
+import { apiErrorMessage } from "../apiError";
 
 /**
  * The plugin sources, and the list of what they offer.
@@ -228,7 +229,7 @@ function RestartBanner({ pending, canRestart }: { pending: string[]; canRestart:
           <Typography variant="caption">{t("plugins.install.restartHint")}</Typography>
           {error != null && (
             <Typography variant="caption" color="error">
-              {(error as { data?: { message?: string } })?.data?.message ?? t("plugins.install.restartFailed")}
+              {apiErrorMessage(error, t("plugins.install.restartFailed"))}
             </Typography>
           )}
         </Stack>
@@ -315,7 +316,7 @@ function Sources({
 
       {addError != null && (
         <Alert severity="error">
-          {(addError as { data?: { message?: string } })?.data?.message ?? t("plugins.install.addFailed")}
+          {apiErrorMessage(addError, t("plugins.install.addFailed"))}
         </Alert>
       )}
 
@@ -560,7 +561,7 @@ function ConfirmInstall({
           <Stack spacing={2}>
             {error != null && (
               <Alert severity="error">
-                {(error as { data?: { message?: string } })?.data?.message ?? t("plugins.install.installFailed")}
+                {apiErrorMessage(error, t("plugins.install.installFailed"))}
               </Alert>
             )}
 

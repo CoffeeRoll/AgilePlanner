@@ -36,6 +36,7 @@ import StepsGrid from "./StepsGrid";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import { formatDate } from "../format";
 import { i18n } from "../i18n";
+import { apiErrorMessage } from "../apiError";
 
 const usedBy = (n: number) => (n > 0 ? i18n.t("testPlans.sets.usedBy", { count: n }) : i18n.t("testPlans.sets.unused"));
 
@@ -51,7 +52,7 @@ export default function StepSetsLibrary({ projectId, canEdit }: { projectId: num
   const { t } = useTranslation();
 
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
+  const fail = (e: unknown) => setError(apiErrorMessage(e));
 
   const [search, setSearch] = useState("");
   // null = closed; { set: undefined } = new; { set } = edit an existing one.

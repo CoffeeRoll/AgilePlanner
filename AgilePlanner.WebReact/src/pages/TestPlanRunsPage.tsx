@@ -32,6 +32,7 @@ import { canEditProject } from "../permissions";
 import { runStatusInfo } from "../testRunStatus";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 import { formatDate } from "../format";
+import { apiErrorMessage } from "../apiError";
 
 /** A test plan's run history on its own page: open a run, start a new one, or delete a run. */
 export default function TestPlanRunsPage() {
@@ -47,7 +48,7 @@ export default function TestPlanRunsPage() {
   const [deleteRun] = useDeleteTestRunMutation();
 
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
+  const fail = (e: unknown) => setError(apiErrorMessage(e));
   const canEdit = canEditProject(project);
   const hasSteps = (plan?.steps?.length ?? 0) > 0;
 

@@ -23,7 +23,7 @@ describe("apiErrorMessage", () => {
   });
 
   it("shows a plain string body as-is", () => {
-    // Rule violations (board minimums, WIP limits, program rules) come back like this.
+    // A few endpoints still answer with a bare string: a 409 from the test runner, for one.
     expect(apiErrorMessage({ status: 400, data: "A board needs at least two columns." })).toBe(
       "A board needs at least two columns.",
     );

@@ -21,6 +21,7 @@ import {
 import { useAssignCardProgramEpicMutation } from "../store/api";
 import type { ProgramTimelineItemDto } from "../types";
 import { fmtDay, parseDay } from "./timeline/dates";
+import { apiErrorMessage } from "../apiError";
 
 const dayLabel = (d?: string | null) => (d ? fmtDay(parseDay(d)) : null);
 
@@ -82,7 +83,7 @@ export default function AssignEpicsDialog({
         t("timeline.assign.failed", {
           count: changed.length,
           failed: failed.length,
-          reason: (first.reason as { data?: string })?.data || t("timeline.assign.unknownError"),
+          reason: apiErrorMessage(first.reason, t("timeline.assign.unknownError")),
         }),
       );
       return;

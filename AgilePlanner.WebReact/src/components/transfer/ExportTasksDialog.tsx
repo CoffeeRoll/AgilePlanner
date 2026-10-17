@@ -17,6 +17,7 @@ import {
 import { useGetTaskExportCountQuery } from "../../store/api";
 import { downloadTaskExport, exportScopeParams, type ExportScope } from "../../taskTransfer";
 import type { TaskExportOptions } from "../../types";
+import { apiErrorMessage } from "../../apiError";
 
 interface Props {
   projectId: number;
@@ -55,7 +56,7 @@ export default function ExportTasksDialog({ projectId, label, scope, onClose }: 
     setError(null);
     downloadTaskExport(projectId, scope, options)
       .then(onClose)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : t("transfer.export.failed")))
+      .catch((e: unknown) => setError(apiErrorMessage(e, t("transfer.export.failed"))))
       .finally(() => setBusy(false));
   };
 

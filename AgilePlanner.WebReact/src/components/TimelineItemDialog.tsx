@@ -22,6 +22,7 @@ import {
   useUpdateCardMutation,
 } from "../store/api";
 import { CardType, type CardDto } from "../types";
+import { apiErrorMessage } from "../apiError";
 
 /**
  * A lightweight editor for timeline-native items: a program's Program Epics and Milestones,
@@ -111,7 +112,7 @@ export default function TimelineItemDialog({
       }
       onClose();
     } catch (e) {
-      setError((e as { data?: string })?.data || t("timeline.item.saveFailed"));
+      setError(apiErrorMessage(e, t("timeline.item.saveFailed")));
     }
   };
 
@@ -120,7 +121,7 @@ export default function TimelineItemDialog({
       await deleteCard(card!.id).unwrap();
       onClose();
     } catch (e) {
-      setError((e as { data?: string })?.data || t("timeline.item.deleteFailed"));
+      setError(apiErrorMessage(e, t("timeline.item.deleteFailed")));
     }
   };
 

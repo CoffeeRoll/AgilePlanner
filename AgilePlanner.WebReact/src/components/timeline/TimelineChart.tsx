@@ -11,6 +11,7 @@ import Expandable from "../Expandable";
 import { addDays, daysBetween, fmtDay, parseDay, startOfDay, toIso } from "./dates";
 import { isOverdue as isItemOverdue } from "./model";
 import { formatDate } from "../../format";
+import { apiErrorMessage } from "../../apiError";
 
 const DAY_W = 24; // px per day
 const ROW_H = 40;
@@ -99,7 +100,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
   const [laneExpanded, setLaneExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fail = (e: unknown) => setError((e as { data?: string })?.data || t("timeline.chart.rescheduleFailed"));
+  const fail = (e: unknown) => setError(apiErrorMessage(e, t("timeline.chart.rescheduleFailed")));
 
   const items = useMemo(() => {
     const all = new Map<number, TimelineItem>();

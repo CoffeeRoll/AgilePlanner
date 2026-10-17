@@ -560,11 +560,13 @@ configured catalog offers {package} {version}" is exactly as precise in every la
 different areas, so they go as one PR with a commit per area, the way phase 4 finished. Steps 6
 and 7 close it out together.
 
-1. **One way to read an error, client only.** Every catch goes through `apiErrorMessage`: the
-   ~18 `instanceof Error` sites and the 7 that read `data` as a string. A test like
-   `localeFormatting.test.ts` fails on either pattern outside `apiError.ts`. This fixes the crash
-   and shows the server's own messages where they were being replaced. Nothing changes on the
-   server, and it waits for nothing else.
+1. **One way to read an error, client only (done).** Every catch goes through `apiErrorMessage`:
+   37 sites in 28 files, which tested `instanceof Error`, read `data` as a string, or read a
+   `data.message` the API never sends. `errorReading.test.ts` fails on any of those forms outside
+   `apiError.ts`. It fixed the crash, and put the server's own messages back where they had been
+   replaced: board rule violations and every plugin install error had been showing a generic
+   one. The task export, which reads its response outside RTK Query, had been showing the raw
+   JSON of a ProblemDetails body; `exportFailureMessage` reads it the same way now.
 2. **The contract, proven on banners.** On the server: an `ApiError` record (code, args,
    detail), an `ApiErrorException` carrying one, `Invalid(ApiError)` on `PlannerControllerBase`,
    and an exception filter that maps `ApiErrorException` to its ProblemDetails, the same pattern

@@ -17,6 +17,7 @@ import {
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import LockIcon from "@mui/icons-material/Lock";
 import { useAddLinkTypeMutation, useDeleteLinkTypeMutation, useGetLinkTypesQuery } from "../store/api";
+import { apiErrorMessage } from "../apiError";
 
 /** Application-level card-link relations: undeletable built-ins plus custom types. */
 export default function LinkTypesSettings() {
@@ -34,7 +35,7 @@ export default function LinkTypesSettings() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("common.error"));
+      setError(apiErrorMessage(e));
     }
   };
 

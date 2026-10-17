@@ -21,6 +21,7 @@ import {
 import { canEditProject } from "../permissions";
 import RequirementEditor from "../components/RequirementEditor";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
+import { apiErrorMessage } from "../apiError";
 
 /** One requirement on its own route - the editor (read-only for observers). Reached from the
  * browse page and after creating a requirement, and linkable/bookmarkable on its own. */
@@ -36,7 +37,7 @@ export default function RequirementEditorPage() {
   const [deleteRequirement] = useDeleteRequirementMutation();
 
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
+  const fail = (e: unknown) => setError(apiErrorMessage(e));
   const canEdit = canEditProject(project);
 
   // Unsaved-edit guard: the old single-page editor silently discarded changes when you clicked

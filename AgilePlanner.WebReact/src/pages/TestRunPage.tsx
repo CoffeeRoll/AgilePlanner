@@ -31,6 +31,7 @@ import { ProjectRole, type TestRunStepDto } from "../types";
 import { canEditProject } from "../permissions";
 import { RUN_STATUSES, STEP_STATUSES, runStatusInfo, stepStatusInfo, suggestRunStatus } from "../testRunStatus";
 import { formatDate } from "../format";
+import { apiErrorMessage } from "../apiError";
 
 /**
  * The manual test runner: work through a run's (snapshotted) steps as a grid - one step per
@@ -57,7 +58,7 @@ export default function TestRunPage() {
   const [notes, setNotes] = useState("");
   const [confirmReopen, setConfirmReopen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
+  const fail = (e: unknown) => setError(apiErrorMessage(e));
 
   useEffect(() => {
     if (run) {

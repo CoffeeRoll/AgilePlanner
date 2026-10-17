@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exportOptionParams, exportScopeParams, filenameFrom, importResultText } from "./taskTransfer";
+import { exportFailureMessage, exportOptionParams, exportScopeParams, filenameFrom, importResultText } from "./taskTransfer";
 import type { ImportResultDto } from "./types";
 
 describe("exportScopeParams", () => {
@@ -61,5 +61,17 @@ describe("importResultText", () => {
     const text = importResultText(result({ created: 2, notices: [notice] }));
     expect(text).toBe("Imported 2 tasks. 2 link(s) point outside this file and were dropped.");
     expect(text).not.toContain("..");
+  });
+});
+
+describe("exportFailureMessage", () => {
+  it("reads the server's ProblemDetails rather than showing its JSON", () => {
+    const body = JSON.stringify({ title: "Bad Request", status: 400, detail: "The selection holds 6000 items." });
+    expect(exportFailureMessage(body)).toBe("The selection holds 6000 items.");
+  });
+
+  it("shows a plain-text body as it is, and its own words when there is none", () => {
+    expect(exportFailureMessage("Export is switched off.")).toBe("Export is switched off.");
+    expect(exportFailureMessage("")).toBe("The export could not be produced.");
   });
 });
