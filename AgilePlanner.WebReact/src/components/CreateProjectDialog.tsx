@@ -11,6 +11,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import { useTranslation } from "react-i18next";
 import { useCreateProjectMutation, useGetProjectKeyCheckQuery, useGetProjectsQuery } from "../store/api";
 import { ProjectType } from "../types";
 import { projectTypeLabel } from "../labels";
@@ -35,6 +36,7 @@ export default function CreateProjectDialog({
   onCreated: (projectId: number, notice: string | null) => void;
 }) {
   const [createProject, { isLoading: creating }] = useCreateProjectMutation();
+  const { t } = useTranslation();
 
   const [step, setStep] = useState<"type" | "details">(asProgram ? "details" : "type");
   const [name, setName] = useState("");
@@ -85,14 +87,14 @@ export default function CreateProjectDialog({
       onCreated(created.id, assignedKeyNotice(requestedKey, created.key));
       onClose();
     } catch (e) {
-      setError((e as { data?: string })?.data || "Couldn't create it.");
+      setError((e as { data?: string })?.data || t("projects.create.failed"));
     }
   };
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
-        {asProgram ? "New program" : step === "type" ? "What kind of project is this?" : "New project"}
+        {asProgram ? t("projects.create.newProgram") : step === "type" ? t("projects.create.chooseType") : t("projects.create.newProject")}
       </DialogTitle>
       <DialogContent>
         {asProgram && (
@@ -103,9 +105,7 @@ export default function CreateProjectDialog({
               mb: 1.5,
               mt: 1
             }}>
-            A program is a planning and visibility environment. It parents projects and other
-            programs, plans Program Epics and Milestones on a master timeline, and rolls up child
-            progress on its dashboard.
+            {t("projects.create.programIntro")}
           </Typography>
         )}
         {step === "type" ? (
@@ -130,18 +130,18 @@ export default function CreateProjectDialog({
                 }}>
                   <Typography sx={{
                     fontWeight: 600
-                  }}>{info.title}</Typography>
-                  {info.type === ProjectType.Generic && <Chip size="small" label="Recommended default" />}
+                  }}>{t(info.title)}</Typography>
+                  {info.type === ProjectType.Generic && <Chip size="small" label={t("projects.create.recommended")} />}
                 </Stack>
                 <Typography variant="body2" sx={{
                   color: "text.secondary"
                 }}>
-                  {info.description}
+                  {t(info.description)}
                 </Typography>
                 <Typography variant="caption" sx={{
                   color: "text.secondary"
                 }}>
-                  {info.features}
+                  {t(info.features)}
                 </Typography>
               </Paper>
             ))}
@@ -156,12 +156,12 @@ export default function CreateProjectDialog({
               }}>
                 <Chip size="small" label={projectTypeLabel(type)} />
                 <Button size="small" onClick={() => setStep("type")}>
-                  Change type
+                  {t("projects.create.changeType")}
                 </Button>
               </Stack>
             )}
             <TextField
-              label="Name"
+              label={t("projects.create.name")}
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoFocus
@@ -170,7 +170,7 @@ export default function CreateProjectDialog({
               slotProps={{ formHelperText: { sx: { color: nameNotice ? "warning.main" : undefined } } }}
             />
             <TextField
-              label="Key"
+              label={t("projects.create.key")}
               value={shownKey}
               onChange={(e) => {
                 const next = e.target.value.toUpperCase();
@@ -178,20 +178,18 @@ export default function CreateProjectDialog({
                 // An emptied field goes back to following the name.
                 setKeyEdited(next.length > 0);
               }}
-              placeholder="Auto-generated from the name"
-              helperText={keyNotice ?? "Short code used in task references, e.g. AGP → AGP-42"}
+              placeholder={t("projects.create.keyPlaceholder")}
+              helperText={keyNotice ?? t("projects.create.keyHelp")}
               slotProps={{
                 htmlInput: { maxLength: 6 },
                 formHelperText: { sx: { color: keyNotice ? "warning.main" : undefined } },
               }}
             />
-            <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} multiline />
+            <TextField label={t("projects.create.description")} value={description} onChange={(e) => setDescription(e.target.value)} multiline />
             <Typography variant="caption" sx={{
               color: "text.secondary"
             }}>
-              {asProgram
-                ? "You'll add child projects and plan the timeline once it's created."
-                : "A board with starter columns for this type is created automatically. The type is a starting template - every feature can be toggled later in Settings."}
+              {asProgram ? t("projects.create.programHint") : t("projects.create.projectHint")}
             </Typography>
             {error && (
               <Typography variant="caption" color="error">
@@ -202,14 +200,14 @@ export default function CreateProjectDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{t("common.cancel")}</Button>
         {step === "type" ? (
           <Button variant="contained" onClick={() => setStep("details")}>
-            Next
+            {t("projects.create.next")}
           </Button>
         ) : (
           <Button variant="contained" onClick={submit} disabled={creating || !name.trim()}>
-            Create
+            {t("projects.create.submit")}
           </Button>
         )}
       </DialogActions>

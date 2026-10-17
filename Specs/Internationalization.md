@@ -424,6 +424,13 @@ misspelling; a false alarm here would make a finished file need excuses to pass.
 plugins under `src/plugin-sdk/` are skipped, because they run at build time and their messages are
 for the developer running the build.
 
+It gets sharper as features move, because each one shows it something it missed. So far it also
+follows a value through conditions and templates into a display attribute, reads the defaults of
+display props, and reads what a function named for display text returns (`projectTypeLabel()`).
+Sharpening it can put a file back on the list: `sprintBrowse.ts` went on when the last of these
+found its "3 days left". A catalog key held as data, as in the project-type list, is not text; it
+is translated where it is shown, and only a key the catalog really has gets through.
+
 **The pseudo-locale.** `en-XA` brackets, accents and pads every catalog string, so text without
 brackets on screen never went through `t`. It covers what the parser cannot see, such as a word in
 an array of options. It was planned as development-only. It ships in every build instead, behind
@@ -438,7 +445,7 @@ gets tested:
 1. Settings (done, with the tooling)
 2. The app shell: navigation, the welcome page, banners, search, the update prompt (done, with
    the shared pieces below)
-3. Dashboard and projects
+3. Dashboard and projects (done)
 4. Boards and cards
 5. Sprints and planning
 6. Epics, the timeline and programs

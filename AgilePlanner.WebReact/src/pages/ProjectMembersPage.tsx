@@ -19,15 +19,19 @@ import EmailIcon from "@mui/icons-material/Email";
 import { useGetMembersQuery, useGetMeQuery, useGetProjectQuery } from "../store/api";
 import { ProjectRole, type ProjectMemberDto } from "../types";
 import UserAvatar from "../components/UserAvatar";
+import { useTranslation } from "react-i18next";
 
 /** Role chip styling and a sort rank (admins first, then members, then observers). */
-const ROLE_INFO: Record<ProjectRole, { label: string; color: "primary" | "default" | "info"; rank: number }> = {
-  [ProjectRole.Admin]: { label: "Admin", color: "primary", rank: 0 },
-  [ProjectRole.Member]: { label: "Member", color: "default", rank: 1 },
-  [ProjectRole.Observer]: { label: "Observer", color: "info", rank: 2 },
+type RoleLabel = "projects.roles.admin" | "projects.roles.member" | "projects.roles.observer";
+
+/** Role chip styling and a sort rank. The label is a catalog key, translated where it is shown. */
+const ROLE_INFO: Record<ProjectRole, { label: RoleLabel; color: "primary" | "default" | "info"; rank: number }> = {
+  [ProjectRole.Admin]: { label: "projects.roles.admin", color: "primary", rank: 0 },
+  [ProjectRole.Member]: { label: "projects.roles.member", color: "default", rank: 1 },
+  [ProjectRole.Observer]: { label: "projects.roles.observer", color: "info", rank: 2 },
 };
 
-const roleInfo = (role: ProjectRole) => ROLE_INFO[role] ?? { label: "Member", color: "default" as const, rank: 1 };
+const roleInfo = (role: ProjectRole) => ROLE_INFO[role] ?? { label: "projects.roles.member" as const, color: "default" as const, rank: 1 };
 
 /**
  * The project's team directory: every member can see who else is on the project and reach
@@ -36,6 +40,7 @@ const roleInfo = (role: ProjectRole) => ROLE_INFO[role] ?? { label: "Member", co
  */
 export default function ProjectMembersPage() {
   const projectId = Number(useParams().projectId);
+  const { t } = useTranslation();
   const { data: project } = useGetProjectQuery(projectId);
   const { data: me } = useGetMeQuery();
   const { data: members = [], isLoading, isError } = useGetMembersQuery(projectId, { skip: !projectId });
@@ -67,7 +72,7 @@ export default function ProjectMembersPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   return (
@@ -82,17 +87,17 @@ export default function ProjectMembersPage() {
           mb: 2
         }}>
         <Box>
-          <Typography variant="h4">Team</Typography>
+          <Typography variant="h4">{t("projects.team.title")}</Typography>
           <Typography variant="caption" sx={{
             color: "text.secondary"
           }}>
-            Everyone on {project.name}, and how to reach them.
+            {t("projects.team.subtitle", { name: project.name })}
           </Typography>
         </Box>
         {members.length > 0 && (
           <TextField
             size="small"
-            placeholder="Search people…"
+            placeholder={t("projects.team.search")}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             sx={{ minWidth: 240 }}
@@ -101,21 +106,21 @@ export default function ProjectMembersPage() {
       </Stack>
 
       {isError ? (
-        <Alert severity="warning">You need to be a member of this project to view its team.</Alert>
+        <Alert severity="warning">{t("projects.team.noAccess")}</Alert>
       ) : isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>{t("common.loading")}</Typography>
       ) : members.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
           <Typography sx={{
             color: "text.secondary"
-          }}>This project has no members yet.</Typography>
+          }}>{t("projects.team.empty")}</Typography>
         </Paper>
       ) : shown.length === 0 ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>No one matches “{filter}”.</Typography>
+        }}>{t("projects.team.noMatch", { filter })}</Typography>
       ) : (
         <Box
           sx={{
@@ -139,7 +144,7 @@ export default function ProjectMembersPage() {
         open={copied}
         autoHideDuration={2000}
         onClose={() => setCopied(false)}
-        message="Email copied"
+        message={t("projects.team.copied")}
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       />
     </Box>
@@ -155,6 +160,7 @@ function MemberCard({
   isMe: boolean;
   onCopyEmail: (email: string) => void;
 }) {
+  const { t } = useTranslation();
   const role = roleInfo(member.role);
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
@@ -171,7 +177,7 @@ function MemberCard({
             }}>
               {member.displayName}
             </Typography>
-            {isMe && <Chip size="small" variant="outlined" label="You" />}
+            {isMe && <Chip size="small" variant="outlined" label={t("projects.team.you")} />}
           </Stack>
           <Typography
             variant="caption"
@@ -183,7 +189,7 @@ function MemberCard({
             @{member.username}
           </Typography>
         </Box>
-        <Chip size="small" color={role.color} label={role.label} />
+        <Chip size="small" color={role.color} label={t(role.label)} />
       </Stack>
 
       <Divider sx={{ my: 1.5 }} />
@@ -195,7 +201,7 @@ function MemberCard({
         <MuiLink href={`mailto:${member.email}`} noWrap sx={{ flexGrow: 1, minWidth: 0 }} title={member.email}>
           {member.email}
         </MuiLink>
-        <Tooltip title="Copy email">
+        <Tooltip title={t("projects.team.copyEmail")}>
           <IconButton size="small" onClick={() => onCopyEmail(member.email)}>
             <ContentCopyIcon fontSize="small" />
           </IconButton>

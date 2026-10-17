@@ -1,0 +1,12 @@
+{
+  "types": {
+    "task": "Task",
+    "bug": "Bug",
+    "story": "Story",
+    "epic": "Epic",
+    "feature": "Feature",
+    "programEpic": "Program Epic",
+    "milestone": "Milestone",
+    "subtask": "Subtask"
+  }
+}

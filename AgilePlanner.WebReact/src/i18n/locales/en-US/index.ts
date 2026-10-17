@@ -1,4 +1,7 @@
+import cards from "./cards.json";
 import common from "./common.json";
+import dashboard from "./dashboard.json";
+import projects from "./projects.json";
 import settings from "./settings.json";
 import shell from "./shell.json";
 import welcome from "./welcome.json";
@@ -11,7 +14,7 @@ import welcome from "./welcome.json";
  * feature at a time. Each step adds its own file here instead of editing one that every other open
  * branch is editing too. A translator gets the same unit of work.
  */
-export const enUS = { common, settings, shell, welcome };
+export const enUS = { cards, common, dashboard, projects, settings, shell, welcome };
 
 /** The shape every locale's catalog has to match. `t` keys are typed against it. */
 export type Catalog = typeof enUS;

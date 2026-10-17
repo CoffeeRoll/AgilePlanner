@@ -1,0 +1,59 @@
+{
+  "greeting": {
+    "morning": "Good morning",
+    "afternoon": "Good afternoon",
+    "evening": "Good evening",
+    "morningName": "Good morning, {{name}}",
+    "afternoonName": "Good afternoon, {{name}}",
+    "eveningName": "Good evening, {{name}}"
+  },
+  "allProjects": "All projects",
+  "workAcross_one": "Your work across {{count}} project",
+  "workAcross_other": "Your work across {{count}} projects",
+  "groups": {
+    "favorites": "Favorited projects",
+    "mine": "Your projects",
+    "others": "Other projects",
+    "noProjects": "No projects yet.",
+    "notAMember": "You're not a member of any project."
+  },
+  "favorite": {
+    "add": "Add to favorites",
+    "remove": "Remove from favorites",
+    "addNamed": "Favorite {{name}}",
+    "removeNamed": "Unfavorite {{name}}"
+  },
+  "openProject": "Open project",
+  "openNamed": "Open {{name}}",
+  "readOnly": "read-only",
+  "stats": {
+    "projects": "Projects",
+    "yourOpenItems": "Your open items",
+    "yourOpenPoints": "Your open points",
+    "openItems": "Open items",
+    "completed": "Completed"
+  },
+  "assigned": {
+    "title": "Your assigned tasks",
+    "none": "Nothing is assigned to you right now."
+  },
+  "points": "{{count}} pt",
+  "chips": {
+    "public": "Public",
+    "readOnly": "Read-only"
+  },
+  "created": "Created {{date}}",
+  "noActiveSprint": "No active sprint - start one from the Sprints page.",
+  "yourTasksHere": "Your tasks here",
+  "members": {
+    "title": "Members",
+    "none": "No members yet."
+  },
+  "activeSprint": {
+    "label": "Active sprint:",
+    "ends": "ends {{date}}",
+    "points": "{{done}}/{{total}} pts done",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items"
+  }
+}

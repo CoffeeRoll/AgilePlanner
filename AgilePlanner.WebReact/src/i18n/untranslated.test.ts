@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { enUS } from "./locales/en-US";
 
 /**
  * Text a user reads goes through `t` (Specs/Internationalization.md 8.1).
@@ -32,7 +33,6 @@ import { describe, expect, it } from "vitest";
 const WAITING = new Set<string>([
   "cardSort.ts",
   "ciStatus.ts",
-  "components/ActiveSprintProgress.tsx",
   "components/ArchivedCardDialog.tsx",
   "components/AssignEpicsDialog.tsx",
   "components/BannerSettings.tsx",
@@ -43,7 +43,6 @@ const WAITING = new Set<string>([
   "components/CloneCardButton.tsx",
   "components/CompleteSprintDialog.tsx",
   "components/ConfirmCloseDialog.tsx",
-  "components/CreateProjectDialog.tsx",
   "components/EditSprintDialog.tsx",
   "components/LinkTypesSettings.tsx",
   "components/MeasureToggle.tsx",
@@ -73,21 +72,17 @@ const WAITING = new Set<string>([
   "components/transfer/ExportTasksDialog.tsx",
   "components/transfer/ImportTasksDialog.tsx",
   "components/useCardFlagMenu.tsx",
-  "features.ts",
   "format.ts",
   "images.ts",
-  "labels.ts",
   "pages/ArchivePage.tsx",
   "pages/BoardPage.tsx",
   "pages/CardDetailPage.tsx",
-  "pages/DashboardPage.tsx",
   "pages/EpicDetailPage.tsx",
   "pages/EpicsPage.tsx",
   "pages/PluginBrowsePage.tsx",
   "pages/ProgramDashboardPage.tsx",
   "pages/ProgramReportsPage.tsx",
   "pages/ProjectDetailPage.tsx",
-  "pages/ProjectMembersPage.tsx",
   "pages/ProjectSettingsPage.tsx",
   "pages/ReportsPage.tsx",
   "pages/RequirementEditorPage.tsx",
@@ -102,8 +97,8 @@ const WAITING = new Set<string>([
   "pages/TestRunPage.tsx",
   "pages/TimelinePage.tsx",
   "pluginRows.ts",
-  "projectIdentity.ts",
   "requirementStatus.ts",
+  "sprintBrowse.ts",
   "taskTransfer.ts",
   "testPlanStatus.ts",
   "testRunStatus.ts",
@@ -114,6 +109,13 @@ const WAITING = new Set<string>([
 const DISPLAY =
   /^(?:label|title|placeholder|alt|primary|secondary|tooltip|description|subheader|header|text|message|caption|aria-label|aria-description)$|(?:Label|Text|Title|Message|Description|Placeholder)$/;
 
+/**
+ * Functions whose return value is display text: projectTypeLabel(), daysLeftLabel(),
+ * takenKeyNotice(). Narrower than DISPLAY, because "Text" in a function name as often means a
+ * color: readableText() returns "#fff".
+ */
+const DISPLAY_FUNCTION = /(?:Label|Title|Message|Caption|Description|Notice)$/;
+
 /** Properties whose strings are never prose, though they can look like it: "Roboto, Arial". */
 const NEVER_DISPLAY = /^(?:fontFamily|className|href|src|d|viewBox|path|url|method|key|id|type|variant|role)$/;
 
@@ -123,6 +125,18 @@ const hasWords = (s: string) => /[A-Za-z]{2,}/.test(s.replace(/&\w+;/g, ""));
 const isSentence = (s: string) => /^[A-Z][a-z]*\b.*\s+\S*[A-Za-z]{2,}/.test(s.trim());
 
 const EXEMPT = /i18n-exempt:/;
+
+/**
+ * Every key the catalog defines, as the source writes it (a plural's `_one` and `_other` dropped).
+ * A key held as data, as in `{ title: "projects.types.scrum.title" }`, is translated where it is
+ * rendered, so it is not text. Only REAL keys pass: a dotted string the catalog lacks still counts.
+ */
+const CATALOG_KEYS = new Set(
+  (function keys(node: unknown, prefix: string): string[] {
+    if (typeof node === "string") return [prefix.replace(/_(?:ordinal_)?(?:zero|one|two|few|many|other)$/, "")];
+    return Object.entries(node as Record<string, unknown>).flatMap(([k, v]) => keys(v, prefix ? `${prefix}.${k}` : k));
+  })(enUS, ""),
+);
 
 export interface Finding {
   line: number;
@@ -143,6 +157,16 @@ function targetName(node: ts.Node): string | null {
   if (ts.isJsxAttribute(parent)) return parent.name.getText();
   if (ts.isJsxExpression(parent) && ts.isJsxAttribute(parent.parent)) return parent.parent.name.getText();
   return null;
+}
+
+/** The name a function goes by: its own, or that of the variable or property holding it. */
+function functionName(node: ts.Node): string | null {
+  let fn: ts.Node | undefined = node;
+  while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+  if (!fn) return null;
+  if ((ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn)) && fn.name) return fn.name.getText();
+  const owner = fn.parent;
+  return ts.isVariableDeclaration(owner) || ts.isPropertyAssignment(owner) ? owner.name.getText() : null;
 }
 
 /**
@@ -173,11 +197,21 @@ function shownAsIs(node: ts.Node): boolean {
       return ts.isJsxAttribute(owner) && DISPLAY.test(owner.name.getText());
     } else if (ts.isJsxAttribute(current)) {
       return DISPLAY.test(current.name.getText());
-    } else if (ts.isPropertyAssignment(current) && current.initializer === child) {
+    } else if (ts.isTemplateSpan(current) || ts.isTemplateExpression(current)) {
+      // Interpolated into a template, which carries it on: `${type}${ro ? " - read-only" : ""}`.
+    } else if (
+      (ts.isPropertyAssignment(current) || ts.isVariableDeclaration(current)) &&
+      current.initializer === child
+    ) {
+      // `title: "Done"`, and `const label = ...`.
       return DISPLAY.test(current.name.getText());
     } else if ((ts.isBindingElement(current) || ts.isParameter(current)) && current.initializer === child) {
       // A default, as in `{ confirmLabel = "Delete" }`: shown whenever the caller passes nothing.
       return DISPLAY.test(current.name.getText());
+    } else if (ts.isReturnStatement(current) || (ts.isArrowFunction(current) && current.body === child)) {
+      // Returned by a function whose name says it makes display text: `return "Scrum"` in
+      // projectTypeLabel(). One word, so the sentence rule would never see it.
+      return DISPLAY_FUNCTION.test(functionName(current) ?? "");
     } else {
       return false;
     }
@@ -212,6 +246,7 @@ export function findText(source: string, fileName: string): Finding[] {
 
     const text = literalText(node);
     if (text !== null && hasWords(text)) {
+      if (CATALOG_KEYS.has(text)) return;
       const name = targetName(node);
       if (name && NEVER_DISPLAY.test(name)) return;
       if (shownAsIs(node) || isSentence(text)) report(node, text);
@@ -298,6 +333,27 @@ describe("findText", () => {
     expect(texts('<NavRow label={collapsed ? "Expand" : "Collapse"} />')).toEqual(["Expand", "Collapse"]);
     expect(texts('const row = { label: open ? "Hide" : "Show" };')).toEqual(["Hide", "Show"]);
     expect(texts('<div className={wide ? "wide panel" : "panel"} />')).toEqual([]);
+  });
+
+  it("lets a real catalog key through as data, and nothing that only looks like one", () => {
+    expect(texts('const info = { title: "settings.profile.title" };')).toEqual([]);
+    expect(texts('const info = { title: "settings.profile.nothing" };')).toEqual(["settings.profile.nothing"]);
+  });
+
+  it("sees text inside a template, and in a variable named for display", () => {
+    expect(texts('<ListItemText secondary={`${type}${ro ? " - read-only" : ""}`} />')).toEqual(["- read-only"]);
+    expect(texts("const label = fav ? `Unfavorite ${name}` : `Favorite ${name}`;")).toEqual(["Unfavorite", "Favorite"]);
+    expect(texts('const url = `${base}/projects/${id}`;')).toEqual([]);
+  });
+
+  it("sees what a label function returns", () => {
+    const labels = 'function projectTypeLabel(t) { switch (t) { case 1: return "Scrum"; default: return "Kanban"; } }';
+    expect(findText(labels, "x.ts").map((f) => f.text)).toEqual(["Scrum", "Kanban"]);
+    expect(findText('const statusLabel = (s) => "Open";', "x.ts").map((f) => f.text)).toEqual(["Open"]);
+    // Not a label function, and not a label function's callback either.
+    expect(findText('function slug(s) { return "item"; }', "x.ts")).toEqual([]);
+    expect(findText('function readableText(hex) { return "#fff"; }', "x.ts")).toEqual([]);
+    expect(findText('function rowLabel(r) { return r.items.map((i) => { return "x-y"; }); }', "x.ts")).toEqual([]);
   });
 
   it("sees the default of a display prop", () => {

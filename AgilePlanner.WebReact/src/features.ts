@@ -47,42 +47,43 @@ export function projectFeatures(project?: ProjectDto | null): ProjectFeatures {
 }
 
 /**
- * Copy for the project-type picker. Types are starting templates for the feature flags.
+ * Copy for the project-type picker, as catalog keys (projects.json) that the dialog translates as
+ * it renders. Types are starting templates for the feature flags.
  *
  * Lists CORE features only. It used to advertise "Poker" on three of the five types, which the
  * create-project dialog then promised to anyone creating a project - whether or not the planning
  * poker plugin was installed (Specs/CodeQualityReview.md B3). A project type seeds core's flags;
  * it cannot seed a plugin that may not be there.
  */
-export const PROJECT_TYPE_INFO: { type: ProjectType; title: string; description: string; features: string }[] = [
+export const PROJECT_TYPE_INFO = [
   {
     type: ProjectType.Generic,
-    title: "Generic",
-    description: "A flexible workspace with every feature available and nothing enforced. Good default when you're not sure.",
-    features: "Board · Backlog · Sprints · Epics · Points · Reports",
+    title: "projects.types.generic.title",
+    description: "projects.types.generic.description",
+    features: "projects.types.generic.features",
   },
   {
     type: ProjectType.Scrum,
-    title: "Scrum",
-    description: "Time-boxed sprints: plan the backlog into iterations, track the active sprint on the board, review burndown and velocity.",
-    features: "Board · Backlog · Sprints · Epics · Points · Reports",
+    title: "projects.types.scrum.title",
+    description: "projects.types.scrum.description",
+    features: "projects.types.scrum.features",
   },
   {
     type: ProjectType.Kanban,
-    title: "Kanban",
-    description: "Continuous flow without iterations. The board is the plan, and WIP limits are enforced - drops over the limit are blocked.",
-    features: "Board · Backlog · Epics · Points · Enforced WIP limits",
+    title: "projects.types.kanban.title",
+    description: "projects.types.kanban.description",
+    features: "projects.types.kanban.features",
   },
   {
     type: ProjectType.Waterfall,
-    title: "Waterfall",
-    description: "Sequential phases (requirements → design → implementation → verification). Deliverables are organized as epics and planned on a timeline.",
-    features: "Phase board · Backlog · Epics · Timeline (Gantt)",
+    title: "projects.types.waterfall.title",
+    description: "projects.types.waterfall.description",
+    features: "projects.types.waterfall.features",
   },
   {
     type: ProjectType.IssueTracker,
-    title: "Issue tracker",
-    description: "Lightweight ticket flow: open → in progress → resolved → closed. Priority drives ordering.",
-    features: "Ticket board · Backlog · Priorities",
+    title: "projects.types.issueTracker.title",
+    description: "projects.types.issueTracker.description",
+    features: "projects.types.issueTracker.features",
   },
-];
+] as const;
