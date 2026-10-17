@@ -460,8 +460,8 @@ gets tested:
    quick-add and card markers, then the card editor (both done)
 5. Sprints and planning, in two changes: the planning page and its buckets, then the sprint pages
    (both done)
-6. Epics, the timeline and programs, in three changes: the epic pages, the timeline (both done),
-   then programs
+6. Epics, the timeline and programs, in three changes: the epic pages, the timeline, then
+   programs (all done)
 7. Requirements
 8. Test plans and runs
 9. Reports, the archive, import and export
@@ -492,6 +492,11 @@ A component with no words of its own, like the program timeline's icon, is a sel
 `img` or `br`: `<Trans>` parses tags as HTML does, closes those on the spot, and leaves the words
 outside. The timeline's first draft did exactly that with `<link>`; `catalog.test.ts` checks for
 it now.
+
+**Exported files follow their reader.** The program report's CSV is read by people in a
+spreadsheet and never imported back, so its column headers are translated; its file name stays
+as it is. A file the app reads back in is a different case, settled with import and export in
+step 9.
 
 ## 9. Rejected
 
