@@ -24,6 +24,7 @@ import {
 import type { ResourceLinkDto, ResourceRefDto, ResourceSearchResultDto, ResourceSubjectType } from "../types";
 import { pluginChipColors } from "../plugin-registry";
 import type { ProviderChipColor } from "@agileplanner/plugin-sdk";
+import { apiErrorMessage } from "../apiError";
 
 /** Chip colors for the CORE providers; external providers contribute theirs via the frontend
  * plugin registry, and unknown providers fall back to default. */
@@ -99,8 +100,7 @@ export default function ReferencesPanel({
       .unwrap()
       .then(() => setInput(""))
       .catch((e: unknown) => {
-        const data = (e as { data?: unknown })?.data;
-        setError(typeof data === "string" ? data : t("references.resolveFailed"));
+        setError(apiErrorMessage(e, t("references.resolveFailed")));
       });
   };
 

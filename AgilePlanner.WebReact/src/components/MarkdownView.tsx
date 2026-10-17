@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";import remarkGfm from "remark-gfm
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
+import { apiErrorMessage } from "../apiError";
 
 /**
  * Renders a ```mermaid code block as a diagram. The mermaid library is heavy, so it is
@@ -32,7 +33,7 @@ function MermaidDiagram({ code }: { code: string }) {
         // Mermaid can leave a failed render element behind; clean it up.
         document.getElementById(idRef.current)?.remove();
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : t("common.markdown.diagramFailed"));
+          setError(apiErrorMessage(e, t("common.markdown.diagramFailed")));
         }
       }
     })();

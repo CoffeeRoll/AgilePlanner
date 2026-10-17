@@ -70,6 +70,7 @@ import { CoreSlots, type BoardSlotContext } from "../plugin-sdk/coreSlots";
 import { formatList } from "../format";
 import { i18n } from "../i18n";
 import { useTranslation } from "react-i18next";
+import { apiErrorMessage } from "../apiError";
 
 const COL_WIDTH = 280;
 /** Every card on the board renders at exactly this height so columns stay visually regular.
@@ -356,10 +357,9 @@ export default function BoardPage() {
     try {
       await fn();
     } catch (e) {
-      // Server rule violations (board minimums, WIP, program rules) come back as a plain
-      // string body - show that instead of a generic message.
-      const data = (e as { data?: unknown })?.data;
-      setError(typeof data === "string" ? data : e instanceof Error ? e.message : t("common.error"));
+      // Server rule violations (board minimums, WIP, program rules) carry the server's own
+      // message - show that instead of a generic one.
+      setError(apiErrorMessage(e));
     }
   };
 
@@ -451,7 +451,7 @@ export default function BoardPage() {
   const { openMenu: openCardMenu, menu: cardMenu } = useCardFlagMenu({
     canEdit,
     onOpen: setSelected,
-    onError: (e) => setError(e instanceof Error ? e.message : t("common.error")),
+    onError: (e) => setError(apiErrorMessage(e)),
   });
 
   /**
@@ -1159,7 +1159,7 @@ export default function BoardPage() {
 
       {/* WIP-limit dialog: view/set/clear a column's limit. */}
       {wipCol && (
-        <WipLimitDialog key={wipCol.id} column={wipCol} hardWip={features.hardWip} onClose={() => setWipCol(null)} onError={(e) => setError(e instanceof Error ? e.message : t("common.error"))} />
+        <WipLimitDialog key={wipCol.id} column={wipCol} hardWip={features.hardWip} onClose={() => setWipCol(null)} onError={(e) => setError(apiErrorMessage(e))} />
       )}
 
       {/* Add swimlane dialog */}

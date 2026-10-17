@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import UserAvatar from "../components/UserAvatar";
 import LanguageSettings from "../components/LanguageSettings";
 import { i18n } from "../i18n";
+import { apiErrorMessage } from "../apiError";
 
 // Resize/crop an uploaded image to a small square JPEG data URL so avatars stay tiny.
 // Outside React, so it translates through the instance; the message is built when the read
@@ -76,7 +77,7 @@ export default function ProfilePage() {
     try {
       setImage(await toResizedDataUrl(file));
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("settings.profile.imageFailed"));
+      setError(apiErrorMessage(e, t("settings.profile.imageFailed")));
     }
   };
 
@@ -87,7 +88,7 @@ export default function ProfilePage() {
       await updateMe({ firstName: firstName || null, lastName: lastName || null, profileImageUrl: image }).unwrap();
       setSaved(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("settings.profile.saveFailed"));
+      setError(apiErrorMessage(e, t("settings.profile.saveFailed")));
     }
   };
 

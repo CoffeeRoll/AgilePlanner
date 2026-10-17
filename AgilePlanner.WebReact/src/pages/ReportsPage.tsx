@@ -38,6 +38,7 @@ import { useCloneCard } from "../hooks/useCloneCard";
 import ArchivedCardDialog from "../components/ArchivedCardDialog";
 import ProgramReportsPage from "./ProgramReportsPage";
 import { formatDate } from "../format";
+import { apiErrorMessage } from "../apiError";
 
 /** Programs get the per-project health report; everything else gets the sprint charts. */
 export default function ReportsPage() {
@@ -100,7 +101,7 @@ function SprintReportsPage() {
       await clone(c);
       setSnack(t("archive.card.cloned", { title: c.title }));
     } catch (e) {
-      setSnack(e instanceof Error ? e.message : t("archive.card.cloneFailed"));
+      setSnack(apiErrorMessage(e, t("archive.card.cloneFailed")));
     }
   };
 

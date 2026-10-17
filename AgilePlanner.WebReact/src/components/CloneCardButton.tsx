@@ -16,6 +16,7 @@ import { useCreateCardMutation, useGetProjectsQuery } from "../store/api";
 import type { CardDto } from "../types";
 import { cardRef } from "../labels";
 import { canEditProject } from "../permissions";
+import { apiErrorMessage } from "../apiError";
 
 /**
  * Clone a task into an editable project's backlog (details copied; comments/completion not).
@@ -60,7 +61,7 @@ export default function CloneCardButton({ card }: { card: CardDto }) {
       setMessage(t("cards.clone.done", { title: card.title, project: project?.key ?? "" }));
     } catch (e) {
       setOpen(false);
-      setMessage(e instanceof Error ? e.message : t("cards.clone.failed"));
+      setMessage(apiErrorMessage(e, t("cards.clone.failed")));
     }
   };
 

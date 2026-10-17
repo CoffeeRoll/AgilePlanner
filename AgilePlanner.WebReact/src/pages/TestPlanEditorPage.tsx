@@ -6,6 +6,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useDeleteTestPlanMutation, useGetProjectQuery, useGetTestPlanQuery } from "../store/api";
 import { canEditProject } from "../permissions";
 import TestPlanEditor from "../components/TestPlanEditor";
+import { apiErrorMessage } from "../apiError";
 
 /** One test plan on its own route - the editor (read-only for observers). Reached from the
  * Browse page (a card / Edit) and after creating a plan. */
@@ -20,7 +21,7 @@ export default function TestPlanEditorPage() {
   const [deleteTestPlan] = useDeleteTestPlanMutation();
 
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
+  const fail = (e: unknown) => setError(apiErrorMessage(e));
   const canEdit = canEditProject(project);
   const backToPlans = () => navigate(`/projects/${projectId}/testplans`);
 

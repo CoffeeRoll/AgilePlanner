@@ -63,6 +63,7 @@ import ExportTasksDialog from "../components/transfer/ExportTasksDialog";
 import ImportTasksDialog from "../components/transfer/ImportTasksDialog";
 import SlotHost from "../components/SlotHost";
 import { CoreSlots, type ProjectSettingsSlotContext } from "../plugin-sdk/coreSlots";
+import { apiErrorMessage } from "../apiError";
 
 const userLabel = (u: UserDto) =>
   u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username;
@@ -198,7 +199,7 @@ export default function ProjectSettingsPage() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("common.error"));
+      setError(apiErrorMessage(e));
     }
   };
 
@@ -787,8 +788,7 @@ function WorkflowSettings({ projectId, onError }: { projectId: number; onError: 
     try {
       await fn();
     } catch (e) {
-      const detail = (e as { data?: unknown })?.data;
-      onError(typeof detail === "string" ? detail : t("common.error"));
+      onError(apiErrorMessage(e));
     }
   };
 

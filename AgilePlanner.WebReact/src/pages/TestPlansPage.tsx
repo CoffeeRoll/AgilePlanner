@@ -53,6 +53,7 @@ import StepSetsLibrary from "../components/StepSetsLibrary";
 import { snippet, timeAgo } from "../format";
 import { useListView } from "../hooks/useListView";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
+import { apiErrorMessage } from "../apiError";
 
 type SortKey = PlanSortKey;
 
@@ -75,7 +76,7 @@ export default function TestPlansPage() {
   const canEdit = canEditProject(project);
 
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
+  const fail = (e: unknown) => setError(apiErrorMessage(e));
 
   // Filters / sort / view.
   const [search, setSearch] = useState("");

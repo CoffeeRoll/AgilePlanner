@@ -18,6 +18,7 @@ import { projectTypeLabel } from "../labels";
 import { PROJECT_TYPE_INFO } from "../features";
 import { useDebounced } from "../hooks/useDebounced";
 import { assignedKeyNotice, duplicateNameNotice, takenKeyNotice } from "../projectIdentity";
+import { apiErrorMessage } from "../apiError";
 
 /**
  * Creates a project or a program. Projects start on the type-template picker (the type only
@@ -87,7 +88,7 @@ export default function CreateProjectDialog({
       onCreated(created.id, assignedKeyNotice(requestedKey, created.key));
       onClose();
     } catch (e) {
-      setError((e as { data?: string })?.data || t("projects.create.failed"));
+      setError(apiErrorMessage(e, t("projects.create.failed")));
     }
   };
 

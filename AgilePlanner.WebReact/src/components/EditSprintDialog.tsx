@@ -13,6 +13,7 @@ import {
 import { useUpdateSprintMutation } from "../store/api";
 import type { SprintDto } from "../types";
 import { addDays, toIso } from "./timeline/dates";
+import { apiErrorMessage } from "../apiError";
 
 // The reader's calendar day, not UTC's: toISOString() alone is already tomorrow by evening in the US.
 export const todayIso = () => toIso(new Date()).slice(0, 10);
@@ -71,7 +72,7 @@ export default function EditSprintDialog({ sprint, activationNote, requireDates 
       onSaved?.(updated);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("planning.edit.failed"));
+      setError(apiErrorMessage(e, t("planning.edit.failed")));
     }
   };
 

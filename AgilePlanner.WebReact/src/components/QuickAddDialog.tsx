@@ -35,6 +35,7 @@ import {
 } from "../quickAdd";
 import { readPref, writePref } from "../storage";
 import { useTranslation } from "react-i18next";
+import { apiErrorMessage } from "../apiError";
 
 /** Readable text over a hex background, by perceived luminance (mirrors CardTypeChip). */
 function readableText(hex: string): string {
@@ -220,7 +221,7 @@ function QuickAddForm({
       }
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("cards.quickAdd.failed"));
+      setError(apiErrorMessage(e, t("cards.quickAdd.failed")));
     }
   };
 

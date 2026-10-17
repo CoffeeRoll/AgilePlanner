@@ -23,6 +23,7 @@ import {
   useGetProjectsQuery,
 } from "../store/api";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
+import { apiErrorMessage } from "../apiError";
 
 /**
  * Add/remove a program's child projects and programs. Attaching requires the caller to be an
@@ -55,7 +56,7 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
       await attach({ programId, childProjectId: pick.id }).unwrap();
       setPick(null);
     } catch (e) {
-      setError((e as { data?: string })?.data || t("programs.children.addFailed"));
+      setError(apiErrorMessage(e, t("programs.children.addFailed")));
     }
   };
 
@@ -64,7 +65,7 @@ export default function ProgramChildrenManager({ programId }: { programId: numbe
     try {
       await detach({ programId, childProjectId: childId }).unwrap();
     } catch (e) {
-      setError((e as { data?: string })?.data || t("programs.children.removeFailed"));
+      setError(apiErrorMessage(e, t("programs.children.removeFailed")));
     }
   };
 

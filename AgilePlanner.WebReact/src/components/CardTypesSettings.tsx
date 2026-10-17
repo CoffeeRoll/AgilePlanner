@@ -26,6 +26,7 @@ import {
 } from "../store/api";
 import type { UpsertCardTypeDto } from "../types";
 import CardTypeChip from "./CardTypeChip";
+import { apiErrorMessage } from "../apiError";
 
 /** The base kinds. Each holds catalog keys, named labelKey and hintKey so that code still reading
  * `.label` stops compiling instead of showing a key. */
@@ -103,8 +104,7 @@ export default function CardTypesSettings({
     try {
       await fn();
     } catch (e) {
-      const detail = (e as { data?: unknown })?.data;
-      onError(typeof detail === "string" ? detail : t("common.error"));
+      onError(apiErrorMessage(e));
     }
   };
 

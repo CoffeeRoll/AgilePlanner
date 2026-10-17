@@ -53,6 +53,7 @@ import {
 import { snippet, timeAgo } from "../format";
 import { useListView } from "../hooks/useListView";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
+import { apiErrorMessage } from "../apiError";
 
 type SortKey = RequirementSortKey;
 
@@ -74,7 +75,7 @@ export default function RequirementsPage() {
   const canEdit = canEditProject(project);
 
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
+  const fail = (e: unknown) => setError(apiErrorMessage(e));
 
   // Filters / sort.
   const [search, setSearch] = useState("");

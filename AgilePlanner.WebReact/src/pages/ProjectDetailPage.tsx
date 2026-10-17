@@ -54,6 +54,7 @@ import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
 import EditSprintDialog from "../components/EditSprintDialog";
 import { readJsonPref, readPref, writeJsonPref, writePref } from "../storage";
+import { apiErrorMessage } from "../apiError";
 
 /** The planning page's configurable columns. The "sprints" column plans into sprints, or - when
  * the project has sprints disabled - into dateless "boards" (a sprint IS a board); only the label
@@ -188,7 +189,7 @@ export default function ProjectDetailPage() {
   const [epicTitle, setEpicTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
+  const fail = (e: unknown) => setError(apiErrorMessage(e));
 
   const { openMenu: openCardMenu, menu: cardMenu } = useCardFlagMenu({
     canEdit,

@@ -16,6 +16,7 @@ import BarChartIcon from "@mui/icons-material/BarChart";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import { login } from "../auth";
 import { useTranslation } from "react-i18next";
+import { apiErrorMessage } from "../apiError";
 /**
  * Landing page for unauthenticated users: what the app does, how to get started, and the
  * sign-in form. Self-registration is intentionally not offered - accounts are provisioned
@@ -128,7 +129,7 @@ function LoginCard() {
       await login(username.trim(), password);
       // AuthGate's onAuthChange listener flips to the app.
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("welcome.signIn.failed"));
+      setError(apiErrorMessage(err, t("welcome.signIn.failed")));
     } finally {
       setBusy(false);
     }
