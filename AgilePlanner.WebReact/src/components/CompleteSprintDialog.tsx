@@ -10,6 +10,7 @@ import {
 } from "@mui/material";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import ReplayIcon from "@mui/icons-material/Replay";
+import { Trans, useTranslation } from "react-i18next";
 import { useGetCardsBySprintQuery, useGetProjectQuery } from "../store/api";
 import { projectFeatures } from "../features";
 import type { CardDto, SprintDto } from "../types";
@@ -26,16 +27,17 @@ interface Props {
 /** Confirmation dialog for completing a sprint, previewing exactly what will happen. */
 export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose, onOpenCard }: Props) {
   const { data: cards = [] } = useGetCardsBySprintQuery(sprint.id);
+  const { t } = useTranslation();
   const { data: project } = useGetProjectQuery(sprint.projectId, { skip: !sprint.projectId });
   // A "board" on a non-sprint project is just a dateless sprint; relabel the noun to match.
-  const noun = projectFeatures(project).sprints ? "sprint" : "board";
+  const usesSprints = projectFeatures(project).sprints;
   const done = cards.filter((c) => c.completedAt);
   const open = cards.filter((c) => !c.completedAt);
   const pts = (list: CardDto[]) => list.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
 
   return (
     <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Complete “{sprint.name}”?</DialogTitle>
+      <DialogTitle>{t("planning.complete.title", { name: sprint.name })}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
           <Stack direction="row" spacing={1} sx={{
@@ -43,10 +45,15 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
           }}>
             <CheckCircleOutlineIcon color="success" fontSize="small" sx={{ mt: 0.25 }} />
             <Typography variant="body2">
-              <b>
-                {done.length} completed item{done.length === 1 ? "" : "s"} ({pts(done)} pts)
-              </b>{" "}
-              will be archived with this {noun}.
+              {/* <Trans> because the bold part sits inside the sentence, and another language may
+                  need it somewhere else. Only numbers go in: user text in a <Trans> string could
+                  be read as markup. */}
+              <Trans
+                i18nKey={usesSprints ? "planning.complete.archivedSprint" : "planning.complete.archivedBoard"}
+                count={done.length}
+                values={{ points: pts(done) }}
+                components={{ b: <b /> }}
+              />
             </Typography>
           </Stack>
 
@@ -55,10 +62,12 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
           }}>
             <ReplayIcon color="warning" fontSize="small" sx={{ mt: 0.25 }} />
             <Typography variant="body2">
-              <b>
-                {open.length} unfinished item{open.length === 1 ? "" : "s"} ({pts(open)} pts)
-              </b>{" "}
-              will return to the backlog for re-planning.
+              <Trans
+                i18nKey="planning.complete.returned"
+                count={open.length}
+                values={{ points: pts(open) }}
+                components={{ b: <b /> }}
+              />
             </Typography>
           </Stack>
 
@@ -73,7 +82,7 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
                   variant="outlined"
                   clickable={!!onOpenCard}
                   onClick={onOpenCard ? () => onOpenCard(c) : undefined}
-                  label={`${c.title}${c.storyPoints != null ? ` (${c.storyPoints} pt)` : ""}`}
+                  label={c.storyPoints != null ? t("planning.complete.chip", { title: c.title, count: c.storyPoints }) : c.title}
                 />
               ))}
             </Stack>
@@ -82,16 +91,18 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
           <Typography variant="caption" sx={{
             color: "text.secondary"
           }}>
-            The {noun}'s committed scope ({pts(cards)} pts) is recorded for reports. This can't be undone.
+            {usesSprints
+              ? t("planning.complete.scopeSprint", { points: pts(cards) })
+              : t("planning.complete.scopeBoard", { points: pts(cards) })}
           </Typography>
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={busy}>
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button variant="contained" color="success" onClick={onConfirm} disabled={busy}>
-          {busy ? "Completing…" : `Complete ${noun}`}
+          {busy ? t("planning.complete.completing") : usesSprints ? t("planning.complete.completeSprint") : t("planning.complete.completeBoard")}
         </Button>
       </DialogActions>
     </Dialog>

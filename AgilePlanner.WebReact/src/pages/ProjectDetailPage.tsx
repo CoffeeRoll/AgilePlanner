@@ -38,6 +38,8 @@ import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
 import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
 import { BACKLOG, type Destination } from "../quickAdd";
+import { i18n } from "../i18n";
+import { useTranslation } from "react-i18next";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
@@ -60,13 +62,14 @@ type PanelId = "backlog" | "sprints" | "epics";
 
 /** Column label; the grouping column reads "Boards" when the project plans dateless boards. */
 function panelLabel(id: PanelId, usesSprints: boolean): string {
-  if (id === "backlog") return "Backlog";
-  if (id === "epics") return "Epics";
-  return usesSprints ? "Sprints" : "Boards";
+  if (id === "backlog") return i18n.t("planning.panels.backlog");
+  if (id === "epics") return i18n.t("planning.panels.epics");
+  return usesSprints ? i18n.t("planning.panels.sprints") : i18n.t("planning.panels.boards");
 }
 
 export default function ProjectDetailPage() {
   const projectId = Number(useParams().projectId);
+  const { t } = useTranslation();
   const { data: project } = useGetProjectQuery(projectId);
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
   const { data: boards = [] } = useGetBoardsByProjectQuery(projectId);
@@ -185,7 +188,7 @@ export default function ProjectDetailPage() {
   const [epicTitle, setEpicTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
 
   const { openMenu: openCardMenu, menu: cardMenu } = useCardFlagMenu({
     canEdit,
@@ -283,7 +286,7 @@ export default function ProjectDetailPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   // Programs have no backlog, sprints, or boards - their main editor is the program
@@ -319,27 +322,27 @@ export default function ProjectDetailPage() {
           }}>
           <FormControlLabel
             control={<Switch size="small" checked={hideCompleted} onChange={(_, v) => setHideCompleted(v)} />}
-            label="Hide completed"
+            label={t("planning.hideCompleted")}
             sx={{ mr: 0 }}
           />
           <TextField
             select
             size="small"
-            label="Sort"
+            label={t("planning.sort.label")}
             value={sort}
             onChange={(e) => setSort(e.target.value as CardSort)}
             sx={{ minWidth: 130 }}
-            helperText={sort === "default" ? undefined : "Drag to reorder is paused"}
+            helperText={sort === "default" ? undefined : t("planning.sort.paused")}
             slotProps={{ formHelperText: { sx: { mx: 0, mt: 0.25, whiteSpace: "nowrap" } } }}
           >
             {CARD_SORTS.map((s) => (
               <MenuItem key={s.value} value={s.value}>
-                {s.label}
+                {t(s.labelKey)}
               </MenuItem>
             ))}
           </TextField>
           {available.length > 1 && (
-            <ToggleButtonGroup size="small" value={visible} onChange={changePanels} aria-label="Visible planning columns">
+            <ToggleButtonGroup size="small" value={visible} onChange={changePanels} aria-label={t("planning.panels.visible")}>
               {available.map((p) => (
                 <ToggleButton key={p} value={p} sx={{ px: 1.5, textTransform: "none" }}>
                   {panelLabel(p, usesSprints)}
@@ -349,7 +352,7 @@ export default function ProjectDetailPage() {
           )}
           {primaryBoard && (
             <Button variant="contained" startIcon={<ViewKanbanIcon />} component={RouterLink} to={`/boards/${primaryBoard.id}`}>
-              Open board
+              {t("planning.openBoard")}
             </Button>
           )}
         </Stack>
@@ -377,14 +380,14 @@ export default function ProjectDetailPage() {
               direction="row"
               sx={{ alignItems: "center", justifyContent: "space-between", flexShrink: 0, mb: 1 }}
             >
-              <Typography sx={{ fontWeight: 600 }}>Backlog</Typography>
+              <Typography sx={{ fontWeight: 600 }}>{t("planning.panels.backlog")}</Typography>
               {/* The backlog's header lives here rather than in the bucket (which hides its own
                   title), so its export action does too. */}
               <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
-                <ExportBucketMenu projectId={projectId} label="Backlog" scope={{ kind: "backlog" }} />
+                <ExportBucketMenu projectId={projectId} label={t("planning.panels.backlog")} scope={{ kind: "backlog" }} />
                 {canEdit && (
-                  <Tooltip title="Add a backlog item">
-                    <IconButton size="small" onClick={() => setQuickAdd(BACKLOG)} aria-label="Add a backlog item">
+                  <Tooltip title={t("planning.addBacklogItem")}>
+                    <IconButton size="small" onClick={() => setQuickAdd(BACKLOG)} aria-label={t("planning.addBacklogItem")}>
                       <AddIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
@@ -418,8 +421,8 @@ export default function ProjectDetailPage() {
               }}>
               <Typography sx={{
                 fontWeight: 600
-              }}>{usesSprints ? "Sprints" : "Boards"}</Typography>
-              <Tooltip title={allSprintsExpanded ? "Collapse all" : "Expand all"}>
+              }}>{usesSprints ? t("planning.panels.sprints") : t("planning.panels.boards")}</Typography>
+              <Tooltip title={allSprintsExpanded ? t("planning.collapseAll") : t("planning.expandAll")}>
                 <IconButton
                   size="small"
                   onClick={() =>
@@ -440,7 +443,7 @@ export default function ProjectDetailPage() {
                       <TextField
                         size="small"
                         fullWidth
-                        placeholder={usesSprints ? "New sprint name" : "New board name"}
+                        placeholder={usesSprints ? t("planning.newSprintName") : t("planning.newBoardName")}
                         value={sprintName}
                         onChange={(e) => setSprintName(e.target.value)}
                         onKeyDown={(e) => {
@@ -453,15 +456,13 @@ export default function ProjectDetailPage() {
                         disabled={creatingSprint || !sprintName.trim()}
                         onClick={addSprint}
                       >
-                        Add
+                        {t("common.add")}
                       </Button>
                     </Stack>
                     <Typography variant="caption" sx={{
                       color: "text.secondary"
                     }}>
-                      {usesSprints
-                        ? "New sprints default to having no start and end dates. Dates must be set before activating a sprint"
-                        : "A board is its own workspace with its own columns - drag items here to group them."}
+                      {usesSprints ? t("planning.newSprintHint") : t("planning.newBoardHint")}
                     </Typography>
                   </Paper>
                 )}
@@ -499,8 +500,8 @@ export default function ProjectDetailPage() {
                     <Typography variant="body2" sx={{
                       color: "text.secondary"
                     }}>
-                      {usesSprints ? "No open sprints." : "No boards yet."}{" "}
-                      {isAdmin ? "Create one above." : "Ask a project admin to create one."}
+                      {usesSprints ? t("planning.noOpenSprints") : t("planning.noBoards")}{" "}
+                      {isAdmin ? t("planning.createAbove") : t("planning.askAdmin")}
                     </Typography>
                   </Paper>
                 )}
@@ -521,8 +522,8 @@ export default function ProjectDetailPage() {
               }}>
               <Typography sx={{
                 fontWeight: 600
-              }}>Epics</Typography>
-              <Tooltip title={allEpicsExpanded ? "Collapse all" : "Expand all"}>
+              }}>{t("planning.panels.epics")}</Typography>
+              <Tooltip title={allEpicsExpanded ? t("planning.collapseAll") : t("planning.expandAll")}>
                 <IconButton
                   size="small"
                   onClick={() =>
@@ -541,7 +542,7 @@ export default function ProjectDetailPage() {
                       <TextField
                         size="small"
                         fullWidth
-                        placeholder="New epic title"
+                        placeholder={t("planning.newEpicTitle")}
                         value={epicTitle}
                         onChange={(e) => setEpicTitle(e.target.value)}
                         onKeyDown={(e) => {
@@ -549,7 +550,7 @@ export default function ProjectDetailPage() {
                         }}
                       />
                       <Button variant="contained" startIcon={<AddIcon />} disabled={!epicTitle.trim()} onClick={addEpic}>
-                        Add
+                        {t("common.add")}
                       </Button>
                     </Stack>
                   </Paper>
@@ -585,7 +586,7 @@ export default function ProjectDetailPage() {
                   <Typography variant="body2" sx={{
                     color: "text.secondary"
                   }}>
-                    No epics yet{canEdit ? " - create one above to start breaking down work." : "."}
+                    {canEdit ? t("planning.noEpicsCanEdit") : t("planning.noEpics")}
                   </Typography>
                 )}
               </Stack>

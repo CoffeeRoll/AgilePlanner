@@ -18,6 +18,12 @@ describe("pseudoize", () => {
     expect(out).toContain(`mo${ACUTE}re${ACUTE}`);
     // A placeholder with a format, which the card editor's type note uses.
     expect(pseudoize("This {{type, lowercase}} groups")).toContain("{{type, lowercase}}");
+    // A named tag, which <Trans> maps to a component: accented, it would match nothing. Not <b>,
+    // which has no vowel to accent and so would pass whether or not the tag were protected.
+    const named = pseudoize("<strong>{{count}} items</strong> will return");
+    expect(named).toContain("<strong>");
+    expect(named).toContain("</strong>");
+    expect(named).toContain(`i${ACUTE}te${ACUTE}ms`);
   });
 
   it("pads in proportion, as a longer language would", () => {

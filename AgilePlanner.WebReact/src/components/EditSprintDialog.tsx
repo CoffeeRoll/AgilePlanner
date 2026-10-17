@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Button,
@@ -31,6 +32,7 @@ interface Props {
 /** Edit a sprint's name, goal, and dates. Dates default to today -> two weeks out. */
 export default function EditSprintDialog({ sprint, activationNote, requireDates = true, onClose, onSaved }: Props) {
   const [updateSprint, { isLoading: saving }] = useUpdateSprintMutation();
+  const { t } = useTranslation();
 
   const [name, setName] = useState(sprint.name);
   const [goal, setGoal] = useState(sprint.goal ?? "");
@@ -50,7 +52,7 @@ export default function EditSprintDialog({ sprint, activationNote, requireDates 
   const save = async () => {
     if (!name.trim() || (requireDates && (!start || !end))) return;
     if (requireDates && new Date(end) < new Date(start)) {
-      setError("The end date must be after the start date.");
+      setError(t("planning.edit.endBeforeStart"));
       return;
     }
     setError(null);
@@ -69,28 +71,28 @@ export default function EditSprintDialog({ sprint, activationNote, requireDates 
       onSaved?.(updated);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save the sprint.");
+      setError(e instanceof Error ? e.message : t("planning.edit.failed"));
     }
   };
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{requireDates ? "Edit sprint" : "Edit board"}</DialogTitle>
+      <DialogTitle>{requireDates ? t("planning.edit.titleSprint") : t("planning.edit.titleBoard")}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2} sx={{
           mt: 0.5
         }}>
           {activationNote && (
-            <Alert severity="info">Start and end dates are required before this sprint can be activated.</Alert>
+            <Alert severity="info">{t("planning.edit.datesRequired")}</Alert>
           )}
           {error && <Alert severity="error">{error}</Alert>}
-          <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} fullWidth required />
-          <TextField label="Goal (optional)" value={goal} onChange={(e) => setGoal(e.target.value)} fullWidth multiline />
+          <TextField label={t("planning.edit.name")} value={name} onChange={(e) => setName(e.target.value)} fullWidth required />
+          <TextField label={t("planning.edit.goal")} value={goal} onChange={(e) => setGoal(e.target.value)} fullWidth multiline />
           {/* Boards (sprints disabled) are dateless by design - no date fields at all. */}
           {requireDates && (
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               <TextField
-                label="Start date"
+                label={t("planning.edit.startDate")}
                 type="date"
                 slotProps={{ inputLabel: { shrink: true } }}
                 value={start}
@@ -99,7 +101,7 @@ export default function EditSprintDialog({ sprint, activationNote, requireDates 
                 sx={{ flex: 1 }}
               />
               <TextField
-                label="End date"
+                label={t("planning.edit.endDate")}
                 type="date"
                 slotProps={{ inputLabel: { shrink: true } }}
                 value={end}
@@ -112,13 +114,13 @@ export default function EditSprintDialog({ sprint, activationNote, requireDates 
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{t("common.cancel")}</Button>
         <Button
           variant="contained"
           onClick={save}
           disabled={!dirty || saving || !name.trim() || (requireDates && (!start || !end))}
         >
-          {saving ? "Saving…" : "Save"}
+          {saving ? t("planning.edit.saving") : t("common.save")}
         </Button>
       </DialogActions>
     </Dialog>

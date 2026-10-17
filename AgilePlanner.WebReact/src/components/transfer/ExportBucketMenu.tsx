@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { IconButton, Menu, MenuItem, Tooltip } from "@mui/material";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
+import { useTranslation } from "react-i18next";
 import type { ExportScope } from "../../taskTransfer";
 import ExportTasksDialog from "./ExportTasksDialog";
 
@@ -21,12 +22,13 @@ interface Props {
  */
 export default function ExportBucketMenu({ projectId, label, scope }: Props) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const { t } = useTranslation();
   const [exporting, setExporting] = useState(false);
 
   return (
     <>
-      <Tooltip title={`More actions for ${label}`}>
-        <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)} aria-label="Bucket actions">
+      <Tooltip title={t("planning.bucket.moreActions", { name: label })}>
+        <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)} aria-label={t("planning.bucket.actions")}>
           <MoreHorizIcon fontSize="inherit" />
         </IconButton>
       </Tooltip>
@@ -37,7 +39,7 @@ export default function ExportBucketMenu({ projectId, label, scope }: Props) {
             setExporting(true);
           }}
         >
-          Export tasks...
+          {t("planning.bucket.export")}
         </MenuItem>
       </Menu>
       {exporting && (

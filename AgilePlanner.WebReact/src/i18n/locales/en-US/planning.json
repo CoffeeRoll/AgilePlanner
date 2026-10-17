@@ -1,0 +1,91 @@
+{
+  "panels": {
+    "backlog": "Backlog",
+    "sprints": "Sprints",
+    "boards": "Boards",
+    "epics": "Epics",
+    "visible": "Visible planning columns"
+  },
+  "hideCompleted": "Hide completed",
+  "sort": {
+    "label": "Sort",
+    "paused": "Drag to reorder is paused",
+    "default": "Default",
+    "priority": "Priority",
+    "dueDate": "Due date"
+  },
+  "openBoard": "Open board",
+  "addBacklogItem": "Add a backlog item",
+  "collapseAll": "Collapse all",
+  "expandAll": "Expand all",
+  "newSprintName": "New sprint name",
+  "newBoardName": "New board name",
+  "newSprintHint": "New sprints default to having no start and end dates. Dates must be set before activating a sprint",
+  "newBoardHint": "A board is its own workspace with its own columns - drag items here to group them.",
+  "noOpenSprints": "No open sprints.",
+  "noBoards": "No boards yet.",
+  "createAbove": "Create one above.",
+  "askAdmin": "Ask a project admin to create one.",
+  "newEpicTitle": "New epic title",
+  "noEpics": "No epics yet.",
+  "noEpicsCanEdit": "No epics yet - create one above to start breaking down work.",
+  "removeFromEpic": "Drop here to remove the task from its epic",
+  "items_one": "{{count}} item",
+  "items_other": "{{count}} items",
+  "bucket": {
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "done": "Done",
+    "points": "{{count}} pt",
+    "allDoneItems": "All items here are complete.",
+    "allDoneTasks": "All tasks here are complete.",
+    "dropItems": "Drop items here",
+    "dropTasks": "Drop tasks here",
+    "moreActions": "More actions for {{name}}",
+    "actions": "Bucket actions",
+    "export": "Export tasks..."
+  },
+  "epic": {
+    "edit": "Edit epic",
+    "add": "Add an item to this epic",
+    "points": "{{done}}/{{total}} pts"
+  },
+  "sprint": {
+    "active": "Active",
+    "dates": "{{start}} → {{end}}",
+    "pointsDone": "{{done}}/{{total}} pts done",
+    "editSprint": "Edit sprint",
+    "editBoard": "Edit board",
+    "addToSprint": "Add an item to this sprint",
+    "addToBoard": "Add an item to this board",
+    "activate": "Activate",
+    "complete": "Complete"
+  },
+  "edit": {
+    "titleSprint": "Edit sprint",
+    "titleBoard": "Edit board",
+    "datesRequired": "Start and end dates are required before this sprint can be activated.",
+    "endBeforeStart": "The end date must be after the start date.",
+    "failed": "Could not save the sprint.",
+    "name": "Name",
+    "goal": "Goal (optional)",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "saving": "Saving…"
+  },
+  "complete": {
+    "title": "Complete “{{name}}”?",
+    "archivedSprint_one": "<b>{{count}} completed item ({{points}} pts)</b> will be archived with this sprint.",
+    "archivedSprint_other": "<b>{{count}} completed items ({{points}} pts)</b> will be archived with this sprint.",
+    "archivedBoard_one": "<b>{{count}} completed item ({{points}} pts)</b> will be archived with this board.",
+    "archivedBoard_other": "<b>{{count}} completed items ({{points}} pts)</b> will be archived with this board.",
+    "returned_one": "<b>{{count}} unfinished item ({{points}} pts)</b> will return to the backlog for re-planning.",
+    "returned_other": "<b>{{count}} unfinished items ({{points}} pts)</b> will return to the backlog for re-planning.",
+    "chip": "{{title}} ({{count}} pt)",
+    "scopeSprint": "The sprint's committed scope ({{points}} pts) is recorded for reports. This can't be undone.",
+    "scopeBoard": "The board's committed scope ({{points}} pts) is recorded for reports. This can't be undone.",
+    "completing": "Completing…",
+    "completeSprint": "Complete sprint",
+    "completeBoard": "Complete board"
+  }
+}

@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Box, Chip, IconButton, Paper, Stack, Typography } from "@mui/material";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ChatBubbleOutlinedIcon from "@mui/icons-material/ChatBubbleOutlined";
@@ -59,8 +60,11 @@ export interface BucketShellProps extends BucketProps {
   deferDragStart?: boolean;
   /** Hide the footer while collapsed (e.g. the epic add-task field). */
   hideFooterWhenCollapsed?: boolean;
-  /** Noun used in the empty-state copy ("Drop items here" / "Drop tasks here"). */
-  emptyNoun?: string;
+  /**
+   * What the empty state calls the cards ("Drop items here" / "Drop tasks here"). A kind
+   * rather than a noun, so each phrase is whole in the catalog instead of English spliced in.
+   */
+  emptyKind?: "items" | "tasks";
 }
 
 /**
@@ -72,9 +76,10 @@ export default function BucketShell({
   title, subtitle, headerAction, cards, canEdit, dragged, setDragged, onDrop, onCardClick,
   footer, maxHeight, onDropOnCard, onCardContextMenu, hideCompleted, collapsible,
   collapsed: collapsedProp, onToggleCollapse, hideTitle, sort = "default",
-  rowVariant = "default", deferDragStart, hideFooterWhenCollapsed, emptyNoun = "items",
+  rowVariant = "default", deferDragStart, hideFooterWhenCollapsed, emptyKind = "items",
 }: BucketShellProps) {
   const [over, setOver] = useState(false);
+  const { t } = useTranslation();
   const [internalCollapsed, setInternalCollapsed] = useState(false);
   const collapsed = collapsedProp ?? internalCollapsed;
   const toggleCollapse = onToggleCollapse ?? (() => setInternalCollapsed((v) => !v));
@@ -129,7 +134,7 @@ export default function BucketShell({
       sx={{
         p: 1.5,
         bgcolor: over ? "board.highlight" : "board.bucket",
-        border: (t) => (over ? `2px solid ${t.palette.primary.main}` : undefined),
+        border: (theme) => (over ? `2px solid ${theme.palette.primary.main}` : undefined),
         display: "flex",
         flexDirection: "column",
         minHeight: 0,
@@ -160,7 +165,7 @@ export default function BucketShell({
                 size="small"
                 sx={{ ml: -0.75, mt: -0.5 }}
                 onClick={toggleCollapse}
-                aria-label={collapsed ? "Expand" : "Collapse"}
+                aria-label={collapsed ? t("planning.bucket.expand") : t("planning.bucket.collapse")}
               >
                 {collapsed ? <ExpandMoreIcon fontSize="small" /> : <ExpandLessIcon fontSize="small" />}
               </IconButton>
@@ -234,7 +239,7 @@ export default function BucketShell({
                   opacity: dragged?.id === c.id ? 0.4 : 1,
                   // Match the board's marker styling: flagged -> amber, blocked -> red left stripe.
                   bgcolor: c.isFlagged ? "board.flagged" : undefined,
-                  borderLeft: (t) => (c.isBlocked ? `3px solid ${t.palette.error.main}` : undefined),
+                  borderLeft: (theme) => (c.isBlocked ? `3px solid ${theme.palette.error.main}` : undefined),
                   "&:hover": { boxShadow: 2 },
                 }}
               >
@@ -257,8 +262,8 @@ export default function BucketShell({
                   }}>
                   {c.title}
                 </Typography>
-                {(c.tags ?? []).slice(0, 3).map((t) => (
-                  <Chip key={t} size="small" variant="outlined" label={t} sx={{ height: 18, fontSize: 11 }} />
+                {(c.tags ?? []).slice(0, 3).map((tag) => (
+                  <Chip key={tag} size="small" variant="outlined" label={tag} sx={{ height: 18, fontSize: 11 }} />
                 ))}
                 {(c.tags ?? []).length > 3 && (
                   <Typography variant="caption" sx={{
@@ -281,7 +286,7 @@ export default function BucketShell({
                     }}
                   />
                 )}
-                {epicRow && c.completedAt && <Chip size="small" color="success" variant="outlined" label="Done" />}
+                {epicRow && c.completedAt && <Chip size="small" color="success" variant="outlined" label={t("planning.bucket.done")} />}
                 {!epicRow && c.commentCount > 0 && (
                   <Typography variant="caption" sx={{
                     color: "text.secondary"
@@ -290,7 +295,7 @@ export default function BucketShell({
                       {c.commentCount}
                   </Typography>
                 )}
-                {c.storyPoints != null && <Chip size="small" variant="outlined" label={`${c.storyPoints} pt`} />}
+                {c.storyPoints != null && <Chip size="small" variant="outlined" label={t("planning.bucket.points", { count: c.storyPoints })} />}
                 {c.assignedUserName && (
                   <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
                 )}
@@ -317,7 +322,9 @@ export default function BucketShell({
                 px: 0.5,
                 py: 1.5
               }}>
-              {hideCompleted && cards.length > 0 ? `All ${emptyNoun} here are complete.` : `Drop ${emptyNoun} here`}
+              {hideCompleted && cards.length > 0
+                ? emptyKind === "tasks" ? t("planning.bucket.allDoneTasks") : t("planning.bucket.allDoneItems")
+                : emptyKind === "tasks" ? t("planning.bucket.dropTasks") : t("planning.bucket.dropItems")}
             </Typography>
           )}
         </Box>

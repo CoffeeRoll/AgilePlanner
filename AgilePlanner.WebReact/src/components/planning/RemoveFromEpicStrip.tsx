@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Paper, Typography } from "@mui/material";
+import { useTranslation } from "react-i18next";
 
 /** Drop target shown while dragging an epic member: releases the card from its epic. */
 export default function RemoveFromEpicStrip({ onDropHere }: { onDropHere: () => void }) {
+  const { t } = useTranslation();
   const [over, setOver] = useState(false);
   return (
     <Paper
@@ -28,7 +30,7 @@ export default function RemoveFromEpicStrip({ onDropHere }: { onDropHere: () => 
       <Typography variant="caption" sx={{
         color: "text.secondary"
       }}>
-        Drop here to remove the task from its epic
+        {t("planning.removeFromEpic")}
       </Typography>
     </Paper>
   );
