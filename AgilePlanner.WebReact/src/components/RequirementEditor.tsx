@@ -80,7 +80,7 @@ export default function RequirementEditor({
     if (preferredTabId) setMode((m) => (m === "write" ? m : preferredTabId));
   }, [preferredTabId]);
 
-  const activeTab = mode !== "write" && mode !== "preview" ? visibleTabs.find((t) => t.id === mode) : undefined;
+  const activeTab = mode !== "write" && mode !== "preview" ? visibleTabs.find((tab) => tab.id === mode) : undefined;
 
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>

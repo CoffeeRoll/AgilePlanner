@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
@@ -65,6 +66,7 @@ export default function TestPlansPage() {
   const navigate = useNavigate();
   const { data: project } = useGetProjectQuery(projectId);
   const { data: testPlans = [], isLoading } = useGetTestPlansQuery(projectId, { skip: !projectId });
+  const { t } = useTranslation();
 
   const [createTestPlan, { isLoading: creating }] = useCreateTestPlanMutation();
   const [deleteTestPlan] = useDeleteTestPlanMutation();
@@ -73,7 +75,7 @@ export default function TestPlansPage() {
   const canEdit = canEditProject(project);
 
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
 
   // Filters / sort / view.
   const [search, setSearch] = useState("");
@@ -96,8 +98,8 @@ export default function TestPlansPage() {
   const [creatingOpen, setCreatingOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<TestPlanDto | null>(null);
 
-  const failingCount = testPlans.filter((t) => t.lastRunStatus === "failed").length;
-  const neverRunCount = testPlans.filter((t) => t.runCount === 0).length;
+  const failingCount = testPlans.filter((plan) => plan.lastRunStatus === "failed").length;
+  const neverRunCount = testPlans.filter((plan) => plan.runCount === 0).length;
 
   const shown = useMemo(
     () => filterSortPlans(testPlans, { search, status: statusFilter, lastRun: lastRunFilter, sort, descending }),
@@ -147,22 +149,22 @@ export default function TestPlansPage() {
   if (!project) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   const filtered = testPlans.length > 0 && shown.length === 0;
 
   return (
     <Box>
-      <Typography variant="h4">Test plans</Typography>
+      <Typography variant="h4">{t("testPlans.title")}</Typography>
       <Typography variant="caption" sx={{
         color: "text.secondary"
       }}>
-        Step-by-step procedures - run them and record every step's outcome.
+        {t("testPlans.intro")}
       </Typography>
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ borderBottom: 1, borderColor: "divider", mt: 1, mb: 2 }}>
-        <Tab label="Test plans" />
-        <Tab label="Step sets" />
+        <Tab label={t("testPlans.tabs.plans")} />
+        <Tab label={t("testPlans.tabs.sets")} />
       </Tabs>
 
       {tab === 1 ? (
@@ -177,7 +179,7 @@ export default function TestPlansPage() {
                 mb: 1.5
               }}>
               <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingOpen(true)}>
-                New test plan
+                {t("testPlans.new")}
               </Button>
             </Stack>
           )}
@@ -191,13 +193,13 @@ export default function TestPlansPage() {
           {isLoading ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>Loading…</Typography>
+        }}>{t("common.loading")}</Typography>
       ) : testPlans.length === 0 ? (
         <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
           <Typography sx={{
             color: "text.secondary"
           }}>
-            No test plans yet.{canEdit ? " Create the first one to start recording test procedures." : ""}
+            {canEdit ? t("testPlans.noneCanEdit") : t("testPlans.none")}
           </Typography>
         </Paper>
       ) : (
@@ -214,37 +216,37 @@ export default function TestPlansPage() {
             }}>
             <TextField
               size="small"
-              placeholder="Search plans…"
+              placeholder={t("testPlans.search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               sx={{ minWidth: 220, flex: 1 }}
             />
-            <TextField select size="small" label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} sx={{ minWidth: 150 }}>
-              <MenuItem value="">Any status</MenuItem>
+            <TextField select size="small" label={t("testPlans.filter.status")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} sx={{ minWidth: 150 }}>
+              <MenuItem value="">{t("testPlans.filter.anyStatus")}</MenuItem>
               {PLAN_STATUSES.map((s) => (
                 <MenuItem key={s.value} value={s.value}>
-                  {s.label}
+                  {t(s.labelKey)}
                 </MenuItem>
               ))}
             </TextField>
             <TextField
               select
               size="small"
-              label="Last run"
+              label={t("testPlans.filter.lastRun")}
               value={lastRunFilter}
               onChange={(e) => setLastRunFilter(e.target.value as LastRunFilter)}
               sx={{ minWidth: 140 }}
             >
-              <MenuItem value="all">Any</MenuItem>
-              <MenuItem value="passing">Passing</MenuItem>
-              <MenuItem value="failing">Failing</MenuItem>
-              <MenuItem value="never">Never run</MenuItem>
+              <MenuItem value="all">{t("testPlans.filter.anyLastRun")}</MenuItem>
+              <MenuItem value="passing">{t("testPlans.filter.passing")}</MenuItem>
+              <MenuItem value="failing">{t("testPlans.filter.failing")}</MenuItem>
+              <MenuItem value="never">{t("testPlans.filter.never")}</MenuItem>
             </TextField>
-            <TextField select size="small" label="Sort" value={sort} onChange={(e) => chooseSort(e.target.value as SortKey)} sx={{ minWidth: 150 }}>
-              <MenuItem value="updated">Recently updated</MenuItem>
-              <MenuItem value="title">Title</MenuItem>
-              <MenuItem value="lastrun">Last run</MenuItem>
-              <MenuItem value="status">Status</MenuItem>
+            <TextField select size="small" label={t("testPlans.sort.label")} value={sort} onChange={(e) => chooseSort(e.target.value as SortKey)} sx={{ minWidth: 150 }}>
+              <MenuItem value="updated">{t("testPlans.sort.updated")}</MenuItem>
+              <MenuItem value="title">{t("testPlans.sort.title")}</MenuItem>
+              <MenuItem value="lastrun">{t("testPlans.sort.lastRun")}</MenuItem>
+              <MenuItem value="status">{t("testPlans.sort.status")}</MenuItem>
             </TextField>
             <Box sx={{ flexGrow: 1 }} />
             <ToggleButtonGroup
@@ -252,15 +254,15 @@ export default function TestPlansPage() {
               exclusive
               value={view}
               onChange={(_, v) => v && setViewMode(v)}
-              aria-label="View mode"
+              aria-label={t("testPlans.view.label")}
             >
-              <ToggleButton value="table" aria-label="Table view">
-                <Tooltip title="Table view">
+              <ToggleButton value="table" aria-label={t("testPlans.view.table")}>
+                <Tooltip title={t("testPlans.view.table")}>
                   <ViewListIcon fontSize="small" />
                 </Tooltip>
               </ToggleButton>
-              <ToggleButton value="cards" aria-label="Card view">
-                <Tooltip title="Card view">
+              <ToggleButton value="cards" aria-label={t("testPlans.view.cards")}>
+                <Tooltip title={t("testPlans.view.cards")}>
                   <ViewModuleIcon fontSize="small" />
                 </Tooltip>
               </ToggleButton>
@@ -279,7 +281,7 @@ export default function TestPlansPage() {
             <Typography variant="body2" sx={{
               color: "text.secondary"
             }}>
-              {testPlans.length} plan{testPlans.length === 1 ? "" : "s"}
+              {t("testPlans.count", { count: testPlans.length })}
             </Typography>
             <Typography
               variant="body2"
@@ -287,7 +289,7 @@ export default function TestPlansPage() {
               sx={{ cursor: "pointer" }}
               onClick={() => setLastRunFilter(lastRunFilter === "failing" ? "all" : "failing")}
             >
-              {failingCount} failing
+              {t("testPlans.health.failing", { count: failingCount })}
             </Typography>
             <Typography
               variant="body2"
@@ -296,7 +298,7 @@ export default function TestPlansPage() {
                 color: "text.secondary",
                 cursor: "pointer"
               }}>
-              {neverRunCount} never run
+              {t("testPlans.health.neverRun", { count: neverRunCount })}
             </Typography>
           </Stack>
 
@@ -305,7 +307,7 @@ export default function TestPlansPage() {
               <Typography gutterBottom sx={{
                 color: "text.secondary"
               }}>
-                No plans match these filters.
+                {t("testPlans.noMatch")}
               </Typography>
               <Button
                 size="small"
@@ -315,7 +317,7 @@ export default function TestPlansPage() {
                   setLastRunFilter("all");
                 }}
               >
-                Clear filters
+                {t("testPlans.clearFilters")}
               </Button>
             </Paper>
           ) : view === "cards" ? (
@@ -337,12 +339,12 @@ export default function TestPlansPage() {
               <Table size="small" sx={{ minWidth: 760 }}>
                 <TableHead>
                   <TableRow>
-                    {sortHeader("ref", "Ref")}
-                    {sortHeader("title", "Title")}
-                    {sortHeader("status", "Status")}
-                    {sortHeader("steps", "Steps", "right")}
-                    {sortHeader("lastrun", "Last run")}
-                    {sortHeader("updated", "Updated")}
+                    {sortHeader("ref", t("testPlans.columns.ref"))}
+                    {sortHeader("title", t("testPlans.columns.title"))}
+                    {sortHeader("status", t("testPlans.columns.status"))}
+                    {sortHeader("steps", t("testPlans.columns.steps"), "right")}
+                    {sortHeader("lastrun", t("testPlans.columns.lastRun"))}
+                    {sortHeader("updated", t("testPlans.columns.updated"))}
                     {canEdit && <TableCell />}
                   </TableRow>
                 </TableHead>
@@ -369,12 +371,11 @@ export default function TestPlansPage() {
 
       <ConfirmDeleteDialog
         open={confirmDelete != null}
-        title="Delete test plan?"
+        title={t("testPlans.delete.title")}
         onCancel={() => setConfirmDelete(null)}
         onConfirm={doDelete}
       >
-        {confirmDelete?.refCode} “{confirmDelete?.title}” will be removed. Its past runs are kept as a
-        historical record.
+        {t("testPlans.delete.body", { ref: confirmDelete?.refCode, title: confirmDelete?.title })}
       </ConfirmDeleteDialog>
         </>
       )}
@@ -397,6 +398,7 @@ function PlanCard({
   onViewRuns: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const closeMenu = () => setMenuAnchor(null);
   const status = planStatusInfo(plan.status);
@@ -430,7 +432,7 @@ function PlanCard({
             WebkitBoxOrient: "vertical",
             overflow: "hidden"
           }}>
-          {desc || "No description yet."}
+          {desc || t("testPlans.noDescription")}
         </Typography>
         <Stack
           direction="row"
@@ -445,34 +447,34 @@ function PlanCard({
           <Typography variant="caption" sx={{
             color: "text.secondary"
           }}>
-            {plan.stepCount} step{plan.stepCount === 1 ? "" : "s"}
+            {t("testPlans.steps", { count: plan.stepCount })}
           </Typography>
         </Stack>
         <Typography variant="caption" sx={{
           color: "text.secondary"
         }}>
           {plan.lastRunStatus && plan.lastRunAt
-            ? `${runStatusInfo(plan.lastRunStatus).label} · ${timeAgo(plan.lastRunAt)}`
-            : "Never run"}
+            ? t("testPlans.lastRun", { status: runStatusInfo(plan.lastRunStatus).label, when: timeAgo(plan.lastRunAt) })
+            : t("testPlans.neverRun")}
         </Typography>
       </CardContent>
       <CardActions sx={{ justifyContent: "space-between" }}>
         {canEdit ? (
-          <Tooltip title={plan.stepCount === 0 ? "Add steps before running" : ""}>
+          <Tooltip title={plan.stepCount === 0 ? t("testPlans.addStepsFirst") : ""}>
             <span>
               <Button size="small" color="success" startIcon={<PlayArrowIcon />} disabled={plan.stepCount === 0} onClick={onRun}>
-                Run
+                {t("testPlans.actions.run")}
               </Button>
             </span>
           </Tooltip>
         ) : (
           <Button size="small" onClick={onOpen}>
-            View
+            {t("testPlans.actions.view")}
           </Button>
         )}
         {canEdit && (
           <>
-            <IconButton size="small" aria-label="More actions" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+            <IconButton size="small" aria-label={t("testPlans.actions.more")} onClick={(e) => setMenuAnchor(e.currentTarget)}>
               <MoreVertIcon fontSize="small" />
             </IconButton>
             <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
@@ -482,7 +484,7 @@ function PlanCard({
                   onOpen();
                 }}
               >
-                Edit
+                {t("testPlans.actions.edit")}
               </MenuItem>
               <MenuItem
                 onClick={() => {
@@ -490,7 +492,7 @@ function PlanCard({
                   onViewRuns();
                 }}
               >
-                View runs
+                {t("testPlans.actions.viewRuns")}
               </MenuItem>
               <MenuItem
                 onClick={() => {
@@ -499,7 +501,7 @@ function PlanCard({
                 }}
                 sx={{ color: "error.main" }}
               >
-                Delete
+                {t("common.delete")}
               </MenuItem>
             </Menu>
           </>
@@ -524,6 +526,7 @@ function PlanTableRow({
   onViewRuns: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const closeMenu = () => setMenuAnchor(null);
   const status = planStatusInfo(plan.status);
@@ -554,7 +557,7 @@ function PlanTableRow({
           <Typography variant="caption" sx={{
             color: "text.secondary"
           }}>
-            Never run
+            {t("testPlans.neverRun")}
           </Typography>
         )}
       </TableCell>
@@ -567,14 +570,14 @@ function PlanTableRow({
       </TableCell>
       {canEdit && (
         <TableCell align="right" sx={{ whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
-          <Tooltip title={plan.stepCount === 0 ? "Add steps before running" : "Run"}>
+          <Tooltip title={plan.stepCount === 0 ? t("testPlans.addStepsFirst") : t("testPlans.actions.run")}>
             <span>
-              <IconButton size="small" color="success" disabled={plan.stepCount === 0} onClick={onRun} aria-label="Run">
+              <IconButton size="small" color="success" disabled={plan.stepCount === 0} onClick={onRun} aria-label={t("testPlans.actions.run")}>
                 <PlayArrowIcon fontSize="small" />
               </IconButton>
             </span>
           </Tooltip>
-          <IconButton size="small" aria-label="More actions" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+          <IconButton size="small" aria-label={t("testPlans.actions.more")} onClick={(e) => setMenuAnchor(e.currentTarget)}>
             <MoreVertIcon fontSize="small" />
           </IconButton>
           <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
@@ -584,7 +587,7 @@ function PlanTableRow({
                 onOpen();
               }}
             >
-              Edit
+              {t("testPlans.actions.edit")}
             </MenuItem>
             <MenuItem
               onClick={() => {
@@ -592,7 +595,7 @@ function PlanTableRow({
                 onViewRuns();
               }}
             >
-              View runs
+              {t("testPlans.actions.viewRuns")}
             </MenuItem>
             <MenuItem
               onClick={() => {
@@ -601,7 +604,7 @@ function PlanTableRow({
               }}
               sx={{ color: "error.main" }}
             >
-              Delete
+              {t("common.delete")}
             </MenuItem>
           </Menu>
         </TableCell>
@@ -623,6 +626,7 @@ function CreatePlanDialog({
 }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const { t } = useTranslation();
 
   // Start blank each time the dialog opens.
   useEffect(() => {
@@ -634,7 +638,7 @@ function CreatePlanDialog({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>New test plan</DialogTitle>
+      <DialogTitle>{t("testPlans.new")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{
           mt: 0.5
@@ -642,7 +646,7 @@ function CreatePlanDialog({
           <TextField
             autoFocus
             size="small"
-            label="Title"
+            label={t("testPlans.fields.title")}
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -652,8 +656,8 @@ function CreatePlanDialog({
           />
           <TextField
             size="small"
-            label="Description"
-            placeholder="Purpose & preconditions (optional)"
+            label={t("testPlans.fields.description")}
+            placeholder={t("testPlans.create.descriptionHint")}
             multiline
             minRows={2}
             value={description}
@@ -662,9 +666,9 @@ function CreatePlanDialog({
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{t("common.cancel")}</Button>
         <Button variant="contained" disabled={busy || !title.trim()} onClick={() => onCreate(title, description)}>
-          Create
+          {t("testPlans.create.submit")}
         </Button>
       </DialogActions>
     </Dialog>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Box,
   Button,
@@ -62,6 +63,7 @@ export function StepRow({
   onDelete: () => void;
   onPickImage: (file?: File) => void;
 }) {
+  const { t } = useTranslation();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const close = () => setMenuAnchor(null);
   const act = (fn: () => void) => () => {
@@ -87,8 +89,8 @@ export function StepRow({
   return (
     <TableRow>
       <TableCell sx={{ verticalAlign: "top", pt: 1.5, color: "text.secondary" }}>{stepNo}</TableCell>
-      <TableCell sx={{ verticalAlign: "top", minWidth: 200 }}>{cell(step.description, (v) => onPatch({ description: v }), "What to do")}</TableCell>
-      <TableCell sx={{ verticalAlign: "top", minWidth: 200 }}>{cell(step.expectedResult, (v) => onPatch({ expectedResult: v }), "What should happen")}</TableCell>
+      <TableCell sx={{ verticalAlign: "top", minWidth: 200 }}>{cell(step.description, (v) => onPatch({ description: v }), t("testPlans.grid.doPlaceholder"))}</TableCell>
+      <TableCell sx={{ verticalAlign: "top", minWidth: 200 }}>{cell(step.expectedResult, (v) => onPatch({ expectedResult: v }), t("testPlans.grid.expectPlaceholder"))}</TableCell>
       <TableCell sx={{ verticalAlign: "top", minWidth: 140 }}>{cell(step.notes, (v) => onPatch({ notes: v }), "-")}</TableCell>
       <TableCell sx={{ verticalAlign: "top" }}>
         {step.imageDataUrl ? (
@@ -98,18 +100,18 @@ export function StepRow({
             <Box
               component="img"
               src={step.imageDataUrl}
-              alt={`Step ${index + 1}`}
+              alt={t("testPlans.stepImage", { number: index + 1 })}
               sx={{ maxWidth: 100, maxHeight: 72, borderRadius: 1, border: 1, borderColor: "divider" }}
             />
             {canEdit && (
               <Button size="small" color="inherit" onClick={() => onPatch({ imageDataUrl: null })}>
-                Remove
+                {t("testPlans.grid.removeImage")}
               </Button>
             )}
           </Stack>
         ) : (
           canEdit && (
-            <Tooltip title="Add image">
+            <Tooltip title={t("testPlans.grid.addImage")}>
               <IconButton component="label" size="small">
                 <AddPhotoAlternateIcon fontSize="small" />
                 <input
@@ -128,33 +130,33 @@ export function StepRow({
       </TableCell>
       {canEdit && (
         <TableCell sx={{ verticalAlign: "top", whiteSpace: "nowrap" }}>
-          <IconButton size="small" title="Move up" disabled={index === 0} onClick={() => onMove(index - 1)}>
+          <IconButton size="small" title={t("testPlans.grid.moveUp")} disabled={index === 0} onClick={() => onMove(index - 1)}>
             <ArrowUpwardIcon fontSize="inherit" />
           </IconButton>
-          <IconButton size="small" title="Move down" disabled={index === count - 1} onClick={() => onMove(index + 1)}>
+          <IconButton size="small" title={t("testPlans.grid.moveDown")} disabled={index === count - 1} onClick={() => onMove(index + 1)}>
             <ArrowDownwardIcon fontSize="inherit" />
           </IconButton>
-          <IconButton size="small" title="More..." onClick={(e) => setMenuAnchor(e.currentTarget)}>
+          <IconButton size="small" title={t("testPlans.grid.more")} onClick={(e) => setMenuAnchor(e.currentTarget)}>
             <MoreVertIcon fontSize="inherit" />
           </IconButton>
           <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={close}>
-            <MenuItem onClick={act(() => onInsertBlank(index))}>Insert step above</MenuItem>
-            <MenuItem onClick={act(() => onInsertBlank(index + 1))}>Insert step below</MenuItem>
+            <MenuItem onClick={act(() => onInsertBlank(index))}>{t("testPlans.grid.insertStepAbove")}</MenuItem>
+            <MenuItem onClick={act(() => onInsertBlank(index + 1))}>{t("testPlans.grid.insertStepBelow")}</MenuItem>
             {onInsertSet && <Divider />}
             {onInsertSet && (
               <MenuItem disabled={!hasLibrary} onClick={act(() => onInsertSet(index))}>
-                Insert set above...
+                {t("testPlans.grid.insertSetAbove")}
               </MenuItem>
             )}
             {onInsertSet && (
               <MenuItem disabled={!hasLibrary} onClick={act(() => onInsertSet(index + 1))}>
-                Insert set below...
+                {t("testPlans.grid.insertSetBelow")}
               </MenuItem>
             )}
-            {onSaveToLibrary && <MenuItem onClick={act(onSaveToLibrary)}>Save step to library...</MenuItem>}
+            {onSaveToLibrary && <MenuItem onClick={act(onSaveToLibrary)}>{t("testPlans.grid.saveToLibrary")}</MenuItem>}
             <Divider />
             <MenuItem onClick={act(onDelete)} sx={{ color: "error.main" }}>
-              Delete step
+              {t("testPlans.grid.deleteStep")}
             </MenuItem>
           </Menu>
         </TableCell>
@@ -190,6 +192,7 @@ export function RefSetHeaderRow({
   onDetach: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const close = () => setMenuAnchor(null);
   const act = (fn: () => void) => () => {
@@ -219,46 +222,46 @@ export function RefSetHeaderRow({
               <Typography variant="caption" sx={{
                 color: "text.secondary"
               }}>
-                {setStepCount} step{setStepCount === 1 ? "" : "s"}
+                {t("testPlans.steps", { count: setStepCount })}
               </Typography>
             </>
           ) : (
             <Typography color="error" variant="body2">
-              Referenced set was deleted
+              {t("testPlans.grid.setDeleted")}
             </Typography>
           )}
-          <Tooltip title="Read-only - edits to this set apply to every plan that uses it.">
-            <Chip size="small" color="secondary" variant="outlined" label="Referenced" />
+          <Tooltip title={t("testPlans.grid.referencedHint")}>
+            <Chip size="small" color="secondary" variant="outlined" label={t("testPlans.grid.referenced")} />
           </Tooltip>
         </Stack>
       </TableCell>
       {canEdit && (
         <TableCell sx={{ verticalAlign: "top", whiteSpace: "nowrap" }}>
-          <IconButton size="small" title="Move up" disabled={entryIndex === 0} onClick={() => onMove(entryIndex - 1)}>
+          <IconButton size="small" title={t("testPlans.grid.moveUp")} disabled={entryIndex === 0} onClick={() => onMove(entryIndex - 1)}>
             <ArrowUpwardIcon fontSize="inherit" />
           </IconButton>
-          <IconButton size="small" title="Move down" disabled={entryIndex === count - 1} onClick={() => onMove(entryIndex + 1)}>
+          <IconButton size="small" title={t("testPlans.grid.moveDown")} disabled={entryIndex === count - 1} onClick={() => onMove(entryIndex + 1)}>
             <ArrowDownwardIcon fontSize="inherit" />
           </IconButton>
-          <IconButton size="small" title="More…" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+          <IconButton size="small" title={t("testPlans.grid.more")} onClick={(e) => setMenuAnchor(e.currentTarget)}>
             <MoreVertIcon fontSize="inherit" />
           </IconButton>
           <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={close}>
-            <MenuItem onClick={act(() => onInsertBlank(entryIndex))}>Insert step above</MenuItem>
-            <MenuItem onClick={act(() => onInsertBlank(entryIndex + 1))}>Insert step below</MenuItem>
+            <MenuItem onClick={act(() => onInsertBlank(entryIndex))}>{t("testPlans.grid.insertStepAbove")}</MenuItem>
+            <MenuItem onClick={act(() => onInsertBlank(entryIndex + 1))}>{t("testPlans.grid.insertStepBelow")}</MenuItem>
             <Divider />
             <MenuItem disabled={!hasLibrary} onClick={act(() => onInsertSet(entryIndex))}>
-              Insert set above…
+              {t("testPlans.grid.insertSetAbove")}
             </MenuItem>
             <MenuItem disabled={!hasLibrary} onClick={act(() => onInsertSet(entryIndex + 1))}>
-              Insert set below…
+              {t("testPlans.grid.insertSetBelow")}
             </MenuItem>
             <MenuItem disabled={!template} onClick={act(onDetach)}>
-              Detach into editable steps
+              {t("testPlans.grid.detach")}
             </MenuItem>
             <Divider />
             <MenuItem onClick={act(onDelete)} sx={{ color: "error.main" }}>
-              Remove set
+              {t("testPlans.grid.removeSet")}
             </MenuItem>
           </Menu>
         </TableCell>
@@ -269,6 +272,7 @@ export function RefSetHeaderRow({
 
 /** A read-only step belonging to a referenced set. */
 export function RefStepRow({ step, stepNo, canEdit }: { step: DraftStep; stepNo: number; canEdit: boolean }) {
+  const { t } = useTranslation();
   return (
     <TableRow sx={{ bgcolor: "action.hover" }}>
       <TableCell sx={{ verticalAlign: "top", pt: 1.25, color: "text.secondary" }}>{stepNo}</TableCell>
@@ -302,7 +306,7 @@ export function RefStepRow({ step, stepNo, canEdit }: { step: DraftStep; stepNo:
           <Box
             component="img"
             src={step.imageDataUrl}
-            alt={`Step ${stepNo}`}
+            alt={t("testPlans.stepImage", { number: stepNo })}
             sx={{ maxWidth: 88, maxHeight: 64, borderRadius: 1, border: 1, borderColor: "divider" }}
           />
         )}
@@ -328,6 +332,7 @@ export default function StepsGrid({
   canEdit: boolean;
   onError: (e: unknown) => void;
 }) {
+  const { t } = useTranslation();
   const patch = (index: number, p: Partial<DraftStep>) => onChange(steps.map((s, j) => (j === index ? { ...s, ...p } : s)));
   const move = (index: number, to: number) => {
     if (to < 0 || to >= steps.length) return;
@@ -355,7 +360,7 @@ export default function StepsGrid({
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>
-          No steps yet.{canEdit ? " Add one below." : ""}
+          {canEdit ? t("testPlans.grid.noneCanEdit") : t("testPlans.grid.none")}
         </Typography>
       ) : (
         <Box sx={{ overflowX: "auto" }}>
@@ -363,10 +368,10 @@ export default function StepsGrid({
             <TableHead>
               <TableRow>
                 <TableCell sx={{ width: 40 }}>#</TableCell>
-                <TableCell>Step</TableCell>
-                <TableCell>Expected result</TableCell>
-                <TableCell>Notes</TableCell>
-                <TableCell sx={{ width: 120 }}>Image</TableCell>
+                <TableCell>{t("testPlans.grid.columns.step")}</TableCell>
+                <TableCell>{t("testPlans.grid.columns.expected")}</TableCell>
+                <TableCell>{t("testPlans.grid.columns.notes")}</TableCell>
+                <TableCell sx={{ width: 120 }}>{t("testPlans.grid.columns.image")}</TableCell>
                 {canEdit && <TableCell sx={{ width: 96 }} />}
               </TableRow>
             </TableHead>
@@ -392,7 +397,7 @@ export default function StepsGrid({
       )}
       {canEdit && (
         <Button size="small" startIcon={<AddIcon />} onClick={() => insertAt(steps.length)} sx={{ mt: 1 }}>
-          Add step
+          {t("testPlans.grid.addStep")}
         </Button>
       )}
     </>

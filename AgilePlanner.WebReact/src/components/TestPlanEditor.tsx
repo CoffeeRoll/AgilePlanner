@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
@@ -69,6 +70,7 @@ export default function TestPlanEditor({
   onDelete: () => void;
 }) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   // The list omits steps (they carry images); the editor fetches the full plan.
   const { data: full } = useGetTestPlanQuery(plan.id);
   const { data: runs = [] } = useGetTestRunsQuery({ testPlanId: plan.id });
@@ -120,7 +122,7 @@ export default function TestPlanEditor({
         rows.push({ kind: "inline", entryIndex, stepNo: no, step: entry });
         return;
       }
-      const template = library.find((t) => t.id === entry.templateId);
+      const template = library.find((set) => set.id === entry.templateId);
       const setSteps = template ? parseSetSteps(template.stepsJson) : [];
       rows.push({ kind: "ref-header", entryIndex, template, setStepCount: setSteps.length });
       setSteps.forEach((s, j) => {
@@ -137,7 +139,7 @@ export default function TestPlanEditor({
   const expandForLibrary = (entries: DraftStep[]): DraftStep[] =>
     entries.flatMap((s) => {
       if (s.templateId == null) return [s];
-      const tpl = library.find((t) => t.id === s.templateId);
+      const tpl = library.find((set) => set.id === s.templateId);
       return tpl ? parseSetSteps(tpl.stepsJson) : [];
     });
 
@@ -238,7 +240,7 @@ export default function TestPlanEditor({
   if (!full) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   return (
@@ -255,7 +257,7 @@ export default function TestPlanEditor({
           <TextField
             fullWidth
             size="small"
-            label="Title"
+            label={t("testPlans.fields.title")}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             disabled={!canEdit}
@@ -264,7 +266,7 @@ export default function TestPlanEditor({
           <TextField
             select
             size="small"
-            label="Status"
+            label={t("testPlans.fields.status")}
             value={status}
             onChange={(e) => setStatus(e.target.value)}
             disabled={!canEdit}
@@ -272,12 +274,12 @@ export default function TestPlanEditor({
           >
             {PLAN_STATUSES.map((s) => (
               <MenuItem key={s.value} value={s.value}>
-                {s.label}
+                {t(s.labelKey)}
               </MenuItem>
             ))}
           </TextField>
           {canEdit && (
-            <Tooltip title={effectiveCount === 0 ? "Add steps before running" : dirty ? "Save your changes first" : ""}>
+            <Tooltip title={effectiveCount === 0 ? t("testPlans.addStepsFirst") : dirty ? t("testPlans.editor.saveFirst") : ""}>
               <span>
                 <Button
                   variant="outlined"
@@ -286,7 +288,7 @@ export default function TestPlanEditor({
                   disabled={starting || effectiveCount === 0 || dirty}
                   onClick={run}
                 >
-                  Run
+                  {t("testPlans.actions.run")}
                 </Button>
               </span>
             </Tooltip>
@@ -297,7 +299,7 @@ export default function TestPlanEditor({
           fullWidth
           multiline
           minRows={2}
-          label="Purpose & preconditions (markdown)"
+          label={t("testPlans.editor.body")}
           value={body}
           onChange={(e) => setBody(e.target.value)}
           disabled={!canEdit}
@@ -308,7 +310,7 @@ export default function TestPlanEditor({
           alignItems: "center"
         }}>
           <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
-            Steps
+            {t("testPlans.editor.steps")}
           </Typography>
           {canEdit && effectiveCount > 0 && (
             <Button
@@ -316,7 +318,7 @@ export default function TestPlanEditor({
               startIcon={<BookmarksIcon />}
               onClick={() => setSaving({ steps: expandForLibrary(steps), name: title.trim() })}
             >
-              Save all as set
+              {t("testPlans.editor.saveAllAsSet")}
             </Button>
           )}
         </Stack>
@@ -325,7 +327,7 @@ export default function TestPlanEditor({
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            No steps yet.{canEdit ? " Add one below, or insert a reusable set." : ""}
+            {canEdit ? t("testPlans.editor.noneCanEdit") : t("testPlans.editor.none")}
           </Typography>
         ) : (
           <Box sx={{ overflowX: "auto" }}>
@@ -333,10 +335,10 @@ export default function TestPlanEditor({
               <TableHead>
                 <TableRow>
                   <TableCell sx={{ width: 40 }}>#</TableCell>
-                  <TableCell>Step</TableCell>
-                  <TableCell>Expected result</TableCell>
-                  <TableCell>Notes</TableCell>
-                  <TableCell sx={{ width: 120 }}>Image</TableCell>
+                  <TableCell>{t("testPlans.grid.columns.step")}</TableCell>
+                  <TableCell>{t("testPlans.grid.columns.expected")}</TableCell>
+                  <TableCell>{t("testPlans.grid.columns.notes")}</TableCell>
+                  <TableCell sx={{ width: 120 }}>{t("testPlans.grid.columns.image")}</TableCell>
                   {canEdit && <TableCell sx={{ width: 96 }} />}
                 </TableRow>
               </TableHead>
@@ -399,10 +401,10 @@ export default function TestPlanEditor({
             flexWrap: "wrap"
           }}>
             <Button size="small" startIcon={<AddIcon />} onClick={() => insertAt(steps.length)}>
-              Add step
+              {t("testPlans.grid.addStep")}
             </Button>
             <Button size="small" startIcon={<BookmarksIcon />} onClick={() => setPickerAt(steps.length)}>
-              Insert set
+              {t("testPlans.editor.insertSet")}
             </Button>
           </Stack>
         )}
@@ -412,10 +414,10 @@ export default function TestPlanEditor({
             justifyContent: "space-between"
           }}>
             <Button color="error" size="small" startIcon={<DeleteOutlineIcon />} onClick={() => setConfirmingDelete(true)}>
-              Delete
+              {t("common.delete")}
             </Button>
             <Button variant="contained" disabled={busy || !dirty || !title.trim()} onClick={() => void save()}>
-              {busy ? "Saving…" : "Save"}
+              {busy ? t("testPlans.saving") : t("common.save")}
             </Button>
           </Stack>
         )}
@@ -426,11 +428,11 @@ export default function TestPlanEditor({
           alignItems: "center"
         }}>
           <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
-            Recent runs
+            {t("testPlans.editor.recentRuns")}
           </Typography>
           {runs.length > 0 && (
             <Button size="small" onClick={() => navigate(`/projects/${plan.projectId}/testplans/${plan.id}/runs`)}>
-              View all runs ({runs.length}) →
+              {t("testPlans.editor.viewAllRuns", { count: runs.length })}
             </Button>
           )}
         </Stack>
@@ -438,7 +440,7 @@ export default function TestPlanEditor({
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            Never run.{canEdit ? " Save the plan, then click Run to execute it step by step." : ""}
+            {canEdit ? t("testPlans.editor.neverRunCanEdit") : t("testPlans.editor.neverRun")}
           </Typography>
         ) : (
           <List dense disablePadding>
@@ -465,22 +467,21 @@ export default function TestPlanEditor({
         )}
 
         <Divider />
-        <Typography variant="subtitle1">References</Typography>
+        <Typography variant="subtitle1">{t("testPlans.editor.references")}</Typography>
         <Typography
           variant="caption"
           sx={{
             color: "text.secondary",
             mt: -1.5
           }}>
-          Link the requirements this plan verifies and the work items / PRs it exercises.
+          {t("testPlans.editor.referencesHint")}
         </Typography>
         <ReferencesPanel subject="testplans" subjectId={full.id} projectId={full.projectId} readOnly={!canEdit} />
 
         <Typography variant="caption" sx={{
           color: "text.secondary"
         }}>
-          Created {formatDate(full.createdAt)} by {full.createdByName} · Work items can
-          reference this as {full.refCode}, and each run as its RUN-n ref.
+          {t("testPlans.editor.created", { date: formatDate(full.createdAt), name: full.createdByName, ref: full.refCode })}
         </Typography>
       </Stack>
 
@@ -508,14 +509,14 @@ export default function TestPlanEditor({
 
       <ConfirmDeleteDialog
         open={confirmingDelete}
-        title="Delete test plan?"
+        title={t("testPlans.delete.title")}
         onCancel={() => setConfirmingDelete(false)}
         onConfirm={() => {
           setConfirmingDelete(false);
           onDelete();
         }}
       >
-        {full.refCode} “{title}” will be removed. Its past runs are kept as a historical record.
+        {t("testPlans.delete.body", { ref: full.refCode, title })}
       </ConfirmDeleteDialog>
     </Paper>
   );
@@ -535,15 +536,16 @@ function SetPickerDialog({
   onClose: () => void;
   onInsert: (template: TestStepTemplateDto, mode: "copy" | "reference") => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Insert a reusable set</DialogTitle>
+      <DialogTitle>{t("testPlans.picker.title")}</DialogTitle>
       <DialogContent>
         {library.length === 0 ? (
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            No sets yet. Save a step (or a whole plan's steps) to the library to reuse it here.
+            {t("testPlans.picker.none")}
           </Typography>
         ) : (
           <>
@@ -553,25 +555,24 @@ function SetPickerDialog({
                 color: "text.secondary",
                 mb: 1.5
               }}>
-              <b>Copy in</b> adds editable steps you can change per plan. <b>Reference</b> links the set -
-              its steps stay read-only here and any later edits to the set apply to every plan that uses it.
+              <Trans i18nKey="testPlans.picker.explain" components={{ b: <b /> }} />
             </Typography>
             <List disablePadding>
-              {library.map((t) => {
-                const count = parseSetSteps(t.stepsJson).length;
+              {library.map((set) => {
+                const count = parseSetSteps(set.stepsJson).length;
                 return (
                   <ListItem
-                    key={t.id}
+                    key={set.id}
                     disableGutters
                     secondaryAction={
                       <Stack direction="row" spacing={1} sx={{
                         alignItems: "center"
                       }}>
-                        <Button size="small" onClick={() => onInsert(t, "copy")}>
-                          Copy in
+                        <Button size="small" onClick={() => onInsert(set, "copy")}>
+                          {t("testPlans.picker.copyIn")}
                         </Button>
-                        <Button size="small" variant="outlined" onClick={() => onInsert(t, "reference")}>
-                          Reference
+                        <Button size="small" variant="outlined" onClick={() => onInsert(set, "reference")}>
+                          {t("testPlans.picker.reference")}
                         </Button>
                       </Stack>
                     }
@@ -581,14 +582,14 @@ function SetPickerDialog({
                         <Stack direction="row" spacing={1} sx={{
                           alignItems: "center"
                         }}>
-                          <Chip size="small" variant="outlined" label={t.refCode} />
+                          <Chip size="small" variant="outlined" label={set.refCode} />
                           <Typography sx={{
                             fontWeight: 600
-                          }}>{t.name}</Typography>
+                          }}>{set.name}</Typography>
                           <Typography variant="caption" sx={{
                             color: "text.secondary"
                           }}>
-                            {count} step{count === 1 ? "" : "s"}
+                            {t("testPlans.steps", { count })}
                           </Typography>
                         </Stack>
                       }
@@ -601,7 +602,7 @@ function SetPickerDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={onClose}>{t("testPlans.close")}</Button>
       </DialogActions>
     </Dialog>
   );
@@ -622,13 +623,14 @@ function SaveSetDialog({
   onSave: (name: string) => void;
 }) {
   const [name, setName] = useState(initialName);
+  const { t } = useTranslation();
   useEffect(() => {
     if (open) setName(initialName);
   }, [open, initialName]);
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Save as reusable set</DialogTitle>
+      <DialogTitle>{t("testPlans.saveSet.title")}</DialogTitle>
       <DialogContent>
         <Typography
           variant="body2"
@@ -636,14 +638,14 @@ function SaveSetDialog({
             color: "text.secondary",
             mb: 2
           }}>
-          Saves {count} step{count === 1 ? "" : "s"} to the project's library for reuse in any test plan.
+          {t("testPlans.saveSet.body", { count })}
         </Typography>
         <TextField
           autoFocus
           fullWidth
           size="small"
-          label="Set name"
-          placeholder="e.g. Log in as admin"
+          label={t("testPlans.sets.name")}
+          placeholder={t("testPlans.sets.namePlaceholder")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
@@ -652,9 +654,9 @@ function SaveSetDialog({
         />
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{t("common.cancel")}</Button>
         <Button variant="contained" disabled={!name.trim()} onClick={() => onSave(name)}>
-          Save set
+          {t("testPlans.saveSet.submit")}
         </Button>
       </DialogActions>
     </Dialog>

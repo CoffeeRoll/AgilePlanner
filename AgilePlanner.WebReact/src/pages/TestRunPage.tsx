@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import {
   Alert,
@@ -45,6 +46,7 @@ export default function TestRunPage() {
 
   const [updateRun, { isLoading: savingRun }] = useUpdateTestRunMutation();
   const [updateStep] = useUpdateTestRunStepMutation();
+  const { t } = useTranslation();
 
   const canEditProj = canEditProject(project);
   // Reopening rewrites a finished record, so it's an admin-only escape hatch (the API
@@ -55,7 +57,7 @@ export default function TestRunPage() {
   const [notes, setNotes] = useState("");
   const [confirmReopen, setConfirmReopen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong.");
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : t("common.error"));
 
   useEffect(() => {
     if (run) {
@@ -67,7 +69,7 @@ export default function TestRunPage() {
   if (!project || !run) return (
     <Typography sx={{
       color: "text.secondary"
-    }}>Loading…</Typography>
+    }}>{t("common.loading")}</Typography>
   );
 
   // A finished run is a record of what happened, not a worksheet: once it has an outcome
@@ -117,7 +119,7 @@ export default function TestRunPage() {
           component={RouterLink}
           to={`/projects/${projectId}/testplans`}
         >
-          Test plans
+          {t("testPlans.title")}
         </Button>
       </Stack>
       <Stack
@@ -137,8 +139,13 @@ export default function TestRunPage() {
         <Typography variant="caption" sx={{
           color: "text.secondary"
         }}>
-          Started {formatDate(run.startedAt, "dateTime")} by {run.createdByName}
-          {run.completedAt ? ` · completed ${formatDate(run.completedAt, "dateTime")}` : ""}
+          {run.completedAt
+            ? t("testPlans.run.startedCompleted", {
+                date: formatDate(run.startedAt, "dateTime"),
+                name: run.createdByName,
+                completed: formatDate(run.completedAt, "dateTime"),
+              })
+            : t("testPlans.run.started", { date: formatDate(run.startedAt, "dateTime"), name: run.createdByName })}
         </Typography>
       </Stack>
 
@@ -153,7 +160,7 @@ export default function TestRunPage() {
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>
-          This run has no steps - the plan had none when the run started.
+          {t("testPlans.run.noSteps")}
         </Typography>
       ) : (
         <Box sx={{ overflowX: "auto" }}>
@@ -161,11 +168,11 @@ export default function TestRunPage() {
             <TableHead>
               <TableRow>
                 <TableCell sx={{ width: 40 }}>#</TableCell>
-                <TableCell>Step</TableCell>
-                <TableCell>Expected result</TableCell>
-                <TableCell sx={{ width: 100 }}>Image</TableCell>
-                <TableCell sx={{ width: 160 }}>Result</TableCell>
-                <TableCell>Notes / actual result</TableCell>
+                <TableCell>{t("testPlans.grid.columns.step")}</TableCell>
+                <TableCell>{t("testPlans.grid.columns.expected")}</TableCell>
+                <TableCell sx={{ width: 100 }}>{t("testPlans.grid.columns.image")}</TableCell>
+                <TableCell sx={{ width: 160 }}>{t("testPlans.run.columns.result")}</TableCell>
+                <TableCell>{t("testPlans.run.columns.notes")}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -192,7 +199,7 @@ export default function TestRunPage() {
                       <Box
                         component="img"
                         src={step.imageDataUrl}
-                        alt={`Step ${i + 1}`}
+                        alt={t("testPlans.stepImage", { number: i + 1 })}
                         sx={{ maxWidth: 88, maxHeight: 72, borderRadius: 1, border: 1, borderColor: "divider" }}
                       />
                     )}
@@ -204,12 +211,12 @@ export default function TestRunPage() {
                         size="small"
                         value={step.status}
                         onChange={(e) => setStepStatus(step, e.target.value)}
-                        aria-label={`Step ${i + 1} result`}
+                        aria-label={t("testPlans.run.stepResult", { number: i + 1 })}
                         sx={{ minWidth: 140 }}
                       >
                         {STEP_STATUSES.map((s) => (
                           <MenuItem key={s.value} value={s.value}>
-                            <Chip size="small" color={s.color} label={s.label} />
+                            <Chip size="small" color={s.color} label={t(s.labelKey)} />
                           </MenuItem>
                         ))}
                       </TextField>
@@ -238,10 +245,10 @@ export default function TestRunPage() {
               flexWrap: "wrap"
             }}>
             <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
-              Overall result
+              {t("testPlans.run.overall")}
             </Typography>
             {counts.map((s) => (
-              <Chip key={s.value} size="small" variant="outlined" color={s.color} label={`${s.count} ${s.label.toLowerCase()}`} />
+              <Chip key={s.value} size="small" variant="outlined" color={s.color} label={t(s.countKey, { count: s.count })} />
             ))}
           </Stack>
           {canEdit ? (
@@ -256,20 +263,20 @@ export default function TestRunPage() {
                 <TextField
                   select
                   size="small"
-                  label="Status"
+                  label={t("testPlans.run.status")}
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
                   sx={{ minWidth: 160 }}
                 >
                   {RUN_STATUSES.map((s) => (
                     <MenuItem key={s.value} value={s.value}>
-                      {s.label}
+                      {t(s.labelKey)}
                     </MenuItem>
                   ))}
                 </TextField>
                 {suggested !== status && (
                   <Button size="small" onClick={() => setStatus(suggested)}>
-                    Suggest: {runStatusInfo(suggested).label}
+                    {t("testPlans.run.suggest", { status: runStatusInfo(suggested).label })}
                   </Button>
                 )}
               </Stack>
@@ -278,13 +285,13 @@ export default function TestRunPage() {
                 multiline
                 minRows={2}
                 size="small"
-                label="Run notes (optional)"
+                label={t("testPlans.run.notes")}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
               <Box>
                 <Button variant="contained" disabled={!summaryDirty || savingRun} onClick={() => void saveSummary()}>
-                  {savingRun ? "Saving…" : "Save result"}
+                  {savingRun ? t("testPlans.saving") : t("testPlans.run.saveResult")}
                 </Button>
               </Box>
             </>
@@ -300,8 +307,7 @@ export default function TestRunPage() {
                   <Typography variant="caption" sx={{
                     color: "text.secondary"
                   }}>
-                    This run finished {run.completedAt ? formatDate(run.completedAt, "dateTime") : ""} and can no
-                    longer be edited. Start a new run from the test plan to test again.
+                    {t("testPlans.run.finished", { date: run.completedAt ? formatDate(run.completedAt, "dateTime") : "" })}
                   </Typography>
                   {isAdmin &&
                     (confirmReopen ? (
@@ -316,19 +322,19 @@ export default function TestRunPage() {
                         <Typography variant="body2" sx={{
                           color: "warning.main"
                         }}>
-                          Reopen {run.refCode} for editing? Its completion time will be cleared.
+                          {t("testPlans.run.reopenConfirm", { ref: run.refCode })}
                         </Typography>
                         <Button size="small" variant="contained" color="warning" disabled={savingRun} onClick={() => void reopen()}>
-                          {savingRun ? "Reopening…" : "Reopen"}
+                          {savingRun ? t("testPlans.run.reopening") : t("testPlans.run.reopen")}
                         </Button>
                         <Button size="small" disabled={savingRun} onClick={() => setConfirmReopen(false)}>
-                          Cancel
+                          {t("common.cancel")}
                         </Button>
                       </Stack>
                     ) : (
                       <Box>
                         <Button size="small" variant="outlined" startIcon={<LockOpenIcon />} onClick={() => setConfirmReopen(true)}>
-                          Reopen run
+                          {t("testPlans.run.reopenRun")}
                         </Button>
                       </Box>
                     ))}
@@ -343,10 +349,9 @@ export default function TestRunPage() {
       <Typography variant="caption" sx={{
         color: "text.secondary"
       }}>
-        Work items can reference this run as {run.refCode} - open a task, type it into the
-        References panel, and the run (with its live status) links up.{" "}
+        {t("testPlans.run.referenceHint", { ref: run.refCode })}{" "}
         <Link component={RouterLink} to={`/projects/${projectId}/testplans`}>
-          Back to test plans
+          {t("testPlans.run.backToPlans")}
         </Link>
       </Typography>
     </Box>
@@ -364,6 +369,7 @@ function StepNotes({
   onCommit: (step: TestRunStepDto, value: string) => void;
 }) {
   const [value, setValue] = useState(step.notes ?? "");
+  const { t } = useTranslation();
   useEffect(() => {
     setValue(step.notes ?? "");
   }, [step.notes]);
@@ -387,7 +393,7 @@ function StepNotes({
       fullWidth
       multiline
       variant="standard"
-      placeholder="Actual result / notes"
+      placeholder={t("testPlans.run.notesPlaceholder")}
       value={value}
       onChange={(e) => setValue(e.target.value)}
       onBlur={() => onCommit(step, value)}

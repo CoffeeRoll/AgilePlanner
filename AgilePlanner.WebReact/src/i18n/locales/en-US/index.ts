@@ -11,6 +11,7 @@ import requirements from "./requirements.json";
 import settings from "./settings.json";
 import shell from "./shell.json";
 import sprints from "./sprints.json";
+import testPlans from "./testPlans.json";
 import timeline from "./timeline.json";
 import welcome from "./welcome.json";
 
@@ -22,7 +23,7 @@ import welcome from "./welcome.json";
  * feature at a time. Each step adds its own file here instead of editing one that every other open
  * branch is editing too. A translator gets the same unit of work.
  */
-export const enUS = { board, cards, common, dashboard, epics, planning, programs, projects, references, requirements, settings, shell, sprints, timeline, welcome };
+export const enUS = { board, cards, common, dashboard, epics, planning, programs, projects, references, requirements, settings, shell, sprints, testPlans, timeline, welcome };
 
 /** The shape every locale's catalog has to match. `t` keys are typed against it. */
 export type Catalog = typeof enUS;

@@ -10,6 +10,11 @@
   "none": "None",
   "justNow": "just now",
   "invalidDate": "Invalid Date",
+  "image": {
+    "noCanvas": "Canvas not supported",
+    "unreadable": "Could not read image",
+    "unreadableFile": "Could not read file"
+  },
   "markdown": {
     "diagramFailed": "The diagram could not be rendered.",
     "diagramError": "Mermaid: {{error}}",

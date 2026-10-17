@@ -1,29 +1,37 @@
+import { i18n } from "./i18n";
+
 /** Shared status vocabularies for test runs (freeform strings server-side, so unknown
- * values still render - they just get a default chip). */
+ * values still render - they just get a default chip). Each holds a catalog key, named labelKey
+ * so that code still reading `.label` stops compiling instead of showing a key. */
 
 type ChipColor = "default" | "info" | "success" | "warning" | "error";
 
-export const RUN_STATUSES: { value: string; label: string; color: ChipColor }[] = [
-  { value: "in-progress", label: "In progress", color: "info" },
-  { value: "passed", label: "Passed", color: "success" },
-  { value: "failed", label: "Failed", color: "error" },
-  { value: "partial", label: "Partial", color: "warning" },
-  { value: "aborted", label: "Aborted", color: "default" },
-];
+export const RUN_STATUSES = [
+  { value: "in-progress", labelKey: "testPlans.runStatus.inProgress", color: "info" },
+  { value: "passed", labelKey: "testPlans.runStatus.passed", color: "success" },
+  { value: "failed", labelKey: "testPlans.runStatus.failed", color: "error" },
+  { value: "partial", labelKey: "testPlans.runStatus.partial", color: "warning" },
+  { value: "aborted", labelKey: "testPlans.runStatus.aborted", color: "default" },
+] as const satisfies readonly { value: string; labelKey: string; color: ChipColor }[];
 
-export const runStatusInfo = (value: string) =>
-  RUN_STATUSES.find((s) => s.value === value) ?? { value, label: value, color: "default" as ChipColor };
+export const runStatusInfo = (value: string): { value: string; label: string; color: ChipColor } => {
+  const known = RUN_STATUSES.find((s) => s.value === value);
+  return known ? { value, label: i18n.t(known.labelKey), color: known.color } : { value, label: value, color: "default" };
+};
 
-export const STEP_STATUSES: { value: string; label: string; color: ChipColor }[] = [
-  { value: "pending", label: "Pending", color: "default" },
-  { value: "passed", label: "Passed", color: "success" },
-  { value: "failed", label: "Failed", color: "error" },
-  { value: "partial", label: "Partial", color: "warning" },
-  { value: "skipped", label: "Skipped", color: "info" },
-];
+/** countKey is the run summary's "3 passed": a phrase per status, so no code lowercases a label. */
+export const STEP_STATUSES = [
+  { value: "pending", labelKey: "testPlans.stepStatus.pending", countKey: "testPlans.stepCounts.pending", color: "default" },
+  { value: "passed", labelKey: "testPlans.stepStatus.passed", countKey: "testPlans.stepCounts.passed", color: "success" },
+  { value: "failed", labelKey: "testPlans.stepStatus.failed", countKey: "testPlans.stepCounts.failed", color: "error" },
+  { value: "partial", labelKey: "testPlans.stepStatus.partial", countKey: "testPlans.stepCounts.partial", color: "warning" },
+  { value: "skipped", labelKey: "testPlans.stepStatus.skipped", countKey: "testPlans.stepCounts.skipped", color: "info" },
+] as const satisfies readonly { value: string; labelKey: string; countKey: string; color: ChipColor }[];
 
-export const stepStatusInfo = (value: string) =>
-  STEP_STATUSES.find((s) => s.value === value) ?? { value, label: value, color: "default" as ChipColor };
+export const stepStatusInfo = (value: string): { value: string; label: string; color: ChipColor } => {
+  const known = STEP_STATUSES.find((s) => s.value === value);
+  return known ? { value, label: i18n.t(known.labelKey), color: known.color } : { value, label: value, color: "default" };
+};
 
 /** Suggested overall outcome from the step results (the tester can override). */
 export function suggestRunStatus(stepStatuses: string[]): string {

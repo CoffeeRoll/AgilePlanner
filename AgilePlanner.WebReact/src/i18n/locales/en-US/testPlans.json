@@ -1,0 +1,235 @@
+{
+  "title": "Test plans",
+  "intro": "Step-by-step procedures - run them and record every step's outcome.",
+  "tabs": {
+    "plans": "Test plans",
+    "sets": "Step sets"
+  },
+  "new": "New test plan",
+  "none": "No test plans yet.",
+  "noneCanEdit": "No test plans yet. Create the first one to start recording test procedures.",
+  "search": "Search plans…",
+  "status": {
+    "draft": "Draft",
+    "ready": "Ready",
+    "inProgress": "In progress",
+    "passed": "Passed",
+    "failed": "Failed"
+  },
+  "filter": {
+    "status": "Status",
+    "anyStatus": "Any status",
+    "lastRun": "Last run",
+    "anyLastRun": "Any",
+    "passing": "Passing",
+    "failing": "Failing",
+    "never": "Never run"
+  },
+  "sort": {
+    "label": "Sort",
+    "updated": "Recently updated",
+    "title": "Title",
+    "lastRun": "Last run",
+    "status": "Status"
+  },
+  "view": {
+    "label": "View mode",
+    "table": "Table view",
+    "cards": "Card view"
+  },
+  "count_one": "{{count}} plan",
+  "count_other": "{{count}} plans",
+  "health": {
+    "failing": "{{count}} failing",
+    "neverRun": "{{count}} never run"
+  },
+  "noMatch": "No plans match these filters.",
+  "clearFilters": "Clear filters",
+  "columns": {
+    "ref": "Ref",
+    "title": "Title",
+    "status": "Status",
+    "steps": "Steps",
+    "lastRun": "Last run",
+    "updated": "Updated"
+  },
+  "delete": {
+    "title": "Delete test plan?",
+    "body": "{{ref}} “{{title}}” will be removed. Its past runs are kept as a historical record."
+  },
+  "noDescription": "No description yet.",
+  "steps_one": "{{count}} step",
+  "steps_other": "{{count}} steps",
+  "lastRun": "{{status}} · {{when}}",
+  "neverRun": "Never run",
+  "addStepsFirst": "Add steps before running",
+  "actions": {
+    "run": "Run",
+    "view": "View",
+    "edit": "Edit",
+    "viewRuns": "View runs",
+    "more": "More actions"
+  },
+  "fields": {
+    "title": "Title",
+    "status": "Status",
+    "description": "Description"
+  },
+  "create": {
+    "descriptionHint": "Purpose & preconditions (optional)",
+    "submit": "Create"
+  },
+  "saving": "Saving…",
+  "close": "Close",
+  "planNotFound": "Test plan not found.",
+  "stepImage": "Step {{number}}",
+  "editor": {
+    "saveFirst": "Save your changes first",
+    "body": "Purpose & preconditions (markdown)",
+    "steps": "Steps",
+    "saveAllAsSet": "Save all as set",
+    "none": "No steps yet.",
+    "noneCanEdit": "No steps yet. Add one below, or insert a reusable set.",
+    "insertSet": "Insert set",
+    "recentRuns": "Recent runs",
+    "viewAllRuns": "View all runs ({{count}}) →",
+    "neverRun": "Never run.",
+    "neverRunCanEdit": "Never run. Save the plan, then click Run to execute it step by step.",
+    "references": "References",
+    "referencesHint": "Link the requirements this plan verifies and the work items / PRs it exercises.",
+    "created": "Created {{date}} by {{name}} · Work items can reference this as {{ref}}, and each run as its RUN-n ref."
+  },
+  "picker": {
+    "title": "Insert a reusable set",
+    "none": "No sets yet. Save a step (or a whole plan's steps) to the library to reuse it here.",
+    "explain": "<b>Copy in</b> adds editable steps you can change per plan. <b>Reference</b> links the set - its steps stay read-only here and any later edits to the set apply to every plan that uses it.",
+    "copyIn": "Copy in",
+    "reference": "Reference"
+  },
+  "saveSet": {
+    "title": "Save as reusable set",
+    "body_one": "Saves {{count}} step to the project's library for reuse in any test plan.",
+    "body_other": "Saves {{count}} steps to the project's library for reuse in any test plan.",
+    "submit": "Save set"
+  },
+  "grid": {
+    "columns": {
+      "step": "Step",
+      "expected": "Expected result",
+      "notes": "Notes",
+      "image": "Image"
+    },
+    "doPlaceholder": "What to do",
+    "expectPlaceholder": "What should happen",
+    "removeImage": "Remove",
+    "addImage": "Add image",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "more": "More…",
+    "insertStepAbove": "Insert step above",
+    "insertStepBelow": "Insert step below",
+    "insertSetAbove": "Insert set above…",
+    "insertSetBelow": "Insert set below…",
+    "saveToLibrary": "Save step to library…",
+    "deleteStep": "Delete step",
+    "setDeleted": "Referenced set was deleted",
+    "referencedHint": "Read-only - edits to this set apply to every plan that uses it.",
+    "referenced": "Referenced",
+    "detach": "Detach into editable steps",
+    "removeSet": "Remove set",
+    "none": "No steps yet.",
+    "noneCanEdit": "No steps yet. Add one below.",
+    "addStep": "Add step"
+  },
+  "sets": {
+    "new": "New set",
+    "none": "No reusable sets yet.",
+    "noneCanEdit": "No reusable sets yet. Create one, or save a plan's steps as a set from the plan editor.",
+    "search": "Search sets…",
+    "columns": {
+      "ref": "Ref",
+      "name": "Name",
+      "steps": "Steps",
+      "usedBy": "Used by",
+      "updated": "Updated",
+      "createdBy": "Created by"
+    },
+    "usedBy_one": "{{count}} plan",
+    "usedBy_other": "{{count}} plans",
+    "unused": "unused",
+    "deleteTitle": "Delete step set?",
+    "deleteBody": "{{ref}} “{{name}}” will be removed.",
+    "deleteBodyUsed_one": "{{ref}} “{{name}}” will be removed. {{count}} plan that references it will lose these steps.",
+    "deleteBodyUsed_other": "{{ref}} “{{name}}” will be removed. {{count}} plans that reference it will lose these steps.",
+    "duplicate": "Duplicate",
+    "copyName": "{{name}} (copy)",
+    "editTitle": "Edit {{ref}}",
+    "newTitle": "New step set",
+    "savingUpdates_one": "Saving updates the {{count}} plan that references this set.",
+    "savingUpdates_other": "Saving updates the {{count}} plans that reference this set.",
+    "name": "Set name",
+    "namePlaceholder": "e.g. Log in as admin",
+    "steps": "Steps",
+    "create": "Create set"
+  },
+  "runStatus": {
+    "inProgress": "In progress",
+    "passed": "Passed",
+    "failed": "Failed",
+    "partial": "Partial",
+    "aborted": "Aborted"
+  },
+  "stepStatus": {
+    "pending": "Pending",
+    "passed": "Passed",
+    "failed": "Failed",
+    "partial": "Partial",
+    "skipped": "Skipped"
+  },
+  "stepCounts": {
+    "pending": "{{count}} pending",
+    "passed": "{{count}} passed",
+    "failed": "{{count}} failed",
+    "partial": "{{count}} partial",
+    "skipped": "{{count}} skipped"
+  },
+  "runs": {
+    "planFallback": "Test plan",
+    "title": "Runs",
+    "runAgain": "Run again",
+    "none": "Never run - start one to record step-by-step outcomes.",
+    "columns": {
+      "run": "Run",
+      "result": "Result",
+      "started": "Started",
+      "tester": "Tester",
+      "completed": "Completed"
+    },
+    "delete": "Delete run",
+    "deleteTitle": "Delete run?",
+    "deleteBody": "{{ref}} and its recorded step results will be permanently removed."
+  },
+  "run": {
+    "started": "Started {{date}} by {{name}}",
+    "startedCompleted": "Started {{date}} by {{name}} · completed {{completed}}",
+    "noSteps": "This run has no steps - the plan had none when the run started.",
+    "columns": {
+      "result": "Result",
+      "notes": "Notes / actual result"
+    },
+    "stepResult": "Step {{number}} result",
+    "overall": "Overall result",
+    "status": "Status",
+    "suggest": "Suggest: {{status}}",
+    "notes": "Run notes (optional)",
+    "saveResult": "Save result",
+    "finished": "This run finished {{date}} and can no longer be edited. Start a new run from the test plan to test again.",
+    "reopenConfirm": "Reopen {{ref}} for editing? Its completion time will be cleared.",
+    "reopening": "Reopening…",
+    "reopen": "Reopen",
+    "reopenRun": "Reopen run",
+    "referenceHint": "Work items can reference this run as {{ref}} - open a task, type it into the References panel, and the run (with its live status) links up.",
+    "backToPlans": "Back to test plans",
+    "notesPlaceholder": "Actual result / notes"
+  }
+}
