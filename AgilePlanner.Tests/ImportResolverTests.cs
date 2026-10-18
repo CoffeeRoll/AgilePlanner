@@ -46,7 +46,8 @@ public class ImportResolverTests
 
         Assert.Equal(ImportResolver.Resolution.Substituted, result.Outcome);
         Assert.Equal("In Progress", result.Value);
-        Assert.Contains("Awaiting QA", result.Note);
+        Assert.Equal("import.stateMissing", result.Note?.Code);
+        Assert.Equal("Awaiting QA", result.Note!.Args["state"]);
     }
 
     [Fact]
@@ -58,7 +59,8 @@ public class ImportResolverTests
 
         Assert.Equal(ImportResolver.Resolution.Substituted, result.Outcome);
         Assert.Equal("Task", result.Value);
-        Assert.Contains("Incident", result.Note);
+        Assert.Equal("import.typeMissing", result.Note?.Code);
+        Assert.Equal("Incident", result.Note!.Args["type"]);
     }
 
     [Fact]
@@ -94,7 +96,8 @@ public class ImportResolverTests
 
         Assert.Equal(ImportResolver.Resolution.Dropped, result.Outcome);
         Assert.Null(result.Value);
-        Assert.Contains("Sprint 13", result.Note);
+        Assert.Equal("import.sprintMissing", result.Note?.Code);
+        Assert.Equal("Sprint 13", result.Note!.Args["sprint"]);
     }
 
     [Fact]
@@ -103,7 +106,8 @@ public class ImportResolverTests
         var result = ImportResolver.Assignee("sam@example.com", new HashSet<string> { "joe@example.com" });
 
         Assert.Equal(ImportResolver.Resolution.Dropped, result.Outcome);
-        Assert.Contains("sam@example.com", result.Note);
+        Assert.Equal("import.notAMember", result.Note?.Code);
+        Assert.Equal("sam@example.com", result.Note!.Args["email"]);
     }
 
     [Fact]

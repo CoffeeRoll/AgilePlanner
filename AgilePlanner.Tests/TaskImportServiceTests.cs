@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 
@@ -19,6 +20,10 @@ public class TaskImportServiceTests : IDisposable
     public void Dispose() => _fixture.Dispose();
 
     private static readonly ImportDecisionsDto NoDecisions = new();
+
+    /// <summary>A notice's argument as text, or null when it has none by that name.</summary>
+    private static string? Arg(ImportNoticeDto notice, string name) =>
+        notice.Message.Args.GetValueOrDefault(name) as string;
 
     private static TaskExportDocument File(params TaskExportItemDto[] items) => new()
     {
@@ -74,9 +79,10 @@ public class TaskImportServiceTests : IDisposable
 
         var preview = await _fixture.Import().PreviewAsync(_fixture.Project.Id, future, NoDecisions);
 
-        Assert.NotEmpty(preview.Blockers);
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        Assert.Equal("import.newerFormat", Assert.Single(preview.Blockers).Code);
+        var refused = await Assert.ThrowsAsync<ApiErrorException>(
             () => _fixture.Import().ImportAsync(_fixture.Project.Id, future, NoDecisions, "importer"));
+        Assert.Equal("import.newerFormat", refused.Error.Code);
     }
 
     [Fact]
@@ -88,7 +94,7 @@ public class TaskImportServiceTests : IDisposable
 
         var preview = await _fixture.Import().PreviewAsync(_fixture.Project.Id, document, NoDecisions);
 
-        Assert.Contains(preview.Blockers, b => b.Contains("X-1"));
+        Assert.Contains(preview.Blockers, b => b.Code == "import.duplicateRef" && Equals(b.Args["ref"], "X-1"));
     }
 
     // ---- creating ----
@@ -210,7 +216,7 @@ public class TaskImportServiceTests : IDisposable
         var preview = await _fixture.Import().PreviewAsync(_fixture.Project.Id, document, NoDecisions);
         await _fixture.Import().ImportAsync(_fixture.Project.Id, document, NoDecisions, "importer");
 
-        Assert.Contains(preview.Attention, n => n.Kind == "assignee" && n.Message.Contains("sam@example.com"));
+        Assert.Contains(preview.Attention, n => n.Kind == "assignee" && Arg(n, "email") == "sam@example.com");
         Assert.Null(_fixture.Db.Cards.Single().AssignedUserId);
     }
 
@@ -257,7 +263,7 @@ public class TaskImportServiceTests : IDisposable
         var preview = await _fixture.Import().PreviewAsync(_fixture.Project.Id, document, NoDecisions);
         await _fixture.Import().ImportAsync(_fixture.Project.Id, document, NoDecisions, "importer");
 
-        Assert.Contains(preview.Attention, n => n.Kind == "state" && n.Message.Contains("Awaiting QA"));
+        Assert.Contains(preview.Attention, n => n.Kind == "state" && Arg(n, "state") == "Awaiting QA");
         Assert.Equal("In Progress", _fixture.Db.Cards.Single().State);
     }
 
@@ -279,7 +285,7 @@ public class TaskImportServiceTests : IDisposable
         var preview = await _fixture.Import().PreviewAsync(_fixture.Project.Id, document, NoDecisions);
         await _fixture.Import().ImportAsync(_fixture.Project.Id, document, NoDecisions, "importer");
 
-        Assert.Contains(preview.Attention, n => n.Kind == "type" && n.Message.Contains("Incident"));
+        Assert.Contains(preview.Attention, n => n.Kind == "type" && Arg(n, "type") == "Incident");
         Assert.Equal(TaskTransferFixture.TaskType, _fixture.Db.Cards.Single().CardTypeId);
     }
 
@@ -294,8 +300,8 @@ public class TaskImportServiceTests : IDisposable
 
         var preview = await _fixture.Import().PreviewAsync(_fixture.Project.Id, document, NoDecisions);
 
-        Assert.Contains(preview.Attention, n => n.Kind == "type" && n.Message.Contains("Incident"));
-        Assert.DoesNotContain(preview.Attention, n => n.Kind == "type" && n.Message.Contains("Bug"));
+        Assert.Contains(preview.Attention, n => n.Kind == "type" && Arg(n, "type") == "Incident");
+        Assert.DoesNotContain(preview.Attention, n => n.Kind == "type" && Arg(n, "type") == "Bug");
         Assert.Empty(_fixture.Db.Cards);
     }
 
@@ -309,7 +315,7 @@ public class TaskImportServiceTests : IDisposable
         await _fixture.Import().ImportAsync(_fixture.Project.Id, document, NoDecisions, "importer");
 
         // Reported by the PREVIEW, not discovered while writing: the two must give one answer.
-        Assert.Contains(preview.Attention, n => n.Kind == "linkType" && n.Message.Contains("duplicates"));
+        Assert.Contains(preview.Attention, n => n.Kind == "linkType" && Arg(n, "type") == "duplicates");
         var link = _fixture.Db.CardLinks.Single();
         Assert.Equal(_fixture.Db.LinkTypes.Single(t => t.ForwardLabel == "relates to").Id, link.LinkTypeId);
     }
@@ -427,7 +433,7 @@ public class TaskImportServiceTests : IDisposable
         Assert.False(plugin.Installed);
         Assert.Equal("drop", plugin.Action);
         // Named AND versioned, so "install this and import again" is available rather than a dead end.
-        Assert.Contains(preview.Attention, n => n.Kind == "plugin" && n.Message.Contains("2.0.0"));
+        Assert.Contains(preview.Attention, n => n.Kind == "plugin" && Arg(n, "plugin")?.Contains("2.0.0") == true);
         Assert.Null(_fixture.Db.Cards.Single().PluginState);
     }
 

@@ -25,7 +25,7 @@ namespace AgilePlanner.ApiService.Services.Interfaces
             long projectId, TaskExportDocument document, ImportDecisionsDto decisions);
 
         /// <summary>
-        /// Applies it. Throws <see cref="System.InvalidOperationException"/> when the file cannot be
+        /// Applies it. Throws <see cref="Errors.ApiErrorException"/> when the file cannot be
         /// imported at all - the same conditions the preview reports as blockers.
         /// </summary>
         /// <param name="importedBy">The caller's display name. Items keep their original author as

@@ -145,15 +145,8 @@ public class TaskTransferController(
             return Invalid(TransferErrors.NotAnExport());
         }
 
-        try
-        {
-            return Ok(await _import.ImportAsync(
-                projectId, request.Document, request.Decisions ?? new(), CurrentUser));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message); // a file that cannot be imported at all
-        }
+        return Ok(await _import.ImportAsync(
+            projectId, request.Document, request.Decisions ?? new(), CurrentUser));
     }
 
     /// <summary>

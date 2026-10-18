@@ -12,7 +12,7 @@ import { getAccessToken } from "./auth";
 import { config } from "./config";
 import { i18n } from "./i18n";
 import type { ImportResultDto, TaskExportOptions } from "./types";
-import { apiErrorMessage } from "./apiError";
+import { apiErrorMessage, apiMessageText } from "./apiError";
 
 export type ExportScope =
   | { kind: "project" }
@@ -112,7 +112,7 @@ export function importResultText(result: ImportResultDto): string {
       : i18n.t("transfer.import.importedTasks", { count: result.created }),
     result.replaced > 0 ? i18n.t("transfer.import.replaced", { count: result.replaced }) : null,
     result.joined > 0 ? i18n.t("transfer.import.joined", { count: result.joined }) : null,
-    ...result.notices.map((n) => n.message),
+    ...result.notices.map((n) => apiMessageText(n.message)),
   ]
     .filter(Boolean)
     .join(" ");

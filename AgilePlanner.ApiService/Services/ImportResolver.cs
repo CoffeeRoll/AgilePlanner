@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.Dtos.Planner;
 using System;
 using System.Collections.Generic;
@@ -42,7 +43,7 @@ public static class ImportResolver
         Dropped,
     }
 
-    public readonly record struct Resolved<T>(T? Value, Resolution Outcome, string? Note = null);
+    public readonly record struct Resolved<T>(T? Value, Resolution Outcome, ApiError? Note = null);
 
     /// <summary>
     /// A card type, by name, falling back to the project's default.
@@ -60,8 +61,8 @@ public static class ImportResolver
         }
         return new(defaultTypeName, Resolution.Substituted,
             string.IsNullOrWhiteSpace(exported)
-                ? $"An item carried no type; using \"{defaultTypeName}\"."
-                : $"Type \"{exported}\" is not in this project; using \"{defaultTypeName}\".");
+                ? ImportErrors.NoType(defaultTypeName)
+                : ImportErrors.TypeMissing(exported, defaultTypeName));
     }
 
     /// <summary>
@@ -92,14 +93,13 @@ public static class ImportResolver
         if (sameCategory.Name is not null)
         {
             return new(sameCategory.Name, Resolution.Substituted,
-                $"\"{exported}\" is not in this project; using \"{sameCategory.Name}\".");
+                ImportErrors.StateMissing(exported, sameCategory.Name));
         }
 
         var first = targetStates.FirstOrDefault().Name;
         return first is null
-            ? new(null, Resolution.Dropped, $"\"{exported}\" could not be matched.")
-            : new(first, Resolution.Substituted,
-                $"\"{exported}\" is not in this project; using \"{first}\".");
+            ? new(null, Resolution.Dropped, ImportErrors.StateUnmatched(exported))
+            : new(first, Resolution.Substituted, ImportErrors.StateMissing(exported, first));
     }
 
     /// <summary>
@@ -118,8 +118,7 @@ public static class ImportResolver
         }
         return targetSprintNames.Contains(exported)
             ? new(exported, Resolution.Matched)
-            : new(null, Resolution.Dropped,
-                $"Sprint \"{exported}\" does not exist here; importing without a sprint.");
+            : new(null, Resolution.Dropped, ImportErrors.SprintMissing(exported));
     }
 
     /// <summary>
@@ -133,8 +132,7 @@ public static class ImportResolver
         }
         return targetMemberEmails.Contains(exportedEmail)
             ? new(exportedEmail, Resolution.Matched)
-            : new(null, Resolution.Dropped,
-                $"{exportedEmail} is not a member here; importing unassigned.");
+            : new(null, Resolution.Dropped, ImportErrors.NotAMember(exportedEmail));
     }
 
     /// <summary>
@@ -163,7 +161,7 @@ public static class ImportResolver
             return new(exportedForward, Resolution.Matched);
         }
         return new(fallbackLabel, Resolution.Substituted,
-            $"Link type \"{exportedForward}\" is not in this deployment; using \"{fallbackLabel}\".");
+            ImportErrors.LinkTypeMissing(exportedForward ?? "", fallbackLabel));
     }
 
     /// <summary>

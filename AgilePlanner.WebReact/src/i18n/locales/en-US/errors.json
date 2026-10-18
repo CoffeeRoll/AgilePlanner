@@ -39,6 +39,29 @@
     "wouldStrandChildren_one": "This date range would strand {{count}} child item outside it: {{refs}}. Adjust the children first.",
     "wouldStrandChildren_other": "This date range would strand {{count}} child items outside it: {{refs}}. Adjust the children first."
   },
+  "import": {
+    "duplicateRef": "Two or more items share the ref \"{{ref}}\".",
+    "epicsDropped_one": "{{count}} epic reference points outside this file and was dropped.",
+    "epicsDropped_other": "{{count}} epic references point outside this file and were dropped.",
+    "linkTypeMissing": "Link type \"{{type}}\" is not in this deployment; using \"{{fallback}}\".",
+    "linksDropped_one": "{{count}} link points outside this file and was dropped.",
+    "linksDropped_other": "{{count}} links point outside this file and were dropped.",
+    "newerFormat": "This file was written by a newer version of AgilePlanner (format {{format}}). Upgrade before importing it.",
+    "noItems": "This file contains no items.",
+    "noType": "An item carried no type; using \"{{fallback}}\".",
+    "notAMember": "{{email}} is not a member here; importing unassigned.",
+    "parentsDropped_one": "{{count}} parent reference points outside this file and was dropped.",
+    "parentsDropped_other": "{{count}} parent references point outside this file and were dropped.",
+    "pluginDataDropped": "Data for {{plugin}} was dropped: it is not installed here.",
+    "sprintMissing": "Sprint \"{{sprint}}\" does not exist here; importing without a sprint.",
+    "stateMissing": "\"{{state}}\" is not in this project; using \"{{fallback}}\".",
+    "stateUnmatched": "\"{{state}}\" could not be matched.",
+    "tooManyItems_one": "This file holds {{count}} item, and at most {{max}} can be imported at once.",
+    "tooManyItems_other": "This file holds {{count}} items, and at most {{max}} can be imported at once.",
+    "typeMissing": "Type \"{{type}}\" is not in this project; using \"{{fallback}}\".",
+    "untitled_one": "{{count}} item has no title.",
+    "untitled_other": "{{count}} items have no title."
+  },
   "linkTypes": {
     "builtIn": "Built-in link types cannot be deleted.",
     "forwardLabelRequired": "A forward label is required."

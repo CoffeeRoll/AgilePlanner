@@ -255,6 +255,7 @@ internal sealed class TaskTransferFixture : IDisposable
         new ResourceRepository(Db),
         Catalog(),
         PluginState(),
+        TestMapper.Instance,
         NullLogger<TaskImportService>.Instance);
 
     private CardTypeCatalog Catalog() => new(

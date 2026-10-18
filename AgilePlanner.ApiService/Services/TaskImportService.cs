@@ -1,7 +1,10 @@
-﻿using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+using AgilePlanner.Dtos;
 using AgilePlanner.Dtos.Planner;
+using AutoMapper;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -38,6 +41,7 @@ public class TaskImportService(
     IResourceRepository _resources,
     ICardTypeCatalog _cardTypes,
     PluginStateCatalog _pluginState,
+    IMapper _mapper,
     ILogger<TaskImportService> _logger) : ITaskImportService
 {
     /// <summary>
@@ -74,7 +78,7 @@ public class TaskImportService(
             CommentCount = document.Items.Sum(i => i.Comments.Count),
             LinkCount = document.Items.Sum(i => i.Links.Count),
             ItemLimit = TaskTransferLimits.MaxItems,
-            Blockers = plan.Blockers,
+            Blockers = _mapper.Map<List<MessageDto>>(plan.Blockers),
         };
         if (plan.Blockers.Count > 0)
         {
@@ -91,7 +95,7 @@ public class TaskImportService(
         preview.SameItems = plan.SameItems;
         preview.TitleMatches = plan.TitleMatches;
         preview.Plugins = plan.Plugins;
-        preview.Attention = plan.Notices.ToList();
+        preview.Attention = plan.Notices.ToList(_mapper);
         return preview;
     }
 
@@ -101,7 +105,7 @@ public class TaskImportService(
         var plan = await BuildPlanAsync(projectId, document, decisions);
         if (plan.Blockers.Count > 0)
         {
-            throw new InvalidOperationException(plan.Blockers[0]);
+            throw new ApiErrorException(plan.Blockers[0]);
         }
 
         var project = plan.Project!;
@@ -168,7 +172,7 @@ public class TaskImportService(
             FirstRef = plan.FirstNumber is int first ? $"{project.Key}-{first}" : null,
             LastRef = plan.LastNumber is int last ? $"{project.Key}-{last}" : null,
             CardIds = touched.Select(c => c.Id).ToList(),
-            Notices = plan.Notices.ToList(),
+            Notices = plan.Notices.ToList(_mapper),
         };
     }
 
@@ -188,7 +192,7 @@ public class TaskImportService(
         var project = await _projects.GetByIdAsync(projectId);
         if (project is null)
         {
-            plan.Blockers.Add("That project no longer exists.");
+            plan.Blockers.Add(TransferErrors.ProjectGone());
             return plan;
         }
         plan.Project = project;
@@ -270,19 +274,15 @@ public class TaskImportService(
     {
         if (document.Schema > SupportedSchema)
         {
-            plan.Blockers.Add(
-                $"This file was written by a newer version of AgilePlanner (format {document.Schema}). " +
-                "Upgrade before importing it.");
+            plan.Blockers.Add(ImportErrors.NewerFormat(document.Schema));
         }
         if (document.Items.Count == 0)
         {
-            plan.Blockers.Add("This file contains no items.");
+            plan.Blockers.Add(ImportErrors.NoItems());
         }
         if (document.Items.Count > TaskTransferLimits.MaxItems)
         {
-            plan.Blockers.Add(
-                $"This file holds {document.Items.Count} items, and at most " +
-                $"{TaskTransferLimits.MaxItems} can be imported at once.");
+            plan.Blockers.Add(ImportErrors.TooManyItems(document.Items.Count, TaskTransferLimits.MaxItems));
         }
 
         var untitled = document.Items.Count(i => string.IsNullOrWhiteSpace(i.Title));
@@ -290,7 +290,7 @@ public class TaskImportService(
         {
             // A task with no title is not a task, and creating one would produce a row nobody can
             // find again.
-            plan.Blockers.Add($"{untitled} item(s) have no title.");
+            plan.Blockers.Add(ImportErrors.Untitled(untitled));
         }
 
         // Refs are how parents and links point at each other. Two items sharing one would silently
@@ -302,7 +302,7 @@ public class TaskImportService(
             .FirstOrDefault(g => g.Count() > 1);
         if (duplicate is not null)
         {
-            plan.Blockers.Add($"Two or more items share the ref \"{duplicate.Key}\".");
+            plan.Blockers.Add(ImportErrors.DuplicateRef(duplicate.Key!));
         }
     }
 
@@ -651,9 +651,7 @@ public class TaskImportService(
             if (!installed && !kept && itemCount > 0)
             {
                 var version = string.IsNullOrWhiteSpace(manifest?.Version) ? "" : $" {manifest!.Version}";
-                plan.Notices.Add("plugin",
-                    $"Data for {manifest?.Name ?? key}{version} was dropped: it is not installed here.",
-                    itemCount);
+                plan.Notices.Add("plugin", ImportErrors.PluginDataDropped($"{manifest?.Name ?? key}{version}"), itemCount);
             }
         }
         return plans;
@@ -668,21 +666,21 @@ public class TaskImportService(
         var links = plan.Items.Sum(i => i.Source.Links.Count(l => !ImportResolver.LinkSurvives(l, refsInFile)));
         if (links > 0)
         {
-            plan.Notices.Add("link", $"{links} link(s) point outside this file and were dropped.", links);
+            plan.Notices.Add("link", ImportErrors.LinksDropped(links), links);
         }
 
         var parents = plan.Items.Count(i =>
             !string.IsNullOrWhiteSpace(i.Source.Parent) && !refsInFile.Contains(i.Source.Parent!));
         if (parents > 0)
         {
-            plan.Notices.Add("parent", $"{parents} parent reference(s) point outside this file and were dropped.", parents);
+            plan.Notices.Add("parent", ImportErrors.ParentsDropped(parents), parents);
         }
 
         var epics = plan.Items.Count(i =>
             !string.IsNullOrWhiteSpace(i.Source.Epic) && !refsInFile.Contains(i.Source.Epic!));
         if (epics > 0)
         {
-            plan.Notices.Add("epic", $"{epics} epic reference(s) point outside this file and were dropped.", epics);
+            plan.Notices.Add("epic", ImportErrors.EpicsDropped(epics), epics);
         }
 
         // Link labels are resolved here rather than while writing, so the PREVIEW says which
@@ -1113,7 +1111,7 @@ public class TaskImportService(
     {
         public Project? Project { get; set; }
         public bool FromThisProject { get; set; }
-        public List<string> Blockers { get; } = new();
+        public List<ApiError> Blockers { get; } = new();
         public List<PlannedItem> Items { get; } = new();
         public List<ImportSprintPlanDto> Sprints { get; set; } = new();
         public List<ImportContainerPlanDto> Containers { get; set; } = new();
@@ -1199,27 +1197,29 @@ public class TaskImportService(
     /// </remarks>
     private sealed class NoticeLog
     {
-        private readonly Dictionary<(string Kind, string Message), int> _counts = new();
+        // Keyed by the English, which the code and its arguments decide, so one cause reported by
+        // forty items is one notice with a count of forty.
+        private readonly Dictionary<(string Kind, string Detail), (ApiError Note, int Count)> _notices = new();
 
-        public void Add(string kind, string? message, int count = 1)
+        public void Add(string kind, ApiError? note, int count = 1)
         {
-            if (string.IsNullOrWhiteSpace(message))
+            if (note is null)
             {
                 return;
             }
-            var key = (kind, message!);
-            _counts[key] = _counts.GetValueOrDefault(key) + count;
+            var key = (kind, note.Detail);
+            _notices[key] = (note, (_notices.TryGetValue(key, out var seen) ? seen.Count : 0) + count);
         }
 
-        public List<ImportNoticeDto> ToList() => _counts
+        public List<ImportNoticeDto> ToList(IMapper mapper) => _notices
             .Select(pair => new ImportNoticeDto
             {
                 Kind = pair.Key.Kind,
-                Message = pair.Key.Message,
-                Count = pair.Value,
+                Message = mapper.Map<MessageDto>(pair.Value.Note),
+                Count = pair.Value.Count,
             })
             .OrderBy(n => n.Kind, StringComparer.Ordinal)
-            .ThenBy(n => n.Message, StringComparer.Ordinal)
+            .ThenBy(n => n.Message.Detail, StringComparer.Ordinal)
             .ToList();
     }
 }

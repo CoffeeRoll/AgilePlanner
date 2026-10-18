@@ -16,7 +16,7 @@ import {
 } from "@mui/material";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { useImportTasksMutation, usePreviewTaskImportMutation } from "../../store/api";
-import { apiErrorMessage } from "../../apiError";
+import { apiErrorMessage, apiMessageText } from "../../apiError";
 import { formatList } from "../../format";
 import { importResultText } from "../../taskTransfer";
 import type { ImportDecisionsDto, ImportPreviewDto } from "../../types";
@@ -150,7 +150,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                     <Alert severity="error">
                       <Stack spacing={0.5}>
                         {preview.blockers.map((b) => (
-                          <span key={b}>{b}</span>
+                          <span key={b.detail}>{apiMessageText(b)}</span>
                         ))}
                       </Stack>
                     </Alert>
@@ -314,9 +314,9 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                       {preview.attention.length > 0 && (
                         <Section title={t("transfer.import.sections.attention")}>
                           {preview.attention.map((n) => (
-                            <Stack key={n.kind + n.message} direction="row" spacing={1}>
+                            <Stack key={n.kind + n.message.detail} direction="row" spacing={1}>
                               <WarningAmberIcon color="warning" fontSize="small" />
-                              <Typography variant="body2">{n.message}</Typography>
+                              <Typography variant="body2">{apiMessageText(n.message)}</Typography>
                             </Stack>
                           ))}
                         </Section>
