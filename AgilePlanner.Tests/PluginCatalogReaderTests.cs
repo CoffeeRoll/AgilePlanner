@@ -166,7 +166,8 @@ public class PluginCatalogReaderTests : IDisposable
 
         var newest = plugin.Versions.First();
         Assert.False(newest.Compatible);
-        Assert.Contains("requires plugin SDK 99", newest.IncompatibleReason);
+        Assert.Equal("plugins.sdkNewer", newest.IncompatibleReason?.Code);
+        Assert.Equal(99, newest.IncompatibleReason!.Args["wanted"]);
         // An incompatible version is still LISTED - hiding it makes an administrator looking for a
         // version they know exists conclude the catalog is broken.
         Assert.Equal(2, plugin.Versions.Count);
@@ -185,7 +186,7 @@ public class PluginCatalogReaderTests : IDisposable
         // Unreadable is treated as incompatible, not as compatible-by-default: guessing here would
         // install something against a contract nobody verified.
         Assert.False(version.Compatible);
-        Assert.Contains("could not be read", version.IncompatibleReason);
+        Assert.Equal("plugins.sdkUnreadable", version.IncompatibleReason?.Code);
     }
 
     [Fact]

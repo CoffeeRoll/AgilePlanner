@@ -224,7 +224,7 @@ public class PluginInstallerTests
 
             // What the confirmation dialog will show. If any of it is missing, the dialog has a
             // blank field and the administrator is agreeing to something unstated.
-            Assert.True(version.Compatible, version.IncompatibleReason);
+            Assert.True(version.Compatible, version.IncompatibleReason?.Detail);
             Assert.False(string.IsNullOrWhiteSpace(version.License));
             Assert.False(string.IsNullOrWhiteSpace(version.Integrity));
             Assert.NotEmpty(version.Capabilities.Required);
@@ -263,7 +263,7 @@ public class PluginInstallerTests
                 CancellationToken.None);
 
             Assert.False(result.Installed);
-            Assert.Contains("does not match what the catalog describes", result.Message);
+            Assert.Equal("plugins.integrityMismatch", result.Error?.Code);
             // And nothing was written: a refused package must not leave a directory behind for
             // the loader to find at the next restart.
             Assert.Empty(Directory.GetDirectories(dir));
@@ -322,7 +322,7 @@ public class PluginInstallerTests
             {
                 var result = NewInstaller(dir).Uninstall(bad);
                 Assert.False(result.Installed);
-                Assert.Contains("not a valid package id", result.Message);
+                Assert.Equal("plugins.invalidPackageId", result.Error?.Code);
             }
         }
         finally
@@ -342,7 +342,7 @@ public class PluginInstallerTests
             Assert.False(result.Installed);
             // Points at the other possibility rather than just failing: a plugin that shipped with
             // the server is removed on the server, and this is where somebody would look first.
-            Assert.Contains("not installed here", result.Message);
+            Assert.Equal("plugins.notInstalledHere", result.Error?.Code);
         }
         finally
         {
@@ -402,7 +402,7 @@ public class PluginInstallerTests
             {
                 var result = await NewInstaller(dir).InstallAsync(bad, null, expectedIntegrity: null, CancellationToken.None);
                 Assert.False(result.Installed);
-                Assert.Contains("not a valid package id", result.Message);
+                Assert.Equal("plugins.invalidPackageId", result.Error?.Code);
             }
         }
         finally

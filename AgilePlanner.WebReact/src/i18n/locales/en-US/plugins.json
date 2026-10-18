@@ -116,6 +116,7 @@
     "removeKeeps": "Anything it has stored is kept - its settings, its permissions, and any data of its own. Installing it again picks up where you left off.",
     "confirmTitle": "Install {{name}} {{version}}?",
     "installFailed": "The plugin couldn't be installed.",
+    "installed": "{{name}} {{version}} installed. Its pages appear after a refresh; the server half starts working after the API restarts.",
     "from": "From",
     "viaPublisher": "{{publisher}}, via {{catalog}}",
     "permissions": "Permissions",

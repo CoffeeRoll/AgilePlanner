@@ -54,6 +54,29 @@
     "tooMany_other": "The menu may hold at most {{count}} apps.",
     "unsafeAddress": "An address must start with http:// or https://."
   },
+  "plugins": {
+    "catalogAddress": "Enter the full http:// or https:// address of a catalog.",
+    "catalogAlreadyAdded": "That catalog has already been added.",
+    "catalogNotAddedHere": "That catalog was not added here. Catalogs set by the deployment are changed on the server, not from this page.",
+    "downloadFailed": "Could not download {{package}} {{version}} from the feed.",
+    "feedUnreadable": "Could not read the plugin feed at {{feed}}.",
+    "integrityMismatch": "{{package}} {{version}} does not match what the catalog describes and was not installed. The feed may be serving a different package.",
+    "invalidPackageId": "'{{package}}' is not a valid package id.",
+    "noFeed": "No plugin feed is configured (Plugins:Feed).",
+    "noInstallDirectory": "No plugins directory is configured (Plugins:Directory), so there is nowhere to install to.",
+    "notInCatalog": "No configured catalog offers '{{package}}'.",
+    "notInFeed": "'{{package}}' was not found in the feed.",
+    "notInstalledHere": "{{package}} is not installed here. Plugins that came with the server are removed on the server.",
+    "nothingToRemove": "No plugins directory is configured, so nothing can be removed.",
+    "packageIdRequired": "A package id is required.",
+    "restartNotSupervised": "This server is not set up to restart itself. Restart the API the way your deployment normally does.",
+    "sdkNewer": "{{name}} {{version}} requires plugin SDK {{wanted}}, and this server provides {{provided}}. Upgrade AgilePlanner to install this version.",
+    "sdkOlder": "{{name}} {{version}} requires plugin SDK {{wanted}}, and this server provides {{provided}}.",
+    "sdkUnreadable": "{{name}} {{version}} can't be installed: its plugin SDK requirement ('{{sdk}}') could not be read.",
+    "undeclaredSettings": "These keys are not declared by the plugin at this scope.",
+    "unpackFailed": "{{package}} {{version}} downloaded but could not be unpacked: {{reason}}",
+    "versionNotInCatalog": "No configured catalog offers '{{package}}' {{version}}."
+  },
   "preferences": {
     "unsupportedLanguage": "That language is not supported. Supported: {{supported}}."
   },

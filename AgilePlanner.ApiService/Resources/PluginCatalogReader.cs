@@ -1,4 +1,5 @@
-﻿using AgilePlanner.DataAccess.PlannerContext.Data;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.PluginSdk;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -89,7 +90,7 @@ public sealed class PluginCatalogReader(
         string Version,
         string Sdk,
         bool Compatible,
-        string? IncompatibleReason,
+        ApiError? IncompatibleReason,
         string? License,
         string? LicenseUrl,
         string? Integrity,
@@ -197,15 +198,17 @@ public sealed class PluginCatalogReader(
             return null;
         }
 
+        // Named in each incompatible version's reason, which is a whole sentence on its own.
+        var name = Text(entry, "name") ?? id!;
         var versions = new List<CatalogVersion>();
         if (entry.TryGetProperty("versions", out var list))
         {
-            versions.AddRange(list.EnumerateArray().Select(ReadVersion).Where(v => v is not null)!);
+            versions.AddRange(list.EnumerateArray().Select(v => ReadVersion(v, name)).Where(v => v is not null)!);
         }
 
         return new CatalogPlugin(
             id!,
-            Text(entry, "name") ?? id!,
+            name,
             Text(entry, "summary") ?? "",
             Text(entry, "source"),
             catalogName,
@@ -213,7 +216,7 @@ public sealed class PluginCatalogReader(
             versions);
     }
 
-    private CatalogVersion? ReadVersion(JsonElement entry)
+    private CatalogVersion? ReadVersion(JsonElement entry, string pluginName)
     {
         var version = Text(entry, "version");
         if (string.IsNullOrWhiteSpace(version))
@@ -222,7 +225,7 @@ public sealed class PluginCatalogReader(
         }
 
         var sdk = Text(entry, "sdk") ?? "";
-        var (compatible, reason) = EvaluateCompatibility(sdk);
+        var (compatible, reason) = EvaluateCompatibility(pluginName, version!, sdk);
 
         string? license = null, licenseUrl = null;
         if (entry.TryGetProperty("license", out var lic) && lic.ValueKind == JsonValueKind.Object)
@@ -252,26 +255,27 @@ public sealed class PluginCatalogReader(
 
     /// <summary>
     /// Whether this server can run a plugin built against <paramref name="sdk"/>, and if not, a
-    /// sentence saying why.
+    /// coded sentence saying why.
     ///
     /// The reason travels with the answer because the UI shows incompatible versions rather than
     /// hiding them - an administrator looking for a version they know exists would otherwise
     /// conclude the catalog was broken.
     /// </summary>
-    private static (bool Compatible, string? Reason) EvaluateCompatibility(string sdk)
+    private static (bool Compatible, ApiError? Reason) EvaluateCompatibility(string name, string version, string sdk)
     {
         // "^1" is what the generator writes; "1" and "~1" mean the same major.
         var major = System.Text.RegularExpressions.Regex.Match(sdk.Trim(), @"^[\^~]?(\d+)$");
         if (!major.Success)
         {
-            return (false, $"its plugin SDK requirement ('{sdk}') could not be read");
+            return (false, PluginErrors.SdkUnreadable(name, version, sdk));
         }
 
         var wanted = int.Parse(major.Groups[1].Value);
         return wanted == HostSdkMajor
             ? (true, null)
-            : (false, $"requires plugin SDK {wanted}, and this server provides {HostSdkMajor}" +
-                      (wanted > HostSdkMajor ? ". Upgrade AgilePlanner to install this version." : "."));
+            : (false, wanted > HostSdkMajor
+                ? PluginErrors.SdkNewer(name, version, wanted, HostSdkMajor)
+                : PluginErrors.SdkOlder(name, version, wanted, HostSdkMajor));
     }
 
     private static string? Text(JsonElement element, string name)
