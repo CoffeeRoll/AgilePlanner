@@ -365,9 +365,12 @@ the AgilePlanner.Plugins repository; contract 3.2 has the mechanism.
   - settings fields: `settings.<field>.label`, `settings.<field>.help`, `settings.<field>.options.<value>`
   - card fields: `fields.title` (the section heading), `fields.<field>.label`,
     `fields.<field>.placeholder`, `fields.<field>.options.<value>`
-- **Refusals** go through `PluginControllerBase.Invalid(ApiError)`, with a code of the form
-  `<package id>:<name>`. The web client reads `errors.<name>` from the plugin's catalog, and shows
-  the error's English when the catalog does not have it.
+- **Refusals** go through `PluginControllerBase.Invalid(ApiError)`, or `Problem(ApiError, status)`
+  for one that is not a 400 (a 404, or a 503 while the plugin's database gets ready), with a code
+  of the form `<package id>:<name>`. The web client reads `errors.<name>` from the plugin's
+  catalog, and shows the error's English when the catalog does not have it.
+- **A message inside a successful response** is a `MessageDto` (code, args, English) beside the
+  English member it codes, and the frontend shows it with `apiMessageText` from the SDK.
 
 ## Roadmap (not yet built)
 

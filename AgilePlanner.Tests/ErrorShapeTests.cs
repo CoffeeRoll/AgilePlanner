@@ -43,6 +43,8 @@ public class ErrorShapeTests
     private sealed class TestPluginController : PluginControllerBase
     {
         public ObjectResult CallInvalid(ApiError error) => Invalid(error);
+
+        public ObjectResult CallProblem(ApiError error, int statusCode) => Problem(error, statusCode);
     }
 
     private static TestController NewController() => new()
@@ -94,8 +96,8 @@ public class ErrorShapeTests
     }
 
     /// <summary>
-    /// A plugin refuses in the shape the host does, so the web client reads both the same way. The
-    /// client does not know a plugin's codes yet, which is why the detail must be the whole sentence.
+    /// A plugin refuses in the shape the host does, so the web client reads both the same way. A
+    /// client without the plugin's catalog shows the detail, which is why it is the whole sentence.
     /// </summary>
     [Fact]
     public void A_plugin_controller_refuses_in_the_same_shape()
@@ -105,12 +107,36 @@ public class ErrorShapeTests
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
 
-        var result = controller.CallInvalid(new ApiError("triage.queueFull", "The triage queue is full."));
+        var result = controller.CallInvalid(
+            new ApiError("AgilePlanner.Plugins.Triage:queueFull", "The triage queue is full."));
 
         var problem = Assert.IsAssignableFrom<ProblemDetails>(result.Value);
         Assert.Equal(StatusCodes.Status400BadRequest, result.StatusCode);
         Assert.Equal("The triage queue is full.", problem.Detail);
-        Assert.Equal("triage.queueFull", problem.Extensions["code"]);
+        Assert.Equal("AgilePlanner.Plugins.Triage:queueFull", problem.Extensions["code"]);
+    }
+
+    /// <summary>
+    /// A plugin's 404s, and its 503 while its database is getting ready, carry their codes like
+    /// its 400s do.
+    /// </summary>
+    [Fact]
+    public void A_plugins_coded_refusal_keeps_its_code_whatever_its_status()
+    {
+        var controller = new TestPluginController
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+
+        var result = controller.CallProblem(
+            new ApiError("AgilePlanner.Plugins.PlanningPoker:storagePreparing", "Not ready yet."),
+            StatusCodes.Status503ServiceUnavailable);
+
+        var problem = Assert.IsAssignableFrom<ProblemDetails>(result.Value);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, result.StatusCode);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, problem.Status);
+        Assert.Equal("Not ready yet.", problem.Detail);
+        Assert.Equal("AgilePlanner.Plugins.PlanningPoker:storagePreparing", problem.Extensions["code"]);
     }
 
     /// <summary>
