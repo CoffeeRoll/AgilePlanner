@@ -1,3 +1,4 @@
+import { createElement, type ComponentType } from "react";
 import type {
   FrontendPlugin,
   PluginRoute,
@@ -6,6 +7,7 @@ import type {
   RequirementTabExtension,
   SlotEntry,
 } from "@agileplanner/plugin-sdk";
+import { PluginNamespace } from "./plugin-sdk/text";
 
 /**
  * The frontend plugin registry: what plugins have contributed, in the shape each slot consumes.
@@ -20,6 +22,32 @@ import type {
  * render, which happens after loading. Reassigning the bindings would leave each consumer holding
  * the empty array it imported.
  */
+
+/**
+ * A constructed plugin, and the namespace its translations load into: its package id
+ * (AgilePlanner.Plugins/Specs/Internationalization.md 2.1).
+ */
+export interface RegisteredPlugin {
+  plugin: FrontendPlugin;
+  namespace: string;
+}
+
+/**
+ * A plugin's component inside its plugin's scope, which is where useTranslation and Trans find
+ * the plugin's own catalog.
+ */
+function scoped<P extends object>(namespace: string, Contributed: ComponentType<P>): ComponentType<P> {
+  const Scoped = (props: P) =>
+    createElement(PluginNamespace.Provider, { value: namespace }, createElement(Contributed, props));
+  Scoped.displayName = `PluginScope(${namespace})`;
+  return Scoped;
+}
+
+/**
+ * A label a plugin gave as text or as a function, as text now. Called while rendering, so a
+ * function's label follows a change of language.
+ */
+export const labelOf = (label: string | (() => string)): string => (typeof label === "function" ? label() : label);
 
 /**
  * Plugins that loaded and constructed successfully, in a deterministic order.
@@ -77,12 +105,13 @@ export const pluginRoutes: PluginRoute[] = [];
  * Replaces rather than appends, so calling it twice is a reload and not a duplication - which
  * matters because a failed load followed by a retry must not leave two of everything.
  */
-export function registerPlugins(plugins: FrontendPlugin[]): void {
+export function registerPlugins(loaded: readonly RegisteredPlugin[]): void {
   const fill = <T>(target: T[], items: T[]) => {
     target.length = 0;
     target.push(...items);
   };
 
+  const plugins = loaded.map((l) => l.plugin);
   fill(frontendPlugins, plugins);
 
   for (const key of Object.keys(pluginChipColors)) delete pluginChipColors[key];
@@ -90,16 +119,30 @@ export function registerPlugins(plugins: FrontendPlugin[]): void {
     if (plugin.chipColor) pluginChipColors[plugin.key] = plugin.chipColor;
   }
 
-  fill(requirementTabs, plugins.flatMap((p) => (p.requirementTab ? [p.requirementTab] : [])));
+  // Every component a plugin contributes is wrapped in its plugin's scope here, once, so no render
+  // site has to remember to, and a component rendered inside another plugin's page still reads
+  // its own catalog.
+  fill(
+    requirementTabs,
+    loaded.flatMap(({ plugin: p, namespace }) =>
+      p.requirementTab ? [{ ...p.requirementTab, View: scoped(namespace, p.requirementTab.View) }] : [],
+    ),
+  );
   fill(
     requirementActions,
-    plugins.flatMap((p) => (p.RequirementAction ? [{ key: p.key, Action: p.RequirementAction }] : [])),
+    loaded.flatMap(({ plugin: p, namespace }) =>
+      p.RequirementAction ? [{ key: p.key, Action: scoped(namespace, p.RequirementAction) }] : [],
+    ),
   );
-  fill(cardActions, plugins.flatMap((p) => (p.CardAction ? [{ key: p.key, Action: p.CardAction }] : [])));
+  fill(
+    cardActions,
+    loaded.flatMap(({ plugin: p, namespace }) => (p.CardAction ? [{ key: p.key, Action: scoped(namespace, p.CardAction) }] : [])),
+  );
+
   // Rebuilt wholesale, like every other slot above: a reload must not leave two of everything.
   slotContributionsByName.clear();
-  const contributions = plugins.flatMap((p) =>
-    (p.slots ?? []).map((c) => ({ pluginKey: p.key, ...c })),
+  const contributions = loaded.flatMap(({ plugin: p, namespace }) =>
+    (p.slots ?? []).map((c) => ({ pluginKey: p.key, ...c, Component: scoped(namespace, c.Component) })),
   );
   for (const c of contributions) {
     const entries = slotContributionsByName.get(c.slot) ?? [];
@@ -112,6 +155,12 @@ export function registerPlugins(plugins: FrontendPlugin[]): void {
       contributions.find((c) => c.pluginKey === key && c.slot === slot)?.order ?? 100;
     entries.sort((a, b) => orderOf(a.key) - orderOf(b.key));
   }
+
   fill(pluginNavItems, plugins.flatMap((p) => p.navItems ?? []).sort((a, b) => a.order - b.order));
-  fill(pluginRoutes, plugins.flatMap((p) => p.routes ?? []));
+  fill(
+    pluginRoutes,
+    loaded.flatMap(({ plugin: p, namespace }) =>
+      (p.routes ?? []).map((route) => ({ ...route, Component: scoped(namespace, route.Component) })),
+    ),
+  );
 }

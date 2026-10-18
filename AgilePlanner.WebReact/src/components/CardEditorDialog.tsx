@@ -61,6 +61,7 @@ import { cardPath, cardRef, cardTypeColor, cardTypeLabel, isBuiltInCardType } fr
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { cardActions } from "../plugin-registry";
+import { pluginOptionText, pluginText } from "../pluginText";
 import { useDebounced } from "../hooks/useDebounced";
 import MarkdownView from "./MarkdownView";
 import ReferencesPanel from "./ReferencesPanel";
@@ -980,7 +981,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                   color: "text.secondary",
                   mb: 1
                 }}>
-                {contributor.providerName}
+                {pluginText(contributor.package, "fields.title", contributor.providerName)}
               </Typography>
               <Stack direction={{ xs: "column", sm: "row" }} spacing={2} useFlexGap sx={{
                 flexWrap: "wrap"
@@ -990,7 +991,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                     <TextField
                       key={f.key}
                       select
-                      label={f.label}
+                      label={pluginText(contributor.package, `fields.${f.key}.label`, f.label)}
                       value={pluginFieldValues[contributor.provider]?.[f.key] ?? ""}
                       onChange={(e) =>
                         setPluginFieldValues((prev) => ({
@@ -1003,7 +1004,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                       <MenuItem value="">{t("common.none")}</MenuItem>
                       {(f.options ?? []).map((o) => (
                         <MenuItem key={o} value={o}>
-                          {o}
+                          {pluginOptionText(contributor.package, `fields.${f.key}.options`, o)}
                         </MenuItem>
                       ))}
                     </TextField>
@@ -1011,8 +1012,10 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                     <TextField
                       key={f.key}
                       type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
-                      label={f.label}
-                      placeholder={f.placeholder ?? undefined}
+                      label={pluginText(contributor.package, `fields.${f.key}.label`, f.label)}
+                      placeholder={
+                        f.placeholder ? pluginText(contributor.package, `fields.${f.key}.placeholder`, f.placeholder) : undefined
+                      }
                       slotProps={f.type === "date" ? { inputLabel: { shrink: true } } : undefined}
                       value={pluginFieldValues[contributor.provider]?.[f.key] ?? ""}
                       onChange={(e) =>

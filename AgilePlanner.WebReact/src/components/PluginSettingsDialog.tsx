@@ -85,6 +85,7 @@ function Settings({
 
   return (
     <PluginSettingsForm
+      namespace={data?.package}
       fields={data?.fields ?? []}
       disabled={!enabled}
       saving={saving}

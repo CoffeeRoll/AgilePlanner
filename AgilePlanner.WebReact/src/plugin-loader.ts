@@ -1,7 +1,9 @@
-import type { FrontendPlugin, FrontendPluginFactory } from "@agileplanner/plugin-sdk";
+import type { FrontendPluginFactory, PluginHost } from "@agileplanner/plugin-sdk";
 import { SDK_MAJOR } from "@agileplanner/plugin-sdk";
 import { config } from "./config";
-import { registerPlugins } from "./plugin-registry";
+import { i18n } from "./i18n";
+import { pluginNamespaces, setPluginCatalogs, type PluginCatalogs } from "./i18n/pluginTranslations";
+import { registerPlugins, type RegisteredPlugin } from "./plugin-registry";
 
 /**
  * Finds the frontend plugins and constructs them, before the app renders.
@@ -11,17 +13,29 @@ import { registerPlugins } from "./plugin-registry";
  * separately and may have been installed after the app was built. Making development go through
  * the network path would mean building four plugins before every `npm run dev`.
  *
- * The seam is narrow on purpose - both paths produce the same `FrontendPlugin[]` and hand it to
+ * The seam is narrow on purpose - both paths produce the same `RegisteredPlugin[]` and hand it to
  * the same registry, so nothing downstream can tell them apart.
+ *
+ * Both load every plugin's translations first, for the reader's language, so a factory's `host.t`
+ * and a plugin's first render already have their words
+ * (AgilePlanner.Plugins/Specs/Internationalization.md 2.1).
  */
 
 /** What the server says about one installed plugin (FrontendPluginDto). */
 interface FrontendPluginManifest {
   id: string;
+  /** The plugin's package id, which names the namespace its translations load into. */
+  package: string;
   entry: string;
   integrity: string;
   sdk: string;
   version: string;
+}
+
+/** Where one plugin's translations are (PluginTranslationsDto). */
+interface PluginTranslationsManifest {
+  package: string;
+  locales: Record<string, string>;
 }
 
 /**
@@ -41,8 +55,23 @@ export function sdkIsCompatible(range: string): boolean {
   return major !== undefined && Number(major) === SDK_MAJOR;
 }
 
+/**
+ * The handle a plugin is constructed with, scoped to it: its id, the reader's language, and the
+ * sentences of its own catalog. Exported for its test.
+ */
+export function hostFor(id: string, namespace: string): PluginHost {
+  return {
+    id,
+    // A getter, because the reader can change language after the plugin is constructed.
+    get locale() {
+      return i18n.language;
+    },
+    t: (key, values) => String(i18n.t(key as never, { ...values, ns: namespace } as never)),
+  };
+}
+
 /** Constructs a plugin from its module, or explains why it could not. */
-function construct(id: string, module: unknown, source: string): FrontendPlugin | null {
+function construct(id: string, namespace: string, module: unknown, source: string): RegisteredPlugin | null {
   const factory = (module as { default?: FrontendPluginFactory } | null)?.default;
   if (typeof factory !== "function") {
     console.error(`Plugin ${source} does not default-export a factory; skipping.`);
@@ -51,12 +80,26 @@ function construct(id: string, module: unknown, source: string): FrontendPlugin 
   try {
     // The host handle is scoped to the plugin, and its id comes from the manifest in production
     // and the directory name in development - the same string either way.
-    return factory({ id });
+    return { plugin: factory(hostFor(id, namespace)), namespace };
   } catch (error) {
     console.error(`Plugin ${source} threw while constructing; skipping.`, error);
     return null;
   }
 }
+
+/**
+ * Hands the plugins' catalogs to i18next and loads them for the reader's language. Later
+ * languages load when the reader picks one (i18n/pluginTranslations.ts).
+ */
+async function loadTranslations(catalogs: ReadonlyMap<string, PluginCatalogs>): Promise<void> {
+  setPluginCatalogs(catalogs);
+  if (catalogs.size > 0) {
+    await i18n.loadNamespaces(pluginNamespaces());
+  }
+}
+
+/** The plugin directory a workspace path is in: `gitea` for `.../AgilePlanner.Plugins/gitea/...`. */
+const workspaceDirectory = (path: string) => /AgilePlanner\.Plugins\/([^/]+)\//.exec(path)?.[1] ?? path;
 
 /**
  * Development: plugin sources in the workspace, compiled by Vite.
@@ -65,7 +108,7 @@ function construct(id: string, module: unknown, source: string): FrontendPlugin 
  * plugin's source - is eliminated from a production build. That elimination is what keeps a
  * development convenience from becoming a build dependency on a sibling checkout.
  */
-function loadFromWorkspace(): FrontendPlugin[] {
+async function loadFromWorkspace(): Promise<RegisteredPlugin[]> {
   // Plugins live in a SIBLING REPOSITORY now, so this reaches outside core - deliberately, and
   // only here. It is development convenience: `npm run dev` compiles plugin sources with hot
   // reload if that checkout is present, and finds nothing if it is not, which is a working app
@@ -74,14 +117,63 @@ function loadFromWorkspace(): FrontendPlugin[] {
     "../../../AgilePlanner.Plugins/*/web/src/index.tsx",
     { eager: true },
   );
+  // A plugin's package id is its project file's name (AgilePlanner.Plugins.Gitea.csproj). Only the
+  // names are read: the projects themselves are never imported.
+  const projects = Object.keys(import.meta.glob("../../../AgilePlanner.Plugins/*/*.csproj", { query: "?raw" }));
+  const packageOf = new Map(
+    projects.map((path) => [workspaceDirectory(path), /([^/]+)\.csproj$/.exec(path)?.[1] ?? path]),
+  );
+
+  const files = import.meta.glob<unknown>("../../../AgilePlanner.Plugins/*/locales/*.json", { import: "default" });
+  const catalogs = new Map<string, Record<string, () => Promise<unknown>>>();
+  for (const [path, read] of Object.entries(files)) {
+    const namespace = packageOf.get(workspaceDirectory(path));
+    const locale = /([^/]+)\.json$/.exec(path)?.[1];
+    if (namespace && locale) catalogs.set(namespace, { ...catalogs.get(namespace), [locale]: read });
+  }
+  await loadTranslations(catalogs);
 
   return Object.keys(modules)
     .sort() // deterministic plugin (and therefore hook) order
     .map((path) => {
-      const id = /AgilePlanner\.Plugins\/([^/]+)\/web\//.exec(path)?.[1].toLowerCase() ?? path;
-      return construct(id, modules[path], path);
+      const directory = workspaceDirectory(path);
+      const id = directory.toLowerCase();
+      return construct(id, packageOf.get(directory) ?? id, modules[path], path);
     })
-    .filter((p): p is FrontendPlugin => p !== null);
+    .filter((p): p is RegisteredPlugin => p !== null);
+}
+
+/**
+ * Production: which plugins ship translations, and where.
+ *
+ * Its own list rather than a field of the frontend one, because a plugin with no frontend can
+ * still have words the host shows for it: Triage's card fields.
+ */
+async function fetchTranslations(): Promise<Map<string, PluginCatalogs>> {
+  const catalogs = new Map<string, PluginCatalogs>();
+  try {
+    const response = await fetch(`${config.apiUrl}/api/v1/plugins/translations`);
+    if (!response.ok) {
+      console.error(`Could not list plugin translations (HTTP ${response.status}); plugins will show their English.`);
+      return catalogs;
+    }
+    for (const entry of (await response.json()) as PluginTranslationsManifest[]) {
+      const locales = Object.entries(entry.locales).map(([locale, url]) => [locale, () => fetchJson(`${config.apiUrl}${url}`)]);
+      catalogs.set(entry.package, Object.fromEntries(locales));
+    }
+  } catch (error) {
+    // Offline, or the API is down: the plugins, if they load at all, show their English.
+    console.error("Could not list plugin translations; plugins will show their English.", error);
+  }
+  return catalogs;
+}
+
+async function fetchJson(url: string): Promise<unknown> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} for ${url}`);
+  }
+  return response.json();
 }
 
 /**
@@ -90,7 +182,10 @@ function loadFromWorkspace(): FrontendPlugin[] {
  * Imports run in parallel and are settled individually, because one plugin that 404s or throws on
  * import must cost only itself. The app has to render either way.
  */
-async function loadFromServer(): Promise<FrontendPlugin[]> {
+async function loadFromServer(): Promise<RegisteredPlugin[]> {
+  // Asked for at once, beside the plugin list, so the two round trips overlap.
+  const translations = fetchTranslations();
+
   let manifests: FrontendPluginManifest[];
   try {
     const response = await fetch(`${config.apiUrl}/api/v1/plugins/frontend`);
@@ -105,6 +200,10 @@ async function loadFromServer(): Promise<FrontendPlugin[]> {
     return [];
   }
 
+  // Before any plugin is constructed. It covers the plugins with no frontend as well, whose words
+  // the host shows for them.
+  await loadTranslations(await translations);
+
   const loaded = await Promise.all(
     manifests.map(async (manifest) => {
       if (!sdkIsCompatible(manifest.sdk)) {
@@ -118,7 +217,7 @@ async function loadFromServer(): Promise<FrontendPlugin[]> {
         // @vite-ignore: the URL is only known at runtime, which is the entire point - Vite must
         // not try to resolve or bundle it.
         const module: unknown = await import(/* @vite-ignore */ `${config.apiUrl}${manifest.entry}`);
-        return construct(manifest.id, module, manifest.id);
+        return construct(manifest.id, manifest.package || manifest.id, module, manifest.id);
       } catch (error) {
         console.error(`Plugin "${manifest.id}" failed to load; skipping.`, error);
         return null;
@@ -126,10 +225,10 @@ async function loadFromServer(): Promise<FrontendPlugin[]> {
     }),
   );
 
-  // Sorted by id so plugin (and therefore hook) order does not depend on how fast each downloaded.
+  // Sorted by key so plugin (and therefore hook) order does not depend on how fast each downloaded.
   return loaded
-    .filter((p): p is FrontendPlugin => p !== null)
-    .sort((a, b) => a.key.localeCompare(b.key));
+    .filter((p): p is RegisteredPlugin => p !== null)
+    .sort((a, b) => a.plugin.key.localeCompare(b.plugin.key));
 }
 
 /**
@@ -138,5 +237,5 @@ async function loadFromServer(): Promise<FrontendPlugin[]> {
  * than an app without that plugin.
  */
 export async function loadPlugins(): Promise<void> {
-  registerPlugins(import.meta.env.DEV ? loadFromWorkspace() : await loadFromServer());
+  registerPlugins(import.meta.env.DEV ? await loadFromWorkspace() : await loadFromServer());
 }

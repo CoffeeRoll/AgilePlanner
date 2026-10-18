@@ -86,6 +86,8 @@ export interface PluginSettingFieldDto {
 
 export interface PluginSettingsDto {
   pluginName: string;
+  /** The plugin's package id, which names the namespace its labels' translations are in. */
+  package: string;
   fields: PluginSettingFieldDto[];
 }
 

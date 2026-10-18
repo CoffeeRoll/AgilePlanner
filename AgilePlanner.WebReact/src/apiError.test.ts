@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { apiErrorMessage, apiMessageText } from "./apiError";
+import { i18n } from "./i18n";
 
 describe("apiErrorMessage", () => {
   it("reads ProblemDetails.detail - the thing that says what happened to THIS request", () => {
@@ -74,6 +75,15 @@ describe("apiErrorMessage", () => {
       expect(
         apiErrorMessage(coded("cards.outsideProgramEpicDates", { start: "2026-01-01", due: null })),
       ).toBe("Dates must fall within the parent Program Epic's range, Jan 1, 2026 to open.");
+    });
+
+    /** A plugin's code names its namespace, the plugin's package id, before a colon. */
+    it("reads a plugin's code from that plugin's catalog, and its English when that has none", () => {
+      i18n.addResourceBundle("en-US", "Test.Plugins.Triage", { errors: { queueFull: "The triage queue is full." } });
+
+      expect(apiErrorMessage(coded("Test.Plugins.Triage:queueFull"))).toBe("The triage queue is full.");
+      expect(apiErrorMessage(coded("Test.Plugins.Triage:somethingNew"))).toBe("The server's English.");
+      expect(apiErrorMessage(coded("Test.Plugins.Unknown:queueFull"))).toBe("The server's English.");
     });
 
     it("reads an argument only as a value, never as an i18next option", () => {

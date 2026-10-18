@@ -79,7 +79,11 @@ export interface SlotEntry<TContext = unknown> {
  * 10, 20, 30 ... so a plugin can slot anywhere between them; items render sorted by order.
  */
 export interface ProjectNavItem {
-  label: string;
+  /**
+   * Text, or a function the host calls each time the menu renders. Only the function follows a
+   * change of language: `label: () => host.t("nav.pipelines")`.
+   */
+  label: string | (() => string);
   /** Instantiated icon element (e.g. <RocketLaunchIcon fontSize="small" />). */
   icon: ReactElement;
   /** Path relative to the project base, e.g. "/pipelines" -> /projects/{id}/pipelines. */
@@ -95,7 +99,8 @@ export interface ProjectNavItem {
 export interface RequirementTabExtension {
   /** Stable view-mode id (must not collide with "write"/"preview"). */
   id: string;
-  label: string;
+  /** Text, or a function the host calls each time it renders, which follows a change of language. */
+  label: string | (() => string);
   /**
    * Availability hook, called on every editor render. Plugin order is static (module-level
    * registry), so calling this in a loop keeps React's hook order stable.
@@ -131,7 +136,27 @@ export interface PluginRoute {
 export interface PluginHost {
   /** The plugin's own id, as declared in its manifest. Scopes anything the host looks up. */
   id: string;
+
+  /**
+   * The reader's language, such as "en-US". It changes when the reader picks another, so read
+   * it when it is needed rather than once.
+   */
+  readonly locale: string;
+
+  /**
+   * A sentence from this plugin's own catalog, the `locales/<locale>.json` its package ships,
+   * for code outside a component. A component uses `useTranslation`, which re-renders when the
+   * language changes. Call it when the text is needed: `label: () => host.t("nav.pipelines")`
+   * follows a change of language, and `label: host.t("nav.pipelines")` cannot.
+   */
+  t: PluginTranslate;
 }
+
+/**
+ * A sentence from a plugin's own catalog. `values` fill its `{{placeholders}}`, and a `count` among
+ * them picks the plural form, as in core's catalogs.
+ */
+export type PluginTranslate = (key: string, values?: Record<string, unknown>) => string;
 
 /**
  * A frontend plugin module: drop a folder with an `index.tsx` under `src/plugins/` whose
