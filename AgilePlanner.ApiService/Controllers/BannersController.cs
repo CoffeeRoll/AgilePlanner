@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
@@ -133,15 +134,15 @@ public class BannersController(IBannerService svc, IProjectMemberService members
 /// </summary>
 internal static class BannerOrder
 {
-    internal static string? Validate(ReorderBannersDto dto)
+    internal static ApiError? Validate(ReorderBannersDto dto)
     {
         if (dto.Ids is null || dto.Ids.Count == 0)
         {
-            return "An order needs at least one banner.";
+            return BannerErrors.EmptyOrder();
         }
         if (dto.Ids.Distinct().Count() != dto.Ids.Count)
         {
-            return "The same banner appears more than once in the order.";
+            return BannerErrors.RepeatedInOrder();
         }
         return null;
     }

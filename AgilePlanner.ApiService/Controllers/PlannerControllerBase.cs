@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
@@ -56,4 +57,10 @@ public abstract class PlannerControllerBase : ControllerBase
         }
         return result;
     }
+
+    /// <summary>
+    /// A 400 the web client can put in the reader's language: the error's code and arguments ride
+    /// as extensions beside its English detail (<see cref="ApiError"/>).
+    /// </summary>
+    protected ObjectResult Invalid(ApiError error) => Invalid(error.Detail, error.Extensions);
 }

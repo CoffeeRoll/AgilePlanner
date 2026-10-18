@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.Dtos.Planner;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -18,8 +19,8 @@ namespace AgilePlanner.ApiService.Services.Interfaces
     {
         Task<IReadOnlyList<BannerDto>> GetInScopeAsync(long? projectId);
         Task<IReadOnlyList<BannerDto>> GetVisibleAsync(long? projectId);
-        Task<(BannerDto? Banner, string? Error)> CreateAsync(long? projectId, SaveBannerDto dto, string author);
-        Task<(BannerDto? Banner, string? Error, bool NotFound)> UpdateAsync(
+        Task<(BannerDto? Banner, ApiError? Error)> CreateAsync(long? projectId, SaveBannerDto dto, string author);
+        Task<(BannerDto? Banner, ApiError? Error, bool NotFound)> UpdateAsync(
             long? projectId, long id, SaveBannerDto dto, string author);
         Task<bool> DeleteAsync(long? projectId, long id);
         Task<bool> ReorderAsync(long? projectId, IReadOnlyList<long> ids);

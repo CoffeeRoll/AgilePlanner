@@ -1,5 +1,7 @@
 import i18next, { type i18n as I18n } from "i18next";
 import { initReactI18next } from "react-i18next";
+import { parseDay } from "../components/timeline/dates";
+import { formatDate } from "../format";
 import { enUS } from "./locales/en-US";
 import { DEFAULT_LOCALE } from "./negotiate";
 import { PSEUDO_LOCALE, pseudoEnabled, pseudoizeCatalog } from "./pseudo";
@@ -51,3 +53,9 @@ void i18n.use(initReactI18next).init({
 // German capitalizes every noun. A formatter puts that choice in the catalog, where each language
 // makes its own, instead of in code that would make it for all of them.
 i18n.services.formatter?.add("lowercase", (value: unknown) => String(value).toLowerCase());
+
+// `{{start, day}}`: a calendar day an error sends as an ISO date ("2026-10-16"), written the way
+// the app writes one. parseDay reads only the date part, so a day stored at UTC midnight does not
+// show as the day before west of UTC. format.ts imports this module too, which is safe: neither
+// uses the other until something is formatted, long after both have loaded.
+i18n.services.formatter?.add("day", (value: unknown) => formatDate(parseDay(String(value)), "monthDayYear"));

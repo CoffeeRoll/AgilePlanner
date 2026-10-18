@@ -1,0 +1,14 @@
+{
+  "banners": {
+    "backgroundColor": "Background color must be a hex value such as #f5f5f5.",
+    "emptyOrder": "An order needs at least one banner.",
+    "noText": "A banner needs at least one segment of text.",
+    "repeatedInOrder": "The same banner appears more than once in the order.",
+    "segmentColor": "Segment color must be a hex value such as #c62828, not {{color}}.",
+    "segmentTooLong_one": "A banner segment may be at most {{count}} character.",
+    "segmentTooLong_other": "A banner segment may be at most {{count}} characters.",
+    "tooManySegments_one": "A banner may have at most {{count}} segment.",
+    "tooManySegments_other": "A banner may have at most {{count}} segments.",
+    "unsafeLink": "A link must start with http://, https://, or / for a page in this app."
+  }
+}

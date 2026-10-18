@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Controllers;
 using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
@@ -79,8 +80,7 @@ public class BannerTests
         var (banner, error) = await svc.CreateAsync(null, Save(Segment(href: href)), "admin");
 
         Assert.Null(banner);
-        Assert.NotNull(error);
-        Assert.Contains("link", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("banners.unsafeLink", error?.Code);
     }
 
     [Theory]
@@ -115,8 +115,8 @@ public class BannerTests
         var (banner, error) = await svc.CreateAsync(null, Save(Segment(color: color)), "admin");
 
         Assert.Null(banner);
-        Assert.NotNull(error);
-        Assert.Contains("hex", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("banners.segmentColor", error?.Code);
+        Assert.Equal(color, error!.Args["color"]);
     }
 
     [Theory]
@@ -142,7 +142,7 @@ public class BannerTests
         var (banner, error) = await svc.CreateAsync(null, dto, "admin");
 
         Assert.Null(banner);
-        Assert.NotNull(error);
+        Assert.Equal("banners.backgroundColor", error?.Code);
     }
 
     // -------------------------------------------------------------- segments
@@ -171,7 +171,7 @@ public class BannerTests
         var (banner, error) = await svc.CreateAsync(null, Save(Segment("  "), Segment("")), "admin");
 
         Assert.Null(banner);
-        Assert.NotNull(error);
+        Assert.Equal("banners.noText", error?.Code);
     }
 
     [Fact]
@@ -183,7 +183,8 @@ public class BannerTests
         var (banner, error) = await svc.CreateAsync(null, Save(many), "admin");
 
         Assert.Null(banner);
-        Assert.NotNull(error);
+        Assert.Equal("banners.tooManySegments", error?.Code);
+        Assert.Equal(50, error!.Args["count"]);
     }
 
     [Fact]
@@ -194,7 +195,8 @@ public class BannerTests
         var (banner, error) = await svc.CreateAsync(null, Save(Segment(new string('x', 501))), "admin");
 
         Assert.Null(banner);
-        Assert.NotNull(error);
+        Assert.Equal("banners.segmentTooLong", error?.Code);
+        Assert.Equal(500, error!.Args["count"]);
     }
 
     [Fact]
@@ -264,6 +266,16 @@ public class BannerTests
         var ordered = await svc.GetVisibleAsync(null);
 
         Assert.Equal(["first", "second", "third"], ordered.Select(b => b.Segments[0].Text));
+    }
+
+    [Fact]
+    public void AnOrderNamesEachBannerOnce()
+    {
+        // Checked by both scopes' controllers before the service runs, so it is tested here
+        // directly rather than through either of them.
+        Assert.Equal("banners.emptyOrder", BannerOrder.Validate(new ReorderBannersDto { Ids = [] })?.Code);
+        Assert.Equal("banners.repeatedInOrder", BannerOrder.Validate(new ReorderBannersDto { Ids = [3, 1, 3] })?.Code);
+        Assert.Null(BannerOrder.Validate(new ReorderBannersDto { Ids = [3, 1, 2] }));
     }
 
     [Fact]
