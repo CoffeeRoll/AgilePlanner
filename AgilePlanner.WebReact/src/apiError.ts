@@ -75,6 +75,12 @@ function codedMessage(code: unknown, args: unknown): string | null {
   // open end. As an empty string it reaches the formatter, which writes it as "open".
   const values = Object.fromEntries(Object.entries(given).map(([name, value]) => [name, value ?? ""]));
   const options = { replace: values, count: typeof values.count === "number" ? values.count : undefined };
-  const key = `errors.${code}`;
-  return i18n.exists(key, options) ? i18n.t(key as ErrorKey, options) : null;
+  // A plugin's code names its namespace, the plugin's package id, before a colon
+  // (AgilePlanner.Plugins.Triage:queueFull), and is looked up in that plugin's catalog. Core's
+  // codes have no colon.
+  const colon = code.indexOf(":");
+  const key = `errors.${colon > 0 ? code.slice(colon + 1) : code}`;
+  const lookup = colon > 0 ? { ...options, ns: code.slice(0, colon) } : options;
+  // Cast, because i18next's types know core's namespace only: a plugin's exists at run time.
+  return i18n.exists(key, lookup as never) ? String(i18n.t(key as ErrorKey, lookup as never)) : null;
 }

@@ -17,7 +17,7 @@ import type { RequirementDto } from "../types";
 import { REQUIREMENT_STATUSES } from "../requirementStatus";
 import MarkdownView from "./MarkdownView";
 import ReferencesPanel from "./ReferencesPanel";
-import { requirementActions, requirementTabs } from "../plugin-registry";
+import { labelOf, requirementActions, requirementTabs } from "../plugin-registry";
 import { formatDate } from "../format";
 
 /**
@@ -144,7 +144,7 @@ export default function RequirementEditor({
             </ToggleButton>
             {visibleTabs.map((tab) => (
               <ToggleButton key={tab.id} value={tab.id} sx={{ px: 1.5, textTransform: "none" }}>
-                {tab.label}
+                {labelOf(tab.label)}
               </ToggleButton>
             ))}
           </ToggleButtonGroup>

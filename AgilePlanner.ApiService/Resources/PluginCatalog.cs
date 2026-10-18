@@ -2,6 +2,7 @@
 using System.Linq;
 using AgilePlanner.PluginSdk;
 using System.Reflection;
+using System.Threading;
 
 namespace AgilePlanner.ApiService.Resources;
 
@@ -47,9 +48,13 @@ public sealed record LoadedPlugin(
 /// </summary>
 public static class PluginCatalog
 {
-    private static readonly List<LoadedPlugin> _plugins = [];
+    // Replaced whole on each registration rather than added to, so whoever is enumerating it keeps
+    // the list they started with. Registering is a startup step in the app; in the tests it runs
+    // while other tests read the list, and a read must not fail because of it.
+    private static LoadedPlugin[] _plugins = [];
+    private static readonly object _registering = new();
 
-    public static IReadOnlyList<LoadedPlugin> Plugins => _plugins;
+    public static IReadOnlyList<LoadedPlugin> Plugins => Volatile.Read(ref _plugins);
 
     public static void Register(
         string name,
@@ -58,9 +63,12 @@ public static class PluginCatalog
         PluginCapabilityManifest? capabilities = null,
         PluginSettingsSchema? settings = null)
     {
-        if (!_plugins.Any(p => p.Assembly == assembly && p.Name == name))
+        lock (_registering)
         {
-            _plugins.Add(new LoadedPlugin(name, assembly, directory, capabilities, settings));
+            if (!_plugins.Any(p => p.Assembly == assembly && p.Name == name))
+            {
+                Volatile.Write(ref _plugins, [.. _plugins, new LoadedPlugin(name, assembly, directory, capabilities, settings)]);
+            }
         }
     }
 
@@ -68,8 +76,8 @@ public static class PluginCatalog
     /// The plugin a service instance came from; null for host (built-in) types.
     /// </summary>
     public static LoadedPlugin? FindByAssembly(Assembly assembly)
-        => _plugins.FirstOrDefault(p => p.Assembly == assembly);
+        => Plugins.FirstOrDefault(p => p.Assembly == assembly);
 
     public static LoadedPlugin? FindByName(string name)
-        => _plugins.FirstOrDefault(p => string.Equals(p.Name, name, System.StringComparison.OrdinalIgnoreCase));
+        => Plugins.FirstOrDefault(p => string.Equals(p.Name, name, System.StringComparison.OrdinalIgnoreCase));
 }

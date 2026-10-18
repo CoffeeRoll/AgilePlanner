@@ -22,6 +22,7 @@ export type {
   FrontendPluginFactory,
   PluginHost,
   PluginRoute,
+  PluginTranslate,
   ProjectNavItem,
   ProviderChipColor,
   RequirementSlotContext,
@@ -66,9 +67,18 @@ export {
 
 // ---- Utilities -----------------------------------------------------------------------
 export { apiErrorMessage } from "../apiError";
+
+// ---- Text --------------------------------------------------------------------------
+// Core's own useTranslation and Trans, bound to the plugin's namespace, so a plugin can do with
+// its words whatever core can (AgilePlanner.Plugins/Specs/Internationalization.md 2.2). Through
+// the SDK rather than react-i18next, which stays out of the shared modules: imported directly,
+// its version would become part of this contract.
+export { Trans, useTranslation } from "./text";
+export type { TransProps } from "./text";
 export { ciStatusInfo, isCiBuilding, isCiFail, isCiPass } from "../ciStatus";
 export { projectFeatures } from "../features";
-export { timeAgo } from "../format";
+export { formatDate, formatList, timeAgo } from "../format";
+export type { DateFormat } from "../format";
 export { cardRef } from "../labels";
 export { canEditProject } from "../permissions";
 

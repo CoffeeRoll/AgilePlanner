@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace AgilePlanner.ApiService.Controllers;
@@ -91,10 +92,73 @@ public class PluginAssetsController(PluginGate gate, ILogger<PluginAssetsControl
                 Integrity = manifest.Integrity ?? "",
                 Sdk = manifest.Sdk ?? "",
                 Version = manifest.Version ?? "",
+                Package = plugin.AssemblyName,
             });
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The translations every installed, enabled plugin ships, with a frontend or without.
+    /// </summary>
+    /// <remarks>
+    /// A list of its own rather than a field of the frontend list, because a plugin with no frontend
+    /// still has words the host shows for it: Triage's card fields. The app loads these before it
+    /// constructs any plugin (AgilePlanner.Plugins/Specs/Internationalization.md 2.1).
+    /// </remarks>
+    [HttpGet("translations")]
+    public ActionResult<List<PluginTranslationsDto>> GetTranslations()
+    {
+        var result = new List<PluginTranslationsDto>();
+        foreach (var plugin in PluginCatalog.Plugins)
+        {
+            // Off is off: a disabled plugin's words go with its pages.
+            if (!gate.IsPluginEnabled(plugin.Name))
+            {
+                continue;
+            }
+            try
+            {
+                var files = PluginTranslationFiles.Find(plugin);
+                if (files.Count == 0)
+                {
+                    continue;
+                }
+                result.Add(new PluginTranslationsDto
+                {
+                    Package = plugin.AssemblyName,
+                    Locales = files.ToDictionary(
+                        file => file.Key,
+                        file => $"/api/v1/plugins/{plugin.AssemblyName}/locales/{file.Key}.json"
+                            + $"?v={PluginTranslationFiles.Fingerprint(file.Value)}"),
+                });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // One unreadable folder must not cost every other plugin its words.
+                logger.LogError(ex, "Could not read the translations of {Plugin}; skipped.", plugin.Name);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// One of a plugin's translation catalogs. The URL the list above hands out carries the file's
+    /// fingerprint, so this can be cached for good, as the bundles are.
+    /// </summary>
+    [HttpGet("{package}/locales/{locale}.json")]
+    public IActionResult GetTranslation(string package, string locale)
+    {
+        var plugin = PluginCatalog.Plugins.FirstOrDefault(
+            p => string.Equals(p.AssemblyName, package, StringComparison.Ordinal));
+        if (plugin is null || !gate.IsPluginEnabled(plugin.Name) ||
+            !PluginTranslationFiles.Find(plugin).TryGetValue(locale, out var file))
+        {
+            return NotFound();
+        }
+        Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return PhysicalFile(file, "application/json");
     }
 
     /// <summary>

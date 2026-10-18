@@ -13,6 +13,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { pluginOptionText, pluginText } from "../pluginText";
 import type { PluginSettingFieldDto } from "../types";
 
 /**
@@ -23,6 +24,7 @@ import type { PluginSettingFieldDto } from "../types";
  * can still be configured. Nothing here knows what any particular plugin's fields mean.
  */
 export default function PluginSettingsForm({
+  namespace,
   fields,
   disabled,
   saving,
@@ -30,6 +32,8 @@ export default function PluginSettingsForm({
   onSave,
   onReset,
 }: {
+  /** The plugin's package id, whose catalog has its fields' labels in the reader's language. */
+  namespace?: string | null;
   fields: PluginSettingFieldDto[];
   disabled?: boolean;
   saving?: boolean;
@@ -69,6 +73,9 @@ export default function PluginSettingsForm({
         // whether one is stored. Typing replaces it; leaving it alone keeps what is there.
         const current = edited ?? (field.kind === "Secret" ? "" : field.value ?? "");
         const set = (value: string) => setEdits((e) => ({ ...e, [field.key]: value }));
+        // The plugin's own words for its field, from its catalog, or the English it declared.
+        const label = pluginText(namespace, `settings.${field.key}.label`, field.label);
+        const help = field.help && pluginText(namespace, `settings.${field.key}.help`, field.help);
 
         return (
           <Box key={field.key}>
@@ -81,13 +88,13 @@ export default function PluginSettingsForm({
                     onChange={(_, checked) => set(checked ? "true" : "false")}
                   />
                 }
-                label={field.label}
+                label={label}
               />
             ) : (
               <TextField
                 fullWidth
                 size="small"
-                label={field.label}
+                label={label}
                 required={field.required}
                 disabled={disabled}
                 select={field.kind === "Select"}
@@ -102,7 +109,7 @@ export default function PluginSettingsForm({
                 {field.kind === "Select" &&
                   field.options.map((option) => (
                     <MenuItem key={option} value={option}>
-                      {option}
+                      {pluginOptionText(namespace, `settings.${field.key}.options`, option)}
                     </MenuItem>
                   ))}
               </TextField>
@@ -117,11 +124,11 @@ export default function PluginSettingsForm({
                 flexWrap: "wrap",
                 mt: 0.5
               }}>
-              {field.help && (
+              {help && (
                 <Typography variant="caption" sx={{
                   color: "text.secondary"
                 }}>
-                  {field.help}
+                  {help}
                 </Typography>
               )}
               <Box sx={{ flexGrow: 1 }} />

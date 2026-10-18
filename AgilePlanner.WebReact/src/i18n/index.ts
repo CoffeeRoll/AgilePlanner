@@ -4,6 +4,7 @@ import { parseDay } from "../components/timeline/dates";
 import { formatDate } from "../format";
 import { enUS } from "./locales/en-US";
 import { DEFAULT_LOCALE } from "./negotiate";
+import { pluginCatalogBackend } from "./pluginTranslations";
 import { PSEUDO_LOCALE, pseudoEnabled, pseudoizeCatalog } from "./pseudo";
 
 /**
@@ -32,7 +33,7 @@ i18n.on("languageChanged", (locale) => {
   if (typeof document !== "undefined") document.documentElement.lang = locale;
 });
 
-void i18n.use(initReactI18next).init({
+void i18n.use(initReactI18next).use(pluginCatalogBackend).init({
   lng: BASE_LOCALE,
   fallbackLng: DEFAULT_LOCALE,
   // Look up exactly the locale chosen. The default also tries the bare language ("en"), which
@@ -47,6 +48,9 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
   // The catalog is bundled, so there is nothing to wait for, and the first render has it.
   initAsync: false,
+  // Core's catalog is bundled and a plugin's is not: it loads through the backend above, into a
+  // namespace of its own (pluginTranslations.ts). This lets the two live side by side.
+  partialBundledLanguages: true,
 });
 
 // `{{type, lowercase}}`: English lowercases a type name mid-sentence ("This epic groups..."),

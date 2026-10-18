@@ -335,6 +335,12 @@ The asset route exists already, so this is cheaper than it sounds.
 > **Deferred to a later effort.** All of section 7 is out of scope here. Core gets the mechanism
 > first; plugins keep their build-time English and simply do not participate. Nothing breaks: a
 > plugin that never calls `t` renders exactly as it does today.
+>
+> **That effort is planned now,** in `Specs/Internationalization.md` in the AgilePlanner.Plugins
+> repository, which settles the questions this section left open: each plugin's catalogs come
+> from its package's `locales/` folder into a namespace named after its package id, plugins get
+> core's own `useTranslation` and `Trans` through the SDK, and a plugin's codes read
+> `<package id>:<name>`. Its first phase, the mechanism in core, is built as contract 3.2.
 
 ### 7.3 The staleness trap, and why it does not force a major bump
 

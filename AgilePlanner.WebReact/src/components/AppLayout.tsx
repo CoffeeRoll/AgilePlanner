@@ -43,7 +43,7 @@ import { useTranslation } from "react-i18next";import { logout } from "../auth";
 import { useGetBoardQuery, useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectsQuery } from "../store/api";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
-import { pluginNavItems } from "../plugin-registry";
+import { labelOf, pluginNavItems } from "../plugin-registry";
 import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
 import QuickSearch from "./QuickSearch";
@@ -501,7 +501,7 @@ function ProjectNav({
       .filter((item) => item.isVisible?.(project) ?? true)
       .map((item) => ({
         order: item.order,
-        label: item.label,
+        label: labelOf(item.label),
         icon: item.icon,
         to: `${base}${item.path}`,
         selected: pathname === `${base}${item.path}`,

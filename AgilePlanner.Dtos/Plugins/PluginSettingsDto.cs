@@ -58,6 +58,13 @@ namespace AgilePlanner.Dtos.Plugins
     public class PluginSettingsDto
     {
         public string PluginName { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The plugin's package id, whose catalog has its fields' labels in the reader's language,
+        /// under <c>settings.&lt;field&gt;</c> (<see cref="PluginTranslationsDto"/>).
+        /// </summary>
+        public string Package { get; set; } = string.Empty;
+
         public List<PluginSettingFieldDto> Fields { get; set; } = new();
     }
 

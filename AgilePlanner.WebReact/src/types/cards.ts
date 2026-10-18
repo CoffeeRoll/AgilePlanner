@@ -235,6 +235,8 @@ export interface QueryCardsResultDto {
 export interface CardFieldContributorDto {
   provider: string;
   providerName: string;
+  /** The contributing plugin's package id, which names the namespace its labels' translations are in. */
+  package: string;
   fields: CardFieldDefinitionDto[];
 }
 

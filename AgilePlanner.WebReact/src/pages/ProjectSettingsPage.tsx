@@ -901,6 +901,7 @@ function ProjectPluginSettings({ projectId, name }: { projectId: number; name: s
   return (
     <Box sx={{ pl: 6, pb: 1 }}>
       <PluginSettingsForm
+        namespace={data?.package}
         fields={fields}
         saving={saving}
         error={saveError ? t("plugins.form.saveFailed") : undefined}

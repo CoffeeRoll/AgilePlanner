@@ -137,7 +137,7 @@ public class PluginSettingsController(
             })
             .ToList();
 
-        return Ok(new PluginSettingsDto { PluginName = plugin.Name, Fields = fields });
+        return Ok(new PluginSettingsDto { PluginName = plugin.Name, Package = plugin.AssemblyName, Fields = fields });
     }
 
     private async Task<IActionResult> WriteAsync(

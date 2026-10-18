@@ -62,6 +62,8 @@ public class CardsController(
             {
                 Provider = c.Key,
                 ProviderName = c.DisplayName,
+                // Contributors live in their plugin's assembly, which is named for its package.
+                Package = c.GetType().Assembly.GetName().Name ?? string.Empty,
                 Fields = c.Fields.Select(f => new CardFieldDefinitionDto
                 {
                     Key = f.Key,
