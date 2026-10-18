@@ -25,7 +25,9 @@ export interface PluginVersionDto {
   sdk: string;
   /** Decided by the server, which knows its own SDK version. Never re-derived here. */
   compatible: boolean;
-  incompatibleReason?: MessageDto | null;
+  incompatibleReason?: string | null;
+  /** The same, coded, which is what the client shows (apiMessageText). */
+  incompatibleReasonCoded?: MessageDto | null;
   license?: string | null;
   licenseUrl?: string | null;
   hasFrontend: boolean;

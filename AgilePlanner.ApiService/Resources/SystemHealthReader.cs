@@ -74,7 +74,7 @@ public sealed class SystemHealthReader(
 
         if (!enabled)
         {
-            status.Detail = mapper.Map<MessageDto>(SystemHealthErrors.SwitchedOff());
+            Explain(status, SystemHealthErrors.SwitchedOff());
             return result;
         }
         if (!status.QueryConfigured)
@@ -82,7 +82,7 @@ public sealed class SystemHealthReader(
             // THE CASE THIS WHOLE SHAPE EXISTS FOR. An administrator can turn the setting on; they
             // cannot turn on collection, because the chart decides that and the API reads it once
             // at startup. Saying so beats a tab of empty charts that reads as a broken feature.
-            status.Detail = mapper.Map<MessageDto>(status.ExportConfigured
+            Explain(status, status.ExportConfigured
                 ? SystemHealthErrors.NoMetricsStore()
                 : SystemHealthErrors.TelemetryNotEnabled());
             return result;
@@ -94,12 +94,22 @@ public sealed class SystemHealthReader(
             // Deliberately a DIFFERENT message from the one above. "Nobody configured it" and "it
             // is configured and not answering" are one flag apart and nothing alike: the first is a
             // deployment change, the second is something broken right now.
-            status.Detail = mapper.Map<MessageDto>(SystemHealthErrors.MetricsStoreDown(configuration[PrometheusUrlKey] ?? ""));
+            Explain(status, SystemHealthErrors.MetricsStoreDown(configuration[PrometheusUrlKey] ?? ""));
             return result;
         }
 
         result.Metrics = await ReadMetricsAsync(ct);
         return result;
+    }
+
+    /// <summary>
+    /// Why the tab has nothing to show, as English for the API's other readers and coded beside it
+    /// for the web client.
+    /// </summary>
+    private void Explain(TelemetryStatusDto status, ApiError reason)
+    {
+        status.Detail = reason.Detail;
+        status.DetailCoded = mapper.Map<MessageDto>(reason);
     }
 
     private async Task<HealthMetricsDto> ReadMetricsAsync(CancellationToken ct)

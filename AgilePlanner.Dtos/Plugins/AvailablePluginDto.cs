@@ -50,10 +50,17 @@ namespace AgilePlanner.Dtos.Plugins
         public bool Compatible { get; set; }
 
         /// <summary>
-        /// Why not, when it is not, as a coded sentence. Incompatible versions are shown rather
-        /// than hidden, so this is what the UI puts beside them.
+        /// Why not, when it is not. Incompatible versions are shown rather than hidden,
+        /// so this is what the UI puts beside them.
         /// </summary>
-        public MessageDto? IncompatibleReason { get; set; }
+        public string? IncompatibleReason { get; set; }
+
+        /// <summary>
+        /// The same sentence with its code and arguments, so the web client can write it in the
+        /// reader's language. Added beside the English rather than in place of it: the DTOs are
+        /// part of the plugin contract, where a member changing type is a breaking change.
+        /// </summary>
+        public MessageDto? IncompatibleReasonCoded { get; set; }
 
         /// <summary>
         /// SPDX expression. Stated in the confirmation, because installing is accepting

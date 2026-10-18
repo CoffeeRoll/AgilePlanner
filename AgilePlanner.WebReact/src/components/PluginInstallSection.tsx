@@ -440,7 +440,7 @@ function AvailablePlugin({
             </Button>
           )}
 
-          <Tooltip title={version?.incompatibleReason && !version.compatible ? apiMessageText(version.incompatibleReason) : ""}>
+          <Tooltip title={version?.incompatibleReasonCoded && !version.compatible ? apiMessageText(version.incompatibleReasonCoded) : ""}>
             <span>
               <Button
                 variant="contained"
@@ -465,7 +465,7 @@ function AvailablePlugin({
             display: "block",
             mt: 0.5
           }}>
-          {version.incompatibleReason && apiMessageText(version.incompatibleReason)}
+          {version.incompatibleReasonCoded && apiMessageText(version.incompatibleReasonCoded)}
         </Typography>
       )}
     </Paper>

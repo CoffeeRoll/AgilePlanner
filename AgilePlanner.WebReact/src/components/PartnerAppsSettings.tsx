@@ -221,7 +221,7 @@ export default function PartnerAppsSettings() {
 
                 {unresolved && (
                   <Alert severity="warning" sx={{ mt: 1 }}>
-                    {stored!.detail && apiMessageText(stored!.detail)}
+                    {stored!.detailCoded && apiMessageText(stored!.detailCoded)}
                   </Alert>
                 )}
               </Box>

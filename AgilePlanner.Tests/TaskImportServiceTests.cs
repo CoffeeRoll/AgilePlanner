@@ -23,7 +23,7 @@ public class TaskImportServiceTests : IDisposable
 
     /// <summary>A notice's argument as text, or null when it has none by that name.</summary>
     private static string? Arg(ImportNoticeDto notice, string name) =>
-        notice.Message.Args.GetValueOrDefault(name) as string;
+        notice.MessageCoded.Args.GetValueOrDefault(name) as string;
 
     private static TaskExportDocument File(params TaskExportItemDto[] items) => new()
     {
@@ -79,7 +79,8 @@ public class TaskImportServiceTests : IDisposable
 
         var preview = await _fixture.Import().PreviewAsync(_fixture.Project.Id, future, NoDecisions);
 
-        Assert.Equal("import.newerFormat", Assert.Single(preview.Blockers).Code);
+        Assert.Equal("import.newerFormat", Assert.Single(preview.BlockersCoded).Code);
+        Assert.Equal(preview.BlockersCoded.Select(b => b.Detail), preview.Blockers);
         var refused = await Assert.ThrowsAsync<ApiErrorException>(
             () => _fixture.Import().ImportAsync(_fixture.Project.Id, future, NoDecisions, "importer"));
         Assert.Equal("import.newerFormat", refused.Error.Code);
@@ -94,7 +95,7 @@ public class TaskImportServiceTests : IDisposable
 
         var preview = await _fixture.Import().PreviewAsync(_fixture.Project.Id, document, NoDecisions);
 
-        Assert.Contains(preview.Blockers, b => b.Code == "import.duplicateRef" && Equals(b.Args["ref"], "X-1"));
+        Assert.Contains(preview.BlockersCoded, b => b.Code == "import.duplicateRef" && Equals(b.Args["ref"], "X-1"));
     }
 
     // ---- creating ----

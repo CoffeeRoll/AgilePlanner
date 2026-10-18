@@ -78,7 +78,14 @@ namespace AgilePlanner.Dtos.Planner
         /// Why this file cannot be imported at all. Non-empty means the Import button is
         /// not offered - a malformed or oversized file is refused before anyone decides anything.
         /// </summary>
-        public List<MessageDto> Blockers { get; set; } = new();
+        public List<string> Blockers { get; set; } = new();
+
+        /// <summary>
+        /// The same sentences with their codes and arguments, so the web client can write them in the
+        /// reader's language. Added beside the English rather than in place of it: the DTOs are
+        /// part of the plugin contract, where a member changing type is a breaking change.
+        /// </summary>
+        public List<MessageDto> BlockersCoded { get; set; } = new();
 
         public int CreateCount { get; set; }
         public int ReplaceCount { get; set; }
@@ -236,7 +243,14 @@ namespace AgilePlanner.Dtos.Planner
         /// </summary>
         public string Kind { get; set; } = string.Empty;
 
-        public MessageDto Message { get; set; } = new();
+        public string Message { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The same sentence with its code and arguments, so the web client can write it in the
+        /// reader's language. Added beside the English rather than in place of it: the DTOs are
+        /// part of the plugin contract, where a member changing type is a breaking change.
+        /// </summary>
+        public MessageDto MessageCoded { get; set; } = new();
 
         /// <summary>
         /// How many items it affected.

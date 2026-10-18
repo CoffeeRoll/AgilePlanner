@@ -96,8 +96,9 @@ public class PartnerAppsTests
         Assert.Empty(await without.ReadVisibleAsync(Ct));
         var forAdmin = (await without.ReadAsync(Ct)).Single();
         Assert.False(forAdmin.Resolved);
-        Assert.Equal("partnerApps.providerNotConfigured", forAdmin.Detail?.Code);
-        Assert.Equal("Jenkins", forAdmin.Detail!.Args["provider"]);
+        Assert.Equal("partnerApps.providerNotConfigured", forAdmin.DetailCoded?.Code);
+        Assert.Equal("Jenkins", forAdmin.DetailCoded!.Args["provider"]);
+        Assert.Equal(forAdmin.DetailCoded.Detail, forAdmin.Detail);
     }
 
     [Fact]

@@ -112,7 +112,7 @@ export function importResultText(result: ImportResultDto): string {
       : i18n.t("transfer.import.importedTasks", { count: result.created }),
     result.replaced > 0 ? i18n.t("transfer.import.replaced", { count: result.replaced }) : null,
     result.joined > 0 ? i18n.t("transfer.import.joined", { count: result.joined }) : null,
-    ...result.notices.map((n) => apiMessageText(n.message)),
+    ...result.notices.map((n) => apiMessageText(n.messageCoded)),
   ]
     .filter(Boolean)
     .join(" ");

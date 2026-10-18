@@ -149,7 +149,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                   {blocked ? (
                     <Alert severity="error">
                       <Stack spacing={0.5}>
-                        {preview.blockers.map((b) => (
+                        {preview.blockersCoded.map((b) => (
                           <span key={b.detail}>{apiMessageText(b)}</span>
                         ))}
                       </Stack>
@@ -314,9 +314,9 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
                       {preview.attention.length > 0 && (
                         <Section title={t("transfer.import.sections.attention")}>
                           {preview.attention.map((n) => (
-                            <Stack key={n.kind + n.message.detail} direction="row" spacing={1}>
+                            <Stack key={n.kind + n.message} direction="row" spacing={1}>
                               <WarningAmberIcon color="warning" fontSize="small" />
-                              <Typography variant="body2">{apiMessageText(n.message)}</Typography>
+                              <Typography variant="body2">{apiMessageText(n.messageCoded)}</Typography>
                             </Stack>
                           ))}
                         </Section>

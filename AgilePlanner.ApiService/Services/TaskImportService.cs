@@ -78,7 +78,8 @@ public class TaskImportService(
             CommentCount = document.Items.Sum(i => i.Comments.Count),
             LinkCount = document.Items.Sum(i => i.Links.Count),
             ItemLimit = TaskTransferLimits.MaxItems,
-            Blockers = _mapper.Map<List<MessageDto>>(plan.Blockers),
+            Blockers = plan.Blockers.Select(b => b.Detail).ToList(),
+            BlockersCoded = _mapper.Map<List<MessageDto>>(plan.Blockers),
         };
         if (plan.Blockers.Count > 0)
         {
@@ -1215,11 +1216,12 @@ public class TaskImportService(
             .Select(pair => new ImportNoticeDto
             {
                 Kind = pair.Key.Kind,
-                Message = mapper.Map<MessageDto>(pair.Value.Note),
+                Message = pair.Value.Note.Detail,
+                MessageCoded = mapper.Map<MessageDto>(pair.Value.Note),
                 Count = pair.Value.Count,
             })
             .OrderBy(n => n.Kind, StringComparer.Ordinal)
-            .ThenBy(n => n.Message.Detail, StringComparer.Ordinal)
+            .ThenBy(n => n.Message, StringComparer.Ordinal)
             .ToList();
     }
 }

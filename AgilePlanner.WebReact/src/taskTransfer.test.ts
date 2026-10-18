@@ -57,12 +57,11 @@ describe("importResultText", () => {
 
   /** The server's notices end in a full stop of their own; joining with ". " printed a second one. */
   it("adds no stop of its own after a server notice", () => {
-    const message = {
-      code: "import.linksDropped",
-      args: { count: 2 },
-      detail: "2 link(s) point outside this file and were dropped.",
-    };
-    const text = importResultText(result({ created: 2, notices: [{ kind: "link", message, count: 2 }] }));
+    const english = "2 link(s) point outside this file and were dropped.";
+    const messageCoded = { code: "import.linksDropped", args: { count: 2 }, detail: english };
+    const text = importResultText(
+      result({ created: 2, notices: [{ kind: "link", message: english, messageCoded, count: 2 }] }),
+    );
     expect(text).toBe("Imported 2 tasks. 2 links point outside this file and were dropped.");
     expect(text).not.toContain("..");
   });

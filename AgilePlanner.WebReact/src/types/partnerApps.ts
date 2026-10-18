@@ -20,8 +20,10 @@ export interface PartnerAppDto {
   enabled: boolean;
   /** Whether it currently has somewhere to go. Readers only ever receive resolved entries. */
   resolved: boolean;
-  /** Why it cannot be shown, for the administration list, as a coded sentence. */
-  detail?: MessageDto | null;
+  /** Why it cannot be shown, for the administration list. */
+  detail?: string | null;
+  /** The same, coded, which is what the client shows (apiMessageText). */
+  detailCoded?: MessageDto | null;
 }
 
 /** The write shape. `url` and `provider` are alternatives; exactly one is required. */

@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Profiles;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Profiles;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.Dtos.Plugins;
 using AutoMapper;
@@ -40,6 +41,25 @@ public class PluginCatalogProfileTests
         // Catches the whole class of mistake by itself: any destination member without a source
         // fails here rather than arriving as null on a screen.
         Configuration().AssertConfigurationIsValid();
+    }
+
+    /// <summary>
+    /// One reason, sent in both forms, so neither can say something the other does not.
+    /// </summary>
+    [Fact]
+    public void AnIncompatibleVersionCarriesItsReasonInEnglishAndCoded()
+    {
+        var reason = PluginErrors.SdkNewer("Triage", "2.0.0", 4, 3);
+        var version = new PluginCatalogReader.CatalogVersion(
+            "2.0.0", "^4", Compatible: false, IncompatibleReason: reason,
+            License: null, LicenseUrl: null, Integrity: null, HasFrontend: false, OwnsTables: false,
+            Deprecated: false, new PluginCatalogReader.CatalogCapabilities([], [], false, null));
+
+        var dto = NewMapper().Map<PluginVersionDto>(version);
+
+        Assert.Equal(reason.Detail, dto.IncompatibleReason);
+        Assert.Equal("plugins.sdkNewer", dto.IncompatibleReasonCoded?.Code);
+        Assert.Equal(4, dto.IncompatibleReasonCoded!.Args["wanted"]);
     }
 
     [Fact]
