@@ -343,6 +343,32 @@ rather than the app shell hardcoding it. Discovery is at build
 time — loading remote plugin bundles at runtime is a deliberate non-goal for now (security +
 complexity) and would slot into the same registry if ever needed.
 
+## Translating a plugin
+
+A plugin's words ship in its own package and load into a namespace of their own, named after
+its package id (`AgilePlanner.Plugins.Gitea`). The plan is `Specs/Internationalization.md` in
+the AgilePlanner.Plugins repository; contract 3.2 has the mechanism.
+
+- **The catalog** is `locales/<locale>.json` at the package's root, beside the assembly and not
+  in `web/`, so a plugin without a frontend ships one the same way. en-US is the source.
+- **In a component**, `useTranslation()` and `Trans` from `@agileplanner/plugin-sdk`: core's own,
+  bound to the plugin's namespace. Plurals (`_one` and `_other` with a `count`), nesting, and the
+  `lowercase` and `day` formatters work as in core's catalogs. `Trans` follows core's rules: text
+  from data goes in as a tag's children, and no tag is named after an element HTML keeps empty.
+- **Outside a component**, `host.t(key, values)` and `host.locale`. A label the host renders can
+  be a function, which is what lets it follow a change of language:
+  `label: () => host.t("nav.pipelines")`.
+- **Dates and lists** go through `formatDate` and `formatList` from the SDK, never
+  `toLocaleString()`, which writes in the browser's language rather than the app's.
+- **Labels the host draws for a plugin** come from fixed keys in its catalog, and fall back to
+  the English its backend declared:
+  - settings fields: `settings.<field>.label`, `settings.<field>.help`, `settings.<field>.options.<value>`
+  - card fields: `fields.title` (the section heading), `fields.<field>.label`,
+    `fields.<field>.placeholder`, `fields.<field>.options.<value>`
+- **Refusals** go through `PluginControllerBase.Invalid(ApiError)`, with a code of the form
+  `<package id>:<name>`. The web client reads `errors.<name>` from the plugin's catalog, and shows
+  the error's English when the catalog does not have it.
+
 ## Roadmap (not yet built)
 
 - **Webhook ingestion** — Gitea webhooks flip PR refs to "merged" in real time instead of
