@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using AgilePlanner.ApiService.Resources;
+using AgilePlanner.PluginSdk;
 
 namespace AgilePlanner.ApiService.Services;
 

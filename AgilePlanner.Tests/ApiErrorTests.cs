@@ -1,4 +1,5 @@
 using AgilePlanner.ApiService.Errors;
+using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
@@ -158,7 +159,7 @@ public partial class ApiErrorTests
     /// depends on the values.
     /// </summary>
     private static List<(string Factory, ApiError Error)> DeclaredErrors() =>
-        typeof(ApiError).Assembly.GetTypes()
+        typeof(BannerErrors).Assembly.GetTypes()
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .Where(m => m.ReturnType == typeof(ApiError))
             .Select(m => (

@@ -306,7 +306,7 @@ already unifies SDK types):
 | `IProjectAccess` | `CanAccessAsync(projectId, principal)` / `CanEditAsync(...)` membership gates | `IProjectMemberService` (core-only) |
 | `IResourceGraph` | Generic graph ops for any subject URI (see below) | `ResourceService`'s pipeline methods + `IResourceRepository` pipeline queries |
 | `AddPluginDbContext<T>(schema)` | One-call registration of a schema-scoped `DbContext` **plus** self-migration (advisory lock + readiness + fail-safe) — see §D | ad-hoc `configuration.GetConnectionString` + central migrator |
-| `PluginControllerBase` | `CurrentUser` for audit fields | `PlannerControllerBase` |
+| `PluginControllerBase` | `CurrentUser` for audit fields; `Invalid(ApiError)` for a coded refusal | `PlannerControllerBase` |
 
 **`IResourceGraph`** is the important one — it generalizes the pipeline-specific graph coupling so
 *any* subject (pipeline, and future plugins) can join the graph with no per-subject core code. It

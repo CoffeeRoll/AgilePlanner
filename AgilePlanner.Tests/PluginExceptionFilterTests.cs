@@ -55,6 +55,8 @@ public class PluginExceptionFilterTests
         Assert.Equal("Planning poker", problem.Extensions["plugin"]);
         Assert.Equal(PluginCapabilities.WorkItemsRead, problem.Extensions["capability"]);
         Assert.Equal(7L, problem.Extensions["projectId"]);
+        // And coded, so the web client can say it in the reader's language.
+        Assert.Equal("plugins.accessDenied", problem.Extensions["code"]);
     }
 
     [Fact]
@@ -66,8 +68,9 @@ public class PluginExceptionFilterTests
         Filter().OnException(context);
 
         Assert.True(context.ExceptionHandled);
-        Assert.Equal(StatusCodes.Status429TooManyRequests,
-            Assert.IsType<ObjectResult>(context.Result).StatusCode);
+        var result = Assert.IsType<ObjectResult>(context.Result);
+        Assert.Equal(StatusCodes.Status429TooManyRequests, result.StatusCode);
+        Assert.Equal("plugins.quotaExceeded", Assert.IsType<ProblemDetails>(result.Value).Extensions["code"]);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using AgilePlanner.ApiService.Controllers;
 using AgilePlanner.ApiService.Errors;
+using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Reflection;
@@ -35,6 +36,12 @@ public class ErrorShapeTests
         public ObjectResult CallInvalid(ApiError error) => Invalid(error);
 
         public ObjectResult CallProblem(ApiError error, int statusCode) => Problem(error, statusCode);
+    }
+
+    /// <summary>A plugin's controller, which derives from the SDK's base rather than the host's.</summary>
+    private sealed class TestPluginController : PluginControllerBase
+    {
+        public ObjectResult CallInvalid(ApiError error) => Invalid(error);
     }
 
     private static TestController NewController() => new()
@@ -84,6 +91,26 @@ public class ErrorShapeTests
         Assert.Equal("banners.tooManySegments", problem.Extensions["code"]);
         var args = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(problem.Extensions["args"]);
         Assert.Equal(50, args["count"]);
+    }
+
+    /// <summary>
+    /// A plugin refuses in the shape the host does, so the web client reads both the same way. The
+    /// client does not know a plugin's codes yet, which is why the detail must be the whole sentence.
+    /// </summary>
+    [Fact]
+    public void A_plugin_controller_refuses_in_the_same_shape()
+    {
+        var controller = new TestPluginController
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+
+        var result = controller.CallInvalid(new ApiError("triage.queueFull", "The triage queue is full."));
+
+        var problem = Assert.IsAssignableFrom<ProblemDetails>(result.Value);
+        Assert.Equal(StatusCodes.Status400BadRequest, result.StatusCode);
+        Assert.Equal("The triage queue is full.", problem.Detail);
+        Assert.Equal("triage.queueFull", problem.Extensions["code"]);
     }
 
     /// <summary>

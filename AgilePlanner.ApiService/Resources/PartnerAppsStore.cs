@@ -3,6 +3,7 @@ using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using AgilePlanner.Dtos;
 using AgilePlanner.Dtos.Account;
+using AgilePlanner.PluginSdk;
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;

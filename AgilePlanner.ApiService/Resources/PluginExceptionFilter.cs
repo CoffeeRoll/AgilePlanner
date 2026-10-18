@@ -1,4 +1,5 @@
-﻿using AgilePlanner.PluginSdk;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -32,18 +33,17 @@ public sealed class PluginExceptionFilter(ILogger<PluginExceptionFilter> _logger
                 // The message names the plugin, the capability and the reason. Passed through rather
                 // than flattened to "Forbidden": an admin reading it should be able to act on it
                 // without going to the logs.
-                context.Result = new ObjectResult(new ProblemDetails
+                context.Result = new ObjectResult(Coded(new ProblemDetails
                 {
                     Status = StatusCodes.Status403Forbidden,
                     Title = "The plugin is not permitted to do that",
-                    Detail = denied.Message,
                     Extensions =
                     {
                         ["plugin"] = denied.Plugin,
                         ["capability"] = denied.Capability,
                         ["projectId"] = denied.ProjectId,
                     },
-                })
+                }, PluginErrors.AccessDenied(denied.Plugin, denied.Capability, denied.ProjectId, denied.Reason)))
                 {
                     StatusCode = StatusCodes.Status403Forbidden,
                 };
@@ -54,22 +54,36 @@ public sealed class PluginExceptionFilter(ILogger<PluginExceptionFilter> _logger
                 // "Slow down", not "you may not" - a different answer, and 429 is the one that says so.
                 _logger.LogWarning("Plugin '{Plugin}' hit the {Limit} limit of {Value}",
                     quota.Plugin, quota.Limit, quota.Value);
-                context.Result = new ObjectResult(new ProblemDetails
+                context.Result = new ObjectResult(Coded(new ProblemDetails
                 {
                     Status = StatusCodes.Status429TooManyRequests,
                     Title = "The plugin did too much in one request",
-                    Detail = quota.Message,
                     Extensions =
                     {
                         ["plugin"] = quota.Plugin,
                         ["limit"] = quota.Limit,
                     },
-                })
+                }, PluginErrors.QuotaExceeded(quota.Plugin, quota.Limit, quota.Value)))
                 {
                     StatusCode = StatusCodes.Status429TooManyRequests,
                 };
                 context.ExceptionHandled = true;
                 break;
         }
+    }
+
+    /// <summary>
+    /// The refusal's English as the detail, and its code and arguments beside it, so the web
+    /// client can write it in the reader's language. The fields above stay for the clients that
+    /// already read them.
+    /// </summary>
+    private static ProblemDetails Coded(ProblemDetails problem, ApiError error)
+    {
+        problem.Detail = error.Detail;
+        foreach (var (key, value) in error.Extensions)
+        {
+            problem.Extensions[key] = value;
+        }
+        return problem;
     }
 }
