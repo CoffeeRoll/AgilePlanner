@@ -47,6 +47,7 @@
     "bothTargets": "\"{{label}}\" has both an address and a deployment app. It can follow one or the other.",
     "nameTooLong_one": "A name may be at most {{count}} character.",
     "nameTooLong_other": "A name may be at most {{count}} characters.",
+    "noAddress": "This entry has no address.",
     "noTarget": "\"{{label}}\" needs either an address or a deployment app to point at.",
     "providerNotConfigured": "This deployment does not configure a public address for {{provider}}.",
     "tooMany_one": "The menu may hold at most {{count}} app.",
@@ -79,6 +80,12 @@
   },
   "sprints": {
     "datesRequiredToActivate": "Start and end dates are required before a sprint can be activated."
+  },
+  "systemHealth": {
+    "metricsStoreDown": "The metrics store at {{url}} is configured but not responding.",
+    "noMetricsStore": "This instance exports telemetry, but no metrics store is configured to read it back. Set telemetry.prometheus.deploy or telemetry.prometheus.externalUrl in the chart.",
+    "switchedOff": "System health is switched off for this instance.",
+    "telemetryNotEnabled": "Telemetry is not enabled on this deployment. Set telemetry.enabled=true in the chart and redeploy; it is read once at startup, so it cannot be switched on from here."
   },
   "testRuns": {
     "complete": "This test run is complete. Reopen it before changing step results.",

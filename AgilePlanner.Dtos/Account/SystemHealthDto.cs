@@ -48,10 +48,10 @@ namespace AgilePlanner.Dtos.Account
         public bool QueryReachable { get; set; }
 
         /// <summary>
-        /// One sentence for a human, when something is off. Written server-side because the reason
+        /// Why, when something is off, as a coded sentence. Decided server-side because the reason
         /// is a deployment fact the browser has no way to know.
         /// </summary>
-        public string? Detail { get; set; }
+        public MessageDto? Detail { get; set; }
     }
 
     public class HealthCheckDto

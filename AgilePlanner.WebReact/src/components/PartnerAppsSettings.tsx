@@ -18,7 +18,7 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
-import { apiErrorMessage } from "../apiError";
+import { apiErrorMessage, apiMessageText } from "../apiError";
 import { hasUnsavedChanges, toDraft } from "../partnerApps";
 import { moveByIndex } from "../reorder";
 import { useGetPartnerAppsAdminQuery, useSavePartnerAppsMutation } from "../store/api";
@@ -221,7 +221,7 @@ export default function PartnerAppsSettings() {
 
                 {unresolved && (
                   <Alert severity="warning" sx={{ mt: 1 }}>
-                    {stored!.detail}
+                    {stored!.detail && apiMessageText(stored!.detail)}
                   </Alert>
                 )}
               </Box>

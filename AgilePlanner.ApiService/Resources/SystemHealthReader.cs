@@ -2,8 +2,11 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.DataAccess.PlannerContext.Data;
+using AgilePlanner.Dtos;
 using AgilePlanner.Dtos.Account;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -18,7 +21,8 @@ public sealed class SystemHealthReader(
     ApplicationDbContext db,
     IConfiguration configuration,
     HealthCheckService healthChecks,
-    PrometheusQuery prometheus)
+    PrometheusQuery prometheus,
+    IMapper mapper)
 {
     /// <summary>
     /// The system setting an administrator toggles on this page. Same key/value table the plugin
@@ -70,7 +74,7 @@ public sealed class SystemHealthReader(
 
         if (!enabled)
         {
-            status.Detail = "System health is switched off for this instance.";
+            status.Detail = mapper.Map<MessageDto>(SystemHealthErrors.SwitchedOff());
             return result;
         }
         if (!status.QueryConfigured)
@@ -78,13 +82,9 @@ public sealed class SystemHealthReader(
             // THE CASE THIS WHOLE SHAPE EXISTS FOR. An administrator can turn the setting on; they
             // cannot turn on collection, because the chart decides that and the API reads it once
             // at startup. Saying so beats a tab of empty charts that reads as a broken feature.
-            status.Detail = status.ExportConfigured
-                ? "This instance exports telemetry, but no metrics store is configured to read it "
-                  + "back. Set telemetry.prometheus.deploy or telemetry.prometheus.externalUrl in "
-                  + "the chart."
-                : "Telemetry is not enabled on this deployment. Set telemetry.enabled=true in the "
-                  + "chart and redeploy; it is read once at startup, so it cannot be switched on "
-                  + "from here.";
+            status.Detail = mapper.Map<MessageDto>(status.ExportConfigured
+                ? SystemHealthErrors.NoMetricsStore()
+                : SystemHealthErrors.TelemetryNotEnabled());
             return result;
         }
 
@@ -94,8 +94,7 @@ public sealed class SystemHealthReader(
             // Deliberately a DIFFERENT message from the one above. "Nobody configured it" and "it
             // is configured and not answering" are one flag apart and nothing alike: the first is a
             // deployment change, the second is something broken right now.
-            status.Detail = $"The metrics store at {configuration[PrometheusUrlKey]} is configured "
-                + "but not responding.";
+            status.Detail = mapper.Map<MessageDto>(SystemHealthErrors.MetricsStoreDown(configuration[PrometheusUrlKey] ?? ""));
             return result;
         }
 

@@ -1,5 +1,6 @@
 import type { ParseKeys } from "i18next";
 import { i18n } from "./i18n";
+import type { MessageDto } from "./types/messages";
 
 /**
  * Turns whatever a failed API call threw into something worth showing a person.
@@ -43,6 +44,15 @@ export function apiErrorMessage(e: unknown, fallback = i18n.t("common.error")): 
   }
 
   return fallback;
+}
+
+/**
+ * A coded sentence from a successful response, in the reader's language when the catalog knows
+ * its code and in the server's English when it does not: why a partner app has nowhere to go, or
+ * why system health has nothing to show.
+ */
+export function apiMessageText(message: MessageDto): string {
+  return codedMessage(message.code, message.args) ?? message.detail;
 }
 
 /** Every errors.* key, which a coded error's key is cast to once i18n.exists has found it. */

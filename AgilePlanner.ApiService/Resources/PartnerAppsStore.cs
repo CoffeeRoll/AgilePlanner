@@ -1,7 +1,9 @@
 using AgilePlanner.ApiService.Errors;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
+using AgilePlanner.Dtos;
 using AgilePlanner.Dtos.Account;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using System;
@@ -28,7 +30,7 @@ namespace AgilePlanner.ApiService.Resources;
 /// always can.
 /// </para>
 /// </remarks>
-public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configuration)
+public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configuration, IMapper mapper)
 {
     /// <summary>The settings key holding the menu.</summary>
     public const string SettingKey = "nav:partnerApps";
@@ -111,7 +113,7 @@ public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configurat
         {
             dto.Url = app.Url;
             dto.Resolved = !string.IsNullOrWhiteSpace(app.Url);
-            dto.Detail = dto.Resolved ? null : "This entry has no address.";
+            dto.Detail = dto.Resolved ? null : mapper.Map<MessageDto>(PartnerAppErrors.NoAddress());
             return dto;
         }
 
@@ -119,7 +121,7 @@ public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configurat
         dto.Resolved = dto.Url is not null;
         dto.Detail = dto.Resolved
             ? null
-            : $"This deployment does not configure a public address for {app.Provider}.";
+            : mapper.Map<MessageDto>(PartnerAppErrors.ProviderNotConfigured(app.Provider));
         return dto;
     }
 

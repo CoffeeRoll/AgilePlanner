@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiErrorMessage } from "./apiError";
+import { apiErrorMessage, apiMessageText } from "./apiError";
 
 describe("apiErrorMessage", () => {
   it("reads ProblemDetails.detail - the thing that says what happened to THIS request", () => {
@@ -82,5 +82,24 @@ describe("apiErrorMessage", () => {
         "A banner needs at least one segment of text.",
       );
     });
+  });
+});
+
+describe("apiMessageText", () => {
+  // A sentence in a successful response: why a partner app has nowhere to go, for one.
+  const message = (code: string, args: Record<string, unknown> = {}) => ({
+    code,
+    args,
+    detail: "The server's English.",
+  });
+
+  it("writes the sentence from the catalog when it knows the code", () => {
+    expect(apiMessageText(message("partnerApps.providerNotConfigured", { provider: "Jenkins" }))).toBe(
+      "This deployment does not configure a public address for Jenkins.",
+    );
+  });
+
+  it("shows the server's English for a code the catalog does not know", () => {
+    expect(apiMessageText(message("plugins.triage.queueFull"))).toBe("The server's English.");
   });
 });

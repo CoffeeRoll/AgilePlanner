@@ -46,9 +46,9 @@ namespace AgilePlanner.Dtos.Account
         public bool Resolved { get; set; }
 
         /// <summary>
-        /// One sentence for an administrator when the entry cannot be shown.
+        /// Why the entry cannot be shown, for an administrator, as a coded sentence.
         /// </summary>
-        public string? Detail { get; set; }
+        public MessageDto? Detail { get; set; }
     }
 
     /// <summary>

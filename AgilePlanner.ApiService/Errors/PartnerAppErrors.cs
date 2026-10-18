@@ -33,4 +33,11 @@ public static class PartnerAppErrors
         "partnerApps.tooMany",
         $"The menu may hold at most {max} apps.",
         ("count", max));
+
+    /// <summary>
+    /// Not a refusal: why a saved entry is missing from the menu, shown to administrators.
+    /// </summary>
+    public static ApiError NoAddress() => new(
+        "partnerApps.noAddress",
+        "This entry has no address.");
 }

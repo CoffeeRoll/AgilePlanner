@@ -2,6 +2,8 @@
  * The partner-apps menu: the waffle beside the product name (AP-25).
  */
 
+import type { MessageDto } from "./messages";
+
 /**
  * One entry in the menu.
  *
@@ -18,8 +20,8 @@ export interface PartnerAppDto {
   enabled: boolean;
   /** Whether it currently has somewhere to go. Readers only ever receive resolved entries. */
   resolved: boolean;
-  /** Why it cannot be shown, for the administration list. */
-  detail?: string | null;
+  /** Why it cannot be shown, for the administration list, as a coded sentence. */
+  detail?: MessageDto | null;
 }
 
 /** The write shape. `url` and `provider` are alternatives; exactly one is required. */

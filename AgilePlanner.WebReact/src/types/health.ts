@@ -2,6 +2,8 @@
  * System health: what the fourth tab of System settings renders (Specs/Telemetry.md).
  */
 
+import type { MessageDto } from "./messages";
+
 /**
  * Why the tab can or cannot show metrics.
  *
@@ -19,10 +21,10 @@ export interface TelemetryStatusDto {
   /** That store answered. */
   queryReachable: boolean;
   /**
-   * One sentence for a human, written server-side because the reason is a deployment fact the
+   * Why, as a coded sentence. Decided server-side because the reason is a deployment fact the
    * browser has no way to know.
    */
-  detail?: string | null;
+  detail?: MessageDto | null;
 }
 
 export interface HealthCheckDto {
