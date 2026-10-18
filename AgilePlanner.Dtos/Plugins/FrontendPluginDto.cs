@@ -43,5 +43,11 @@
         /// The plugin's own version, for display and support.
         /// </summary>
         public string Version { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The plugin's package id, such as <c>AgilePlanner.Plugins.Gitea</c>: the namespace its
+        /// translations are loaded into (<see cref="PluginTranslationsDto"/>).
+        /// </summary>
+        public string Package { get; set; } = string.Empty;
     }
 }

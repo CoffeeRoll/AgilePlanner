@@ -20,9 +20,10 @@ namespace AgilePlanner.PluginSdk;
 /// different meaning: a client that knows a code knows what it means.
 /// </para>
 /// <para>
-/// The web client's catalog knows AgilePlanner's own codes. Plugins do not ship catalogs yet, so a
-/// plugin's refusal reaches the reader as its <see cref="Detail"/>; give it a code under the
-/// plugin's own prefix all the same (<c>triage.queueFull</c>), so it keeps its meaning when they do.
+/// A plugin's code is its package id, a colon, and a name: <c>AgilePlanner.Plugins.Triage:queueFull</c>.
+/// The web client reads it from the plugin's own catalog (<c>locales/&lt;locale&gt;.json</c> in its
+/// package, under <c>errors.queueFull</c>), and shows <see cref="Detail"/> when the catalog does
+/// not have it.
 /// </para>
 /// </remarks>
 public sealed record ApiError(string Code, string Detail, IReadOnlyDictionary<string, object?> Args)

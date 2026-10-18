@@ -17,6 +17,12 @@ namespace AgilePlanner.Dtos.Planner
         /// </summary>
         public string ProviderName { get; set; } = string.Empty;
 
+        /// <summary>
+        /// The contributing plugin's package id, whose catalog has this section's heading and its
+        /// fields' labels in the reader's language, under <c>fields</c>.
+        /// </summary>
+        public string Package { get; set; } = string.Empty;
+
         public List<CardFieldDefinitionDto> Fields { get; set; } = new();
     }
 
