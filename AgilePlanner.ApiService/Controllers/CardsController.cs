@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
@@ -190,7 +191,7 @@ public class CardsController(
         }
         // Never the whole table: an unscoped listing would expose members-only projects'
         // cards to any signed-in user (visibility is enforced per scope above).
-        return Invalid("A scope is required: projectId, boardId, sprintId, backlogProjectId, search, or assignedToMe.");
+        return Invalid(CardErrors.ScopeRequired());
     }
 
     // Advanced search (the /search page): filters + sort + paging, scoped to one accessible

@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
@@ -46,6 +47,6 @@ public class WorkflowController(
             return Forbid();
         }
         var deleted = await svc.DeleteAsync(projectId, stateId);
-        return deleted ? NoContent() : Invalid("State not found, or it is a built-in state that cannot be deleted.");
+        return deleted ? NoContent() : Invalid(WorkflowErrors.StateNotDeletable());
     }
 }

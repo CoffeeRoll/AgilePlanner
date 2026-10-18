@@ -183,7 +183,7 @@ public class PartnerAppsTests
 
         var error = await store.SaveAsync(Save(Literal("Bad", url)), "admin", Ct);
 
-        Assert.NotNull(error);
+        Assert.Equal("partnerApps.unsafeAddress", error?.Code);
         Assert.Empty(await store.ReadAsync(Ct));
     }
 
@@ -198,7 +198,7 @@ public class PartnerAppsTests
             Save(new SavePartnerAppDto { Label = "Both", Url = "https://a.example.test", Provider = "Gitea" }),
             "admin", Ct);
 
-        Assert.NotNull(error);
+        Assert.Equal("partnerApps.bothTargets", error?.Code);
     }
 
     [Fact]
@@ -208,7 +208,8 @@ public class PartnerAppsTests
 
         var error = await store.SaveAsync(Save(new SavePartnerAppDto { Label = "Empty" }), "admin", Ct);
 
-        Assert.NotNull(error);
+        Assert.Equal("partnerApps.noTarget", error?.Code);
+        Assert.Equal("Empty", error!.Args["label"]);
     }
 
     [Fact]
@@ -221,8 +222,8 @@ public class PartnerAppsTests
 
         var error = await store.SaveAsync(Save(FromDeployment("Builds", "Jenkins")), "admin", Ct);
 
-        Assert.NotNull(error);
-        Assert.Contains("Jenkins", error!);
+        Assert.Equal("partnerApps.providerNotConfigured", error?.Code);
+        Assert.Equal("Jenkins", error!.Args["provider"]);
     }
 
     [Fact]
@@ -247,7 +248,7 @@ public class PartnerAppsTests
         var error = await store.SaveAsync(
             Save(Literal(new string('x', 61), "https://a.example.test")), "admin", Ct);
 
-        Assert.NotNull(error);
+        Assert.Equal("partnerApps.nameTooLong", error?.Code);
     }
 
     [Fact]

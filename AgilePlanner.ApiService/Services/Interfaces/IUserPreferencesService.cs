@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.Dtos.Account;
 using System;
 using System.Threading.Tasks;
@@ -16,7 +17,7 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// Replaces the user's preferences. Error is set, and nothing is stored, when a value is not
         /// one this deployment accepts.
         /// </summary>
-        Task<(UserPreferencesDto? Preferences, string? Error)> UpdateAsync(
+        Task<(UserPreferencesDto? Preferences, ApiError? Error)> UpdateAsync(
             Guid userId, UpdateUserPreferencesDto dto);
     }
 }

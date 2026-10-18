@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
@@ -120,7 +121,7 @@ public class TaskTransferController(
         }
         if (request?.Document is null)
         {
-            return Invalid("That is not an AgilePlanner export file.");
+            return Invalid(TransferErrors.NotAnExport());
         }
         return Ok(await _import.PreviewAsync(projectId, request.Document, request.Decisions ?? new()));
     }
@@ -141,7 +142,7 @@ public class TaskTransferController(
         }
         if (request?.Document is null)
         {
-            return Invalid("That is not an AgilePlanner export file.");
+            return Invalid(TransferErrors.NotAnExport());
         }
 
         try

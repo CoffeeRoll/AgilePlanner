@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,7 +29,7 @@ public class LinkTypesController(ILinkTypeService svc) : PlannerControllerBase
         }
         if (string.IsNullOrWhiteSpace(dto.ForwardLabel))
         {
-            return Invalid("A forward label is required.");
+            return Invalid(LinkTypeErrors.ForwardLabelRequired());
         }
         return Ok(await svc.AddAsync(dto));
     }
@@ -47,7 +48,7 @@ public class LinkTypesController(ILinkTypeService svc) : PlannerControllerBase
         }
         if (type.IsBuiltIn)
         {
-            return Invalid("Built-in link types cannot be deleted.");
+            return Invalid(LinkTypeErrors.BuiltIn());
         }
         var deleted = await svc.DeleteAsync(id);
         return deleted ? NoContent() : NotFound();

@@ -1,6 +1,8 @@
-﻿using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
 
@@ -42,7 +44,7 @@ public class TestRunsController(
             }
             return Ok(await svc.GetByProjectAsync(projectId.Value));
         }
-        return Invalid("A scope is required: testPlanId or projectId.");
+        return Invalid(TestRunErrors.ScopeRequired());
     }
 
     [HttpGet("{id:long}")]
@@ -121,7 +123,7 @@ public class TestRunsController(
         // Step results are part of the finished record - an admin has to reopen the run first.
         if (await svc.IsStepRunCompletedAsync(stepId))
         {
-            return Conflict("This test run is complete. Reopen it before changing step results.");
+            return Problem(TestRunErrors.Complete(), StatusCodes.Status409Conflict);
         }
         var updated = await svc.UpdateStepAsync(stepId, dto);
         return updated is null ? NotFound() : Ok(updated);

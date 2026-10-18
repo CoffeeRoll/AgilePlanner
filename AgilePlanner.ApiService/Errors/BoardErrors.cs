@@ -8,4 +8,8 @@ public static class BoardErrors
     public static ApiError TooFewColumns() => new(
         "boards.tooFewColumns",
         "A board needs at least two columns.");
+
+    public static ApiError ProjectIdRequired() => new(
+        "boards.projectIdRequired",
+        "A projectId is required.");
 }

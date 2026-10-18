@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
@@ -26,7 +27,7 @@ public class UserPreferencesService(IUserSettingRepository _settings, IMapper _m
         return preferences;
     }
 
-    public async Task<(UserPreferencesDto? Preferences, string? Error)> UpdateAsync(
+    public async Task<(UserPreferencesDto? Preferences, ApiError? Error)> UpdateAsync(
         Guid userId, UpdateUserPreferencesDto dto)
     {
         string? locale = null;
@@ -37,8 +38,7 @@ public class UserPreferencesService(IUserSettingRepository _settings, IMapper _m
             {
                 // The rejected value is deliberately not echoed. It is free text from the request,
                 // and repeating it back would put arbitrary input into a message the UI displays.
-                return (null, "That language is not supported. Supported: "
-                              + string.Join(", ", SupportedLocales.All) + ".");
+                return (null, PreferenceErrors.UnsupportedLanguage(string.Join(", ", SupportedLocales.All)));
             }
         }
 

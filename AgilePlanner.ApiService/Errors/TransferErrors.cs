@@ -15,4 +15,8 @@ public static class TransferErrors
         "Export it in smaller pieces - a sprint or an epic at a time.",
         ("count", count),
         ("max", max));
+
+    public static ApiError NotAnExport() => new(
+        "transfer.notAnExport",
+        "That is not an AgilePlanner export file.");
 }

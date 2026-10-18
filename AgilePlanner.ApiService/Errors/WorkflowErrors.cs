@@ -19,4 +19,8 @@ public static class WorkflowErrors
         "workflows.stateExists",
         $"State \"{name}\" already exists in this workflow.",
         ("name", name));
+
+    public static ApiError StateNotDeletable() => new(
+        "workflows.stateNotDeletable",
+        "State not found, or it is a built-in state that cannot be deleted.");
 }

@@ -68,4 +68,8 @@ public static class CardErrors
     /// A calendar day as an ISO date, which is what the web client's <c>day</c> formatter reads.
     /// </summary>
     private static string? Day(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    public static ApiError ScopeRequired() => new(
+        "cards.scopeRequired",
+        "A scope is required: projectId, boardId, sprintId, backlogProjectId, search, or assignedToMe.");
 }

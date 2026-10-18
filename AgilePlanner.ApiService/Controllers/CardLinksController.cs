@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -42,7 +43,7 @@ public class CardLinksController(
         }
         var created = await svc.AddAsync(dto);
         return created is null
-            ? Invalid("Cards must exist, be different, and not already be linked.")
+            ? Invalid(CardLinkErrors.CannotLink())
             : Ok(created);
     }
 

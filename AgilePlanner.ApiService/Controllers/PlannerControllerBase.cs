@@ -62,5 +62,21 @@ public abstract class PlannerControllerBase : ControllerBase
     /// A 400 the web client can put in the reader's language: the error's code and arguments ride
     /// as extensions beside its English detail (<see cref="ApiError"/>).
     /// </summary>
-    protected ObjectResult Invalid(ApiError error) => Invalid(error.Detail, error.Extensions);
+    protected ObjectResult Invalid(ApiError error) => Problem(error, StatusCodes.Status400BadRequest);
+
+    /// <summary>
+    /// The same for a refusal that is not a 400: a 404 or a 409 still carries its code.
+    /// </summary>
+    protected ObjectResult Problem(ApiError error, int statusCode)
+    {
+        var result = Problem(detail: error.Detail, statusCode: statusCode);
+        if (result.Value is ProblemDetails problem)
+        {
+            foreach (var (key, value) in error.Extensions)
+            {
+                problem.Extensions[key] = value;
+            }
+        }
+        return result;
+    }
 }
