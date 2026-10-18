@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
@@ -39,18 +40,18 @@ public class WorkflowService(
         var name = (dto.Name ?? "").Trim();
         if (name.Length == 0)
         {
-            throw new InvalidOperationException("State name is required.");
+            throw new ApiErrorException(WorkflowErrors.StateNameRequired());
         }
         if (name.Equals(WorkflowState.NewName, StringComparison.OrdinalIgnoreCase)
             || name.Equals(WorkflowState.ClosedName, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException($"\"{WorkflowState.NewName}\" and \"{WorkflowState.ClosedName}\" are built-in and always part of every workflow.");
+            throw new ApiErrorException(WorkflowErrors.BuiltInStateName(WorkflowState.NewName, WorkflowState.ClosedName));
         }
 
         var existing = await ListEntitiesAsync(projectId, dto.CardType);
         if (existing.Any(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
         {
-            throw new InvalidOperationException($"State \"{name}\" already exists in this workflow.");
+            throw new ApiErrorException(WorkflowErrors.StateExists(name));
         }
 
         var maxIntermediate = existing.Where(s => !s.IsFixed).Select(s => s.Position).DefaultIfEmpty(0).Max();

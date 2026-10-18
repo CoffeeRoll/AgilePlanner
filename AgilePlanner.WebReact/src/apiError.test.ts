@@ -70,6 +70,12 @@ describe("apiErrorMessage", () => {
       );
     });
 
+    it("writes a calendar day the way the app does, and a range's missing end as open", () => {
+      expect(
+        apiErrorMessage(coded("cards.outsideProgramEpicDates", { start: "2026-01-01", due: null })),
+      ).toBe("Dates must fall within the parent Program Epic's range, Jan 1, 2026 to open.");
+    });
+
     it("reads an argument only as a value, never as an i18next option", () => {
       // As an option, `ns` would send the lookup to a namespace that does not exist.
       expect(apiErrorMessage(coded("banners.noText", { ns: "plugin" }))).toBe(

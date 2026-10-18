@@ -292,15 +292,8 @@ public class CardsController(
             return Forbid();
         }
 
-        try
-        {
-            var created = await svc.AddAsync(c, CurrentUser);
-            return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message); // program planning rules
-        }
+        var created = await svc.AddAsync(c, CurrentUser);
+        return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
     [HttpPut("{id:long}")]
@@ -311,15 +304,8 @@ public class CardsController(
             return Forbid();
         }
 
-        try
-        {
-            var updated = await svc.UpdateAsync(id, dto);
-            return updated is null ? NotFound() : Ok(updated);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message); // program planning rules
-        }
+        var updated = await svc.UpdateAsync(id, dto);
+        return updated is null ? NotFound() : Ok(updated);
     }
 
     [HttpPut("{id:long}/move")]
@@ -356,15 +342,8 @@ public class CardsController(
             return Forbid();
         }
 
-        try
-        {
-            var updated = await svc.AssignToSprintAsync(id, dto.SprintId);
-            return updated is null ? NotFound() : Ok(updated);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message); // e.g. a container/marker type can't go in a sprint
-        }
+        var updated = await svc.AssignToSprintAsync(id, dto.SprintId);
+        return updated is null ? NotFound() : Ok(updated);
     }
 
     // Board context menu: changes only the flag/blocked markers.
@@ -389,15 +368,8 @@ public class CardsController(
             return Forbid();
         }
 
-        try
-        {
-            var updated = await svc.ScheduleAsync(id, dto);
-            return updated is null ? NotFound() : Ok(updated);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message);
-        }
+        var updated = await svc.ScheduleAsync(id, dto);
+        return updated is null ? NotFound() : Ok(updated);
     }
 
     // Assignee-lane drag: changes only the card's assignee.
@@ -458,15 +430,8 @@ public class CardsController(
         {
             return Forbid();
         }
-        try
-        {
-            var updated = await svc.AssignToParentAsync(id, dto.ParentId);
-            return updated is null ? NotFound() : Ok(updated);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message); // illegal parent pairing
-        }
+        var updated = await svc.AssignToParentAsync(id, dto.ParentId);
+        return updated is null ? NotFound() : Ok(updated);
     }
 
     // Program timeline: changes only the card's Program Epic parent (bulk-assign workflow).
@@ -478,15 +443,8 @@ public class CardsController(
             return Forbid();
         }
 
-        try
-        {
-            var updated = await svc.AssignToProgramEpicAsync(id, dto.ProgramEpicId);
-            return updated is null ? NotFound() : Ok(updated);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message);
-        }
+        var updated = await svc.AssignToProgramEpicAsync(id, dto.ProgramEpicId);
+        return updated is null ? NotFound() : Ok(updated);
     }
 
     [HttpDelete("{id:long}")]

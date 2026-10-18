@@ -60,7 +60,10 @@ type ErrorKey = Extract<ParseKeys, `errors.${string}`>;
  */
 function codedMessage(code: unknown, args: unknown): string | null {
   if (typeof code !== "string" || !code) return null;
-  const values = args && typeof args === "object" ? (args as Record<string, unknown>) : {};
+  const given = args && typeof args === "object" ? (args as Record<string, unknown>) : {};
+  // i18next never hands a formatter a null, so `{{due, day}}` would print nothing for a range's
+  // open end. As an empty string it reaches the formatter, which writes it as "open".
+  const values = Object.fromEntries(Object.entries(given).map(([name, value]) => [name, value ?? ""]));
   const options = { replace: values, count: typeof values.count === "number" ? values.count : undefined };
   const key = `errors.${code}`;
   return i18n.exists(key, options) ? i18n.t(key as ErrorKey, options) : null;

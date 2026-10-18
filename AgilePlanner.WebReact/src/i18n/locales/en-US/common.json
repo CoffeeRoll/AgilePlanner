@@ -10,6 +10,7 @@
   "none": "None",
   "justNow": "just now",
   "invalidDate": "Invalid Date",
+  "openDay": "open",
   "image": {
     "noCanvas": "Canvas not supported",
     "unreadable": "Could not read image",

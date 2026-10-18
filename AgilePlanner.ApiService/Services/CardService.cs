@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Repositories;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Interfaces;
@@ -58,8 +59,8 @@ public class CardService(
     /// Program planning rules (see Specs/Programs.md), enforced FORWARD-ONLY: they apply to
     /// the card being created/edited, never retroactively to untouched cards. Mutates the
     /// card (date defaulting, milestone date mirroring, clearing inapplicable ProgramEpicId)
-    /// and throws <see cref="InvalidOperationException"/> with a user-presentable message on
-    /// violations (controllers surface it as 400).
+    /// and throws <see cref="ApiErrorException"/> on violations, which the API answers with a
+    /// coded 400.
     /// Parenting to a Program Epic is OPTIONAL - the schedule constraints (date defaulting
     /// and containment) apply only when a parent is set.
     /// </summary>
@@ -79,11 +80,11 @@ public class CardService(
         // null BuiltInType, so it is neither - rejected in a program, unconstrained elsewhere.)
         if (isProgram && card.BuiltInType is not (CardType.ProgramEpic or CardType.Milestone))
         {
-            throw new InvalidOperationException("Programs only plan Program Epics and Milestones.");
+            throw new ApiErrorException(CardErrors.ProgramTypesOnly());
         }
         if (!isProgram && card.BuiltInType == CardType.ProgramEpic)
         {
-            throw new InvalidOperationException("Program Epics can only be created inside a program.");
+            throw new ApiErrorException(CardErrors.ProgramEpicOutsideProgram());
         }
 
         // Milestones are a single date: mirror whichever bound was provided onto both.
@@ -115,8 +116,7 @@ public class CardService(
         var programEpic = await _cardRepository.GetByIdAsync(programEpicId);
         if (programEpic is null || programEpic.BuiltInType != CardType.ProgramEpic || programEpic.ProjectId != parent!.Id)
         {
-            throw new InvalidOperationException(
-                $"The parent Program Epic must belong to the parent program \"{parent!.Name}\".");
+            throw new ApiErrorException(CardErrors.ParentProgramEpicElsewhere(parent!.Name));
         }
 
         // Dates: default from the parent Program Epic, then containment within its range.
@@ -124,8 +124,7 @@ public class CardService(
         card.DueDate ??= programEpic.DueDate;
         if (ProgramPlanning.OutsideRange(programEpic.StartDate, programEpic.DueDate, card.StartDate, card.DueDate))
         {
-            throw new InvalidOperationException(
-                $"Dates must fall within the parent Program Epic's range ({Day(programEpic.StartDate)} - {Day(programEpic.DueDate)}).");
+            throw new ApiErrorException(CardErrors.OutsideProgramEpicDates(programEpic.StartDate, programEpic.DueDate));
         }
     }
 
@@ -148,12 +147,10 @@ public class CardService(
             var all = await _projectGraph.GetAsync();
             var refs = string.Join(", ", stranded.Take(5).Select(c =>
                 $"{(all.TryGetValue(c.ProjectId, out var p) ? p.Key : "?")}-{c.Number}"));
-            throw new InvalidOperationException(
-                $"This date range would strand {stranded.Count} child item(s) outside it: {refs}{(stranded.Count > 5 ? ", ..." : "")}. Adjust the children first.");
+            throw new ApiErrorException(CardErrors.WouldStrandChildren(
+                stranded.Count, refs + (stranded.Count > 5 ? ", ..." : "")));
         }
     }
-
-    private static string Day(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "open";
 
     /// <summary>
     /// Records scope changes for ACTIVE sprints - a card entering or leaving one mid-flight
@@ -877,7 +874,7 @@ public class CardService(
         // markers (milestones) live on the timeline. Their children go in sprints, not them.
         if (sprintId is not null && !await _cardTypes.IsSchedulableAsync(card.CardTypeId))
         {
-            throw new InvalidOperationException($"{(await _cardTypes.ResolveAsync(card.CardTypeId)).Name} items can't be added to a sprint.");
+            throw new ApiErrorException(CardErrors.NotSprintable((await _cardTypes.ResolveAsync(card.CardTypeId)).Name));
         }
 
         var previousSprintId = card.SprintId;
@@ -998,19 +995,18 @@ public class CardService(
         {
             if (parentId == id)
             {
-                throw new InvalidOperationException("A card can't be its own parent.");
+                throw new ApiErrorException(CardErrors.OwnParent());
             }
             var parent = await _cardRepository.GetByIdAsync(parentId.Value);
             if (parent is null || parent.ProjectId != card.ProjectId)
             {
-                throw new InvalidOperationException("The parent must be a card in the same project.");
+                throw new ApiErrorException(CardErrors.ParentInAnotherProject());
             }
             var childInfo = await _cardTypes.ResolveAsync(card.CardTypeId);
             var parentInfo = await _cardTypes.ResolveAsync(parent.CardTypeId);
             if (!CardHierarchy.CanParent(childInfo, parentInfo))
             {
-                throw new InvalidOperationException(
-                    $"A {childInfo.Name} can't be a subtask of a {parentInfo.Name}.");
+                throw new ApiErrorException(CardErrors.CannotParent(childInfo.Name, parentInfo.Name));
             }
             card.ParentId = parentId;
         }
@@ -1036,7 +1032,7 @@ public class CardService(
         }
         if (card.BuiltInType is not (CardType.Epic or CardType.ProgramEpic))
         {
-            throw new InvalidOperationException("Only epics can be assigned to a Program Epic.");
+            throw new ApiErrorException(CardErrors.OnlyEpicsJoinProgramEpics());
         }
 
         if (programEpicId is long peId)
@@ -1048,7 +1044,7 @@ public class CardService(
             var programEpic = parent is null ? null : await _cardRepository.GetByIdAsync(peId);
             if (programEpic is null || programEpic.BuiltInType != CardType.ProgramEpic || programEpic.ProjectId != parent!.Id)
             {
-                throw new InvalidOperationException("The Program Epic must belong to the project's parent program.");
+                throw new ApiErrorException(CardErrors.ProgramEpicOutsideParentProgram());
             }
             card.StartDate ??= programEpic.StartDate;
             card.DueDate ??= programEpic.DueDate;

@@ -10,5 +10,42 @@
     "tooManySegments_one": "A banner may have at most {{count}} segment.",
     "tooManySegments_other": "A banner may have at most {{count}} segments.",
     "unsafeLink": "A link must start with http://, https://, or / for a page in this app."
+  },
+  "boards": {
+    "tooFewColumns": "A board needs at least two columns."
+  },
+  "cards": {
+    "cannotParent": "A {{child}} can't be a subtask of a {{parent}}.",
+    "notSprintable": "{{type}} items can't be added to a sprint.",
+    "onlyEpicsJoinProgramEpics": "Only epics can be assigned to a Program Epic.",
+    "outsideProgramEpicDates": "Dates must fall within the parent Program Epic's range, {{start, day}} to {{due, day}}.",
+    "ownParent": "A card can't be its own parent.",
+    "parentInAnotherProject": "The parent must be a card in the same project.",
+    "parentProgramEpicElsewhere": "The parent Program Epic must belong to the parent program \"{{program}}\".",
+    "programEpicOutsideParentProgram": "The Program Epic must belong to the project's parent program.",
+    "programEpicOutsideProgram": "Program Epics can only be created inside a program.",
+    "programTypesOnly": "Programs only plan Program Epics and Milestones.",
+    "wouldStrandChildren_one": "This date range would strand {{count}} child item outside it: {{refs}}. Adjust the children first.",
+    "wouldStrandChildren_other": "This date range would strand {{count}} child items outside it: {{refs}}. Adjust the children first."
+  },
+  "programs": {
+    "alreadyChild": "That project is already a child of this program.",
+    "hasAnotherParent": "That project already has a parent program.",
+    "invalidChild": "Invalid child project.",
+    "notAProgram": "Children can only be added to a program.",
+    "wouldCycle": "That would create a cycle in the program hierarchy."
+  },
+  "projects": {
+    "typeIsFixed": "A project can't be converted to or from a program."
+  },
+  "transfer": {
+    "projectGone": "That project no longer exists.",
+    "tooManyToExport_one": "That selection holds {{count}} item, and an import accepts at most {{max}}. Export it in smaller pieces: a sprint or an epic at a time.",
+    "tooManyToExport_other": "That selection holds {{count}} items, and an import accepts at most {{max}}. Export it in smaller pieces: a sprint or an epic at a time."
+  },
+  "workflows": {
+    "builtInStateName": "\"{{newName}}\" and \"{{closedName}}\" are built-in and always part of every workflow.",
+    "stateExists": "State \"{{name}}\" already exists in this workflow.",
+    "stateNameRequired": "State name is required."
   }
 }

@@ -163,15 +163,8 @@ public class ProjectController(
         {
             return Forbid();
         }
-        try
-        {
-            var updated = await svc.UpdateAsync(id, dto);
-            return updated is null ? NotFound() : Ok(updated);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message);
-        }
+        var updated = await svc.UpdateAsync(id, dto);
+        return updated is null ? NotFound() : Ok(updated);
     }
 
     [HttpDelete("{id:long}")]

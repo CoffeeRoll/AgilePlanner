@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
@@ -141,10 +142,10 @@ public class BoardColumnRulesTests : IDisposable
         var doomed = await AddColumn(boardId, "To Do");
         await AddColumn(boardId, "Done");
 
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(
+        var refused = await Assert.ThrowsAsync<ApiErrorException>(
             () => NewService().DeleteAsync(doomed.Id));
 
-        Assert.Contains("two columns", refused.Message);
+        Assert.Equal("boards.tooFewColumns", refused.Error.Code);
         Assert.Equal(2, (await NewService().GetByBoardAsync(boardId)).Count);
     }
 
@@ -163,7 +164,7 @@ public class BoardColumnRulesTests : IDisposable
         await AddColumn(other, "B");
         await AddColumn(other, "C");
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => NewService().DeleteAsync(doomed.Id));
+        await Assert.ThrowsAsync<ApiErrorException>(() => NewService().DeleteAsync(doomed.Id));
     }
 
     [Fact]

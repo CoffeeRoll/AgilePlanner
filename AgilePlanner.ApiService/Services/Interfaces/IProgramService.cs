@@ -12,8 +12,7 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<IReadOnlyList<ProjectDto>> GetChildrenAsync(long programId);
 
         /// <summary>
-        /// Parents a project/program under a program. Throws
-        /// InvalidOperationException with a user-presentable reason on rule violations
+        /// Parents a project/program under a program. Throws ApiErrorException on rule violations
         /// (not a program, child already parented, cycle).
         /// </summary>
         Task AttachChildAsync(long programId, long childProjectId);

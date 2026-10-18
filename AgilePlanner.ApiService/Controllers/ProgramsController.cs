@@ -36,15 +36,8 @@ public class ProgramsController(
         {
             return Forbid();
         }
-        try
-        {
-            await programs.AttachChildAsync(id, dto.ChildProjectId);
-            return NoContent();
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message);
-        }
+        await programs.AttachChildAsync(id, dto.ChildProjectId);
+        return NoContent();
     }
 
     [HttpDelete("{id:long}/children/{childId:long}")]

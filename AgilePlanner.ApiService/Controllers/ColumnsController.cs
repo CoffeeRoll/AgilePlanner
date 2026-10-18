@@ -76,15 +76,8 @@ public class ColumnsController(
         {
             return Forbid();
         }
-        try
-        {
-            var deleted = await svc.DeleteAsync(id);
-            return deleted ? NoContent() : NotFound();
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message); // board minimums
-        }
+        var deleted = await svc.DeleteAsync(id);
+        return deleted ? NoContent() : NotFound();
     }
 
     private async Task<bool> IsColumnAdminAsync(long columnId)

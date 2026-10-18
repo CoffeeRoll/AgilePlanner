@@ -89,17 +89,9 @@ public class TaskTransferController(
             return Forbid();
         }
 
-        TaskExportDocument document;
-        try
-        {
-            document = await _export.ExportAsync(
-                Resolve(projectId, scope, sprintId, epicId, search, type, state, assignedUserId, tag, sort, order),
-                options);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message); // over the item cap, or the project is gone
-        }
+        var document = await _export.ExportAsync(
+            Resolve(projectId, scope, sprintId, epicId, search, type, state, assignedUserId, tag, sort, order),
+            options);
 
         var key = (document.ExportedFrom?.ProjectKey ?? "project").ToLowerInvariant();
         var name = $"agileplanner-{key}-tasks-{DateTime.UtcNow:yyyy-MM-dd}.json";

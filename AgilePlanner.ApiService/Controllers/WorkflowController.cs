@@ -35,14 +35,7 @@ public class WorkflowController(
         {
             return Forbid();
         }
-        try
-        {
-            return Ok(await svc.AddAsync(projectId, dto));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message);
-        }
+        return Ok(await svc.AddAsync(projectId, dto));
     }
 
     [HttpDelete("{stateId:long}")]

@@ -56,6 +56,9 @@ i18n.services.formatter?.add("lowercase", (value: unknown) => String(value).toLo
 
 // `{{start, day}}`: a calendar day an error sends as an ISO date ("2026-10-16"), written the way
 // the app writes one. parseDay reads only the date part, so a day stored at UTC midnight does not
-// show as the day before west of UTC. format.ts imports this module too, which is safe: neither
-// uses the other until something is formatted, long after both have loaded.
-i18n.services.formatter?.add("day", (value: unknown) => formatDate(parseDay(String(value)), "monthDayYear"));
+// show as the day before west of UTC. A range's open end reads "open" (apiError.ts sends it as "").
+// format.ts imports this module too, which is safe: neither uses the other until something is
+// formatted, long after both have loaded.
+i18n.services.formatter?.add("day", (value: unknown) =>
+  value == null || value === "" ? i18n.t("common.openDay") : formatDate(parseDay(String(value)), "monthDayYear"),
+);

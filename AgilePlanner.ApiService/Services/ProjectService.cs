@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -217,7 +218,7 @@ public class ProjectService(
         var newType = (ProjectType)dto.Type;
         if ((project.Type == ProjectType.Program) != (newType == ProjectType.Program))
         {
-            throw new InvalidOperationException("A project can't be converted to or from a program.");
+            throw new ApiErrorException(ProjectErrors.TypeIsFixed());
         }
 
         project.Name = dto.Name;
