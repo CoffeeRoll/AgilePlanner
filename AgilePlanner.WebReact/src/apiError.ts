@@ -1,3 +1,4 @@
+import type { ParseKeys } from "i18next";
 import { i18n } from "./i18n";
 
 /**
@@ -8,9 +9,11 @@ import { i18n } from "./i18n";
  * server said. That is how a precise 403 ("Plugin 'Planning poker' was denied 'workitems:read' ...
  * the capability has not been granted") reached the user as "Something went wrong."
  *
- * Handles the three shapes the API actually returns:
- *  - a plain string body (rule violations: board minimums, WIP limits, program rules);
- *  - RFC 7807 ProblemDetails (`detail`, falling back to `title`) - plugin refusals, quota breaches;
+ * Handles the shapes the API actually returns:
+ *  - RFC 7807 ProblemDetails, nearly every rejection. One with a `code` this catalog knows is
+ *    written from `errors.<code>`, in the reader's language; otherwise `detail`, falling back to
+ *    `title`;
+ *  - a plain string body, from the few endpoints that still send one (a 409 from the test runner);
  *  - a real `Error` (network failure, thrown client-side).
  */
 export function apiErrorMessage(e: unknown, fallback = i18n.t("common.error")): string {
@@ -21,7 +24,11 @@ export function apiErrorMessage(e: unknown, fallback = i18n.t("common.error")): 
   }
 
   if (data && typeof data === "object") {
-    const problem = data as { detail?: unknown; title?: unknown };
+    const problem = data as { code?: unknown; args?: unknown; detail?: unknown; title?: unknown };
+    const coded = codedMessage(problem.code, problem.args);
+    if (coded) {
+      return coded;
+    }
     // `detail` says what happened to THIS request; `title` is the generic category.
     if (typeof problem.detail === "string" && problem.detail.trim()) {
       return problem.detail;
@@ -36,4 +43,25 @@ export function apiErrorMessage(e: unknown, fallback = i18n.t("common.error")): 
   }
 
   return fallback;
+}
+
+/** Every errors.* key, which a coded error's key is cast to once i18n.exists has found it. */
+type ErrorKey = Extract<ParseKeys, `errors.${string}`>;
+
+/**
+ * The catalog's sentence for a coded error, or null when the catalog has no entry for the code: a
+ * server newer than this client, or a plugin's own code. The server's English is shown then, so a
+ * missing entry reads as it did before codes, never as a blank or a raw code
+ * (Specs/Internationalization.md 8.3).
+ *
+ * The values go in as `replace` rather than as options, so a value is never read as one: an
+ * argument named `ns` or `lng` would otherwise change where the sentence is looked up. `count` is
+ * passed again as the option it also is, so i18next can choose a plural form.
+ */
+function codedMessage(code: unknown, args: unknown): string | null {
+  if (typeof code !== "string" || !code) return null;
+  const values = args && typeof args === "object" ? (args as Record<string, unknown>) : {};
+  const options = { replace: values, count: typeof values.count === "number" ? values.count : undefined };
+  const key = `errors.${code}`;
+  return i18n.exists(key, options) ? i18n.t(key as ErrorKey, options) : null;
 }

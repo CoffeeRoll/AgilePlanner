@@ -43,6 +43,12 @@
     <Content Include="..\AgilePlanner.IdentityProvisioner\appsettings.json"
              Link="IdentityProvisioner.appsettings.json"
              CopyToOutputDirectory="PreserveNewest" />
+    <!-- The web client's sentences for the API's error codes, so ApiErrorTests can check each
+         side has the other's. The web client cannot check it itself: none of its source names an
+         errors.* key, because each one is built from the code a response carries. -->
+    <Content Include="..\AgilePlanner.WebReact\src\i18n\locales\en-US\errors.json"
+             Link="en-US.errors.json"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

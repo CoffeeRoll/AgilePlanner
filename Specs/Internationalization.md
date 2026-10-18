@@ -2,7 +2,7 @@
 
 **Status:** Phases 1 to 4 are built (section 8): the spelling fixes and their guard, the per-user
 locale on the server, the locale mechanism in the web client, and every page's text moved into
-the catalog (section 8.2). Phase 5 is planned in steps (section 8.3).
+the catalog (section 8.2). Phase 5 is under way (section 8.3): steps 1 and 2 are built.
 
 **Scope, as decided:** build the i18n MECHANISM and ship en-US only. No second locale yet, and no
 plugin work in this effort (section 7 says what that defers and what it costs). The goal is that
@@ -388,7 +388,7 @@ Scoped to the mechanism, en-US only.
 | 2 | `UserSetting` table and the per-user locale endpoint | None | Built |
 | 3 | `react-i18next`, locale negotiation, `lang` attribute; a shared date helper; the 32 call sites pass the app locale explicitly | Phase 2 | Built |
 | 4 | Core UI strings into catalogs, feature by feature, en-US only, with the numbers inside them (section 5.4) | Phase 3 | Built (8.2) |
-| 5 | Server message codes for anything a user reads; prose stays for operators | Phase 4 | Planned (8.3) |
+| 5 | Server message codes for anything a user reads; prose stays for operators | Phase 4 | Steps 1 and 2 built (8.3) |
 
 Phases 1 to 3 are the ones that change the architecture. Phase 4 is bulk work that can proceed a
 page at a time without blocking anything, and phase 5 is the only part that touches the API's
@@ -567,16 +567,22 @@ and 7 close it out together.
    replaced: board rule violations and every plugin install error had been showing a generic
    one. The task export, which reads its response outside RTK Query, had been showing the raw
    JSON of a ProblemDetails body; `exportFailureMessage` reads it the same way now.
-2. **The contract, proven on banners.** On the server: an `ApiError` record (code, args,
-   detail), an `ApiErrorException` carrying one, `Invalid(ApiError)` on `PlannerControllerBase`,
-   and an exception filter that maps `ApiErrorException` to its ProblemDetails, the same pattern
-   as the plugin filter. On the client: `apiErrorMessage` renders `errors.<code>` with `args` and
-   falls back to `detail`; a new `errors.json` catalog; and a `day` formatter beside `lowercase`,
-   so a message's calendar dates read the way the rest of the app writes them
-   (`{{start, day}}`). The `errors.*` keys are looked up by code at run time, so the frontend's
-   unused-key check skips them and step 7's server test covers them instead. The banners'
-   messages are the first codes, end to end, with tests for a known code, an unknown one and a
-   plural.
+2. **The contract, proven on banners (done).** On the server, a new `Errors` namespace:
+   `ApiError` (code, detail, args); `ApiErrorException`, which carries one and is deliberately
+   not an `InvalidOperationException`, so the controllers' existing catch blocks cannot swallow
+   its code; `Invalid(ApiError)` on `PlannerControllerBase`; and `ApiErrorExceptionFilter`,
+   registered globally beside the plugin filter, which answers the exception with the same 400.
+   Each area declares its codes and their English together, in one class of factories
+   (`BannerErrors`). On the client, `apiErrorMessage` renders `errors.<code>` with `args` and
+   falls back to `detail`, passing the arguments as i18next's `replace` so none can be read as
+   an option; a new `errors.json` catalog; and a `day` formatter beside `lowercase`
+   (`{{start, day}}`), which reads an ISO date with `parseDay` so the day does not slip west of
+   UTC. The banners' eight messages are the first codes, end to end. The frontend's unused-key
+   check skips `errors.*`, because no source names one, and `ApiErrorTests` checks them from
+   the server's side instead: every declared code has an entry and every entry a code, each
+   sentence is sent the values it names, a plural gets a `count`, and no code is declared
+   twice. That check was planned for step 7 and came forward, so steps 3 to 5 cannot leave a
+   code without its sentence.
 3. **Rules thrown as exceptions.** Services throw `ApiErrorException` for anything a user reads,
    and controllers lose their `catch (InvalidOperationException ex) { return Invalid(ex.Message); }`
    blocks. Those blocks also turn any framework `InvalidOperationException` raised inside the call
@@ -593,10 +599,10 @@ and 7 close it out together.
    their own catalogs, stays with the deferred plugin work (section 7.5).
 7. **Guards.** `Invalid(string)` goes once nothing calls it, so the compiler holds every
    controller to codes. A test in `AgilePlanner.Tests` fails on a `throw new
-   InvalidOperationException` with a message under `Services/`, which the compiler cannot see,
-   and a second checks that every code the server declares has an `errors.*` entry in the en-US
-   catalog and every entry has a code. Server tests that asserted a message's English assert its
-   code instead, which also stops them breaking when a sentence is reworded.
+   InvalidOperationException` with a message under `Services/`, which the compiler cannot see.
+   (The check that the codes and the catalog match came forward to step 2.) Server tests that
+   asserted a message's English assert its code instead, which also stops them breaking when a
+   sentence is reworded.
 
 **Out of phase 5:** a second locale (there is still none), model-binding messages and log text,
 for the reasons above.

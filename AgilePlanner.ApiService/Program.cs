@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Repositories;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Resources.Providers;
@@ -280,6 +281,10 @@ public partial class Program
             // controller because plugin controllers arrive as application parts below - anything
             // they have to opt into is something one of them will miss.
             options.Filters.Add<PluginExceptionFilter>();
+
+            // A rule a service throws on is the same coded 400 an action returns with
+            // Invalid(ApiError), so no controller has to catch it to say so.
+            options.Filters.Add<ApiErrorExceptionFilter>();
         });
         foreach (var plugin in Resources.PluginCatalog.Plugins)
         {

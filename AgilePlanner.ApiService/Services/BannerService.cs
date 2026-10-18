@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
@@ -51,7 +52,7 @@ public partial class BannerService(
     public async Task<IReadOnlyList<BannerDto>> GetVisibleAsync(long? projectId) =>
         _mapper.Map<List<BannerDto>>(await _banners.GetActiveForAsync(projectId));
 
-    public async Task<(BannerDto? Banner, string? Error)> CreateAsync(
+    public async Task<(BannerDto? Banner, ApiError? Error)> CreateAsync(
         long? projectId, SaveBannerDto dto, string author)
     {
         var (segments, error) = Normalize(dto);
@@ -91,7 +92,7 @@ public partial class BannerService(
     /// rather than "forbidden" is deliberate: outside your scope, it genuinely is not there, and
     /// the alternative confirms which ids exist.
     /// </remarks>
-    public async Task<(BannerDto? Banner, string? Error, bool NotFound)> UpdateAsync(
+    public async Task<(BannerDto? Banner, ApiError? Error, bool NotFound)> UpdateAsync(
         long? projectId, long id, SaveBannerDto dto, string author)
     {
         var existing = await _banners.GetByIdAsync(id);
@@ -164,12 +165,12 @@ public partial class BannerService(
     /// path and navigates to another origin.</item>
     /// </list>
     /// </remarks>
-    private static (List<BannerSegment>? Segments, string? Error) Normalize(SaveBannerDto dto)
+    private static (List<BannerSegment>? Segments, ApiError? Error) Normalize(SaveBannerDto dto)
     {
         var background = NormalizeColor(dto.BackgroundColor);
         if (background is not null && !HexColor().IsMatch(background))
         {
-            return (null, "Background color must be a hex value such as #f5f5f5.");
+            return (null, BannerErrors.BackgroundColor());
         }
 
         var segments = new List<BannerSegment>();
@@ -188,19 +189,19 @@ public partial class BannerService(
             }
             if (text.Length > MaxSegmentLength)
             {
-                return (null, $"A banner segment may be at most {MaxSegmentLength} characters.");
+                return (null, BannerErrors.SegmentTooLong(MaxSegmentLength));
             }
 
             var color = NormalizeColor(s.Color);
             if (color is not null && !HexColor().IsMatch(color))
             {
-                return (null, $"Segment color must be a hex value such as #c62828, not {color}.");
+                return (null, BannerErrors.SegmentColor(color));
             }
 
             var href = string.IsNullOrWhiteSpace(s.Href) ? null : s.Href.Trim();
             if (href is not null && !IsSafeHref(href))
             {
-                return (null, "A link must start with http://, https://, or / for a page in this app.");
+                return (null, BannerErrors.UnsafeLink());
             }
 
             segments.Add(new BannerSegment { Text = text, Color = color, Href = href, Bold = s.Bold });
@@ -210,11 +211,11 @@ public partial class BannerService(
         // coloured strip with nothing in it that nobody could explain.
         if (!segments.Any(x => x.Text.Trim().Length > 0))
         {
-            return (null, "A banner needs at least one segment of text.");
+            return (null, BannerErrors.NoText());
         }
         if (segments.Count > MaxSegments)
         {
-            return (null, $"A banner may have at most {MaxSegments} segments.");
+            return (null, BannerErrors.TooManySegments(MaxSegments));
         }
 
         return (segments, null);

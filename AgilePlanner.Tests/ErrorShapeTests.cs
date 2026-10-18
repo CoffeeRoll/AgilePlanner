@@ -1,4 +1,5 @@
 using AgilePlanner.ApiService.Controllers;
+using AgilePlanner.ApiService.Errors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Reflection;
@@ -30,6 +31,8 @@ public class ErrorShapeTests
 
         public ObjectResult CallInvalid(string detail, IReadOnlyDictionary<string, object?> extensions) =>
             Invalid(detail, extensions);
+
+        public ObjectResult CallInvalid(ApiError error) => Invalid(error);
     }
 
     private static TestController NewController() => new()
@@ -62,6 +65,23 @@ public class ErrorShapeTests
         var problem = Assert.IsAssignableFrom<ProblemDetails>(result.Value);
         Assert.Equal("These keys are not declared by the plugin at this scope.", problem.Detail);
         Assert.True(problem.Extensions.ContainsKey("keys"));
+    }
+
+    /// <summary>
+    /// A coded refusal is the same 400 with two more fields. The detail is still the English it
+    /// always was, so a client that does not know the code has something to show.
+    /// </summary>
+    [Fact]
+    public void A_coded_rejection_carries_its_code_and_args_beside_the_detail()
+    {
+        var result = NewController().CallInvalid(BannerErrors.TooManySegments(50));
+
+        var problem = Assert.IsAssignableFrom<ProblemDetails>(result.Value);
+        Assert.Equal(StatusCodes.Status400BadRequest, result.StatusCode);
+        Assert.Equal("A banner may have at most 50 segments.", problem.Detail);
+        Assert.Equal("banners.tooManySegments", problem.Extensions["code"]);
+        var args = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(problem.Extensions["args"]);
+        Assert.Equal(50, args["count"]);
     }
 
     /// <summary>

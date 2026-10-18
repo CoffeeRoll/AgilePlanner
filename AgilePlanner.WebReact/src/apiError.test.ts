@@ -42,4 +42,39 @@ describe("apiErrorMessage", () => {
     expect(apiErrorMessage({ data: "   " })).toBe("Something went wrong.");
     expect(apiErrorMessage({ data: { detail: "", title: "Forbidden" } })).toBe("Forbidden");
   });
+
+  describe("a coded error", () => {
+    // The server's English differs from the catalog's here on purpose, to show which was used.
+    const coded = (code: string, args: Record<string, unknown> = {}) => ({
+      status: 400,
+      data: { code, args, detail: "The server's English.", title: "Bad Request" },
+    });
+
+    it("is written from the catalog when it knows the code", () => {
+      expect(apiErrorMessage(coded("banners.segmentColor", { color: "red" }))).toBe(
+        "Segment color must be a hex value such as #c62828, not red.",
+      );
+    });
+
+    it("shows the server's English for a code the catalog does not know", () => {
+      // A server newer than this client, or a plugin's own code.
+      expect(apiErrorMessage(coded("plugins.triage.queueFull"))).toBe("The server's English.");
+    });
+
+    it("chooses a plural form from the count it is sent", () => {
+      expect(apiErrorMessage(coded("banners.tooManySegments", { count: 1 }))).toBe(
+        "A banner may have at most 1 segment.",
+      );
+      expect(apiErrorMessage(coded("banners.tooManySegments", { count: 50 }))).toBe(
+        "A banner may have at most 50 segments.",
+      );
+    });
+
+    it("reads an argument only as a value, never as an i18next option", () => {
+      // As an option, `ns` would send the lookup to a namespace that does not exist.
+      expect(apiErrorMessage(coded("banners.noText", { ns: "plugin" }))).toBe(
+        "A banner needs at least one segment of text.",
+      );
+    });
+  });
 });
