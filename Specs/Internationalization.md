@@ -2,7 +2,7 @@
 
 **Status:** Phases 1 to 4 are built (section 8): the spelling fixes and their guard, the per-user
 locale on the server, the locale mechanism in the web client, and every page's text moved into
-the catalog (section 8.2). Phase 5 is under way (section 8.3): steps 1 and 2 are built.
+the catalog (section 8.2). Phase 5 is under way (section 8.3): steps 1 to 5 are built.
 
 **Scope, as decided:** build the i18n MECHANISM and ship en-US only. No second locale yet, and no
 plugin work in this effort (section 7 says what that defers and what it costs). The goal is that
@@ -388,7 +388,7 @@ Scoped to the mechanism, en-US only.
 | 2 | `UserSetting` table and the per-user locale endpoint | None | Built |
 | 3 | `react-i18next`, locale negotiation, `lang` attribute; a shared date helper; the 32 call sites pass the app locale explicitly | Phase 2 | Built |
 | 4 | Core UI strings into catalogs, feature by feature, en-US only, with the numbers inside them (section 5.4) | Phase 3 | Built (8.2) |
-| 5 | Server message codes for anything a user reads; prose stays for operators | Phase 4 | Steps 1 and 2 built (8.3) |
+| 5 | Server message codes for anything a user reads; prose stays for operators | Phase 4 | Steps 1 to 5 built (8.3) |
 
 Phases 1 to 3 are the ones that change the architecture. Phase 4 is bulk work that can proceed a
 page at a time without blocking anything, and phase 5 is the only part that touches the API's
@@ -583,16 +583,34 @@ and 7 close it out together.
    sentence is sent the values it names, a plural gets a `count`, and no code is declared
    twice. That check was planned for step 7 and came forward, so steps 3 to 5 cannot leave a
    code without its sentence.
-3. **Rules thrown as exceptions.** Services throw `ApiErrorException` for anything a user reads,
-   and controllers lose their `catch (InvalidOperationException ex) { return Invalid(ex.Message); }`
-   blocks. Those blocks also turn any framework `InvalidOperationException` raised inside the call
-   (LINQ's "Sequence contains no elements", for one) into a 400 carrying that text, so removing
-   them closes a leak too. Cards, programs, workflows, columns, projects, export.
-4. **Validation strings.** The literal `Invalid("...")` calls and returned error strings listed
-   above, the two bare-string responses, plugin install results, and the two DTO explanations,
-   which gain a code and args the same way (through AutoMapper, as every conversion does).
-5. **The import preview.** Blockers, notices and `ImportResolver`'s notes. Notices already carry
-   a `kind` and a count; they gain a code and args, and "link(s)" becomes real plural forms.
+3. **Rules thrown as exceptions (done).** Services throw `ApiErrorException` for anything a
+   user reads, and the controllers' twelve `catch (InvalidOperationException ex) { return
+   Invalid(ex.Message); }` blocks are gone. Those blocks also turned any framework
+   `InvalidOperationException` raised inside the call (LINQ's "Sequence contains no elements",
+   for one) into a 400 carrying that text, so removing them closed a leak too. Cards, programs,
+   workflows, columns, projects, export and import. A range's open end, which the English wrote
+   as "open", reaches the `day` formatter as an empty string, because i18next never hands a
+   formatter a null.
+4. **Validation strings (done).** Every literal `Invalid("...")`, and the strings the partner-apps
+   menu and user preferences returned. The bare-string responses were three, not two (adding a
+   member who is not a user answered `NotFound("User not found")` as well), and with the rate
+   limiter's plain-text 429 they are ProblemDetails with codes, through `Problem(ApiError,
+   status)`. The plugin install, catalog, restart and settings refusals and every installer
+   result are coded; a successful install is written from the client's own catalog, and the
+   server's English success message stays in the response for scripts. The explanations in
+   successful responses travel as a `MessageDto` (code, args, detail), mapped from `ApiError` by
+   `ApiErrorProfile` and written by the client's `apiMessageText`: the two the survey found, and
+   a third it missed, the reason a plugin version is incompatible. That one was a sentence
+   fragment the UI put after a version number; it is now a whole sentence naming the plugin and
+   version, and the install refusal too. Two pieces of text stay English inside a coded
+   sentence, because they are diagnostics: why a package could not be unpacked, and why a
+   plugin catalog could not be read.
+5. **The import preview (done).** Blockers, notices and `ImportResolver`'s notes are coded, and
+   "link(s)" and its kind are real plural forms. Notices are still grouped by cause, now keyed
+   by the English their code and arguments produce.
+
+   Steps 2 to 5 declare 101 codes in 19 areas, each beside its English in one factory class per
+   area under `AgilePlanner.ApiService/Errors`.
 6. **The SDK's shape.** `PluginControllerBase` gets `Invalid(ApiError)`, and the plugin filter
    puts codes on its two cases (`plugins.accessDenied`, `plugins.quotaExceeded`). Additive, so no
    plugin breaks. Plugins coding their own messages, in their own namespace and translated by
@@ -600,9 +618,9 @@ and 7 close it out together.
 7. **Guards.** `Invalid(string)` goes once nothing calls it, so the compiler holds every
    controller to codes. A test in `AgilePlanner.Tests` fails on a `throw new
    InvalidOperationException` with a message under `Services/`, which the compiler cannot see.
-   (The check that the codes and the catalog match came forward to step 2.) Server tests that
-   asserted a message's English assert its code instead, which also stops them breaking when a
-   sentence is reworded.
+   (The check that the codes and the catalog match came forward to step 2, and the server tests
+   moved from asserting English to asserting codes as steps 3 to 5 went, which also stops them
+   breaking when a sentence is reworded.)
 
 **Out of phase 5:** a second locale (there is still none), model-binding messages and log text,
 for the reasons above.
