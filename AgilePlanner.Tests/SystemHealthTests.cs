@@ -109,7 +109,7 @@ public class SystemHealthTests
         var cfg = new ConfigurationBuilder().AddInMemoryCollection(config).Build();
         var factory = new StubFactory(handler ?? StubHandler.Ok(Empty()), baseAddress);
         var prometheus = new PrometheusQuery(factory, NullLogger<PrometheusQuery>.Instance);
-        return new SystemHealthReader(db, cfg, Checks(), prometheus);
+        return new SystemHealthReader(db, cfg, Checks(), prometheus, TestMapper.Instance);
     }
 
     private static async Task EnableAsync(ApplicationDbContext db)
@@ -165,11 +165,10 @@ public class SystemHealthTests
         Assert.True(result.Telemetry.SettingEnabled);
         Assert.False(result.Telemetry.QueryConfigured);
         Assert.Null(result.Metrics);
-        Assert.NotNull(result.Telemetry.Detail);
-        Assert.Contains("not enabled on this deployment", result.Telemetry.Detail!);
+        Assert.Equal("systemHealth.telemetryNotEnabled", result.Telemetry.Detail?.Code);
         // Names the setting to change. A message that only says "not enabled" leaves somebody
         // hunting for a switch that is not in this application.
-        Assert.Contains("telemetry.enabled", result.Telemetry.Detail!);
+        Assert.Contains("telemetry.enabled", result.Telemetry.Detail!.Detail);
     }
 
     /// <summary>
@@ -190,8 +189,7 @@ public class SystemHealthTests
 
         Assert.True(result.Telemetry.ExportConfigured);
         Assert.False(result.Telemetry.QueryConfigured);
-        Assert.Contains("no metrics store is configured", result.Telemetry.Detail!);
-        Assert.DoesNotContain("not enabled on this deployment", result.Telemetry.Detail!);
+        Assert.Equal("systemHealth.noMetricsStore", result.Telemetry.Detail?.Code);
     }
 
     /// <summary>
@@ -213,8 +211,8 @@ public class SystemHealthTests
         Assert.True(result.Telemetry.QueryConfigured);
         Assert.False(result.Telemetry.QueryReachable);
         Assert.Null(result.Metrics);
-        Assert.Contains("not responding", result.Telemetry.Detail!);
-        Assert.DoesNotContain("not enabled on this deployment", result.Telemetry.Detail!);
+        Assert.Equal("systemHealth.metricsStoreDown", result.Telemetry.Detail?.Code);
+        Assert.Equal("http://prometheus:9090", result.Telemetry.Detail!.Args["url"]);
     }
 
     [Fact]

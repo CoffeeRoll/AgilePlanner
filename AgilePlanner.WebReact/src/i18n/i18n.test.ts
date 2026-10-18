@@ -26,5 +26,7 @@ describe("the i18n instance", () => {
     const day = (value: string) => i18n.services.formatter?.format(value, "day", "en-US", {});
     expect(day("2026-10-16")).toBe("Oct 16, 2026");
     expect(day("2026-10-16T00:00:00Z")).toBe("Oct 16, 2026");
+    // A range's open end, which apiError.ts passes on as an empty string.
+    expect(day("")).toBe("open");
   });
 });

@@ -31,6 +31,7 @@ import {
   useGetSystemHealthQuery,
   useSetSystemHealthEnabledMutation,
 } from "../store/api";
+import { apiMessageText } from "../apiError";
 import type { HealthMetricsDto } from "../types";
 import { formatList } from "../format";
 import { i18n } from "../i18n";
@@ -111,14 +112,14 @@ export default function SystemHealthSettings() {
           {state === "unconfigured" && (
             <Alert severity="info">
               <AlertTitle>{t("systemSettings.health.noMetrics")}</AlertTitle>
-              {data.telemetry.detail}
+              {data.telemetry.detail && apiMessageText(data.telemetry.detail)}
             </Alert>
           )}
 
           {state === "unreachable" && (
             <Alert severity="warning" onClose={() => refetch()}>
               <AlertTitle>{t("systemSettings.health.unreachable")}</AlertTitle>
-              {data.telemetry.detail}
+              {data.telemetry.detail && apiMessageText(data.telemetry.detail)}
             </Alert>
           )}
 

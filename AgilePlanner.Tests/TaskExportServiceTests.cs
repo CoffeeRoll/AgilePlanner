@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
@@ -217,10 +218,11 @@ public class TaskExportServiceTests : IDisposable
         var scope = Whole;
         var export = new OversizedExport(_fixture, TaskTransferLimits.MaxItems + 1);
 
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(
+        var refused = await Assert.ThrowsAsync<ApiErrorException>(
             () => export.Service.ExportAsync(scope, Full));
 
-        Assert.Contains(TaskTransferLimits.MaxItems.ToString(), refused.Message);
+        Assert.Equal("transfer.tooManyToExport", refused.Error.Code);
+        Assert.Equal(TaskTransferLimits.MaxItems, refused.Error.Args["max"]);
         Assert.False((await export.Service.CountAsync(scope)).WithinLimit);
     }
 

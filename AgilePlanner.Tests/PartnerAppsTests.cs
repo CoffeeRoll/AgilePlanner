@@ -36,7 +36,7 @@ public class PartnerAppsTests
             p => $"ResourceProviders:{p.Provider}:PublicUrl",
             p => (string?)p.Url);
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        return (new PartnerAppsStore(db, configuration), db);
+        return (new PartnerAppsStore(db, configuration, TestMapper.Instance), db);
     }
 
     private static SavePartnerAppsDto Save(params SavePartnerAppDto[] apps) => new() { Apps = [.. apps] };
@@ -76,7 +76,7 @@ public class PartnerAppsTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ResourceProviders:Gitea:PublicUrl"] = "https://new.example.test",
-            }).Build());
+            }).Build(), TestMapper.Instance);
 
         Assert.Equal("https://new.example.test", (await moved.ReadVisibleAsync(Ct)).Single().Url);
     }
@@ -91,12 +91,13 @@ public class PartnerAppsTests
         var (configured, db) = NewStore(name, ("Jenkins", "https://ci.example.test"));
         await configured.SaveAsync(Save(FromDeployment("Builds", "Jenkins")), "admin", Ct);
 
-        var without = new PartnerAppsStore(db, new ConfigurationBuilder().Build());
+        var without = new PartnerAppsStore(db, new ConfigurationBuilder().Build(), TestMapper.Instance);
 
         Assert.Empty(await without.ReadVisibleAsync(Ct));
         var forAdmin = (await without.ReadAsync(Ct)).Single();
         Assert.False(forAdmin.Resolved);
-        Assert.Contains("Jenkins", forAdmin.Detail!);
+        Assert.Equal("partnerApps.providerNotConfigured", forAdmin.Detail?.Code);
+        Assert.Equal("Jenkins", forAdmin.Detail!.Args["provider"]);
     }
 
     [Fact]
@@ -183,7 +184,7 @@ public class PartnerAppsTests
 
         var error = await store.SaveAsync(Save(Literal("Bad", url)), "admin", Ct);
 
-        Assert.NotNull(error);
+        Assert.Equal("partnerApps.unsafeAddress", error?.Code);
         Assert.Empty(await store.ReadAsync(Ct));
     }
 
@@ -198,7 +199,7 @@ public class PartnerAppsTests
             Save(new SavePartnerAppDto { Label = "Both", Url = "https://a.example.test", Provider = "Gitea" }),
             "admin", Ct);
 
-        Assert.NotNull(error);
+        Assert.Equal("partnerApps.bothTargets", error?.Code);
     }
 
     [Fact]
@@ -208,7 +209,8 @@ public class PartnerAppsTests
 
         var error = await store.SaveAsync(Save(new SavePartnerAppDto { Label = "Empty" }), "admin", Ct);
 
-        Assert.NotNull(error);
+        Assert.Equal("partnerApps.noTarget", error?.Code);
+        Assert.Equal("Empty", error!.Args["label"]);
     }
 
     [Fact]
@@ -221,8 +223,8 @@ public class PartnerAppsTests
 
         var error = await store.SaveAsync(Save(FromDeployment("Builds", "Jenkins")), "admin", Ct);
 
-        Assert.NotNull(error);
-        Assert.Contains("Jenkins", error!);
+        Assert.Equal("partnerApps.providerNotConfigured", error?.Code);
+        Assert.Equal("Jenkins", error!.Args["provider"]);
     }
 
     [Fact]
@@ -247,7 +249,7 @@ public class PartnerAppsTests
         var error = await store.SaveAsync(
             Save(Literal(new string('x', 61), "https://a.example.test")), "admin", Ct);
 
-        Assert.NotNull(error);
+        Assert.Equal("partnerApps.nameTooLong", error?.Code);
     }
 
     [Fact]

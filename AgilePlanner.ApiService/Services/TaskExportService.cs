@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
@@ -61,14 +62,12 @@ public class TaskExportService(
     public async Task<TaskExportDocument> ExportAsync(TaskExportScope scope, TaskExportOptionsDto options)
     {
         var project = await _projects.GetByIdAsync(scope.ProjectId)
-            ?? throw new InvalidOperationException("That project no longer exists.");
+            ?? throw new ApiErrorException(TransferErrors.ProjectGone());
 
         var cards = await CollectAsync(scope);
         if (cards.Count > TaskTransferLimits.MaxItems)
         {
-            throw new InvalidOperationException(
-                $"That selection holds {cards.Count} items, and an import accepts at most " +
-                $"{TaskTransferLimits.MaxItems}. Export it in smaller pieces - a sprint or an epic at a time.");
+            throw new ApiErrorException(TransferErrors.TooManyToExport(cards.Count, TaskTransferLimits.MaxItems));
         }
 
         var minimal = IsMinimal(options.Mode);

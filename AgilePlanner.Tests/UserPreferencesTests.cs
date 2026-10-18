@@ -77,9 +77,10 @@ public class UserPreferencesTests
         var (updated, error) = await svc.UpdateAsync(Guid.NewGuid(), new UpdateUserPreferencesDto { Locale = "fr-FR" });
 
         Assert.Null(updated);
-        Assert.NotNull(error);
+        Assert.Equal("preferences.unsupportedLanguage", error?.Code);
         // The rejected input is not repeated back: it is free text a UI would display.
-        Assert.DoesNotContain("fr-FR", error);
+        Assert.DoesNotContain("fr-FR", error!.Detail);
+        Assert.DoesNotContain("fr-FR", error.Args.Values.Select(v => v?.ToString()));
         Assert.Empty(await db.UserSettings.ToListAsync(Ct));
     }
 

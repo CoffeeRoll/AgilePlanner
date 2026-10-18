@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -68,7 +69,7 @@ public class ColumnService(IColumnRepository _columnRepository, IMapper _mapper)
         var siblings = await _columnRepository.GetByBoardAsync(column.BoardId);
         if (siblings.Count <= 2)
         {
-            throw new InvalidOperationException("A board needs at least two columns.");
+            throw new ApiErrorException(BoardErrors.TooFewColumns());
         }
         return await _columnRepository.DeleteAsync(id);
     }

@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Resources;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using Microsoft.EntityFrameworkCore;
@@ -128,7 +129,7 @@ public class PluginInstallController(
         }
         if (string.IsNullOrWhiteSpace(request.PackageId))
         {
-            return Invalid("A package id is required.");
+            return Invalid(PluginErrors.PackageIdRequired());
         }
 
         // Resolved through the catalog, never straight from the feed. The catalog is what carries
@@ -139,8 +140,8 @@ public class PluginInstallController(
         {
             // The "installed = false" this used to carry said nothing the 400 did not.
             return Invalid(request.Version is null
-                ? $"No configured catalog offers '{request.PackageId}'."
-                : $"No configured catalog offers '{request.PackageId}' {request.Version}.");
+                ? PluginErrors.NotInCatalog(request.PackageId)
+                : PluginErrors.VersionNotInCatalog(request.PackageId, request.Version));
         }
 
         var (plugin, version) = found.Value;
@@ -149,7 +150,7 @@ public class PluginInstallController(
             // Shown in the list but refused here, which is the same rule stated twice on purpose:
             // the list explains why it is greyed out, and this stops a hand-made request bypassing
             // the explanation.
-            return Invalid($"{plugin.Name} {version.Version} {version.IncompatibleReason}");
+            return Invalid(version.IncompatibleReason!);
         }
 
         var result = await _installer.InstallAsync(
@@ -163,7 +164,7 @@ public class PluginInstallController(
                 message = result.Message,
                 restartRequired = true,
             })
-            : Invalid(result.Message);
+            : Invalid(result.Error!);
     }
 
 
@@ -305,12 +306,12 @@ public class PluginInstallController(
         if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) ||
             (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
         {
-            return Invalid("Enter the full http:// or https:// address of a catalog.");
+            return Invalid(PluginErrors.CatalogAddress());
         }
 
         if (await _db.PluginCatalogSources.AnyAsync(c => c.Url == url, ct))
         {
-            return Invalid("That catalog has already been added.");
+            return Invalid(PluginErrors.CatalogAlreadyAdded());
         }
 
         _db.PluginCatalogSources.Add(new PluginCatalogSource
@@ -342,8 +343,7 @@ public class PluginInstallController(
         var row = await _db.PluginCatalogSources.FirstOrDefaultAsync(c => c.Url == url, ct);
         if (row is null)
         {
-            return Invalid("That catalog was not added here. Catalogs set by the deployment are "
-                         + "changed on the server, not from this page.");
+            return Invalid(PluginErrors.CatalogNotAddedHere());
         }
 
         _db.PluginCatalogSources.Remove(row);
@@ -365,7 +365,7 @@ public class PluginInstallController(
         var result = _installer.Uninstall(packageId);
         return result.Installed
             ? Ok(new { removed = true, message = result.Message, restartRequired = true })
-            : Invalid(result.Message);
+            : Invalid(result.Error!);
     }
 
     /// <summary>
@@ -391,8 +391,7 @@ public class PluginInstallController(
         }
         if (!configuration.GetValue("Plugins:RestartSupervised", false))
         {
-            return Invalid("This server is not set up to restart itself. Restart the API the way "
-                         + "your deployment normally does.");
+            return Invalid(PluginErrors.RestartNotSupervised());
         }
 
         logger.LogWarning("Restart requested by {User} to apply plugin changes.", CurrentUser);

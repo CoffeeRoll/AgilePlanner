@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
@@ -89,17 +90,9 @@ public class TaskTransferController(
             return Forbid();
         }
 
-        TaskExportDocument document;
-        try
-        {
-            document = await _export.ExportAsync(
-                Resolve(projectId, scope, sprintId, epicId, search, type, state, assignedUserId, tag, sort, order),
-                options);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message); // over the item cap, or the project is gone
-        }
+        var document = await _export.ExportAsync(
+            Resolve(projectId, scope, sprintId, epicId, search, type, state, assignedUserId, tag, sort, order),
+            options);
 
         var key = (document.ExportedFrom?.ProjectKey ?? "project").ToLowerInvariant();
         var name = $"agileplanner-{key}-tasks-{DateTime.UtcNow:yyyy-MM-dd}.json";
@@ -128,7 +121,7 @@ public class TaskTransferController(
         }
         if (request?.Document is null)
         {
-            return Invalid("That is not an AgilePlanner export file.");
+            return Invalid(TransferErrors.NotAnExport());
         }
         return Ok(await _import.PreviewAsync(projectId, request.Document, request.Decisions ?? new()));
     }
@@ -149,18 +142,11 @@ public class TaskTransferController(
         }
         if (request?.Document is null)
         {
-            return Invalid("That is not an AgilePlanner export file.");
+            return Invalid(TransferErrors.NotAnExport());
         }
 
-        try
-        {
-            return Ok(await _import.ImportAsync(
-                projectId, request.Document, request.Decisions ?? new(), CurrentUser));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message); // a file that cannot be imported at all
-        }
+        return Ok(await _import.ImportAsync(
+            projectId, request.Document, request.Decisions ?? new(), CurrentUser));
     }
 
     /// <summary>

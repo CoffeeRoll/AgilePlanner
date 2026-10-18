@@ -78,7 +78,7 @@ namespace AgilePlanner.Dtos.Planner
         /// Why this file cannot be imported at all. Non-empty means the Import button is
         /// not offered - a malformed or oversized file is refused before anyone decides anything.
         /// </summary>
-        public List<string> Blockers { get; set; } = new();
+        public List<MessageDto> Blockers { get; set; } = new();
 
         public int CreateCount { get; set; }
         public int ReplaceCount { get; set; }
@@ -236,7 +236,7 @@ namespace AgilePlanner.Dtos.Planner
         /// </summary>
         public string Kind { get; set; } = string.Empty;
 
-        public string Message { get; set; } = string.Empty;
+        public MessageDto Message { get; set; } = new();
 
         /// <summary>
         /// How many items it affected.

@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
@@ -114,7 +115,7 @@ public class SprintsController(
         var project = await projects.GetDtoAsync(sprint.ProjectId);
         if (project?.EnableSprints == true && (sprint.StartDate is null || sprint.EndDate is null))
         {
-            return Invalid("Start and end dates are required before a sprint can be activated.");
+            return Invalid(SprintErrors.DatesRequiredToActivate());
         }
         var activated = await svc.ActivateAsync(id);
         return activated is null ? NotFound() : Ok(activated);

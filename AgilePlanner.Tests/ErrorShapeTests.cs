@@ -33,6 +33,8 @@ public class ErrorShapeTests
             Invalid(detail, extensions);
 
         public ObjectResult CallInvalid(ApiError error) => Invalid(error);
+
+        public ObjectResult CallProblem(ApiError error, int statusCode) => Problem(error, statusCode);
     }
 
     private static TestController NewController() => new()
@@ -82,6 +84,20 @@ public class ErrorShapeTests
         Assert.Equal("banners.tooManySegments", problem.Extensions["code"]);
         var args = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(problem.Extensions["args"]);
         Assert.Equal(50, args["count"]);
+    }
+
+    /// <summary>
+    /// The 404s and the 409 that answered with a bare string carry their code like any 400.
+    /// </summary>
+    [Fact]
+    public void A_coded_refusal_keeps_its_code_whatever_its_status()
+    {
+        var result = NewController().CallProblem(TestRunErrors.Complete(), StatusCodes.Status409Conflict);
+
+        var problem = Assert.IsAssignableFrom<ProblemDetails>(result.Value);
+        Assert.Equal(StatusCodes.Status409Conflict, result.StatusCode);
+        Assert.Equal(StatusCodes.Status409Conflict, problem.Status);
+        Assert.Equal("testRuns.complete", problem.Extensions["code"]);
     }
 
     /// <summary>

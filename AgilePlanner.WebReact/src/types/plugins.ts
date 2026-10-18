@@ -5,6 +5,8 @@
  * re-exports every name, so this is a change to where things live and not to how they are imported.
  */
 
+import type { MessageDto } from "./messages";
+
 /** A configured plugin catalog, and whether it could be read. */
 export interface PluginCatalogSourceDto {
   url: string;
@@ -23,7 +25,7 @@ export interface PluginVersionDto {
   sdk: string;
   /** Decided by the server, which knows its own SDK version. Never re-derived here. */
   compatible: boolean;
-  incompatibleReason?: string | null;
+  incompatibleReason?: MessageDto | null;
   license?: string | null;
   licenseUrl?: string | null;
   hasFrontend: boolean;

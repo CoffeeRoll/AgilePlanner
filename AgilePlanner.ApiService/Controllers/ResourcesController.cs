@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -64,7 +65,7 @@ public class ResourcesController(
             return Forbid();
         }
         var preview = await svc.ResolveAsync(dto.ProjectId, dto.Input, ct);
-        return preview is null ? Invalid("No provider could resolve that input.") : Ok(preview);
+        return preview is null ? Invalid(ResourceErrors.NoProvider()) : Ok(preview);
     }
 
     [HttpGet("cards/{cardId:long}")]
@@ -88,7 +89,7 @@ public class ResourcesController(
         }
         var created = await svc.AttachToCardAsync(cardId, dto, CurrentUser, ct);
         return created is null
-            ? Invalid("Nothing could resolve that input. Try a URL from a connected tool, a work item ref like AGP-42, or any http(s) link.")
+            ? Invalid(ResourceErrors.Unresolved())
             : Ok(created);
     }
 
@@ -113,7 +114,7 @@ public class ResourcesController(
         }
         var created = await svc.AttachToRequirementAsync(requirementId, dto, CurrentUser, ct);
         return created is null
-            ? Invalid("Nothing could resolve that input. Try a URL from a connected tool, a work item ref like AGP-42, or any http(s) link.")
+            ? Invalid(ResourceErrors.Unresolved())
             : Ok(created);
     }
 
@@ -138,7 +139,7 @@ public class ResourcesController(
         }
         var created = await svc.AttachToTestPlanAsync(testPlanId, dto, CurrentUser, ct);
         return created is null
-            ? Invalid("Nothing could resolve that input. Try a URL from a connected tool, a ref like AGP-42 / REQ-7 / TST-3, or any http(s) link.")
+            ? Invalid(ResourceErrors.UnresolvedAnyRef())
             : Ok(created);
     }
 

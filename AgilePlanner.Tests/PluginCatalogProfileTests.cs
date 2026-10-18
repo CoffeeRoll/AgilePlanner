@@ -18,7 +18,20 @@ public class PluginCatalogProfileTests
 {
     private static IMapper NewMapper()
     {
-        return new MapperConfiguration(c => c.AddProfile<PluginCatalogProfile>()).CreateMapper();
+        return Configuration().CreateMapper();
+    }
+
+    /// <summary>
+    /// With the coded-message map beside it, as the API loads them: a version's incompatibility
+    /// reason is an ApiError, and that profile is where it becomes a MessageDto.
+    /// </summary>
+    private static MapperConfiguration Configuration()
+    {
+        return new MapperConfiguration(c =>
+        {
+            c.AddProfile<PluginCatalogProfile>();
+            c.AddProfile<ApiErrorProfile>();
+        });
     }
 
     [Fact]
@@ -26,7 +39,7 @@ public class PluginCatalogProfileTests
     {
         // Catches the whole class of mistake by itself: any destination member without a source
         // fails here rather than arriving as null on a screen.
-        new MapperConfiguration(c => c.AddProfile<PluginCatalogProfile>()).AssertConfigurationIsValid();
+        Configuration().AssertConfigurationIsValid();
     }
 
     [Fact]

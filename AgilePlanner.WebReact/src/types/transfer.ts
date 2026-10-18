@@ -5,6 +5,8 @@
  * re-exports every name, so this is a change to where things live and not to how they are imported.
  */
 
+import type { MessageDto } from "./messages";
+
 /** What an export scope holds, and whether an import would accept that many. */
 export interface TaskExportCountDto {
   count: number;
@@ -74,7 +76,7 @@ export interface ImportPluginPlanDto {
 /** One degradation, aggregated by cause rather than repeated per item. */
 export interface ImportNoticeDto {
   kind: string;
-  message: string;
+  message: MessageDto;
   count: number;
 }
 
@@ -89,7 +91,7 @@ export interface ImportPreviewDto {
   linkCount: number;
   itemLimit: number;
   /** Non-empty means the file cannot be imported at all. */
-  blockers: string[];
+  blockers: MessageDto[];
   createCount: number;
   replaceCount: number;
   joinCount: number;

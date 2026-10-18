@@ -1,6 +1,8 @@
-﻿using AgilePlanner.ApiService.Services.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System;
 using System.Collections.Generic;
@@ -163,15 +165,8 @@ public class ProjectController(
         {
             return Forbid();
         }
-        try
-        {
-            var updated = await svc.UpdateAsync(id, dto);
-            return updated is null ? NotFound() : Ok(updated);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Invalid(ex.Message);
-        }
+        var updated = await svc.UpdateAsync(id, dto);
+        return updated is null ? NotFound() : Ok(updated);
     }
 
     [HttpDelete("{id:long}")]
@@ -278,7 +273,7 @@ public class ProjectController(
             return Forbid();
         }
         var added = await members.AddAsync(id, dto);
-        return added is null ? NotFound("User not found") : Ok(added);
+        return added is null ? Problem(ProjectErrors.UserNotFound(), StatusCodes.Status404NotFound) : Ok(added);
     }
 
     [HttpPut("{id:long}/members/{userId:guid}")]
@@ -289,7 +284,7 @@ public class ProjectController(
             return Forbid();
         }
         var ok = await members.UpdateRoleAsync(id, userId, dto.Role);
-        return ok ? NoContent() : Invalid("Cannot change role (member not found or would leave the project without an admin).");
+        return ok ? NoContent() : Invalid(ProjectErrors.CannotChangeRole());
     }
 
     [HttpDelete("{id:long}/members/{userId:guid}")]
@@ -300,6 +295,6 @@ public class ProjectController(
             return Forbid();
         }
         var ok = await members.RemoveAsync(id, userId);
-        return ok ? NoContent() : Invalid("Cannot remove member (not found or last admin).");
+        return ok ? NoContent() : Invalid(ProjectErrors.CannotRemoveMember());
     }
 }

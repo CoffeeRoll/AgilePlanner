@@ -50,10 +50,10 @@ namespace AgilePlanner.Dtos.Plugins
         public bool Compatible { get; set; }
 
         /// <summary>
-        /// Why not, when it is not. Incompatible versions are shown rather than hidden,
-        /// so this is what the UI puts beside them.
+        /// Why not, when it is not, as a coded sentence. Incompatible versions are shown rather
+        /// than hidden, so this is what the UI puts beside them.
         /// </summary>
-        public string? IncompatibleReason { get; set; }
+        public MessageDto? IncompatibleReason { get; set; }
 
         /// <summary>
         /// SPDX expression. Stated in the confirmation, because installing is accepting

@@ -72,7 +72,7 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<TaskExportCountDto> CountAsync(TaskExportScope scope);
 
         /// <summary>
-        /// Builds the document. Throws <see cref="System.InvalidOperationException"/> when the scope
+        /// Builds the document. Throws <see cref="Errors.ApiErrorException"/> when the scope
         /// holds more items than an import would accept, because producing a file the product
         /// refuses is worse than refusing to produce it.
         /// </summary>

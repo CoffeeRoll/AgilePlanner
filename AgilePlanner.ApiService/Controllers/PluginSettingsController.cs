@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Resources;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.Dtos.Plugins;
 using AgilePlanner.PluginSdk;
@@ -157,11 +158,9 @@ public class PluginSettingsController(
             // Reported rather than ignored: a key the schema does not declare at this scope can
             // never be read back or rendered, so silently accepting it would look like a save that
             // worked and changed nothing.
-            // The rejected keys ride as a ProblemDetails extension: a client that only knows the
-            // base shape still reads the message, one that knows about "keys" can highlight them.
-            return Invalid(
-                "These keys are not declared by the plugin at this scope.",
-                new Dictionary<string, object?> { ["keys"] = rejected });
+            // The rejected keys ride in its args: a client that knows about them can highlight
+            // them, and one that does not still reads the message.
+            return Invalid(PluginErrors.UndeclaredSettings(rejected));
         }
 
         return await ReadAsync(name, projectId, ct);

@@ -1,9 +1,13 @@
+using AgilePlanner.ApiService.Errors;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Globalization;
+using System.Threading;
 using System.Threading.RateLimiting;
+using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Resources;
 
@@ -50,8 +54,7 @@ public static class RateLimiting
                         ((int)retryAfter.TotalSeconds).ToString(NumberFormatInfo.InvariantInfo);
                 }
 
-                await context.HttpContext.Response.WriteAsync(
-                    "Too many requests. Slow down and try again shortly.", token);
+                await WriteRefusalAsync(context.HttpContext, token);
             };
 
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(PartitionFor);
@@ -66,6 +69,29 @@ public static class RateLimiting
                     QueueLimit = 0,
                 }));
         });
+
+    /// <summary>
+    /// The 429's body: ProblemDetails with a code, like every other refusal, so the client can say
+    /// it in the reader's language.
+    /// </summary>
+    /// <remarks>
+    /// Plain text when the caller accepts no JSON, because a refusal it cannot read is worse than
+    /// one in English.
+    /// </remarks>
+    internal static async Task WriteRefusalAsync(HttpContext http, CancellationToken token)
+    {
+        var error = RequestErrors.TooMany();
+        var problem = new ProblemDetails { Status = StatusCodes.Status429TooManyRequests, Detail = error.Detail };
+        foreach (var (key, value) in error.Extensions)
+        {
+            problem.Extensions[key] = value;
+        }
+        var problems = http.RequestServices.GetRequiredService<IProblemDetailsService>();
+        if (!await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = http, ProblemDetails = problem }))
+        {
+            await http.Response.WriteAsync(error.Detail, token);
+        }
+    }
 
     /// <summary>
     /// Who a limit applies to: the signed-in user, or the remote address when there is no user.

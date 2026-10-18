@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Reflection;
 using System.Security.Claims;
+using System.Text.Json;
 
 namespace AgilePlanner.Tests;
 
@@ -22,6 +23,8 @@ namespace AgilePlanner.Tests;
 /// </remarks>
 public class RateLimitingTests
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     private static HttpContext Context(string? userId, string ip = "10.0.0.1")
     {
         var context = new DefaultHttpContext();
@@ -124,4 +127,25 @@ public class RateLimitingTests
     [Fact]
     public void The_import_body_cap_is_far_above_what_the_item_cap_allows()
         => Assert.True(RateLimiting.ImportBodyLimitBytes >= 4 * 1024 * 1024);
+
+    /// <summary>
+    /// It answered in plain text, the one refusal a client could not read the way it reads the rest.
+    /// </summary>
+    [Fact]
+    public async Task A_refusal_is_problem_details_with_its_code()
+    {
+        var http = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().AddOptions().AddProblemDetails().BuildServiceProvider(),
+        };
+        http.Response.Body = new MemoryStream();
+        http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+        await RateLimiting.WriteRefusalAsync(http, Ct);
+
+        http.Response.Body.Position = 0;
+        using var body = await JsonDocument.ParseAsync(http.Response.Body, cancellationToken: Ct);
+        Assert.Equal("requests.tooMany", body.RootElement.GetProperty("code").GetString());
+        Assert.Equal(StatusCodes.Status429TooManyRequests, body.RootElement.GetProperty("status").GetInt32());
+    }
 }

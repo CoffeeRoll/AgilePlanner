@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
@@ -45,7 +46,7 @@ public class BoardsController(
         }
         // Never the whole table: an unscoped listing would expose members-only projects'
         // boards to any signed-in user.
-        return Invalid("A projectId is required.");
+        return Invalid(BoardErrors.ProjectIdRequired());
     }
 
     [HttpGet("{id:long}")]

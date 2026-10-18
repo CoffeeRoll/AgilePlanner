@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Configuration;
+﻿using AgilePlanner.ApiService.Errors;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -59,7 +60,16 @@ public sealed class PluginInstaller(
     /// </summary>
     private string? FeedIndex => _configuration["Plugins:Feed"];
 
-    public sealed record InstallResult(bool Installed, string Message, string? Version = null);
+    /// <summary>
+    /// What an install or a removal did. A refusal carries its coded <see cref="Error"/>; a success
+    /// only the English the response reports, since the web client writes its own.
+    /// </summary>
+    public sealed record InstallResult(bool Installed, string Message, string? Version = null)
+    {
+        public ApiError? Error { get; init; }
+
+        public static InstallResult Refused(ApiError error) => new(false, error.Detail) { Error = error };
+    }
 
     /// <summary>
     /// What became of a directory passed to <see cref="Discard"/>.
@@ -111,29 +121,29 @@ public sealed class PluginInstaller(
         // A rejection rather than a sanitisation: no legitimate package id contains a separator.
         if (packageId.Any(c => c is '/' or '\\' or ':') || packageId.Contains(".."))
         {
-            return new(false, $"'{packageId}' is not a valid package id.");
+            return InstallResult.Refused(PluginErrors.InvalidPackageId(packageId));
         }
         if (string.IsNullOrWhiteSpace(InstallDirectory))
         {
-            return new(false, "No plugins directory is configured (Plugins:Directory), so there is nowhere to install to.");
+            return InstallResult.Refused(PluginErrors.NoInstallDirectory());
         }
         if (string.IsNullOrWhiteSpace(FeedIndex))
         {
-            return new(false, "No plugin feed is configured (Plugins:Feed).");
+            return InstallResult.Refused(PluginErrors.NoFeed());
         }
 
         var client = _httpFactory.CreateClient("plugin-installer");
         var flatContainer = await ResolveFlatContainerAsync(client, FeedIndex!, ct);
         if (flatContainer is null)
         {
-            return new(false, $"Could not read the plugin feed at {FeedIndex}.");
+            return InstallResult.Refused(PluginErrors.FeedUnreadable(FeedIndex!));
         }
 
         var lower = packageId.ToLowerInvariant();
         version ??= await LatestVersionAsync(client, flatContainer, lower, ct);
         if (version is null)
         {
-            return new(false, $"'{packageId}' was not found in the feed.");
+            return InstallResult.Refused(PluginErrors.NotInFeed(packageId));
         }
 
         var url = $"{flatContainer}{lower}/{version}/{lower}.{version}.nupkg";
@@ -147,7 +157,7 @@ public sealed class PluginInstaller(
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not download {Url}", url);
-            return new(false, $"Could not download {packageId} {version} from the feed.");
+            return InstallResult.Refused(PluginErrors.DownloadFailed(packageId, version));
         }
 
         if (!string.IsNullOrWhiteSpace(expectedIntegrity))
@@ -163,9 +173,7 @@ public sealed class PluginInstaller(
                 _logger.LogError(
                     "Integrity mismatch for {Package} {Version}: catalog says {Expected}, download is {Actual}",
                     packageId, version, expectedIntegrity, actual);
-                return new(false,
-                    $"{packageId} {version} does not match what the catalog describes and was not " +
-                    $"installed. The feed may be serving a different package.");
+                return InstallResult.Refused(PluginErrors.IntegrityMismatch(packageId, version));
             }
         }
 
@@ -181,7 +189,7 @@ public sealed class PluginInstaller(
             // directory that the pointer does not name, so a failure leaves the running plugin
             // exactly as it was and leaves behind only an unreferenced directory, which is
             // collected at the next start. There is no rollback because nothing was taken away.
-            return new(false, $"{packageId} {version} downloaded but could not be unpacked: {ex.Message}");
+            return InstallResult.Refused(PluginErrors.UnpackFailed(packageId, version, ex.Message));
         }
 
         return new(true,
@@ -212,11 +220,11 @@ public sealed class PluginInstaller(
         // a separator in it deletes something other than a plugin.
         if (packageId.Any(c => c is '/' or '\\' or ':') || packageId.Contains(".."))
         {
-            return new(false, $"'{packageId}' is not a valid package id.");
+            return InstallResult.Refused(PluginErrors.InvalidPackageId(packageId));
         }
         if (string.IsNullOrWhiteSpace(InstallDirectory))
         {
-            return new(false, "No plugins directory is configured, so nothing can be removed.");
+            return InstallResult.Refused(PluginErrors.NothingToRemove());
         }
 
         lock (_stateLock)
@@ -224,7 +232,7 @@ public sealed class PluginInstaller(
             var state = PluginState.ReadOrAdopt(InstallDirectory!, out _, _logger);
             if (state.For(packageId)?.Active is null)
             {
-                return new(false, $"{packageId} is not installed here. Plugins that came with the server are removed on the server.");
+                return InstallResult.Refused(PluginErrors.NotInstalledHere(packageId));
             }
 
             // Removing a LINE, not a directory. Nothing on disk is touched, so there is no delete of

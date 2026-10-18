@@ -29,7 +29,7 @@ import {
 } from "../store/api";
 import type { AvailablePluginDto, PluginCatalogSourceDto, PluginVersionDto } from "../types";
 import { formatList } from "../format";
-import { apiErrorMessage } from "../apiError";
+import { apiErrorMessage, apiMessageText } from "../apiError";
 
 /**
  * The plugin sources, and the list of what they offer.
@@ -440,7 +440,7 @@ function AvailablePlugin({
             </Button>
           )}
 
-          <Tooltip title={version && !version.compatible ? (version.incompatibleReason ?? "") : ""}>
+          <Tooltip title={version?.incompatibleReason && !version.compatible ? apiMessageText(version.incompatibleReason) : ""}>
             <span>
               <Button
                 variant="contained"
@@ -465,7 +465,7 @@ function AvailablePlugin({
             display: "block",
             mt: 0.5
           }}>
-          {version.version} {version.incompatibleReason}
+          {version.incompatibleReason && apiMessageText(version.incompatibleReason)}
         </Typography>
       )}
     </Paper>
@@ -555,7 +555,7 @@ function ConfirmInstall({
       <DialogContent dividers>
         {result?.installed ? (
           <Alert severity="success">
-            <AlertTitle>{result.message}</AlertTitle>
+            <AlertTitle>{t("plugins.install.installed", { name: plugin.name, version: result.version ?? version.version })}</AlertTitle>
           </Alert>
         ) : (
           <Stack spacing={2}>

@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -38,24 +39,23 @@ public class ProgramService(
         var program = await _projectRepository.GetByIdAsync(programId);
         if (program is null || program.Type != ProjectType.Program)
         {
-            throw new InvalidOperationException("Children can only be added to a program.");
+            throw new ApiErrorException(ProgramErrors.NotAProgram());
         }
         var child = await _projectRepository.GetByIdAsync(childProjectId);
         if (child is null || child.Id == programId)
         {
-            throw new InvalidOperationException("Invalid child project.");
+            throw new ApiErrorException(ProgramErrors.InvalidChild());
         }
         if (child.ParentProjectId is not null)
         {
-            throw new InvalidOperationException(
-                child.ParentProjectId == programId
-                    ? "That project is already a child of this program."
-                    : "That project already has a parent program.");
+            throw new ApiErrorException(child.ParentProjectId == programId
+                ? ProgramErrors.AlreadyChild()
+                : ProgramErrors.HasAnotherParent());
         }
         var all = await _projectGraph.GetAsync();
         if (ProjectHierarchy.WouldCreateCycle(childProjectId, programId, all))
         {
-            throw new InvalidOperationException("That would create a cycle in the program hierarchy.");
+            throw new ApiErrorException(ProgramErrors.WouldCycle());
         }
 
         child.ParentProjectId = programId;

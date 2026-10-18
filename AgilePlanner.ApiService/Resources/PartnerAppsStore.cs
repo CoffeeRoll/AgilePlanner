@@ -1,6 +1,9 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
+using AgilePlanner.Dtos;
 using AgilePlanner.Dtos.Account;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using System;
@@ -27,7 +30,7 @@ namespace AgilePlanner.ApiService.Resources;
 /// always can.
 /// </para>
 /// </remarks>
-public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configuration)
+public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configuration, IMapper mapper)
 {
     /// <summary>The settings key holding the menu.</summary>
     public const string SettingKey = "nav:partnerApps";
@@ -110,7 +113,7 @@ public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configurat
         {
             dto.Url = app.Url;
             dto.Resolved = !string.IsNullOrWhiteSpace(app.Url);
-            dto.Detail = dto.Resolved ? null : "This entry has no address.";
+            dto.Detail = dto.Resolved ? null : mapper.Map<MessageDto>(PartnerAppErrors.NoAddress());
             return dto;
         }
 
@@ -118,7 +121,7 @@ public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configurat
         dto.Resolved = dto.Url is not null;
         dto.Detail = dto.Resolved
             ? null
-            : $"This deployment does not configure a public address for {app.Provider}.";
+            : mapper.Map<MessageDto>(PartnerAppErrors.ProviderNotConfigured(app.Provider));
         return dto;
     }
 
@@ -136,7 +139,7 @@ public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configurat
     /// <summary>
     /// Replaces the menu, or explains why it was refused.
     /// </summary>
-    public async Task<string?> SaveAsync(SavePartnerAppsDto dto, string author, CancellationToken ct)
+    public async Task<ApiError?> SaveAsync(SavePartnerAppsDto dto, string author, CancellationToken ct)
     {
         var available = AvailableProviders();
         var stored = new List<StoredApp>();
@@ -152,7 +155,7 @@ public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configurat
             }
             if (label.Length > MaxLabelLength)
             {
-                return $"A name may be at most {MaxLabelLength} characters.";
+                return PartnerAppErrors.NameTooLong(MaxLabelLength);
             }
 
             var provider = string.IsNullOrWhiteSpace(app.Provider) ? null : app.Provider.Trim();
@@ -160,19 +163,19 @@ public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configurat
 
             if (provider is not null && url is not null)
             {
-                return $"\"{label}\" has both an address and a deployment app. It can follow one or the other.";
+                return PartnerAppErrors.BothTargets(label);
             }
             if (provider is null && url is null)
             {
-                return $"\"{label}\" needs either an address or a deployment app to point at.";
+                return PartnerAppErrors.NoTarget(label);
             }
             if (provider is not null && !available.Contains(provider, StringComparer.OrdinalIgnoreCase))
             {
-                return $"This deployment does not configure a public address for {provider}.";
+                return PartnerAppErrors.ProviderNotConfigured(provider);
             }
             if (url is not null && !IsSafeUrl(url))
             {
-                return "An address must start with http:// or https://.";
+                return PartnerAppErrors.UnsafeAddress();
             }
 
             stored.Add(new StoredApp
@@ -186,7 +189,7 @@ public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configurat
 
         if (stored.Count > MaxApps)
         {
-            return $"The menu may hold at most {MaxApps} apps.";
+            return PartnerAppErrors.TooMany(MaxApps);
         }
 
         var setting = await db.SystemSettings.FirstOrDefaultAsync(s => s.Key == SettingKey, ct);

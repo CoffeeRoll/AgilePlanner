@@ -15,6 +15,7 @@ export * from "./types/banners";
 export * from "./types/boards";
 export * from "./types/cards";
 export * from "./types/health";
+export * from "./types/messages";
 export * from "./types/partnerApps";
 export * from "./types/plugins";
 export * from "./types/programs";

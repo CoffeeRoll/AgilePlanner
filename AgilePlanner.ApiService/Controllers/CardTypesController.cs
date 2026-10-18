@@ -1,6 +1,8 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
 
@@ -48,7 +50,7 @@ public class CardTypesController(
         }
         var updated = await catalog.UpdateAsync(projectId, typeId, dto);
         return updated is null
-            ? NotFound("Not a custom type of this project (built-ins can't be edited).")
+            ? Problem(CardTypeErrors.NotCustom(), StatusCodes.Status404NotFound)
             : Ok(updated);
     }
 
@@ -63,9 +65,9 @@ public class CardTypesController(
         {
             CardTypeDeleteResult.Deleted => NoContent(),
             CardTypeDeleteResult.NotFound => NotFound(),
-            CardTypeDeleteResult.BuiltIn => Invalid("Built-in types can't be deleted."),
-            CardTypeDeleteResult.InUse => Invalid("This type is still used by some cards. Reassign them first."),
-            _ => Invalid("That card type could not be deleted."),
+            CardTypeDeleteResult.BuiltIn => Invalid(CardTypeErrors.BuiltIn()),
+            CardTypeDeleteResult.InUse => Invalid(CardTypeErrors.InUse()),
+            _ => Invalid(CardTypeErrors.NotDeleted()),
         };
     }
 }

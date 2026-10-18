@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
@@ -216,8 +217,10 @@ public class WorkflowStateTests : IDisposable
     {
         var svc = NewService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        var refused = await Assert.ThrowsAsync<ApiErrorException>(
             () => svc.AddAsync(ProjectId, new CreateWorkflowStateDto { CardType = TaskType, Name = name }));
+
+        Assert.Equal("workflows.stateNameRequired", refused.Error.Code);
     }
 
     /// <summary>
@@ -232,8 +235,10 @@ public class WorkflowStateTests : IDisposable
     {
         var svc = NewService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        var refused = await Assert.ThrowsAsync<ApiErrorException>(
             () => svc.AddAsync(ProjectId, new CreateWorkflowStateDto { CardType = TaskType, Name = name }));
+
+        Assert.Equal("workflows.builtInStateName", refused.Error.Code);
     }
 
     [Fact]
@@ -242,8 +247,11 @@ public class WorkflowStateTests : IDisposable
         var svc = NewService();
         await svc.AddAsync(ProjectId, new CreateWorkflowStateDto { CardType = TaskType, Name = "Review" });
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        var refused = await Assert.ThrowsAsync<ApiErrorException>(
             () => svc.AddAsync(ProjectId, new CreateWorkflowStateDto { CardType = TaskType, Name = "REVIEW" }));
+
+        Assert.Equal("workflows.stateExists", refused.Error.Code);
+        Assert.Equal("REVIEW", refused.Error.Args["name"]);
     }
 
     /// <summary>

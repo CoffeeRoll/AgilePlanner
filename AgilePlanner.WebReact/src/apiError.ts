@@ -1,5 +1,6 @@
 import type { ParseKeys } from "i18next";
 import { i18n } from "./i18n";
+import type { MessageDto } from "./types/messages";
 
 /**
  * Turns whatever a failed API call threw into something worth showing a person.
@@ -45,6 +46,15 @@ export function apiErrorMessage(e: unknown, fallback = i18n.t("common.error")): 
   return fallback;
 }
 
+/**
+ * A coded sentence from a successful response, in the reader's language when the catalog knows
+ * its code and in the server's English when it does not: why a partner app has nowhere to go, or
+ * why system health has nothing to show.
+ */
+export function apiMessageText(message: MessageDto): string {
+  return codedMessage(message.code, message.args) ?? message.detail;
+}
+
 /** Every errors.* key, which a coded error's key is cast to once i18n.exists has found it. */
 type ErrorKey = Extract<ParseKeys, `errors.${string}`>;
 
@@ -60,7 +70,10 @@ type ErrorKey = Extract<ParseKeys, `errors.${string}`>;
  */
 function codedMessage(code: unknown, args: unknown): string | null {
   if (typeof code !== "string" || !code) return null;
-  const values = args && typeof args === "object" ? (args as Record<string, unknown>) : {};
+  const given = args && typeof args === "object" ? (args as Record<string, unknown>) : {};
+  // i18next never hands a formatter a null, so `{{due, day}}` would print nothing for a range's
+  // open end. As an empty string it reaches the formatter, which writes it as "open".
+  const values = Object.fromEntries(Object.entries(given).map(([name, value]) => [name, value ?? ""]));
   const options = { replace: values, count: typeof values.count === "number" ? values.count : undefined };
   const key = `errors.${code}`;
   return i18n.exists(key, options) ? i18n.t(key as ErrorKey, options) : null;
