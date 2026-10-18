@@ -3,6 +3,7 @@ using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using AgilePlanner.Dtos.Account;
+using AgilePlanner.PluginSdk;
 using AutoMapper;
 using System;
 using System.Threading.Tasks;

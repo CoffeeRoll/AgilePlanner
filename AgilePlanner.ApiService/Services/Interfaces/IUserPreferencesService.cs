@@ -1,5 +1,6 @@
 using AgilePlanner.ApiService.Errors;
 using AgilePlanner.Dtos.Account;
+using AgilePlanner.PluginSdk;
 using System;
 using System.Threading.Tasks;
 

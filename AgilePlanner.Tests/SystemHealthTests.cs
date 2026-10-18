@@ -165,10 +165,10 @@ public class SystemHealthTests
         Assert.True(result.Telemetry.SettingEnabled);
         Assert.False(result.Telemetry.QueryConfigured);
         Assert.Null(result.Metrics);
-        Assert.Equal("systemHealth.telemetryNotEnabled", result.Telemetry.Detail?.Code);
+        Assert.Equal("systemHealth.telemetryNotEnabled", result.Telemetry.DetailCoded?.Code);
         // Names the setting to change. A message that only says "not enabled" leaves somebody
         // hunting for a switch that is not in this application.
-        Assert.Contains("telemetry.enabled", result.Telemetry.Detail!.Detail);
+        Assert.Contains("telemetry.enabled", result.Telemetry.Detail!);
     }
 
     /// <summary>
@@ -189,7 +189,7 @@ public class SystemHealthTests
 
         Assert.True(result.Telemetry.ExportConfigured);
         Assert.False(result.Telemetry.QueryConfigured);
-        Assert.Equal("systemHealth.noMetricsStore", result.Telemetry.Detail?.Code);
+        Assert.Equal("systemHealth.noMetricsStore", result.Telemetry.DetailCoded?.Code);
     }
 
     /// <summary>
@@ -211,8 +211,8 @@ public class SystemHealthTests
         Assert.True(result.Telemetry.QueryConfigured);
         Assert.False(result.Telemetry.QueryReachable);
         Assert.Null(result.Metrics);
-        Assert.Equal("systemHealth.metricsStoreDown", result.Telemetry.Detail?.Code);
-        Assert.Equal("http://prometheus:9090", result.Telemetry.Detail!.Args["url"]);
+        Assert.Equal("systemHealth.metricsStoreDown", result.Telemetry.DetailCoded?.Code);
+        Assert.Equal("http://prometheus:9090", result.Telemetry.DetailCoded!.Args["url"]);
     }
 
     [Fact]

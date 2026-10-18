@@ -46,9 +46,16 @@ namespace AgilePlanner.Dtos.Account
         public bool Resolved { get; set; }
 
         /// <summary>
-        /// Why the entry cannot be shown, for an administrator, as a coded sentence.
+        /// One sentence for an administrator when the entry cannot be shown.
         /// </summary>
-        public MessageDto? Detail { get; set; }
+        public string? Detail { get; set; }
+
+        /// <summary>
+        /// The same sentence with its code and arguments, so the web client can write it in the
+        /// reader's language. Added beside the English rather than in place of it: the DTOs are
+        /// part of the plugin contract, where a member changing type is a breaking change.
+        /// </summary>
+        public MessageDto? DetailCoded { get; set; }
     }
 
     /// <summary>

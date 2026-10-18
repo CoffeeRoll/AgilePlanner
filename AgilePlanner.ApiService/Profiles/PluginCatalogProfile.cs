@@ -29,7 +29,12 @@ public class PluginCatalogProfile : Profile
             .ForMember(d => d.RequiredCapabilities, o => o.MapFrom(v => v.Capabilities.Required))
             .ForMember(d => d.OptionalCapabilities, o => o.MapFrom(v => v.Capabilities.Optional))
             .ForMember(d => d.RequiresSystemActor, o => o.MapFrom(v => v.Capabilities.RequiresSystemActor))
-            .ForMember(d => d.CapabilityRationale, o => o.MapFrom(v => v.Capabilities.Rationale));
+            .ForMember(d => d.CapabilityRationale, o => o.MapFrom(v => v.Capabilities.Rationale))
+            // The reason is one coded message, sent twice: English for the API's other readers, and
+            // coded beside it for the web client.
+            .ForMember(d => d.IncompatibleReason,
+                o => o.MapFrom(v => v.IncompatibleReason == null ? null : v.IncompatibleReason.Detail))
+            .ForMember(d => d.IncompatibleReasonCoded, o => o.MapFrom(v => v.IncompatibleReason));
 
         CreateMap<PluginCatalogReader.CatalogSource, PluginCatalogSourceDto>();
     }

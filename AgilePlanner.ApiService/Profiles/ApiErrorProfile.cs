@@ -1,5 +1,6 @@
 using AgilePlanner.ApiService.Errors;
 using AgilePlanner.Dtos;
+using AgilePlanner.PluginSdk;
 using AutoMapper;
 using System.Collections.Generic;
 
@@ -9,8 +10,8 @@ namespace AgilePlanner.ApiService.Profiles;
 /// A coded message, for the responses that carry one as data rather than as a refusal.
 /// </summary>
 /// <remarks>
-/// Here rather than in AgilePlanner.Profiles because ApiError is the API's own type, and that
-/// assembly maps domain entities (Specs/CodeStandards.md 2.2).
+/// Here rather than in AgilePlanner.Profiles because ApiError is a plugin SDK type, and that
+/// assembly maps domain entities (Specs/CodeStandards.md 2.2), as ResourceDescriptorProfile says.
 /// </remarks>
 public class ApiErrorProfile : Profile
 {

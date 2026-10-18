@@ -48,10 +48,17 @@ namespace AgilePlanner.Dtos.Account
         public bool QueryReachable { get; set; }
 
         /// <summary>
-        /// Why, when something is off, as a coded sentence. Decided server-side because the reason
+        /// One sentence for a human, when something is off. Written server-side because the reason
         /// is a deployment fact the browser has no way to know.
         /// </summary>
-        public MessageDto? Detail { get; set; }
+        public string? Detail { get; set; }
+
+        /// <summary>
+        /// The same sentence with its code and arguments, so the web client can write it in the
+        /// reader's language. Added beside the English rather than in place of it: the DTOs are
+        /// part of the plugin contract, where a member changing type is a breaking change.
+        /// </summary>
+        public MessageDto? DetailCoded { get; set; }
     }
 
     public class HealthCheckDto

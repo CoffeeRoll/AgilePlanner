@@ -1,3 +1,4 @@
+using AgilePlanner.PluginSdk;
 using System.Collections.Generic;
 
 namespace AgilePlanner.ApiService.Errors;
@@ -133,4 +134,23 @@ public static class PluginErrors
         "plugins.notInstalledHere",
         $"{package} is not installed here. Plugins that came with the server are removed on the server.",
         ("package", package));
+
+    // --------------------------------------------- a plugin's own calls refused
+
+    /// <param name="reason">Why, as the host's authorizer wrote it. It stays English: it is a diagnostic.</param>
+    public static ApiError AccessDenied(string plugin, string capability, long projectId, string reason) => new(
+        "plugins.accessDenied",
+        $"Plugin '{plugin}' was denied '{capability}' on project {projectId}: {reason}",
+        ("plugin", plugin),
+        ("capability", capability),
+        ("projectId", projectId),
+        ("reason", reason));
+
+    /// <param name="limit">Which ceiling, as the host names it ("writes per request").</param>
+    public static ApiError QuotaExceeded(string plugin, string limit, int value) => new(
+        "plugins.quotaExceeded",
+        $"Plugin '{plugin}' exceeded the {limit} limit of {value}.",
+        ("plugin", plugin),
+        ("limit", limit),
+        ("value", value));
 }

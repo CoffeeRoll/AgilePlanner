@@ -1,3 +1,5 @@
+using AgilePlanner.PluginSdk;
+
 namespace AgilePlanner.ApiService.Errors;
 
 /// <summary>

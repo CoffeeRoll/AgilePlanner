@@ -1,8 +1,9 @@
 # Consistent language and internationalization
 
-**Status:** Phases 1 to 4 are built (section 8): the spelling fixes and their guard, the per-user
-locale on the server, the locale mechanism in the web client, and every page's text moved into
-the catalog (section 8.2). Phase 5 is under way (section 8.3): steps 1 to 5 are built.
+**Status:** Built (section 8): the spelling fixes and their guard, the per-user locale on the
+server, the locale mechanism in the web client, every page's text moved into the catalog
+(section 8.2), and a code on every message the API sends a user (section 8.3). en-US is still
+the only locale; adding one is now a translation job.
 
 **Scope, as decided:** build the i18n MECHANISM and ship en-US only. No second locale yet, and no
 plugin work in this effort (section 7 says what that defers and what it costs). The goal is that
@@ -388,7 +389,7 @@ Scoped to the mechanism, en-US only.
 | 2 | `UserSetting` table and the per-user locale endpoint | None | Built |
 | 3 | `react-i18next`, locale negotiation, `lang` attribute; a shared date helper; the 32 call sites pass the app locale explicitly | Phase 2 | Built |
 | 4 | Core UI strings into catalogs, feature by feature, en-US only, with the numbers inside them (section 5.4) | Phase 3 | Built (8.2) |
-| 5 | Server message codes for anything a user reads; prose stays for operators | Phase 4 | Steps 1 to 5 built (8.3) |
+| 5 | Server message codes for anything a user reads; prose stays for operators | Phase 4 | Built (8.3) |
 
 Phases 1 to 3 are the ones that change the architecture. Phase 4 is bulk work that can proceed a
 page at a time without blocking anything, and phase 5 is the only part that touches the API's
@@ -568,7 +569,8 @@ and 7 close it out together.
    one. The task export, which reads its response outside RTK Query, had been showing the raw
    JSON of a ProblemDetails body; `exportFailureMessage` reads it the same way now.
 2. **The contract, proven on banners (done).** On the server, a new `Errors` namespace:
-   `ApiError` (code, detail, args); `ApiErrorException`, which carries one and is deliberately
+   `ApiError` (code, detail, args; it moved into the plugin SDK in step 6); `ApiErrorException`,
+   which carries one and is deliberately
    not an `InvalidOperationException`, so the controllers' existing catch blocks cannot swallow
    its code; `Invalid(ApiError)` on `PlannerControllerBase`; and `ApiErrorExceptionFilter`,
    registered globally beside the plugin filter, which answers the exception with the same 400.
@@ -598,8 +600,12 @@ and 7 close it out together.
    status)`. The plugin install, catalog, restart and settings refusals and every installer
    result are coded; a successful install is written from the client's own catalog, and the
    server's English success message stays in the response for scripts. The explanations in
-   successful responses travel as a `MessageDto` (code, args, detail), mapped from `ApiError` by
-   `ApiErrorProfile` and written by the client's `apiMessageText`: the two the survey found, and
+   successful responses travel as a `MessageDto` (code, args, detail) beside the English member
+   they explain (`DetailCoded` beside `Detail`, `BlockersCoded` beside `Blockers`, and so on),
+   mapped from `ApiError` by `ApiErrorProfile` and written by the client's `apiMessageText`.
+   They first replaced those members, which changed five members' types in the published DTO
+   contract, where that needs a major (Specs/DtoContractPackaging.md); the next change put
+   them beside the members instead. There are three: the two the survey found, and
    a third it missed, the reason a plugin version is incompatible. That one was a sentence
    fragment the UI put after a version number; it is now a whole sentence naming the plugin and
    version, and the install refusal too. Two pieces of text stay English inside a coded
@@ -611,16 +617,21 @@ and 7 close it out together.
 
    Steps 2 to 5 declare 101 codes in 19 areas, each beside its English in one factory class per
    area under `AgilePlanner.ApiService/Errors`.
-6. **The SDK's shape.** `PluginControllerBase` gets `Invalid(ApiError)`, and the plugin filter
-   puts codes on its two cases (`plugins.accessDenied`, `plugins.quotaExceeded`). Additive, so no
-   plugin breaks. Plugins coding their own messages, in their own namespace and translated by
-   their own catalogs, stays with the deferred plugin work (section 7.5).
-7. **Guards.** `Invalid(string)` goes once nothing calls it, so the compiler holds every
-   controller to codes. A test in `AgilePlanner.Tests` fails on a `throw new
-   InvalidOperationException` with a message under `Services/`, which the compiler cannot see.
-   (The check that the codes and the catalog match came forward to step 2, and the server tests
-   moved from asserting English to asserting codes as steps 3 to 5 went, which also stops them
-   breaking when a sentence is reworded.)
+6. **The SDK's shape (done).** `ApiError` moved into the plugin SDK, and `PluginControllerBase`
+   has `Invalid(ApiError)`, so a plugin's controller refuses in the host's shape. The plugin
+   filter puts codes on its two cases (`plugins.accessDenied`, `plugins.quotaExceeded`) beside
+   the fields it already sent; a denial's reason stays English, as a diagnostic. An added type
+   and an added method, plus the DTOs' `MessageDto`: the contract moved a minor, to 3.1.0, and a
+   3.1 host loads plugins built against 3.0. Plugins coding their own messages, in their own
+   namespace and translated by their own catalogs, stays with the deferred plugin work
+   (section 7.5); until then the client shows a plugin's detail.
+7. **Guards (done).** `Invalid(string)` is gone, so the compiler holds every controller to a
+   code. `ErrorShapeTests` fails on an `InvalidOperationException` constructed with a message
+   anywhere in the services' namespace, which the compiler cannot see; it reads the IL, the
+   compiler's nested types included, so async bodies and lambdas are covered. (The check that
+   the codes and the catalog match came forward to step 2, and the server tests moved from
+   asserting English to asserting codes as steps 3 to 5 went, which also stops them breaking
+   when a sentence is reworded.)
 
 **Out of phase 5:** a second locale (there is still none), model-binding messages and log text,
 for the reasons above.

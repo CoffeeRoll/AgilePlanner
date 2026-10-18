@@ -3,6 +3,7 @@ using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using AgilePlanner.Dtos;
 using AgilePlanner.Dtos.Account;
+using AgilePlanner.PluginSdk;
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -113,16 +114,24 @@ public class PartnerAppsStore(ApplicationDbContext db, IConfiguration configurat
         {
             dto.Url = app.Url;
             dto.Resolved = !string.IsNullOrWhiteSpace(app.Url);
-            dto.Detail = dto.Resolved ? null : mapper.Map<MessageDto>(PartnerAppErrors.NoAddress());
+            Explain(dto, dto.Resolved ? null : PartnerAppErrors.NoAddress());
             return dto;
         }
 
         dto.Url = ResolveProviderUrl(app.Provider);
         dto.Resolved = dto.Url is not null;
-        dto.Detail = dto.Resolved
-            ? null
-            : mapper.Map<MessageDto>(PartnerAppErrors.ProviderNotConfigured(app.Provider));
+        Explain(dto, dto.Resolved ? null : PartnerAppErrors.ProviderNotConfigured(app.Provider));
         return dto;
+    }
+
+    /// <summary>
+    /// Why an entry cannot be shown, as English for the API's other readers and coded beside it
+    /// for the web client.
+    /// </summary>
+    private void Explain(PartnerAppDto dto, ApiError? reason)
+    {
+        dto.Detail = reason?.Detail;
+        dto.DetailCoded = reason is null ? null : mapper.Map<MessageDto>(reason);
     }
 
     /// <summary>

@@ -112,14 +112,14 @@ export default function SystemHealthSettings() {
           {state === "unconfigured" && (
             <Alert severity="info">
               <AlertTitle>{t("systemSettings.health.noMetrics")}</AlertTitle>
-              {data.telemetry.detail && apiMessageText(data.telemetry.detail)}
+              {data.telemetry.detailCoded && apiMessageText(data.telemetry.detailCoded)}
             </Alert>
           )}
 
           {state === "unreachable" && (
             <Alert severity="warning" onClose={() => refetch()}>
               <AlertTitle>{t("systemSettings.health.unreachable")}</AlertTitle>
-              {data.telemetry.detail && apiMessageText(data.telemetry.detail)}
+              {data.telemetry.detailCoded && apiMessageText(data.telemetry.detailCoded)}
             </Alert>
           )}
 

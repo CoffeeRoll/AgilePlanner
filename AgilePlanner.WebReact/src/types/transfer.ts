@@ -76,7 +76,9 @@ export interface ImportPluginPlanDto {
 /** One degradation, aggregated by cause rather than repeated per item. */
 export interface ImportNoticeDto {
   kind: string;
-  message: MessageDto;
+  message: string;
+  /** The same, coded, which is what the client shows (apiMessageText). */
+  messageCoded: MessageDto;
   count: number;
 }
 
@@ -91,7 +93,9 @@ export interface ImportPreviewDto {
   linkCount: number;
   itemLimit: number;
   /** Non-empty means the file cannot be imported at all. */
-  blockers: MessageDto[];
+  blockers: string[];
+  /** The same, coded, which is what the client shows (apiMessageText). */
+  blockersCoded: MessageDto[];
   createCount: number;
   replaceCount: number;
   joinCount: number;

@@ -21,10 +21,12 @@ export interface TelemetryStatusDto {
   /** That store answered. */
   queryReachable: boolean;
   /**
-   * Why, as a coded sentence. Decided server-side because the reason is a deployment fact the
+   * One sentence for a human, written server-side because the reason is a deployment fact the
    * browser has no way to know.
    */
-  detail?: MessageDto | null;
+  detail?: string | null;
+  /** The same, coded, which is what the client shows (apiMessageText). */
+  detailCoded?: MessageDto | null;
 }
 
 export interface HealthCheckDto {
