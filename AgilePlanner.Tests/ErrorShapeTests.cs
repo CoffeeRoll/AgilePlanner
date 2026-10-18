@@ -18,21 +18,22 @@ namespace AgilePlanner.Tests;
 /// (Specs/CodeQualityReview.md D2). A client integrating against this could not write one error
 /// handler, and the SPA's own `apiErrorMessage` had to guess.
 ///
-/// Two halves are pinned here. The first is that the helper produces RFC 7807. The second is
-/// structural and is the one that decays: `BadRequest("...")` is shorter to type than
-/// `Invalid("...")` and looks perfectly reasonable in review, so the next rejection added to a
-/// controller will be the old shape unless something objects.
+/// Three things are pinned here. The first is that the helpers produce RFC 7807 with a code. The
+/// other two are structural, and they are the ones that decay. `BadRequest("...")` is shorter to
+/// type than `Invalid(...)` and looks perfectly reasonable in review, so the next rejection added to
+/// a controller will be the old shape unless something objects. And one layer down, a rule written
+/// the way services wrote them before codes, as an InvalidOperationException with a message, now
+/// reaches the client as a 500, since no controller catches it any more (Specs/Internationalization.md
+/// 8.3, step 7).
 /// </remarks>
 public class ErrorShapeTests
 {
+    private const BindingFlags Declared =
+        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
     /// <summary>A minimal concrete controller, since the base class is abstract.</summary>
     private sealed class TestController : PlannerControllerBase
     {
-        public ObjectResult CallInvalid(string detail) => Invalid(detail);
-
-        public ObjectResult CallInvalid(string detail, IReadOnlyDictionary<string, object?> extensions) =>
-            Invalid(detail, extensions);
-
         public ObjectResult CallInvalid(ApiError error) => Invalid(error);
 
         public ObjectResult CallProblem(ApiError error, int statusCode) => Problem(error, statusCode);
@@ -52,7 +53,7 @@ public class ErrorShapeTests
     [Fact]
     public void A_rejection_is_problem_details_with_the_message_in_detail()
     {
-        var result = NewController().CallInvalid("A projectId is required.");
+        var result = NewController().CallInvalid(BoardErrors.ProjectIdRequired());
 
         var problem = Assert.IsAssignableFrom<ProblemDetails>(result.Value);
         Assert.Equal("A projectId is required.", problem.Detail);
@@ -61,19 +62,18 @@ public class ErrorShapeTests
     }
 
     /// <summary>
-    /// Structured data rides as an extension rather than replacing the body, so a client that only
-    /// understands the base shape still gets the message.
+    /// Structured data rides among the arguments rather than replacing the body, so a client that
+    /// only understands the base shape still gets the message.
     /// </summary>
     [Fact]
     public void Structured_data_rides_as_an_extension_without_hiding_the_message()
     {
-        var result = NewController().CallInvalid(
-            "These keys are not declared by the plugin at this scope.",
-            new Dictionary<string, object?> { ["keys"] = new[] { "token", "orgName" } });
+        var result = NewController().CallInvalid(PluginErrors.UndeclaredSettings(["token", "orgName"]));
 
         var problem = Assert.IsAssignableFrom<ProblemDetails>(result.Value);
         Assert.Equal("These keys are not declared by the plugin at this scope.", problem.Detail);
-        Assert.True(problem.Extensions.ContainsKey("keys"));
+        var args = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(problem.Extensions["args"]);
+        Assert.Equal(["token", "orgName"], Assert.IsAssignableFrom<IReadOnlyList<string>>(args["keys"]));
     }
 
     /// <summary>
@@ -150,6 +150,40 @@ public class ErrorShapeTests
     }
 
     /// <summary>
+    /// The same decay in the services. The compiler cannot see it: an InvalidOperationException with
+    /// a message is a perfectly good exception, and the English in it reads like a rule.
+    /// </summary>
+    /// <remarks>
+    /// Every type in the services' namespace is read, the compiler's nested ones included, because
+    /// that is where an async method's body and a lambda's live.
+    /// </remarks>
+    [Fact]
+    public void No_service_refuses_with_an_InvalidOperationException_message()
+    {
+        var services = typeof(PlannerControllerBase).Assembly.GetTypes()
+            .Where(t => t.Namespace?.StartsWith("AgilePlanner.ApiService.Services", StringComparison.Ordinal) == true)
+            .ToList();
+        // A scan that finds no services passes, whatever they throw.
+        Assert.Contains(services, t => t.Name == "CardService");
+
+        var offenders = services
+            .SelectMany(t => t.GetMethods(Declared).Cast<MethodBase>().Concat(t.GetConstructors(Declared)))
+            .Where(m => Invokes(m.GetMethodBody()?.GetILAsByteArray(), m, called =>
+                called is ConstructorInfo { DeclaringType: var type } ctor
+                && type == typeof(InvalidOperationException)
+                && ctor.GetParameters().Any(p => p.ParameterType == typeof(string))))
+            .Select(m => $"{m.DeclaringType!.Name}.{m.Name}")
+            .Distinct()
+            .ToList();
+
+        Assert.True(
+            offenders.Count == 0,
+            "These throw an InvalidOperationException with a message, which no controller turns into "
+                + "a 400 any more. A rule a user reads is an ApiErrorException, with a factory in "
+                + "AgilePlanner.ApiService/Errors: " + string.Join(", ", offenders));
+    }
+
+    /// <summary>
     /// Reads the method body's IL for a call to any <c>BadRequest</c> overload.
     /// </summary>
     /// <remarks>
@@ -164,7 +198,9 @@ public class ErrorShapeTests
     /// </remarks>
     private static bool UsesBadRequest(MethodInfo method)
     {
-        if (ScanBody(method.GetMethodBody()?.GetILAsByteArray(), method))
+        static bool IsBadRequest(MethodBase called) => called.Name == "BadRequest";
+
+        if (Invokes(method.GetMethodBody()?.GetILAsByteArray(), method, IsBadRequest))
         {
             return true;
         }
@@ -174,10 +210,13 @@ public class ErrorShapeTests
         var moveNext = asyncMachine?.GetMethod(
             "MoveNext", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         return moveNext is not null
-            && ScanBody(moveNext.GetMethodBody()?.GetILAsByteArray(), moveNext);
+            && Invokes(moveNext.GetMethodBody()?.GetILAsByteArray(), moveNext, IsBadRequest);
     }
 
-    private static bool ScanBody(byte[]? il, MethodBase method)
+    /// <summary>
+    /// Whether a method body calls, or constructs with, anything <paramref name="match"/> accepts.
+    /// </summary>
+    private static bool Invokes(byte[]? il, MethodBase method, Func<MethodBase, bool> match)
     {
         if (il is null)
         {
@@ -187,8 +226,9 @@ public class ErrorShapeTests
         var module = method.Module;
         for (var i = 0; i < il.Length - 4; i++)
         {
-            // call (0x28) and callvirt (0x6F) are both followed by a 4-byte metadata token.
-            if (il[i] != 0x28 && il[i] != 0x6F)
+            // call (0x28), callvirt (0x6F) and newobj (0x73) are each followed by a 4-byte
+            // metadata token.
+            if (il[i] != 0x28 && il[i] != 0x6F && il[i] != 0x73)
             {
                 continue;
             }
@@ -198,8 +238,8 @@ public class ErrorShapeTests
                 var called = module.ResolveMethod(
                     token,
                     method.DeclaringType?.GetGenericArguments(),
-                    method.GetGenericArguments());
-                if (called?.Name == "BadRequest")
+                    method.IsGenericMethod ? method.GetGenericArguments() : null);
+                if (called is not null && match(called))
                 {
                     return true;
                 }
