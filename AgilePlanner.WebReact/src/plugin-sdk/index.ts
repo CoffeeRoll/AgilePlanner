@@ -66,7 +66,9 @@ export {
 } from "../store/api";
 
 // ---- Utilities -----------------------------------------------------------------------
-export { apiErrorMessage } from "../apiError";
+// apiMessageText shows a MessageDto (a coded message inside a successful response) the way
+// apiErrorMessage shows a refusal: from the catalog when it has the code, else the English.
+export { apiErrorMessage, apiMessageText } from "../apiError";
 
 // ---- Text --------------------------------------------------------------------------
 // Core's own useTranslation and Trans, bound to the plugin's namespace, so a plugin can do with
