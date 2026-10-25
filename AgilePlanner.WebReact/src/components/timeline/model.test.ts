@@ -13,6 +13,7 @@ function item(overrides: Partial<ProgramTimelineItemDto>): ProgramTimelineItemDt
     number: nextId,
     title: "item",
     type: CardType.ProgramEpic,
+    typeColor: "#5E35B1",
     doneTasks: 0,
     totalTasks: 0,
     completed: false,

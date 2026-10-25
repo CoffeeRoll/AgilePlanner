@@ -90,6 +90,7 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
     title: c.title,
     type: c.type,
     color: c.color,
+    typeColor: c.typeColor,
     startDate: c.startDate,
     dueDate: c.dueDate,
     progress,

@@ -16,6 +16,7 @@ import FlagIcon from "@mui/icons-material/Flag";
 import { useGetProgramTimelineQuery, useGetProjectQuery } from "../store/api";
 import { CardType, ProjectType, type ProgramTimelineItemDto } from "../types";
 import { fmtCalendarDay } from "../components/timeline/dates";
+import { cardColor, readableText } from "../cardColors";
 
 /**
  * The program dashboard: a comprehensive rollup of child progress. Each Program Epic's bar
@@ -159,7 +160,7 @@ export default function ProgramDashboardPage() {
                     <Stack key={m.cardId} direction="row" spacing={1} sx={{
                       alignItems: "center"
                     }}>
-                      <FlagIcon fontSize="small" sx={{ color: m.color ?? "text.secondary" }} />
+                      <FlagIcon fontSize="small" sx={{ color: cardColor(m) }} />
                       <Typography variant="body2" sx={{ flexGrow: 1 }}>
                         {m.title}
                       </Typography>
@@ -191,7 +192,11 @@ function EpicRow({ item }: { item: ProgramTimelineItemDto }) {
           alignItems: "center",
           mb: 0.5
         }}>
-        <Chip size="small" label={`${item.projectKey}-${item.number}`} sx={{ bgcolor: item.color ?? "#5E35B1", color: "#fff" }} />
+        <Chip
+          size="small"
+          label={`${item.projectKey}-${item.number}`}
+          sx={{ bgcolor: cardColor(item), color: readableText(cardColor(item)) }}
+        />
         <Typography
           variant="body2"
           noWrap

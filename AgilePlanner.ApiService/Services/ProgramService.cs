@@ -158,6 +158,8 @@ public class ProgramService(
                     Title = c.Title,
                     Type = (int)c.CardTypeId,
                     Color = c.Color,
+                    // Every item here is a built-in type, by the filter above.
+                    TypeColor = BuiltInCardTypes.For(c.BuiltInType!.Value).Color,
                     StartDate = c.StartDate,
                     DueDate = c.DueDate,
                     ProgramEpicId = c.ProgramEpicId,

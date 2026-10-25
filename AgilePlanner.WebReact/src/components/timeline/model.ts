@@ -32,6 +32,7 @@ export const toTimelineItem = (it: ProgramTimelineItemDto): TimelineItem => ({
   title: it.title,
   type: it.type,
   color: it.color,
+  typeColor: it.typeColor,
   startDate: it.startDate,
   dueDate: it.dueDate,
   progress: it.type === CardType.Milestone ? undefined : { done: it.doneTasks, total: it.totalTasks },

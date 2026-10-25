@@ -48,23 +48,6 @@ export function isBuiltInCardType(type: number): boolean {
   return CardType[type] !== undefined;
 }
 
-type ChipColor = "default" | "error" | "success" | "primary" | "info";
-
-export function cardTypeColor(t: CardType): ChipColor {
-  switch (t) {
-    case CardType.Bug:
-      return "error";
-    case CardType.Story:
-      return "success";
-    case CardType.Epic:
-      return "primary";
-    case CardType.Feature:
-      return "info";
-    default:
-      return "default";
-  }
-}
-
 /** Jira-style card reference like "AGP-42" (falls back to the raw id for legacy data). */
 export function cardRef(c: { projectKey?: string | null; number?: number | null; id: number }): string {
   return c.projectKey && c.number ? `${c.projectKey}-${c.number}` : `#${c.id}`;

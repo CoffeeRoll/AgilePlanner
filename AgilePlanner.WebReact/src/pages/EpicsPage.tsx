@@ -28,6 +28,7 @@ import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import { useGetProjectEpicsQuery, useGetProjectQuery } from "../store/api";
 import type { CardDto } from "../types";
 import { cardRef } from "../labels";
+import { cardColor, readableText } from "../cardColors";
 import type { Measure } from "../reports";
 import MeasureToggle from "../components/MeasureToggle";
 import {
@@ -337,9 +338,8 @@ export default function EpicsPage() {
                         <TableCell sx={{ whiteSpace: "nowrap" }}>
                           <Chip
                             size="small"
-                            color={e.color ? undefined : "primary"}
                             label={cardRef(e)}
-                            sx={e.color ? { bgcolor: e.color, color: "#fff" } : undefined}
+                            sx={{ bgcolor: cardColor(e), color: readableText(cardColor(e)) }}
                           />
                         </TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{e.title}</TableCell>
@@ -429,9 +429,8 @@ function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; 
         }}>
         <Chip
           size="small"
-          color={epic.color ? undefined : "primary"}
           label={cardRef(epic)}
-          sx={epic.color ? { bgcolor: epic.color, color: "#fff" } : undefined}
+          sx={{ bgcolor: cardColor(epic), color: readableText(cardColor(epic)) }}
         />
         <Box sx={{ flexGrow: 1 }} />
         <Chip size="small" variant="outlined" label={epic.state} />

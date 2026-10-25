@@ -276,9 +276,8 @@ export default function BucketShell({
                   <Chip
                     size="small"
                     variant="outlined"
-                    color={c.epicColor ? undefined : "primary"}
                     label={c.epicTitle}
-                    sx={{ maxWidth: 180, ...(c.epicColor ? { borderColor: c.epicColor, color: c.epicColor } : {}) }}
+                    sx={{ maxWidth: 180, borderColor: c.epicColor ?? undefined, color: c.epicColor ?? undefined }}
                     clickable
                     onClick={(e) => {
                       e.stopPropagation();

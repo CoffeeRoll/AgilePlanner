@@ -945,11 +945,11 @@ export default function BoardPage() {
                                   <Chip
                                     size="small"
                                     variant="outlined"
-                                    color={card.epicColor ? undefined : "primary"}
                                     label={card.epicTitle}
                                     sx={{
                                       maxWidth: 120,
-                                      ...(card.epicColor ? { borderColor: card.epicColor, color: card.epicColor } : {}),
+                                      borderColor: card.epicColor ?? undefined,
+                                      color: card.epicColor ?? undefined,
                                     }}
                                     clickable
                                     onClick={(e) => {

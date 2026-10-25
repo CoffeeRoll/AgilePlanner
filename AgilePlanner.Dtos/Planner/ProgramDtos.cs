@@ -55,7 +55,15 @@ namespace AgilePlanner.Dtos.Planner
         /// </summary>
         public int Type { get; set; }
 
+        /// <summary>
+        /// The card's own color (hex). Null means the type's color, TypeColor.
+        /// </summary>
         public string? Color { get; set; }
+
+        /// <summary>
+        /// The type's color as a hex string: what the item shows when it has no Color of its own.
+        /// </summary>
+        public string TypeColor { get; set; } = string.Empty;
         public DateTime? StartDate { get; set; }
         public DateTime? DueDate { get; set; }
 
