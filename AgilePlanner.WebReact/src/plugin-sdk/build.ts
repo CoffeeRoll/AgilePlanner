@@ -19,7 +19,7 @@ import type { Plugin } from "vite";
  *
  * @mui/icons-material is pointedly absent. Its icons are leaf components with no context, and
  * sharing them would need an import-map entry per icon - so plugins bundle the handful each
- * one uses.
+ * one uses, built on the host's SvgIcon (ROOT_REEXPORTS).
  */
 export const SHARED_MODULES = [
   "react",
@@ -182,6 +182,29 @@ function pluginVersion(): string {
 const SAFE_SUBPATHS = [/^@mui\/material\/colors(\/|$)/];
 
 /**
+ * Deep imports a DEPENDENCY makes into a shared package whose root re-exports them, answered from
+ * that root - which the host serves - instead of compiling a second copy in.
+ *
+ * @mui/icons-material builds every icon with `createSvgIcon` from "@mui/material/SvgIcon". Only the
+ * root is shared, so that one import put a second SvgIcon, and the styling engine beneath it, into
+ * every plugin with an icon: 77 kB of Gitea's 84 kB bundle, loaded at start for each plugin. MUI's
+ * root re-exports all of that subpath (`export * from "./SvgIcon"`), so the icons take the host's
+ * SvgIcon instead: one copy, themed by the app, for an import from a module the host already serves.
+ *
+ * Only for dependencies. A plugin's own deep import still fails the build below, because its author
+ * can write the root import, and that is clearer than a rewrite nobody can see.
+ */
+const ROOT_REEXPORTS = new Map([
+  [
+    "@mui/material/SvgIcon",
+    'export { SvgIcon as default, createSvgIcon, svgIconClasses, getSvgIconUtilityClass } from "@mui/material";',
+  ],
+]);
+
+/** The module id a ROOT_REEXPORTS entry is served under. The NUL keeps other plugins off it. */
+const ROOT_REEXPORT_ID = "\0agileplanner-root-reexport:";
+
+/**
  * Enforces that SHARED_MODULES, and only SHARED_MODULES, crosses the boundary between plugin and
  * host. Both directions fail quietly without it, one at build time and one at runtime.
  *
@@ -228,10 +251,16 @@ export function enforceSharedModuleBoundary(): Plugin {
       if (SAFE_SUBPATHS.some((safe) => safe.test(source))) return null;
 
       const from = importer ?? "the entry point";
+      const fromDependency = /[/\\]node_modules[/\\]/.test(from);
+      // A dependency's deep import that the root answers: taken from the host, like the root.
+      if (fromDependency && ROOT_REEXPORTS.has(source)) return `${ROOT_REEXPORT_ID}${source}`;
       // Who wrote the import decides what can be done about it, so they are counted separately.
-      const bucket = /[/\\]node_modules[/\\]/.test(from) ? dependencies : authored;
+      const bucket = fromDependency ? dependencies : authored;
       bucket.set(source, (bucket.get(source) ?? new Set()).add(from));
       return null; // Let resolution proceed; buildEnd reports everything at once.
+    },
+    load(id) {
+      return id.startsWith(ROOT_REEXPORT_ID) ? ROOT_REEXPORTS.get(id.slice(ROOT_REEXPORT_ID.length)) : null;
     },
     buildEnd() {
       const detail = (found: Map<string, Set<string>>) =>
@@ -241,8 +270,9 @@ export function enforceSharedModuleBoundary(): Plugin {
 
       // A dependency's internals are not the plugin author's to change - the only fixes are
       // dropping the dependency or shipping the second copy, and that is a judgement call. So
-      // it is reported and left to the author. (@mui/icons-material reaches @mui/material/utils
-      // this way, which is the price of bundling icons rather than sharing them.) The eventual
+      // it is reported and left to the author. (@mui/icons-material reached @mui/material/SvgIcon
+      // this way until ROOT_REEXPORTS answered it from the root; an entry there is the fix for
+      // any other deep import the root re-exports.) The eventual
       // fix is a trailing-slash import-map entry mapping the whole "@mui/material/" prefix to
       // the host, which needs the host to serve MUI unbundled - see Specs/FrontendPlugins.md.
       if (dependencies.size > 0) {
