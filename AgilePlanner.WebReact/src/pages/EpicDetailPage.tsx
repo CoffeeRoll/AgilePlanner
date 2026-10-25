@@ -13,6 +13,7 @@ import {
 import type { CardDto } from "../types";
 import { canEditProject } from "../permissions";
 import { cardRef } from "../labels";
+import { cardColor, readableText } from "../cardColors";
 import { apiErrorMessage } from "../apiError";
 import { completedAmount, type Measure } from "../reports";
 import CardEditorDialog from "../components/CardEditorDialog";
@@ -139,9 +140,8 @@ export default function EpicDetailPage() {
               <>
                 <Chip
                   size="small"
-                  color={epic.color ? undefined : "primary"}
                   label={cardRef(epic)}
-                  sx={epic.color ? { bgcolor: epic.color, color: "#fff" } : undefined}
+                  sx={{ bgcolor: cardColor(epic), color: readableText(cardColor(epic)) }}
                 />
                 <Typography variant="h4" sx={{ overflowWrap: "anywhere" }}>
                   {epic.title}

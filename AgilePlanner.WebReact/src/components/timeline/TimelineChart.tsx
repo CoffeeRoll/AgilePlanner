@@ -12,6 +12,7 @@ import { addDays, daysBetween, fmtDay, parseDay, startOfDay, toIso } from "./dat
 import { isOverdue as isItemOverdue } from "./model";
 import { formatDate } from "../../format";
 import { apiErrorMessage } from "../../apiError";
+import { cardColor, readableText } from "../../cardColors";
 
 const DAY_W = 24; // px per day
 const ROW_H = 40;
@@ -27,7 +28,10 @@ export interface TimelineItem {
   refLabel: string;
   title: string;
   type: CardType;
+  /** The card's own color; null means its type's. */
   color?: string | null;
+  /** The type's color, as the server sends it. Bars and markers have no default of their own. */
+  typeColor: string;
   startDate?: string | null;
   dueDate?: string | null;
   /** Completed vs total tasks; drives the bar's progress fill when total > 0. */
@@ -48,9 +52,7 @@ export interface MilestoneSubLane {
 }
 
 const isEpicLike = (t: CardType) => t === CardType.Epic || t === CardType.ProgramEpic;
-const fallbackColor = (item: TimelineItem): string =>
-  item.color ?? (item.type === CardType.ProgramEpic ? "#5E35B1" : item.type === CardType.Epic ? "#7E57C2" : "#1b6ec2");
-const MILESTONE_COLOR = "#F9A825";
+// A status, not a type: anything closed shows as done, whatever its color.
 const DONE_COLOR = "#66996b";
 
 interface DragState {
@@ -292,7 +294,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
                   top: (LANE_H - DIAMOND) / 2,
                   width: DIAMOND,
                   height: DIAMOND,
-                  bgcolor: m.closed ? DONE_COLOR : m.color ?? MILESTONE_COLOR,
+                  bgcolor: m.closed ? DONE_COLOR : cardColor(m),
                   transform: "rotate(45deg)",
                   borderRadius: "3px",
                   border: "2px solid",
@@ -470,7 +472,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
           {/* Rows */}
           {groups.map((g) => {
             const isCollapsed = collapsed.has(g.item.id);
-            const stripe = fallbackColor(g.item);
+            const stripe = cardColor(g.item);
             return (
               <Box key={g.item.id}>
                 <TimelineRow
@@ -585,7 +587,8 @@ interface TimelineRowProps {
 function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, canEdit, dragging, overdue, collapsible, collapsed, stripe, action, onToggleCollapse, onBeginDrag, onOpen, onScheduleDefault }: TimelineRowProps) {
   const { t } = useTranslation();
   const epicLike = isEpicLike(item.type);
-  const barColor = item.closed ? DONE_COLOR : epicLike ? fallbackColor(item) : "#1b6ec2";
+  // Every bar in its type's color, so a bug reads as a bug here as it does on the board.
+  const barColor = item.closed ? DONE_COLOR : cardColor(item);
   const progressPct = item.progress && item.progress.total > 0 ? Math.round((item.progress.done / item.progress.total) * 100) : null;
 
   const x = bar ? daysBetween(chartStart, bar.start) * DAY_W : 0;
@@ -637,7 +640,7 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
           <Chip
             size="small"
             label={item.refLabel}
-            sx={{ bgcolor: fallbackColor(item), color: "#fff", flexShrink: 0 }}
+            sx={{ bgcolor: cardColor(item), color: readableText(cardColor(item)), flexShrink: 0 }}
           />
         )}
         <Box sx={{ minWidth: 0, flexGrow: 1 }}>
@@ -691,7 +694,7 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
               outline: overdue ? "2px solid" : "none",
               outlineColor: "error.main",
               outlineOffset: "1px",
-              color: "#fff",
+              color: readableText(barColor),
               display: "flex",
               alignItems: "center",
               px: 1,

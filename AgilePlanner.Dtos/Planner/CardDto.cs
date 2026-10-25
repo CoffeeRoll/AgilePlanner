@@ -33,7 +33,8 @@ namespace AgilePlanner.Dtos.Planner
         public string? EpicTitle { get; set; }
 
         /// <summary>
-        /// Parent epic color (enriched).
+        /// Parent epic color (enriched): the epic's own, else its type's. Null only when there is
+        /// no epic.
         /// </summary>
         public string? EpicColor { get; set; }
 
@@ -58,7 +59,8 @@ namespace AgilePlanner.Dtos.Planner
         public string? ProgramEpicTitle { get; set; }
 
         /// <summary>
-        /// Display color (hex); used by Epic cards.
+        /// The card's own display color (hex), which epics, program epics and milestones may set.
+        /// Null means the type's color, TypeColor.
         /// </summary>
         public string? Color { get; set; }
 
@@ -84,7 +86,8 @@ namespace AgilePlanner.Dtos.Planner
         public string TypeName { get; set; } = string.Empty;
 
         /// <summary>
-        /// The type's chip color as a hex string (enriched).
+        /// The type's color as a hex string (enriched): what the card shows when it has no Color
+        /// of its own. The one source of a type's color; clients keep no palette of their own.
         /// </summary>
         public string TypeColor { get; set; } = string.Empty;
 

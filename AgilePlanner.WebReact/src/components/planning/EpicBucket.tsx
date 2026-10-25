@@ -4,6 +4,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import { useTranslation } from "react-i18next";
 import type { CardDto } from "../../types";
 import { cardRef } from "../../labels";
+import { cardColor, readableText } from "../../cardColors";
 import ExportBucketMenu from "../transfer/ExportBucketMenu";
 import BucketShell, { type BucketProps } from "./BucketShell";
 
@@ -57,9 +58,8 @@ export default function EpicBucket({
           }}>
           <Chip
             size="small"
-            color={epic.color ? undefined : "primary"}
             label={cardRef(epic)}
-            sx={epic.color ? { bgcolor: epic.color, color: "#fff" } : undefined}
+            sx={{ bgcolor: cardColor(epic), color: readableText(cardColor(epic)) }}
           />
           <Typography
             sx={{

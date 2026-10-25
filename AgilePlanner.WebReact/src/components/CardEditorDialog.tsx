@@ -57,7 +57,8 @@ import {
   useUpdateCardMutation,
 } from "../store/api";
 import { CardType, SprintStatus, type CardDto, type CardLinkDto } from "../types";
-import { cardPath, cardRef, cardTypeColor, cardTypeLabel, isBuiltInCardType } from "../labels";
+import { cardPath, cardRef, cardTypeLabel } from "../labels";
+import { cardColor, readableText } from "../cardColors";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { cardActions } from "../plugin-registry";
@@ -168,6 +169,7 @@ function TypeColorPopover({
   typeName,
   typeLocked,
   color,
+  typeColor,
   onColor,
 }: {
   anchorEl: HTMLElement | null;
@@ -180,6 +182,8 @@ function TypeColorPopover({
   typeName: string;
   typeLocked: boolean;
   color: string;
+  /** The type's color: where the custom picker starts while the card has none of its own. */
+  typeColor: string;
   onColor: (c: string) => void;
 }) {
   const { t } = useTranslation();
@@ -283,7 +287,7 @@ function TypeColorPopover({
                   <input
                     type="color"
                     aria-label={t("cards.editor.customColor")}
-                    value={color || "#7E57C2"}
+                    value={color || typeColor}
                     onChange={(e) => onColor(e.target.value)}
                     style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer", border: 0, padding: 0 }}
                   />
@@ -391,6 +395,10 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [chipAnchor, setChipAnchor] = useState<HTMLElement | null>(null);
   const currentType = cardTypes.find((ct) => ct.type === type);
   const typeName = currentType?.name ?? cardTypeLabel(type);
+  // The type as picked here, which may not be the saved one yet; the saved card's while the
+  // type list loads.
+  const typeColor = currentType?.color ?? active?.typeColor ?? "";
+  const chipColor = cardColor({ color: isColorable(type) ? color : null, typeColor });
   // A container type (a built-in epic or a custom Container) can't be switched - doing so would
   // strand everything parented to it.
   const typeLocked = isTypeLocked(type) || currentType?.kind === "Container";
@@ -649,20 +657,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <ArrowBackIcon />
             </IconButton>
           )}
-          {/* The type chip doubles as the entry to the type + color pop-out. Only epics and
-              milestones carry their own tint; everything else shows its type color. */}
-          <Chip
-            size="small"
-            label={typeName}
-            color={isBuiltInCardType(type) && !(isColorable(type) && color) ? cardTypeColor(type) : undefined}
-            sx={
-              isColorable(type) && color
-                ? { bgcolor: color, color: "#fff" }
-                : !isBuiltInCardType(type)
-                  ? { bgcolor: currentType?.color ?? "#757575", color: "#fff" }
-                  : undefined
-            }
-          />
+          {/* The type chip doubles as the entry to the type + color pop-out. Epics, program
+              epics and milestones may carry their own color; everything else shows its type's. */}
+          <Chip size="small" label={typeName} sx={{ bgcolor: chipColor, color: readableText(chipColor) }} />
           {!readOnly && (
             <Tooltip title={t("cards.editor.changeTypeColor")}>
               <IconButton size="small" aria-label={t("cards.editor.changeTypeColorLabel")} onClick={(e) => setChipAnchor(e.currentTarget)}>
@@ -679,6 +676,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             typeName={typeName}
             typeLocked={typeLocked}
             color={color}
+            typeColor={typeColor}
             onColor={setColor}
           />
           <Typography variant="h6" sx={{ flexGrow: 1 }}>

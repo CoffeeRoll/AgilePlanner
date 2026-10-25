@@ -51,8 +51,10 @@ public sealed class CardTypeInfo
     public string Name { get; init; } = string.Empty;
 
     /// <summary>
-    /// Chip color as a hex string. Not yet wired to rendering - the frontend still uses
-    /// its semantic palette until the custom-type step turns this on.
+    /// The type's color as a hex string, and the one source of it (AP-27). Sent with every card
+    /// as TypeColor, and the color any card of the type shows when it has none of its own: its
+    /// chip, its timeline bar or marker, the tag on cards under an epic. The web client keeps no
+    /// palette of its own, so a type looks the same on every page.
     /// </summary>
     public string Color { get; init; } = "#757575";
 
@@ -121,12 +123,12 @@ public static class BuiltInCardTypes
         },
         new CardTypeInfo
         {
-            Id = (long)CardType.Epic, Type = CardType.Epic, Name = "Epic", Color = "#1B6EC2", Kind = CardTypeKind.Container,
+            Id = (long)CardType.Epic, Type = CardType.Epic, Name = "Epic", Color = "#7E57C2", Kind = CardTypeKind.Container,
             CanContainChildren = true, RollUpCompletion = true, Level = 20,
         },
         new CardTypeInfo
         {
-            Id = (long)CardType.ProgramEpic, Type = CardType.ProgramEpic, Name = "Program Epic", Color = "#7E57C2", Kind = CardTypeKind.Container,
+            Id = (long)CardType.ProgramEpic, Type = CardType.ProgramEpic, Name = "Program Epic", Color = "#5E35B1", Kind = CardTypeKind.Container,
             CanContainChildren = true, RollUpCompletion = true, Level = 30,
         },
         new CardTypeInfo

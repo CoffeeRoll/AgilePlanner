@@ -30,7 +30,10 @@ export interface ProgramTimelineItemDto {
   title: string;
   /** 3=Epic (child project), 5=ProgramEpic, 6=Milestone. */
   type: CardType;
+  /** The card's own color; null means its type's. */
   color?: string | null;
+  /** The type's color, as the server sends it (AP-27). */
+  typeColor: string;
   startDate?: string | null;
   dueDate?: string | null;
   programEpicId?: number | null;

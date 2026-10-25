@@ -1158,7 +1158,8 @@ public class CardService(
             if (dto.EpicId.HasValue && epicsById.TryGetValue(dto.EpicId.Value, out var epic))
             {
                 dto.EpicTitle = epic.Title;
-                dto.EpicColor = epic.Color;
+                // The epic's own color, else its type's, so the tag never needs a default of its own.
+                dto.EpicColor = epic.Color ?? (await _cardTypes.ResolveAsync(epic.CardTypeId)).Color;
             }
             if (dto.ProgramEpicId.HasValue && epicsById.TryGetValue(dto.ProgramEpicId.Value, out var programEpic))
             {

@@ -23,7 +23,7 @@ import {
   useGetSprintsQuery,
 } from "../store/api";
 import { CardType, ProjectType, type CardDto } from "../types";
-import { cardTypeColor, isBuiltInCardType } from "../labels";
+import { readableText } from "../cardColors";
 import { prefKeys } from "../prefs";
 import {
   BACKLOG,
@@ -36,15 +36,6 @@ import {
 import { readPref, writePref } from "../storage";
 import { useTranslation } from "react-i18next";
 import { apiErrorMessage } from "../apiError";
-
-/** Readable text over a hex background, by perceived luminance (mirrors CardTypeChip). */
-function readableText(hex: string): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec((hex ?? "").trim());
-  if (!m) return "#fff";
-  const n = parseInt(m[1], 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "rgba(0,0,0,0.87)" : "#fff";
-}
 
 function readLastType(projectId: number): number | null {
   try {
@@ -242,7 +233,6 @@ function QuickAddForm({
             <Stack direction="row" spacing={0.75} sx={{ flexWrap: "wrap", gap: 0.75 }}>
               {types.map((ct) => {
                 const active = ct.type === type;
-                const builtIn = isBuiltInCardType(ct.type);
                 return (
                   <Chip
                     key={ct.type}
@@ -250,11 +240,10 @@ function QuickAddForm({
                     size="small"
                     clickable
                     onClick={() => setTypeChoice(ct.type)}
-                    color={builtIn && active ? cardTypeColor(ct.type) : "default"}
                     variant={active ? "filled" : "outlined"}
                     sx={
-                      !builtIn && active
-                        ? { bgcolor: ct.color, color: readableText(ct.color) }
+                      active
+                        ? { bgcolor: ct.color, color: readableText(ct.color), "&:hover": { bgcolor: ct.color } }
                         : undefined
                     }
                   />
