@@ -38,7 +38,7 @@ import {
   useCreateSwimlaneMutation,
   useDeleteColumnMutation,
   useDeleteSwimlaneMutation,
-  useGetBoardQuery,
+  useGetBoardsByProjectQuery,
   useGetSprintBoardQuery,
   useGetProjectCardsQuery,
   useGetColumnsQuery,
@@ -60,6 +60,7 @@ import CardEditorDialog from "../components/CardEditorDialog";
 import QuickAddDialog from "../components/QuickAddDialog";
 import Expandable from "../components/Expandable";
 import WipLimitDialog from "../components/board/WipLimitDialog";
+import { projectBoard } from "../boards";
 import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
 import CardMarkers from "../components/CardMarkers";
 import DropSlot from "../components/DropSlot";
@@ -127,11 +128,13 @@ function scopeLabel(scopeSprint: SprintDto | null, activeSprints: SprintDto[], u
 }
 
 export default function BoardPage() {
-  const boardId = Number(useParams().boardId);
+  const projectId = Number(useParams().projectId);
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { data: board } = useGetBoardQuery(boardId);
-  const projectId = board?.projectId ?? 0;
+  // The project's own board; a sprint's board is reached through ?sprint= below.
+  const { data: boards = [] } = useGetBoardsByProjectQuery(projectId, { skip: !projectId });
+  const board = projectBoard(boards);
+  const boardId = board?.id ?? 0;
   const { data: project } = useGetProjectQuery(projectId, { skip: !projectId });
   const { data: sprints = [] } = useGetSprintsQuery(projectId, { skip: !projectId });
   const { data: members = [] } = useGetMembersQuery(projectId, { skip: !projectId });
@@ -552,7 +555,7 @@ export default function BoardPage() {
               </IconButton>
             </Tooltip>
           )}
-          <Button size="small" component={RouterLink} to={`/projects/${board.projectId}`}>
+          <Button size="small" component={RouterLink} to={`/projects/${projectId}`}>
             {usesSprints ? t("board.backlogSprints") : t("board.backlogBoards")}
           </Button>
           {isAdmin && (

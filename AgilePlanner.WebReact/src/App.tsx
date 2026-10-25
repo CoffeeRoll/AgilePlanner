@@ -73,7 +73,7 @@ export default function App() {
             <Route path="/projects/:projectId/dashboard" element={<ProgramDashboardPage />} />
             <Route path="/projects/:projectId/archive" element={<ArchivePage />} />
             <Route path="/projects/:projectId/reports" element={<ReportsPage />} />
-            <Route path="/boards/:boardId" element={<BoardPage />} />
+            <Route path="/projects/:projectId/board" element={<BoardPage />} />
             <Route path="/search" element={<SearchPage />} />
             {/* Accepts the readable ref (/cards/LAND-1) or the raw id (/cards/137). */}
             <Route path="/cards/:cardRef" element={<CardDetailPage />} />
