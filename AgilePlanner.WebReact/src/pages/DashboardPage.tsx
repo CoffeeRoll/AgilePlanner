@@ -35,6 +35,7 @@ import {
 import { cardPath, cardRef, projectTypeLabel } from "../labels";
 import CardTypeChip from "../components/CardTypeChip";
 import { projectFeatures } from "../features";
+import { projectBoardPath } from "../boards";
 import { ProjectRole, type CardDto, type ProjectDto } from "../types";
 import ActiveSprintProgress from "../components/ActiveSprintProgress";
 import CreateProjectDialog from "../components/CreateProjectDialog";
@@ -355,7 +356,7 @@ function AllProjectsSummary({
     .map((p) => ({ project: p, cards: myOpen.filter((c) => c.projectId === p.id) }))
     .filter((g) => g.cards.length > 0);
 
-  const openCard = (c: CardDto) => navigate(c.boardId ? `/boards/${c.boardId}` : `/projects/${c.projectId}`);
+  const openCard = (c: CardDto) => navigate(c.boardId ? projectBoardPath(c.projectId) : `/projects/${c.projectId}`);
 
   return (
     <Stack spacing={2}>

@@ -40,7 +40,8 @@ import ViewTimelineIcon from "@mui/icons-material/ViewTimeline";
 import LogoutIcon from "@mui/icons-material/Logout";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";import { logout } from "../auth";
-import { useGetBoardQuery, useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectsQuery } from "../store/api";
+import { useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectsQuery } from "../store/api";
+import { projectBoard, projectBoardPath } from "../boards";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
 import { labelOf, pluginNavItems } from "../plugin-registry";
@@ -331,12 +332,10 @@ function SidebarContent({
   // reachable from the dashboard's project list.
   const assigned = projects.filter((p) => p.myRole != null);
 
-  // Resolve the project context from the route (boards resolve their project via the API).
+  // Resolve the project context from the route: every project page, its board included, sits
+  // under /projects/:id.
   const projectMatch = location.pathname.match(/^\/projects\/(\d+)/);
-  const boardMatch = location.pathname.match(/^\/boards\/(\d+)/);
-  const routeBoardId = boardMatch ? Number(boardMatch[1]) : 0;
-  const { data: routeBoard } = useGetBoardQuery(routeBoardId, { skip: !boardMatch });
-  const routeProjectId = projectMatch ? Number(projectMatch[1]) : routeBoard?.projectId ?? 0;
+  const routeProjectId = projectMatch ? Number(projectMatch[1]) : 0;
 
   // The selected project stays selected: the routed one wins, else the last one visited,
   // else the first assigned. It only changes when the user opens another from the Projects
@@ -439,10 +438,10 @@ function ProjectNav({
   const isProgram = project.type === ProjectType.Program;
   const { t } = useTranslation();  const { data: boards = [] } = useGetBoardsByProjectQuery(project.id, { skip: isProgram });
   // The project-level board (sprint boards also appear in this list).
-  const primaryBoard = boards.find((b) => b.sprintId == null) ?? boards[0];
+  const primaryBoard = projectBoard(boards);
   const features = projectFeatures(project);
   const base = `/projects/${project.id}`;
-  const onBoardOfProject = primaryBoard != null && pathname === `/boards/${primaryBoard.id}`;
+  const onBoardOfProject = pathname === projectBoardPath(project.id);
   const isAdmin = project.myRole === ProjectRole.Admin;
   // Settings is now its own admin-only nav row (it used to sit beside the project switcher).
   const settingsItem = isAdmin
@@ -470,7 +469,7 @@ function ProjectNav({
   // (e.g. the pipelines plugin's "Pipelines") are merged in by their declared order.
   const coreItems = [
     ...(primaryBoard
-      ? [{ order: 10, label: t("shell.nav.board"), icon: <ViewKanbanIcon fontSize="small" />, to: `/boards/${primaryBoard.id}`, selected: onBoardOfProject }]
+      ? [{ order: 10, label: t("shell.nav.board"), icon: <ViewKanbanIcon fontSize="small" />, to: projectBoardPath(project.id), selected: onBoardOfProject }]
       : []),
     { order: 20, label: t("shell.nav.planning"), icon: <ListAltIcon fontSize="small" />, to: base, selected: pathname === base },
     ...(features.sprints

@@ -34,6 +34,7 @@ import {
 import { CardType, ProjectRole, ProjectType, SprintStatus, type CardDto, type SprintDto } from "../types";
 import { projectTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
+import { projectBoard, projectBoardPath } from "../boards";
 import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
 import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
@@ -85,7 +86,7 @@ export default function ProjectDetailPage() {
   // A "board" on a non-sprint project is a dateless sprint, so both modes plan into sprints -
   // only the labels and the date fields differ.
   const usesSprints = features.sprints;
-  const primaryBoard = boards.find((b) => b.sprintId == null) ?? boards[0];
+  const primaryBoard = projectBoard(boards);
   // Both modes plan into (non-completed) sprints; boards are just dateless sprints.
   const planningSprints = sprints.filter((s) => s.status !== SprintStatus.Completed);
 
@@ -352,7 +353,7 @@ export default function ProjectDetailPage() {
             </ToggleButtonGroup>
           )}
           {primaryBoard && (
-            <Button variant="contained" startIcon={<ViewKanbanIcon />} component={RouterLink} to={`/boards/${primaryBoard.id}`}>
+            <Button variant="contained" startIcon={<ViewKanbanIcon />} component={RouterLink} to={projectBoardPath(primaryBoard.projectId)}>
               {t("planning.openBoard")}
             </Button>
           )}
