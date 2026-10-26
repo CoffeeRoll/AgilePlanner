@@ -81,9 +81,9 @@ export function daysLeftLabel(endDate?: string | null, today = new Date()): stri
 /**
  * Sort is one ascending comparator per column, flipped by the flag, with a stable tiebreak on id.
  *
- * **Sprints missing the sort's date always sort last**, in both directions. The page this replaces
- * ranked only the three status buckets and let the API's order decide the rest, so dateless sprints
- * landed wherever the database felt like - order that looks deliberate and isn't.
+ * **Sprints missing the sort's date always sort last**, in both directions. Ranking only the three
+ * status buckets and letting the API's order decide the rest would land dateless sprints wherever
+ * the database felt like - order that looks deliberate and isn't.
  */
 export function filterSortSprints(sprints: SprintDto[], o: SprintBrowseOptions): SprintDto[] {
   const q = o.search.trim().toLowerCase();
