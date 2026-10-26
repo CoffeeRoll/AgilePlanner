@@ -67,6 +67,12 @@ const RULES: { why: string; pattern: RegExp }[] = [
     why: "a type is given a color by hand",
     pattern: /CardType\.\w+\s*\?\s*["']#/,
   },
+  {
+    // `borderLeft: epic.color ? `4px solid ${epic.color}` : undefined`. A card with no color of
+    // its own then loses the element, where it should show its type's color.
+    why: "a card's own color decides whether something is drawn",
+    pattern: /\b\w+\.\w*[cC]olor\s*(?:\?(?![?.])|&&)/,
+  },
 ];
 
 describe("the app's card colors", () => {
@@ -98,6 +104,8 @@ describe("the app's card colors", () => {
       '<FlagIcon fontSize="small" sx={{ color: m.color ?? "text.secondary" }} />',
       'color={c.epicColor ? undefined : "primary"}',
       'barColor = item.type === CardType.Epic ? "#7E57C2" : base;',
+      "borderLeft: epic.color ? `4px solid ${epic.color}` : undefined,",
+      "{c.epicColor && <Chip label={c.epicTitle} />}",
     ];
     expect(defaults.filter((line) => !RULES.some((r) => r.pattern.test(line)))).toEqual([]);
 
@@ -110,6 +118,10 @@ describe("the app's card colors", () => {
       "borderColor: c.epicColor ?? undefined,",
       "bgcolor: m.closed ? DONE_COLOR : cardColor(m),",
       "const colorable = isColorable(type);",
+      "borderLeft: `4px solid ${cardColor(epic)}`,",
+      "const isCustom = !!color && !EPIC_COLORS.includes(color);",
+      'value={segment.color ?? ""}',
+      "const tint = card?.color?.toLowerCase();",
     ];
     expect(fine.filter((line) => RULES.some((r) => r.pattern.test(line)))).toEqual([]);
   });
