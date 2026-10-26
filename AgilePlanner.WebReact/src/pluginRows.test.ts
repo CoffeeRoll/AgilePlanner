@@ -37,7 +37,7 @@ describe("plugin row state", () => {
   });
 
   it("is Needs approval when a capability is ungranted, even while enabled", () => {
-    // The case the old layout could not express. An update that asks for MORE has the new
+    // The case that matters most. An update that asks for MORE has the new
     // capability withheld until an administrator says yes, and this page is the only place that
     // decision surfaces.
     const state = pluginRowState(plugin({ capabilitiesNeedingApproval: ["workitems:delete"] }));

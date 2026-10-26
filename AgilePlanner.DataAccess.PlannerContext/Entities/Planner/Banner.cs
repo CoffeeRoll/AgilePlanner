@@ -8,7 +8,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 /// downtime, what may be stored on this system, a link to somewhere useful.
 /// </summary>
 /// <remarks>
-/// There is deliberately NO CAP on how many banners exist (AP-24). What keeps the strip usable
+/// There is deliberately NO CAP on how many banners exist. What keeps the strip usable
 /// is <see cref="IsActive"/> and the ordering, not a limit that would eventually refuse the one
 /// notice somebody urgently needed to publish.
 /// </remarks>

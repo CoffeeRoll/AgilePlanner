@@ -199,12 +199,11 @@ export function shareModulesWithPlugins(): Plugin {
 /**
  * Precaches everything the app entry STATICALLY imports, however Rollup happened to split it.
  *
- * The shell used to be a single `assets/index-*.js`, so one glob covered it. Adding the shared
- * entries changed the chunking - Rollup groups modules by which entries reach them, and MUI is
- * now reached by two - so the shell became five files with names like `CardTypeChip-*.js`, of
- * which the glob still matched one. Nothing failed: the service worker installed a shell missing
- * 870 KB of itself, and the runtime cache quietly filled the gap on first load. Only an install
- * followed by going offline would have shown it.
+ * The shell is not one file. Rollup groups modules by which entries reach them, and with the
+ * shared entries MUI is reached by two, so the shell is several files with names like
+ * `CardTypeChip-*.js`. A glob such as `assets/index-*.js` matches one of them and fails silently:
+ * the service worker installs a shell missing most of itself, the runtime cache quietly fills the
+ * gap on first load, and only an install followed by going offline shows it.
  *
  * Globs cannot express this, since the names are content-hashed and arbitrary. Rollup's own
  * import graph can, so this walks it: static imports only, which is exactly the shell/lazy-route

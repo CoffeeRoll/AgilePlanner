@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 /**
  * Dates are formatted in the app's locale, never the browser's (Specs/Internationalization.md 5.4).
  *
- * `toLocaleDateString()` with no locale means the BROWSER's locale. That is how every date in the
- * product came to ignore the en-US rule: 32 calls in 19 files, none of which looks wrong in review.
+ * `toLocaleDateString()` with no locale means the BROWSER's locale, and a call like that does not
+ * look wrong in review.
  * So, like the spelling rule in uiLanguage.test.ts, it is held by a test: only format.ts formats.
  */
 

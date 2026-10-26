@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Controllers;
 
 /// <summary>
-/// One project's banners, managed from its own settings page (AP-24).
+/// One project's banners, managed from its own settings page.
 /// </summary>
 /// <remarks>
 /// A separate controller under the project rather than a scope parameter on

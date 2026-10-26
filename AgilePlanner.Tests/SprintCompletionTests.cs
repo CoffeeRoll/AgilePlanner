@@ -17,9 +17,8 @@ namespace AgilePlanner.Tests;
 /// against for the rest of the project's life, and a card swept when it should not have been has
 /// lost its board position with nothing recording where it was.
 ///
-/// Nothing covered it, and none of it is enforced by a constraint - it is four field assignments
-/// and a filter, which is exactly the kind of code that survives a careless edit and reports
-/// nothing.
+/// None of it is enforced by a constraint - it is four field assignments and a filter, which is
+/// exactly the kind of code that survives a careless edit and reports nothing.
 /// </remarks>
 public class SprintCompletionTests : IDisposable
 {

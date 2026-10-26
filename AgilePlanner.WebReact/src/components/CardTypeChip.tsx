@@ -6,7 +6,7 @@ import { readableText } from "../cardColors";
 
 /**
  * The type chip for a card, in its type's color as the server sends it, built-in or custom, so a
- * type reads the same on every page (AP-27). The label is the enriched `typeName`, so a custom
+ * type reads the same on every page. The label is the enriched `typeName`, so a custom
  * type shows its name rather than a numeric id.
  */
 export default function CardTypeChip({

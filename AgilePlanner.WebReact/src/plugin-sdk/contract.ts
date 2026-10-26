@@ -45,10 +45,9 @@ export interface CardSlotContext {
  * slot's owner picks the name and defines what context it passes; contributors name the same
  * string. Core only moves components from one to the other.
  *
- * It replaces two slots that used to be declared here by name - `PipelineAction` and
- * `PipelineStepPicker` - which meant core's plugin contract knew what a pipeline was, for the
- * benefit of one plugin extending another. Shipping that in a 1.0 contract would have meant
- * carrying pipeline vocabulary in core forever or breaking the contract to remove it.
+ * A slot declared here by name (a `PipelineAction`, say) would make core's plugin contract know
+ * what a pipeline is, for the benefit of one plugin extending another, and either carry that
+ * vocabulary forever or break the contract to remove it.
  *
  * **Name slots with the owning plugin's key**, e.g. `"jenkins:pipeline-action"`. The string is the
  * entire agreement between two plugins, so a bare `"action"` is a collision waiting to happen.

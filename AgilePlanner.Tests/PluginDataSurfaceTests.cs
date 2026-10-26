@@ -457,13 +457,13 @@ public class PluginDataSurfaceTests : IDisposable
         Assert.All(updated, c => Assert.Equal(3, c.StoryPoints));
     }
 
-    // ---- The graph: the seam that used to check nothing ----
+    // ---- The graph: the seam over a service that checks nothing ----
 
     [Fact]
     public async Task Attaching_a_reference_needs_the_graph_write_capability()
     {
-        // IResourceGraph attaches links with NO permission check - it was written to trust the
-        // calling plugin's controller. This is the check that used not to exist.
+        // IResourceGraph attaches links with NO permission check - it trusts the calling plugin's
+        // controller. This is the check it does not make.
         var data = Data(AllBut(PluginCapabilities.GraphWrite));
 
         await Assert.ThrowsAsync<PluginAccessDeniedException>(

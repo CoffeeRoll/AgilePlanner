@@ -8,7 +8,7 @@ namespace AgilePlanner.ApiService.Services;
 /// How a project key is derived from what the user typed, and how a collision is resolved.
 /// </summary>
 /// <remarks>
-/// Pure, and separated from <see cref="ProjectService"/>, because these rules are now answered in
+/// Pure, and separated from <see cref="ProjectService"/>, because these rules are answered in
 /// two places: when a project is created, and while the create dialog is still open and asking
 /// "what key will I actually get?". Two implementations of this would drift, and the way they would
 /// drift is the worst kind - the dialog would promise a key the server then quietly changed, which

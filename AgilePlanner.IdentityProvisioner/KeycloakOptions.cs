@@ -73,8 +73,7 @@ public class KeycloakOptions
     /// </para>
     /// <para>
     /// Distinct from <see cref="SeedMemberUsers"/>, which only governs the extra test accounts.
-    /// This one governs all of them, the admin included; there was previously no way to decline
-    /// that account.
+    /// This one governs all of them, the admin included.
     /// </para>
     /// </summary>
     public bool SeedUsers { get; set; } = true;

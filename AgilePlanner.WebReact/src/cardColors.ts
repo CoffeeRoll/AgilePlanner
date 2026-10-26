@@ -1,5 +1,5 @@
 /**
- * A card's color, from the one place it is decided: the server (AP-27).
+ * A card's color, from the one place it is decided: the server.
  *
  * Every card arrives with its type's color (`typeColor`), and epics, program epics and milestones
  * may carry one of their own (`color`). A page shows the card's own color when it has one and its

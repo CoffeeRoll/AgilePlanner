@@ -19,7 +19,7 @@ export const prefKeys = {
    */
   pseudoLocale: "agileplanner.i18n.pseudo",
   /**
-   * JSON map of banner id to the `updatedAt` of the version this reader dismissed (AP-24).
+   * JSON map of banner id to the `updatedAt` of the version this reader dismissed.
    *
    * Per browser rather than per account: a dismissal is a reading convenience, and storing the
    * VERSION rather than a flag is what makes an edited banner reappear on its own.

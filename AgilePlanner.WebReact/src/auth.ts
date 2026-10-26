@@ -142,9 +142,10 @@ export async function getAccessToken(): Promise<string | null> {
 
 // ---- Proactive background refresh ------------------------------------------------------------
 // Keeps the session alive while the app is open, even with no user activity. Each refresh renews
-// the access token AND resets Keycloak's SSO idle timer, so an idle tab no longer lapses after a
-// single access-token lifetime. (Reactive refresh alone only fired when a request was made, so
-// leaving the app idle for a few minutes let the token expire and dropped you to the login page.)
+// the access token AND resets Keycloak's SSO idle timer, so an idle tab does not lapse after a
+// single access-token lifetime. (Reactive refresh alone fires only when a request is made, so
+// leaving the app idle for a few minutes would let the token expire and drop the user to the
+// login page.)
 
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 

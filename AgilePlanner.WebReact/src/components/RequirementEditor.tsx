@@ -24,9 +24,8 @@ import { formatDate } from "../format";
  * One requirement document: title, status, markdown body (Write / Preview / plugin views), and the
  * references that connect it to the docs elaborating it and the work implementing it.
  *
- * Extracted from the old single-page master-detail editor so it can live on its own route
- * (Specs/Requirements.md). `onDirtyChange` lets the hosting page warn before navigating away with
- * unsaved edits - the hazard that silently discarded work when the old page switched selection.
+ * Lives on its own route (Specs/Requirements.md). `onDirtyChange` lets the hosting page warn
+ * before navigating away with unsaved edits, which would otherwise be silently discarded.
  */
 export default function RequirementEditor({
   requirement,

@@ -277,11 +277,11 @@ type ids and blocks deleting an in-use type, and the identity sequence starts cu
   workflow **lazily** (the existing New/Closed + board-column seeding, now keyed by type id) — no
   eager seeding needed.
 - **Frontend:** `CardDto` gains `typeName`/`typeColor` (enriched); a shared **`CardTypeChip`**
-  renders every card's type — in its type's hex color, built-in or custom (AP-27). The
+  renders every card's type — in its type's hex color, built-in or custom. The
   card-editor and workflow pickers read `card-types` (built-ins + inherited customs); a **Card
   types** tab in Project Settings manages customs (create with a base kind, rename/recolor,
   delete-guarded). The cross-project search filter stays on built-ins (customs are per-project).
-- **Colors (AP-27):** the server is the one source of a card's color. Every card carries its
+- **Colors:** the server is the one source of a card's color. Every card carries its
   type's color as `typeColor`; epics, program epics and milestones may also carry their own
   `color`, and every page shows that or else `typeColor` (`cardColor` in `cardColors.ts`).
   `epicColor` is resolved the same way on the server, and program timeline items carry

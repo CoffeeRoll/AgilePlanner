@@ -37,9 +37,8 @@ export const api = createApi({
   //
   // A plugin registers its tags on this slice at import time with
   // `api.enhanceEndpoints({ addTagTypes: [...] })`, which pushes into the list below rather than
-  // creating a second one. "Poker", "Pipelines" and "StageTemplates" used to be here, which meant
-  // core named three plugins' nouns so those plugins could invalidate their own caches
-  // (Specs/CodeQualityReview.md B2).
+  // creating a second one. Plugin tags are never listed here, or core would name plugins' nouns
+  // so they could invalidate their own caches (Specs/CodeQualityReview.md B2).
   tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "PluginSettings", "AvailablePlugins", "Programs", "SystemUsers", "CardTypes", "SystemHealth", "Banners", "PartnerApps", "Preferences"],
   endpoints: () => ({}),
 });

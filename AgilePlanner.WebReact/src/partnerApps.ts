@@ -1,5 +1,5 @@
 /**
- * Partner-apps editing decisions, kept out of the component so they can be tested (AP-25).
+ * Partner-apps editing decisions, kept out of the component so they can be tested.
  */
 import type { PartnerAppDto, SavePartnerAppDto } from "./types";
 

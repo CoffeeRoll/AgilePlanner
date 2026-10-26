@@ -12,8 +12,8 @@ namespace AgilePlanner.Tests;
 /// The program rules a user can break when adding a project to a program, refused with codes.
 /// </summary>
 /// <remarks>
-/// Like the card rules (CardRefusalTests), these reach the client only as an ApiErrorException now
-/// that ProgramsController no longer catches anything.
+/// Like the card rules (CardRefusalTests), these reach the client only as an ApiErrorException,
+/// since ProgramsController catches nothing.
 /// </remarks>
 public class ProgramRefusalTests : IDisposable
 {

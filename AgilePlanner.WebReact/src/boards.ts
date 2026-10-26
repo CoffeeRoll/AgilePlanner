@@ -10,8 +10,7 @@ export function projectBoard(boards: readonly BoardDto[]): BoardDto | undefined 
 }
 
 /**
- * Where a project's board is: under the project, like every other page of a project (AP-29). It
- * was `/boards/:boardId`, which named no project, so the shell had to fetch the board to find out
- * which project it was showing.
+ * Where a project's board is: under the project, like every other page of a project, so the URL
+ * alone says which project the shell is showing.
  */
 export const projectBoardPath = (projectId: number) => `/projects/${projectId}/board`;

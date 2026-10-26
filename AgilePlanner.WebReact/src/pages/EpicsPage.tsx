@@ -415,7 +415,7 @@ function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; 
         display: "flex",
         flexDirection: "column",
         gap: 0.75,
-        // The epic's own colour, as on the board and timeline - it was only a chip background here.
+        // The epic's own colour, as on the board and timeline.
         borderLeft: epic.color ? `4px solid ${epic.color}` : undefined,
         "&:hover": { borderColor: "primary.main" },
       }}

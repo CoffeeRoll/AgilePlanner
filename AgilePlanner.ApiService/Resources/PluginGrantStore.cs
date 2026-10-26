@@ -94,9 +94,9 @@ public sealed class PluginGrantStore(ApplicationDbContext _db) : IPluginGrantSto
     /// <para>
     /// Intersecting with the current manifest is what makes an upgrade safe: a newly-declared
     /// capability is simply absent from a stored grant, so it stays denied until approved, while
-    /// everything already consented to keeps working. (The old rule zeroed the entire grant on any
-    /// manifest change - so adding one capability revoked all the others, which is how four working
-    /// plugins went dark at once.)
+    /// everything already consented to keeps working. (Zeroing the whole grant on any manifest
+    /// change instead would make adding one capability revoke all the others, and every working
+    /// plugin that asked for something new would go dark at once.)
     /// </para>
     /// </remarks>
     public async Task<IReadOnlyList<string>> SystemApprovedAsync(string pluginName, CancellationToken ct)

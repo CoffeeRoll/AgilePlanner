@@ -122,8 +122,8 @@ public class PluginGrantResolutionTests : IDisposable
     [Fact]
     public async Task Asking_for_more_denies_the_new_one_and_keeps_the_rest()
     {
-        // The behaviour that broke four plugins at once: any manifest change used to zero the whole
-        // grant, so a plugin that asked for MORE ended up able to do LESS than before.
+        // Zeroing the whole grant on any manifest change would leave a plugin that asked for MORE
+        // able to do LESS than before, and take out every plugin that grew at once.
         var plugin = RegisterPlugin("grew", new PluginCapabilityManifest
         {
             Required =

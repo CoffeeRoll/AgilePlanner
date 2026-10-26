@@ -17,7 +17,7 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Resources;
 
 /// <summary>
-/// The partner-apps menu: the links in the waffle beside the product name (AP-25).
+/// The partner-apps menu: the links in the waffle beside the product name.
 /// </summary>
 /// <remarks>
 /// Stored as ONE JSON value in SystemSettings rather than a table of its own. The list is always

@@ -75,9 +75,8 @@ export const cardActions: { key: string; Action: NonNullable<FrontendPlugin["Car
  * Contributions to named extension points, grouped by slot name.
  *
  * Core does not know what any of these names mean, which is the point: a plugin that owns a
- * surface reads its own slot and renders what it finds. The two entries that used to live here by
- * name (pipeline actions and step pickers) were core carrying one plugin's vocabulary so another
- * plugin could extend it.
+ * surface reads its own slot and renders what it finds. A slot named here (pipeline actions, say)
+ * would be core carrying one plugin's vocabulary so another plugin could extend it.
  */
 const slotContributionsByName = new Map<string, SlotEntry[]>();
 

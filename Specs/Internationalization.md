@@ -9,7 +9,7 @@ the only locale; adding one is now a translation job.
 plugin work in this effort (section 7 says what that defers and what it costs). The goal is that
 adding a locale later is a translation job rather than an architecture job.
 
-**Ticket:** AP-26, which asks for two different things: one spelling corrected now, and support for
+**Request:** two different things: one spelling corrected now, and support for
 other languages "designed later". This spec treats them as what they are - a defect and an
 architecture - and keeps them apart.
 
@@ -19,7 +19,7 @@ rule), `Specs/PluginSdk.md` and `Specs/FrontendPlugins.md` (the contract plugins
 
 ---
 
-## 1. What the ticket says
+## 1. The request
 
 > There is at least one instance of a British English spelling in the UI (colour). All the text
 > should default to being en-us and support for other languages designed later.
@@ -61,7 +61,7 @@ d.toLocaleDateString(undefined, { day: "numeric", month: "short" })
 
 No argument means *the browser's* locale. So the product already mixes dialects, and more visibly
 than a misspelled label: a reader whose browser is en-GB sees `16/10/2026` sitting next to en-US
-prose, and one in de-DE sees `16.10.2026`. The ticket's premise - that the text should "default to
+prose, and one in de-DE sees `16.10.2026`. The request's premise - that the text should "default to
 being en-us" - is already false for every date on every page, and nobody filed that.
 
 This is the finding that should shape the work. Spelling is a typo; formatting is a decision nobody

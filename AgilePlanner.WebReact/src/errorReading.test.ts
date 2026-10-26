@@ -5,11 +5,11 @@ import { describe, expect, it } from "vitest";
 /**
  * Every error is read through apiErrorMessage (Specs/Internationalization.md 8.3, step 1).
  *
- * An RTK Query rejection is `{ status, data }`, never an Error, and since the API moved to
- * ProblemDetails its `data` is an object. So `e instanceof Error ? e.message : ...` replaced the
- * server's message with a generic one, and reading `data` as a string handed React an object to
- * render, which crashes the page. apiError.ts is the one place that knows the shapes. Phase 5
- * teaches it error codes, which only reaches the screen if nothing reads an error around it.
+ * An RTK Query rejection is `{ status, data }`, never an Error, and with ProblemDetails its `data`
+ * is an object. So `e instanceof Error ? e.message : ...` replaces the server's message with a
+ * generic one, and reading `data` as a string hands React an object to render, which crashes the
+ * page. apiError.ts is the one place that knows the shapes, error codes included, and that only
+ * reaches the screen if nothing reads an error around it.
  */
 const READS_AROUND = /\binstanceof Error\s*\?|\bas \{\s*data\?:/;
 

@@ -8,7 +8,7 @@ describe("a card's color", () => {
     expect(cardColor({ color: "#C62828", typeColor: "#7E57C2" })).toBe("#C62828");
   });
 
-  /** An epic saved before it had a color comes back with "" as well as null. */
+  /** An empty color counts as none, whether it arrives as null, "" or not at all. */
   it("is its type's when it has none", () => {
     expect(cardColor({ color: null, typeColor: "#7E57C2" })).toBe("#7E57C2");
     expect(cardColor({ color: "", typeColor: "#7E57C2" })).toBe("#7E57C2");
@@ -29,15 +29,15 @@ describe("text over a color", () => {
 });
 
 /**
- * No page picks a color of its own for a card (AP-27).
+ * No page picks a color of its own for a card.
  *
  * The server sends each card its type's color, and every page shows that when the card has none.
- * Before, each page had its own default: epics were blue on the planning page and purple on the
- * timeline, and a milestone was amber on one page and grey on another. These catch the next one.
+ * A page with a default of its own drifts from the rest, until the same epic is one color on the
+ * planning page and another on the timeline. These catch such a default.
  */
 const SRC = import.meta.dirname;
 
-/** Comments removed and line numbers kept, so prose may describe the old defaults. */
+/** Comments removed and line numbers kept, so prose may quote a default. */
 const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, "")).replace(/\/\/[^\n]*/g, "");
 
@@ -88,9 +88,9 @@ describe("the app's card colors", () => {
     expect(found, `Use cardColor(card) from cardColors.ts:\n${found.join("\n")}`).toEqual([]);
   });
 
-  /** The rules themselves, against the lines this replaced, so a loosened pattern shows up here. */
-  it("catch each default this replaced", () => {
-    const old = [
+  /** The rules themselves, against an example of each kind of default, so a loosened pattern shows up here. */
+  it("catch each kind of default", () => {
+    const defaults = [
       'item.color ?? (item.type === CardType.ProgramEpic ? "#5E35B1" : "#1b6ec2");',
       "bgcolor: m.closed ? DONE_COLOR : m.color ?? MILESTONE_COLOR,",
       'value={color || "#7E57C2"}',
@@ -99,7 +99,7 @@ describe("the app's card colors", () => {
       'color={c.epicColor ? undefined : "primary"}',
       'barColor = item.type === CardType.Epic ? "#7E57C2" : base;',
     ];
-    expect(old.filter((line) => !RULES.some((r) => r.pattern.test(line)))).toEqual([]);
+    expect(defaults.filter((line) => !RULES.some((r) => r.pattern.test(line)))).toEqual([]);
 
     const fine = [
       "card.color || card.typeColor;",

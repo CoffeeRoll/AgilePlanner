@@ -22,12 +22,10 @@ public abstract class PlannerControllerBase : ControllerBase
     /// error's code and arguments as extensions beside its English detail (<see cref="ApiError"/>).
     /// </summary>
     /// <remarks>
-    /// It exists because the API used to answer a rejected request three different ways:
-    /// <c>BadRequest("a string")</c>, <c>BadRequest(ex.Message)</c>, and
-    /// <c>BadRequest(new { message, keys })</c>. Forty-one call sites, three shapes, and no
-    /// ProblemDetails anywhere, even though <c>AddProblemDetails()</c> was registered and
-    /// unhandled exceptions already produced it. A client could not write one error handler
-    /// (Specs/CodeQualityReview.md D2).
+    /// One shape, so a client can write one error handler (Specs/CodeQualityReview.md D2).
+    /// Refusals built by hand drift into several - <c>BadRequest("a string")</c>,
+    /// <c>BadRequest(ex.Message)</c>, <c>BadRequest(new { message, keys })</c> - and none of them
+    /// is the ProblemDetails that unhandled exceptions already produce.
     /// <para>
     /// There is deliberately no overload that takes a bare string. A refusal without a code is
     /// one the web client can only show in English (Specs/Internationalization.md 8.3), so the

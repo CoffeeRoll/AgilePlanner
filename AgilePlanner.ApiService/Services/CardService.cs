@@ -427,8 +427,8 @@ public class CardService(
             return cards;
         }
 
-        // Who deleted each of these, in one batched lookup over the audit trail - which has been
-        // recording exactly this since the universal-audit work and had no reader until now.
+        // Who deleted each of these, in one batched lookup over the audit trail, which records
+        // exactly this.
         var stamps = await _audit.LatestAsync(
             nameof(Card), AuditAction.Deleted, [.. cards.Select(c => c.Id)]);
 

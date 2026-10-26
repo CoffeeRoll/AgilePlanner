@@ -12,19 +12,18 @@ namespace AgilePlanner.Tests;
 /// Every deliberate rejection from this API has the same shape.
 /// </summary>
 /// <remarks>
-/// It did not. The controllers answered a bad request three ways - a bare string, an exception's
-/// message, and an anonymous object - across 41 call sites, with no ProblemDetails anywhere, even
-/// though `AddProblemDetails()` was registered and unhandled exceptions already produced it
-/// (Specs/CodeQualityReview.md D2). A client integrating against this could not write one error
-/// handler, and the SPA's own `apiErrorMessage` had to guess.
+/// One shape, so a client can write one error handler (Specs/CodeQualityReview.md D2). Refusals
+/// built by hand drift into several - a bare string, an exception's message, an anonymous object -
+/// none of which is the ProblemDetails that unhandled exceptions already produce, and the SPA's
+/// own `apiErrorMessage` is left to guess.
 ///
 /// Three things are pinned here. The first is that the helpers produce RFC 7807 with a code. The
 /// other two are structural, and they are the ones that decay. `BadRequest("...")` is shorter to
 /// type than `Invalid(...)` and looks perfectly reasonable in review, so the next rejection added to
-/// a controller will be the old shape unless something objects. And one layer down, a rule written
-/// the way services wrote them before codes, as an InvalidOperationException with a message, now
-/// reaches the client as a 500, since no controller catches it any more (Specs/Internationalization.md
-/// 8.3, step 7).
+/// a controller will be a bare BadRequest unless something objects. And one layer down, a rule
+/// written as an InvalidOperationException with a message, rather than an ApiErrorException with
+/// a code, reaches the client as a 500, since no controller catches it
+/// (Specs/Internationalization.md 8.3, step 7).
 /// </remarks>
 public class ErrorShapeTests
 {
@@ -216,11 +215,11 @@ public class ErrorShapeTests
     /// Scanning IL rather than source because source scanning is the kind of guard that passes by
     /// finding nothing: a moved file or a renamed directory and it silently checks zero methods.
     ///
-    /// Nearly every action here is <c>async</c>, and that nearly made this guard useless. An async
+    /// Nearly every action here is <c>async</c>, so the method's own IL is not enough. An async
     /// method's own IL only builds and starts a state machine; the code you wrote lives in the
-    /// <c>MoveNext</c> of a compiler-generated nested type. Scanning the method alone found nothing
-    /// and passed - which is exactly the failure section 1.4 of CodeStandards describes, and it was
-    /// caught by reintroducing a <c>BadRequest</c> on purpose and watching this stay green.
+    /// <c>MoveNext</c> of a compiler-generated nested type. Scanning the method alone finds nothing
+    /// and passes - exactly the failure section 1.4 of CodeStandards describes, which shows only
+    /// when a <c>BadRequest</c> is reintroduced on purpose and the guard stays green.
     /// </remarks>
     private static bool UsesBadRequest(MethodInfo method)
     {

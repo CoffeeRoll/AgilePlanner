@@ -17,10 +17,9 @@ import PluginSettingsForm from "./PluginSettingsForm";
 /**
  * One plugin's settings, opened from the gear on its row in the plugin list.
  *
- * This replaced a top-level "Plugin settings" tab, which existed because the forms had previously
- * been rendered inline in every row and made the list unreadable. A dialog keeps that fix while
- * putting the settings back where the plugin is: the row stays one line, and configuring a plugin
- * no longer means finding it a second time in a different list.
+ * A dialog rather than forms inline in every row, which make the list unreadable, or a tab of
+ * their own, which means finding the plugin a second time in a different list. The row stays one
+ * line, and the settings stay where the plugin is.
  *
  * The query is keyed by plugin name and only runs while the dialog is open, so the list still costs
  * one request rather than one per plugin.

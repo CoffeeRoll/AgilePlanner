@@ -9,7 +9,7 @@ namespace AgilePlanner.ApiService.Services;
 /// <summary>
 /// Per-request memo of the full project table, keyed by id - parent-chain resolution
 /// (archive-delete inheritance, cycle checks) needs the whole graph, and several code paths
-/// used to each load it separately within one request. Scoped, so it can never go stale
+/// need it within one request. Scoped, so it can never go stale
 /// across requests; within a request the entries are the DbContext's tracked instances, so
 /// same-request mutations stay visible.
 /// </summary>

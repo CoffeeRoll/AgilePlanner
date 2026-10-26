@@ -653,7 +653,7 @@ export default function ProjectSettingsPage() {
       {tab === 4 && <CardTypesSettings projectId={projectId} onError={(m) => setError(m)} />}
 
       {/* Notices for people viewing THIS project, shown below the navigation bar and marked with
-          the project key so a reader can tell them from instance-wide ones (AP-24). The same
+          the project key so a reader can tell them from instance-wide ones. The same
           component serves System settings; it only needs to be told the scope. */}
       {tab === 5 && <BannerSettings projectId={projectId} />}
 

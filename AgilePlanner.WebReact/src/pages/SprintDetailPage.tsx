@@ -45,8 +45,8 @@ const fmtDate = (d?: string | null) => (d ? formatDate(parseDay(d)) : null);
 
 /**
  * One sprint, at its own URL: its progress, its lifecycle actions, and its contents as a
- * filterable list. The route is the point - a sprint used to live in component state, so there was
- * no way to link to one even though every card inside it has a ref.
+ * filterable list. The route is the point: every card inside a sprint has a ref, and the sprint
+ * needs an address too, to be linked to.
  */
 export default function SprintDetailPage() {
   const { projectId: projectIdParam, sprintId: sprintIdParam } = useParams();

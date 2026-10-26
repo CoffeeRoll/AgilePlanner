@@ -1,5 +1,5 @@
 /**
- * System banners: the strip of notices below the navigation bar (AP-24).
+ * System banners: the strip of notices below the navigation bar.
  */
 
 /**

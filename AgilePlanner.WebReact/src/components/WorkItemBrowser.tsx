@@ -256,7 +256,7 @@ export default function WorkItemBrowser({
   );
 }
 
-/** One row. Completed items read as struck-through, matching the board and the old sprint list. */
+/** One row. Completed items read as struck-through, matching the board. */
 function WorkItemRow({
   card: c,
   onOpen,

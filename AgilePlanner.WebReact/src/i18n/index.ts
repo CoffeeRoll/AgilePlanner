@@ -12,8 +12,7 @@ import { PSEUDO_LOCALE, pseudoEnabled, pseudoizeCatalog } from "./pseudo";
  *
  * Everything locale-sensitive reads it from here: text through `t`, dates through `formatDate`,
  * and the page's `lang` attribute through the listener below. One owner is what keeps them from
- * disagreeing. Text in one language beside dates in another is the bug this work started from
- * (Specs/Internationalization.md 2.2).
+ * disagreeing: text in one language beside dates in another (Specs/Internationalization.md 2.2).
  *
  * This module holds the locale. LocaleGate chooses it.
  *

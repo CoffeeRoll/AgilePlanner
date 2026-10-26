@@ -12,9 +12,9 @@ namespace AgilePlanner.ApiService.Resources;
 /// </summary>
 /// <remarks>
 /// A directory NAME, not a path, so a directory can be referenced wherever it happens to sit and
-/// nothing ever has to be moved to match a convention. That is what lets the old flat layout
-/// (<c>&lt;id&gt;/</c>) and the versioned one (<c>&lt;id&gt;@&lt;version&gt;/</c>) coexist with no
-/// migration step.
+/// nothing ever has to be moved to match a convention. That is what lets a flat layout
+/// (<c>&lt;id&gt;/</c>), which an existing install may still have, and the versioned one
+/// (<c>&lt;id&gt;@&lt;version&gt;/</c>) coexist with no migration step.
 /// </remarks>
 public sealed record PluginVersionRef(string Dir, string? Version);
 

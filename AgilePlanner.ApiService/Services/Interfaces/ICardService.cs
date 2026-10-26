@@ -56,9 +56,8 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// deleted.
         /// </summary>
         /// <remarks>
-        /// This is the recovery the project settings page has always promised ("Archive
-        /// (recoverable)") and the delete dialog has always named ("recoverable from the Archive
-        /// page"), and which until now did not exist anywhere in the codebase.
+        /// This is the recovery the project settings page promises ("Archive (recoverable)") and
+        /// the delete dialog names ("recoverable from the Archive page").
         /// </remarks>
         Task<CardDto?> RestoreAsync(long id);
         Task<IReadOnlyList<CardDto>> GetBySprintAsync(long sprintId);

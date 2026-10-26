@@ -48,8 +48,8 @@ public class ProjectKeysTests
     [Fact]
     public void ATakenKeyGetsTheFirstFreeNumber()
     {
-        // The behaviour that prompted all this: it happens even when the key was typed by hand,
-        // and until now nothing said so.
+        // It happens even when the key was typed by hand, which is why the create dialog shows
+        // the key a project will actually get.
         Assert.Equal("AGP2", ProjectKeys.NextAvailable("AGP", ["AGP"]));
         Assert.Equal("AGP4", ProjectKeys.NextAvailable("AGP", ["AGP", "AGP2", "AGP3"]));
     }

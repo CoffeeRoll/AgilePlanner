@@ -48,7 +48,7 @@ describe("hasUnsavedChanges", () => {
   });
 
   it("is false for an untouched draft of provider entries", () => {
-    // THE REGRESSION THIS EXISTS FOR. The stored entry carries a resolved address and the draft
+    // THE CASE THIS EXISTS FOR. The stored entry carries a resolved address and the draft
     // carries null, so a naive comparison calls it dirty the moment the page loads and the save
     // button never settles.
     const server = [stored({ provider: "Gitea", url: "https://gitea.example.test" })];

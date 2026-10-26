@@ -138,7 +138,7 @@ public class PluginInstallController(
         var found = await _catalog.FindAsync(request.PackageId, request.Version, ct);
         if (found is null)
         {
-            // The "installed = false" this used to carry said nothing the 400 did not.
+            // The error alone: an "installed = false" beside it would say nothing the 400 does not.
             return Invalid(request.Version is null
                 ? PluginErrors.NotInCatalog(request.PackageId)
                 : PluginErrors.VersionNotInCatalog(request.PackageId, request.Version));
@@ -178,9 +178,9 @@ public class PluginInstallController(
     /// this package.
     /// </summary>
     private string? InstalledVersion(string packageId) =>
-        // Matched on the ASSEMBLY name, not the folder name. A plugin directory now carries its
-        // version (Specs/PluginActivation.md), so the folder is no longer called after the package;
-        // the assembly inside it always is.
+        // Matched on the ASSEMBLY name, not the folder name. A plugin directory carries its
+        // version (Specs/PluginActivation.md), so the folder is not named after the package; the
+        // assembly inside it always is.
         VersionIn(PluginCatalog.Plugins
             .FirstOrDefault(p => string.Equals(p.AssemblyName, packageId, StringComparison.OrdinalIgnoreCase))
             ?.Directory, packageId);
@@ -191,7 +191,7 @@ public class PluginInstallController(
     /// </summary>
     private string? DiskVersion(string packageId) =>
         // Asks the installer where the plugin is rather than composing the path, because which
-        // directory is live is now a fact recorded in the pointer file, not a naming convention.
+        // directory is live is a fact recorded in the pointer file, not a naming convention.
         VersionIn(_installer.ActiveDirectoryOf(packageId), packageId);
 
     /// <summary>
@@ -233,17 +233,17 @@ public class PluginInstallController(
     /// The package ids of the plugins currently loaded into this process.
     /// </summary>
     /// <remarks>
-    /// From the ASSEMBLY name, never from the directory name. A plugin directory is now
-    /// <c>&lt;id&gt;@&lt;version&gt;</c> (Specs/PluginActivation.md), so the folder is no longer
-    /// called after the package and the assembly inside it always is. Reading the folder here
-    /// yielded ids like <c>AgilePlanner.Plugins.Jenkins@1.2.0</c>, which match no package id at
-    /// all - so every installed plugin compared as not-loaded and the Plugins page said a restart
-    /// was needed forever.
+    /// From the ASSEMBLY name, never from the directory name. A plugin directory is
+    /// <c>&lt;id&gt;@&lt;version&gt;</c> (Specs/PluginActivation.md), so the folder is not named
+    /// after the package and the assembly inside it always is. Reading the folder here would
+    /// yield ids like <c>AgilePlanner.Plugins.Jenkins@1.2.0</c>, which match no package id at
+    /// all - so every installed plugin would compare as not-loaded and the Plugins page would say
+    /// a restart was needed forever.
     ///
     /// <para>
     /// A named function rather than a LINQ chain inside <see cref="Available"/> so the choice of
-    /// source is testable without a controller, a database, and the static plugin catalog. It went
-    /// wrong silently precisely because both strings are on <see cref="LoadedPlugin"/> and the
+    /// source is testable without a controller, a database, and the static plugin catalog. The
+    /// wrong choice fails silently, because both strings are on <see cref="LoadedPlugin"/> and the
     /// wrong one still looks like an identifier.
     /// </para>
     /// </remarks>
@@ -257,9 +257,9 @@ public class PluginInstallController(
     /// what is loaded the same version as what is on disk.
     /// </summary>
     /// <remarks>
-    /// Every field is keyed by PACKAGE ID. Stated in the type because the defect this replaced was
-    /// precisely a vocabulary mismatch - directory names compared against package ids, which never
-    /// matched and left the restart banner permanently on.
+    /// Every field is keyed by PACKAGE ID. Stated in the type because the easy mistake is a
+    /// vocabulary mismatch: directory names compared against package ids never match, and leave
+    /// the restart banner permanently on.
     /// </remarks>
     internal sealed record PluginLiveness(
         string PackageId,

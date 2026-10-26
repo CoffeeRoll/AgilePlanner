@@ -65,8 +65,8 @@ namespace AgilePlanner.Dtos.Planner
         public bool IsDismissible { get; set; }
 
         // NO SortOrder, deliberately. Position is owned by the drag-and-drop ordering and changed
-        // only through ReorderBannersDto. If saving carried a position, an editor that no longer
-        // shows the field would send whatever it defaulted to and silently move the banner every
+        // only through ReorderBannersDto. If saving carried a position, an editor that does not
+        // show the field would send whatever it defaulted to and silently move the banner every
         // time somebody fixed a typo.
     }
 

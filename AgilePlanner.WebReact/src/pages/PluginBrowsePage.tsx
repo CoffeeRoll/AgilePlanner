@@ -23,10 +23,10 @@ type Filter = "all" | "available" | "installed" | "updates";
 /**
  * Browsing and installing plugins, on a page of its own.
  *
- * This began as a section inside System settings -> Plugins, which was fine for five plugins and
- * wrong for a catalog: browsing is a task you arrive at wanting to look around, and it was sharing
- * a tab with the on/off switches and capability approvals for what is already installed. A page
- * also gives searching and filtering somewhere to live without crowding that tab further.
+ * A page rather than a section of System settings -> Plugins: browsing a catalog is a task you
+ * arrive at wanting to look around, and does not belong in a tab with the on/off switches and
+ * capability approvals for what is already installed. A page also gives searching and filtering
+ * somewhere to live without crowding that tab.
  *
  * System administrators only, like everything it calls. The check here is presentation - the
  * endpoints enforce it - but a page that renders empty and unexplained is its own kind of bug.

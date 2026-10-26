@@ -4,7 +4,7 @@ import { i18n } from "./i18n";
 
 describe("apiErrorMessage", () => {
   it("reads ProblemDetails.detail - the thing that says what happened to THIS request", () => {
-    // The shape a plugin refusal arrives in. Discarding it is what turned a precise 403 into
+    // The shape a plugin refusal arrives in. Discarding it turns a precise 403 into
     // "Something went wrong."
     const rejection = {
       status: 403,

@@ -7,9 +7,8 @@ import { enUS } from "./locales/en-US";
 /**
  * Text a user reads goes through `t` (Specs/Internationalization.md 8.1).
  *
- * Every source file is held to that. Phase 4 moved the interface a feature at a time, behind a
- * list of files still to do; the list emptied when the last feature moved and went with it, so
- * there is nowhere left to park a file that is not ready.
+ * Every source file is held to that, with no list of exceptions, so there is nowhere to park a
+ * file that is not ready.
  *
  * Read with the TypeScript parser rather than a line at a time. The spelling guard can live with
  * an approximation, because a miss there costs one misspelling. A false alarm here costs more: a

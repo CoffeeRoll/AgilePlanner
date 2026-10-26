@@ -32,7 +32,7 @@ export interface ProgramTimelineItemDto {
   type: CardType;
   /** The card's own color; null means its type's. */
   color?: string | null;
-  /** The type's color, as the server sends it (AP-27). */
+  /** The type's color, as the server sends it. */
   typeColor: string;
   startDate?: string | null;
   dueDate?: string | null;

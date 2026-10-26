@@ -6,13 +6,12 @@ using AgilePlanner.Dtos.Planner;
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// The server is the one source of a card's color (AP-27).
+/// The server is the one source of a card's color.
 /// </summary>
 /// <remarks>
-/// Each page of the web client used to pick its own color for a card that had none: an epic was the
-/// theme's blue on the planning page and purple on the timeline, and blue also read as the Feature
-/// type. Now every card carries its type's color, the client shows the card's own color or else
-/// that one, and these pin what it is sent.
+/// Every card carries its type's color, and the web client shows the card's own color or else
+/// that one, with no default of its own: a page that kept one would drift from the rest. These
+/// pin what the client is sent.
 /// </remarks>
 public class CardColorTests : IDisposable
 {

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// System banners (AP-24), and the two things about them that are easy to get quietly wrong.
+/// System banners, and the two things about them that are easy to get quietly wrong.
 /// </summary>
 /// <remarks>
 /// A banner is the one piece of administrator-authored content that renders on EVERY page for

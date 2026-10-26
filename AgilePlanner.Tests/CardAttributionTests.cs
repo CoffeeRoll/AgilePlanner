@@ -10,16 +10,15 @@ namespace AgilePlanner.Tests;
 /// Who raised a work item, and the fact that nothing can change it afterwards.
 /// </summary>
 /// <remarks>
-/// It used to be editable: <c>UpdateCardDto</c> carried a creator name and the card editor rendered
-/// it as a picker of project members. That is worse than having no record at all. A field labelled
-/// "Created by" reads as provenance - the thing you consult when you want to know who asked for
-/// something - and one that anybody with edit rights can reassign cannot answer that question while
-/// still looking like it does.
+/// An editable creator would be worse than having no record at all. A field labelled "Created
+/// by" reads as provenance - the thing you consult when you want to know who asked for
+/// something - and one that anybody with edit rights can reassign cannot answer that question
+/// while still looking like it does.
 ///
-/// The change is a removal, and removals are the easy thing to undo by accident: re-adding the
-/// property to the DTO is a one-line edit that would silently restore the old behaviour, because
-/// <c>UpdateAsync</c> maps what it is given. So this pins both halves - the behaviour, and the
-/// absence of the field that used to drive it.
+/// An absence is the easy thing to undo by accident: adding a creator to the update DTO is a
+/// one-line edit that would silently make it editable, because <c>UpdateAsync</c> maps what it is
+/// given. So this pins both halves - the behaviour, and the absence of the field that would drive
+/// it.
 /// </remarks>
 public class CardAttributionTests : IDisposable
 {
@@ -90,8 +89,8 @@ public class CardAttributionTests : IDisposable
 
     /// <summary>
     /// The structural half. <c>UpdateAsync</c> applies what the DTO carries, so the property's
-    /// absence IS the enforcement: adding it back would restore the old behaviour with no other
-    /// change and nothing else would fail.
+    /// absence IS the enforcement: adding one would make the creator editable with no other
+    /// change, and nothing else would fail.
     /// </summary>
     [Fact]
     public void The_update_contract_has_no_way_to_express_a_creator()

@@ -23,8 +23,8 @@ public partial class BannerService(
     IMapper _mapper) : IBannerService
 {
     /// <summary>
-    /// Segments per banner. NOT a product limit - the ticket is explicit that the number of
-    /// BANNERS is uncapped - but a banner of ten thousand runs is a rendering accident rather
+    /// Segments per banner. NOT a product limit - the number of BANNERS is deliberately
+    /// uncapped - but a banner of ten thousand runs is a rendering accident rather
     /// than a message, and the strip still has to lay out on a phone.
     /// </summary>
     private const int MaxSegments = 50;

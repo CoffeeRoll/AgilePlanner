@@ -3,11 +3,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Every page of a project lives under /projects/:projectId (AP-29).
+ * Every page of a project lives under /projects/:projectId.
  *
- * The board was the exception, at /boards/:boardId: the one project page whose URL named no
- * project, so it read differently from its neighbors and the shell had to fetch the board to know
- * which project's menu to show. These hold the rule for the next page too.
+ * The URL alone then names the project, so the shell can show that project's menu without
+ * fetching anything first, and every project page reads the same way. These hold the rule for
+ * new pages.
  */
 const SRC = import.meta.dirname;
 const app = readFileSync(join(SRC, "App.tsx"), "utf8");
@@ -15,7 +15,7 @@ const app = readFileSync(join(SRC, "App.tsx"), "utf8");
 /** Pages that belong to the app rather than to one project. */
 const APP_PAGES = new Set(["/", "/projects", "/search", "/cards/:cardRef", "/profile", "/system", "/system/plugins", "*"]);
 
-/** Comments removed and line numbers kept, so a file may name the old address in prose. */
+/** Comments removed and line numbers kept, so prose may mention /boards/. */
 const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, "")).replace(/\/\/[^\n]*/g, "");
 
@@ -43,8 +43,8 @@ describe("the app's routes", () => {
     expect(app).toContain('path="/projects/:projectId/board"');
   });
 
-  /** A link built by hand to the old address would now land on the catch-all and go home. */
-  it("link nowhere at the board's old address", () => {
+  /** There is no /boards/ route, so a link built by hand to one lands on the catch-all and goes home. */
+  it("link nowhere under /boards/", () => {
     const old = sourceFiles(SRC).flatMap((file) =>
       stripComments(readFileSync(file, "utf8"))
         .split(/\r?\n/)

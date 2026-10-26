@@ -14,10 +14,10 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { useTranslation } from "react-i18next";import { useGetPartnerAppsQuery } from "../store/api";
 
 /**
- * The waffle beside the product name: the other apps this deployment is wired to (AP-25).
+ * The waffle beside the product name: the other apps this deployment is wired to.
  *
- * The problem it solves is discoverability. Before this, the only route to Gitea or the wiki was
- * knowing they existed or finding a link somebody had pasted into a ticket.
+ * The problem it solves is discoverability. Without it, the only route to Gitea or the wiki is
+ * knowing they exist or finding a link somebody pasted into a ticket.
  *
  * RENDERS NOTHING WHEN THE MENU IS EMPTY. A waffle that opens onto a blank list is worse than no
  * waffle: it reads as a broken feature rather than an unconfigured one, and until a system

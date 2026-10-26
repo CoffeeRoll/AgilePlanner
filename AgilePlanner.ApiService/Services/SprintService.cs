@@ -84,9 +84,9 @@ public class SprintService(
     {
         var sprints = await _sprintRepository.GetByProjectAsync(projectId);
 
-        // One grouped query for every sprint's contents. The browse list used to fetch each
-        // sprint's cards separately to draw its progress bar - a project with 26 sprints issued 27
-        // requests and pulled every card of every sprint it had ever run.
+        // One grouped query for every sprint's contents. Fetching each sprint's cards separately
+        // to draw its progress bar would cost a request per sprint and pull every card of every
+        // sprint the project has ever run.
         var rollups = await _cardRepository.GetSprintRollupsAsync(projectId);
 
         return sprints.Select(s =>

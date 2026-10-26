@@ -182,8 +182,8 @@ public partial class Program
         // SDK-facing IResourceGraph (the subject-agnostic surface feature plugins consume).
         builder.Services.AddScoped<ResourceService>();
         builder.Services.AddScoped<IResourceService>(sp => sp.GetRequiredService<ResourceService>());
-        // IResourceGraph is now what IPluginData's Graph area calls THROUGH, after authorizing.
-        // Still injectable directly for out-of-tree plugins mid-migration - see its [Obsolete].
+        // IResourceGraph is what IPluginData's Graph area calls THROUGH, after authorizing. Still
+        // injectable directly for out-of-tree plugins not yet on IPluginData - see its [Obsolete].
 #pragma warning disable CS0618
         builder.Services.AddScoped<IResourceGraph>(sp => sp.GetRequiredService<ResourceService>());
 #pragma warning restore CS0618
@@ -319,8 +319,8 @@ public partial class Program
         // OpenAPI and Swagger UI in EVERY environment, not just development
         // (Specs/CodeQualityReview.md B4).
         //
-        // A deployed instance used to expose no machine-readable contract at all, so an
-        // integrator's only options were to read the TypeScript client or the controllers. What is
+        // Without it, a deployed instance exposes no machine-readable contract at all, and an
+        // integrator's only options are reading the TypeScript client or the controllers. What is
         // published here is a description of endpoints that are already authenticated: it lists
         // routes and shapes, not data, and every one of them still refuses an unauthorized caller.
         // Withholding it protects nothing and costs the first afternoon of anyone building against

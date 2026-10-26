@@ -39,9 +39,8 @@ public static class PluginLoader
         // The INSTALL directory is read from its pointer file rather than by listing directories
         // (Specs/PluginActivation.md). The pointer names which directory is live for each plugin,
         // which is what allows a directory to carry its version - and what makes every other
-        // directory in there invisible. That removes the old hazard where a leftover holding one
-        // stray assembly could shadow the copy that shipped in the image: an unreferenced directory
-        // is now simply not looked at.
+        // directory in there invisible. So a leftover holding one stray assembly cannot shadow the
+        // copy that shipped in the image: an unreferenced directory is simply not looked at.
         if (!string.IsNullOrWhiteSpace(configured) && Directory.Exists(configured))
         {
             var state = PluginState.ReadOrAdopt(configured!, out _, logger);
@@ -89,7 +88,7 @@ public static class PluginLoader
                 // Only a SUCCESSFUL load claims the name. An installed copy that fails - a partial
                 // download, a build against a contract this host no longer provides - must not
                 // shadow the working one that shipped in the image. Marking the name before
-                // trying meant one bad install made a plugin disappear entirely.
+                // trying would let one bad install make a plugin disappear entirely.
                 if (LoadPlugin(builder, pluginDir, name, logger))
                 {
                     seen.Add(name);
