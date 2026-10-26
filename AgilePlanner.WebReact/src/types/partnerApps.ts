@@ -1,5 +1,5 @@
 /**
- * The partner-apps menu: the waffle beside the product name (AP-25).
+ * The partner-apps menu: the waffle beside the product name.
  */
 
 import type { MessageDto } from "./messages";

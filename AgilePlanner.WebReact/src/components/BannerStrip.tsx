@@ -20,7 +20,7 @@ import type { BannerDto, BannerSegmentDto } from "../types";
 
 /**
  * The strip of system notices, rendered inside the fixed top bar so it sits directly beneath the
- * navigation bar and spans the full width (AP-24).
+ * navigation bar and spans the full width.
  *
  * Because the bar is `position: fixed`, everything below it is cleared by spacers rather than by
  * document flow. A strip that changes height - banners are added, and dismissed ones vanish -

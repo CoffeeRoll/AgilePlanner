@@ -10,9 +10,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // AP-27: Epic was blue, too close to Feature; it takes purple and Program Epic a
-            // deeper purple. The client reads built-in colors from code, so these rows only
-            // keep the table in step with it.
+            // Epic purple, so it cannot be mistaken for Feature's blue, and Program Epic a deeper
+            // purple. The server reads built-in types from code, so these rows only keep the
+            // table in step with it.
             migrationBuilder.UpdateData(
                 table: "CardTypeDefinitions",
                 keyColumn: "Id",

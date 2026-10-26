@@ -51,7 +51,7 @@ public sealed class CardTypeInfo
     public string Name { get; init; } = string.Empty;
 
     /// <summary>
-    /// The type's color as a hex string, and the one source of it (AP-27). Sent with every card
+    /// The type's color as a hex string, and the one source of it. Sent with every card
     /// as TypeColor, and the color any card of the type shows when it has none of its own: its
     /// chip, its timeline bar or marker, the tag on cards under an epic. The web client keeps no
     /// palette of its own, so a type looks the same on every page.

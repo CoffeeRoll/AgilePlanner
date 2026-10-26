@@ -89,7 +89,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           >
             <MenuIcon />
           </IconButton>
-          {/* Other apps this deployment is wired to (AP-25). Renders nothing until a system
+          {/* Other apps this deployment is wired to. Renders nothing until a system
               administrator has configured some. */}
           <PartnerAppsMenu />
           <Stack
@@ -126,7 +126,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <UserMenu />
         </Toolbar>
         {/* Directly below the navigation bar and spanning the full width, because it is
-            inside the bar rather than beside the content (AP-24). */}
+            inside the bar rather than beside the content. */}
         <BannerStrip onHeightChange={setBannerHeight} />
       </AppBar>
 

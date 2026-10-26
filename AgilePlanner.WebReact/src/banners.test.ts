@@ -16,7 +16,7 @@ import {
 import type { BannerDto, BannerSegmentDto } from "./types";
 
 /**
- * Banner rendering decisions (AP-24).
+ * Banner rendering decisions.
  *
  * The server decides what a banner may contain and refuses the rest; this covers the half that
  * happens afterwards, in the browser, where the same value can still be rendered two different

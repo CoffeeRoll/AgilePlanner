@@ -84,7 +84,7 @@ public class ControllerAuthorizationTests : IDisposable
         ["PartnerAppsController.Get"] =
             "The waffle menu, which every signed-in user needs in order to navigate. It discloses " +
             "the addresses of the apps this deployment is wired to, which anybody who uses them " +
-            "already knows - and hiding them is the problem AP-25 exists to fix. It returns only " +
+            "already knows - and the menu exists so that people can find them. It returns only " +
             "entries that are switched ON and currently resolve; the full list, the disabled ones " +
             "and the reasons are behind GetForAdmin, which is system-admin only.",
 

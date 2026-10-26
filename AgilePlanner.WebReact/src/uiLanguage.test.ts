@@ -7,14 +7,13 @@ import { enUS } from "./i18n/locales/en-US";
 /**
  * The UI is written in en-US (Specs/CodeStandards.md 4.4, Specs/Internationalization.md).
  *
- * This exists because the rule cannot be enforced by reading. Four British spellings reached the
- * product through a review that was looking at the code, and the one in the ticket was a form
- * label - the single most visible kind of string there is.
+ * This exists because the rule cannot be enforced by reading: a British spelling slips past a
+ * review that is looking at the code, and lands in a form label, the most visible kind of string
+ * there is.
  *
  * Scoped to text a USER sees: string literals and JSX text. Deliberately not comments, not
- * identifiers and not log messages, which is both what was asked for and what keeps this from
- * becoming the kind of check people disable. `let cancelled = false` is a fine variable name; a
- * button reading "Cancelled" is not.
+ * identifiers and not log messages, which keeps this from becoming the kind of check people
+ * disable. `let cancelled = false` is a fine variable name; a button reading "Cancelled" is not.
  *
  * And the en-US catalog, which is where that text goes as it moves behind `t`
  * (Specs/Internationalization.md 8). A guard that read only source files would check less with

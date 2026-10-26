@@ -53,7 +53,7 @@ const BLANK: SaveBannerDto = {
 };
 
 /**
- * Banners: notices shown beneath the navigation bar (AP-24).
+ * Banners: notices shown beneath the navigation bar.
  *
  * One component for both scopes. Pass a `projectId` for a project's banners, or nothing for the
  * instance-wide ones. The two differ only in which routes they call and who may call them; the

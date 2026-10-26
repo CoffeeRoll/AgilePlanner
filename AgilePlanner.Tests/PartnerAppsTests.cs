@@ -7,7 +7,7 @@ using Microsoft.Extensions.Configuration;
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// The partner-apps menu (AP-25), and the one idea it turns on.
+/// The partner-apps menu, and the one idea it turns on.
 /// </summary>
 /// <remarks>
 /// An entry points at a partner app in one of two ways: a url somebody TYPED, or a provider the

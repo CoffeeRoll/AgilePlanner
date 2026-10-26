@@ -28,7 +28,7 @@ import type { SavePartnerAppDto } from "../types";
 const FROM_DEPLOYMENT = "__deployment__";
 
 /**
- * The partner-apps menu, as system administrators configure it (AP-25).
+ * The partner-apps menu, as system administrators configure it.
  *
  * EDITED AS A DRAFT AND SAVED AS A WHOLE, which is unlike the banners page next door. That is not
  * inconsistency for its own sake: the menu is stored as one settings value whose order IS the order

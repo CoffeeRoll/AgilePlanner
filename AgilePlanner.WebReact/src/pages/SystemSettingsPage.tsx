@@ -112,9 +112,9 @@ export default function SystemSettingsPage() {
           on lives inside it, and a tab that only appears once the thing is enabled leaves nowhere
           to enable it from (Specs/Telemetry.md section 11). */}
       {tab === 3 && <SystemHealthSettings />}
-      {/* Notices shown to every user beneath the navigation bar (AP-24). */}
+      {/* Notices shown to every user beneath the navigation bar. */}
       {tab === 4 && <BannerSettings />}
-      {/* The waffle menu's links (AP-25). System administrators only, as the ticket asks. */}
+      {/* The waffle menu's links. System administrators only: every user sees the same menu. */}
       {tab === 5 && <PartnerAppsSettings />}
     </Box>
   );

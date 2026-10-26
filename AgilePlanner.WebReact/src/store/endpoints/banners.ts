@@ -1,5 +1,5 @@
 /**
- * System banners (AP-24).
+ * System banners.
  *
  * Two audiences on one resource. Every signed-in user reads `visible`, which is the ACTIVE
  * banners; administrators read the full list, which includes the inactive ones.

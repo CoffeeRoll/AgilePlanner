@@ -1,5 +1,5 @@
 /**
- * Banner display decisions, kept out of the component so they can be tested (AP-24).
+ * Banner display decisions, kept out of the component so they can be tested.
  *
  * The server decides what a banner MAY contain; this decides how a permitted value is rendered.
  * The two are different jobs and only one of them needs a browser.

@@ -1,5 +1,5 @@
 /**
- * The partner-apps menu (AP-25).
+ * The partner-apps menu.
  *
  * Two audiences on one resource. Every signed-in user reads the menu, and gets only entries that
  * are switched on and currently resolve; the administration read returns everything, including the

@@ -9,13 +9,13 @@ using System.Threading.Tasks;
 namespace AgilePlanner.ApiService.Controllers;
 
 /// <summary>
-/// The partner-apps menu: the waffle beside the product name (AP-25).
+/// The partner-apps menu: the waffle beside the product name.
 /// </summary>
 /// <remarks>
-/// Two audiences again. Every signed-in user reads <c>GET /</c> to draw the menu, and gets only the
-/// entries that are switched on and currently have somewhere to go. The administration routes
-/// return everything, including the entries that cannot be shown and the reason, and are
-/// system-admin only as the ticket asks.
+/// Two audiences, as with banners. Every signed-in user reads <c>GET /</c> to draw the menu, and
+/// gets only the entries that are switched on and currently have somewhere to go. The
+/// administration routes return everything, including the entries that cannot be shown and the
+/// reason, and are system-admin only, since every user on the instance sees the same menu.
 /// </remarks>
 [ApiController]
 [Authorize]
@@ -28,7 +28,7 @@ public class PartnerAppsController(PartnerAppsStore store) : PlannerControllerBa
     /// <remarks>
     /// Open to every signed-in user, and it discloses nothing a gate would protect: these are the
     /// addresses of the apps this deployment is wired to, which anybody who uses them already
-    /// knows. Hiding them is the problem the ticket exists to fix.
+    /// knows. Making them easy to find is what the menu is for.
     /// </remarks>
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct) =>

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace AgilePlanner.Dtos.Account
 {
     /// <summary>
-    /// One entry in the partner-apps menu (AP-25).
+    /// One entry in the partner-apps menu.
     /// </summary>
     /// <remarks>
     /// An entry points at a partner app in one of two ways, and never both. A LITERAL url, for
