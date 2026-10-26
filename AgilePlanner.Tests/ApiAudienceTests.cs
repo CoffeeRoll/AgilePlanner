@@ -8,13 +8,13 @@ namespace AgilePlanner.Tests;
 /// The audience the API validates tokens against.
 /// </summary>
 /// <remarks>
-/// Until the pre-release review this was Keycloak's built-in "account"
-/// (Specs/CodeQualityReview.md A1). Every token the realm issues carries that value, including
-/// tokens minted for the companion services' own confidential clients (Gitea, Wiki.js, Jenkins,
-/// ArtifactKeeper), so validating it proved only that the caller had signed in somewhere in the
-/// realm. It was not a boundary between the planner and the things deployed beside it.
+/// Not Keycloak's built-in "account" (Specs/CodeQualityReview.md A1). Every token the realm
+/// issues carries that value, including tokens minted for the companion services' own
+/// confidential clients (Gitea, Wiki.js, Jenkins, ArtifactKeeper), so validating it proves only
+/// that the caller signed in somewhere in the realm. It is no boundary between the planner and
+/// the things deployed beside it.
 ///
-/// What makes this worth a test rather than just a commit: reverting it is a one-word edit that
+/// What makes this worth a test: switching back to "account" is a one-word edit that
 /// looks like a simplification, and nothing else in the suite would notice. The API would keep
 /// working perfectly for every legitimate caller.
 /// </remarks>

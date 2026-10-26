@@ -64,7 +64,7 @@ public class PluginInstallerTests
 
             // The loader finds a plugin by asking the pointer which directory is live and then
             // loading <that directory>/<packageId>.dll, so this is the contract between installing
-            // and loading. The directory's NAME is no longer part of it.
+            // and loading. The directory's NAME is not part of it.
             var installed = NewInstaller(dir).ActiveDirectoryOf("AgilePlanner.Plugins.Gitea")!;
             Assert.NotNull(installed);
             Assert.True(File.Exists(Path.Combine(installed, "AgilePlanner.Plugins.Gitea.dll")));
@@ -173,7 +173,7 @@ public class PluginInstallerTests
             Assert.True(second.Installed, second.Message);
 
             // The update went to a NEW directory and the pointer moved to it; the loaded one was
-            // never renamed or deleted, which is why this no longer depends on winning a race.
+            // never renamed or deleted, so nothing here depends on winning a race.
             var secondDir = installer.ActiveDirectoryOf(packageId)!;
             Assert.NotEqual(firstDir, secondDir);
             Assert.True(File.Exists(Path.Combine(secondDir, $"{packageId}.dll")));
@@ -280,8 +280,8 @@ public class PluginInstallerTests
         var dir = TempDir();
         try
         {
-            // A flat directory with no pointer file, which is what an upgrade from the old layout
-            // looks like. It is adopted as the active version, so uninstall must handle it.
+            // A flat directory with no pointer file, the layout an existing install may still have.
+            // It is adopted as the active version, so uninstall must handle it.
             var installed = Path.Combine(dir, "AgilePlanner.Plugins.Gitea");
             Directory.CreateDirectory(Path.Combine(installed, "web"));
             File.WriteAllText(Path.Combine(installed, "AgilePlanner.Plugins.Gitea.dll"), "x");
@@ -293,9 +293,9 @@ public class PluginInstallerTests
             // No longer installed as far as anything that asks is concerned...
             Assert.Null(installer.ActiveDirectoryOf("AgilePlanner.Plugins.Gitea"));
             Assert.Empty(installer.InstalledPackageIds());
-            // ...but nothing was deleted. That is the whole change: there is no delete of a loaded
-            // assembly to fail, so uninstall cannot fail the way it used to. The directory goes at
-            // the next startup, when nothing holds it.
+            // ...but nothing was deleted: there is no delete of a loaded assembly to fail, so
+            // uninstall cannot fail on a locked file. The directory goes at the next startup, when
+            // nothing holds it.
             Assert.True(Directory.Exists(installed));
 
             // The caller has to be told the server half keeps running until the restart, because
@@ -380,8 +380,8 @@ public class PluginInstallerTests
             // The retained previous version stays: it is what makes a rollback a pointer swap
             // rather than a re-download.
             Assert.True(Directory.Exists(Path.Combine(dir, "AgilePlanner.Plugins.Jenkins@2.1.0")));
-            // Referenced by nothing, so it is garbage - whatever it happens to be named. The old
-            // sweep matched three suffixes and would have kept this forever.
+            // Referenced by nothing, so it is garbage - whatever it happens to be named. A sweep by
+            // suffix would keep this forever.
             Assert.False(Directory.Exists(Path.Combine(dir, "AgilePlanner.Plugins.Gitea@1.0.0")));
         }
         finally

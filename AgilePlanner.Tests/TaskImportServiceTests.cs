@@ -273,9 +273,8 @@ public class TaskImportServiceTests : IDisposable
     {
         // The one reference that cannot be dropped: an item without a type cannot be created.
         //
-        // This used to fall back to the project's configured default card type, which was removed
-        // with the quick-add work (Specs/QuickAdd.md D5). The replacement is derived from
-        // capabilities: ordinary work at the lowest level.
+        // Not a configured per-project default (Specs/QuickAdd.md D5): the fallback is derived
+        // from capabilities, as ordinary work at the lowest level.
         //
         // Task is the right answer here and Subtask is the trap. Subtask sits at level 5, BELOW
         // Task's 10, so ordering by level alone picks it - and a Subtask is not schedulable, so

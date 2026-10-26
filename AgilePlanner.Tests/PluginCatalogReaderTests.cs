@@ -89,11 +89,10 @@ public class PluginCatalogReaderTests : IDisposable
     /// The SDK major THIS host provides, read the way PluginCatalogReader.HostSdkMajor reads it.
     /// </summary>
     /// <remarks>
-    /// Not the literal "^1" these tests used to carry. That was correct for as long as the SDK was
-    /// 1.x and became a false assertion the moment the contract moved to 3.0.0: the catalog
-    /// fixtures offered ^1, nothing matched, LatestCompatible went null and two tests failed for a
-    /// reason that had nothing to do with what they were testing. The rule under test is "the same
-    /// major as this host", so the fixture has to ask what that is.
+    /// Not a literal such as "^1": that holds only until the SDK's major moves, and then the
+    /// fixtures match nothing, LatestCompatible goes null and tests fail for a reason that has
+    /// nothing to do with what they test. The rule under test is "the same major as this host", so
+    /// the fixture asks what that is.
     /// </remarks>
     private static string HostSdkRange =>
         $"^{typeof(IAgilePlannerPlugin).Assembly.GetName().Version?.Major ?? 1}";

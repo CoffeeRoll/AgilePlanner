@@ -86,8 +86,8 @@ public class RepositoryBaseTests : IDisposable
     }
 
     /// <summary>
-    /// The same guarantee for requirements, and it was not covered either: moving this repository
-    /// onto the hard-delete base passed all 636 tests. REQ numbers are user-facing references that
+    /// The same guarantee for requirements. Nothing else catches this repository moving onto the
+    /// hard-delete base: the rest of the suite still passes. REQ numbers are user-facing references that
     /// people paste into tickets and documents, so reusing one silently repoints an old reference
     /// at unrelated work.
     /// </summary>

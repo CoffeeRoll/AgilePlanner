@@ -9,8 +9,8 @@ namespace AgilePlanner.Tests;
 /// </summary>
 /// <remarks>
 /// Validation catches a destination member nothing maps to, which is the failure mode of moving a
-/// converter into a profile: the old method assigned every property by hand, so a member the
-/// profile does not cover would serialize as null instead of failing.
+/// hand-written converter into a profile: the converter assigns every property itself, so a
+/// member the profile does not cover would serialize as null instead of failing.
 ///
 /// Scoped to these profiles rather than the whole assembly deliberately. The older profiles do not
 /// pass AssertConfigurationIsValid, because they rely on AutoMapper leaving unlisted members alone

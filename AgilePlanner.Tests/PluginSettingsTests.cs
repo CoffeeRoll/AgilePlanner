@@ -220,10 +220,9 @@ public class PluginSettingsTests
     /// A project-scoped field does not appear on the SYSTEM screen.
     /// </summary>
     /// <remarks>
-    /// It used to. It could not resolve a value there (no project row to read, and SetAsync
-    /// refuses to write a system row for a project field), so it rendered as a permanently empty
-    /// box that silently rejected anything typed into it. Reported as "a lot of empty fields and
-    /// it is not clear what they would contribute", which is exactly right.
+    /// It cannot resolve a value there (no project row to read, and SetAsync refuses to write a
+    /// system row for a project field), so it would render as a permanently empty box that
+    /// silently rejects anything typed into it.
     /// </remarks>
     [Fact]
     public async Task ProjectScopedFieldsAreNotOfferedAtSystemLevel()

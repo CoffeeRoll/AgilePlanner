@@ -12,9 +12,9 @@ namespace AgilePlanner.Tests;
 /// Telling plugins that something happened, for things that are not cards.
 /// </summary>
 /// <remarks>
-/// Cards used to be the only entity a plugin could observe (Specs/CodeQualityReview.md B1), which
-/// ruled out the most obvious integrations a planning tool has: notifying somebody that a sprint
-/// closed, or that a test run failed. `IEntityLifecycleHook` is the general form.
+/// `IEntityLifecycleHook` is the general form of the card hooks (Specs/CodeQualityReview.md B1).
+/// Observing cards alone rules out the most obvious integrations a planning tool has: notifying
+/// somebody that a sprint closed, or that a test run failed.
 ///
 /// The property that matters most here is not that hooks are called. It is that a badly behaved
 /// one cannot damage the operation that triggered it. These run inline on the request thread, so a

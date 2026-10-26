@@ -10,13 +10,12 @@ namespace AgilePlanner.Tests;
 /// page (Specs/LivePluginLoading.md).
 /// </summary>
 /// <remarks>
-/// The banner was permanently on. Not because the rule below was wrong, but because the caller fed
-/// it the wrong kind of string: the loaded set was built from DIRECTORY names, and since
-/// Specs/PluginActivation.md those are <c>&lt;id&gt;@&lt;version&gt;</c> rather than the package id.
-/// Nothing ever matched, so every installed plugin read as not-loaded.
+/// The rule is simple; feeding it is not. A loaded set built from DIRECTORY names never matches,
+/// because those are <c>&lt;id&gt;@&lt;version&gt;</c> (Specs/PluginActivation.md) rather than the
+/// package id, so every installed plugin reads as not-loaded and the banner is permanently on.
 ///
-/// That is why the rule now takes package ids in a named record instead of reading them itself, and
-/// why the last test here pins the distinction the bug turned on.
+/// That is why the rule takes package ids in a named record instead of reading them itself, and
+/// why the last test here pins the difference between the two.
 /// </remarks>
 public class PluginPendingRestartTests
 {
@@ -92,7 +91,7 @@ public class PluginPendingRestartTests
     }
 
     // -----------------------------------------------------------------------------------------
-    // The distinction the bug turned on
+    // Package ids, not directory names
     // -----------------------------------------------------------------------------------------
 
     /// <summary>
@@ -129,8 +128,8 @@ public class PluginPendingRestartTests
     }
 
     /// <summary>
-    /// The regression guard. Reintroducing the directory name as the source fails here, which the
-    /// rule tests above would not catch - they take package ids as given, and the defect was in
+    /// The guard on the source. Using the directory name as the source fails here, which the rule
+    /// tests above would not catch - they take package ids as given, and the mistake is in
     /// deciding what a package id is.
     /// </summary>
     [Fact]

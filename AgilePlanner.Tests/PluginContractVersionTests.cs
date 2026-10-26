@@ -102,9 +102,9 @@ public class PluginContractVersionTests
         // still pass if `Gated` named assemblies nothing actually references - and the gate would
         // be inert. This runs it over a real reference table, against this host's real versions.
         //
-        // The subject used to be a first-party plugin; those live in their own repository now, so
-        // this uses the SDK's data half - a genuine consumer of the gated set, in the same
-        // relationship to it a plugin has.
+        // The subject is the SDK's data half, since the first-party plugins live in their own
+        // repository: a genuine consumer of the gated set, in the same relationship to it a plugin
+        // has.
         var referenced = typeof(PluginDatabase).Assembly.GetReferencedAssemblies();
 
         // At least one GATED name must appear, or this proves nothing. Not AgilePlanner.PluginSdk

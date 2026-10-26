@@ -11,16 +11,15 @@ namespace AgilePlanner.Tests;
 /// (Specs/PluginActivation.md).
 /// </summary>
 /// <remarks>
-/// These replace a set of tests that pinned the OLD mechanism - staging directories, a
-/// <c>.previous</c> rename, a rollback, and a retry loop around <see cref="Directory.Move"/>. That
-/// mechanism produced four bugs in a row because it mutated directories the process had locked and
-/// recovered per step; the last of them lost a race against a virus scanner and stranded the two
-/// largest plugins on old versions.
+/// The property under test: <b>an install adds, and activation is one atomic pointer swap</b>, so
+/// a failure at any point before that swap leaves the running plugin exactly as it was. Nothing
+/// renames, moves or deletes a directory the process may have loaded. Staging directories, a
+/// <c>.previous</c> rename and a retry loop around <see cref="Directory.Move"/> all mutate locked
+/// directories and recover per step, and on a real machine they lose races against a virus
+/// scanner.
 ///
-/// What is tested here is the property that replaced it: <b>an install adds, and activation is one
-/// atomic pointer swap</b>, so a failure at any point before that swap leaves the running plugin
-/// exactly as it was. Note how little timing appears below - the previous design's correctness
-/// depended on winning races, which is why its tests passed and it failed on a real machine.
+/// Note how little timing appears below. A design whose correctness depends on winning races
+/// passes its tests and fails on a real machine.
 /// </remarks>
 public class PluginActivationTests
 {
@@ -109,8 +108,8 @@ public class PluginActivationTests
     [Fact]
     public void UpdatingAPluginWhoseAssembliesAreLoadedDoesNotTouchTheLoadedDirectory()
     {
-        // The case that produced every previous bug. The old install renamed this directory aside
-        // and then tried to delete it; here nothing goes near it, so there is no operation to fail.
+        // The dangerous case: renaming this directory aside or deleting it fails while its
+        // assemblies are loaded. Nothing goes near it, so there is no operation to fail.
         var root = TempDir();
         var installer = NewInstaller(root);
         installer.Activate("AgilePlanner.Dtos", "1.0.0", RealAssemblyPackage());
@@ -158,8 +157,8 @@ public class PluginActivationTests
             () => installer.Activate("AgilePlanner.Plugins.Example", "2.2.0", NotAPluginPackage()));
 
         // The pointer never moved, so the plugin is exactly what it was. No rollback ran, because
-        // there was nothing to roll back - which is the difference from the previous design, where
-        // a failure here could and did delete the working copy.
+        // there was nothing to roll back. A design that swaps directories at this point can
+        // delete the working copy instead.
         Assert.Equal(live, installer.ActiveDirectoryOf("AgilePlanner.Plugins.Example"));
         Assert.Equal("works", File.ReadAllText(
             Path.Combine(live!, "AgilePlanner.Plugins.Example.dll")));
@@ -221,7 +220,7 @@ public class PluginActivationTests
     [Fact]
     public void TheFirstInstallAfterUpgradingKeepsEveryOtherPluginInstalled()
     {
-        // The scenario a real machine upgrades through: several plugins in the old flat layout and
+        // The scenario a real machine upgrades through: several plugins in the flat layout and
         // no pointer file yet. The first install WRITES that file, and if it wrote only the plugin
         // being installed, every other plugin would become unreferenced - invisible to the loader
         // and deleted by the next garbage collection. This is the one way this design could take

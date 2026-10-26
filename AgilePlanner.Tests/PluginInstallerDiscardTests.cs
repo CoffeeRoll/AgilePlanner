@@ -9,13 +9,11 @@ namespace AgilePlanner.Tests;
 /// Getting rid of a directory whose assemblies this process may still have loaded.
 /// </summary>
 /// <remarks>
-/// This used to be the heart of installing: the update renamed the outgoing version aside and then
-/// deleted it, and every step needed its own recovery. It is now used in ONE place - garbage
-/// collection at startup (Specs/PluginActivation.md), where nothing is loaded and the delete simply
-/// works. The rename-aside path survives for the case where something holds a file anyway, because
-/// a leftover directory should never fail a startup.
+/// Used in ONE place - garbage collection at startup (Specs/PluginActivation.md), where nothing is
+/// loaded and the delete simply works. The rename-aside path is for the case where something holds
+/// a file anyway, because a leftover directory should never fail a startup.
 ///
-/// The install-time behaviour these tests once covered now lives in <see cref="PluginActivationTests"/>,
+/// Installing never discards a directory; <see cref="PluginActivationTests"/> covers installs,
 /// where the guarantee is structural rather than a matter of recovering well.
 /// </remarks>
 public class PluginInstallerDiscardTests

@@ -217,8 +217,8 @@ public class ContainerRollupTests : IDisposable
     [Fact]
     public async Task A_custom_container_types_work_rolls_up_like_an_epics()
     {
-        // The bug this endpoint exists to fix: gating on the built-in Epic enum made custom
-        // container types invisible, though they hold children and roll up completion.
+        // Gating on the built-in Epic enum would make custom container types invisible here,
+        // though they hold children and roll up completion.
         var initiative = AddCard(CustomContainerType);
         AddCard(epicId: initiative.Id, points: 7, done: true);
 
