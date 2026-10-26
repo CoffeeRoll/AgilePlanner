@@ -5,7 +5,7 @@ namespace AgilePlanner.Dtos.Planner
         public long ProjectId { get; set; }
 
         /// <summary>
-        /// Optional. A board no longer requires a name; defaults to "Board".
+        /// Optional. Defaults to "Board".
         /// </summary>
         public string? Name { get; set; }
     }

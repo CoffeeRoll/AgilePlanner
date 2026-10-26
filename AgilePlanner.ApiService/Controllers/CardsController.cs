@@ -80,8 +80,8 @@ public class CardsController(
 
     /// <summary>
     /// The project's container cards (epics and any custom container type) with their contents
-    /// rolled up, plus the work that belongs to no container. Backs the Epics browse page, which
-    /// used to download every card in the project to derive the same thing client-side.
+    /// rolled up, plus the work that belongs to no container. Backs the Epics browse page, so it
+    /// need not download every card in the project to derive the same thing client-side.
     /// </summary>
     [HttpGet("epics")]
     public async Task<IActionResult> GetEpics([FromQuery] long projectId)

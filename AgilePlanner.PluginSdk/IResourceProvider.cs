@@ -73,8 +73,8 @@ public interface IResourceProvider
     /// </para>
     ///
     /// <para>
-    /// A default no-op, so providers configured the old way (bound <c>IOptions</c>) are unaffected
-    /// and no existing plugin has to change. A provider that skips it degrades to its deployment
+    /// A default no-op, so a provider configured through bound <c>IOptions</c> alone is unaffected
+    /// and need not implement it. A provider that skips it degrades to its deployment
     /// configuration rather than to nothing.
     /// </para>
     /// </summary>

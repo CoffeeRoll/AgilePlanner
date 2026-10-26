@@ -12,8 +12,8 @@ namespace AgilePlanner.ApiService.Errors;
 /// not have, and references or plugin data the import had to drop.
 /// </para>
 /// <para>
-/// The counts are numbers, so "1 link" and "2 links" are each language's own plural forms, where
-/// the English used to write "link(s)" for both.
+/// The counts are numbers, so "1 link" and "2 links" are each language's own plural forms rather
+/// than one "link(s)" for both.
 /// </para>
 /// </remarks>
 public static class ImportErrors

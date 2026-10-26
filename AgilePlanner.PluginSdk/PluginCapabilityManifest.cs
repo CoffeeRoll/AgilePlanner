@@ -66,8 +66,8 @@ public sealed class PluginCapabilityManifest
     /// <remarks>
     /// It marks a manifest as changed since review, so the UI can ask for another look. It is
     /// deliberately NOT what enforces the change: a newly-declared capability is denied because it
-    /// is absent from the stored grant, not because a hash differs. Making the hash load-bearing
-    /// meant one added capability revoked every other - a plugin asking for more ended up able to do
+    /// is absent from the stored grant, not because a hash differs. A load-bearing hash would make
+    /// one added capability revoke every other - a plugin asking for more would end up able to do
     /// less than before, which is nobody's idea of failing closed.
     /// </remarks>
     public string Fingerprint()

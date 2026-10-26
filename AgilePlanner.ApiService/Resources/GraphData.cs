@@ -8,8 +8,8 @@ namespace AgilePlanner.ApiService.Resources;
 
 /// <summary>
 /// The reference graph, authorized per call. The underlying <see cref="IResourceGraph"/> attaches
-/// links with no permission check at all - it was written to trust the calling plugin's controller.
-/// This is the seam that stops trusting it.
+/// links with no permission check at all - it trusts the calling plugin's controller. This is the
+/// seam that does not.
 /// </summary>
 internal sealed class GraphData(PluginCallContext _ctx) : IGraphData
 {

@@ -186,7 +186,7 @@ public sealed class PluginInstaller(
         {
             _logger.LogError(ex, "Could not unpack {Package}", packageId);
 
-            // Nothing is cleaned up here, and now nothing NEEDS to be. The unpack wrote into a new
+            // Nothing is cleaned up here, and nothing NEEDS to be. The unpack wrote into a new
             // directory that the pointer does not name, so a failure leaves the running plugin
             // exactly as it was and leaves behind only an unreferenced directory, which is
             // collected at the next start. There is no rollback because nothing was taken away.
@@ -240,9 +240,8 @@ public sealed class PluginInstaller(
             // a loaded assembly to fail, no rename-aside to get wrong, and no exception type to
             // catch. The directory becomes unreferenced and is collected at the next start.
             //
-            // This replaced a Discard() call whose rename-aside path had never once run, because it
-            // was guarded on IOException and deleting a directory holding a loaded assembly raises
-            // UnauthorizedAccessException. That bug is not fixed here so much as deleted.
+            // Deleting a directory that holds a loaded assembly raises UnauthorizedAccessException,
+            // not the IOException a catch is usually written for - one more reason to touch nothing.
             state.Plugins.Remove(packageId);
             PluginState.Write(InstallDirectory!, state);
         }
@@ -257,10 +256,9 @@ public sealed class PluginInstaller(
     /// Deletes plugin directories nothing points at. Called at startup, when nothing is loaded.
     /// </summary>
     /// <remarks>
-    /// One rule - <b>unreferenced is garbage</b> - replacing the <c>.removed</c> / <c>.previous</c> /
-    /// <c>.installing</c> glob sweep this grew out of. Those suffixes existed to mark directories
-    /// that an operation had failed to remove at the time; with activation as a pointer swap, no
-    /// operation ever needs to remove anything at the time, so the marks have nothing to record.
+    /// One rule - <b>unreferenced is garbage</b>. Activation is a pointer swap, so no operation ever
+    /// needs to remove a directory at the time, and nothing has to be marked for removal later: a
+    /// directory the pointer file does not name is collected here, whatever it is called.
     ///
     /// <para>
     /// Runs only when the pointer file was actually READ. A synthesised state is a guess about what
@@ -306,9 +304,9 @@ public sealed class PluginInstaller(
     /// The directory holding the live copy of a plugin, or null when it is not installed.
     /// </summary>
     /// <remarks>
-    /// The only supported way to answer "where is this plugin". Callers used to compose
-    /// <c>&lt;InstallDirectory&gt;/&lt;packageId&gt;</c>, which stopped being true the moment a
-    /// directory carried its version.
+    /// The only supported way to answer "where is this plugin". Composing
+    /// <c>&lt;InstallDirectory&gt;/&lt;packageId&gt;</c> by hand is wrong: a directory carries its
+    /// version, and which one is live is recorded in the pointer file.
     /// </remarks>
     public string? ActiveDirectoryOf(string packageId)
     {
@@ -350,10 +348,11 @@ public sealed class PluginInstaller(
     /// <para>
     /// What is NOT here is the point of it. There is no staging directory, no
     /// <c>Directory.Move</c> of the unpacked tree, no <c>.previous</c> rename, and no rollback -
-    /// because there is nothing to roll back. The directory move this replaces is the operation that
-    /// failed: Windows refuses to move a directory while anything holds a handle inside it, and
-    /// after writing tens of assemblies something usually does. Retrying it was a probability, and
-    /// the two largest plugins lost the bet.
+    /// because there is nothing to roll back. Moving the unpacked tree is the operation that fails:
+    /// Windows refuses to move a directory while anything holds a handle inside it, and after
+    /// writing tens of assemblies something usually does, such as a virus scanner or the indexer
+    /// reading what just appeared. A retry only makes success likely, and the plugins with the
+    /// most files are the ones that lose.
     /// </para>
     /// </remarks>
     internal void Activate(string packageId, string version, byte[] package)
@@ -541,16 +540,4 @@ public sealed class PluginInstaller(
             return DiscardOutcome.Failed;
         }
     }
-
-    // MoveWithRetry used to live here: it moved the freshly unpacked staging directory into place,
-    // retrying five times over about a second because "Windows refuses to move a directory while
-    // anything holds a handle inside it, and something usually does for a moment after tens of
-    // assemblies are written - a virus scanner or the indexer reading what just appeared."
-    //
-    // That comment was correct, and the retry budget was a probability rather than a fix. It lost
-    // the race for the two plugins that ship their own EF Core and Npgsql - nine files instead of
-    // three - while every smaller plugin updated fine, which is why tests using the smallest
-    // package never caught it.
-    //
-    // It is gone rather than lengthened: nothing moves a directory any more. See Activate.
 }

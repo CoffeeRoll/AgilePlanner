@@ -200,10 +200,10 @@ public class KeycloakAdminClient(HttpClient _http, ILogger<KeycloakAdminClient> 
     /// Ensures the client emits <paramref name="apiAudience"/> in the access token's `aud` claim.
     /// </summary>
     /// <remarks>
-    /// Reconciled on EVERY run rather than only at client creation, which is the bug this fixes.
-    /// The mapper used to be part of the creation body alone, so a realm provisioned before the
-    /// audience changed kept emitting the old value forever and no amount of re-running helped.
-    /// Since the API now REQUIRES this audience, a mapper that silently fails to appear is not a
+    /// Reconciled on EVERY run rather than only at client creation. A mapper set only in the
+    /// creation body never changes again, so a realm provisioned before the audience changed would
+    /// emit the old value forever and no amount of re-running would help. Since the API REQUIRES
+    /// this audience, a mapper that silently fails to appear is not a
     /// stale config, it is every user getting a 401.
     /// </remarks>
     public async Task EnsureAudienceMapperAsync(

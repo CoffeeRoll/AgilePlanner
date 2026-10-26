@@ -14,8 +14,8 @@ namespace AgilePlanner.PluginSdk;
 /// </summary>
 /// <remarks>
 /// Superseded for plugins by <see cref="IGraphData"/> (via <see cref="IPluginData{TPlugin}"/>). The
-/// difference is not ergonomics: this interface performs NO permission check of its own - it was
-/// written to trust the calling plugin's controller to have done it. That is exactly the assumption
+/// difference is not ergonomics: this interface performs NO permission check of its own - it
+/// trusts the calling plugin's controller to have done it. That is exactly the assumption
 /// Specs/PluginDataAccess.md exists to remove.
 /// </remarks>
 [Obsolete("Superseded by IPluginData<TPlugin>: data.AsUser(User).Graph. This interface attaches " +

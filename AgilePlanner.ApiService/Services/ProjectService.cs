@@ -147,7 +147,7 @@ public class ProjectService(
     /// What key this name or requested key would actually get, and whether it is the one asked for.
     /// </summary>
     /// <remarks>
-    /// The de-duping above is a safety net that used to be invisible: ask for "AGP" when it is
+    /// The de-duping above is a safety net that is otherwise invisible: ask for "AGP" when it is
     /// taken and a project appears called "AGP2", with nothing having said so. This is the same
     /// computation offered BEFORE the decision, so the dialog can say it out loud.
     ///
@@ -212,7 +212,7 @@ public class ProjectService(
         }
 
         // Parenting is managed exclusively through the program child endpoints (admin of both
-        // sides required) - a project can no longer choose its own parent here. And a project
+        // sides required) - a project cannot choose its own parent here. And a project
         // can't morph into/out of a Program after creation (boards, cards, and children all
         // assume the kind is stable).
         var newType = (ProjectType)dto.Type;

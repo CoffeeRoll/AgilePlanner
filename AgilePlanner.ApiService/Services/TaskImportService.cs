@@ -321,11 +321,11 @@ public class TaskImportService(
         }
         // What an imported item becomes when it names a type this project does not have.
         //
-        // This used to be the project's configured default card type, which was removed with the
-        // quick-add work (Specs/QuickAdd.md D5): one value per project could never be right for a
-        // file, and being wrong here is invisible because nobody reviews each imported row.
+        // Not a configured per-project default (Specs/QuickAdd.md D5): one value per project can
+        // never be right for a file, and being wrong here is invisible because nobody reviews each
+        // imported row.
         //
-        // The replacement is derived from capabilities rather than named, so a project that has
+        // It is derived from capabilities rather than named, so a project that has
         // replaced the built-ins with its own types still resolves: ordinary work at the lowest
         // level, which is a Task in a default project. OrderBy is stable, so a tie between
         // same-level types keeps the catalog's own order.
