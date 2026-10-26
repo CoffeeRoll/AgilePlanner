@@ -62,9 +62,9 @@ describe("externalLinkProps", () => {
 
 describe("bannerBackground", () => {
   it("survives a colour being typed one character at a time", () => {
-    // THE REGRESSION. The colour field is bound live, so its value passes through "#" on the way
-    // to "#c62828". MUI's getContrastText throws on "#", and a throw during render unmounted the
-    // whole app: typing the first character of any colour blanked the entire page.
+    // THE CASE THIS GUARDS. The colour field is bound live, so its value passes through "#" on
+    // the way to "#c62828". MUI's getContrastText throws on "#", and a throw during render
+    // unmounts the whole app: typing the first character of any colour would blank the page.
     for (const partial of ["#", "", "   ", "#ggg", "red", "rgb(255,0,0)"]) {
       expect(bannerBackground(partial, "#ffffff")).toBe("#ffffff");
     }

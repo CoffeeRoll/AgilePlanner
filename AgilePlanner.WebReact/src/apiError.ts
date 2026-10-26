@@ -7,8 +7,8 @@ import type { MessageDto } from "./types/messages";
  *
  * RTK Query rejects with `{ status, data }` - NOT an `Error` - so the common
  * `e instanceof Error ? e.message : "Something went wrong."` silently discards everything the
- * server said. That is how a precise 403 ("Plugin 'Planning poker' was denied 'workitems:read' ...
- * the capability has not been granted") reached the user as "Something went wrong."
+ * server said: a precise 403 ("Plugin 'Planning poker' was denied 'workitems:read' ... the
+ * capability has not been granted") reaches the user as "Something went wrong."
  *
  * Handles the shapes the API actually returns:
  *  - RFC 7807 ProblemDetails, nearly every rejection. One with a `code` this catalog knows is

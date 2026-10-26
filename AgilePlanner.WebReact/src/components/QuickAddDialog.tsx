@@ -73,14 +73,11 @@ export interface QuickAddProps {
 /**
  * Creating a card: type, title, destination, and an optional description.
  *
- * This replaces the title-only add boxes that used to sit in every bucket footer, and with them
- * the per-project default card type (Specs/QuickAdd.md). The setting could never be right: a
- * project has one default and a planning session produces bugs, stories and spikes in the same
- * five minutes, so every card it guessed wrong became an edit somebody had to remember to make.
- *
- * What it is replaced by is a memory rather than a configuration - the type you last created here
- * is the one preselected next time, which costs nobody a decision and is right from the second
- * card onwards.
+ * The preselected type is a memory rather than a configuration (Specs/QuickAdd.md): the type you
+ * last created here is the one preselected next time. A per-project default could never be right:
+ * a planning session produces bugs, stories and spikes in the same five minutes, so every card it
+ * guessed wrong would become an edit somebody had to remember to make. The memory costs nobody a
+ * decision and is right from the second card onwards.
  *
  * The rules live in quickAdd.ts as pure functions; this is the form around them.
  */

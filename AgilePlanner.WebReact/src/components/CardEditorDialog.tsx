@@ -900,9 +900,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             </TextField>
           )}
 
-          {/* Explicit generics because options is empty: MUI infers Value from it, which used to
-              fall back to the value prop and now infers never. Order is Value, Multiple,
-              DisableClearable, FreeSolo. renderTags/getTagProps are now renderValue/getItemProps. */}
+          {/* Explicit generics because options is empty: MUI infers Value from it, and from an
+              empty array that is never. Order is Value, Multiple, DisableClearable, FreeSolo. */}
           <Autocomplete<string, true, false, true>
             multiple
             freeSolo

@@ -30,7 +30,7 @@ describe("plugin catalogs", () => {
     expect(await read("de-DE", TRIAGE)).toEqual({});
   });
 
-  /** So a plugin's English stands out on screen the way core's did while it was being moved. */
+  /** So text a plugin hard-codes stands out on screen beside its translated words, as in core. */
   it("gives the pseudo-locale the plugin's en-US words, made strange", async () => {
     setPluginCatalogs(new Map([[TRIAGE, { "en-US": async () => ({ fields: { title: "Triage" } }) }]]));
 

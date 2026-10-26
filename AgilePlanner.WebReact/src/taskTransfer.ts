@@ -88,7 +88,7 @@ export async function downloadTaskExport(
 /**
  * What a failed export's response says. The body is ProblemDetails JSON, or now and then plain
  * text, and it is read the way every other API error is (apiErrorMessage) rather than shown
- * raw, which is what used to put the JSON itself in front of the user.
+ * raw, which would put the JSON itself in front of the user.
  */
 export function exportFailureMessage(body: string): string {
   let data: unknown = body;

@@ -28,9 +28,9 @@ import welcome from "./welcome.json";
  * The en-US catalog: one file per feature, each under its feature's name, so a key reads
  * `settings.profile.title` (Specs/Internationalization.md 5.2).
  *
- * One file per feature rather than one for everything, because phase 4 moves the interface a
- * feature at a time. Each step adds its own file here instead of editing one that every other open
- * branch is editing too. A translator gets the same unit of work.
+ * One file per feature rather than one for everything, so a change to one feature's text edits its
+ * own file instead of one that every other open branch is editing too. A translator gets the same
+ * unit of work.
  */
 export const enUS = { archive, banners, board, cards, common, dashboard, epics, errors, planning, plugins, programs, projectSettings, projects, references, reports, requirements, search, settings, shell, sprints, systemSettings, testPlans, timeline, transfer, welcome };
 

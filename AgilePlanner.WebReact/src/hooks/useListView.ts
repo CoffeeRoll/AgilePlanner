@@ -8,11 +8,10 @@ export type ViewMode = "cards" | "table";
 /**
  * The list/grid toggle, remembered per page.
  *
- * `SprintsPage`, `EpicsPage`, `RequirementsPage` and `TestPlansPage` each declared their own
- * `ViewMode`, their own state, and their own unguarded `localStorage` pair, character for
- * character (Specs/CodeQualityReview.md C3, D1). Four copies of six lines is not expensive to
- * maintain, but it was four separate places for the storage bug to live, and the copy that got
- * fixed would not have been the copy that broke.
+ * Shared by `SprintsPage`, `EpicsPage`, `RequirementsPage` and `TestPlansPage`
+ * (Specs/CodeQualityReview.md C3, D1). Four copies of six lines is not expensive to maintain, but
+ * it is four separate places for a storage bug to live, and the copy that gets fixed need not be
+ * the copy that broke.
  *
  * This is deliberately only the state. The visual toggle is still each page's own, because the
  * pages do not yet agree on what sits beside it; `<DataView>` in Specs/QuickAdd.md is where that

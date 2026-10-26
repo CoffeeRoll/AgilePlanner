@@ -37,7 +37,7 @@ describe("text over a color", () => {
  */
 const SRC = import.meta.dirname;
 
-/** Comments removed and line numbers kept, so prose may describe the old defaults. */
+/** Comments removed and line numbers kept, so prose may quote a default. */
 const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, "")).replace(/\/\/[^\n]*/g, "");
 

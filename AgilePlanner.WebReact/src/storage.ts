@@ -7,10 +7,10 @@
  * Safari's private mode has historically done both. Every one of those is a normal thing for a
  * user's browser to do, and none of them is a reason for the app to stop working.
  *
- * Before this module, `auth.ts` knew that and wrapped its three accesses in try/catch. Nine other
- * files did not (Specs/CodeQualityReview.md D1). The worst was `ThemeModeProvider`, which read
- * storage in a `useState` initializer and wraps the entire application, so a throw there was not a
- * lost preference - it was a blank page with no route to recovery, for a user whose only mistake
+ * Every access goes through here (Specs/CodeQualityReview.md D1), because one unguarded call is a
+ * crash waiting for one of those. The worst place for it is `ThemeModeProvider`, which reads a
+ * preference in a `useState` initializer and wraps the entire application, so a throw there is not
+ * a lost preference - it is a blank page with no route to recovery, for a user whose only mistake
  * was browsing privately.
  *
  * The rule this module exists to make checkable: a preference is a convenience, so losing one is

@@ -40,8 +40,7 @@ export default function RequirementEditorPage() {
   const fail = (e: unknown) => setError(apiErrorMessage(e));
   const canEdit = canEditProject(project);
 
-  // Unsaved-edit guard: the old single-page editor silently discarded changes when you clicked
-  // another requirement. Here navigation is explicit, so a confirm is enough - plus a native
+  // Unsaved-edit guard. Navigation is explicit, so a confirm is enough - plus a native
   // beforeunload prompt for tab close / reload.
   const [dirty, setDirty] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);

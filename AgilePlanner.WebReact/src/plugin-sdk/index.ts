@@ -49,7 +49,7 @@ export { CardType, ProjectRole, ProjectType, SprintStatus } from "../types";
 
 // ---- Data ----------------------------------------------------------------------------
 // The RTK Query slice itself, so a plugin can call api.injectEndpoints() and own its
-// endpoints. That is how the hooks below stop being core's problem in phase 2.
+// endpoints, rather than core declaring hooks on its behalf.
 export { api } from "../store/api";
 
 // Core data a plugin reads about the project it is decorating, and the reference graph every
@@ -100,10 +100,8 @@ export { default as UserAvatar } from "../components/UserAvatar";
 // finds. The Jenkins plugin owns the pipeline editor and reads "jenkins:pipeline-step-picker";
 // the gitea plugin contributes to that name. Core knows neither.
 //
-// This used to be two named exports, `pipelineActions` and `pipelineStepPickers`, declared in
-// core's own plugin contract - so "plugins extending plugins" routed through core, and core's
-// 1.0 contract would have shipped knowing what a pipeline is. Now a slot is a string its owner
-// chooses, and adding an extension point costs no core change at all.
+// A slot is a string its owner chooses, so "plugins extending plugins" does not route through
+// core's contract, and adding an extension point costs no core change at all.
 //
 // It works for the same reason CardEditorDialog above does: there is one registry, the host's,
 // and the SDK is how you reach it.

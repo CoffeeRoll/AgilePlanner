@@ -15,7 +15,7 @@ const app = readFileSync(join(SRC, "App.tsx"), "utf8");
 /** Pages that belong to the app rather than to one project. */
 const APP_PAGES = new Set(["/", "/projects", "/search", "/cards/:cardRef", "/profile", "/system", "/system/plugins", "*"]);
 
-/** Comments removed and line numbers kept, so a file may name the old address in prose. */
+/** Comments removed and line numbers kept, so prose may mention /boards/. */
 const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, "")).replace(/\/\/[^\n]*/g, "");
 

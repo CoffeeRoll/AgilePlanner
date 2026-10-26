@@ -84,8 +84,8 @@ describe("filterSortSprints", () => {
   });
 
   it("sorts dateless sprints LAST whichever way the sort runs", () => {
-    // The bug in the page this replaces: it ranked only the three status buckets and let the API's
-    // order decide the rest, so a dateless sprint landed wherever the database felt like.
+    // Ranking only the three status buckets and letting the API's order decide the rest would
+    // land a dateless sprint wherever the database felt like.
     const list = [
       sprint({ id: 1, name: "Undated" }),
       sprint({ id: 2, name: "Early", startDate: "2026-01-01T00:00:00Z" }),

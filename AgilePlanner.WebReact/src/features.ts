@@ -50,10 +50,9 @@ export function projectFeatures(project?: ProjectDto | null): ProjectFeatures {
  * Copy for the project-type picker, as catalog keys (projects.json) that the dialog translates as
  * it renders. Types are starting templates for the feature flags.
  *
- * Lists CORE features only. It used to advertise "Poker" on three of the five types, which the
- * create-project dialog then promised to anyone creating a project - whether or not the planning
- * poker plugin was installed (Specs/CodeQualityReview.md B3). A project type seeds core's flags;
- * it cannot seed a plugin that may not be there.
+ * Lists CORE features only (Specs/CodeQualityReview.md B3). A plugin's feature, such as "Poker",
+ * listed here would be promised to anyone creating a project, whether or not the plugin is
+ * installed. A project type seeds core's flags; it cannot seed a plugin that may not be there.
  */
 export const PROJECT_TYPE_INFO = [
   {

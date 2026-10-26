@@ -443,7 +443,7 @@ function ProjectNav({
   const base = `/projects/${project.id}`;
   const onBoardOfProject = pathname === projectBoardPath(project.id);
   const isAdmin = project.myRole === ProjectRole.Admin;
-  // Settings is now its own admin-only nav row (it used to sit beside the project switcher).
+  // Settings is its own admin-only nav row.
   const settingsItem = isAdmin
     ? [{ order: 130, label: t("shell.nav.settings"), icon: <SettingsIcon fontSize="small" />, to: `${base}/settings`, selected: pathname === `${base}/settings` }]
     : [];

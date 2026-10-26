@@ -517,9 +517,9 @@ function DeletedTab({
 }
 
 /**
- * An index into the sprint pages, not a copy of their contents. Since Specs/SprintsPage.md a sprint
- * has a real page with its own filters, so listing every card again here would be a second, worse
- * version of it - and would bring back the per-sprint fetch this page used to do.
+ * An index into the sprint pages, not a copy of their contents. A sprint has a real page with its
+ * own filters (Specs/SprintsPage.md), so listing every card again here would be a second, worse
+ * version of it, and cost a fetch per sprint.
  */
 function SprintsTab({ projectId }: { projectId: number }) {
   const { data: sprints = [], isLoading } = useGetSprintsQuery(projectId);

@@ -52,7 +52,7 @@ describe("formatDate", () => {
     expect(formatDate(OCT_16.getTime())).toBe("10/16/2026");
   });
 
-  /** Intl throws on an invalid date. The calls this replaced did not, and a page should not. */
+  /** Intl throws on an invalid date. toLocaleDateString does not, and a page should not. */
   it("does not throw on a value that is not a date", () => {
     expect(formatDate("not a date")).toBe("Invalid Date");
     expect(formatDate(Number.NaN, "dateTime")).toBe("Invalid Date");

@@ -55,8 +55,7 @@ export const cardsApi = api.injectEndpoints({
       query: ({ projectId, scope }) => `cards/archive?projectId=${projectId}&scope=${scope}`,
       providesTags: ["Cards"],
     }),
-    // Brings a deleted card back, to the backlog - the recovery the settings page has always
-    // promised and which had no implementation until now.
+    // Brings a deleted card back, to the backlog - the recovery the settings page promises.
     restoreCard: build.mutation<CardDto, number>({
       query: (id) => ({ url: `cards/${id}/restore`, method: "POST" }),
       invalidatesTags: ["Cards", "Sprints"],

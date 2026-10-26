@@ -116,8 +116,8 @@ export default function SprintBucket({
                 </IconButton>
               </Tooltip>
             )}
-            {/* New capability rather than a replacement: there was previously no way to create
-                a card straight into a sprint, only to add it to the backlog and drag it. */}
+            {/* Creates a card straight into this sprint, rather than adding it to the backlog
+                and dragging it across. */}
             {onQuickAdd && (
               <Tooltip title={usesSprints ? t("planning.sprint.addToSprint") : t("planning.sprint.addToBoard")}>
                 <IconButton
