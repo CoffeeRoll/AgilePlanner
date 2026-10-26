@@ -455,7 +455,7 @@
         "tags": [
           "Cards"
         ],
-        "summary": "The project's container cards (epics and any custom container type) with their contents\r\nrolled up, plus the work that belongs to no container. Backs the Epics browse page, which\r\nused to download every card in the project to derive the same thing client-side.",
+        "summary": "The project's container cards (epics and any custom container type) with their contents\r\nrolled up, plus the work that belongs to no container. Backs the Epics browse page, so it\r\nneed not download every card in the project to derive the same thing client-side.",
         "parameters": [
           {
             "name": "projectId",
@@ -1834,7 +1834,7 @@
           "PartnerApps"
         ],
         "summary": "The menu as a reader should see it.",
-        "description": "Open to every signed-in user, and it discloses nothing a gate would protect: these are the\r\naddresses of the apps this deployment is wired to, which anybody who uses them already\r\nknows. Hiding them is the problem the ticket exists to fix.",
+        "description": "Open to every signed-in user, and it discloses nothing a gate would protect: these are the\r\naddresses of the apps this deployment is wired to, which anybody who uses them already\r\nknows. Making them easy to find is what the menu is for.",
         "responses": {
           "200": {
             "description": "OK"
@@ -6533,7 +6533,7 @@
               "null",
               "string"
             ],
-            "description": "Optional. A board no longer requires a name; defaults to \"Board\"."
+            "description": "Optional. Defaults to \"Board\"."
           }
         }
       },
