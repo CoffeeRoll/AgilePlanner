@@ -63,6 +63,7 @@ The contract a third party integrates against. Start with PluginSdk, then Plugin
 | [MobileLayout](MobileLayout.md) | Design | Making the installed PWA usable on a phone. |
 | [DataView](DataView.md) | Design | One component for the four browse pages: filter bar, sort, table and cards. |
 | [Internationalization](Internationalization.md) | Design | en-US as the source language, and what localizing core and plugins would take. |
+| [AdvancedSearch](AdvancedSearch.md) | Design | Searching work items by any field, plugin fields included: a qualifier syntax and a builder over one server-side filter. |
 | [Accessibility](Accessibility.md) | Design | Color vision, contrast, keyboard and screen-reader support: what fails today, measured, and the plan. |
 
 ## Deployment and identity
