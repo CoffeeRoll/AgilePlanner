@@ -1,6 +1,7 @@
 ﻿using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
+using AgilePlanner.Dtos.Search;
 using AgilePlanner.PluginSdk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -244,6 +245,35 @@ public class CardsController(
             Limit = Math.Clamp(limit ?? 50, 1, 100),
         });
         return Ok(result);
+    }
+
+    /// <summary>
+    /// Searches work items with the search syntax or a filter (Specs/AdvancedSearch.md).
+    /// </summary>
+    /// <remarks>
+    /// One project the caller can read, or every one they can. The scope is settled here, before
+    /// the search is read, so nothing in it can widen what is looked up or returned. A search that
+    /// does not read, or names something that is not there, is refused with a code saying where.
+    /// </remarks>
+    [HttpPost("search")]
+    public async Task<IActionResult> Search(
+        [FromBody] CardSearchRequestDto request, [FromServices] ICardSearchService search)
+    {
+        var userId = await members.ResolveUserIdAsync(User);
+        IReadOnlyCollection<long> projectIds;
+        if (request.ProjectId is long projectId)
+        {
+            if (!await CanAccessProject(projectId))
+            {
+                return Forbid();
+            }
+            projectIds = [projectId];
+        }
+        else
+        {
+            projectIds = userId is null ? [] : await members.AccessibleProjectIdsAsync(userId.Value);
+        }
+        return Ok(await search.SearchAsync(request, userId, projectIds));
     }
 
     [HttpGet("{id:long}")]

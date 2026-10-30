@@ -752,6 +752,40 @@
         }
       }
     },
+    "/api/v1/cards/search": {
+      "post": {
+        "tags": [
+          "Cards"
+        ],
+        "summary": "Searches work items with the search syntax or a filter (Specs/AdvancedSearch.md).",
+        "description": "One project the caller can read, or every one they can. The scope is settled here, before\r\nthe search is read, so nothing in it can widen what is looked up or returned. A search that\r\ndoes not read, or names something that is not there, is refused with a code saying where.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardSearchRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardSearchRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardSearchRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/cards/{id}": {
       "get": {
         "tags": [
@@ -6463,6 +6497,64 @@
           }
         }
       },
+      "CardSearchRequestDto": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The search syntax, such as `type:bug assignee:me is:open`. Null or empty matches\r\neverything in scope."
+          },
+          "filter": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The same search as a structured filter, for callers that build one rather than type it.",
+                "$ref": "#/components/schemas/SearchFilterDto"
+              }
+            ]
+          },
+          "projectId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "One project to search, which the caller must be able to read. Null searches every\r\nproject they can.",
+            "format": "int64"
+          },
+          "timeZone": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The IANA time zone \"today\" and relative dates mean, such as `Europe/Berlin`. Null\r\nmeans UTC."
+          },
+          "offset": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Results per page, from 1 to 100.",
+            "format": "int32"
+          }
+        },
+        "description": "A search for work items (POST cards/search): the text a person typed, or the filter a\r\nbuilder produced, never both (Specs/AdvancedSearch.md)."
+      },
       "CastPokerVoteDto": {
         "required": [
           "value"
@@ -7704,6 +7796,91 @@
           }
         },
         "description": "Timeline drag: sets ONLY the card's planned start/due dates (null clears).\r\nEvery other field is preserved server-side."
+      },
+      "SearchAlternativeDto": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchNodeDto"
+            }
+          }
+        },
+        "description": "One alternative of an \"any of\" group: clauses that must all hold. Groups do not nest."
+      },
+      "SearchFilterDto": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchNodeDto"
+            },
+            "description": "Every node must hold. Empty matches everything."
+          },
+          "sort": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchSortDto"
+            }
+          }
+        },
+        "description": "A search as data: what must hold, and the order to show the results in."
+      },
+      "SearchNodeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The field's key, such as `assignee` or `due`."
+          },
+          "op": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`in`, `contains`, `gt`, `gte`, `lt`, `lte`, `between`\r\n        or `has`."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The values, as typed: names, refs, ISO dates, or keywords such as `me`, `none`,\r\n`current` and `today`. Alternatives for `in` and `contains`; two for\r\n`between`; one for a comparison; none for `has`."
+          },
+          "negate": {
+            "type": "boolean",
+            "description": "The clause must NOT hold."
+          },
+          "any": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SearchAlternativeDto"
+            },
+            "description": "For a group: the alternatives, at least one of which must hold."
+          }
+        },
+        "description": "One node of a filter: a clause (a field, an operator and values), or an \"any of\" group."
+      },
+      "SearchSortDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "The field's key, such as `priority`."
+          },
+          "desc": {
+            "type": "boolean"
+          }
+        },
+        "description": "One sort key."
       },
       "SelectPokerCardDto": {
         "type": "object",
