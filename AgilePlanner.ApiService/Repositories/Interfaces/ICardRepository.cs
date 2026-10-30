@@ -1,4 +1,5 @@
-﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+﻿using AgilePlanner.ApiService.Repositories.Search;
+using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -104,6 +105,18 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         /// alongside the page.
         /// </summary>
         Task<(int Total, IReadOnlyList<Card> Items)> QueryAsync(CardQuery query);
+
+        /// <summary>
+        /// Runs a search (Specs/AdvancedSearch.md D5): the scope, then the condition, then the
+        /// order and the page. Returns the pre-paging total alongside the page.
+        /// </summary>
+        Task<(int Total, IReadOnlyList<Card> Items)> QueryAsync(CardSearch search);
+
+        /// <summary>
+        /// Every tag spelling in use on these projects' live cards, which is what a tag typed in
+        /// any case resolves to.
+        /// </summary>
+        Task<IReadOnlyList<string>> GetTagsAsync(IReadOnlyCollection<long> projectIds);
         Task<long?> GetProjectIdAsync(long cardId);
         Task<IReadOnlyList<Card>> GetBacklogByProjectAsync(long projectId);
         Task<IReadOnlyList<Card>> GetByAssigneeAsync(Guid userId, IReadOnlyCollection<long> projectIds);

@@ -1,9 +1,12 @@
-﻿using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -358,6 +361,81 @@ namespace AgilePlanner.ApiService.Repositories
                 .Take(q.Limit)
                 .ToListAsync();
             return (total, items);
+        }
+
+        /// <summary>
+        /// The time one search command may take. Long enough for any search of a planning
+        /// tool's size; short enough that an expensive one fails with a message instead of
+        /// holding a connection.
+        /// </summary>
+        private static readonly TimeSpan SearchTimeout = TimeSpan.FromSeconds(5);
+
+        /// <exception cref="ApiErrorException">When the search outlasts <see cref="SearchTimeout"/>.</exception>
+        public async Task<(int Total, IReadOnlyList<Card> Items)> QueryAsync(CardSearch search)
+        {
+            if (search.ProjectIds.Count == 0)
+            {
+                return (0, []);
+            }
+            var compiler = new CardSearchCompiler(_context);
+            var query = _dbSet.Where(c => !c.IsDeleted && search.ProjectIds.Contains(c.ProjectId));
+            if (search.Where is not null)
+            {
+                query = query.Where(compiler.Compile(search.Where));
+            }
+            var page = compiler.Order(query, search.Sort).Skip(search.Offset).Take(search.Limit);
+
+            // Only a relational provider has command timeouts; the in-memory one used by the
+            // tests has none to set.
+            var relational = _context.Database.IsRelational();
+            var previous = relational ? _context.Database.GetCommandTimeout() : null;
+            try
+            {
+                if (relational)
+                {
+                    _context.Database.SetCommandTimeout(SearchTimeout);
+                }
+                return (await query.CountAsync(), await page.ToListAsync());
+            }
+            catch (Exception ex) when (IsTimeout(ex))
+            {
+                throw new ApiErrorException(SearchErrors.TooSlow());
+            }
+            finally
+            {
+                if (relational)
+                {
+                    _context.Database.SetCommandTimeout(previous);
+                }
+            }
+        }
+
+        public async Task<IReadOnlyList<string>> GetTagsAsync(IReadOnlyCollection<long> projectIds)
+        {
+            // The lists are flattened here rather than in SQL: a query over the elements of a
+            // primitive collection is one the in-memory provider cannot run, and the lists are
+            // short.
+            var lists = await _dbSet
+                .Where(c => !c.IsDeleted && projectIds.Contains(c.ProjectId) && c.Tags.Any())
+                .Select(c => c.Tags)
+                .ToListAsync();
+            return [.. lists.SelectMany(tags => tags).Distinct(StringComparer.Ordinal)];
+        }
+
+        /// <summary>
+        /// A command that ran out of time: the client-side timeout, or PostgreSQL cancelling the
+        /// statement (SQLSTATE 57014).
+        /// </summary>
+        private static bool IsTimeout(Exception ex)
+        {
+            for (var e = ex; e is not null; e = e.InnerException)
+            {
+                if (e is TimeoutException || e is DbException { SqlState: "57014" })
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>
