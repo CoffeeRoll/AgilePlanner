@@ -10,6 +10,14 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
     /// Filters for the advanced card search. ProjectIds is the ACCESS SCOPE - the
     /// caller must have resolved it to projects the user may read before querying.
     /// </summary>
+    /// <summary>
+    /// The flat search filter: a term and four fields, one sort key, and a page. What the search
+    /// page's GET cards/query, the export's search scope and the plugin data surface send.
+    /// </summary>
+    /// <remarks>
+    /// It runs on the same engine as POST cards/search: <c>CardQueryProfile</c> maps it to a
+    /// <see cref="Search.CardSearch"/> (Specs/AdvancedSearch.md D5).
+    /// </remarks>
     public sealed class CardQuery
     {
         public required IReadOnlyCollection<long> ProjectIds { get; init; }
@@ -99,12 +107,6 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         /// cannot disagree with the epic rows.
         /// </summary>
         Task<IReadOnlyDictionary<long, ContainerCounts>> GetEpicRollupsAsync(long projectId);
-
-        /// <summary>
-        /// Advanced search: filters + sort + paging. Returns the pre-paging total
-        /// alongside the page.
-        /// </summary>
-        Task<(int Total, IReadOnlyList<Card> Items)> QueryAsync(CardQuery query);
 
         /// <summary>
         /// Runs a search (Specs/AdvancedSearch.md D5): the scope, then the condition, then the

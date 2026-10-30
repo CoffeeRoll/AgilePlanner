@@ -1,7 +1,7 @@
 # Advanced search
 
-> **Status:** Design - Not built. Six phases, none started. Measured against `dev` at `e988c08`
-> (2026-10-29).
+> **Status:** Partial - phase 1, the server (model, syntax, compiler, `POST cards/search`), is
+> built. Phases 2 to 6 are not. Measured against `dev` at `e988c08` (2026-10-29).
 
 Searching work items by any field, including the fields plugins add, from one query bar.
 
@@ -168,8 +168,8 @@ Every search is this object, whether it was typed, built from chips, saved, or s
 
 ```json
 {
-  "text": "checkout timeout",
   "all": [
+    { "field": "text", "op": "contains", "values": ["checkout timeout"] },
     { "field": "type", "op": "in", "values": ["Bug"] },
     { "field": "triage.severity", "op": "gte", "values": ["High"] },
     { "field": "due", "op": "lt", "values": ["today"] },
@@ -190,7 +190,8 @@ Every search is this object, whether it was typed, built from chips, saved, or s
     clauses.
   - **Inside one clause**, the values are alternatives (OR).
   - **`negate`** inverts a clause.
-  - **`text`** is free text (D7).
+  - **Free text** is a clause on the field `text`, so it can be negated or sit inside a group
+    like any other clause (D7).
 - **One level of grouping.** An alternative inside `any` holds clauses only, not another `any`;
   a deeper group is a diagnostic. The shape is already recursive, so lifting the cap later is a
   rule change, not a new model. One level keeps every query displayable in the builder (D3).
@@ -323,17 +324,18 @@ Core fields:
 
 | Key | Type | Notes |
 | --- | --- | --- |
+| `ref` | Card ref | The card itself: `ref:AGP-12,AGP-13` |
 | `project` | Project | By key; only projects the caller can access |
 | `type` | Card type | By name, built-in or custom |
 | `state` | State | By name |
 | `assignee` | User | Username or email; `me`, `none` |
-| `creator` | User | From `CreatedByUserId` |
+| `creator` | User | The creator a card records (`CreatedByName`), matched by username; `CreatedByUserId` is never set |
 | `priority` | Ordered | `veryLow` to `veryHigh`, or 1 to 5 |
 | `points` | Number | Story points |
 | `estimate`, `spent` | Number | Allocated and spent time, in hours (`spent:>4`) |
 | `sprint` | Sprint | By name; `current`, `none` |
 | `epic`, `parent`, `programEpic` | Card ref | `AGP-12`; `none` |
-| `tag` | Tag list | `tag:a,b` matches either; `-tag:x` excludes |
+| `tag` | Tag list | `tag:a,b` matches either; `-tag:x` excludes. Ignores case: a value resolves to the spellings stored, and a tag no card has matches nothing |
 | `start`, `due`, `created`, `updated`, `completed` | Date | Absolute, relative, or ranges |
 | `title`, `description`, `blockedReason` | Text | `contains` |
 | `comment` | Text | Matches any comment's body |
@@ -411,8 +413,10 @@ string when it runs:
 
 ### D7. Free text
 
-- **Phase 1 matches more than the title.** Free text matches the title, the description and the
-  ref. `comment:` searches comment bodies, as an `EXISTS` over `CardComments`.
+- **Bare words match what they always have.** Free text matches the title or a ref, as the
+  search page always has. `description:`, `comment:` and `blockedReason:` search those fields
+  by name; `comment:` is an `EXISTS` over the card's live comments. Widening bare words to the
+  description and comments is phase 4.
 - **No text index until one is needed.** A `LIKE '%term%'` match cannot use an ordinary index, so
   it reads every card in the projects being searched.
   - **At the sizes a planning tool reaches**, tens of thousands of cards, that takes
@@ -494,15 +498,15 @@ These are later phases, but the model is designed for them now:
   D2. Diagnostics are tested too, position and code.
 - **Compiler, core fields.** Per field and operator, on the in-memory provider the suite already
   uses.
-- **Compiler, plugin fields.** The suite's in-memory database has no `jsonb`. It cannot run the
-  containment or path queries a plugin-field search compiles to, so a test there would prove
-  nothing about the SQL that actually runs.
-  - **These tests run against a real PostgreSQL, inside the existing test project.** They are
-    gated on an environment variable holding a connection string, exactly as
-    `PluginInstallerTests` is gated on `AGP_TEST_PLUGIN_FEED`.
-  - **Locally, the database** is the PostgreSQL container the Aspire host already starts.
-  - **There is no separate project and no new service.** It is a handful of tests that run when
-    a database is there.
+- **Compiler, against PostgreSQL.** The in-memory provider runs compiled expressions in .NET,
+  so it cannot show whether PostgreSQL can translate them, and it has no `jsonb` at all.
+  - **The same cases run against a real PostgreSQL, inside the existing test project**
+    (`CardSearchPostgresTests`). They are gated on `AGP_TEST_POSTGRES`, a connection string,
+    exactly as `PluginInstallerTests` is gated on `AGP_TEST_PLUGIN_FEED`.
+  - **Locally, any PostgreSQL will do**, such as a throwaway container. Each run creates its own
+    database, migrates it, and drops it afterwards.
+  - **There is no separate project and no new service.** Phase 1 runs every core-field case
+    there; phase 3 adds the plugin-field ones.
 - **Permissions:**
   - a project the caller cannot access never appears, through any field;
   - a disabled plugin's values never match;
@@ -516,7 +520,7 @@ These are later phases, but the model is designed for them now:
 
 ## Sequencing
 
-1. **The model and the compiler.**
+1. **The model and the compiler.** Built.
    - The filter model with its OR groups, the parser and its diagnostics, the core field registry,
      the compiler;
    - `POST /cards/search`, with `/cards/query` and export moved onto it;
@@ -526,7 +530,8 @@ These are later phases, but the model is designed for them now:
 2. **The search page.** The query bar with autocomplete, chips, "any of" groups and text mode,
    chosen columns, and the query in the URL.
 3. **Plugin fields.** Registry entries from contributors, the `jsonb` compile with the gate and
-   the lenient reading (D6), the PostgreSQL-gated tests, and `Searchable` in the SDK.
+   the lenient reading (D6), plugin-field cases for the PostgreSQL tests, and `Searchable` in
+   the SDK.
 4. **Free text.** Description and comments.
 5. **Saved searches.** Personal and shared, in the project's navigation, and as an export scope.
 6. **Later, each on demand:**

@@ -545,11 +545,7 @@ public class CardService(
     public async Task<IReadOnlyList<CardDto>> SearchAsync(long projectId, string term, long? typeId, int limit)
         => await EnrichAsync(await _cardRepository.SearchAsync(projectId, term, typeId, Math.Clamp(limit, 1, 50)));
 
-    public async Task<QueryCardsResultDto> QueryAsync(CardQuery query)
-    {
-        var (total, items) = await _cardRepository.QueryAsync(query);
-        return new QueryCardsResultDto { Total = total, Items = [.. await EnrichAsync(items)] };
-    }
+    public Task<QueryCardsResultDto> QueryAsync(CardQuery query) => QueryAsync(_mapper.Map<CardSearch>(query));
 
     public async Task<QueryCardsResultDto> QueryAsync(CardSearch search)
     {

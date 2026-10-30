@@ -1,5 +1,6 @@
 using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -48,7 +49,7 @@ public class TaskExportService(
     public async Task<TaskExportCountDto> CountAsync(TaskExportScope scope)
     {
         var count = scope.Kind == TaskExportScopeKind.Query && scope.Query is not null
-            ? (await _cards.QueryAsync(Unpaged(scope.Query))).Total
+            ? (await _cards.QueryAsync(_mapper.Map<CardSearch>(Unpaged(scope.Query)))).Total
             : (await CollectAsync(scope)).Count;
 
         return new TaskExportCountDto
@@ -137,7 +138,7 @@ public class TaskExportService(
         TaskExportScopeKind.Epic => await CollectEpicAsync(scope),
         TaskExportScopeKind.Query => scope.Query is null
             ? []
-            : (await _cards.QueryAsync(Unpaged(scope.Query))).Items,
+            : (await _cards.QueryAsync(_mapper.Map<CardSearch>(Unpaged(scope.Query)))).Items,
         _ => await _cards.GetByProjectAsync(scope.ProjectId),
     };
 
