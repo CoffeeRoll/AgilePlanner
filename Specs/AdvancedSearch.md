@@ -1,7 +1,8 @@
 # Advanced search
 
-> **Status:** Partial - phase 1, the server (model, syntax, compiler, `POST cards/search`), is
-> built. Phases 2 to 6 are not. Measured against `dev` at `e988c08` (2026-10-29).
+> **Status:** Partial - phases 1 and 2 are built: the server (model, syntax, compiler,
+> `POST cards/search`) and the search page. Phases 3 to 6 are not. Measured against `dev` at
+> `e988c08` (2026-10-29).
 
 Searching work items by any field, including the fields plugins add, from one query bar.
 
@@ -279,7 +280,8 @@ the registry does not know, returns no results and a diagnostic:
 
 - the diagnostic carries an error code (the existing `ApiError` shape), the position, and a
   suggestion ("did you mean `assignee`?");
-- the query bar underlines that span.
+- the search page repeats the search below the bar with that span underlined. It is not marked
+  inside the input, so the underline stays put while the search is edited.
 
 Silently dropping the clause it could not read would show a broader result that looks like the
 right one.
@@ -302,8 +304,18 @@ right one.
 - **Builder and text are one bar.** A toggle switches between chips and text. The text a builder
   produces is the canonical form of the query, so the switch never loses anything. One level of
   grouping is what makes that true for every query.
-- **The URL carries the text** (`/search?q=...`), so a search is a link. That works today for
-  the term alone.
+- **The URL carries the text** (`/search?q=...`), so a search is a link, and Back returns to the
+  previous one. The top bar's quick search hands its words over the same way.
+- **How the two stay one search.** The client never reads search text: the server does, and
+  returns its reading as a filter, which the chips show. The client does write text, so that a
+  chip edit becomes the link at once, with a formatter that follows the server's rule for rule
+  and is tested with the server's cases.
+- **Text mode suggests as you type:** field keys while a key is typed, then the field's fixed
+  values, keywords and data after the colon. Enter runs the search unless a suggestion has been
+  highlighted with the arrow keys.
+- **Export needs one project.** An export file belongs to a project, so the search page's
+  Export is enabled when the search names exactly one (`project:AGP` at the top level, not
+  negated). The export runs the same text, in the reader's time zone, inside that project.
 - **Accessible from the start.** Chips are buttons, the pickers are keyboard-operable, and the
   result count is announced ([Accessibility](Accessibility.md), D8 and D9).
 
@@ -317,8 +329,18 @@ The server holds one registry entry per searchable field. Each entry carries:
 - **how its values resolve** (`me`, names, refs, dates);
 - **how it compiles** (D5).
 
-The client reads the registry from `GET /api/v1/search/fields?projectId=` and gets value
-suggestions from `GET /api/v1/search/values?field=...&prefix=...`. It never hard-codes a field.
+The client reads the registry from `GET /api/v1/search/fields` and gets value suggestions from
+`GET /api/v1/search/values?field=...&search=...`. It never hard-codes a field.
+
+- **Each field as served** carries its key, its kind (which picks the value picker), its
+  operators, whether it sorts, its fixed values (`is`, `priority`), its keywords (`me`, `none`,
+  `current`, `today`), and whether values are suggested from the data.
+- **Suggestions** are written the way a search names them, and match what was typed anywhere
+  in the value or in what it names (a project's name, a person's, a card's title). Project keys,
+  type names, the states and tags in use, and sprints come from the readable projects only;
+  people come from the same directory as the member pickers. A field the search does not know
+  has nothing to suggest, since the bar asks while the key is still being typed.
+- **Phase 3** adds a project parameter to the field list, for the plugin fields enabled there.
 
 Core fields:
 
@@ -438,6 +460,9 @@ string when it runs:
 - **The result table's columns are chosen by the user**, plugin fields included. `CardDto`
   already carries `PluginState`, so showing a plugin column needs no new request. Only declared,
   enabled fields are offered.
+  - **Built for core fields:** the choice is kept per browser, as the other view preferences
+    are; the ref and title are always shown. Plugin columns come with phase 3.
+  - **A header click sorts** by writing `sort:` into the search, so the sort is part of the link.
 
 ### D9. Saved searches
 
@@ -527,8 +552,8 @@ These are later phases, but the model is designed for them now:
    - multi-key sort.
 
    Server only, and reviewable on its own.
-2. **The search page.** The query bar with autocomplete, chips, "any of" groups and text mode,
-   chosen columns, and the query in the URL.
+2. **The search page.** Built. The query bar with autocomplete, chips, "any of" groups and text
+   mode, chosen columns, and the query in the URL.
 3. **Plugin fields.** Registry entries from contributors, the `jsonb` compile with the gate and
    the lenient reading (D6), plugin-field cases for the PostgreSQL tests, and `Searchable` in
    the SDK.
