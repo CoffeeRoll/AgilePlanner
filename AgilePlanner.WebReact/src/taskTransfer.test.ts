@@ -10,15 +10,23 @@ describe("exportScopeParams", () => {
     expect(exportScopeParams({ kind: "epic", epicId: 3 })).toEqual({ scope: "epic", epicId: "3" });
   });
 
-  it("sends the search itself, with the time zone its dates mean", () => {
-    // The results page is paged, so the export cannot be "what is on screen". The search travels
-    // and the server runs it again, so "due:today" has to mean the same day it meant on screen.
-    expect(exportScopeParams({ kind: "search", query: "type:bug due:<today", timeZone: "Europe/Berlin" })).toEqual({
-      scope: "search",
-      q: "type:bug due:<today",
-      timeZone: "Europe/Berlin",
-    });
-    expect(exportScopeParams({ kind: "search", query: "" })).toEqual({ scope: "search", q: "" });
+  it("sends the search itself, dropping the filters that are not set", () => {
+    // The results page is paged, so the export cannot be "what is on screen". The query travels
+    // and the server re-runs it - which also means empty filters must not become empty matches.
+    expect(
+      exportScopeParams({
+        kind: "search",
+        query: { search: "login", state: "", type: 1, tag: undefined, assignedUserId: null },
+      }),
+    ).toEqual({ scope: "search", search: "login", type: "1" });
+  });
+
+  it("sends an advanced search as its text, with the time zone its dates mean", () => {
+    // The search runs again on the server, so "due:today" has to mean the same day it meant on screen.
+    expect(
+      exportScopeParams({ kind: "advancedSearch", query: "type:bug due:<today", timeZone: "Europe/Berlin" }),
+    ).toEqual({ scope: "search", q: "type:bug due:<today", timeZone: "Europe/Berlin" });
+    expect(exportScopeParams({ kind: "advancedSearch", query: "" })).toEqual({ scope: "search", q: "" });
   });
 });
 

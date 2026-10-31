@@ -19,9 +19,11 @@ export type ExportScope =
   | { kind: "backlog" }
   | { kind: "sprint"; sprintId: number }
   | { kind: "epic"; epicId: number }
-  /** The search itself, not its current page: its text, which the server runs again, and the
+  /** The search itself, not its current page. Values are the same filters the search page sends. */
+  | { kind: "search"; query: Record<string, string | number | undefined | null> }
+  /** An advanced search, not its current page: its text, which the server runs again, and the
    * reader's time zone, which is where "today" in it is. */
-  | { kind: "search"; query: string; timeZone?: string };
+  | { kind: "advancedSearch"; query: string; timeZone?: string };
 
 /** The scope as query parameters, shared by the count call and the download. */
 export function exportScopeParams(scope: ExportScope): Record<string, string> {
@@ -32,7 +34,14 @@ export function exportScopeParams(scope: ExportScope): Record<string, string> {
       return { scope: "epic", epicId: String(scope.epicId) };
     case "backlog":
       return { scope: "backlog" };
-    case "search":
+    case "search": {
+      const params: Record<string, string> = { scope: "search" };
+      for (const [key, value] of Object.entries(scope.query)) {
+        if (value != null && value !== "") params[key] = String(value);
+      }
+      return params;
+    }
+    case "advancedSearch":
       return scope.timeZone
         ? { scope: "search", q: scope.query, timeZone: scope.timeZone }
         : { scope: "search", q: scope.query };

@@ -288,6 +288,10 @@ right one.
 
 ### D3. The builder
 
+- **An addition to the basic search, not a replacement.** The search page keeps its basic
+  search, a term and a filter each for project, type, state, assignee and tag, as the default.
+  A Basic / Advanced switch at the top opens the advanced search described here. Both show their
+  results in the same table, with the same chosen columns.
 - **Chips.** The query bar shows each clause as a chip ("Type: Bug", "Assignee: me",
   "Severity >= High"). Clicking a chip edits it, and a chip can be removed.
 - **Adding a filter.** "Add filter" lists the fields from the registry (D4), grouped into core
@@ -304,8 +308,9 @@ right one.
 - **Builder and text are one bar.** A toggle switches between chips and text. The text a builder
   produces is the canonical form of the query, so the switch never loses anything. One level of
   grouping is what makes that true for every query.
-- **The URL carries the text** (`/search?q=...`), so a search is a link, and Back returns to the
-  previous one. The top bar's quick search hands its words over the same way.
+- **The URL carries the text** (`/search?query=...`), so a search is a link, and Back returns to
+  the previous one. `?q=` stays the basic search's term, which the top bar's quick search hands
+  over as it always has.
 - **How the two stay one search.** The client never reads search text: the server does, and
   returns its reading as a filter, which the chips show. The client does write text, so that a
   chip edit becomes the link at once, with a formatter that follows the server's rule for rule
@@ -313,9 +318,10 @@ right one.
 - **Text mode suggests as you type:** field keys while a key is typed, then the field's fixed
   values, keywords and data after the colon. Enter runs the search unless a suggestion has been
   highlighted with the arrow keys.
-- **Export needs one project.** An export file belongs to a project, so the search page's
-  Export is enabled when the search names exactly one (`project:AGP` at the top level, not
-  negated). The export runs the same text, in the reader's time zone, inside that project.
+- **Export needs one project.** An export file belongs to a project. The basic search takes it
+  from its project filter, as before; the advanced search's Export is enabled when the search
+  names exactly one (`project:AGP` at the top level, not negated). The export runs the same
+  text, in the reader's time zone, inside that project.
 - **Accessible from the start.** Chips are buttons, the pickers are keyboard-operable, and the
   result count is announced ([Accessibility](Accessibility.md), D8 and D9).
 
@@ -552,8 +558,8 @@ These are later phases, but the model is designed for them now:
    - multi-key sort.
 
    Server only, and reviewable on its own.
-2. **The search page.** Built. The query bar with autocomplete, chips, "any of" groups and text
-   mode, chosen columns, and the query in the URL.
+2. **The search page.** Built, beside the basic search. The query bar with autocomplete, chips,
+   "any of" groups and text mode, chosen columns, and the query in the URL.
 3. **Plugin fields.** Registry entries from contributors, the `jsonb` compile with the gate and
    the lenient reading (D6), plugin-field cases for the PostgreSQL tests, and `Searchable` in
    the SDK.

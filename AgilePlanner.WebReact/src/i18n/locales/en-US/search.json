@@ -1,12 +1,32 @@
 {
   "title": "Search",
-  "intro": "Everything you can read. Build a search from filters, or type one, such as type:bug assignee:me is:open.",
+  "intro": "Everything you have access to. Combine the text search (title or a ref like AGP-42) with filters, and sort the results.",
+  "placeholder": "Search by title or ref…",
+  "filter": {
+    "project": "Project",
+    "allProjects": "All projects",
+    "type": "Type",
+    "anyType": "Any type",
+    "state": "State",
+    "statePlaceholder": "e.g. New, Closed",
+    "tag": "Tag",
+    "assignee": "Assignee"
+  },
+  "kind": {
+    "label": "Search with",
+    "basic": "Basic",
+    "advanced": "Advanced"
+  },
+  "advanced": {
+    "intro": "Any field, with \"any of\" groups. Build the search from filters, or type it, such as type:bug assignee:me is:open.",
+    "placeholder": "Search, such as type:bug assignee:me is:open",
+    "exportNeedsProject": "Add one project to the search to export it, such as project:AGP - an export file belongs to one project."
+  },
   "label": "Search",
-  "placeholder": "Search, such as type:bug assignee:me is:open",
   "run": "Search",
-  "mode": {
-    "label": "Show the search as",
-    "chips": "Filters",
+  "view": {
+    "label": "Show the advanced search as",
+    "chips": "Builder",
     "text": "Text"
   },
   "suggestions": "Suggestions",
@@ -142,7 +162,7 @@
   "searching": "Searching…",
   "results_one": "{{count}} result",
   "results_other": "{{count}} results",
-  "exportNeedsProject": "Add one project to the search to export it, such as project:AGP - an export file belongs to one project.",
+  "exportNeedsProject": "Choose a project to export - an export file belongs to one project.",
   "export_one": "Export {{count}} result",
   "export_other": "Export {{count}} results",
   "columns": {

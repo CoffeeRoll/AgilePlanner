@@ -100,7 +100,7 @@ export default function SearchTextInput({ value, onChange, onSubmit, fields, inv
         fullWidth
         autoFocus
         error={invalid}
-        placeholder={t("search.placeholder")}
+        placeholder={t("search.advanced.placeholder")}
         value={value}
         inputRef={inputRef}
         onChange={(e) => {
