@@ -47,6 +47,16 @@ export function apiErrorMessage(e: unknown, fallback = i18n.t("common.error")): 
 }
 
 /**
+ * The arguments a coded error carries beside its sentence, such as where in a search it went
+ * wrong. Empty for an error that has none.
+ */
+export function apiErrorArgs(e: unknown): Record<string, unknown> {
+  const data = (e as { data?: unknown } | null)?.data;
+  const args = data && typeof data === "object" ? (data as { args?: unknown }).args : undefined;
+  return args && typeof args === "object" ? (args as Record<string, unknown>) : {};
+}
+
+/**
  * A coded sentence from a successful response, in the reader's language when the catalog knows
  * its code and in the server's English when it does not: why a partner app has nowhere to go, or
  * why system health has nothing to show.

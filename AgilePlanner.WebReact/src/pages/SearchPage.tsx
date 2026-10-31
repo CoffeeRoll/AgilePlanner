@@ -1,13 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
-  Autocomplete,
   Box,
   Button,
   Chip,
-  InputAdornment,
-  MenuItem,
   Paper,
   Stack,
   Table,
@@ -16,138 +13,122 @@ import {
   TableHead,
   TableRow,
   TableSortLabel,
-  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Typography,
 } from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
-import { useGetProjectsQuery, useGetUsersQuery, useQueryCardsQuery } from "../store/api";
-import { CardType, type CardDto, type UserDto } from "../types";
-import { cardRef, cardTypeLabel } from "../labels";
+import { useGetProjectsQuery, useGetSearchFieldsQuery, useRunCardSearchQuery } from "../store/api";
+import type { CardDto, SearchFilterDto } from "../types";
+import { cardRef } from "../labels";
 import CardTypeChip from "../components/CardTypeChip";
 import { fmtCalendarDay } from "../components/timeline/dates";
-import { formatDate } from "../format";
-import { useDebounced } from "../hooks/useDebounced";
+import { formatDate, readerTimeZone } from "../format";
+import { formatMinutes } from "../time";
+import { apiErrorArgs, apiErrorMessage } from "../apiError";
+import { prefKeys } from "../prefs";
+import { readPref, writePref } from "../storage";
+import { emptyFilter, formatSearch, problemSpan, singleProject, sortBy } from "../searchQuery";
+import { readSearchColumns, resetSearchColumns, columnsFor, writeSearchColumns, type SearchColumn } from "../searchColumns";
 import CardEditorDialog from "../components/CardEditorDialog";
 import UserAvatar from "../components/UserAvatar";
 import PriorityIcon, { priorityLabel } from "../components/PriorityIcon";
 import ExportTasksDialog from "../components/transfer/ExportTasksDialog";
+import SearchChips from "../components/search/SearchChips";
+import SearchTextInput from "../components/search/SearchTextInput";
+import SearchProblem from "../components/search/SearchProblem";
+import SearchColumnsMenu from "../components/search/SearchColumnsMenu";
 
 const PAGE = 50;
 
-const TYPE_OPTIONS = [
-  CardType.Task,
-  CardType.Bug,
-  CardType.Story,
-  CardType.Feature,
-  CardType.Epic,
-  CardType.ProgramEpic,
-  CardType.Milestone,
-];
+type Mode = "chips" | "text";
 
-/** Every column is sortable; these are the widths that keep them from jumping around as the
- * data changes (the table is fixed-layout and scrolls horizontally instead of squeezing). Each
- * label is a catalog key, named labelKey so that code still reading `.label` stops compiling. */
-const COLUMNS = [
-  { field: "ref", labelKey: "search.columns.ref", width: 110, firstClickDescending: false },
-  { field: "type", labelKey: "search.columns.type", width: 120, firstClickDescending: false },
-  { field: "title", labelKey: "search.columns.title", width: 340, firstClickDescending: false },
-  { field: "state", labelKey: "search.columns.state", width: 120, firstClickDescending: false },
-  { field: "priority", labelKey: "search.columns.priority", width: 130, firstClickDescending: true },
-  { field: "assignee", labelKey: "search.columns.assignee", width: 180, firstClickDescending: false },
-  { field: "due", labelKey: "search.columns.due", width: 120, firstClickDescending: false },
-  { field: "created", labelKey: "search.columns.created", width: 120, firstClickDescending: true },
-  { field: "updated", labelKey: "search.columns.updated", width: 120, firstClickDescending: true },
-] as const satisfies readonly { field: string; labelKey: string; width: number; firstClickDescending: boolean }[];
-
-const TABLE_WIDTH = COLUMNS.reduce((sum, c) => sum + c.width, 0);
-
-const userLabel = (u: UserDto) =>
-  u.firstName || u.lastName ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : u.username;
+/** What the server sorts by when a search names no sort. */
+const DEFAULT_SORT = { field: "updated", desc: true };
 
 /**
- * The dedicated search page: everything the caller can access, filterable Jira-style
- * (project, type, state, assignee, tag) with sorting and load-more paging. The quick
- * search in the top bar hands off here via ?q=.
+ * The search page (Specs/AdvancedSearch.md D3): one search over everything the caller can read,
+ * shown as filter chips or as text, with the columns the reader chose.
+ *
+ * The search text in the URL (`?q=`) is the search: a link, the Back button and the top bar's
+ * quick search all go through it. Chips edit a filter, which is written back as text; text is sent
+ * as typed. Either way the server reads the text and says back what it understood, as a filter for
+ * the chips, so both views always show the same search.
  */
 export default function SearchPage() {
-  const [params] = useSearchParams();
   const { t } = useTranslation();
-  const [term, setTerm] = useState(params.get("q") ?? "");
-  const [projectId, setProjectId] = useState("");
-  const [type, setType] = useState("");
-  const [state, setState] = useState("");
-  const [tag, setTag] = useState("");
-  const [assignee, setAssignee] = useState<UserDto | null>(null);
-  const [assigneeSearch, setAssigneeSearch] = useState("");
-  const [sort, setSort] = useState("updated");
-  const [descending, setDescending] = useState(true);
+  const [params, setParams] = useSearchParams();
+  const q = params.get("q") ?? "";
+  const timeZone = useMemo(() => readerTimeZone(), []);
+
+  const { data: fields = [] } = useGetSearchFieldsQuery();
+  const { data: projects = [] } = useGetProjectsQuery();
+
+  const [mode, setMode] = useState<Mode>(() => (readPref(prefKeys.searchMode) === "text" ? "text" : "chips"));
+  const [text, setText] = useState(q);
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<CardDto | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [columns, setColumns] = useState<SearchColumn[]>(readSearchColumns);
 
-  const { data: projects = [] } = useGetProjectsQuery();
+  // `currentData` (not `data`) is what the page reads: RTK Query keeps `data` holding the PREVIOUS
+  // search's result while a new one loads or after it fails, and showing that under a new search
+  // would present the old results as the answer to it.
+  const { currentData, error, isFetching } = useRunCardSearchQuery({ query: q, timeZone, offset, limit: PAGE });
 
-  // Server-side user typeahead (same pattern as the member picker).
-  const assigneeTerm = useDebounced(assignee && assigneeSearch === userLabel(assignee) ? "" : assigneeSearch);
-  const { data: users = [] } = useGetUsersQuery(assigneeTerm);
+  // The chips show the server's reading of the search, except right after the chips wrote it:
+  // their own shape is kept then, because a group of one alternative, say, reads back without
+  // its box and would vanish while someone was still adding to it.
+  const [draft, setDraft] = useState<SearchFilterDto>(emptyFilter);
+  const written = useRef<string | null>(null);
+  useEffect(() => {
+    if (!currentData) return;
+    if (written.current === q) return;
+    written.current = null;
+    setDraft(currentData.filter);
+  }, [currentData, q]);
 
-  const debouncedTerm = useDebounced(term);
-  const debouncedState = useDebounced(state);
-  const debouncedTag = useDebounced(tag);
+  const run = (next: string) => setParams(next ? { q: next } : {});
 
-  // One page per request (the endpoint caps a single page), accumulated client-side so
-  // "Show more" keeps appending until every match is loaded.
-  // `currentData` (not `data`) is what we page with: RTK Query keeps `data` populated with the
-  // PREVIOUS arg's result while a new one loads, so when a filter/sort change flips the query
-  // key, `data` briefly still holds the old rows. Paired with an as-yet-unreset `offset` (left
-  // large by "Show more"), that stale result would get written at the old offset under the new
-  // key - mixing prior rows into the new results. `currentData` is undefined during that
-  // transition, so nothing stale is stored.
-  const { data, currentData, isFetching } = useQueryCardsQuery({
-    projectId: projectId ? Number(projectId) : undefined,
-    search: debouncedTerm.trim() || undefined,
-    type: type === "" ? undefined : (Number(type) as CardType),
-    state: debouncedState.trim() || undefined,
-    assignedUserId: assignee?.id,
-    tag: debouncedTag.trim() || undefined,
-    sort,
-    order: descending ? "desc" : "asc",
-    offset,
-    limit: PAGE,
+  const commit = (filter: SearchFilterDto) => {
+    setDraft(filter);
+    const next = formatSearch(filter);
+    written.current = next;
+    run(next);
+  };
+
+  const switchMode = (next: Mode) => {
+    if (next === "chips" && text.trim() !== q) run(text.trim());
+    setMode(next);
+    writePref(prefKeys.searchMode, next);
+  };
+
+  // Pages keyed by offset rather than appended: a refetch of a page already held, which a card
+  // change triggers, overwrites it instead of duplicating its rows. The total is kept with them,
+  // so it stays on screen while the next page loads.
+  const [loaded, setLoaded] = useState<{ key: string; total: number; pages: Record<number, CardDto[]> }>({
+    key: q,
+    total: 0,
+    pages: {},
   });
 
-  // Identifies the current query; when it changes, the pages already loaded are stale.
-  const queryKey = JSON.stringify([
-    projectId,
-    debouncedTerm.trim(),
-    type,
-    debouncedState.trim(),
-    assignee?.id ?? "",
-    debouncedTag.trim(),
-    sort,
-    descending,
-  ]);
-
-  // Pages keyed BY OFFSET (not appended blindly): re-fetching a page it already holds -
-  // which RTK Query does whenever a card mutation invalidates the cache - overwrites that
-  // page instead of duplicating its rows.
-  const [loaded, setLoaded] = useState<{ key: string; pages: Record<number, CardDto[]> }>({ key: queryKey, pages: {} });
-
-  useEffect(() => {
+  // A new search, from the bar, the chips, Back or a link: the bar shows it, and the pages loaded
+  // belong to the old one. Adjusted while rendering, so no frame shows the old rows under it.
+  const [shownQuery, setShownQuery] = useState(q);
+  if (shownQuery !== q) {
+    setShownQuery(q);
+    setText(q);
     setOffset(0);
-    setLoaded({ key: queryKey, pages: {} });
-  }, [queryKey]);
-
+    setLoaded({ key: q, total: 0, pages: {} });
+  }
   useEffect(() => {
     if (!currentData) return;
     setLoaded((prev) =>
-      prev.key === queryKey
-        ? { key: queryKey, pages: { ...prev.pages, [offset]: currentData.items } }
-        : { key: queryKey, pages: { [offset]: currentData.items } },
+      prev.key === q
+        ? { key: q, total: currentData.total, pages: { ...prev.pages, [offset]: currentData.items } }
+        : { key: q, total: currentData.total, pages: { [offset]: currentData.items } },
     );
-  }, [currentData, offset, queryKey]);
-
+  }, [currentData, offset, q]);
   const results = useMemo(
     () =>
       Object.keys(loaded.pages)
@@ -156,233 +137,141 @@ export default function SearchPage() {
         .flatMap((o) => loaded.pages[o]),
     [loaded],
   );
-  const total = data?.total ?? 0;
+  const total = error ? 0 : loaded.total;
 
-  // Clicking the active column flips direction; a new column starts in whichever direction
-  // is most useful for that field. (Re-sorting resets paging via the queryKey effect.)
-  const toggleSort = (field: string) => {
-    if (field === sort) {
-      setDescending((d) => !d);
-    } else {
-      setSort(field);
-      setDescending(COLUMNS.find((c) => c.field === field)?.firstClickDescending ?? true);
-    }
+  const problem = error ? { message: apiErrorMessage(error), span: problemSpan(apiErrorArgs(error)) } : null;
+
+  const sortable = (column: SearchColumn) =>
+    !!column.sort && fields.some((f) => f.key === column.sort && f.sortable);
+  const activeSort = draft.sort[0] ?? DEFAULT_SORT;
+  const toggleSort = (column: SearchColumn) => {
+    if (!column.sort) return;
+    const desc = activeSort.field === column.sort ? !activeSort.desc : column.firstClickDescending;
+    commit(sortBy(draft, column.sort, desc));
   };
+
+  const chooseColumns = (keys: string[]) => {
+    writeSearchColumns(keys);
+    setColumns(columnsFor(keys));
+  };
+
+  // An export file belongs to one project, so the search has to name exactly one.
+  const projectKey = singleProject(currentData?.filter);
+  const exportProject = projectKey ? projects.find((p) => p.key.toLowerCase() === projectKey.toLowerCase()) : undefined;
+
+  const tableWidth = columns.reduce((sum, c) => sum + c.width, 0);
 
   return (
     <Box>
-      <Typography variant="h4" sx={{
-        mb: 1
-      }}>
+      <Typography variant="h4" sx={{ mb: 1 }}>
         {t("search.title")}
       </Typography>
-      <Typography
-        variant="body2"
-        sx={{
-          color: "text.secondary",
-          mb: 2
-        }}>
+      <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
         {t("search.intro")}
       </Typography>
 
       <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
         <Stack spacing={1.5}>
-          <TextField
-            autoFocus
-            fullWidth
-            placeholder={t("search.placeholder")}
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon />
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-          <Stack
-            direction="row"
-            spacing={1.5}
-            useFlexGap
-            sx={{
-              flexWrap: "wrap",
-              alignItems: "center"
-            }}>
-            <TextField select size="small" label={t("search.filter.project")} value={projectId} onChange={(e) => setProjectId(e.target.value)} sx={{ minWidth: 180 }}>
-              <MenuItem value="">{t("search.filter.allProjects")}</MenuItem>
-              {projects.map((p) => (
-                <MenuItem key={p.id} value={String(p.id)}>
-                  {p.key} · {p.name}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField select size="small" label={t("search.filter.type")} value={type} onChange={(e) => setType(e.target.value)} sx={{ minWidth: 140 }}>
-              <MenuItem value="">{t("search.filter.anyType")}</MenuItem>
-              {TYPE_OPTIONS.map((option) => (
-                <MenuItem key={option} value={String(option)}>
-                  {cardTypeLabel(option)}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField size="small" label={t("search.filter.state")} placeholder={t("search.filter.statePlaceholder")} value={state} onChange={(e) => setState(e.target.value)} sx={{ width: 150 }} />
-            <TextField size="small" label={t("search.filter.tag")} value={tag} onChange={(e) => setTag(e.target.value)} sx={{ width: 150 }} />
-            <Autocomplete
+          <Box>
+            <ToggleButtonGroup
               size="small"
-              sx={{ minWidth: 200 }}
-              options={users}
-              value={assignee}
-              onChange={(_, v) => setAssignee(v)}
-              inputValue={assigneeSearch}
-              onInputChange={(_, v) => setAssigneeSearch(v)}
-              getOptionLabel={userLabel}
-              isOptionEqualToValue={(o, v) => o.id === v.id}
-              renderInput={(p) => <TextField {...p} label={t("search.filter.assignee")} />}
-            />
-          </Stack>
+              exclusive
+              value={mode}
+              onChange={(_, next: Mode | null) => next && switchMode(next)}
+              aria-label={t("search.mode.label")}
+            >
+              {/* Filters show what the server understood, which a refused search has none of. */}
+              <ToggleButton value="chips" disabled={!!problem && mode === "text"}>
+                {t("search.mode.chips")}
+              </ToggleButton>
+              <ToggleButton value="text">{t("search.mode.text")}</ToggleButton>
+            </ToggleButtonGroup>
+          </Box>
+          {mode === "chips" ? (
+            <SearchChips filter={draft} fields={fields} onChange={commit} />
+          ) : (
+            <SearchTextInput value={text} onChange={setText} onSubmit={() => run(text.trim())} fields={fields} invalid={!!problem} />
+          )}
+          {problem && <SearchProblem query={q} message={problem.message} span={problem.span} />}
         </Stack>
       </Paper>
 
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
-      >
-        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {isFetching ? t("search.searching") : t("search.results", { count: total })}
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between", mb: 1, flexWrap: "wrap" }}>
+        <Typography variant="body2" role="status" aria-live="polite" sx={{ color: "text.secondary" }}>
+          {isFetching ? t("search.searching") : problem ? "" : t("search.results", { count: total })}
         </Typography>
-        {/* Exports EVERY match, not the rows on screen: this page is paged, so exporting what is
-            displayed would produce a file that silently depended on how far someone had scrolled.
-            Shown DISABLED rather than hidden while the search spans every project - the filter
-            starts on "All projects", so hiding it made the feature look absent on the search
-            everybody runs first. A file resolves its refs, sprint names and type vocabulary
-            against one project, so that is the one thing it needs chosen. */}
-        {total > 0 && (
-          <Tooltip
-            title={projectId ? "" : t("search.exportNeedsProject")}
-          >
-            <span>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!projectId}
-                onClick={() => setExporting(true)}
-              >
-                {t("search.export", { count: total })}
-              </Button>
-            </span>
-          </Tooltip>
-        )}
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <SearchColumnsMenu
+            shown={columns}
+            onChange={chooseColumns}
+            onReset={() => {
+              resetSearchColumns();
+              setColumns(readSearchColumns());
+            }}
+          />
+          {/* Every match, not the rows on screen: the page is paged, so exporting what is shown
+              would depend on how far someone had scrolled. Disabled rather than hidden while the
+              search spans projects, so the feature is visible on the search everybody runs first. */}
+          {total > 0 && (
+            <Tooltip title={exportProject ? "" : t("search.exportNeedsProject")}>
+              <span>
+                <Button size="small" variant="outlined" disabled={!exportProject} onClick={() => setExporting(true)}>
+                  {t("search.export", { count: total })}
+                </Button>
+              </span>
+            </Tooltip>
+          )}
+        </Stack>
       </Stack>
 
       <Paper variant="outlined" sx={{ overflowX: "auto" }}>
-        {/* Fixed layout + explicit widths: columns stay put as the data changes. */}
-        <Table size="small" sx={{ tableLayout: "fixed", minWidth: TABLE_WIDTH }}>
+        <Table size="small" sx={{ tableLayout: "fixed", minWidth: tableWidth }}>
           <TableHead>
             <TableRow>
-              {COLUMNS.map((col) => {
-                const active = sort === col.field;
-                const direction = active ? (descending ? "desc" : "asc") : "asc";
+              {columns.map((column) => {
+                const active = activeSort.field === column.sort;
+                const direction = active && activeSort.desc ? "desc" : "asc";
                 return (
                   <TableCell
-                    key={col.field}
-                    width={col.width}
+                    key={column.key}
+                    width={column.width}
                     sortDirection={active ? direction : false}
                     sx={{ whiteSpace: "nowrap" }}
                   >
-                    <TableSortLabel
-                      active={active}
-                      direction={direction}
-                      onClick={() => toggleSort(col.field)}
-                      // Every header is sortable, so show a dimmed arrow even when inactive -
-                      // otherwise the affordance is invisible until you happen to hover.
-                      sx={{ "& .MuiTableSortLabel-icon": { opacity: active ? 1 : 0.35 } }}
-                    >
-                      {t(col.labelKey)}
-                    </TableSortLabel>
+                    {sortable(column) ? (
+                      <TableSortLabel
+                        active={active}
+                        direction={direction}
+                        disabled={!!problem}
+                        onClick={() => toggleSort(column)}
+                        // A dimmed arrow on every sortable header, so the affordance is visible
+                        // before anyone happens to hover.
+                        sx={{ "& .MuiTableSortLabel-icon": { opacity: active ? 1 : 0.35 } }}
+                      >
+                        {t(column.labelKey)}
+                      </TableSortLabel>
+                    ) : (
+                      t(column.labelKey)
+                    )}
                   </TableCell>
                 );
               })}
             </TableRow>
           </TableHead>
           <TableBody>
-            {results.map((c) => (
-              <TableRow key={c.id} hover sx={{ cursor: "pointer" }} onClick={() => setSelected(c)}>
-                <TableCell sx={{ whiteSpace: "nowrap" }}>{cardRef(c)}</TableCell>
-                <TableCell>
-                  <CardTypeChip card={c} />
-                </TableCell>
-                <TableCell>
-                  <Stack
-                    direction="row"
-                    spacing={0.75}
-                    useFlexGap
-                    sx={{
-                      alignItems: "center",
-                      flexWrap: "wrap"
-                    }}>
-                    <Typography variant="body2">{c.title}</Typography>
-                    {(c.tags ?? []).map((name) => (
-                      <Chip key={name} size="small" variant="outlined" label={name} sx={{ height: 18, fontSize: 11 }} />
-                    ))}
-                  </Stack>
-                </TableCell>
-                <TableCell sx={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.state}</TableCell>
-                <TableCell sx={{ whiteSpace: "nowrap" }}>
-                  {c.priority != null ? (
-                    <Stack direction="row" spacing={0.5} sx={{
-                      alignItems: "center"
-                    }}>
-                      <PriorityIcon value={c.priority} />
-                      <Typography variant="body2">{priorityLabel(c.priority)}</Typography>
-                    </Stack>
-                  ) : (
-                    <Typography variant="caption" sx={{
-                      color: "text.secondary"
-                    }}>
-                      -
-                    </Typography>
-                  )}
-                </TableCell>
-                <TableCell>
-                  {c.assignedUserName ? (
-                    <Stack
-                      direction="row"
-                      spacing={0.75}
-                      sx={{
-                        alignItems: "center",
-                        minWidth: 0
-                      }}>
-                      <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={22} tooltip={false} />
-                      <Typography variant="body2" noWrap>
-                        {c.assignedUserName}
-                      </Typography>
-                    </Stack>
-                  ) : (
-                    <Typography variant="caption" sx={{
-                      color: "text.secondary"
-                    }}>
-                      -
-                    </Typography>
-                  )}
-                </TableCell>
-                <TableCell sx={{ whiteSpace: "nowrap" }}>{fmtCalendarDay(c.dueDate)}</TableCell>
-                <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDate(c.createdAt, "monthDayYear")}</TableCell>
-                <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDate(c.updatedAt, "monthDayYear")}</TableCell>
+            {results.map((card) => (
+              <TableRow key={card.id} hover sx={{ cursor: "pointer" }} onClick={() => setSelected(card)}>
+                {columns.map((column) => (
+                  <TableCell key={column.key} sx={cellStyle(column.key)}>
+                    {cell(column.key, card)}
+                  </TableCell>
+                ))}
               </TableRow>
             ))}
-            {results.length === 0 && !isFetching && (
+            {results.length === 0 && !isFetching && !problem && (
               <TableRow>
-                <TableCell colSpan={COLUMNS.length}>
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: "text.secondary",
-                      py: 2,
-                      textAlign: "center"
-                    }}>
+                <TableCell colSpan={columns.length}>
+                  <Typography variant="body2" sx={{ color: "text.secondary", py: 2, textAlign: "center" }}>
                     {t("search.none")}
                   </Typography>
                 </TableCell>
@@ -394,7 +283,6 @@ export default function SearchPage() {
 
       {results.length < total && (
         <Box sx={{ textAlign: "center", mt: 2 }}>
-          {/* Fetch the next page from where the loaded rows end (not a bigger single page). */}
           <Button onClick={() => setOffset(results.length)} disabled={isFetching}>
             {isFetching ? t("common.loading") : t("search.showMore", { shown: results.length, total })}
           </Button>
@@ -403,26 +291,89 @@ export default function SearchPage() {
 
       <CardEditorDialog card={selected} onClose={() => setSelected(null)} />
 
-      {exporting && projectId && (
+      {exporting && exportProject && (
         <ExportTasksDialog
-          projectId={Number(projectId)}
+          projectId={exportProject.id}
           label={t("search.exportScope")}
-          scope={{
-            kind: "search",
-            // The QUERY travels, not the page: the server re-runs it and takes all of it.
-            query: {
-              search: debouncedTerm.trim(),
-              type,
-              state: debouncedState.trim(),
-              assignedUserId: assignee?.id,
-              tag: debouncedTag.trim(),
-              sort,
-              order: descending ? "desc" : "asc",
-            },
-          }}
+          // The search travels, not the page: the server runs it again and takes all of it.
+          scope={{ kind: "search", query: q, timeZone }}
           onClose={() => setExporting(false)}
         />
       )}
     </Box>
   );
+}
+
+/** Cells that hold one short value stay on one line; the title wraps with its tags. */
+const cellStyle = (key: string) =>
+  key === "title" || key === "type" || key === "assignee" ? undefined : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
+
+const empty = (
+  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+    -
+  </Typography>
+);
+
+const orEmpty = (value: ReactNode) => (value === null || value === undefined || value === "" ? empty : value);
+
+function cell(key: string, card: CardDto): ReactNode {
+  switch (key) {
+    case "ref":
+      return cardRef(card);
+    case "type":
+      return <CardTypeChip card={card} />;
+    case "title":
+      return (
+        <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+          <Typography variant="body2">{card.title}</Typography>
+          {(card.tags ?? []).map((name) => (
+            <Chip key={name} size="small" variant="outlined" label={name} sx={{ height: 18, fontSize: 11 }} />
+          ))}
+        </Stack>
+      );
+    case "state":
+      return card.state;
+    case "priority":
+      return card.priority != null ? (
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+          <PriorityIcon value={card.priority} />
+          <Typography variant="body2">{priorityLabel(card.priority)}</Typography>
+        </Stack>
+      ) : (
+        empty
+      );
+    case "assignee":
+      return card.assignedUserName ? (
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", minWidth: 0 }}>
+          <UserAvatar name={card.assignedUserName} imageUrl={card.assignedUserImageUrl} size={22} tooltip={false} />
+          <Typography variant="body2" noWrap>
+            {card.assignedUserName}
+          </Typography>
+        </Stack>
+      ) : (
+        empty
+      );
+    case "creator":
+      return orEmpty(card.createdByName);
+    case "points":
+      return orEmpty(card.storyPoints);
+    case "estimate":
+      return orEmpty(formatMinutes(card.allocatedMinutes));
+    case "spent":
+      return orEmpty(formatMinutes(card.spentMinutes));
+    case "epic":
+      return orEmpty(card.epicTitle);
+    case "start":
+      return orEmpty(fmtCalendarDay(card.startDate));
+    case "due":
+      return orEmpty(fmtCalendarDay(card.dueDate));
+    case "created":
+      return formatDate(card.createdAt, "monthDayYear");
+    case "updated":
+      return formatDate(card.updatedAt, "monthDayYear");
+    case "completed":
+      return card.completedAt ? formatDate(card.completedAt, "monthDayYear") : empty;
+    default:
+      return null;
+  }
 }

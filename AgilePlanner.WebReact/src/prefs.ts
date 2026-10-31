@@ -51,4 +51,8 @@ export const prefKeys = {
    */
   listView: (page: "sprints" | "epics" | "requirements" | "testplans") =>
     `agileplanner.${page}.view`,
+  /** "chips" | "text" - how the search page shows the search. */
+  searchMode: "agileplanner.search.mode",
+  /** JSON array of the column keys shown in the search results, in any order. */
+  searchColumns: "agileplanner.search.columns",
 };

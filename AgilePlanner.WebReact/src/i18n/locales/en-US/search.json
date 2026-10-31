@@ -1,37 +1,92 @@
 {
   "title": "Search",
-  "intro": "Everything you have access to. Combine the text search (title or a ref like AGP-42) with filters, and sort the results.",
-  "placeholder": "Search by title or ref…",
-  "filter": {
-    "project": "Project",
-    "allProjects": "All projects",
-    "type": "Type",
-    "anyType": "Any type",
-    "state": "State",
-    "statePlaceholder": "e.g. New, Closed",
-    "tag": "Tag",
-    "assignee": "Assignee"
+  "intro": "Everything you can read. Build a search from filters, or type one, such as type:bug assignee:me is:open.",
+  "label": "Search",
+  "placeholder": "Search, such as type:bug assignee:me is:open",
+  "run": "Search",
+  "mode": {
+    "label": "Show the search as",
+    "chips": "Filters",
+    "text": "Text"
   },
-  "searching": "Searching…",
-  "results_one": "{{count}} result",
-  "results_other": "{{count}} results",
-  "exportNeedsProject": "Choose a project to export - an export file belongs to one project.",
-  "export_one": "Export {{count}} result",
-  "export_other": "Export {{count}} results",
-  "columns": {
-    "ref": "Ref",
-    "type": "Type",
-    "title": "Title",
-    "state": "State",
-    "priority": "Priority",
-    "assignee": "Assignee",
-    "due": "Due",
-    "created": "Created",
-    "updated": "Updated"
+  "suggestions": "Suggestions",
+  "sortSuggestion": "Sort by {{field}}",
+  "hasSuggestion": "Has {{field}}",
+  "chips": {
+    "addFilter": "Add filter",
+    "addGroup": "Add \"any of\"",
+    "addAlternative": "Add alternative",
+    "addToAlternative": "Add to this alternative",
+    "anyOf": "Any of",
+    "or": "or",
+    "removeGroup": "Remove this group",
+    "empty": "No filters: everything you can read is shown.",
+    "sortedBy": "Sorted by {{keys}}",
+    "descending": "{{field}} (descending)",
+    "removeSort": "Remove the sort"
   },
-  "none": "No matching items.",
-  "showMore": "Show more ({{shown}} of {{total}})",
-  "exportScope": "these search results",
+  "chip": {
+    "values": "{{field}}: {{values}}",
+    "valuesNot": "{{field}} is not: {{values}}",
+    "contains": "{{field}} contains {{values}}",
+    "containsNot": "{{field}} does not contain {{values}}",
+    "text": "“{{values}}”",
+    "textNot": "Not “{{values}}”",
+    "has": "{{field}} is set",
+    "hasNot": "{{field}} is empty",
+    "compare": "{{field}} {{op}} {{value}}",
+    "compareNot": "Not {{field}} {{op}} {{value}}",
+    "between": "{{field}}: {{from}} to {{to}}",
+    "betweenNot": "{{field}} not: {{from}} to {{to}}",
+    "valueSeparator": " or ",
+    "edit": "Edit filter: {{label}}"
+  },
+  "editor": {
+    "addTitle": "Add filter",
+    "editTitle": "Edit filter",
+    "field": "Field",
+    "condition": "Condition",
+    "value": "Value",
+    "values": "Values",
+    "valuesHint": "Pick or type values. Any of them matches.",
+    "from": "From",
+    "to": "To",
+    "words": "Words",
+    "presets": "Or pick a day",
+    "exclude": "Exclude what matches",
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "remove": "Remove"
+  },
+  "operators": {
+    "in": "is",
+    "contains": "contains",
+    "gt": "more than",
+    "gte": "at least",
+    "lt": "less than",
+    "lte": "at most",
+    "between": "between",
+    "has": "is set"
+  },
+  "dateOperators": {
+    "in": "on",
+    "gt": "after",
+    "gte": "on or after",
+    "lt": "before",
+    "lte": "on or before"
+  },
+  "symbols": {
+    "gt": ">",
+    "gte": "≥",
+    "lt": "<",
+    "lte": "≤"
+  },
+  "datePresets": {
+    "weekAgo": "7 days ago",
+    "monthAgo": "30 days ago",
+    "inWeek": "In 7 days",
+    "inMonth": "In 30 days"
+  },
   "fields": {
     "text": "Text",
     "ref": "Ref",
@@ -61,16 +116,6 @@
     "linked": "Linked to",
     "is": "Is"
   },
-  "operators": {
-    "in": "is",
-    "contains": "contains",
-    "gt": "more than",
-    "gte": "at least",
-    "lt": "less than",
-    "lte": "at most",
-    "between": "between",
-    "has": "is set"
-  },
   "keywords": {
     "me": "Me",
     "none": "None",
@@ -93,5 +138,36 @@
       "high": "High",
       "veryHigh": "Very high"
     }
-  }
+  },
+  "searching": "Searching…",
+  "results_one": "{{count}} result",
+  "results_other": "{{count}} results",
+  "exportNeedsProject": "Add one project to the search to export it, such as project:AGP - an export file belongs to one project.",
+  "export_one": "Export {{count}} result",
+  "export_other": "Export {{count}} results",
+  "columns": {
+    "ref": "Ref",
+    "type": "Type",
+    "title": "Title",
+    "state": "State",
+    "priority": "Priority",
+    "assignee": "Assignee",
+    "creator": "Creator",
+    "points": "Points",
+    "estimate": "Estimate",
+    "spent": "Spent",
+    "epic": "Epic",
+    "start": "Start",
+    "due": "Due",
+    "created": "Created",
+    "updated": "Updated",
+    "completed": "Completed"
+  },
+  "columnsMenu": {
+    "button": "Columns",
+    "reset": "Default columns"
+  },
+  "none": "No matching items.",
+  "showMore": "Show more ({{shown}} of {{total}})",
+  "exportScope": "these search results"
 }

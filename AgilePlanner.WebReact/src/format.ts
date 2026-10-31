@@ -93,6 +93,14 @@ export function formatDate(value: Date | string | number, format: DateFormat = "
   return formatter.format(date);
 }
 
+/**
+ * The reader's time zone as an IANA name, such as "Europe/Berlin": where "today" is in a search.
+ * The browser's, since the app keeps no time zone of its own.
+ */
+export function readerTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
 const listFormatters = new Map<string, Intl.ListFormat>();
 
 /**
