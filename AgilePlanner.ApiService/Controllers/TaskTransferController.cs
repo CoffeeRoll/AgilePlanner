@@ -1,7 +1,9 @@
 ﻿using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
+using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
@@ -28,7 +30,9 @@ namespace AgilePlanner.ApiService.Controllers;
 public class TaskTransferController(
     ITaskExportService _export,
     ITaskImportService _import,
-    IProjectMemberService _members) : PlannerControllerBase
+    IProjectMemberService _members,
+    ICardSearchService _search,
+    IMapper _mapper) : PlannerControllerBase
 {
     /// <summary>
     /// The file is meant to be read before it is trusted, so it is indented rather than
@@ -57,14 +61,16 @@ public class TaskTransferController(
         [FromQuery] Guid? assignedUserId,
         [FromQuery] string? tag,
         [FromQuery] string? sort,
-        [FromQuery] string? order)
+        [FromQuery] string? order,
+        [FromQuery] string? q,
+        [FromQuery] string? timeZone)
     {
         if (!await _members.CanAccessAsync(projectId, User))
         {
             return Forbid();
         }
-        return Ok(await _export.CountAsync(Resolve(
-            projectId, scope, sprintId, epicId, search, type, state, assignedUserId, tag, sort, order)));
+        return Ok(await _export.CountAsync(await ScopeAsync(
+            projectId, scope, sprintId, epicId, search, type, state, assignedUserId, tag, sort, order, q, timeZone)));
     }
 
     /// <summary>
@@ -83,6 +89,8 @@ public class TaskTransferController(
         [FromQuery] string? tag,
         [FromQuery] string? sort,
         [FromQuery] string? order,
+        [FromQuery] string? q,
+        [FromQuery] string? timeZone,
         [FromQuery] TaskExportOptionsDto options)
     {
         if (!await _members.CanAccessAsync(projectId, User))
@@ -91,7 +99,7 @@ public class TaskTransferController(
         }
 
         var document = await _export.ExportAsync(
-            Resolve(projectId, scope, sprintId, epicId, search, type, state, assignedUserId, tag, sort, order),
+            await ScopeAsync(projectId, scope, sprintId, epicId, search, type, state, assignedUserId, tag, sort, order, q, timeZone),
             options);
 
         var key = (document.ExportedFrom?.ProjectKey ?? "project").ToLowerInvariant();
@@ -163,12 +171,14 @@ public class TaskTransferController(
     /// name with any key - bound correctly and made the file look deliberate.
     /// </para>
     /// <para>
-    /// The search fields mirror the ones the search page already sends to <c>cards/query</c>, minus
-    /// paging: an export covers every match, so an offset would be meaningless and a limit would
-    /// silently truncate.
+    /// A search arrives as <c>q</c>, the search text the search page runs at POST cards/search, read
+    /// the same way and in the caller's <c>timeZone</c>. The flat filters (<c>search</c>,
+    /// <c>type</c>, ...) are the ones GET cards/query takes, for a caller that still sends those.
+    /// Neither carries paging: an export covers every match, so an offset would be meaningless and
+    /// a limit would silently truncate.
     /// </para>
     /// </remarks>
-    private static TaskExportScope Resolve(
+    private async Task<TaskExportScope> ScopeAsync(
         long projectId,
         string? scope,
         long? sprintId,
@@ -179,7 +189,9 @@ public class TaskTransferController(
         Guid? assignedUserId,
         string? tag,
         string? sort,
-        string? order)
+        string? order,
+        string? q,
+        string? timeZone)
     {
         var kind = scope?.ToLowerInvariant() switch
         {
@@ -197,17 +209,19 @@ public class TaskTransferController(
             SprintId = sprintId,
             EpicId = epicId,
             // Scoped to the one project the caller was authorized against, whatever the query says.
-            Query = kind != TaskExportScopeKind.Query ? null : new CardQuery
-            {
-                ProjectIds = [projectId],
-                Term = search,
-                TypeId = type,
-                State = state,
-                AssignedUserId = assignedUserId,
-                Tag = tag,
-                Sort = sort,
-                Descending = !string.Equals(order, "asc", StringComparison.OrdinalIgnoreCase),
-            },
+            Search = kind != TaskExportScopeKind.Query ? null
+                : q is not null ? await _search.PrepareAsync(q, timeZone, await _members.ResolveUserIdAsync(User), [projectId])
+                : _mapper.Map<CardSearch>(new CardQuery
+                {
+                    ProjectIds = [projectId],
+                    Term = search,
+                    TypeId = type,
+                    State = state,
+                    AssignedUserId = assignedUserId,
+                    Tag = tag,
+                    Sort = sort,
+                    Descending = !string.Equals(order, "asc", StringComparison.OrdinalIgnoreCase),
+                }),
         };
     }
 }

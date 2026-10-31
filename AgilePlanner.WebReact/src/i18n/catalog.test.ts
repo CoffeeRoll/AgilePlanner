@@ -50,10 +50,13 @@ describe("the en-US catalog", () => {
     expect(keys.length).toBeGreaterThan(0);
 
     // A key is used when it appears quoted. That covers t("..."), and any other way a key is
-    // written down literally. Except errors.*: apiError.ts builds those from the code a response
-    // carries, so no source names one, and the server's ApiErrorTests checks them against its codes.
+    // written down literally. Except the keys looked up by a name the server sends, which no source
+    // names: errors.* by a response's code, which the server's ApiErrorTests checks against its
+    // codes, and the search builder's labels for the fields, operators, keywords and values the
+    // server lists, which its SearchFieldRegistryTests checks against its registry.
+    const serverNamed = ["errors.", "search.fields.", "search.operators.", "search.keywords.", "search.values."];
     const unused = keys.filter((key) => {
-      if (key.startsWith("errors.")) return false;
+      if (serverNamed.some((prefix) => key.startsWith(prefix))) return false;
       const k = sourceKey(key);
       return ![`"${k}"`, `'${k}'`, `\`${k}\``].some((q) => source.includes(q));
     });

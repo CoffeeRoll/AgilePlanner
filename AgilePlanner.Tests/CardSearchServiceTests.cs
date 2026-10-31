@@ -1,4 +1,6 @@
 using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.ApiService.Services.Search;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.Dtos.Search;
@@ -87,6 +89,32 @@ public class CardSearchServiceTests : IDisposable
 
         var clamped = await Search(new CardSearchRequestDto { Query = "", Offset = -5, Limit = 100_000 });
         Assert.Equal(5, clamped.Items.Count);
+    }
+
+    /// <summary>
+    /// What the export runs: the same search, read the same way, but left for the caller to run.
+    /// </summary>
+    [Fact]
+    public async Task Prepares_a_search_without_running_it()
+    {
+        var search = await Service().PrepareAsync("type:bug assignee:me sort:ref", null, CardSearchWorld.Alice, [1]);
+
+        Assert.Equal([1L], search.ProjectIds);
+        Assert.Equal([new CardSortKey(CardSearchField.Ref, Descending: false)], search.Sort);
+        var (_, items) = await new CardRepository(_db).QueryAsync(search);
+        Assert.Equal(["AGP-2"], items.Select(CardSearchWorld.Ref));
+    }
+
+    [Fact]
+    public async Task Preparing_refuses_what_a_search_would()
+    {
+        var unknown = await Assert.ThrowsAsync<ApiErrorException>(
+            () => Service().PrepareAsync("asignee:me", null, CardSearchWorld.Alice, [1]));
+        var zone = await Assert.ThrowsAsync<ApiErrorException>(
+            () => Service().PrepareAsync("due:today", "Not/AZone", CardSearchWorld.Alice, [1]));
+
+        Assert.Equal("search.unknownFieldSuggestion", unknown.Error.Code);
+        Assert.Equal("search.unknownTimeZone", zone.Error.Code);
     }
 
     /// <summary>

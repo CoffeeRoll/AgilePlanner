@@ -1,5 +1,6 @@
 using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Search;
+using AgilePlanner.ApiService.Services;
 using AgilePlanner.ApiService.Services.Search;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
@@ -141,6 +142,18 @@ internal static class CardSearchWorld
         new SprintRepository(db),
         new CardTypeDefinitionRepository(db),
         new CardRepository(db));
+
+    public static SearchValueSuggester Suggester(ApplicationDbContext db)
+    {
+        var projects = new ProjectRepository(db);
+        var cards = new CardRepository(db);
+        return new(
+            projects,
+            new UserRepository(db),
+            new SprintRepository(db),
+            new CardTypeCatalog(new CardTypeDefinitionRepository(db), cards, new ProjectGraphCache(projects), TestMapper.Instance),
+            cards);
+    }
 
     public static SearchScope Scope(TimeZoneInfo? zone = null) => new(Alice, Readable, zone ?? TimeZoneInfo.Utc, Now);
 

@@ -31,5 +31,67 @@
   },
   "none": "No matching items.",
   "showMore": "Show more ({{shown}} of {{total}})",
-  "exportScope": "these search results"
+  "exportScope": "these search results",
+  "fields": {
+    "text": "Text",
+    "ref": "Ref",
+    "project": "Project",
+    "type": "Type",
+    "state": "State",
+    "assignee": "Assignee",
+    "creator": "Creator",
+    "priority": "Priority",
+    "points": "Story points",
+    "estimate": "Estimate (hours)",
+    "spent": "Time spent (hours)",
+    "sprint": "Sprint",
+    "epic": "Epic",
+    "parent": "Parent",
+    "programEpic": "Program epic",
+    "tag": "Tag",
+    "start": "Start date",
+    "due": "Due date",
+    "created": "Created",
+    "updated": "Updated",
+    "completed": "Completed",
+    "title": "Title",
+    "description": "Description",
+    "blockedReason": "Blocked reason",
+    "comment": "Comment",
+    "linked": "Linked to",
+    "is": "Is"
+  },
+  "operators": {
+    "in": "is",
+    "contains": "contains",
+    "gt": "more than",
+    "gte": "at least",
+    "lt": "less than",
+    "lte": "at most",
+    "between": "between",
+    "has": "is set"
+  },
+  "keywords": {
+    "me": "Me",
+    "none": "None",
+    "current": "Current sprint",
+    "today": "Today"
+  },
+  "values": {
+    "is": {
+      "open": "Open",
+      "closed": "Closed",
+      "blocked": "Blocked",
+      "flagged": "Flagged",
+      "overdue": "Overdue",
+      "unestimated": "Unestimated"
+    },
+    "priority": {
+      "veryLow": "Very low",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "veryHigh": "Very high"
+    }
+  }
 }

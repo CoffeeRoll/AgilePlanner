@@ -3641,6 +3641,50 @@
         }
       }
     },
+    "/api/v1/search/fields": {
+      "get": {
+        "tags": [
+          "Search"
+        ],
+        "summary": "Every field a search can name, with its operators and keywords.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/search/values": {
+      "get": {
+        "tags": [
+          "Search"
+        ],
+        "summary": "Values a field could take, from the projects the caller can read.",
+        "parameters": [
+          {
+            "name": "field",
+            "in": "query",
+            "description": "The field's key, such as `assignee`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "What has been typed of the value so far.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/sprints": {
       "get": {
         "tags": [
@@ -4310,6 +4354,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4417,6 +4475,20 @@
           },
           {
             "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
             "in": "query",
             "schema": {
               "type": "string"

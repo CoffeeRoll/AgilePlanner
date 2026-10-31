@@ -341,6 +341,13 @@ namespace AgilePlanner.ApiService.Repositories
             return [.. lists.SelectMany(tags => tags).Distinct(StringComparer.Ordinal)];
         }
 
+        public async Task<IReadOnlyList<string>> GetStatesAsync(IReadOnlyCollection<long> projectIds) =>
+            await _dbSet
+                .Where(c => !c.IsDeleted && projectIds.Contains(c.ProjectId))
+                .Select(c => c.State)
+                .Distinct()
+                .ToListAsync();
+
         /// <summary>
         /// A command that ran out of time: the client-side timeout, or PostgreSQL cancelling the
         /// statement (SQLSTATE 57014).

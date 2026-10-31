@@ -119,6 +119,12 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         /// any case resolves to.
         /// </summary>
         Task<IReadOnlyList<string>> GetTagsAsync(IReadOnlyCollection<long> projectIds);
+
+        /// <summary>
+        /// Every state name these projects' live cards are in, which is what search suggests
+        /// after <c>state:</c>.
+        /// </summary>
+        Task<IReadOnlyList<string>> GetStatesAsync(IReadOnlyCollection<long> projectIds);
         Task<long?> GetProjectIdAsync(long cardId);
         Task<IReadOnlyList<Card>> GetBacklogByProjectAsync(long projectId);
         Task<IReadOnlyList<Card>> GetByAssigneeAsync(Guid userId, IReadOnlyCollection<long> projectIds);

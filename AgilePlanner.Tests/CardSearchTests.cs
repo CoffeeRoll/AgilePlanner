@@ -1,10 +1,6 @@
 using AgilePlanner.ApiService.Errors;
-using AgilePlanner.ApiService.Repositories;
-using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.ApiService.Services.Search;
 using AgilePlanner.DataAccess.PlannerContext.Data;
-using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
-using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Search;
 
 namespace AgilePlanner.Tests;

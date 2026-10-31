@@ -32,13 +32,7 @@ public sealed class CardSearchService(SearchFilterResolver _resolver, ICardServi
             throw new ApiErrorException(SearchErrors.QueryAndFilter());
         }
 
-        var zone = TimeZoneFor(request.TimeZone);
-        var parsed = request.Filter is null ? SearchQueryParser.Parse(request.Query) : null;
-        var resolved = await _resolver.ResolveAsync(
-            parsed?.Filter ?? request.Filter!,
-            parsed?.Spans,
-            new SearchScope(userId, projectIds, zone, DateTime.UtcNow));
-
+        var resolved = await ResolveAsync(request.Query, request.Filter, request.TimeZone, userId, projectIds);
         var page = await _cards.QueryAsync(new CardSearch
         {
             ProjectIds = projectIds,
@@ -54,6 +48,24 @@ public sealed class CardSearchService(SearchFilterResolver _resolver, ICardServi
             Query = SearchQueryFormatter.Format(resolved.Filter),
             Filter = resolved.Filter,
         };
+    }
+
+    public async Task<CardSearch> PrepareAsync(
+        string? query, string? timeZone, Guid? userId, IReadOnlyCollection<long> projectIds)
+    {
+        var resolved = await ResolveAsync(query, filter: null, timeZone, userId, projectIds);
+        return new CardSearch { ProjectIds = projectIds, Where = resolved.Where, Sort = resolved.Sort };
+    }
+
+    private Task<ResolvedSearch> ResolveAsync(
+        string? query, SearchFilterDto? filter, string? timeZone, Guid? userId, IReadOnlyCollection<long> projectIds)
+    {
+        var zone = TimeZoneFor(timeZone);
+        var parsed = filter is null ? SearchQueryParser.Parse(query) : null;
+        return _resolver.ResolveAsync(
+            parsed?.Filter ?? filter!,
+            parsed?.Spans,
+            new SearchScope(userId, projectIds, zone, DateTime.UtcNow));
     }
 
     private static TimeZoneInfo TimeZoneFor(string? id)

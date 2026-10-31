@@ -1,6 +1,5 @@
 using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Services.Search;
-using AgilePlanner.Dtos.Search;
 
 namespace AgilePlanner.Tests;
 

@@ -20,5 +20,15 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// <exception cref="Errors.ApiErrorException">When the search does not read, names something
         /// that is not there, or runs too long.</exception>
         Task<CardSearchResultDto> SearchAsync(CardSearchRequestDto request, Guid? userId, IReadOnlyCollection<long> projectIds);
+
+        /// <summary>
+        /// Reads search text into a search over the scope, without running it: for a caller that
+        /// runs it its own way, such as an export taking every match.
+        /// </summary>
+        /// <param name="timeZone">The IANA time zone "today" means. Null means UTC.</param>
+        /// <exception cref="Errors.ApiErrorException">When the search does not read, or names
+        /// something that is not there.</exception>
+        Task<Repositories.Search.CardSearch> PrepareAsync(
+            string? query, string? timeZone, Guid? userId, IReadOnlyCollection<long> projectIds);
     }
 }

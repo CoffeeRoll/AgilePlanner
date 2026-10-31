@@ -143,6 +143,7 @@ public partial class Program
         builder.Services.AddScoped<ICardService, CardService>();
         builder.Services.AddScoped<SearchFilterResolver>();
         builder.Services.AddScoped<ICardSearchService, CardSearchService>();
+        builder.Services.AddScoped<SearchValueSuggester>();
         builder.Services.AddScoped<ICardTypeCatalog, CardTypeCatalog>();
         builder.Services.AddScoped<IProjectService, ProjectService>();
         builder.Services.AddScoped<IProgramService, ProgramService>();

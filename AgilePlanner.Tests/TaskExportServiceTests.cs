@@ -1,4 +1,5 @@
 using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
@@ -209,6 +210,32 @@ public class TaskExportServiceTests : IDisposable
         var plugin = document.Plugins.Single();
         Assert.Equal("triage", plugin.Key);
         Assert.True(plugin.HasData);
+    }
+
+    [Fact]
+    public async Task A_search_exports_every_match_whatever_page_it_was_on()
+    {
+        // The search page is paged; the file must not depend on how far someone scrolled.
+        _fixture.AddCard("Login fails", TaskTransferFixture.BugType);
+        _fixture.AddCard("Write docs", TaskTransferFixture.TaskType);
+        _fixture.AddCard("Crash on save", TaskTransferFixture.BugType);
+        var scope = new TaskExportScope
+        {
+            ProjectId = _fixture.Project.Id,
+            Kind = TaskExportScopeKind.Query,
+            Search = new CardSearch
+            {
+                ProjectIds = [_fixture.Project.Id],
+                Where = new FieldCondition(CardSearchField.Type, SearchOperator.In, [TaskTransferFixture.BugType]),
+                Offset = 1,
+                Limit = 1,
+            },
+        };
+
+        var document = await _fixture.Export().ExportAsync(scope, Full);
+
+        Assert.Equal(2, (await _fixture.Export().CountAsync(scope)).Count);
+        Assert.Equal(["Crash on save", "Login fails"], document.Items.Select(i => i.Title).Order());
     }
 
     [Fact]

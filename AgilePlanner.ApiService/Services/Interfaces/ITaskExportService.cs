@@ -1,4 +1,4 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.Dtos.Planner;
 using System.Threading.Tasks;
 
@@ -55,9 +55,9 @@ namespace AgilePlanner.ApiService.Services.Interfaces
 
         /// <summary>
         /// The search, for <see cref="TaskExportScopeKind.Query"/>. Its project scope has
-        /// already been narrowed to what the caller may read.
+        /// already been narrowed to what the caller may read; its paging is ignored.
         /// </summary>
-        public CardQuery? Query { get; init; }
+        public CardSearch? Search { get; init; }
     }
 
     /// <summary>

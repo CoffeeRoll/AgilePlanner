@@ -139,4 +139,68 @@ namespace AgilePlanner.Dtos.Search
         /// </summary>
         public SearchFilterDto Filter { get; set; } = new();
     }
+
+    /// <summary>
+    /// One field a search can name (GET search/fields), with what a builder needs to offer it.
+    /// </summary>
+    public class SearchFieldDto
+    {
+        /// <summary>
+        /// The key as written in a search, such as <c>assignee</c>. A stable English identifier,
+        /// so a client labels it from its own catalog.
+        /// </summary>
+        public string Key { get; set; } = string.Empty;
+
+        /// <summary>
+        /// What its values are, which decides the value picker: <c>text</c>, <c>project</c>,
+        /// <c>cardType</c>, <c>state</c>, <c>user</c>, <c>priority</c>, <c>number</c>,
+        /// <c>hours</c>, <c>sprint</c>, <c>cardRef</c>, <c>tag</c>, <c>calendarDate</c>,
+        /// <c>instant</c> or <c>is</c>.
+        /// </summary>
+        public string Kind { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The operators it takes, by name (<c>in</c>, <c>gte</c>, <c>has</c>...).
+        /// </summary>
+        public List<string> Operators { get; set; } = new();
+
+        /// <summary>
+        /// Whether <c>sort:</c> accepts it.
+        /// </summary>
+        public bool Sortable { get; set; }
+
+        /// <summary>
+        /// Every value it can take, for a field with a fixed set (<c>is</c>, <c>priority</c>).
+        /// Empty for a field whose values are data.
+        /// </summary>
+        public List<string> Values { get; set; } = new();
+
+        /// <summary>
+        /// The keywords it accepts as values, such as <c>me</c>, <c>none</c>, <c>current</c> or
+        /// <c>today</c>.
+        /// </summary>
+        public List<string> Keywords { get; set; } = new();
+
+        /// <summary>
+        /// Whether GET search/values suggests values for it from the data.
+        /// </summary>
+        public bool Suggested { get; set; }
+    }
+
+    /// <summary>
+    /// A value a field could take, suggested from the data the caller can read (GET search/values).
+    /// </summary>
+    public class SearchValueDto
+    {
+        /// <summary>
+        /// The value as a search writes it: a project key, a username, a sprint name, a ref.
+        /// </summary>
+        public string Value { get; set; } = string.Empty;
+
+        /// <summary>
+        /// What it names, where that is more than the value: a project's name, a person's full
+        /// name, a card's title.
+        /// </summary>
+        public string? Detail { get; set; }
+    }
 }

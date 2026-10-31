@@ -60,6 +60,53 @@ public static class SearchFields
     public static IReadOnlyList<string> IsValues { get; } =
         ["open", "closed", "blocked", "flagged", "overdue", "unestimated"];
 
+    /// <summary>
+    /// The priorities by name, lowest first, as the syntax writes them.
+    /// </summary>
+    public static IReadOnlyList<string> PriorityValues { get; } = ["veryLow", "low", "medium", "high", "veryHigh"];
+
+    /// <summary>
+    /// Every value a field with a fixed set can take. Empty for a field whose values are data.
+    /// </summary>
+    public static IReadOnlyList<string> FixedValues(SearchFieldDefinition field) => field.Kind switch
+    {
+        SearchFieldKind.Is => IsValues,
+        SearchFieldKind.Priority => PriorityValues,
+        _ => [],
+    };
+
+    /// <summary>
+    /// The keywords a field takes as values: <c>me</c> for people, <c>current</c> for sprints,
+    /// <c>today</c> for dates, and <c>none</c> for the empty value wherever that can be asked for.
+    /// </summary>
+    public static IReadOnlyList<string> Keywords(SearchFieldDefinition field)
+    {
+        List<string> keywords = field.Kind switch
+        {
+            SearchFieldKind.User => ["me"],
+            SearchFieldKind.Sprint => ["current"],
+            SearchFieldKind.CalendarDate or SearchFieldKind.Instant => ["today"],
+            _ => [],
+        };
+        if (field.CanBeEmpty && OperatorsFor(field).Contains(SearchOperator.In))
+        {
+            keywords.Add("none");
+        }
+        return keywords;
+    }
+
+    /// <summary>
+    /// Whether a field's values are data the caller can read, which GET search/values suggests.
+    /// </summary>
+    public static bool IsSuggested(SearchFieldDefinition field) => field.Kind
+        is SearchFieldKind.Project
+        or SearchFieldKind.CardType
+        or SearchFieldKind.State
+        or SearchFieldKind.User
+        or SearchFieldKind.Sprint
+        or SearchFieldKind.CardRef
+        or SearchFieldKind.Tag;
+
     private static readonly Dictionary<string, SearchFieldDefinition> ByKey =
         All.ToDictionary(f => f.Key, StringComparer.OrdinalIgnoreCase);
 
