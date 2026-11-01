@@ -5,6 +5,10 @@ using AgilePlanner.ApiService.Services.Search;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Account;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+using AgilePlanner.PluginSdk;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using System.Text.Json;
 
 namespace AgilePlanner.Tests;
 
@@ -12,6 +16,11 @@ namespace AgilePlanner.Tests;
 /// The cards the search tests run against, shared with the PostgreSQL tests so both prove things
 /// about the same data.
 /// </summary>
+/// <remarks>
+/// A plugin shaped like Triage stores values on most cards, some of them odd: an option since
+/// renamed, a number written with a comma, a day in words, a number stored as a JSON number. The
+/// plugin is turned off in APOL, whose card stores a value all the same.
+/// </remarks>
 internal static class CardSearchWorld
 {
     public static readonly Guid Alice = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
@@ -103,6 +112,29 @@ internal static class CardSearchWorld
         { "type:story OR priority:5", ["AGP-3", "APOL-1"] },
         { "is:open (assignee:me OR creator:bob)", ["AGP-2", "APOL-1"] },
         { "type:bug assignee:me OR type:story", ["AGP-2", "AGP-3", "APOL-1"] },
+
+        // Plugin fields. APOL-1 stores a critical severity, but the plugin is off there.
+        { "triage.severity:high", ["AGP-2"] },
+        { "triage.severity:critical", ["AGP-1"] },
+        { "triage.severity:critical,low", ["AGP-1", "AGP-4"] },
+        { "triage.severity:>=high", ["AGP-1", "AGP-2"] },
+        { "triage.severity:<medium", ["AGP-4"] },
+        { "triage.severity:legacy", ["AGP-3"] },
+        { "-triage.severity:critical", ["AGP-2", "AGP-3", "AGP-4", "APOL-1"] },
+        { "has:triage.severity", ["AGP-1", "AGP-2", "AGP-3", "AGP-4"] },
+        { "-has:triage.severity", ["APOL-1"] },
+        { "triage.severity:none", ["APOL-1"] },
+        { "triage.score:>5", ["AGP-1", "AGP-4"] },
+        { "triage.score:12.50", ["AGP-1"] },
+        { "triage.score:\"12,5\"", ["AGP-3"] },
+        { "triage.score:3..7", ["AGP-2", "AGP-4"] },
+        { "triage.dueBy:<today", ["AGP-1"] },
+        { "triage.dueBy:>=today", ["AGP-2"] },
+        { "triage.dueBy:2026-10-25", ["AGP-1"] },
+        { "triage.dueBy:\"next week\"", ["AGP-3"] },
+        { "triage.notes:flaky", ["AGP-1"] },
+        { "has:triage.notes", ["AGP-1"] },
+        { "type:bug triage.severity:high OR triage.severity:critical", ["AGP-1", "AGP-2"] },
     };
 
     /// <summary>
@@ -116,6 +148,10 @@ internal static class CardSearchWorld
         { "sort:ref", ["AGP-1", "AGP-2", "AGP-3", "AGP-4", "APOL-1"] },
         { "sort:-points,title", ["AGP-3", "APOL-1", "AGP-2", "AGP-1", "AGP-4"] },
         { "sort:assignee", ["AGP-2", "APOL-1", "AGP-3", "AGP-1", "AGP-4"] },
+        { "sort:-triage.severity", ["AGP-1", "AGP-2", "AGP-4", "AGP-3", "APOL-1"] },
+        { "sort:triage.severity", ["AGP-4", "AGP-2", "AGP-1", "AGP-3", "APOL-1"] },
+        { "sort:triage.score", ["AGP-2", "AGP-4", "AGP-1", "AGP-3", "APOL-1"] },
+        { "sort:triage.dueBy", ["AGP-1", "AGP-2", "AGP-3", "AGP-4", "APOL-1"] },
     };
 
     /// <summary>
@@ -124,8 +160,9 @@ internal static class CardSearchWorld
     /// </summary>
     public static async Task<string[]> SearchAsync(ApplicationDbContext db, string text, TimeZoneInfo? zone = null)
     {
-        var parsed = SearchQueryParser.Parse(text);
-        var resolved = await Resolver(db).ResolveAsync(parsed.Filter, parsed.Spans, Scope(zone));
+        var scope = Scope(zone);
+        var parsed = SearchQueryParser.Parse(text, scope.Fields);
+        var resolved = await Resolver(db).ResolveAsync(parsed.Filter, parsed.Spans, scope);
         var (_, items) = await new CardRepository(db).QueryAsync(new CardSearch
         {
             ProjectIds = Readable,
@@ -155,7 +192,49 @@ internal static class CardSearchWorld
             cards);
     }
 
-    public static SearchScope Scope(TimeZoneInfo? zone = null) => new(Alice, Readable, zone ?? TimeZoneInfo.Utc, Now);
+    /// <summary>
+    /// The search service as the endpoint has it, with the Triage-like plugin installed.
+    /// </summary>
+    public static CardSearchService Service(ApplicationDbContext db) =>
+        new(Resolver(db), CardServiceHarness.Build(db), PluginFields(), new TriageOffInApollo());
+
+    public static SearchScope Scope(TimeZoneInfo? zone = null) => new(Alice, Readable, zone ?? TimeZoneInfo.Utc, Now)
+    {
+        Fields = PluginFields().For(Readable, new TriageOffInApollo()),
+    };
+
+    public static PluginSearchFields PluginFields(ILogger<PluginSearchFields>? logger = null) =>
+        new([new TriageFields()], logger ?? NullLogger<PluginSearchFields>.Instance);
+
+    /// <summary>
+    /// Card fields shaped like the Triage plugin's: a select listed most severe first, a number, a
+    /// day and free text. And two a search may not name: one the plugin keeps out of search, and
+    /// one whose key is not an identifier.
+    /// </summary>
+    public sealed class TriageFields : ICardFieldContributor
+    {
+        public string Key => "triage";
+
+        public string DisplayName => "Triage";
+
+        public IReadOnlyList<CardFieldDefinition> Fields { get; } =
+        [
+            new() { Key = "severity", Label = "Severity", Type = "select", Options = ["Critical", "High", "Medium", "Low"] },
+            new() { Key = "score", Label = "Score", Type = "number" },
+            new() { Key = "dueBy", Label = "Triage due by", Type = "date" },
+            new() { Key = "notes", Label = "Triage notes" },
+            new() { Key = "private", Label = "Private notes", Searchable = false },
+            new() { Key = "bad-key", Label = "Not an identifier" },
+        ];
+    }
+
+    /// <summary>
+    /// The plugin gate, with the plugin turned off in APOL.
+    /// </summary>
+    public sealed class TriageOffInApollo : IPluginGate
+    {
+        public bool IsEnabledForProject(object service, long projectId) => projectId != 2;
+    }
 
     private static readonly Dictionary<long, string> Keys = new() { [1] = "AGP", [2] = "APOL", [3] = "SEC" };
 
@@ -175,7 +254,8 @@ internal static class CardSearchWorld
             new Sprint { Id = 14, ProjectId = 1, Name = "Sprint 14", IsActive = true, CreatedByName = "admin" });
 
         db.Cards.AddRange(
-            Card(1, 1, 1, CardType.Epic, "Checkout rewrite", "admin", Day(10, 1)),
+            Card(1, 1, 1, CardType.Epic, "Checkout rewrite", "admin", Day(10, 1), c =>
+                c.PluginState = Plugin("""{"triage":{"severity":"Critical","score":"12.5","dueBy":"2026-10-25","notes":"Flaky on CI"}}""")),
             Card(2, 1, 2, CardType.Bug, "Login fails on Safari", "alice", Day(10, 25), c =>
             {
                 c.AssignedUserId = Alice;
@@ -187,6 +267,7 @@ internal static class CardSearchWorld
                 c.DueDate = Day(10, 20);
                 c.State = "In progress";
                 c.Description = "Timeout after checkout";
+                c.PluginState = Plugin("""{"triage":{"severity":"high","score":"3","dueBy":"2026-11-02"}}""");
             }),
             Card(3, 1, 3, CardType.Story, "Profile page", "bob", Day(10, 10), c =>
             {
@@ -199,6 +280,10 @@ internal static class CardSearchWorld
                 c.CompletedAt = Day(10, 28).AddHours(15);
                 c.State = "Closed";
                 c.IsFlagged = true;
+                // An option since renamed, a comma for a decimal point, a day in words, a key the
+                // plugin never declared, and another plugin's section with a severity of its own.
+                c.PluginState = Plugin(
+                    """{"triage":{"severity":"Legacy","score":"12,5","dueBy":"next week","internal":"x"},"other":{"severity":"Critical"}}""");
             }),
             Card(4, 1, 4, CardType.Task, "Write docs", "alice", Day(10, 30).AddHours(3), c =>
             {
@@ -208,19 +293,27 @@ internal static class CardSearchWorld
                 c.AllocatedMinutes = 90;
                 c.SpentMinutes = 30;
                 c.ParentId = 2;
+                // A hook may write any JSON value, such as a number rather than text.
+                c.PluginState = Plugin("""{"triage":{"severity":"Low","score":7}}""");
             }),
             Card(5, 2, 1, CardType.Bug, "Telemetry dropped", "bob", Day(10, 30).AddHours(10), c =>
             {
                 c.AssignedUserId = Alice;
                 c.Priority = 5;
                 c.StoryPoints = 5;
+                c.PluginState = Plugin("""{"triage":{"severity":"Critical","score":"20"}}""");
             }),
             Card(6, 3, 1, CardType.Bug, "Secret bug", "alice", Day(10, 30), c =>
             {
                 c.AssignedUserId = Alice;
                 c.Priority = 5;
+                c.PluginState = Plugin("""{"triage":{"severity":"Critical"}}""");
             }),
-            Card(7, 1, 5, CardType.Task, "Deleted thing", "alice", Day(10, 30), c => c.IsDeleted = true));
+            Card(7, 1, 5, CardType.Task, "Deleted thing", "alice", Day(10, 30), c =>
+            {
+                c.IsDeleted = true;
+                c.PluginState = Plugin("""{"triage":{"severity":"Critical"}}""");
+            }));
 
         db.Set<CardComment>().AddRange(
             new CardComment { Id = 1, CardId = 3, Body = "Checkout timeout reproduced", CreatedByName = "bob" },
@@ -232,6 +325,8 @@ internal static class CardSearchWorld
     }
 
     private static DateTime Day(int month, int day) => new(2026, month, day, 0, 0, 0, DateTimeKind.Utc);
+
+    private static JsonDocument Plugin(string json) => JsonDocument.Parse(json);
 
     private static Card Card(
         long id, long projectId, int number, CardType type, string title, string creator, DateTime created,

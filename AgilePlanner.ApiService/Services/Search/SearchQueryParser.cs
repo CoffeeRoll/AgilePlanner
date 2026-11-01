@@ -48,28 +48,32 @@ public sealed partial class SearchQueryParser
     }
 
     private readonly List<Token> _tokens;
+    private readonly SearchFieldSet _fields;
     private readonly SearchFilterDto _filter = new();
     private readonly Dictionary<SearchNodeDto, TextSpan> _spans = new(ReferenceEqualityComparer.Instance);
     private int _next;
     private int _conditions;
 
-    private SearchQueryParser(List<Token> tokens)
+    private SearchQueryParser(List<Token> tokens, SearchFieldSet fields)
     {
         _tokens = tokens;
+        _fields = fields;
     }
 
     /// <summary>
     /// Reads a search. Null or blank text is the empty search, which matches everything in scope.
     /// </summary>
+    /// <param name="query">The search as typed.</param>
+    /// <param name="fields">The fields it can name. The core fields when omitted.</param>
     /// <exception cref="ApiErrorException">When the text does not read, with the span at fault.</exception>
-    public static ParsedSearch Parse(string? query)
+    public static ParsedSearch Parse(string? query, SearchFieldSet? fields = null)
     {
         var text = query ?? string.Empty;
         if (text.Length > MaxQueryLength)
         {
             throw new ApiErrorException(SearchErrors.QueryTooLong(MaxQueryLength));
         }
-        return new SearchQueryParser(Tokenize(text)).Run(text.Length);
+        return new SearchQueryParser(Tokenize(text), fields ?? SearchFieldSet.Core).Run(text.Length);
     }
 
     private ParsedSearch Run(int length)
@@ -328,13 +332,13 @@ public sealed partial class SearchQueryParser
         return node;
     }
 
-    private static SearchFieldDefinition FindField(string key, TextSpan span)
+    private SearchFieldDefinition FindField(string key, TextSpan span)
     {
-        if (SearchFields.Find(key) is { } field)
+        if (_fields.Find(key) is { } field)
         {
             return field;
         }
-        throw new ApiErrorException(SearchFields.Suggest(key) is { } suggestion
+        throw new ApiErrorException(_fields.Suggest(key) is { } suggestion
             ? SearchErrors.UnknownFieldSuggestion(key, suggestion, span.At, span.Length)
             : SearchErrors.UnknownField(key, span.At, span.Length));
     }

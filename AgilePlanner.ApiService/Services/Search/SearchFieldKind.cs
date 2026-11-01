@@ -75,4 +75,9 @@ public enum SearchFieldKind
     /// The <c>is:</c> shorthands, each a named condition.
     /// </summary>
     Is,
+
+    /// <summary>
+    /// One of a plugin's select options, ranked as the plugin lists them.
+    /// </summary>
+    Select,
 }

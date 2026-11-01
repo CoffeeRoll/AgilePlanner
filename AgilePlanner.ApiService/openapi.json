@@ -3646,7 +3646,22 @@
         "tags": [
           "Search"
         ],
-        "summary": "Every field a search can name, with its operators and keywords.",
+        "summary": "Every field a search can name, with its operators and keywords: the core fields, and the\r\nplugin fields enabled in a project the caller can read, or in the one project named.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "description": "One project the caller can read, for its plugin fields alone.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"

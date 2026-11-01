@@ -11,8 +11,9 @@ namespace AgilePlanner.ApiService.Services.Search;
 /// </summary>
 /// <remarks>
 /// Keys are stable English identifiers, never translated, so a link or a saved search means the
-/// same thing in every locale (D11). Plugin fields join this list in a later phase, keyed
-/// <c>contributor.field</c>; no core key contains a dot, so the two can never collide.
+/// same thing in every locale (D11). Plugin fields are not listed here: <see cref="PluginSearchFields"/>
+/// adds them for each search, keyed <c>contributor.field</c>. No core key contains a dot, so the two
+/// can never collide.
 /// </remarks>
 public static class SearchFields
 {
@@ -72,12 +73,14 @@ public static class SearchFields
     {
         SearchFieldKind.Is => IsValues,
         SearchFieldKind.Priority => PriorityValues,
+        SearchFieldKind.Select => field.Plugin?.Declared.Options ?? [],
         _ => [],
     };
 
     /// <summary>
     /// The keywords a field takes as values: <c>me</c> for people, <c>current</c> for sprints,
-    /// <c>today</c> for dates, and <c>none</c> for the empty value wherever that can be asked for.
+    /// <c>today</c> for dates, and <c>none</c> for the empty value wherever that can be asked for,
+    /// unless a select has an option of that name, which it then means instead.
     /// </summary>
     public static IReadOnlyList<string> Keywords(SearchFieldDefinition field)
     {
@@ -88,12 +91,18 @@ public static class SearchFields
             SearchFieldKind.CalendarDate or SearchFieldKind.Instant => ["today"],
             _ => [],
         };
-        if (field.CanBeEmpty && OperatorsFor(field).Contains(SearchOperator.In))
+        if (field.CanBeEmpty && OperatorsFor(field).Contains(SearchOperator.In) && !IsOption(field, "none"))
         {
             keywords.Add("none");
         }
         return keywords;
     }
+
+    /// <summary>
+    /// Whether a value is one of a field's fixed values, ignoring case.
+    /// </summary>
+    public static bool IsOption(SearchFieldDefinition field, string value) =>
+        FixedValues(field).Contains(value, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Whether a field's values are data the caller can read, which GET search/values suggests.
@@ -107,10 +116,11 @@ public static class SearchFields
         or SearchFieldKind.CardRef
         or SearchFieldKind.Tag;
 
-    private static readonly Dictionary<string, SearchFieldDefinition> ByKey =
-        All.ToDictionary(f => f.Key, StringComparer.OrdinalIgnoreCase);
-
-    public static SearchFieldDefinition? Find(string key) => ByKey.GetValueOrDefault(key);
+    /// <summary>
+    /// The core field a key names, ignoring case, or null. A search names plugin fields too, through
+    /// its <see cref="SearchFieldSet"/>.
+    /// </summary>
+    public static SearchFieldDefinition? Find(string key) => SearchFieldSet.Core.Find(key);
 
     /// <summary>
     /// The operators a field takes. Comparisons apply to ordered values; <c>has</c> to fields that
@@ -122,7 +132,7 @@ public static class SearchFields
         {
             SearchFieldKind.Text => [SearchOperator.Contains],
             SearchFieldKind.Priority or SearchFieldKind.Number or SearchFieldKind.Hours
-                or SearchFieldKind.CalendarDate or SearchFieldKind.Instant =>
+                or SearchFieldKind.CalendarDate or SearchFieldKind.Instant or SearchFieldKind.Select =>
                 [
                     SearchOperator.In,
                     SearchOperator.GreaterThan,
@@ -146,39 +156,4 @@ public static class SearchFields
     public static SearchOperator DefaultOperator(SearchFieldDefinition field) =>
         field.Kind == SearchFieldKind.Text ? SearchOperator.Contains : SearchOperator.In;
 
-    /// <summary>
-    /// The closest key to a misspelt one, for "did you mean". Null when nothing is close: two
-    /// edits at most, so a guess is never stranger than the mistake.
-    /// </summary>
-    public static string? Suggest(string key)
-    {
-        var lowered = key.ToLowerInvariant();
-        return All
-            .Select(f => (f.Key, Distance: EditDistance(lowered, f.Key.ToLowerInvariant())))
-            .Where(c => c.Distance <= 2 && c.Distance < lowered.Length)
-            .OrderBy(c => c.Distance)
-            .Select(c => c.Key)
-            .FirstOrDefault();
-    }
-
-    private static int EditDistance(string a, string b)
-    {
-        var previous = new int[b.Length + 1];
-        var current = new int[b.Length + 1];
-        for (var j = 0; j <= b.Length; j++)
-        {
-            previous[j] = j;
-        }
-        for (var i = 1; i <= a.Length; i++)
-        {
-            current[0] = i;
-            for (var j = 1; j <= b.Length; j++)
-            {
-                var cost = a[i - 1] == b[j - 1] ? 0 : 1;
-                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
-            }
-            (previous, current) = (current, previous);
-        }
-        return previous[b.Length];
-    }
 }

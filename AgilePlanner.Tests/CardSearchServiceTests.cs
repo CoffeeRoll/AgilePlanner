@@ -22,7 +22,7 @@ public class CardSearchServiceTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    private CardSearchService Service() => new(CardSearchWorld.Resolver(_db), CardServiceHarness.Build(_db));
+    private CardSearchService Service() => CardSearchWorld.Service(_db);
 
     private Task<CardSearchResultDto> Search(CardSearchRequestDto request, IReadOnlyCollection<long>? scope = null) =>
         Service().SearchAsync(request, CardSearchWorld.Alice, scope ?? CardSearchWorld.Readable);

@@ -85,8 +85,22 @@ public class CardSearchTests : IDisposable
     [InlineData("points:-1")]
     [InlineData("estimate:lots")]
     [InlineData("epic:not-a-ref")]
+    [InlineData("triage.score:>lots")]
+    [InlineData("triage.dueBy:<someday")]
+    [InlineData("triage.severity:>=legacy")]
     public async Task Values_of_the_wrong_kind_are_invalid(string text) =>
         Assert.Equal("search.invalidValue", (await Assert.ThrowsAsync<ApiErrorException>(() => Refs(text))).Error.Code);
+
+    /// <summary>
+    /// Only what a plugin declares, and lets a search name, is a field: a key a hook stored on its
+    /// own stays out of reach, and so does a field the plugin keeps out of search.
+    /// </summary>
+    [Theory]
+    [InlineData("triage.internal:x")]
+    [InlineData("triage.private:x")]
+    [InlineData("other.severity:critical")]
+    public async Task Plugin_keys_nothing_declares_for_search_are_unknown(string text) =>
+        Assert.Equal("search.unknownField", (await Assert.ThrowsAsync<ApiErrorException>(() => Refs(text))).Error.Code);
 
     // ------------------------------------------------------------------ order
 

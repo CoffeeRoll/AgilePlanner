@@ -144,6 +144,7 @@ public partial class Program
         builder.Services.AddScoped<SearchFilterResolver>();
         builder.Services.AddScoped<ICardSearchService, CardSearchService>();
         builder.Services.AddScoped<SearchValueSuggester>();
+        builder.Services.AddSingleton<PluginSearchFields>();
         builder.Services.AddScoped<ICardTypeCatalog, CardTypeCatalog>();
         builder.Services.AddScoped<IProjectService, ProjectService>();
         builder.Services.AddScoped<IProgramService, ProgramService>();
@@ -316,6 +317,10 @@ public partial class Program
         {
             startup.ServiceProvider.GetRequiredService<PluginInstaller>().CollectGarbage();
         }
+
+        // Read the plugins' card fields now, so that one a search cannot name is reported at startup
+        // rather than at the first search.
+        app.Services.GetRequiredService<PluginSearchFields>();
 
         // Configure the HTTP request pipeline.
         app.UseExceptionHandler();

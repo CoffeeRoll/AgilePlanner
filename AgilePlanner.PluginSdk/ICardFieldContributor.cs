@@ -32,6 +32,15 @@ public sealed class CardFieldDefinition
     /// Optional input placeholder.
     /// </summary>
     public string? Placeholder { get; init; }
+
+    /// <summary>
+    /// Whether the advanced search offers this field, as <c>{contributor key}.{field key}</c>.
+    /// False keeps a field that means nothing to filter on, such as free-form notes, out of the
+    /// search builder. Both keys must be identifiers (a letter, then letters, digits or
+    /// underscores) for a search to name the field; one that is not is left out, with a warning
+    /// at startup.
+    /// </summary>
+    public bool Searchable { get; init; } = true;
 }
 
 /// <summary>

@@ -36,4 +36,16 @@ namespace AgilePlanner.ApiService.Repositories.Search
     /// </remarks>
     public sealed record FieldCondition(CardSearchField Field, SearchOperator Operator, IReadOnlyList<object> Values)
         : CardCondition;
+
+    /// <summary>
+    /// One plugin field compared with its values.
+    /// </summary>
+    /// <remarks>
+    /// The values' type follows the field's <see cref="PluginValueType"/> and the operator:
+    /// <c>string</c> text, ISO days and option names; <c>decimal</c> numbers; <c>int</c> option
+    /// positions for comparisons. A number field's <c>in</c> can hold both <c>decimal</c> and
+    /// <c>string</c>: what read as a number compares as one, and the rest matches stored text.
+    /// </remarks>
+    public sealed record PluginFieldCondition(PluginValueRef Field, SearchOperator Operator, IReadOnlyList<object> Values)
+        : CardCondition;
 }

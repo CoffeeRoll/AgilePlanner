@@ -19,5 +19,11 @@ public sealed record SearchScope(
     TimeZoneInfo TimeZone,
     DateTime UtcNow)
 {
+    /// <summary>
+    /// The fields the search can name: the core fields, and the plugin fields enabled in
+    /// <see cref="ProjectIds"/>.
+    /// </summary>
+    public SearchFieldSet Fields { get; init; } = SearchFieldSet.Core;
+
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(UtcNow, TimeZone));
 }

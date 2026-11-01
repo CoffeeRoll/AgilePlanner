@@ -2,6 +2,7 @@ using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Search;
+using AgilePlanner.PluginSdk;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -17,7 +18,11 @@ namespace AgilePlanner.ApiService.Services.Search;
 /// shows the first and a builder the second, and both show what the server understood rather than
 /// what was sent, so a search that reads differently from how it was meant is visible at once.
 /// </remarks>
-public sealed class CardSearchService(SearchFilterResolver _resolver, ICardService _cards) : ICardSearchService
+public sealed class CardSearchService(
+    SearchFilterResolver _resolver,
+    ICardService _cards,
+    PluginSearchFields _pluginFields,
+    IPluginGate _gate) : ICardSearchService
 {
     /// <summary>
     /// The largest page a search returns.
@@ -60,12 +65,12 @@ public sealed class CardSearchService(SearchFilterResolver _resolver, ICardServi
     private Task<ResolvedSearch> ResolveAsync(
         string? query, SearchFilterDto? filter, string? timeZone, Guid? userId, IReadOnlyCollection<long> projectIds)
     {
-        var zone = TimeZoneFor(timeZone);
-        var parsed = filter is null ? SearchQueryParser.Parse(query) : null;
-        return _resolver.ResolveAsync(
-            parsed?.Filter ?? filter!,
-            parsed?.Spans,
-            new SearchScope(userId, projectIds, zone, DateTime.UtcNow));
+        var scope = new SearchScope(userId, projectIds, TimeZoneFor(timeZone), DateTime.UtcNow)
+        {
+            Fields = _pluginFields.For(projectIds, _gate),
+        };
+        var parsed = filter is null ? SearchQueryParser.Parse(query, scope.Fields) : null;
+        return _resolver.ResolveAsync(parsed?.Filter ?? filter!, parsed?.Spans, scope);
     }
 
     private static TimeZoneInfo TimeZoneFor(string? id)

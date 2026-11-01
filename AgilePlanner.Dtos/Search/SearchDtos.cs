@@ -155,7 +155,7 @@ namespace AgilePlanner.Dtos.Search
         /// What its values are, which decides the value picker: <c>text</c>, <c>project</c>,
         /// <c>cardType</c>, <c>state</c>, <c>user</c>, <c>priority</c>, <c>number</c>,
         /// <c>hours</c>, <c>sprint</c>, <c>cardRef</c>, <c>tag</c>, <c>calendarDate</c>,
-        /// <c>instant</c> or <c>is</c>.
+        /// <c>instant</c>, <c>is</c>, or <c>select</c> for a plugin's options.
         /// </summary>
         public string Kind { get; set; } = string.Empty;
 
@@ -170,8 +170,8 @@ namespace AgilePlanner.Dtos.Search
         public bool Sortable { get; set; }
 
         /// <summary>
-        /// Every value it can take, for a field with a fixed set (<c>is</c>, <c>priority</c>).
-        /// Empty for a field whose values are data.
+        /// Every value it can take, for a field with a fixed set (<c>is</c>, <c>priority</c>, a
+        /// plugin's select). Empty for a field whose values are data.
         /// </summary>
         public List<string> Values { get; set; } = new();
 
@@ -185,6 +185,46 @@ namespace AgilePlanner.Dtos.Search
         /// Whether GET search/values suggests values for it from the data.
         /// </summary>
         public bool Suggested { get; set; }
+
+        /// <summary>
+        /// The plugin that declares the field, keyed <c>contributor.field</c>, or null for a core
+        /// field. A client labels a plugin's field from the plugin's own catalog.
+        /// </summary>
+        public SearchFieldPluginDto? Plugin { get; set; }
+    }
+
+    /// <summary>
+    /// Where a plugin's search field comes from, and where it applies.
+    /// </summary>
+    public class SearchFieldPluginDto
+    {
+        /// <summary>
+        /// The contributor key: the part of the field's key before the dot, and the section of a
+        /// card's plugin state its values are stored under.
+        /// </summary>
+        public string Provider { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The plugin's display name, which heads its fields in a builder.
+        /// </summary>
+        public string ProviderName { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The plugin's package id, whose catalog has the heading and the field's label in the
+        /// reader's language, under <c>fields</c>, as for the card editor.
+        /// </summary>
+        public string Package { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The field's label as the plugin declared it, for when its catalog has none.
+        /// </summary>
+        public string Label { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The projects, of those asked about, where the plugin is enabled. Everywhere else the
+        /// field counts as empty, in a search and in a results column.
+        /// </summary>
+        public List<long> ProjectIds { get; set; } = new();
     }
 
     /// <summary>

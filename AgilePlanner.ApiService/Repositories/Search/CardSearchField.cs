@@ -41,5 +41,11 @@ namespace AgilePlanner.ApiService.Repositories.Search
         Linked,
         Flagged,
         Blocked,
+
+        /// <summary>
+        /// A field a plugin declared. Which one, and how its values read, travels beside it as a
+        /// <see cref="PluginValueRef"/>.
+        /// </summary>
+        Plugin,
     }
 }

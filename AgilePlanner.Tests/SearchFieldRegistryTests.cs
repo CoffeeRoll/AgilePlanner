@@ -30,7 +30,7 @@ public class SearchFieldRegistryTests : IDisposable
     private static List<SearchFieldDto> Served() => TestMapper.Instance.Map<List<SearchFieldDto>>(SearchFields.All);
 
     private Task<CardSearchResultDto> Run(string field, string op, List<string> values) =>
-        new CardSearchService(CardSearchWorld.Resolver(_db), CardServiceHarness.Build(_db)).SearchAsync(
+        CardSearchWorld.Service(_db).SearchAsync(
             new CardSearchRequestDto
             {
                 Filter = new SearchFilterDto { All = [new SearchNodeDto { Field = field, Op = op, Values = values }] },

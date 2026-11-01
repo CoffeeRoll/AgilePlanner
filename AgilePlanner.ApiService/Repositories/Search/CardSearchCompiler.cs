@@ -1,9 +1,11 @@
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Text.RegularExpressions;
 
 namespace AgilePlanner.ApiService.Repositories.Search
 {
@@ -25,6 +27,12 @@ namespace AgilePlanner.ApiService.Repositories.Search
     /// </remarks>
     public sealed class CardSearchCompiler(ApplicationDbContext context)
     {
+        /// <summary>
+        /// Whether the provider reads plugin state in SQL, as jsonb. Otherwise it runs queries in
+        /// .NET, and plugin values are read there (<see cref="PluginValues"/>).
+        /// </summary>
+        private readonly bool _jsonb = context.Database.IsNpgsql();
+
         public Expression<Func<Card, bool>> Compile(CardCondition condition) => condition switch
         {
             AllCondition all => all.Conditions.Count == 0
@@ -35,6 +43,7 @@ namespace AgilePlanner.ApiService.Repositories.Search
                 : any.Conditions.Select(Compile).Aggregate(Or),
             NotCondition not => Not(Compile(not.Condition)),
             FieldCondition field => Field(field),
+            PluginFieldCondition plugin => Plugin(plugin),
             _ => throw new ArgumentOutOfRangeException(nameof(condition), condition, "Unknown condition."),
         };
 
@@ -167,6 +176,24 @@ namespace AgilePlanner.ApiService.Repositories.Search
             };
         }
 
+        private static Expression<Func<Card, bool>> Ordered(FieldCondition f, Expression<Func<Card, decimal?>> field)
+        {
+            var values = f.Values.Cast<decimal>().ToList();
+            var first = values.FirstOrDefault();
+            var last = values.LastOrDefault();
+            return f.Operator switch
+            {
+                SearchOperator.In => On(field, v => v != null && values.Contains(v.Value)),
+                SearchOperator.GreaterThan => On(field, v => v > first),
+                SearchOperator.GreaterOrEqual => On(field, v => v >= first),
+                SearchOperator.LessThan => On(field, v => v < first),
+                SearchOperator.LessOrEqual => On(field, v => v <= first),
+                SearchOperator.Between => On(field, v => v >= first && v <= last),
+                SearchOperator.Has => On(field, v => v != null),
+                _ => throw Unsupported(f),
+            };
+        }
+
         private static Expression<Func<Card, bool>> Ordered(FieldCondition f, Expression<Func<Card, long?>> field)
         {
             var values = f.Values.Cast<long>().ToList();
@@ -231,6 +258,123 @@ namespace AgilePlanner.ApiService.Repositories.Search
         private static ArgumentOutOfRangeException Unsupported(FieldCondition f) =>
             new(nameof(f), f.Operator, $"{f.Field} does not take {f.Operator}.");
 
+        // ------------------------------------------------------------------ plugin fields
+
+        /// <summary>
+        /// A plugin field, tested only in the projects where its plugin is enabled. Everywhere else
+        /// it counts as empty, which a negated clause then matches, as it would any empty field.
+        /// </summary>
+        private Expression<Func<Card, bool>> Plugin(PluginFieldCondition f)
+        {
+            var projects = f.Field.ProjectIds.ToList();
+            return And(c => projects.Contains(c.ProjectId), PluginTest(f));
+        }
+
+        private Expression<Func<Card, bool>> PluginTest(PluginFieldCondition f)
+        {
+            var text = StoredText(f.Field);
+            switch (f.Operator)
+            {
+                case SearchOperator.Has:
+                    return On(text, v => v != null && v != "");
+                case SearchOperator.Contains:
+                    return AnyOf(f.Values.Cast<string>().Select(value =>
+                    {
+                        var lowered = value.ToLowerInvariant();
+                        return On(text, v => v != null && v.ToLower().Contains(lowered));
+                    }));
+                case SearchOperator.In:
+                {
+                    // Matched as names are, ignoring case. A number also matches any stored text
+                    // that reads as the same number, so 12.5 finds "12.50".
+                    var names = f.Values.OfType<string>().Select(v => v.ToLowerInvariant()).ToList();
+                    var numbers = f.Values.OfType<decimal>().ToList();
+                    var byText = On(text, v => v != null && names.Contains(v.ToLower()));
+                    return numbers.Count == 0
+                        ? byText
+                        : Or(byText, On(StoredNumber(f.Field), n => n != null && numbers.Contains(n.Value)));
+                }
+            }
+
+            // A comparison: only stored text that reads as the field's type takes part.
+            var compared = new FieldCondition(CardSearchField.Plugin, f.Operator, f.Values);
+            return f.Field.Type switch
+            {
+                PluginValueType.Number => Ordered(compared, StoredNumber(f.Field)),
+                PluginValueType.Option => Ordered(compared, OptionRank(f.Field)),
+                PluginValueType.Day => Days(compared, StoredDay(f.Field)),
+                _ => throw Unsupported(compared),
+            };
+        }
+
+        /// <summary>
+        /// ISO days compared as text, which is date order for text in that one form.
+        /// </summary>
+        private static Expression<Func<Card, bool>> Days(FieldCondition f, Expression<Func<Card, string?>> day)
+        {
+            var first = (string)f.Values[0];
+            var last = (string)f.Values[^1];
+            return f.Operator switch
+            {
+                SearchOperator.GreaterThan => On(day, d => d != null && string.Compare(d, first) > 0),
+                SearchOperator.GreaterOrEqual => On(day, d => d != null && string.Compare(d, first) >= 0),
+                SearchOperator.LessThan => On(day, d => d != null && string.Compare(d, first) < 0),
+                SearchOperator.LessOrEqual => On(day, d => d != null && string.Compare(d, first) <= 0),
+                SearchOperator.Between => On(day, d => d != null && string.Compare(d, first) >= 0 && string.Compare(d, last) <= 0),
+                _ => throw Unsupported(f),
+            };
+        }
+
+        /// <summary>
+        /// The field's stored text, or null. On PostgreSQL this is
+        /// <c>"PluginState" -&gt; 'section' -&gt;&gt; 'key'</c>, which is null for anything missing.
+        /// </summary>
+        private Expression<Func<Card, string?>> StoredText(PluginValueRef field)
+        {
+            var section = field.Section;
+            var key = field.Key;
+            return _jsonb
+                ? c => c.PluginState!.RootElement.GetProperty(section).GetProperty(key).GetString()
+                : c => PluginValues.Read(c.PluginState, section, key);
+        }
+
+        /// <summary>
+        /// The number the stored text reads as, or null. A guarded cast: the CASE casts only text
+        /// that already has a number's form, so no stored value can make the query fail.
+        /// </summary>
+        private Expression<Func<Card, decimal?>> StoredNumber(PluginValueRef field) => _jsonb
+            ? Map(StoredText(field), v => v != null && Regex.IsMatch(v, PluginValues.NumberPattern) ? Convert.ToDecimal(v) : (decimal?)null)
+            : Map(StoredText(field), v => PluginValues.Number(v));
+
+        /// <summary>
+        /// The stored text when it is an ISO day, or null.
+        /// </summary>
+        private Expression<Func<Card, string?>> StoredDay(PluginValueRef field) =>
+            Map(StoredText(field), v => v != null && Regex.IsMatch(v, PluginValues.DayPattern) ? v : null);
+
+        /// <summary>
+        /// Where the stored text ranks among a select's options (<see cref="PluginValueRef.Rank"/>),
+        /// or null when it is none of them.
+        /// </summary>
+        private Expression<Func<Card, int?>> OptionRank(PluginValueRef field)
+        {
+            var text = StoredText(field);
+            var lowered = Expression.Call(text.Body, nameof(string.ToLower), Type.EmptyTypes);
+            Expression rank = Expression.Constant(null, typeof(int?));
+            foreach (var option in field.Options.Reverse())
+            {
+                rank = Expression.Condition(
+                    Expression.Equal(lowered, Expression.Constant(option.ToLowerInvariant())),
+                    Expression.Constant(field.Rank(option), typeof(int?)),
+                    rank);
+            }
+            var known = Expression.Condition(
+                Expression.NotEqual(text.Body, Expression.Constant(null, typeof(string))),
+                rank,
+                Expression.Constant(null, typeof(int?)));
+            return Expression.Lambda<Func<Card, int?>>(known, text.Parameters);
+        }
+
         // ------------------------------------------------------------------ sorting
 
         /// <summary>
@@ -281,6 +425,7 @@ namespace AgilePlanner.ApiService.Repositories.Search
                 CardSearchField.Start => EmptyLast(query, first, c => c.StartDate, d),
                 CardSearchField.Due => EmptyLast(query, first, c => c.DueDate, d),
                 CardSearchField.Completed => EmptyLast(query, first, c => c.CompletedAt, d),
+                CardSearchField.Plugin => PluginOrder(query, first, key.Plugin!, d),
                 _ => throw new ArgumentOutOfRangeException(nameof(key), key.Field, "Not a sortable field."),
             };
         }
@@ -292,6 +437,42 @@ namespace AgilePlanner.ApiService.Repositories.Search
             var empty = Expression.Lambda<Func<Card, bool>>(
                 Expression.Equal(key.Body, Expression.Constant(null, typeof(TKey?))), key.Parameters);
             return Then(Then(query, first, empty, false), false, key, descending);
+        }
+
+        private static IOrderedQueryable<Card> EmptyLast(
+            IQueryable<Card> query, bool first, Expression<Func<Card, string?>> key, bool descending)
+        {
+            var empty = Expression.Lambda<Func<Card, bool>>(
+                Expression.Equal(key.Body, Expression.Constant(null, typeof(string))), key.Parameters);
+            return Then(Then(query, first, empty, false), false, key, descending);
+        }
+
+        /// <summary>
+        /// A plugin field's order: numbers numerically, days as days, a select's options by rank.
+        /// Text that does not read as the type sorts with the empty values, last, and so does every
+        /// card in a project where the plugin is off.
+        /// </summary>
+        private IOrderedQueryable<Card> PluginOrder(IQueryable<Card> query, bool first, PluginValueRef field, bool descending)
+        {
+            var projects = field.ProjectIds.ToList();
+            Expression<Func<Card, bool>> enabled = c => projects.Contains(c.ProjectId);
+            return field.Type switch
+            {
+                PluginValueType.Number => EmptyLast(query, first, Gated(enabled, StoredNumber(field)), descending),
+                PluginValueType.Option => EmptyLast(query, first, Gated(enabled, OptionRank(field)), descending),
+                PluginValueType.Day => EmptyLast(query, first, Gated(enabled, StoredDay(field)), descending),
+                _ => throw new ArgumentOutOfRangeException(nameof(field), field.Type, "Not a sortable plugin field."),
+            };
+        }
+
+        /// <summary>
+        /// A value where a test holds, and null everywhere else.
+        /// </summary>
+        private static Expression<Func<Card, T>> Gated<T>(Expression<Func<Card, bool>> test, Expression<Func<Card, T>> value)
+        {
+            var body = new Substitute(value.Parameters[0], test.Parameters[0]).Visit(value.Body)!;
+            return Expression.Lambda<Func<Card, T>>(
+                Expression.Condition(test.Body, body, Expression.Constant(null, typeof(T))), test.Parameters);
         }
 
         private static IOrderedQueryable<Card> Then<TKey>(
@@ -314,6 +495,15 @@ namespace AgilePlanner.ApiService.Repositories.Search
         private static Expression<Func<Card, bool>> On<T>(Expression<Func<Card, T>> field, Expression<Func<T, bool>> test) =>
             Expression.Lambda<Func<Card, bool>>(
                 new Substitute(test.Parameters[0], field.Body).Visit(test.Body)!, field.Parameters);
+
+        /// <summary>
+        /// A value worked out from a field's value: <c>Map(c =&gt; c.X, v =&gt; f(v))</c> is
+        /// <c>c =&gt; f(c.X)</c>.
+        /// </summary>
+        private static Expression<Func<Card, TResult>> Map<T, TResult>(
+            Expression<Func<Card, T>> field, Expression<Func<T, TResult>> map) =>
+            Expression.Lambda<Func<Card, TResult>>(
+                new Substitute(map.Parameters[0], field.Body).Visit(map.Body)!, field.Parameters);
 
         private static Expression<Func<Card, bool>> AnyOf(IEnumerable<Expression<Func<Card, bool>>> tests)
         {

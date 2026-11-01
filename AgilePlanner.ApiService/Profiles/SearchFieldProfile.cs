@@ -22,5 +22,10 @@ public class SearchFieldProfile : Profile
             .ForMember(d => d.Values, o => o.MapFrom(f => SearchFields.FixedValues(f).ToList()))
             .ForMember(d => d.Keywords, o => o.MapFrom(f => SearchFields.Keywords(f).ToList()))
             .ForMember(d => d.Suggested, o => o.MapFrom(f => SearchFields.IsSuggested(f)));
+
+        CreateMap<PluginSearchField, SearchFieldPluginDto>()
+            .ForMember(d => d.Provider, o => o.MapFrom(p => p.Contributor.Key))
+            .ForMember(d => d.ProviderName, o => o.MapFrom(p => p.Contributor.DisplayName))
+            .ForMember(d => d.Label, o => o.MapFrom(p => p.Declared.Label));
     }
 }

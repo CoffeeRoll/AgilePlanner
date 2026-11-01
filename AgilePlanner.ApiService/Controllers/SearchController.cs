@@ -1,6 +1,7 @@
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.ApiService.Services.Search;
 using AgilePlanner.Dtos.Search;
+using AgilePlanner.PluginSdk;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,10 +20,31 @@ namespace AgilePlanner.ApiService.Controllers;
 public class SearchController(IProjectMemberService members, IMapper mapper) : PlannerControllerBase
 {
     /// <summary>
-    /// Every field a search can name, with its operators and keywords.
+    /// Every field a search can name, with its operators and keywords: the core fields, and the
+    /// plugin fields enabled in a project the caller can read, or in the one project named.
     /// </summary>
+    /// <param name="projectId">One project the caller can read, for its plugin fields alone.</param>
     [HttpGet("fields")]
-    public IActionResult Fields() => Ok(mapper.Map<List<SearchFieldDto>>(SearchFields.All));
+    public async Task<IActionResult> Fields(
+        [FromQuery] long? projectId,
+        [FromServices] PluginSearchFields pluginFields,
+        [FromServices] IPluginGate gate)
+    {
+        IReadOnlyCollection<long> projectIds;
+        if (projectId is long id)
+        {
+            if (!await members.CanAccessAsync(id, User))
+            {
+                return Forbid();
+            }
+            projectIds = [id];
+        }
+        else
+        {
+            projectIds = await ReadableAsync();
+        }
+        return Ok(mapper.Map<List<SearchFieldDto>>(pluginFields.For(projectIds, gate).All));
+    }
 
     /// <summary>
     /// Values a field could take, from the projects the caller can read.
@@ -35,8 +57,12 @@ public class SearchController(IProjectMemberService members, IMapper mapper) : P
         [FromQuery] string? search,
         [FromServices] SearchValueSuggester suggester)
     {
+        return Ok(await suggester.SuggestAsync(field, search, await ReadableAsync()));
+    }
+
+    private async Task<IReadOnlyCollection<long>> ReadableAsync()
+    {
         var userId = await members.ResolveUserIdAsync(User);
-        IReadOnlyCollection<long> projectIds = userId is null ? [] : await members.AccessibleProjectIdsAsync(userId.Value);
-        return Ok(await suggester.SuggestAsync(field, search, projectIds));
+        return userId is null ? [] : await members.AccessibleProjectIdsAsync(userId.Value);
     }
 }

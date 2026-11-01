@@ -94,9 +94,6 @@ public class ControllerAuthorizationTests : IDisposable
             "inside it. A caller who reads no project gets an empty page, which discloses nothing. " +
             "Naming a project the caller cannot read is refused with 403.",
 
-        ["SearchController.Fields"] =
-            "The fields a search can name are the same fixed list for everyone, and say nothing about " +
-            "any project or card.",
         ["SearchController.Values"] =
             "Suggests values from the projects the caller can read, and nothing else, so a caller who " +
             "reads no project is offered nothing from one. People come from the same directory " +
