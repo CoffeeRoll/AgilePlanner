@@ -135,6 +135,7 @@ export default function AdvancedSearch({ query, onQueryChange, onOpen }: Props) 
       <SearchResults
         results={problem ? [] : pages.results}
         total={total}
+        fields={fields}
         loading={isFetching}
         refused={!!problem}
         sort={activeSort}

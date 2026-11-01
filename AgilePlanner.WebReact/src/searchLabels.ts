@@ -6,13 +6,16 @@
  * Each has a sentence under search.fields, search.operators, search.keywords or search.values,
  * which the server's SearchFieldRegistryTests checks against what it lists. A name the catalog
  * does not have is shown as written, so a field this client has not heard of still reads.
+ *
+ * A plugin's field is named by the plugin, from its own catalog, as the card editor names it.
  */
 
 import type { ParseKeys } from "i18next";
 import { formatList } from "./format";
 import { i18n } from "./i18n";
+import { pluginOptionText, pluginText } from "./pluginText";
 import { TEXT_FIELD } from "./searchQuery";
-import type { SearchFieldDto, SearchNodeDto, SearchSortDto } from "./types";
+import type { SearchFieldDto, SearchFieldPluginDto, SearchNodeDto, SearchSortDto } from "./types";
 
 type SearchKey = Extract<ParseKeys, `search.${string}`>;
 
@@ -49,7 +52,18 @@ const SYMBOLS: Partial<Record<string, SearchKey>> = {
   lte: "search.symbols.lte",
 };
 
-export const fieldLabel = (key: string) => named(`search.fields.${key}`) ?? key;
+/** A plugin field's own key, after its contributor's: `severity` in `triage.severity`. */
+export const pluginFieldKey = (key: string) => key.slice(key.indexOf(".") + 1);
+
+/** A field's name. Pass the fields served, so that a plugin's field is named by its plugin. */
+export function fieldLabel(key: string, fields: readonly SearchFieldDto[] = []): string {
+  const plugin = fields.find((f) => f.key === key)?.plugin;
+  if (plugin) return pluginText(plugin.package, `fields.${pluginFieldKey(key)}.label`, plugin.label);
+  return named(`search.fields.${key}`) ?? key;
+}
+
+/** The heading over a plugin's fields: its name, from its own catalog. */
+export const pluginHeading = (plugin: SearchFieldPluginDto) => pluginText(plugin.package, "fields.title", plugin.providerName);
 
 /** An operator in words, for the field kind it applies to: "at least", or "on or after". */
 export function operatorLabel(op: string, kind: string | undefined): string {
@@ -62,6 +76,7 @@ export function valueLabel(field: SearchFieldDto | undefined, value: string): st
   if (!field) return value;
   const lowered = value.toLowerCase();
   const fixed = field.values.find((v) => v.toLowerCase() === lowered);
+  if (fixed && field.plugin) return pluginOptionText(field.plugin.package, `fields.${pluginFieldKey(field.key)}.options`, fixed);
   if (fixed) return named(`search.values.${field.key}.${fixed}`) ?? value;
   if (field.keywords.includes(lowered)) return named(`search.keywords.${lowered}`) ?? value;
   const preset = isDateKind(field.kind) ? DATE_PRESETS.find((p) => p.value === lowered) : undefined;
@@ -71,7 +86,7 @@ export function valueLabel(field: SearchFieldDto | undefined, value: string): st
 /** A clause as the one line its chip shows: "Type: Bug or Story", "Story points >= 5". */
 export function chipLabel(node: SearchNodeDto, fields: SearchFieldDto[]): string {
   const field = fields.find((f) => f.key === node.field);
-  const name = fieldLabel(node.field ?? "");
+  const name = fieldLabel(node.field ?? "", fields);
   const op = (node.op ?? (field?.kind === "text" ? "contains" : "in")).toLowerCase();
   const labels = node.values.map((v) => valueLabel(field, v));
   const values = labels.join(i18n.t("search.chip.valueSeparator"));
@@ -101,9 +116,12 @@ export function chipLabel(node: SearchNodeDto, fields: SearchFieldDto[]): string
 }
 
 /** The sort keys as one line: "Sorted by Priority (descending), Due date". */
-export function sortLabel(sort: SearchSortDto[]): string {
+export function sortLabel(sort: SearchSortDto[], fields: readonly SearchFieldDto[] = []): string {
   const keys = formatList(
-    sort.map((s) => (s.desc ? i18n.t("search.chips.descending", { field: fieldLabel(s.field) }) : fieldLabel(s.field))),
+    sort.map((s) => {
+      const name = fieldLabel(s.field, fields);
+      return s.desc ? i18n.t("search.chips.descending", { field: name }) : name;
+    }),
   );
   return i18n.t("search.chips.sortedBy", { keys });
 }

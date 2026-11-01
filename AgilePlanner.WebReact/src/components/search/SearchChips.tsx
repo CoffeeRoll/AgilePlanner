@@ -147,7 +147,7 @@ export default function SearchChips({ filter, fields, onChange }: Props) {
         <Box>
           <Chip
             size="small"
-            label={sortLabel(filter.sort)}
+            label={sortLabel(filter.sort, fields)}
             onDelete={() => onChange({ ...filter, sort: [] })}
             deleteIcon={<CancelIcon titleAccess={t("search.chips.removeSort")} />}
           />

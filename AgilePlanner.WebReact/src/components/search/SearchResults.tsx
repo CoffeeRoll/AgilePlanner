@@ -14,7 +14,7 @@ import {
   TableSortLabel,
   Typography,
 } from "@mui/material";
-import type { CardDto } from "../../types";
+import type { CardDto, SearchFieldDto } from "../../types";
 import { cardRef } from "../../labels";
 import CardTypeChip from "../CardTypeChip";
 import UserAvatar from "../UserAvatar";
@@ -22,13 +22,25 @@ import PriorityIcon, { priorityLabel } from "../PriorityIcon";
 import { fmtCalendarDay } from "../timeline/dates";
 import { formatDate } from "../../format";
 import { formatMinutes } from "../../time";
-import { columnsFor, readSearchColumns, resetSearchColumns, writeSearchColumns, type SearchColumn } from "../../searchColumns";
+import {
+  availableColumns,
+  columnLabel,
+  columnsFor,
+  pluginValue,
+  readSearchColumnKeys,
+  resetSearchColumns,
+  writeSearchColumns,
+  type SearchColumn,
+} from "../../searchColumns";
+import { valueLabel } from "../../searchLabels";
 import SearchColumnsMenu from "./SearchColumnsMenu";
 
 interface Props {
   results: CardDto[];
   /** Every match, before paging. */
   total: number;
+  /** The fields served, for the plugin fields' columns. */
+  fields: SearchFieldDto[];
   loading: boolean;
   /** The search was refused, so there is no count and no "no matches" to show. */
   refused?: boolean;
@@ -47,9 +59,23 @@ interface Props {
  * The results of either search, basic or advanced: the count, the columns this reader chose, and
  * one page at a time with "Show more" (Specs/AdvancedSearch.md D8).
  */
-export default function SearchResults({ results, total, loading, refused, sort, canSort, onSort, onOpen, onShowMore, actions }: Props) {
+export default function SearchResults({
+  results,
+  total,
+  fields,
+  loading,
+  refused,
+  sort,
+  canSort,
+  onSort,
+  onOpen,
+  onShowMore,
+  actions,
+}: Props) {
   const { t } = useTranslation();
-  const [columns, setColumns] = useState<SearchColumn[]>(readSearchColumns);
+  // The keys, not the columns: a plugin field's column exists only once the fields have loaded.
+  const [keys, setKeys] = useState<string[]>(readSearchColumnKeys);
+  const columns = columnsFor(keys, fields);
   const tableWidth = columns.reduce((sum, c) => sum + c.width, 0);
 
   return (
@@ -60,14 +86,15 @@ export default function SearchResults({ results, total, loading, refused, sort, 
         </Typography>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <SearchColumnsMenu
-            shown={columns}
-            onChange={(keys) => {
-              writeSearchColumns(keys);
-              setColumns(columnsFor(keys));
+            available={availableColumns(fields)}
+            keys={keys}
+            onChange={(next) => {
+              writeSearchColumns(next);
+              setKeys(next);
             }}
             onReset={() => {
               resetSearchColumns();
-              setColumns(readSearchColumns());
+              setKeys(readSearchColumnKeys());
             }}
           />
           {actions}
@@ -94,10 +121,10 @@ export default function SearchResults({ results, total, loading, refused, sort, 
                         // before anyone happens to hover.
                         sx={{ "& .MuiTableSortLabel-icon": { opacity: active ? 1 : 0.35 } }}
                       >
-                        {t(column.labelKey)}
+                        {columnLabel(column)}
                       </TableSortLabel>
                     ) : (
-                      t(column.labelKey)
+                      columnLabel(column)
                     )}
                   </TableCell>
                 );
@@ -109,7 +136,7 @@ export default function SearchResults({ results, total, loading, refused, sort, 
               <TableRow key={card.id} hover sx={{ cursor: "pointer" }} onClick={() => onOpen(card)}>
                 {columns.map((column) => (
                   <TableCell key={column.key} sx={cellStyle(column.key)}>
-                    {cell(column.key, card)}
+                    {column.field ? pluginCell(column.field, card) : cell(column.key, card)}
                   </TableCell>
                 ))}
               </TableRow>
@@ -152,6 +179,17 @@ const empty = (
 );
 
 const orEmpty = (value: ReactNode) => (value === null || value === undefined || value === "" ? empty : value);
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A plugin field's value: an option by its label, an ISO day as a date, anything else as stored. */
+function pluginCell(field: SearchFieldDto, card: CardDto): ReactNode {
+  const text = pluginValue(field, card);
+  if (text === null) return empty;
+  if (field.kind === "select") return valueLabel(field, text);
+  if (field.kind === "calendarDate" && ISO_DAY.test(text)) return fmtCalendarDay(text);
+  return text;
+}
 
 function cell(key: string, card: CardDto): ReactNode {
   switch (key) {

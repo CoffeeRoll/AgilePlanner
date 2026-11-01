@@ -198,7 +198,7 @@ function useSuggestions(token: SearchToken | null, fields: SearchFieldDto[]): Su
           kind: "key" as const,
           insert: k,
           label: `${k}:`,
-          detail: k === "has" || k === "sort" ? null : fieldLabel(k),
+          detail: k === "has" || k === "sort" ? null : fieldLabel(k, fields),
         }));
     }
 
@@ -206,7 +206,7 @@ function useSuggestions(token: SearchToken | null, fields: SearchFieldDto[]): Su
       return fields
         .filter((f) => f.operators.includes("has") && startsWith(f.key, prefix))
         .slice(0, MAX_SUGGESTIONS)
-        .map((f) => ({ kind: "value" as const, insert: f.key, label: f.key, detail: t("search.hasSuggestion", { field: fieldLabel(f.key) }) }));
+        .map((f) => ({ kind: "value" as const, insert: f.key, label: f.key, detail: t("search.hasSuggestion", { field: fieldLabel(f.key, fields) }) }));
     }
 
     if (key === "sort") {
@@ -219,7 +219,7 @@ function useSuggestions(token: SearchToken | null, fields: SearchFieldDto[]): Su
           kind: "value" as const,
           insert: (desc ? "-" : "") + f.key,
           label: (desc ? "-" : "") + f.key,
-          detail: t("search.sortSuggestion", { field: fieldLabel(f.key) }),
+          detail: t("search.sortSuggestion", { field: fieldLabel(f.key, fields) }),
         }));
     }
 

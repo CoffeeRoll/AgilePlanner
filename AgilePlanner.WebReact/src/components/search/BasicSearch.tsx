@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Autocomplete, Button, InputAdornment, MenuItem, Paper, Stack, TextField, Tooltip } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
-import { useGetProjectsQuery, useGetUsersQuery, useQueryCardsQuery } from "../../store/api";
+import { useGetProjectsQuery, useGetSearchFieldsQuery, useGetUsersQuery, useQueryCardsQuery } from "../../store/api";
 import { CardType, type CardDto, type UserDto } from "../../types";
 import { cardTypeLabel } from "../../labels";
 import { useDebounced } from "../../hooks/useDebounced";
@@ -53,6 +53,8 @@ export default function BasicSearch({ initialTerm, onOpen }: Props) {
   const [exporting, setExporting] = useState(false);
 
   const { data: projects = [] } = useGetProjectsQuery();
+  // For the plugin fields' columns, which this search shows but cannot filter or sort by.
+  const { data: fields = [] } = useGetSearchFieldsQuery();
 
   // Server-side user typeahead (same pattern as the member picker).
   const assigneeTerm = useDebounced(assignee && assigneeSearch === userLabel(assignee) ? "" : assigneeSearch);
@@ -164,6 +166,7 @@ export default function BasicSearch({ initialTerm, onOpen }: Props) {
       <SearchResults
         results={pages.results}
         total={pages.total}
+        fields={fields}
         loading={isFetching}
         sort={{ field: sort, desc: descending }}
         canSort={(column) => !!column.sort && SORTS.has(column.sort)}

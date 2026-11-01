@@ -7,6 +7,7 @@ import {
   Checkbox,
   Chip,
   FormControlLabel,
+  ListSubheader,
   MenuItem,
   Popover,
   Stack,
@@ -15,7 +16,7 @@ import {
 } from "@mui/material";
 import { useGetSearchValuesQuery } from "../../store/api";
 import { useDebounced } from "../../hooks/useDebounced";
-import { DATE_PRESETS, fieldLabel, isDateKind, operatorLabel, valueLabel } from "../../searchLabels";
+import { DATE_PRESETS, fieldLabel, isDateKind, operatorLabel, pluginHeading, valueLabel } from "../../searchLabels";
 import type { SearchFieldDto, SearchNodeDto } from "../../types";
 
 interface Props {
@@ -26,6 +27,22 @@ interface Props {
   onApply: (clause: SearchNodeDto) => void;
   onRemove?: () => void;
   onClose: () => void;
+}
+
+/**
+ * The fields in the order the picker lists them: the core fields, then each plugin's under its
+ * name (Specs/AdvancedSearch.md D3).
+ */
+function fieldGroups(fields: SearchFieldDto[]): { heading?: string; fields: SearchFieldDto[] }[] {
+  const groups = [{ heading: undefined as string | undefined, fields: fields.filter((f) => !f.plugin) }];
+  for (const field of fields) {
+    if (!field.plugin) continue;
+    const provider = field.plugin.provider;
+    const group = groups.find((g) => g.fields[0]?.plugin?.provider === provider);
+    if (group) group.fields.push(field);
+    else groups.push({ heading: pluginHeading(field.plugin), fields: [field] });
+  }
+  return groups;
 }
 
 /** How many values an operator takes: none, one, two, or any number. */
@@ -98,11 +115,15 @@ export default function ClauseEditor({ anchor, fields, initial, onApply, onRemov
             onChange={(e) => chooseField(e.target.value)}
             autoFocus={!initial}
           >
-            {fields.map((f) => (
-              <MenuItem key={f.key} value={f.key}>
-                {fieldLabel(f.key)}
-              </MenuItem>
-            ))}
+            {/* A select's children must be the options themselves, so the groups are flattened. */}
+            {fieldGroups(fields).flatMap((group) => [
+              ...(group.heading ? [<ListSubheader key={`group:${group.fields[0]?.key}`}>{group.heading}</ListSubheader>] : []),
+              ...group.fields.map((f) => (
+                <MenuItem key={f.key} value={f.key}>
+                  {fieldLabel(f.key, fields)}
+                </MenuItem>
+              )),
+            ])}
           </TextField>
           {field && field.operators.length > 1 && (
             <TextField select size="small" label={t("search.editor.condition")} value={op} onChange={(e) => chooseOp(e.target.value)}>
@@ -252,6 +273,10 @@ function OneValue({
 }) {
   if (isDateKind(field.kind)) return <DateValue field={field} label={label} value={value} onChange={onChange} />;
   if (field.kind === "number" || field.kind === "hours") {
+    // A plugin's number can be any number; the core ones are counts and times.
+    const input = field.plugin
+      ? { step: "any", inputMode: "decimal" as const }
+      : { min: 0, step: field.kind === "hours" ? 0.25 : 1, inputMode: "decimal" as const };
     return (
       <TextField
         size="small"
@@ -260,7 +285,7 @@ function OneValue({
         label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        slotProps={{ htmlInput: { min: 0, step: field.kind === "hours" ? 0.25 : 1, inputMode: "decimal" } }}
+        slotProps={{ htmlInput: input }}
       />
     );
   }

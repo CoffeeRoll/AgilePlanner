@@ -14,10 +14,11 @@ export const searchApi = api.injectEndpoints({
       query: (body) => ({ url: "cards/search", method: "POST", body }),
       providesTags: ["Cards"],
     }),
-    // The same list for everyone, so it is fetched once and kept.
+    // Plugin fields come and go as plugins are turned on and off, so the list is not kept past the
+    // usual minute, and a system-wide switch refreshes it at once.
     getSearchFields: build.query<SearchFieldDto[], void>({
       query: () => "search/fields",
-      keepUnusedDataFor: 3600,
+      providesTags: ["SystemPlugins"],
     }),
     getSearchValues: build.query<SearchValueDto[], { field: string; search: string }>({
       query: ({ field, search }) =>

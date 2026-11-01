@@ -7,12 +7,14 @@
  */
 
 import type { ParseKeys } from "i18next";
+import { i18n } from "./i18n";
 import { prefKeys } from "./prefs";
+import { fieldLabel, pluginFieldKey } from "./searchLabels";
 import { readJsonPref, removePref, writeJsonPref } from "./storage";
+import type { CardDto, SearchFieldDto } from "./types";
 
-export interface SearchColumn {
+interface ColumnBase {
   key: string;
-  labelKey: Extract<ParseKeys, `search.columns.${string}`>;
   /** Fixed widths keep the columns from jumping as results change; the table scrolls instead. */
   width: number;
   /** The field a click on the header sorts by. None for a column the search cannot sort. */
@@ -23,7 +25,21 @@ export interface SearchColumn {
   fixed?: boolean;
 }
 
-export const SEARCH_COLUMNS: readonly SearchColumn[] = [
+/** A core column, labelled from the search catalog. */
+export interface CoreColumn extends ColumnBase {
+  labelKey: Extract<ParseKeys, `search.columns.${string}`>;
+  field?: undefined;
+}
+
+/** A plugin field's column, labelled by its plugin. */
+export interface PluginColumn extends ColumnBase {
+  field: SearchFieldDto;
+  labelKey?: undefined;
+}
+
+export type SearchColumn = CoreColumn | PluginColumn;
+
+export const SEARCH_COLUMNS: readonly CoreColumn[] = [
   { key: "ref", labelKey: "search.columns.ref", width: 110, sort: "ref", firstClickDescending: false, fixed: true },
   { key: "type", labelKey: "search.columns.type", width: 120, sort: "type", firstClickDescending: false },
   { key: "title", labelKey: "search.columns.title", width: 340, sort: "title", firstClickDescending: false, fixed: true },
@@ -46,15 +62,63 @@ export const SEARCH_COLUMNS: readonly SearchColumn[] = [
 export const DEFAULT_COLUMNS = ["ref", "type", "title", "state", "priority", "assignee", "due", "created", "updated"];
 
 /**
- * The columns to show for a stored choice, in the catalog's order. The fixed ones are always
- * there, a key no longer known is dropped, and anything unreadable means the defaults.
+ * A column for each plugin field the server lists. A select ranks its first option highest, so,
+ * like priority, its first click puts the most significant values first.
  */
-export function columnsFor(stored: unknown): SearchColumn[] {
-  const keys = Array.isArray(stored) && stored.every((k) => typeof k === "string") ? stored : DEFAULT_COLUMNS;
-  return SEARCH_COLUMNS.filter((c) => c.fixed || keys.includes(c.key));
+export const pluginColumns = (fields: readonly SearchFieldDto[]): PluginColumn[] =>
+  fields
+    .filter((f) => f.plugin)
+    .map((f) => ({
+      key: f.key,
+      field: f,
+      width: f.kind === "text" ? 220 : 140,
+      sort: f.sortable ? f.key : undefined,
+      firstClickDescending: f.kind === "select",
+    }));
+
+/** Every column there is to choose: the core ones, then the plugins'. */
+export const availableColumns = (fields: readonly SearchFieldDto[]): SearchColumn[] => [
+  ...SEARCH_COLUMNS,
+  ...pluginColumns(fields),
+];
+
+export const columnLabel = (column: SearchColumn): string =>
+  column.field ? fieldLabel(column.key, [column.field]) : i18n.t(column.labelKey);
+
+/**
+ * A plugin field's value on a card, as stored, or null when it has none. A value a hook wrote as
+ * JSON other than text shows as its JSON. In a project where the plugin is off the field counts as
+ * empty, as it does in the search.
+ */
+export function pluginValue(field: SearchFieldDto, card: Pick<CardDto, "projectId" | "pluginState">): string | null {
+  const plugin = field.plugin;
+  if (!plugin || !plugin.projectIds.includes(card.projectId) || !card.pluginState) return null;
+  try {
+    const section: unknown = (JSON.parse(card.pluginState) as Record<string, unknown>)[plugin.provider];
+    if (!section || typeof section !== "object" || Array.isArray(section)) return null;
+    const value = (section as Record<string, unknown>)[pluginFieldKey(field.key)];
+    if (value === null || value === undefined || value === "") return null;
+    return typeof value === "string" ? value : JSON.stringify(value);
+  } catch {
+    return null;
+  }
 }
 
-export const readSearchColumns = (): SearchColumn[] => columnsFor(readJsonPref<unknown>(prefKeys.searchColumns, null));
+/** The stored choice of columns, or the defaults when nothing readable is stored. */
+export function columnKeys(stored: unknown): string[] {
+  return Array.isArray(stored) && stored.every((k) => typeof k === "string") ? stored : DEFAULT_COLUMNS;
+}
+
+/**
+ * The columns to show for a choice, in the menu's order. The fixed ones are always there, and a
+ * key nothing offers, such as a plugin field no longer enabled, is skipped.
+ */
+export function columnsFor(stored: unknown, fields: readonly SearchFieldDto[] = []): SearchColumn[] {
+  const keys = columnKeys(stored);
+  return availableColumns(fields).filter((c) => c.fixed || keys.includes(c.key));
+}
+
+export const readSearchColumnKeys = (): string[] => columnKeys(readJsonPref<unknown>(prefKeys.searchColumns, null));
 
 export function writeSearchColumns(keys: string[]): void {
   writeJsonPref(prefKeys.searchColumns, keys);

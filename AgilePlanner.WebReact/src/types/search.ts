@@ -55,17 +55,33 @@ export interface CardSearchResultDto {
 /** One field a search can name (GET search/fields). */
 export interface SearchFieldDto {
   key: string;
-  /** Decides the value picker: "text", "user", "calendarDate", "is"... */
+  /** Decides the value picker: "text", "user", "calendarDate", "is", "select" for a plugin's options... */
   kind: string;
   /** The operators it takes, by name: "in", "contains", "gt", "gte", "lt", "lte", "between", "has". */
   operators: string[];
   sortable: boolean;
-  /** Every value a field with a fixed set can take ("is", "priority"); empty otherwise. */
+  /** Every value a field with a fixed set can take ("is", "priority", a plugin's select); empty otherwise. */
   values: string[];
   /** Keywords it takes as values: "me", "none", "current", "today". */
   keywords: string[];
   /** Whether GET search/values suggests values for it. */
   suggested: boolean;
+  /** The plugin that declares it, keyed `contributor.field`. Absent for a core field. */
+  plugin?: SearchFieldPluginDto | null;
+}
+
+/** Where a plugin's search field comes from, and where it applies. */
+export interface SearchFieldPluginDto {
+  /** The contributor key: the part of the field's key before the dot, and the plugin state section it is stored in. */
+  provider: string;
+  /** The plugin's display name, which heads its fields. */
+  providerName: string;
+  /** The plugin's package, whose catalog labels the field under `fields`, as for the card editor. */
+  package: string;
+  /** The label the plugin declared, for when its catalog has none. */
+  label: string;
+  /** The projects where the plugin is enabled. Everywhere else the field counts as empty. */
+  projectIds: number[];
 }
 
 /** A value suggested from the data (GET search/values). */

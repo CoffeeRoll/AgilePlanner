@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { i18n } from "./i18n";
 import { DEFAULT_LOCALE } from "./i18n/negotiate";
-import { columnsFor, DEFAULT_COLUMNS } from "./searchColumns";
-import { chipLabel, fieldLabel, operatorLabel, sortLabel, valueLabel } from "./searchLabels";
+import { columnLabel, columnsFor, DEFAULT_COLUMNS, pluginColumns, pluginValue } from "./searchColumns";
+import { chipLabel, fieldLabel, operatorLabel, pluginHeading, sortLabel, valueLabel } from "./searchLabels";
 import type { SearchFieldDto, SearchNodeDto } from "./types";
 
 /** A few fields as GET search/fields serves them. */
@@ -15,6 +15,18 @@ const FIELDS: SearchFieldDto[] = [
   { key: "is", kind: "is", operators: ["in"], sortable: false, values: ["open", "closed", "blocked"], keywords: [], suggested: false },
   { key: "title", kind: "text", operators: ["contains"], sortable: true, values: [], keywords: [], suggested: false },
 ];
+
+/** A plugin's select, listed most severe first, as the Triage plugin declares it. */
+const SEVERITY: SearchFieldDto = {
+  key: "triage.severity",
+  kind: "select",
+  operators: ["in", "gt", "gte", "lt", "lte", "between", "has"],
+  sortable: true,
+  values: ["Critical", "High", "Medium", "Low"],
+  keywords: ["none"],
+  suggested: false,
+  plugin: { provider: "triage", providerName: "Triage", package: "test.triage", label: "Severity", projectIds: [1] },
+};
 
 const node = (field: string, op: string, values: string[], negate = false): SearchNodeDto => ({ field, op, values, negate });
 
@@ -65,6 +77,53 @@ describe("operator and value labels", () => {
     expect(sortLabel([{ field: "priority", desc: true }, { field: "due", desc: false }])).toBe(
       "Sorted by Priority (descending), Due date",
     );
+  });
+});
+
+describe("a plugin's fields", () => {
+  it("are named by what the plugin declared while its catalog has nothing", () => {
+    expect(fieldLabel("triage.severity", [SEVERITY])).toBe("Severity");
+    expect(chipLabel(node("triage.severity", "gte", ["high"]), [...FIELDS, SEVERITY])).toBe("Severity ≥ High");
+    expect(sortLabel([{ field: "triage.severity", desc: true }], [SEVERITY])).toBe("Sorted by Severity (descending)");
+    expect(pluginHeading(SEVERITY.plugin!)).toBe("Triage");
+  });
+
+  describe("with the plugin's catalog", () => {
+    beforeAll(() => {
+      i18n.addResourceBundle(DEFAULT_LOCALE, "test.triage", {
+        fields: { title: "Triage board", severity: { label: "How bad", options: { High: "Bad" } } },
+      });
+    });
+    afterAll(() => {
+      i18n.removeResourceBundle(DEFAULT_LOCALE, "test.triage");
+    });
+
+    it("are named, headed and valued from it", () => {
+      expect(fieldLabel("triage.severity", [SEVERITY])).toBe("How bad");
+      expect(pluginHeading(SEVERITY.plugin!)).toBe("Triage board");
+      expect(valueLabel(SEVERITY, "high")).toBe("Bad");
+      expect(valueLabel(SEVERITY, "Low")).toBe("Low");
+    });
+  });
+
+  it("each have a column, sorted with the most significant first", () => {
+    const [column] = pluginColumns([...FIELDS, SEVERITY]);
+    expect(column).toMatchObject({ key: "triage.severity", sort: "triage.severity", firstClickDescending: true });
+    expect(columnLabel(column!)).toBe("Severity");
+    expect(columnsFor(["title", "triage.severity"], [SEVERITY]).map((c) => c.key)).toEqual(["ref", "title", "triage.severity"]);
+    // Until the fields load, or once the plugin is off everywhere, the column is not offered.
+    expect(columnsFor(["title", "triage.severity"]).map((c) => c.key)).toEqual(["ref", "title"]);
+  });
+
+  it("show what is stored, and nothing where the plugin is off", () => {
+    const card = (projectId: number, pluginState: string | null) => ({ projectId, pluginState });
+    expect(pluginValue(SEVERITY, card(1, '{"triage":{"severity":"High"}}'))).toBe("High");
+    expect(pluginValue({ ...SEVERITY, key: "triage.score" }, card(1, '{"triage":{"score":7}}'))).toBe("7");
+    expect(pluginValue(SEVERITY, card(2, '{"triage":{"severity":"High"}}'))).toBeNull();
+    expect(pluginValue(SEVERITY, card(1, '{"other":{"severity":"High"}}'))).toBeNull();
+    expect(pluginValue(SEVERITY, card(1, '{"triage":"High"}'))).toBeNull();
+    expect(pluginValue(SEVERITY, card(1, "not json"))).toBeNull();
+    expect(pluginValue(SEVERITY, card(1, null))).toBeNull();
   });
 });
 
