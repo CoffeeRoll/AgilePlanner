@@ -12,8 +12,8 @@ namespace AgilePlanner.ApiService.Repositories.Search
     /// PostgreSQL reads plugin state with <c>-&gt;</c> and <c>-&gt;&gt;</c>, which give null for a
     /// missing key or a section that is not an object. The in-memory provider the test suite runs on
     /// evaluates queries in .NET instead, where <see cref="JsonElement.GetProperty(string)"/> throws
-    /// for a missing key, so <see cref="CardSearchCompiler"/> gives it these methods, which read the
-    /// same values the SQL does.
+    /// for a missing key, so <see cref="PluginField"/> gives it these methods, which read the same
+    /// values the SQL does.
     /// </remarks>
     public static class PluginValues
     {

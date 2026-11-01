@@ -574,7 +574,12 @@ These are later phases, but the model is designed for them now:
   - a shared saved search runs as the viewer.
 - **Guards, in the house style:**
   - every registry field has an en-US label;
-  - every operator a field lists actually compiles for it.
+  - every operator a field lists actually compiles for it;
+  - every key marked sortable sorts, on both providers;
+  - every property a card stores is read by a search field, or is listed as not searchable with
+    the reason, so a new property is decided on rather than forgotten. Each field names the
+    property it reads (`CardSearchField.Due` reads `DueDate`), which is what lets the test see
+    this.
 - **Performance.** A seeded project of 100,000 cards, with the ten questions above run under a
   time budget as a smoke test.
 

@@ -1,8 +1,11 @@
 using AgilePlanner.ApiService.Profiles;
+using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.ApiService.Services.Search;
 using AgilePlanner.DataAccess.PlannerContext.Data;
+using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Search;
 using AutoMapper;
+using System.Reflection;
 using System.Text.Json.Nodes;
 
 namespace AgilePlanner.Tests;
@@ -193,6 +196,80 @@ public class SearchFieldRegistryTests : IDisposable
         static IEnumerable<string> Paths(JsonNode node, string prefix) => node is JsonObject obj
             ? obj.SelectMany(p => Paths(p.Value!, $"{prefix}.{p.Key}"))
             : [prefix];
+    }
+
+    // ------------------------------------------------------------------ nothing forgotten
+
+    /// <summary>
+    /// Every property a card stores that no search can name, and why. A stored property that is
+    /// neither here nor read by a search field fails the test below, so a new one is decided on
+    /// rather than forgotten.
+    /// </summary>
+    private static readonly Dictionary<string, string> NotSearchable = new()
+    {
+        ["BoardId"] = "Which board shows the card, which the board itself answers; its state is what a search asks.",
+        ["ColumnId"] = "Its column on that board, which follows from its state.",
+        ["SwimlaneId"] = "Its lane on that board, a way of drawing it.",
+        ["SortOrder"] = "Its place in a list someone ordered by hand, which means nothing outside that list.",
+        ["Color"] = "How the card is drawn, which says nothing about the work.",
+        ["CreatedByUserId"] = "Never set; creator: matches the username a card records instead (CreatedByName).",
+        ["IsDeleted"] = "Every search leaves deleted cards out (D5); the archive lists them.",
+    };
+
+    [Fact]
+    public async Task Every_property_a_card_stores_is_searchable_or_says_why_not()
+    {
+        var stored = _db.Model.FindEntityType(typeof(Card))!.GetProperties().Select(p => p.Name).ToHashSet();
+        var read = (await Reachable()).SelectMany(f => f.Reads).ToHashSet();
+
+        var forgotten = stored.Except(read).Except(NotSearchable.Keys).Order().ToList();
+        Assert.True(forgotten.Count == 0,
+            "No search field reads these card properties: " + string.Join(", ", forgotten) + ". Give each a " +
+            "field in CardSearchField and a key in SearchFields, or list it in NotSearchable with the reason.");
+
+        var stale = NotSearchable.Keys.Where(k => read.Contains(k) || !stored.Contains(k)).ToList();
+        Assert.True(stale.Count == 0,
+            "These are listed as not searchable but are searchable now, or no longer stored: " + string.Join(", ", stale));
+    }
+
+    /// <summary>
+    /// The other half: a field written in <see cref="CardSearchField"/> that no key or shorthand
+    /// reaches is one nobody can search by, however its property is covered.
+    /// </summary>
+    [Fact]
+    public async Task Every_card_field_is_reached_by_a_key_or_a_shorthand()
+    {
+        var declared = typeof(CardSearchField).GetProperties(BindingFlags.Public | BindingFlags.Static)
+            .Where(p => p.PropertyType == typeof(CardSearchField))
+            .Select(p => (CardSearchField)p.GetValue(null)!);
+        var reachable = await Reachable();
+
+        var unreached = declared.Where(f => !reachable.Contains(f)).Select(f => f.Name).ToList();
+        Assert.True(unreached.Count == 0, "No key or is: shorthand searches these fields: " + string.Join(", ", unreached));
+    }
+
+    /// <summary>
+    /// Every field a search can reach: each key's, the plugin fields', and those only the
+    /// <c>is:</c> shorthands test, read from what they resolve to.
+    /// </summary>
+    private async Task<HashSet<CardSearchField>> Reachable()
+    {
+        var scope = CardSearchWorld.Scope();
+        var shorthands = await CardSearchWorld.Resolver(_db).ResolveAsync(
+            new SearchFilterDto { All = [new SearchNodeDto { Field = SearchFields.IsKey, Op = "in", Values = [.. SearchFields.IsValues] }] },
+            spans: null,
+            scope);
+
+        return [.. scope.Fields.All.Select(f => f.Field).OfType<CardSearchField>(), .. Fields(shorthands.Where!)];
+
+        static IEnumerable<CardSearchField> Fields(CardCondition condition) => condition switch
+        {
+            AllCondition all => all.Conditions.SelectMany(Fields),
+            AnyCondition any => any.Conditions.SelectMany(Fields),
+            NotCondition not => Fields(not.Condition),
+            FieldCondition field => [field.Field],
+            _ => [],
+        };
     }
 
     /// <summary>

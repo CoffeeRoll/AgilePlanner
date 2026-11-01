@@ -138,6 +138,22 @@ internal static class CardSearchWorld
     };
 
     /// <summary>
+    /// Every key a search can sort by, core and plugin.
+    /// </summary>
+    public static TheoryData<string> SortableKeys
+    {
+        get
+        {
+            var keys = new TheoryData<string>();
+            foreach (var definition in Scope().Fields.All.Where(f => f.Sortable))
+            {
+                keys.Add(definition.Key);
+            }
+            return keys;
+        }
+    }
+
+    /// <summary>
     /// Each sorted search and the cards it must find, in exactly this order.
     /// </summary>
     public static TheoryData<string, string[]> SortCases => new()

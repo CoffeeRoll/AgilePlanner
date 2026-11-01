@@ -71,7 +71,7 @@ public sealed partial class SearchFilterResolver(
             {
                 throw new ApiErrorException(SearchErrors.NotSortable(field.Key, -1, 0));
             }
-            sort.Add(new CardSortKey(field.Field.Value, key.Desc) { Plugin = PluginTarget(field) });
+            sort.Add(new CardSortKey(field.Field, key.Desc));
             normalized.Sort.Add(new SearchSortDto { Field = field.Key, Desc = key.Desc });
         }
 
@@ -193,11 +193,11 @@ public sealed partial class SearchFilterResolver(
         private async Task<CardCondition> FieldConditionAsync(
             SearchFieldDefinition field, SearchOperator op, List<string> values, TextSpan span)
         {
-            if (PluginTarget(field) is { } plugin)
+            if (field.Field is PluginField plugin)
             {
                 return PluginCondition(field, plugin, op, values, span);
             }
-            var target = field.Field!.Value;
+            var target = field.Field!;
             if (op == SearchOperator.Has)
             {
                 return new FieldCondition(target, SearchOperator.Has, []);
@@ -241,22 +241,22 @@ public sealed partial class SearchFilterResolver(
         /// A comparison needs a value of the type: a number, a day, or one of the options.
         /// </summary>
         private CardCondition PluginCondition(
-            SearchFieldDefinition field, PluginValueRef target, SearchOperator op, List<string> values, TextSpan span)
+            SearchFieldDefinition field, PluginField target, SearchOperator op, List<string> values, TextSpan span)
         {
             if (op == SearchOperator.Has)
             {
-                return new PluginFieldCondition(target, op, []);
+                return new FieldCondition(target, op, []);
             }
             if (op == SearchOperator.In && values.Any(v => IsNone(v) && !SearchFields.IsOption(field, v)))
             {
-                CardCondition empty = new NotCondition(new PluginFieldCondition(target, SearchOperator.Has, []));
+                CardCondition empty = new NotCondition(new FieldCondition(target, SearchOperator.Has, []));
                 var rest = values.Where(v => !IsNone(v) || SearchFields.IsOption(field, v)).ToList();
                 return rest.Count == 0
                     ? empty
                     : new AnyCondition([empty, PluginCondition(field, target, op, rest, span)]);
             }
 
-            IReadOnlyList<object> resolved = (target.Type, op) switch
+            IReadOnlyList<object> resolved = (target.ReadAs, op) switch
             {
                 (PluginValueType.Number, SearchOperator.In) =>
                     [.. values.Select(v => PluginNumber(v) is { } number ? number : (object)v)],
@@ -271,7 +271,7 @@ public sealed partial class SearchFilterResolver(
                     ?? throw new ApiErrorException(SearchErrors.InvalidValue(field.Key, v, span.At, span.Length))))],
                 _ => throw new ArgumentOutOfRangeException(nameof(op), op, $"{field.Key} does not take {op}."),
             };
-            return new PluginFieldCondition(target, op, resolved);
+            return new FieldCondition(target, op, resolved);
         }
 
         /// <summary>
@@ -531,24 +531,6 @@ public sealed partial class SearchFilterResolver(
     }
 
     private static bool IsNone(string value) => value.Equals("none", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Where a plugin field is stored and how its text reads, or null for a core field.
-    /// </summary>
-    private static PluginValueRef? PluginTarget(SearchFieldDefinition field) => field.Plugin is not { } plugin
-        ? null
-        : new PluginValueRef(
-            plugin.Contributor.Key,
-            plugin.Declared.Key,
-            field.Kind switch
-            {
-                SearchFieldKind.Number => PluginValueType.Number,
-                SearchFieldKind.CalendarDate => PluginValueType.Day,
-                SearchFieldKind.Select => PluginValueType.Option,
-                _ => PluginValueType.Text,
-            },
-            plugin.Declared.Options ?? [],
-            plugin.ProjectIds);
 
     /// <summary>
     /// A name with case, spaces, hyphens and underscores removed, for names a person types in

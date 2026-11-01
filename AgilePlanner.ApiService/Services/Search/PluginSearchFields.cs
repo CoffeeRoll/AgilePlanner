@@ -81,7 +81,7 @@ public sealed partial class PluginSearchFields
             }
             if (ids.Count > 0)
             {
-                plugins.Add(field with { Plugin = plugin with { ProjectIds = ids } });
+                plugins.Add(field with { Field = Target(field.Kind, plugin, ids), Plugin = plugin with { ProjectIds = ids } });
             }
         }
         return new SearchFieldSet([.. SearchFields.All, .. plugins]);
@@ -100,11 +100,28 @@ public sealed partial class PluginSearchFields
             "select" => SearchFieldKind.Select,
             _ => SearchFieldKind.Text,
         };
-        return new SearchFieldDefinition(key, kind, CardSearchField.Plugin, Sortable: kind != SearchFieldKind.Text, CanBeEmpty: true)
+        var plugin = new PluginSearchField(contributor, declared);
+        return new SearchFieldDefinition(key, kind, Target(kind, plugin, []), Sortable: kind != SearchFieldKind.Text, CanBeEmpty: true)
         {
-            Plugin = new PluginSearchField(contributor, declared),
+            Plugin = plugin,
         };
     }
+
+    /// <summary>
+    /// Where the field is stored and how its text reads, applying in these projects.
+    /// </summary>
+    private static PluginField Target(SearchFieldKind kind, PluginSearchField plugin, IReadOnlyCollection<long> projectIds) => new(
+        plugin.Contributor.Key,
+        plugin.Declared.Key,
+        kind switch
+        {
+            SearchFieldKind.Number => PluginValueType.Number,
+            SearchFieldKind.CalendarDate => PluginValueType.Day,
+            SearchFieldKind.Select => PluginValueType.Option,
+            _ => PluginValueType.Text,
+        },
+        plugin.Declared.Options ?? [],
+        projectIds);
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]*$")]
     private static partial Regex Identifier();

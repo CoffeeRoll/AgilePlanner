@@ -109,6 +109,20 @@ public class CardSearchTests : IDisposable
     public async Task Sorts_by_every_key_in_turn_with_empty_values_last(string text, string[] expected) =>
         Assert.Equal(expected, await Refs(text));
 
+    /// <summary>
+    /// The registry says which keys sort, and each field says how. A key marked sortable whose field
+    /// has no order would fail the first time someone sorted by it.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(CardSearchWorld.SortableKeys), MemberType = typeof(CardSearchWorld))]
+    public async Task Every_sortable_key_sorts_both_ways_and_keeps_every_card(string key)
+    {
+        var all = (await Refs("")).Order();
+
+        Assert.Equal(all, (await Refs($"sort:{key}")).Order());
+        Assert.Equal(all, (await Refs($"sort:-{key}")).Order());
+    }
+
     // ------------------------------------------------------------------ time
 
     /// <summary>

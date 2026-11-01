@@ -40,6 +40,17 @@ public class CardSearchPostgresTests(CardSearchPostgresFixture fixture) : IClass
     public async Task Sorts_by_every_key_in_turn_with_empty_values_last(string text, string[] expected) =>
         Assert.Equal(expected, await CardSearchWorld.SearchAsync(Db(), text));
 
+    [Theory]
+    [MemberData(nameof(CardSearchWorld.SortableKeys), MemberType = typeof(CardSearchWorld))]
+    public async Task Every_sortable_key_sorts_both_ways_and_keeps_every_card(string key)
+    {
+        var db = Db();
+        var all = (await CardSearchWorld.SearchAsync(db, "")).Order();
+
+        Assert.Equal(all, (await CardSearchWorld.SearchAsync(db, $"sort:{key}")).Order());
+        Assert.Equal(all, (await CardSearchWorld.SearchAsync(db, $"sort:-{key}")).Order());
+    }
+
     [Fact]
     public async Task Today_means_today_where_the_searcher_is()
     {
