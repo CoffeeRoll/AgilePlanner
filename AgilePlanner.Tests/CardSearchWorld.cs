@@ -120,6 +120,9 @@ internal static class CardSearchWorld
         { "triage.severity:>=high", ["AGP-1", "AGP-2"] },
         { "triage.severity:<medium", ["AGP-4"] },
         { "triage.severity:legacy", ["AGP-3"] },
+        { "triage.outcome:accepted", ["AGP-1"] },
+        { "triage.size:>=l", ["AGP-1"] },
+        { "triage.size:<m", ["AGP-2"] },
         { "-triage.severity:critical", ["AGP-2", "AGP-3", "AGP-4", "APOL-1"] },
         { "has:triage.severity", ["AGP-1", "AGP-2", "AGP-3", "AGP-4"] },
         { "-has:triage.severity", ["APOL-1"] },
@@ -166,6 +169,8 @@ internal static class CardSearchWorld
         { "sort:assignee", ["AGP-2", "APOL-1", "AGP-3", "AGP-1", "AGP-4"] },
         { "sort:-triage.severity", ["AGP-1", "AGP-2", "AGP-4", "AGP-3", "APOL-1"] },
         { "sort:triage.severity", ["AGP-4", "AGP-2", "AGP-1", "AGP-3", "APOL-1"] },
+        { "sort:triage.outcome", ["AGP-2", "AGP-1", "AGP-3", "AGP-4", "APOL-1"] },
+        { "sort:-triage.size", ["AGP-1", "AGP-4", "AGP-2", "AGP-3", "APOL-1"] },
         { "sort:triage.score", ["AGP-2", "AGP-4", "AGP-1", "AGP-3", "APOL-1"] },
         { "sort:triage.dueBy", ["AGP-1", "AGP-2", "AGP-3", "AGP-4", "APOL-1"] },
     };
@@ -223,9 +228,9 @@ internal static class CardSearchWorld
         new([new TriageFields()], logger ?? NullLogger<PluginSearchFields>.Instance);
 
     /// <summary>
-    /// Card fields shaped like the Triage plugin's: a select listed most severe first, a number, a
-    /// day and free text. And two a search may not name: one the plugin keeps out of search, and
-    /// one whose key is not an identifier.
+    /// Card fields shaped like the Triage plugin's: a select listed most severe first, one that is
+    /// not a scale, one listed smallest first, a number, a day and free text. And two a search may
+    /// not name: one the plugin keeps out of search, and one whose key is not an identifier.
     /// </summary>
     public sealed class TriageFields : ICardFieldContributor
     {
@@ -235,7 +240,16 @@ internal static class CardSearchWorld
 
         public IReadOnlyList<CardFieldDefinition> Fields { get; } =
         [
-            new() { Key = "severity", Label = "Severity", Type = "select", Options = ["Critical", "High", "Medium", "Low"] },
+            new()
+            {
+                Key = "severity",
+                Label = "Severity",
+                Type = "select",
+                Options = ["Critical", "High", "Medium", "Low"],
+                OptionOrder = OptionOrder.HighestFirst,
+            },
+            new() { Key = "outcome", Label = "Outcome", Type = "select", Options = ["Pending", "Accepted", "Duplicate"] },
+            new() { Key = "size", Label = "Size", Type = "select", Options = ["S", "M", "L", "XL"], OptionOrder = OptionOrder.LowestFirst },
             new() { Key = "score", Label = "Score", Type = "number" },
             new() { Key = "dueBy", Label = "Triage due by", Type = "date" },
             new() { Key = "notes", Label = "Triage notes" },
@@ -271,7 +285,7 @@ internal static class CardSearchWorld
 
         db.Cards.AddRange(
             Card(1, 1, 1, CardType.Epic, "Checkout rewrite", "admin", Day(10, 1), c =>
-                c.PluginState = Plugin("""{"triage":{"severity":"Critical","score":"12.5","dueBy":"2026-10-25","notes":"Flaky on CI"}}""")),
+                c.PluginState = Plugin("""{"triage":{"severity":"Critical","outcome":"Accepted","size":"XL","score":"12.5","dueBy":"2026-10-25","notes":"Flaky on CI"}}""")),
             Card(2, 1, 2, CardType.Bug, "Login fails on Safari", "alice", Day(10, 25), c =>
             {
                 c.AssignedUserId = Alice;
@@ -283,7 +297,7 @@ internal static class CardSearchWorld
                 c.DueDate = Day(10, 20);
                 c.State = "In progress";
                 c.Description = "Timeout after checkout";
-                c.PluginState = Plugin("""{"triage":{"severity":"high","score":"3","dueBy":"2026-11-02"}}""");
+                c.PluginState = Plugin("""{"triage":{"severity":"high","outcome":"Pending","size":"s","score":"3","dueBy":"2026-11-02"}}""");
             }),
             Card(3, 1, 3, CardType.Story, "Profile page", "bob", Day(10, 10), c =>
             {
@@ -310,7 +324,7 @@ internal static class CardSearchWorld
                 c.SpentMinutes = 30;
                 c.ParentId = 2;
                 // A hook may write any JSON value, such as a number rather than text.
-                c.PluginState = Plugin("""{"triage":{"severity":"Low","score":7}}""");
+                c.PluginState = Plugin("""{"triage":{"severity":"Low","size":"M","score":7}}""");
             }),
             Card(5, 2, 1, CardType.Bug, "Telemetry dropped", "bob", Day(10, 30).AddHours(10), c =>
             {

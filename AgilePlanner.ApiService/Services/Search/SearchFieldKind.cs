@@ -77,7 +77,7 @@ public enum SearchFieldKind
     Is,
 
     /// <summary>
-    /// One of a plugin's select options, ranked as the plugin lists them.
+    /// One of a plugin's select options. Compared only when the plugin declares them a scale.
     /// </summary>
     Select,
 }

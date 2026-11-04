@@ -62,8 +62,9 @@ export const SEARCH_COLUMNS: readonly CoreColumn[] = [
 export const DEFAULT_COLUMNS = ["ref", "type", "title", "state", "priority", "assignee", "due", "created", "updated"];
 
 /**
- * A column for each plugin field the server lists. A select ranks its first option highest, so,
- * like priority, its first click puts the most significant values first.
+ * A column for each plugin field the server lists. A select whose plugin calls it a scale compares,
+ * and like priority its first click puts the most significant values first; one that is not a
+ * scale sorts as the plugin lists its options.
  */
 export const pluginColumns = (fields: readonly SearchFieldDto[]): PluginColumn[] =>
   fields
@@ -73,7 +74,7 @@ export const pluginColumns = (fields: readonly SearchFieldDto[]): PluginColumn[]
       field: f,
       width: f.kind === "text" ? 220 : 140,
       sort: f.sortable ? f.key : undefined,
-      firstClickDescending: f.kind === "select",
+      firstClickDescending: f.kind === "select" && f.operators.includes("gte"),
     }));
 
 /** Every column there is to choose: the core ones, then the plugins'. */

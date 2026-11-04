@@ -1,4 +1,5 @@
 using AgilePlanner.ApiService.Repositories.Search;
+using AgilePlanner.PluginSdk;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -131,6 +132,9 @@ public static class SearchFields
         HashSet<SearchOperator> ops = field.Kind switch
         {
             SearchFieldKind.Text => [SearchOperator.Contains],
+            // A select compares only when its plugin says its options are a scale.
+            SearchFieldKind.Select when field.Plugin?.Declared.OptionOrder is not (OptionOrder.HighestFirst or OptionOrder.LowestFirst) =>
+                [SearchOperator.In],
             SearchFieldKind.Priority or SearchFieldKind.Number or SearchFieldKind.Hours
                 or SearchFieldKind.CalendarDate or SearchFieldKind.Instant or SearchFieldKind.Select =>
                 [

@@ -383,13 +383,21 @@ Plugin fields come from `ICardFieldContributor`, one entry per declared field, k
 | `text` | Text | `contains`, `has` |
 | `number` | Number | Full comparisons |
 | `date` | Date | Full comparisons, relative dates |
-| `select` | Ranked option | `in`, and full comparisons by rank |
+| `select` | Option | `in`; full comparisons only when the plugin declares a scale |
 
 - **Text has no `in`.** The syntax writes `field:value` for text as "contains", so an equality
   clause on text would read back as a different search.
-- **A select's first option ranks highest.** Triage lists severity as Critical, High, Medium, Low,
-  so `triage.severity:>=high` means High or Critical, and `sort:-triage.severity` puts Critical
-  first. A plugin lists its options most significant first for comparisons to read that way.
+- **A select is a scale only when its plugin says so**, with `OptionOrder` on the declaration:
+  - **`HighestFirst`:** Triage lists severity as Critical, High, Medium, Low, so
+    `triage.severity:>=high` means High or Critical, and `sort:-triage.severity` puts Critical
+    first.
+  - **`LowestFirst`:** sizes listed S, M, L, XL, where `size:>=l` means L or XL.
+  - **`None`, the default:** matched by value and by `has:`, sorted as listed, and never
+    compared. An outcome such as Pending, Accepted, Rejected is not a scale, and `>=accepted`
+    would mean nothing.
+
+  No fixed rule fits every plugin: most significant first and smallest first are both common,
+  and many selects are not scales at all.
 - **A type the SDK does not list** reads as text, which every stored value is.
 
 A plugin field's label is the plugin's own, translated from the plugin's catalog
@@ -542,7 +550,11 @@ These are later phases, but the model is designed for them now:
 
 - **`CardFieldDefinition` gains `Searchable`**, defaulting to true. A plugin sets it false for a
   field that is meaningless to filter on, such as free-form notes it would rather keep out of the
-  builder's list. It is additive, and joins the other search types in contract 3.4.0.
+  builder's list.
+- **`CardFieldDefinition` gains `OptionOrder`**, defaulting to `None`, for a select whose options
+  are a scale (D4). Both are additive, and join the other search types in contract 3.4.0. Triage
+  sets `HighestFirst` on its severity once it builds against 3.4.0; until then its severity is
+  matched but not compared.
 - **Field and contributor keys must be identifiers** (`[A-Za-z][A-Za-z0-9_]*`) to be addressable
   as `contributor.field`. A key that is not one is left out of search, with a startup warning,
   and so is a second field with a key already taken. The four Triage keys already qualify.

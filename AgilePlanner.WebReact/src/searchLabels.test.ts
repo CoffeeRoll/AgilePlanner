@@ -115,6 +115,11 @@ describe("a plugin's fields", () => {
     expect(columnsFor(["title", "triage.severity"]).map((c) => c.key)).toEqual(["ref", "title"]);
   });
 
+  it("sort a select that is not a scale as the plugin lists it", () => {
+    const outcome: SearchFieldDto = { ...SEVERITY, key: "triage.outcome", operators: ["in", "has"], values: ["Pending", "Accepted"] };
+    expect(pluginColumns([outcome])[0]).toMatchObject({ sort: "triage.outcome", firstClickDescending: false });
+  });
+
   it("show what is stored, and nothing where the plugin is off", () => {
     const card = (projectId: number, pluginState: string | null) => ({ projectId, pluginState });
     expect(pluginValue(SEVERITY, card(1, '{"triage":{"severity":"High"}}'))).toBe("High");

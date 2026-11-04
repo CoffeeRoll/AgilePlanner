@@ -92,6 +92,15 @@ public class CardSearchTests : IDisposable
         Assert.Equal("search.invalidValue", (await Assert.ThrowsAsync<ApiErrorException>(() => Refs(text))).Error.Code);
 
     /// <summary>
+    /// A select its plugin does not call a scale, such as an outcome, is matched but never compared.
+    /// </summary>
+    [Theory]
+    [InlineData("triage.outcome:>=accepted")]
+    [InlineData("triage.outcome:pending..duplicate")]
+    public async Task A_select_that_is_not_a_scale_is_not_compared(string text) =>
+        Assert.Equal("search.operatorNotAllowed", (await Assert.ThrowsAsync<ApiErrorException>(() => Refs(text))).Error.Code);
+
+    /// <summary>
     /// Only what a plugin declares, and lets a search name, is a field: a key a hook stored on its
     /// own stays out of reach, and so does a field the plugin keeps out of search.
     /// </summary>

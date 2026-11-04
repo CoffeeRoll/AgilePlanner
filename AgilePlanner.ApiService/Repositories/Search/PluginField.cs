@@ -36,7 +36,8 @@ namespace AgilePlanner.ApiService.Repositories.Search
         Day,
 
         /// <summary>
-        /// One of a select's options, ranked as declared.
+        /// One of a select's options, ranked in the order the plugin declares (or as listed, for
+        /// sorting a select that is not a scale).
         /// </summary>
         Option,
     }
@@ -52,7 +53,8 @@ namespace AgilePlanner.ApiService.Repositories.Search
         /// <param name="section">The contributor key the plugin's values are stored under.</param>
         /// <param name="key">The field's key within that section, as declared.</param>
         /// <param name="readAs">How the stored text is read.</param>
-        /// <param name="options">A select's options as declared. Empty for every other type.</param>
+        /// <param name="options">A select's options, lowest first: the order it compares and sorts in.
+        /// Empty for every other type.</param>
         /// <param name="projectIds">The projects where the plugin is enabled. Everywhere else the
         /// field counts as empty, so a search shows nothing a disabled plugin's fields would not.</param>
         public PluginField(
@@ -81,9 +83,8 @@ namespace AgilePlanner.ApiService.Repositories.Search
         public IReadOnlyCollection<long> ProjectIds { get; }
 
         /// <summary>
-        /// Where an option ranks, ignoring case, for comparisons and sorting: the first one listed
-        /// ranks highest, as a select listed most severe first reads. Null for text that is none of
-        /// the options, such as one the plugin has since renamed.
+        /// Where an option ranks, ignoring case, for comparisons and sorting. Null for text that is
+        /// none of the options, such as one the plugin has since renamed.
         /// </summary>
         public int? Rank(string value)
         {
@@ -91,7 +92,7 @@ namespace AgilePlanner.ApiService.Repositories.Search
             {
                 if (string.Equals(Options[i], value, StringComparison.OrdinalIgnoreCase))
                 {
-                    return Options.Count - 1 - i;
+                    return i;
                 }
             }
             return null;

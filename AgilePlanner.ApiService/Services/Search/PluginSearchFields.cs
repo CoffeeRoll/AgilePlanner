@@ -120,8 +120,18 @@ public sealed partial class PluginSearchFields
             SearchFieldKind.Select => PluginValueType.Option,
             _ => PluginValueType.Text,
         },
-        plugin.Declared.Options ?? [],
+        RankOrder(plugin.Declared),
         projectIds);
+
+    /// <summary>
+    /// A select's options lowest first. One that is not a scale is ranked as listed, which is only
+    /// ever used to sort it, as the editor lists it; comparisons are not offered for it.
+    /// </summary>
+    private static IReadOnlyList<string> RankOrder(CardFieldDefinition declared)
+    {
+        var options = declared.Options ?? [];
+        return declared.OptionOrder == OptionOrder.HighestFirst ? [.. options.Reverse()] : options;
+    }
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]*$")]
     private static partial Regex Identifier();

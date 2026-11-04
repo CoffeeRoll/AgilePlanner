@@ -35,7 +35,7 @@ public class PluginSearchFieldsTests : IDisposable
     {
         var fields = Served().ToDictionary(f => f.Key);
 
-        Assert.Equal(["triage.severity", "triage.score", "triage.dueBy", "triage.notes"], fields.Keys);
+        Assert.Equal(["triage.severity", "triage.outcome", "triage.size", "triage.score", "triage.dueBy", "triage.notes"], fields.Keys);
 
         var severity = fields["triage.severity"];
         Assert.Equal("select", severity.Kind);
@@ -44,6 +44,12 @@ public class PluginSearchFieldsTests : IDisposable
         Assert.Equal(["none"], severity.Keywords);
         Assert.True(severity.Sortable);
         Assert.False(severity.Suggested);
+
+        // Not a scale: matched and sorted, never compared.
+        var outcome = fields["triage.outcome"];
+        Assert.Equal(["in", "has"], outcome.Operators);
+        Assert.True(outcome.Sortable);
+        Assert.Equal(["in", "gt", "gte", "lt", "lte", "between", "has"], fields["triage.size"].Operators);
 
         Assert.Equal("number", fields["triage.score"].Kind);
         Assert.Equal("calendarDate", fields["triage.dueBy"].Kind);
@@ -80,7 +86,9 @@ public class PluginSearchFieldsTests : IDisposable
 
         var fields = new PluginSearchFields([new CardSearchWorld.TriageFields(), new CardSearchWorld.TriageFields()], warnings);
 
-        Assert.Equal(["triage.severity", "triage.score", "triage.dueBy", "triage.notes"], fields.All.Select(f => f.Key));
+        Assert.Equal(
+            ["triage.severity", "triage.outcome", "triage.size", "triage.score", "triage.dueBy", "triage.notes"],
+            fields.All.Select(f => f.Key));
         Assert.Contains(warnings.Messages, m => m.Contains("triage.bad-key") && m.Contains("a letter followed by"));
         Assert.Contains(warnings.Messages, m => m.Contains("triage.severity") && m.Contains("already has that key"));
         // Kept out by the plugin's own choice, which is nothing to warn about.
@@ -104,7 +112,7 @@ public class PluginSearchFieldsTests : IDisposable
     [MemberData(nameof(EveryOperator))]
     public async Task Every_operator_a_plugin_field_offers_runs(string field, string op)
     {
-        var sample = Sample(Served().Single(f => f.Key == field).Kind);
+        var sample = Sample(Served().Single(f => f.Key == field));
         List<string> values = op switch
         {
             "has" => [],
@@ -148,13 +156,13 @@ public class PluginSearchFieldsTests : IDisposable
             CardSearchWorld.Alice,
             CardSearchWorld.Readable);
 
-    private static string Sample(string kind) => kind switch
+    private static string Sample(SearchFieldDto field) => field.Kind switch
     {
         "text" => "flaky",
         "number" => "3",
         "calendarDate" => "2026-10-20",
-        "select" => "High",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No sample for this kind."),
+        "select" => field.Values[0],
+        _ => throw new ArgumentOutOfRangeException(nameof(field), field.Kind, "No sample for this kind."),
     };
 
     private sealed class Warnings : ILogger<PluginSearchFields>
