@@ -49,6 +49,11 @@
     <Content Include="..\AgilePlanner.WebReact\src\i18n\locales\en-US\errors.json"
              Link="en-US.errors.json"
              CopyToOutputDirectory="PreserveNewest" />
+    <!-- The search builder's labels: every field, operator and keyword the server lists needs one
+         (SearchFieldRegistryTests). -->
+    <Content Include="..\AgilePlanner.WebReact\src\i18n\locales\en-US\search.json"
+             Link="en-US.search.json"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

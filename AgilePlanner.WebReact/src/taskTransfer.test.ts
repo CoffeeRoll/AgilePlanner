@@ -20,6 +20,14 @@ describe("exportScopeParams", () => {
       }),
     ).toEqual({ scope: "search", search: "login", type: "1" });
   });
+
+  it("sends an advanced search as its text, with the time zone its dates mean", () => {
+    // The search runs again on the server, so "due:today" has to mean the same day it meant on screen.
+    expect(
+      exportScopeParams({ kind: "advancedSearch", query: "type:bug due:<today", timeZone: "Europe/Berlin" }),
+    ).toEqual({ scope: "search", q: "type:bug due:<today", timeZone: "Europe/Berlin" });
+    expect(exportScopeParams({ kind: "advancedSearch", query: "" })).toEqual({ scope: "search", q: "" });
+  });
 });
 
 describe("exportOptionParams", () => {

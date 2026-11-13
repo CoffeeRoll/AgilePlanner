@@ -42,7 +42,7 @@ export default function QuickSearch() {
 
   const open = focused && term.trim().length >= 2;
 
-  const goAdvanced = () => {
+  const goAllResults = () => {
     setFocused(false);
     navigate(`/search?q=${encodeURIComponent(term.trim())}`);
   };
@@ -63,7 +63,7 @@ export default function QuickSearch() {
           onChange={(e) => setTerm(e.target.value)}
           onFocus={() => setFocused(true)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && term.trim().length > 0) goAdvanced();
+            if (e.key === "Enter" && term.trim().length > 0) goAllResults();
             if (e.key === "Escape") setFocused(false);
           }}
           slotProps={{
@@ -127,11 +127,11 @@ export default function QuickSearch() {
                   {t("shell.search.noMatches")}
                 </Typography>
               )}
-              <ListItemButton onClick={goAdvanced} sx={{ borderTop: 1, borderColor: "divider" }}>
+              <ListItemButton onClick={goAllResults} sx={{ borderTop: 1, borderColor: "divider" }}>
                 <ListItemText
                   primary={
                     <Typography variant="body2" color="primary">
-                      {t("shell.search.advanced")}
+                      {t("shell.search.allResults")}
                     </Typography>
                   }
                 />

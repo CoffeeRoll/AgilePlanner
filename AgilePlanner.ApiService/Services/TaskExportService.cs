@@ -1,5 +1,6 @@
 using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -47,8 +48,8 @@ public class TaskExportService(
 
     public async Task<TaskExportCountDto> CountAsync(TaskExportScope scope)
     {
-        var count = scope.Kind == TaskExportScopeKind.Query && scope.Query is not null
-            ? (await _cards.QueryAsync(Unpaged(scope.Query))).Total
+        var count = scope.Kind == TaskExportScopeKind.Query && scope.Search is not null
+            ? (await _cards.QueryAsync(Unpaged(scope.Search))).Total
             : (await CollectAsync(scope)).Count;
 
         return new TaskExportCountDto
@@ -135,9 +136,9 @@ public class TaskExportService(
         TaskExportScopeKind.Backlog => await _cards.GetBacklogByProjectAsync(scope.ProjectId),
         TaskExportScopeKind.Sprint => await CollectSprintAsync(scope),
         TaskExportScopeKind.Epic => await CollectEpicAsync(scope),
-        TaskExportScopeKind.Query => scope.Query is null
+        TaskExportScopeKind.Query => scope.Search is null
             ? []
-            : (await _cards.QueryAsync(Unpaged(scope.Query))).Items,
+            : (await _cards.QueryAsync(Unpaged(scope.Search))).Items,
         _ => await _cards.GetByProjectAsync(scope.ProjectId),
     };
 
@@ -181,16 +182,11 @@ public class TaskExportService(
     /// The search, as a query for every match rather than one page of them. The cap is
     /// enforced on the result, so an oversized selection is refused with its real size.
     /// </summary>
-    private static CardQuery Unpaged(CardQuery query) => new()
+    private static CardSearch Unpaged(CardSearch search) => new()
     {
-        ProjectIds = query.ProjectIds,
-        Term = query.Term,
-        TypeId = query.TypeId,
-        State = query.State,
-        AssignedUserId = query.AssignedUserId,
-        Tag = query.Tag,
-        Sort = query.Sort,
-        Descending = query.Descending,
+        ProjectIds = search.ProjectIds,
+        Where = search.Where,
+        Sort = search.Sort,
         Offset = 0,
         Limit = TaskTransferLimits.MaxItems + 1, // one over, so "too many" is detectable
     };

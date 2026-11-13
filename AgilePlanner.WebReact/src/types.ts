@@ -22,6 +22,7 @@ export * from "./types/programs";
 export * from "./types/projects";
 export * from "./types/requirements";
 export * from "./types/resources";
+export * from "./types/search";
 export * from "./types/sprints";
 export * from "./types/testing";
 export * from "./types/transfer";

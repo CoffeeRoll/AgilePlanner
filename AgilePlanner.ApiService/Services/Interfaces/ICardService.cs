@@ -81,6 +81,11 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// Advanced search (filters + sort + paging) over a pre-resolved project scope.
         /// </summary>
         Task<QueryCardsResultDto> QueryAsync(Repositories.Interfaces.CardQuery query);
+
+        /// <summary>
+        /// Runs a resolved search (Specs/AdvancedSearch.md) and enriches the page it returns.
+        /// </summary>
+        Task<QueryCardsResultDto> QueryAsync(Repositories.Search.CardSearch search);
         Task<CardDto?> SetFlagsAsync(long id, FlagCardDto dto);
         Task<CardDto?> UpdateAsync(long id, UpdateCardDto dto);
     }

@@ -308,7 +308,8 @@ project through the plugin gate, so controllers and UIs stay provider-agnostic:
   The stack seeds a `demo-pipeline` job — paste `http://localhost:8090/job/demo-pipeline/`
   into a pipeline's references to verify the whole path.
 - **`ICardFieldContributor`** — contribute **custom fields to work items**. Declare
-  `CardFieldDefinition`s (key, label, type: text/number/date/select, options, placeholder);
+  `CardFieldDefinition`s (key, label, type: text/number/date/select, options, placeholder,
+  and for the advanced search `Searchable` and a select's `OptionOrder`);
   the host advertises them per project (`GET api/v1/cards/fields?projectId=`, plugin-gated)
   and the card editor renders them **generically** — no frontend plugin code needed. Values
   round-trip through `UpdateCardDto.PluginFields` and are stored in the card's `PluginState`

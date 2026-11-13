@@ -235,6 +235,10 @@ once at startup.
 
 **`CardFieldDefinition`** declares one field: `Key`, `Label`, a `Type` of `"text"` (default),
 `"number"`, `"date"`, or `"select"`, `Options` for a select, and an optional `Placeholder`.
+Two more decide how the advanced search treats it (Specs/AdvancedSearch.md, Plugins):
+`Searchable` (default true) keeps it out of search when false, and `OptionOrder` says whether a
+select's options are a scale: `HighestFirst` (Critical, High, Medium, Low), `LowestFirst` (S, M,
+L, XL), or `None`, the default, which is matched but never compared.
 
 Storage is namespaced: values live in the card's plugin state under
 `{contributor key}.{field key}`, so two plugins can both contribute a `priority` field without

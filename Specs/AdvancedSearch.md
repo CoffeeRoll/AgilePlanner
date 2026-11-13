@@ -1,7 +1,8 @@
 # Advanced search
 
-> **Status:** Design - Not built. Six phases, none started. Measured against `dev` at `e988c08`
-> (2026-10-29).
+> **Status:** Partial - phases 1 to 3 are built: the server (model, syntax, compiler,
+> `POST cards/search`), the search page, and plugin fields. Phases 4 to 6 are not. Measured
+> against `dev` at `e988c08` (2026-10-29).
 
 Searching work items by any field, including the fields plugins add, from one query bar.
 
@@ -168,8 +169,8 @@ Every search is this object, whether it was typed, built from chips, saved, or s
 
 ```json
 {
-  "text": "checkout timeout",
   "all": [
+    { "field": "text", "op": "contains", "values": ["checkout timeout"] },
     { "field": "type", "op": "in", "values": ["Bug"] },
     { "field": "triage.severity", "op": "gte", "values": ["High"] },
     { "field": "due", "op": "lt", "values": ["today"] },
@@ -190,7 +191,8 @@ Every search is this object, whether it was typed, built from chips, saved, or s
     clauses.
   - **Inside one clause**, the values are alternatives (OR).
   - **`negate`** inverts a clause.
-  - **`text`** is free text (D7).
+  - **Free text** is a clause on the field `text`, so it can be negated or sit inside a group
+    like any other clause (D7).
 - **One level of grouping.** An alternative inside `any` holds clauses only, not another `any`;
   a deeper group is a diagnostic. The shape is already recursive, so lifting the cap later is a
   rule change, not a new model. One level keeps every query displayable in the builder (D3).
@@ -278,13 +280,18 @@ the registry does not know, returns no results and a diagnostic:
 
 - the diagnostic carries an error code (the existing `ApiError` shape), the position, and a
   suggestion ("did you mean `assignee`?");
-- the query bar underlines that span.
+- the search page repeats the search below the bar with that span underlined. It is not marked
+  inside the input, so the underline stays put while the search is edited.
 
 Silently dropping the clause it could not read would show a broader result that looks like the
 right one.
 
 ### D3. The builder
 
+- **An addition to the basic search, not a replacement.** The search page keeps its basic
+  search, a term and a filter each for project, type, state, assignee and tag, as the default.
+  A Basic / Advanced switch at the top opens the advanced search described here. Both show their
+  results in the same table, with the same chosen columns.
 - **Chips.** The query bar shows each clause as a chip ("Type: Bug", "Assignee: me",
   "Severity >= High"). Clicking a chip edits it, and a chip can be removed.
 - **Adding a filter.** "Add filter" lists the fields from the registry (D4), grouped into core
@@ -301,8 +308,20 @@ right one.
 - **Builder and text are one bar.** A toggle switches between chips and text. The text a builder
   produces is the canonical form of the query, so the switch never loses anything. One level of
   grouping is what makes that true for every query.
-- **The URL carries the text** (`/search?q=...`), so a search is a link. That works today for
-  the term alone.
+- **The URL carries the text** (`/search?query=...`), so a search is a link, and Back returns to
+  the previous one. `?q=` stays the basic search's term, which the top bar's quick search hands
+  over as it always has.
+- **How the two stay one search.** The client never reads search text: the server does, and
+  returns its reading as a filter, which the chips show. The client does write text, so that a
+  chip edit becomes the link at once, with a formatter that follows the server's rule for rule
+  and is tested with the server's cases.
+- **Text mode suggests as you type:** field keys while a key is typed, then the field's fixed
+  values, keywords and data after the colon. Enter runs the search unless a suggestion has been
+  highlighted with the arrow keys.
+- **Export needs one project.** An export file belongs to a project. The basic search takes it
+  from its project filter, as before; the advanced search's Export is enabled when the search
+  names exactly one (`project:AGP` at the top level, not negated). The export runs the same
+  text, in the reader's time zone, inside that project.
 - **Accessible from the start.** Chips are buttons, the pickers are keyboard-operable, and the
   result count is announced ([Accessibility](Accessibility.md), D8 and D9).
 
@@ -316,24 +335,41 @@ The server holds one registry entry per searchable field. Each entry carries:
 - **how its values resolve** (`me`, names, refs, dates);
 - **how it compiles** (D5).
 
-The client reads the registry from `GET /api/v1/search/fields?projectId=` and gets value
-suggestions from `GET /api/v1/search/values?field=...&prefix=...`. It never hard-codes a field.
+The client reads the registry from `GET /api/v1/search/fields` and gets value suggestions from
+`GET /api/v1/search/values?field=...&search=...`. It never hard-codes a field.
+
+- **Each field as served** carries its key, its kind (which picks the value picker), its
+  operators, whether it sorts, its fixed values (`is`, `priority`), its keywords (`me`, `none`,
+  `current`, `today`), and whether values are suggested from the data.
+- **Suggestions** are written the way a search names them, and match what was typed anywhere
+  in the value or in what it names (a project's name, a person's, a card's title). Project keys,
+  type names, the states and tags in use, and sprints come from the readable projects only;
+  people come from the same directory as the member pickers. A field the search does not know
+  has nothing to suggest, since the bar asks while the key is still being typed.
+- **Plugin fields are listed where their plugin is on.** Without a project, the list has each
+  plugin field whose plugin is enabled in any project the caller can read, with the projects it
+  is enabled in; `?projectId=` narrows it to one project the caller can read (403 otherwise).
+  Each plugin field names its plugin, its package and its declared label, so a client labels it
+  from the plugin's own catalog, as the card editor does.
+- **Plugin values are not suggested.** A select's options are its fixed values; the other types
+  are typed.
 
 Core fields:
 
 | Key | Type | Notes |
 | --- | --- | --- |
+| `ref` | Card ref | The card itself: `ref:AGP-12,AGP-13` |
 | `project` | Project | By key; only projects the caller can access |
 | `type` | Card type | By name, built-in or custom |
 | `state` | State | By name |
 | `assignee` | User | Username or email; `me`, `none` |
-| `creator` | User | From `CreatedByUserId` |
+| `creator` | User | The creator a card records (`CreatedByName`), matched by username; `CreatedByUserId` is never set |
 | `priority` | Ordered | `veryLow` to `veryHigh`, or 1 to 5 |
 | `points` | Number | Story points |
 | `estimate`, `spent` | Number | Allocated and spent time, in hours (`spent:>4`) |
 | `sprint` | Sprint | By name; `current`, `none` |
 | `epic`, `parent`, `programEpic` | Card ref | `AGP-12`; `none` |
-| `tag` | Tag list | `tag:a,b` matches either; `-tag:x` excludes |
+| `tag` | Tag list | `tag:a,b` matches either; `-tag:x` excludes. Ignores case: a value resolves to the spellings stored, and a tag no card has matches nothing |
 | `start`, `due`, `created`, `updated`, `completed` | Date | Absolute, relative, or ranges |
 | `title`, `description`, `blockedReason` | Text | `contains` |
 | `comment` | Text | Matches any comment's body |
@@ -344,10 +380,25 @@ Plugin fields come from `ICardFieldContributor`, one entry per declared field, k
 
 | Declared type | Search type | Comparisons |
 | --- | --- | --- |
-| `text` | Text | `contains`, `in`, `has` |
+| `text` | Text | `contains`, `has` |
 | `number` | Number | Full comparisons |
 | `date` | Date | Full comparisons, relative dates |
-| `select` | Ordered option | `in`; and `gte`, `lte` by option order, so `severity:>=high` means High or Critical |
+| `select` | Option | `in`; full comparisons only when the plugin declares a scale |
+
+- **Text has no `in`.** The syntax writes `field:value` for text as "contains", so an equality
+  clause on text would read back as a different search.
+- **A select is a scale only when its plugin says so**, with `OptionOrder` on the declaration:
+  - **`HighestFirst`:** Triage lists severity as Critical, High, Medium, Low, so
+    `triage.severity:>=high` means High or Critical, and `sort:-triage.severity` puts Critical
+    first.
+  - **`LowestFirst`:** sizes listed S, M, L, XL, where `size:>=l` means L or XL.
+  - **`None`, the default:** matched by value and by `has:`, sorted as listed, and never
+    compared. An outcome such as Pending, Accepted, Rejected is not a scale, and `>=accepted`
+    would mean nothing.
+
+  No fixed rule fits every plugin: most significant first and smallest first are both common,
+  and many selects are not scales at all.
+- **A type the SDK does not list** reads as text, which every stored value is.
 
 A plugin field's label is the plugin's own, translated from the plugin's catalog
 ([Internationalization](Internationalization.md)).
@@ -365,12 +416,18 @@ A plugin field's label is the plugin's own, translated from the plugin's catalog
   - an unknown key is a diagnostic (D2).
 - **Plugin fields compile to `jsonb`.** Npgsql translates `JsonDocument` traversal
   (`PluginState.RootElement.GetProperty("triage").GetProperty("severity")`) into
-  `"PluginState" -> 'triage' ->> 'severity'`.
-  - **Equality** compiles to containment (`EF.Functions.JsonContains`, SQL `@>`), which an
-    ordinary GIN index on `PluginState` could serve if a measurement ever calls for one.
-  - **Ordering** of a select compiles to its option's position.
-  - **Numbers and dates** compile to guarded casts: the comparison applies only where the stored
-    string reads as a number or an ISO date (D6).
+  `"PluginState" -> 'triage' ->> 'severity'`, which is null for a missing key or a section that
+  is not an object.
+  - **Equality** compiles to `lower(...) = ANY(...)`, ignoring case as other names do.
+    Containment (`@>`) would match case exactly.
+  - **Ordering** of a select compiles to its option's rank, a `CASE` over the options.
+  - **Numbers** compile to a guarded cast: a `CASE` casts only text in number form, so no stored
+    value can make the query fail (D6).
+  - **Days** compare as text, which is date order for text in ISO form, and only text in that
+    form takes part.
+  - **The in-memory provider** the test suite runs on evaluates queries in .NET, where
+    `GetProperty` throws for a missing key. It is given methods that read the same values the SQL
+    does, and the PostgreSQL tests run the translation itself.
 - **The plugin gate applies per project.** A plugin-field clause only considers cards in projects
   where that plugin is enabled. Everywhere else the field counts as empty, so a search reveals
   nothing a disabled plugin's fields would not show.
@@ -395,10 +452,17 @@ string when it runs:
 
 | Declared type | A comparison applies when the stored string | Otherwise |
 | --- | --- | --- |
-| `number` | reads as a number in invariant form (`12.5`) | The value matches text and `has:`, not `>` or `<` |
+| `number` | reads as a number in invariant form (`12.5`) | The value matches by its text and `has:`, not `>` or `<` |
 | `date` | reads as an ISO date (`2026-10-29`) | The same |
-| `select` | is one of the options (any case) | Matches by its exact text; it has no position, so no `>=` |
+| `select` | is one of the options (any case) | Matches by its text; it has no rank, so no `>=` |
 | `text` | - | - |
+
+- **Typed values are read as leniently.** On `in`, a value that is not a number, a day or an
+  option matches stored text that is exactly it, ignoring case: `triage.score:"12,5"` finds the
+  odd value. A number also matches stored text that reads as the same number, so `12.5` finds
+  `12.50`. A comparison needs a value of the type, or the search is refused.
+- **A value a hook wrote as JSON other than text** reads as its JSON text, so a hook's `7` is the
+  number 7.
 
 - **Values entered through the card editor already read correctly.** The editor's inputs produce
   those shapes (Plugin fields, fact 1), so the lenient path only ever meets values that came in
@@ -411,8 +475,10 @@ string when it runs:
 
 ### D7. Free text
 
-- **Phase 1 matches more than the title.** Free text matches the title, the description and the
-  ref. `comment:` searches comment bodies, as an `EXISTS` over `CardComments`.
+- **Bare words match what they always have.** Free text matches the title or a ref, as the
+  search page always has. `description:`, `comment:` and `blockedReason:` search those fields
+  by name; `comment:` is an `EXISTS` over the card's live comments. Widening bare words to the
+  description and comments is phase 4.
 - **No text index until one is needed.** A `LIKE '%term%'` match cannot use an ordinary index, so
   it reads every card in the projects being searched.
   - **At the sizes a planning tool reaches**, tens of thousands of cards, that takes
@@ -434,6 +500,12 @@ string when it runs:
 - **The result table's columns are chosen by the user**, plugin fields included. `CardDto`
   already carries `PluginState`, so showing a plugin column needs no new request. Only declared,
   enabled fields are offered.
+  - **The choice is kept per browser**, as the other view preferences are; the ref and title are
+    always shown.
+  - **Plugin fields have columns too**, listed under their plugin's name, in both searches. A
+    column shows nothing for a card in a project where the plugin is off, as the search counts
+    the field as empty there. Only the advanced search sorts by them.
+  - **A header click sorts** by writing `sort:` into the search, so the sort is part of the link.
 
 ### D9. Saved searches
 
@@ -478,10 +550,14 @@ These are later phases, but the model is designed for them now:
 
 - **`CardFieldDefinition` gains `Searchable`**, defaulting to true. A plugin sets it false for a
   field that is meaningless to filter on, such as free-form notes it would rather keep out of the
-  builder's list. It is additive, so the contract minor version moves.
+  builder's list.
+- **`CardFieldDefinition` gains `OptionOrder`**, defaulting to `None`, for a select whose options
+  are a scale (D4). Both are additive, and join the other search types in contract 3.4.0. Triage
+  sets `HighestFirst` on its severity once it builds against 3.4.0; until then its severity is
+  matched but not compared.
 - **Field and contributor keys must be identifiers** (`[A-Za-z][A-Za-z0-9_]*`) to be addressable
-  as `contributor.field`. A key that is not one is left out of search, with a startup warning.
-  The four Triage keys already qualify.
+  as `contributor.field`. A key that is not one is left out of search, with a startup warning,
+  and so is a second field with a key already taken. The four Triage keys already qualify.
 - **Not offered: plugin code inside the search.** An `ISearchFieldProvider` that let a plugin add
   operators or compile its own conditions would run plugin code inside every search, with core's
   database context. Declared fields cover the need without that. A plugin whose data lives in its
@@ -494,15 +570,15 @@ These are later phases, but the model is designed for them now:
   D2. Diagnostics are tested too, position and code.
 - **Compiler, core fields.** Per field and operator, on the in-memory provider the suite already
   uses.
-- **Compiler, plugin fields.** The suite's in-memory database has no `jsonb`. It cannot run the
-  containment or path queries a plugin-field search compiles to, so a test there would prove
-  nothing about the SQL that actually runs.
-  - **These tests run against a real PostgreSQL, inside the existing test project.** They are
-    gated on an environment variable holding a connection string, exactly as
-    `PluginInstallerTests` is gated on `AGP_TEST_PLUGIN_FEED`.
-  - **Locally, the database** is the PostgreSQL container the Aspire host already starts.
-  - **There is no separate project and no new service.** It is a handful of tests that run when
-    a database is there.
+- **Compiler, against PostgreSQL.** The in-memory provider runs compiled expressions in .NET,
+  so it cannot show whether PostgreSQL can translate them, and it has no `jsonb` at all.
+  - **The same cases run against a real PostgreSQL, inside the existing test project**
+    (`CardSearchPostgresTests`). They are gated on `AGP_TEST_POSTGRES`, a connection string,
+    exactly as `PluginInstallerTests` is gated on `AGP_TEST_PLUGIN_FEED`.
+  - **Locally, any PostgreSQL will do**, such as a throwaway container. Each run creates its own
+    database, migrates it, and drops it afterwards.
+  - **There is no separate project and no new service.** Every core-field and plugin-field
+    case runs there.
 - **Permissions:**
   - a project the caller cannot access never appears, through any field;
   - a disabled plugin's values never match;
@@ -510,23 +586,29 @@ These are later phases, but the model is designed for them now:
   - a shared saved search runs as the viewer.
 - **Guards, in the house style:**
   - every registry field has an en-US label;
-  - every operator a field lists actually compiles for it.
+  - every operator a field lists actually compiles for it;
+  - every key marked sortable sorts, on both providers;
+  - every property a card stores is read by a search field, or is listed as not searchable with
+    the reason, so a new property is decided on rather than forgotten. Each field names the
+    property it reads (`CardSearchField.Due` reads `DueDate`), which is what lets the test see
+    this.
 - **Performance.** A seeded project of 100,000 cards, with the ten questions above run under a
   time budget as a smoke test.
 
 ## Sequencing
 
-1. **The model and the compiler.**
+1. **The model and the compiler.** Built.
    - The filter model with its OR groups, the parser and its diagnostics, the core field registry,
      the compiler;
    - `POST /cards/search`, with `/cards/query` and export moved onto it;
    - multi-key sort.
 
    Server only, and reviewable on its own.
-2. **The search page.** The query bar with autocomplete, chips, "any of" groups and text mode,
-   chosen columns, and the query in the URL.
-3. **Plugin fields.** Registry entries from contributors, the `jsonb` compile with the gate and
-   the lenient reading (D6), the PostgreSQL-gated tests, and `Searchable` in the SDK.
+2. **The search page.** Built, beside the basic search. The query bar with autocomplete, chips,
+   "any of" groups and text mode, chosen columns, and the query in the URL.
+3. **Plugin fields.** Built. Registry entries from contributors, the `jsonb` compile with the
+   gate and the lenient reading (D6), plugin-field cases for the PostgreSQL tests, `Searchable`
+   in the SDK, and plugin columns.
 4. **Free text.** Description and comments.
 5. **Saved searches.** Personal and shared, in the project's navigation, and as an export scope.
 6. **Later, each on demand:**

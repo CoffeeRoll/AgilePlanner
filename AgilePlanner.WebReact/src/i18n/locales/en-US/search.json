@@ -12,6 +12,153 @@
     "tag": "Tag",
     "assignee": "Assignee"
   },
+  "kind": {
+    "label": "Search with",
+    "basic": "Basic",
+    "advanced": "Advanced"
+  },
+  "advanced": {
+    "intro": "Any field, with \"any of\" groups. Build the search from filters, or type it, such as type:bug assignee:me is:open.",
+    "placeholder": "Search, such as type:bug assignee:me is:open",
+    "exportNeedsProject": "Add one project to the search to export it, such as project:AGP - an export file belongs to one project."
+  },
+  "label": "Search",
+  "run": "Search",
+  "view": {
+    "label": "Show the advanced search as",
+    "chips": "Builder",
+    "text": "Text"
+  },
+  "suggestions": "Suggestions",
+  "sortSuggestion": "Sort by {{field}}",
+  "hasSuggestion": "Has {{field}}",
+  "chips": {
+    "addFilter": "Add filter",
+    "addGroup": "Add \"any of\"",
+    "addAlternative": "Add alternative",
+    "addToAlternative": "Add to this alternative",
+    "anyOf": "Any of",
+    "or": "or",
+    "removeGroup": "Remove this group",
+    "empty": "No filters: everything you can read is shown.",
+    "sortedBy": "Sorted by {{keys}}",
+    "descending": "{{field}} (descending)",
+    "removeSort": "Remove the sort"
+  },
+  "chip": {
+    "values": "{{field}}: {{values}}",
+    "valuesNot": "{{field}} is not: {{values}}",
+    "contains": "{{field}} contains {{values}}",
+    "containsNot": "{{field}} does not contain {{values}}",
+    "text": "“{{values}}”",
+    "textNot": "Not “{{values}}”",
+    "has": "{{field}} is set",
+    "hasNot": "{{field}} is empty",
+    "compare": "{{field}} {{op}} {{value}}",
+    "compareNot": "Not {{field}} {{op}} {{value}}",
+    "between": "{{field}}: {{from}} to {{to}}",
+    "betweenNot": "{{field}} not: {{from}} to {{to}}",
+    "valueSeparator": " or ",
+    "edit": "Edit filter: {{label}}"
+  },
+  "editor": {
+    "addTitle": "Add filter",
+    "editTitle": "Edit filter",
+    "field": "Field",
+    "condition": "Condition",
+    "value": "Value",
+    "values": "Values",
+    "valuesHint": "Pick or type values. Any of them matches.",
+    "from": "From",
+    "to": "To",
+    "words": "Words",
+    "presets": "Or pick a day",
+    "exclude": "Exclude what matches",
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "remove": "Remove"
+  },
+  "operators": {
+    "in": "is",
+    "contains": "contains",
+    "gt": "more than",
+    "gte": "at least",
+    "lt": "less than",
+    "lte": "at most",
+    "between": "between",
+    "has": "is set"
+  },
+  "dateOperators": {
+    "in": "on",
+    "gt": "after",
+    "gte": "on or after",
+    "lt": "before",
+    "lte": "on or before"
+  },
+  "symbols": {
+    "gt": ">",
+    "gte": "≥",
+    "lt": "<",
+    "lte": "≤"
+  },
+  "datePresets": {
+    "weekAgo": "7 days ago",
+    "monthAgo": "30 days ago",
+    "inWeek": "In 7 days",
+    "inMonth": "In 30 days"
+  },
+  "fields": {
+    "text": "Text",
+    "ref": "Ref",
+    "project": "Project",
+    "type": "Type",
+    "state": "State",
+    "assignee": "Assignee",
+    "creator": "Creator",
+    "priority": "Priority",
+    "points": "Story points",
+    "estimate": "Estimate (hours)",
+    "spent": "Time spent (hours)",
+    "sprint": "Sprint",
+    "epic": "Epic",
+    "parent": "Parent",
+    "programEpic": "Program epic",
+    "tag": "Tag",
+    "start": "Start date",
+    "due": "Due date",
+    "created": "Created",
+    "updated": "Updated",
+    "completed": "Completed",
+    "title": "Title",
+    "description": "Description",
+    "blockedReason": "Blocked reason",
+    "comment": "Comment",
+    "linked": "Linked to",
+    "is": "Is"
+  },
+  "keywords": {
+    "me": "Me",
+    "none": "None",
+    "current": "Current sprint",
+    "today": "Today"
+  },
+  "values": {
+    "is": {
+      "open": "Open",
+      "closed": "Closed",
+      "blocked": "Blocked",
+      "flagged": "Flagged",
+      "overdue": "Overdue",
+      "unestimated": "Unestimated"
+    },
+    "priority": {
+      "veryLow": "Very low",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "veryHigh": "Very high"
+    }
+  },
   "searching": "Searching…",
   "results_one": "{{count}} result",
   "results_other": "{{count}} results",
@@ -25,9 +172,20 @@
     "state": "State",
     "priority": "Priority",
     "assignee": "Assignee",
+    "creator": "Creator",
+    "points": "Points",
+    "estimate": "Estimate",
+    "spent": "Spent",
+    "epic": "Epic",
+    "start": "Start",
     "due": "Due",
     "created": "Created",
-    "updated": "Updated"
+    "updated": "Updated",
+    "completed": "Completed"
+  },
+  "columnsMenu": {
+    "button": "Columns",
+    "reset": "Default columns"
   },
   "none": "No matching items.",
   "showMore": "Show more ({{shown}} of {{total}})",

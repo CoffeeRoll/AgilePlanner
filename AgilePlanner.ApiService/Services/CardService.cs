@@ -1,6 +1,7 @@
 ﻿using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
@@ -544,9 +545,11 @@ public class CardService(
     public async Task<IReadOnlyList<CardDto>> SearchAsync(long projectId, string term, long? typeId, int limit)
         => await EnrichAsync(await _cardRepository.SearchAsync(projectId, term, typeId, Math.Clamp(limit, 1, 50)));
 
-    public async Task<QueryCardsResultDto> QueryAsync(CardQuery query)
+    public Task<QueryCardsResultDto> QueryAsync(CardQuery query) => QueryAsync(_mapper.Map<CardSearch>(query));
+
+    public async Task<QueryCardsResultDto> QueryAsync(CardSearch search)
     {
-        var (total, items) = await _cardRepository.QueryAsync(query);
+        var (total, items) = await _cardRepository.QueryAsync(search);
         return new QueryCardsResultDto { Total = total, Items = [.. await EnrichAsync(items)] };
     }
 

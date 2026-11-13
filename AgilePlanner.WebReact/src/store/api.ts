@@ -25,6 +25,7 @@ export * from "./endpoints/programs";
 export * from "./endpoints/projects";
 export * from "./endpoints/requirements";
 export * from "./endpoints/resources";
+export * from "./endpoints/search";
 export * from "./endpoints/sprints";
 export * from "./endpoints/testing";
 export * from "./endpoints/transfer";

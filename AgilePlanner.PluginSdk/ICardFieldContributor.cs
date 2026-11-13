@@ -24,14 +24,53 @@ public sealed class CardFieldDefinition
     public string Type { get; init; } = "text";
 
     /// <summary>
-    /// Choices for a "select" field.
+    /// Choices for a "select" field, in the order the editor lists them.
     /// </summary>
     public IReadOnlyList<string>? Options { get; init; }
+
+    /// <summary>
+    /// Whether a select's options are a scale, and which way they run. A search compares and
+    /// sorts by it: with <see cref="OptionOrder.HighestFirst"/>, options Critical, High, Medium,
+    /// Low make <c>severity:&gt;=high</c> mean High or Critical. Left at
+    /// <see cref="OptionOrder.None"/>, the options are matched by value but never compared, as
+    /// for an outcome such as Pending, Accepted, Rejected, which is not a scale.
+    /// </summary>
+    public OptionOrder OptionOrder { get; init; } = OptionOrder.None;
 
     /// <summary>
     /// Optional input placeholder.
     /// </summary>
     public string? Placeholder { get; init; }
+
+    /// <summary>
+    /// Whether the advanced search offers this field, as <c>{contributor key}.{field key}</c>.
+    /// False keeps a field that means nothing to filter on, such as free-form notes, out of the
+    /// search builder. Both keys must be identifiers (a letter, then letters, digits or
+    /// underscores) for a search to name the field; one that is not is left out, with a warning
+    /// at startup.
+    /// </summary>
+    public bool Searchable { get; init; } = true;
+}
+
+/// <summary>
+/// Whether a select's options are a scale, and which way they run (<see cref="CardFieldDefinition.OptionOrder"/>).
+/// </summary>
+public enum OptionOrder
+{
+    /// <summary>
+    /// Not a scale: options are matched by value, and sorted as listed, but not compared.
+    /// </summary>
+    None,
+
+    /// <summary>
+    /// The first option listed is the highest, as in Critical, High, Medium, Low.
+    /// </summary>
+    HighestFirst,
+
+    /// <summary>
+    /// The first option listed is the lowest, as in S, M, L, XL.
+    /// </summary>
+    LowestFirst,
 }
 
 /// <summary>

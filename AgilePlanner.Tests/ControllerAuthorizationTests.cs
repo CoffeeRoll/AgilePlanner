@@ -88,6 +88,16 @@ public class ControllerAuthorizationTests : IDisposable
             "entries that are switched ON and currently resolve; the full list, the disabled ones " +
             "and the reasons are behind GetForAdmin, which is system-admin only.",
 
+        ["CardsController.Search"] =
+            "Search with no project named covers every project the caller can read, and nothing " +
+            "else: the scope is settled before the search is read, and every lookup and result stays " +
+            "inside it. A caller who reads no project gets an empty page, which discloses nothing. " +
+            "Naming a project the caller cannot read is refused with 403.",
+
+        ["SearchController.Values"] =
+            "Suggests values from the projects the caller can read, and nothing else, so a caller who " +
+            "reads no project is offered nothing from one. People come from the same directory " +
+            "UsersController.GetAll already serves to every signed-in user.",
         ["LinkTypesController.GetAll"] =
             "Link types are a global vocabulary, not project data: the card editor needs the list " +
             "to render at all. Writing them is system-admin only.",

@@ -19,6 +19,13 @@ namespace AgilePlanner.ApiService.Repositories
                 .ToListAsync();
         }
 
+        public async Task<IReadOnlyList<Sprint>> GetByProjectIdsAsync(IReadOnlyCollection<long> projectIds)
+        {
+            return await _dbSet
+                .Where(s => !s.IsDeleted && projectIds.Contains(s.ProjectId))
+                .ToListAsync();
+        }
+
         public async Task<Sprint?> GetActiveByProjectAsync(long projectId)
         {
             return await _dbSet

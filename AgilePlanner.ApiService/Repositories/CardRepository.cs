@@ -1,9 +1,12 @@
-﻿using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -280,84 +283,85 @@ namespace AgilePlanner.ApiService.Repositories
         }
 
         /// <summary>
-        /// Advanced search (the /search page): every filter optional, term matching
-        /// like <see cref="SearchAsync"/>, stable sort, and offset/limit paging with a
-        /// pre-paging total for "N results".
+        /// The time one search command may take. Long enough for any search of a planning
+        /// tool's size; short enough that an expensive one fails with a message instead of
+        /// holding a connection.
         /// </summary>
-        public async Task<(int Total, IReadOnlyList<Card> Items)> QueryAsync(CardQuery q)
+        private static readonly TimeSpan SearchTimeout = TimeSpan.FromSeconds(5);
+
+        /// <exception cref="ApiErrorException">When the search outlasts <see cref="SearchTimeout"/>.</exception>
+        public async Task<(int Total, IReadOnlyList<Card> Items)> QueryAsync(CardSearch search)
         {
-            if (q.ProjectIds.Count == 0)
+            if (search.ProjectIds.Count == 0)
             {
-                return (0, new List<Card>());
+                return (0, []);
             }
-            var query = _dbSet.Where(c => !c.IsDeleted && q.ProjectIds.Contains(c.ProjectId));
-            if (q.TypeId is not null)
+            var compiler = new CardSearchCompiler(_context);
+            var query = _dbSet.Where(c => !c.IsDeleted && search.ProjectIds.Contains(c.ProjectId));
+            if (search.Where is not null)
             {
-                query = query.Where(c => c.CardTypeId == q.TypeId);
+                query = query.Where(compiler.Compile(search.Where));
             }
-            if (!string.IsNullOrWhiteSpace(q.State))
-            {
-                var state = q.State.Trim().ToLower();
-                query = query.Where(c => c.State.ToLower() == state);
-            }
-            if (q.AssignedUserId is not null)
-            {
-                query = query.Where(c => c.AssignedUserId == q.AssignedUserId);
-            }
-            if (!string.IsNullOrWhiteSpace(q.Tag))
-            {
-                var tag = q.Tag.Trim();
-                query = query.Where(c => c.Tags.Contains(tag));
-            }
-            var t = (q.Term ?? string.Empty).Trim().ToLower();
-            if (t.Length > 0)
-            {
-                var dash = t.LastIndexOf('-');
-                int? number = int.TryParse(dash >= 0 ? t[(dash + 1)..] : t, out var parsed) ? parsed : null;
-                query = query.Where(c => c.Title.ToLower().Contains(t) || (number != null && c.Number == number));
-            }
+            var page = compiler.Order(query, search.Sort).Skip(search.Offset).Take(search.Limit);
 
-            // Nullable sort keys put the undated/unprioritized/unassigned rows last in either
-            // direction. Every sortable column in the UI has a case here.
-            // The assignee key is the correlated subquery INLINE (a lambda in a local would
-            // be a delegate, which EF can't translate) and sorts on first name falling back
-            // to username - the same leading token the table displays.
-            // TODO: Implement a more robust search/sort system that can handle multiple sort keys, e.g. "sort by state then by due date".
-            query = (q.Sort, q.Descending) switch
+            // Only a relational provider has command timeouts; the in-memory one used by the
+            // tests has none to set.
+            var relational = _context.Database.IsRelational();
+            var previous = relational ? _context.Database.GetCommandTimeout() : null;
+            try
             {
-                ("ref", false) => query.OrderBy(c => c.ProjectId).ThenBy(c => c.Number),
-                ("ref", true) => query.OrderByDescending(c => c.ProjectId).ThenByDescending(c => c.Number),
-                ("type", false) => query.OrderBy(c => c.CardTypeId),
-                ("type", true) => query.OrderByDescending(c => c.CardTypeId),
-                ("state", false) => query.OrderBy(c => c.State),
-                ("state", true) => query.OrderByDescending(c => c.State),
-                ("assignee", false) => query
-                    .OrderBy(c => c.AssignedUserId == null)
-                    .ThenBy(c => _context.Users.Where(u => u.Id == c.AssignedUserId).Select(u => u.FirstName ?? u.Username).FirstOrDefault())
-                    .ThenBy(c => _context.Users.Where(u => u.Id == c.AssignedUserId).Select(u => u.LastName).FirstOrDefault()),
-                ("assignee", true) => query
-                    .OrderBy(c => c.AssignedUserId == null)
-                    .ThenByDescending(c => _context.Users.Where(u => u.Id == c.AssignedUserId).Select(u => u.FirstName ?? u.Username).FirstOrDefault())
-                    .ThenByDescending(c => _context.Users.Where(u => u.Id == c.AssignedUserId).Select(u => u.LastName).FirstOrDefault()),
-                ("created", false) => query.OrderBy(c => c.CreatedAt),
-                ("created", true) => query.OrderByDescending(c => c.CreatedAt),
-                ("due", false) => query.OrderBy(c => c.DueDate == null).ThenBy(c => c.DueDate),
-                ("due", true) => query.OrderBy(c => c.DueDate == null).ThenByDescending(c => c.DueDate),
-                ("priority", false) => query.OrderBy(c => c.Priority == null).ThenBy(c => c.Priority),
-                ("priority", true) => query.OrderBy(c => c.Priority == null).ThenByDescending(c => c.Priority),
-                ("title", false) => query.OrderBy(c => c.Title),
-                ("title", true) => query.OrderByDescending(c => c.Title),
-                (_, false) => query.OrderBy(c => c.UpdatedAt),
-                _ => query.OrderByDescending(c => c.UpdatedAt),
-            };
+                if (relational)
+                {
+                    _context.Database.SetCommandTimeout(SearchTimeout);
+                }
+                return (await query.CountAsync(), await page.ToListAsync());
+            }
+            catch (Exception ex) when (IsTimeout(ex))
+            {
+                throw new ApiErrorException(SearchErrors.TooSlow());
+            }
+            finally
+            {
+                if (relational)
+                {
+                    _context.Database.SetCommandTimeout(previous);
+                }
+            }
+        }
 
-            var total = await query.CountAsync();
-
-            var items = await ((IOrderedQueryable<Card>)query).ThenBy(c => c.Id)
-                .Skip(q.Offset)
-                .Take(q.Limit)
+        public async Task<IReadOnlyList<string>> GetTagsAsync(IReadOnlyCollection<long> projectIds)
+        {
+            // The lists are flattened here rather than in SQL: a query over the elements of a
+            // primitive collection is one the in-memory provider cannot run, and the lists are
+            // short.
+            var lists = await _dbSet
+                .Where(c => !c.IsDeleted && projectIds.Contains(c.ProjectId) && c.Tags.Any())
+                .Select(c => c.Tags)
                 .ToListAsync();
-            return (total, items);
+            return [.. lists.SelectMany(tags => tags).Distinct(StringComparer.Ordinal)];
+        }
+
+        public async Task<IReadOnlyList<string>> GetStatesAsync(IReadOnlyCollection<long> projectIds) =>
+            await _dbSet
+                .Where(c => !c.IsDeleted && projectIds.Contains(c.ProjectId))
+                .Select(c => c.State)
+                .Distinct()
+                .ToListAsync();
+
+        /// <summary>
+        /// A command that ran out of time: the client-side timeout, or PostgreSQL cancelling the
+        /// statement (SQLSTATE 57014).
+        /// </summary>
+        private static bool IsTimeout(Exception ex)
+        {
+            for (var e = ex; e is not null; e = e.InnerException)
+            {
+                if (e is TimeoutException || e is DbException { SqlState: "57014" })
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>

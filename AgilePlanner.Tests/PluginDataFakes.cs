@@ -126,6 +126,9 @@ internal sealed class FakeCardService : ICardService
         return Task.FromResult(_cards.Remove(id));
     }
 
+    public Task<QueryCardsResultDto> QueryAsync(ApiService.Repositories.Search.CardSearch search) =>
+        throw new NotSupportedException("The plugin data surface queries through CardQuery.");
+
     public Task<QueryCardsResultDto> QueryAsync(CardQuery query)
     {
         Calls.Add("query");
