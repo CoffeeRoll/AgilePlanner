@@ -294,6 +294,53 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 .HasIndex(t => t.ProjectId);
 
             ConfigureLookupIndexes(modelBuilder);
+            ConfigureReferences(modelBuilder);
+        }
+
+        /// <summary>
+        /// A foreign key for each row a card names by id, and for what belongs to a project or a
+        /// board.
+        /// </summary>
+        /// <remarks>
+        /// These relations are plain id columns with no navigation property, so EF Core creates no
+        /// constraint for them, and nothing stopped a row naming one that was not there. What
+        /// happens when the named row is removed depends on how it is removed:
+        ///
+        /// <list type="bullet">
+        /// <item>
+        /// Projects, boards and sprints are archived, never removed, so the row is always there.
+        /// Restrict says so: removing one outright while something names it is refused.
+        /// </item>
+        /// <item>
+        /// Columns and lanes are removed outright, and a card can be (when its project does not
+        /// archive). Whatever named the removed row stops naming anything, which every reader
+        /// already handles as a card with no column, no lane, no epic or no parent.
+        /// </item>
+        /// </list>
+        /// </remarks>
+        private static void ConfigureReferences(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Card>(b =>
+            {
+                b.HasOne<Project>().WithMany().HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Restrict);
+                b.HasOne<Board>().WithMany().HasForeignKey(c => c.BoardId).OnDelete(DeleteBehavior.Restrict);
+                b.HasOne<Sprint>().WithMany().HasForeignKey(c => c.SprintId).OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne<BoardColumn>().WithMany().HasForeignKey(c => c.ColumnId).OnDelete(DeleteBehavior.SetNull);
+                b.HasOne<Swimlane>().WithMany().HasForeignKey(c => c.SwimlaneId).OnDelete(DeleteBehavior.SetNull);
+
+                // Each of these names another card.
+                b.HasOne<Card>().WithMany().HasForeignKey(c => c.EpicId).OnDelete(DeleteBehavior.SetNull);
+                b.HasOne<Card>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.SetNull);
+                b.HasOne<Card>().WithMany().HasForeignKey(c => c.ProgramEpicId).OnDelete(DeleteBehavior.SetNull);
+            });
+
+            modelBuilder.Entity<Sprint>()
+                .HasOne<Project>().WithMany().HasForeignKey(s => s.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<BoardColumn>()
+                .HasOne<Board>().WithMany().HasForeignKey(c => c.BoardId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<Swimlane>()
+                .HasOne<Board>().WithMany().HasForeignKey(s => s.BoardId).OnDelete(DeleteBehavior.Restrict);
         }
 
         /// <summary>

@@ -4,7 +4,8 @@
 > `bbc5313` (core) and `d4e2cad` (plugins).
 >
 > **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
-> advisories), M7's indexes, M6's unique numbers (cards, and every other numbered thing),
+> advisories), M7's indexes and its foreign keys for cards, M6's unique numbers (cards, and
+> every other numbered thing),
 > M10 (registrations), M18 (the spec guard) and M9 (the AutoMapper rule). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
@@ -293,10 +294,46 @@ Add foreign keys where a dangling id would be a bug, starting with a card's proj
 - **No retention for the audit trail.** It is indexed now, which removes the cost of reading
   it. How long to keep it is a product question, better answered with F4.
 
-**Foreign keys: open.** Not one mechanical change. Projects, cards and sprints are soft-deleted,
-so a card's project always exists and that key would be safe. Columns, lanes and link types are
-hard-deleted while cards and links still point at them, so each of those needs a decision
-(clear the reference, or refuse the delete) before a constraint can go on.
+**Foreign keys for a card's references: done.** Eleven, in the migration `CardForeignKeys`.
+
+| Reference | When the named row is removed |
+| --- | --- |
+| A card's project, board and sprint; a sprint's project; a column's and a lane's board | Refused. These are archived, never removed, so the row is always there |
+| A card's column and lane | The card stays and stops naming one |
+| A card's epic, parent and program epic | The same, when a project that does not archive removes the card outright |
+
+- **The service decides before the database has to.** A card that names a missing row is
+  now refused by the database, so `CardService` asks first. A save that only carries the
+  placement along (creating a card, the editor's save) drops what is missing and keeps the
+  rest, as an epic that does not fit was already dropped. A request that is itself a
+  placement is answered "not found": a move to a column or lane that is gone, or an
+  assignment to a sprint that is gone or archived.
+- **This is the stale-editor case from M5 and M11, made harmless.** An editor left open while
+  a colleague removed its column used to save a column id that named nothing. Now the edit
+  is saved and the card has no column.
+- **The upgrade clears references that already dangle**, on a card only, and deletes
+  nothing. A card, sprint, column or lane whose project or board does not exist cannot be
+  repaired that way; the application could not have produced one, and the upgrade stops if
+  it finds one.
+- **Tested against PostgreSQL**, with a fresh context for each step as each request has:
+  removing a column and a lane, removing a card outright, each of eight references refused
+  when it names nothing, the editor's save after its column was removed, and the upgrade
+  over seeded dangling references. Removing the service's check, or the upgrade's clearing,
+  each fails these tests.
+
+**Still open under this finding:**
+
+- **Comments and links to their card.** The service already removes both before it removes
+  a card outright, so a cascading key would match the code. Adding it means first deleting
+  any comment or link whose card is already gone, and deleting rows in an upgrade is a
+  decision to take on its own.
+- **A link to its link type.** A custom link type can be removed while links still use it.
+  Either the removal is refused while it is in use, which the settings page has to explain,
+  or its links go with it.
+- **Which project a placement belongs to is not checked.** The controller checks access to
+  the card's own project, and the service checks only that the board, column, lane and
+  sprint exist, so a card can most likely be saved into another project's sprint or column.
+  Read from the code while writing the keys, not tried, and not changed here.
 
 #### M8. A drag rewrites its neighbours (medium)
 

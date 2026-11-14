@@ -416,6 +416,12 @@ namespace AgilePlanner.ApiService.Repositories
         public Task AddNumberedAsync(long projectId, IReadOnlyList<Card> cards) => NumberedInsert.SaveAsync(
             _context, cards, () => GetMaxNumberAsync(projectId), ApplicationDbContext.CardNumberIndex);
 
+        public async Task<CardPlacement> ExistingPlacementAsync(CardPlacement named) => new(
+            named.BoardId is long board && await _context.Boards.AnyAsync(b => b.Id == board) ? board : null,
+            named.ColumnId is long column && await _context.Columns.AnyAsync(c => c.Id == column) ? column : null,
+            named.SwimlaneId is long lane && await _context.Swimlanes.AnyAsync(s => s.Id == lane) ? lane : null,
+            named.SprintId is long sprint && await _context.Sprints.AnyAsync(s => s.Id == sprint) ? sprint : null);
+
         /// <summary>
         /// Permanently removes the card row (used when the project opts out of archiving).
         /// </summary>

@@ -174,6 +174,16 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         /// </para>
         /// </remarks>
         Task AddNumberedAsync(long projectId, IReadOnlyList<Card> cards);
+
+        /// <summary>
+        /// Which of the rows a card would name are there: its board, column, lane and sprint.
+        /// </summary>
+        /// <remarks>
+        /// Each id comes back as given when its row exists, and null when it does not. An
+        /// archived board or sprint still exists. The database refuses a card that names a
+        /// missing row, so a caller asks first and decides what a missing one means.
+        /// </remarks>
+        Task<CardPlacement> ExistingPlacementAsync(CardPlacement named);
         Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, long? typeId, int limit);
         Task<IReadOnlyList<Card>> SearchAcrossAsync(IReadOnlyCollection<long> projectIds, string term, long? typeId, int limit);
         /// <summary>

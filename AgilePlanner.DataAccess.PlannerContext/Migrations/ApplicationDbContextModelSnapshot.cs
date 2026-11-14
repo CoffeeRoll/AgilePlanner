@@ -493,6 +493,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasIndex("SprintId");
 
+                    b.HasIndex("SwimlaneId");
+
                     b.HasIndex("ColumnId", "SwimlaneId");
 
                     b.HasIndex("ProjectId", "Number")
@@ -1373,13 +1375,63 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.BoardColumn", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Board", null)
+                        .WithMany()
+                        .HasForeignKey("BoardId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", b =>
                 {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Board", null)
+                        .WithMany()
+                        .HasForeignKey("BoardId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeDefinition", null)
                         .WithMany()
                         .HasForeignKey("CardTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.BoardColumn", null)
+                        .WithMany()
+                        .HasForeignKey("ColumnId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", null)
+                        .WithMany()
+                        .HasForeignKey("EpicId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", null)
+                        .WithMany()
+                        .HasForeignKey("ProgramEpicId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Sprint", null)
+                        .WithMany()
+                        .HasForeignKey("SprintId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Swimlane", null)
+                        .WithMany()
+                        .HasForeignKey("SwimlaneId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectFavorite", b =>
@@ -1429,6 +1481,24 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .IsRequired();
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Sprint", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Swimlane", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Board", null)
+                        .WithMany()
+                        .HasForeignKey("BoardId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.TestPlan", b =>

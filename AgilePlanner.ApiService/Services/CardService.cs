@@ -57,6 +57,32 @@ public class CardService(
     }
 
     /// <summary>
+    /// Drops whichever of a card's board, column, lane and sprint is not there, as an epic that
+    /// does not fit is dropped.
+    /// </summary>
+    /// <remarks>
+    /// For a save that carries the card's placement along with everything else: creating a
+    /// card, and the editor's save, which sends back the column and lane it loaded. A column
+    /// removed while the editor was open would otherwise fail the whole save, since the
+    /// database refuses a card that names a missing row, for something the person did not
+    /// choose. A request that is itself a placement (a move, an assignment to a sprint) is
+    /// refused instead; see those methods.
+    /// </remarks>
+    private async Task DropMissingPlacementAsync(Card card)
+    {
+        var named = new CardPlacement(card.BoardId, card.ColumnId, card.SwimlaneId, card.SprintId);
+        var found = await _cardRepository.ExistingPlacementAsync(named);
+        if (found == named)
+        {
+            return;
+        }
+        _logger.LogWarning(
+            "Card {CardId} named a board, column, lane or sprint that does not exist: {Named} kept as {Found}",
+            card.Id, named, found);
+        (card.BoardId, card.ColumnId, card.SwimlaneId, card.SprintId) = found;
+    }
+
+    /// <summary>
     /// Program planning rules (see Specs/Programs.md), enforced FORWARD-ONLY: they apply to
     /// the card being created/edited, never retroactively to untouched cards. Mutates the
     /// card (date defaulting, milestone date mirroring, clearing inapplicable ProgramEpicId)
@@ -564,6 +590,7 @@ public class CardService(
         newCard.CreatedAt = DateTime.UtcNow;
         newCard.UpdatedAt = DateTime.UtcNow;
         newCard.CreatedByName = createdBy;
+        await DropMissingPlacementAsync(newCard);
         newCard.AssignedUserId = await ValidateAssigneeAsync(newCard.ProjectId, newCard.AssignedUserId);
         newCard.EpicId = await ValidateEpicAsync(newCard.ProjectId, newCard.BuiltInType, newCard.EpicId);
         newCard.ParentId = await ValidateParentAsync(newCard.ProjectId, newCard.CardTypeId, newCard.Id, newCard.ParentId);
@@ -629,6 +656,7 @@ public class CardService(
         // A non-schedulable type (container/marker) never belongs to a sprint. Enforce the
         // invariant here so the full-update path can't slip a sprint onto an epic/milestone.
         card.SprintId = await _cardTypes.IsSchedulableAsync(card.CardTypeId) ? dto.SprintId : null;
+        await DropMissingPlacementAsync(card);
         card.Priority = dto.Priority;
         card.StoryPoints = dto.StoryPoints;
         card.AllocatedMinutes = dto.AllocatedMinutes;
@@ -678,6 +706,14 @@ public class CardService(
     {
         var card = await _cardRepository.GetByIdAsync(id);
         if (card is null)
+        {
+            return null;
+        }
+
+        // A move names where the card goes. A column or lane that is not there (most often
+        // removed a moment ago by somebody else) is nowhere to go, so the move is not found.
+        var cell = new CardPlacement(null, move.ColumnId, move.SwimlaneId, null);
+        if (await _cardRepository.ExistingPlacementAsync(cell) != cell)
         {
             return null;
         }
@@ -877,6 +913,12 @@ public class CardService(
         if (sprintId is not null && !await _cardTypes.IsSchedulableAsync(card.CardTypeId))
         {
             throw new ApiErrorException(CardErrors.NotSprintable((await _cardTypes.ResolveAsync(card.CardTypeId)).Name));
+        }
+
+        // A sprint that is not there, or is archived, is not one a card can be put in.
+        if (sprintId is long wanted && await _sprintRepository.GetByIdAsync(wanted) is null)
+        {
+            return null;
         }
 
         var previousSprintId = card.SprintId;
