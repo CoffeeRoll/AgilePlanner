@@ -61,7 +61,7 @@ public class CardNumberingPostgresTests
 
         // One fewer than the attempts allowed: a request is only refused when another one won,
         // so the unluckiest of four is refused three times.
-        const int racers = CardRepository.MaxNumberingAttempts - 1;
+        const int racers = NumberedInsert.MaxAttempts - 1;
         await Task.WhenAll(Enumerable.Range(0, racers).Select(async _ =>
         {
             await using var db = database.NewContext();

@@ -6,7 +6,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 /// as nodes ("agileplanner://testplan/{id}"), so they can link to the requirements they
 /// verify and the cards/PRs they exercise. Feature-gated per project (EnableTestPlans).
 /// </summary>
-public class TestPlan : AuditableEntity
+public class TestPlan : AuditableEntity, INumberedInProject
 {
     public long ProjectId { get; set; }
     public Project Project { get; set; } = default!;

@@ -6,7 +6,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 /// reference graph as nodes ("agileplanner://requirement/{id}"), so they can link to the
 /// documentation pages that elaborate them and the cards/PRs that implement them.
 /// </summary>
-public class Requirement : AuditableEntity
+public class Requirement : AuditableEntity, INumberedInProject
 {
     public long ProjectId { get; set; }
     public Project Project { get; set; } = default!;

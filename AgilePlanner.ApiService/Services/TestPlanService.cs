@@ -150,17 +150,17 @@ public class TestPlanService(
 
     public async Task<TestPlanDto> AddAsync(CreateTestPlanDto dto, string createdBy)
     {
-        var plan = await _testPlans.AddAsync(new TestPlan
+        var plan = new TestPlan
         {
             ProjectId = dto.ProjectId,
-            Number = await _testPlans.GetMaxNumberAsync(dto.ProjectId) + 1,
             Title = dto.Title.Trim(),
             Body = dto.Body ?? string.Empty,
             Status = NormalizeStatus(dto.Status),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             CreatedByName = createdBy,
-        });
+        };
+        await _testPlans.AddNumberedAsync(plan);
 
         _logger.LogInformation("Created test plan TST-{Number} in project {ProjectId}",
             plan.Number, plan.ProjectId);

@@ -34,5 +34,8 @@ namespace AgilePlanner.ApiService.Repositories
                 .Select(t => (int?)t.Number)
                 .MaxAsync() ?? 0;
         }
+
+        public Task AddNumberedAsync(TestStepTemplate template) => NumberedInsert.SaveAsync(
+            _context, [template], () => GetMaxNumberAsync(template.ProjectId), ApplicationDbContext.TestStepTemplateNumberIndex);
     }
 }

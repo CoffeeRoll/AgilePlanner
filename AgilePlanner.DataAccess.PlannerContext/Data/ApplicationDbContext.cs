@@ -152,6 +152,14 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         /// </summary>
         public const string CardNumberIndex = "IX_Cards_ProjectId_Number";
 
+        /// <summary>
+        /// The same index for each of the other things numbered within a project.
+        /// </summary>
+        public const string RequirementNumberIndex = "IX_Requirements_ProjectId_Number";
+        public const string TestPlanNumberIndex = "IX_TestPlans_ProjectId_Number";
+        public const string TestRunNumberIndex = "IX_TestRuns_ProjectId_Number";
+        public const string TestStepTemplateNumberIndex = "IX_TestStepTemplates_ProjectId_Number";
+
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
         {
@@ -212,10 +220,25 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             modelBuilder.Entity<ResourceLink>()
                 .HasIndex(l => l.TargetRefId);
 
-            // Requirement numbers are a per-project sequence ("REQ-7").
+            // Each is numbered within its project (REQ-7, TST-3, RUN-12, SET-2), and the number
+            // is how people refer to it, so it names one row. NumberedInsert retries the save
+            // that one of these indexes refuses.
             modelBuilder.Entity<Requirement>()
                 .HasIndex(r => new { r.ProjectId, r.Number })
-                .IsUnique();
+                .IsUnique()
+                .HasDatabaseName(RequirementNumberIndex);
+            modelBuilder.Entity<TestPlan>()
+                .HasIndex(t => new { t.ProjectId, t.Number })
+                .IsUnique()
+                .HasDatabaseName(TestPlanNumberIndex);
+            modelBuilder.Entity<TestRun>()
+                .HasIndex(r => new { r.ProjectId, r.Number })
+                .IsUnique()
+                .HasDatabaseName(TestRunNumberIndex);
+            modelBuilder.Entity<TestStepTemplate>()
+                .HasIndex(t => new { t.ProjectId, t.Number })
+                .IsUnique()
+                .HasDatabaseName(TestStepTemplateNumberIndex);
 
             modelBuilder.Entity<SystemSetting>()
                 .HasIndex(s => s.Key)
@@ -288,8 +311,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 // A project's cards, which is where most queries start, and one card by its ref
                 // (AGP-42). Unique, because a ref names one card: a number is read as "the highest
                 // so far, plus one", so two cards created in the same moment read the same one,
-                // and this refuses the second insert. CardRepository.AddNumberedAsync numbers it
-                // again.
+                // and this refuses the second insert. NumberedInsert numbers it again.
                 b.HasIndex(c => new { c.ProjectId, c.Number }).IsUnique().HasDatabaseName(CardNumberIndex);
 
                 // The cards of one sprint, epic, program epic or parent.

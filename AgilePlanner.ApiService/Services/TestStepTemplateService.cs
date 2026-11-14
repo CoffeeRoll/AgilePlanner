@@ -40,16 +40,16 @@ public class TestStepTemplateService(
 
     public async Task<TestStepTemplateDto> AddAsync(CreateTestStepTemplateDto dto, string createdBy)
     {
-        var template = await _templates.AddAsync(new TestStepTemplate
+        var template = new TestStepTemplate
         {
             ProjectId = dto.ProjectId,
-            Number = await _templates.GetMaxNumberAsync(dto.ProjectId) + 1,
             Name = dto.Name.Trim(),
             StepsJson = dto.StepsJson,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             CreatedByName = createdBy,
-        });
+        };
+        await _templates.AddNumberedAsync(template);
 
         _logger.LogInformation("Created test step set SET-{Number} in project {ProjectId}",
             template.Number, template.ProjectId);

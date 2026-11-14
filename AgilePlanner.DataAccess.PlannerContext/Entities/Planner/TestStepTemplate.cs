@@ -6,7 +6,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 /// plans insert a COPY of the set's steps, so later edits to the plan don't touch the library
 /// (and vice versa).
 /// </summary>
-public class TestStepTemplate : AuditableEntity
+public class TestStepTemplate : AuditableEntity, INumberedInProject
 {
     public long ProjectId { get; set; }
     public Project Project { get; set; } = default!;

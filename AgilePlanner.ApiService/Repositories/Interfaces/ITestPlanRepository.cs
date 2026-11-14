@@ -15,8 +15,10 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<TestPlan?> GetByIdAsync(long id);
         Task<TestPlan?> GetByNumberAsync(long projectId, int number);
         Task<IReadOnlyList<TestPlan>> GetByProjectAsync(long projectId);
-        Task<int> GetMaxNumberAsync(long projectId);
-        Task<TestPlan> AddAsync(TestPlan plan);
+        /// <summary>
+        /// Saves a new test plan, giving it the next number in its project.
+        /// </summary>
+        Task AddNumberedAsync(TestPlan plan);
         Task<TestPlan> UpdateAsync(TestPlan plan);
         Task<bool> DeleteAsync(long id);
 

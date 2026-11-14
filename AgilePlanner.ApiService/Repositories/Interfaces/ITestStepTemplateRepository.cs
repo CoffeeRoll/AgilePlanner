@@ -8,8 +8,10 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
     {
         Task<TestStepTemplate?> GetByIdAsync(long id);
         Task<IReadOnlyList<TestStepTemplate>> GetByProjectAsync(long projectId);
-        Task<int> GetMaxNumberAsync(long projectId);
-        Task<TestStepTemplate> AddAsync(TestStepTemplate template);
+        /// <summary>
+        /// Saves a new step set, giving it the next number in its project.
+        /// </summary>
+        Task AddNumberedAsync(TestStepTemplate template);
         Task<TestStepTemplate> UpdateAsync(TestStepTemplate template);
         Task<bool> DeleteAsync(long id);
     }

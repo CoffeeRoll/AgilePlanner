@@ -59,17 +59,17 @@ public class RequirementService(
 
     public async Task<RequirementDto> AddAsync(CreateRequirementDto dto, string createdBy)
     {
-        var requirement = await _requirements.AddAsync(new Requirement
+        var requirement = new Requirement
         {
             ProjectId = dto.ProjectId,
-            Number = await _requirements.GetMaxNumberAsync(dto.ProjectId) + 1,
             Title = dto.Title.Trim(),
             Body = dto.Body ?? string.Empty,
             Status = NormalizeStatus(dto.Status),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             CreatedByName = createdBy,
-        });
+        };
+        await _requirements.AddNumberedAsync(requirement);
 
         _logger.LogInformation("Created requirement REQ-{Number} in project {ProjectId}",
             requirement.Number, requirement.ProjectId);

@@ -813,7 +813,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ProjectId", "Number")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_Requirements_ProjectId_Number");
 
                     b.ToTable("Requirements");
                 });
@@ -1075,7 +1076,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProjectId");
+                    b.HasIndex("ProjectId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TestPlans_ProjectId_Number");
 
                     b.ToTable("TestPlans");
                 });
@@ -1165,6 +1168,10 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasIndex("TestPlanId");
 
+                    b.HasIndex("ProjectId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TestRuns_ProjectId_Number");
+
                     b.ToTable("TestRuns");
                 });
 
@@ -1247,7 +1254,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProjectId");
+                    b.HasIndex("ProjectId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TestStepTemplates_ProjectId_Number");
 
                     b.ToTable("TestStepTemplates");
                 });

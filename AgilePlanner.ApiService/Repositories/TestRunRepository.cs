@@ -53,12 +53,8 @@ namespace AgilePlanner.ApiService.Repositories
                 .MaxAsync() ?? 0;
         }
 
-        public async Task<TestRun> AddAsync(TestRun run)
-        {
-            var added = await _dbSet.AddAsync(run);
-            await _context.SaveChangesAsync();
-            return added.Entity;
-        }
+        public Task AddNumberedAsync(TestRun run) => NumberedInsert.SaveAsync(
+            _context, [run], () => GetMaxNumberAsync(run.ProjectId), ApplicationDbContext.TestRunNumberIndex);
 
         public async Task<TestRun> UpdateAsync(TestRun run)
         {

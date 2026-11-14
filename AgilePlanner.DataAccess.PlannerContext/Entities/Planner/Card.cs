@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json;
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
-public class Card : AuditableEntity
+public class Card : AuditableEntity, INumberedInProject
 {
     public long ProjectId { get; set; }
     public long? BoardId { get; set; }

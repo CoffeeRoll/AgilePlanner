@@ -4,8 +4,8 @@
 > `bbc5313` (core) and `d4e2cad` (plugins).
 >
 > **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
-> advisories), M7's indexes, M6's unique card number, M10 (registrations), M18 (the spec
-> guard) and M9 (the AutoMapper rule). A finding's heading says when it is
+> advisories), M7's indexes, M6's unique numbers (cards, and every other numbered thing),
+> M10 (registrations), M18 (the spec guard) and M9 (the AutoMapper rule). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
 > Each finding describes the code as it was when the review was written. Where that has
@@ -211,7 +211,8 @@ only the fields that changed removes most collisions before they start.
 Add the unique index on `(ProjectId, Number)` and retry on conflict.
 
 **The card number: done.** The index on project and number is unique, and one repository
-method, `AddNumberedAsync`, is now the only way a card gets a number.
+method, `AddNumberedAsync`, is now the only way a card gets a number. The retry itself now
+lives in `NumberedInsert`, shared with the other numbered things (below).
 
 - **A collision is retried, not reported.** The method reads the project's highest number,
   numbers the cards and saves. If the index refuses the save because another request took a
@@ -230,12 +231,27 @@ method, `AddNumberedAsync`, is now the only way a card gets a number.
   reason is not retried; and the upgrade renumbers a seeded set of duplicates as described.
   Removing the retry, or the upgrade's renumbering, each fails them.
 
+**The other numbered things: done.** Requirements, test plans, test runs and step sets are
+numbered the way cards are.
+
+- **One path for all five.** `NumberedInsert` numbers new rows after the highest their
+  project has had, saves, and tries again when the index refuses the save. Each repository's
+  `AddNumberedAsync` goes through it, and the repository interfaces no longer offer a way to
+  read the highest number or to add a row with a number already chosen.
+- **Three more unique indexes**, on test plans, test runs and step sets, in the migration
+  `UniqueDocumentNumbers`. Requirements had theirs, and had no retry, so a collision there
+  was a 500.
+- **The upgrade separates rows that already share a number**, by the same rule as for cards:
+  the first keeps its number, later ones take the next free. Expected to touch nothing.
+- **Tested against PostgreSQL.** The retry recognizes a taken number by the name of the
+  index that refused it, so each of the four is tried against its own index. Four
+  requirements created at once get consecutive numbers, and the upgrade renumbers seeded
+  duplicates in all three tables. Breaking the name match, or removing the upgrade's
+  renumbering, each fails these tests.
+
 **Still open under this finding:**
 
 - **Transactions.** Better placed with M1's step than added to each service method now.
-- **The other numbered things.** Requirements have a unique index and no retry, so a collision
-  there is a 500. Test plans, test runs and step templates are numbered the same way with
-  neither.
 
 #### M7. The data model has few indexes and fewer foreign keys (medium) - partly done
 

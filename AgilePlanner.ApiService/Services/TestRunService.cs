@@ -75,11 +75,10 @@ public class TestRunService(
         // captures whatever the shared workflow says at start time.
         var steps = await _testPlanService.GetEffectiveStepsAsync(testPlanId);
 
-        var run = await _runs.AddAsync(new TestRun
+        var run = new TestRun
         {
             TestPlanId = testPlanId,
             ProjectId = plan.ProjectId,
-            Number = await _runs.GetMaxNumberAsync(plan.ProjectId) + 1,
             Status = InProgress,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
@@ -92,7 +91,8 @@ public class TestRunService(
                 ImageDataUrl = s.ImageDataUrl,
                 Status = "pending",
             }).ToList(),
-        });
+        };
+        await _runs.AddNumberedAsync(run);
 
         _logger.LogInformation("Started test run RUN-{Number} of plan TST-{Plan} in project {ProjectId}",
             run.Number, plan.Number, plan.ProjectId);

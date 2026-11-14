@@ -9,8 +9,10 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<Requirement?> GetByIdAsync(long id);
         Task<Requirement?> GetByNumberAsync(long projectId, int number);
         Task<IReadOnlyList<Requirement>> GetByProjectAsync(long projectId);
-        Task<int> GetMaxNumberAsync(long projectId);
-        Task<Requirement> AddAsync(Requirement requirement);
+        /// <summary>
+        /// Saves a new requirement, giving it the next number in its project.
+        /// </summary>
+        Task AddNumberedAsync(Requirement requirement);
         Task<Requirement> UpdateAsync(Requirement requirement);
         Task<bool> DeleteAsync(long id);
     }

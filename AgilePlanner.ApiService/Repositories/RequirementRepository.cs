@@ -36,5 +36,8 @@ namespace AgilePlanner.ApiService.Repositories
                 .Select(r => (int?)r.Number)
                 .MaxAsync() ?? 0;
         }
+
+        public Task AddNumberedAsync(Requirement requirement) => NumberedInsert.SaveAsync(
+            _context, [requirement], () => GetMaxNumberAsync(requirement.ProjectId), ApplicationDbContext.RequirementNumberIndex);
     }
 }
