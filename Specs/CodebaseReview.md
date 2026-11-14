@@ -4,8 +4,8 @@
 > `bbc5313` (core) and `d4e2cad` (plugins).
 >
 > **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
-> advisories) and M7's indexes. Each finding below says what was done under it. Everything else
-> is open.
+> advisories), M7's indexes and M6's unique card number. Each finding below says what was done
+> under it. Everything else is open.
 
 A read of where the code stands after the advanced search merged, answering three questions:
 
@@ -205,6 +205,33 @@ only the fields that changed removes most collisions before they start.
 
 **Recommendation.** One transaction per service operation, which M1's step makes easy to place.
 Add the unique index on `(ProjectId, Number)` and retry on conflict.
+
+**The card number: done.** The index on project and number is unique, and one repository
+method, `AddNumberedAsync`, is now the only way a card gets a number.
+
+- **A collision is retried, not reported.** The method reads the project's highest number,
+  numbers the cards and saves. If the index refuses the save because another request took a
+  number first, it reads again and saves again, up to five times. Only that refusal is retried;
+  any other fails at once.
+- **Both callers use it.** Creating a card, and import, which numbers its whole file in one
+  save. Import reports the numbers the cards were saved with, which can differ from its preview
+  if somebody created a card in between.
+- **The upgrade separates cards that already share a number**, or the index could not be built
+  and the upgrade would stop. The card created first keeps its number, so its ref still opens
+  it; each later one takes the next free number in its project. This changes those cards' refs,
+  outside the audit trail, and is expected to touch nothing: it needs two cards created in the
+  same instant to have happened.
+- **Tested against PostgreSQL**, since the in-memory provider enforces no unique index: a stale
+  read is retried; four requests at once get four consecutive numbers; a refusal for another
+  reason is not retried; and the upgrade renumbers a seeded set of duplicates as described.
+  Removing the retry, or the upgrade's renumbering, each fails them.
+
+**Still open under this finding:**
+
+- **Transactions.** Better placed with M1's step than added to each service method now.
+- **The other numbered things.** Requirements have a unique index and no retry, so a collision
+  there is a 500. Test plans, test runs and step templates are numbered the same way with
+  neither.
 
 #### M7. The data model has few indexes and fewer foreign keys (medium)
 
@@ -670,7 +697,7 @@ Small means a day or less, medium a few days, large a week or more.
 | # | Work | Size | Why now |
 | ---: | --- | --- | --- |
 | 1 | CI on both repositories, a pinned SDK, the 15 warnings (M15, M16) | Small | Everything after this is checked for free. **Done for core;** the plugins repository's CI waits on a decision (M15) |
-| 2 | Indexes and the card number constraint (M7, M6) | Small | One migration; removes a correctness bug and the first scaling limit |
+| 2 | Indexes and the card number constraint (M7, M6) | Small | One migration; removes a correctness bug and the first scaling limit. **Done** |
 | 3 | Jenkins logs (F1, M19) | Medium | Requested, and self-contained in one plugin |
 | 4 | Multi-line fields and Triage's notes (F2 items 1 and 2, F3) | Small | Requested. One SDK member, one editor branch |
 | 5 | The "card changed" step, with transactions and the hook decision (M1, M2, M3, M6) | Large | Removes the largest source of drift, and F4 and F6 build on it |

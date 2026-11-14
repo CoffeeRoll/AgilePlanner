@@ -146,6 +146,12 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<ProjectFavorite> ProjectFavorites { get; set; }
 
+        /// <summary>
+        /// The unique index that keeps two cards in one project from sharing a number. Named, so
+        /// that whatever inserts a card can tell this refusal from any other.
+        /// </summary>
+        public const string CardNumberIndex = "IX_Cards_ProjectId_Number";
+
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
         {
@@ -280,8 +286,11 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             modelBuilder.Entity<Card>(b =>
             {
                 // A project's cards, which is where most queries start, and one card by its ref
-                // (AGP-42).
-                b.HasIndex(c => new { c.ProjectId, c.Number });
+                // (AGP-42). Unique, because a ref names one card: a number is read as "the highest
+                // so far, plus one", so two cards created in the same moment read the same one,
+                // and this refuses the second insert. CardRepository.AddNumberedAsync numbers it
+                // again.
+                b.HasIndex(c => new { c.ProjectId, c.Number }).IsUnique().HasDatabaseName(CardNumberIndex);
 
                 // The cards of one sprint, epic, program epic or parent.
                 b.HasIndex(c => c.SprintId);

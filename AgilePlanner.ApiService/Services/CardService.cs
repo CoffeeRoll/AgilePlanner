@@ -577,9 +577,6 @@ public class CardService(
         }
         await ValidateProgramRulesAsync(newCard);
 
-        // Jira-style per-project sequence, never reused (max includes soft-deleted cards).
-        newCard.Number = await _cardRepository.GetMaxNumberAsync(newCard.ProjectId) + 1;
-
         // A card added straight to a column starts in that column's state; otherwise "New".
         var (mappedState, boardId) = await ResolveColumnAsync(newCard.ColumnId);
         if (boardId is not null)
@@ -593,7 +590,9 @@ public class CardService(
         // Place the new card at the end of its column.
         newCard.SortOrder = await _cardRepository.GetMaxSortOrderAsync(newCard.ColumnId) + 1;
 
-        newCard = await _cardRepository.AddAsync(newCard);
+        // Jira-style per-project sequence, never reused: the next number after the highest the
+        // project has ever had, soft-deleted cards included.
+        await _cardRepository.AddNumberedAsync(newCard.ProjectId, [newCard]);
         _logger.LogInformation("Created card {CardId} in project {ProjectId}", newCard.Id, newCard.ProjectId);
 
         // A card born straight into an active sprint is added scope.

@@ -1,6 +1,5 @@
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace AgilePlanner.Tests;
 
@@ -14,10 +13,7 @@ namespace AgilePlanner.Tests;
 /// </remarks>
 public sealed class CardSearchPostgresFixture : IAsyncLifetime
 {
-    /// <summary>
-    /// A connection string to a server where the role may create databases.
-    /// </summary>
-    public static readonly string? Server = Environment.GetEnvironmentVariable("AGP_TEST_POSTGRES");
+    private PostgresTestDatabase? _database;
 
     /// <summary>
     /// The seeded database, or null when AGP_TEST_POSTGRES is not set.
@@ -26,14 +22,12 @@ public sealed class CardSearchPostgresFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        if (string.IsNullOrWhiteSpace(Server))
+        if (!PostgresTestDatabase.Available)
         {
             return;
         }
-        var connection = new NpgsqlConnectionStringBuilder(Server) { Database = "agp_search_" + Guid.NewGuid().ToString("N") };
-        Db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(connection.ConnectionString)
-            .Options);
+        _database = PostgresTestDatabase.Create("agp_search");
+        Db = _database.NewContext();
         await Db.Database.MigrateAsync();
         CardSearchWorld.Seed(Db);
     }
@@ -42,8 +36,11 @@ public sealed class CardSearchPostgresFixture : IAsyncLifetime
     {
         if (Db is not null)
         {
-            await Db.Database.EnsureDeletedAsync();
             await Db.DisposeAsync();
+        }
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
         }
     }
 }

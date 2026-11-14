@@ -4,6 +4,7 @@ using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using System;
 using System.Collections.Generic;
 using System.Data.Common;
@@ -142,7 +143,7 @@ namespace AgilePlanner.ApiService.Repositories
         /// Next-number source: max card Number in a project, INCLUDING soft-deleted cards
         /// so refs are never reused.
         /// </summary>
-        public async Task<int> GetMaxNumberAsync(long projectId)
+        public virtual async Task<int> GetMaxNumberAsync(long projectId)
         {
             var query = _dbSet.Where(c => c.ProjectId == projectId);
             if (!await query.AnyAsync())
@@ -410,15 +411,50 @@ namespace AgilePlanner.ApiService.Repositories
 
         public async Task SaveChangesAsync() => await _context.SaveChangesAsync();
 
-        public async Task AddRangeAsync(IReadOnlyCollection<Card> cards)
+        /// <summary>
+        /// How many times a set of new cards is numbered before giving up. Each failed attempt
+        /// means another request created a card in the same project in the same instant, so more
+        /// than two in a row is already unusual.
+        /// </summary>
+        internal const int MaxNumberingAttempts = 5;
+
+        public async Task AddNumberedAsync(long projectId, IReadOnlyList<Card> cards)
         {
             if (cards.Count == 0)
             {
                 return;
             }
             await _dbSet.AddRangeAsync(cards);
-            await _context.SaveChangesAsync();
+            for (var attempt = 1; ; attempt++)
+            {
+                var number = await GetMaxNumberAsync(projectId);
+                foreach (var card in cards)
+                {
+                    card.Number = ++number;
+                }
+                try
+                {
+                    await _context.SaveChangesAsync();
+                    return;
+                }
+                catch (DbUpdateException ex) when (attempt < MaxNumberingAttempts && IsNumberTaken(ex))
+                {
+                    // Another card took one of these numbers between the read and the insert.
+                    // Nothing was saved and the cards are still waiting to be inserted, so the
+                    // loop numbers them again from what the project has now.
+                }
+            }
         }
+
+        /// <summary>
+        /// Whether a save was refused because a card number was already taken, as opposed to
+        /// anything else a save can be refused for.
+        /// </summary>
+        private static bool IsNumberTaken(DbUpdateException ex) => ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: ApplicationDbContext.CardNumberIndex,
+        };
 
         /// <summary>
         /// Permanently removes the card row (used when the project opts out of archiving).

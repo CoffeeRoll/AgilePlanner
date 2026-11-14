@@ -495,7 +495,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasIndex("ColumnId", "SwimlaneId");
 
-                    b.HasIndex("ProjectId", "Number");
+                    b.HasIndex("ProjectId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Cards_ProjectId_Number");
 
                     b.ToTable("Cards");
                 });

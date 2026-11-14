@@ -122,7 +122,15 @@ public class TaskImportService(
             item.Card = NewCard(project.Id, item, sprintIdByName, importedBy, ++sortOrder);
             created.Add(item.Card);
         }
-        await _cards.AddRangeAsync(created);
+        await _cards.AddNumberedAsync(project.Id, created);
+        if (created.Count > 0)
+        {
+            // The plan numbered these before anything was saved, for the preview. If somebody
+            // created a card in the meantime they were numbered again as they were saved, so the
+            // result reports what they got.
+            plan.FirstNumber = created[0].Number;
+            plan.LastNumber = created[^1].Number;
+        }
 
         // Phase 2: everything that needed those ids - internal references, and the fields of the
         // items being replaced rather than created.

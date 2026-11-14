@@ -156,14 +156,24 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task SaveChangesAsync();
 
         /// <summary>
-        /// Inserts many cards in ONE save, filling their generated ids.
+        /// Inserts new cards of one project under its next numbers, in the order given, in ONE
+        /// save, filling their numbers and generated ids.
         /// </summary>
         /// <remarks>
-        /// For import (Specs/ImportExport.md), where the alternative is a save per card: a hundred
-        /// round trips, and a hundred points at which a failure leaves a half-written file behind.
-        /// One save is one transaction, so the set lands or none of it does.
+        /// <para>
+        /// The only way a card gets a number. The next number is the project's highest plus one,
+        /// read before the insert, so two requests at the same moment read the same one. A unique
+        /// index refuses the second; this numbers the cards again from what the project has now
+        /// and saves again, a few times at most. Callers never see the collision.
+        /// </para>
+        /// <para>
+        /// One save for however many cards, because of import (Specs/ImportExport.md): the
+        /// alternative is a save per card, a hundred round trips and a hundred points at which a
+        /// failure leaves a half-written file behind. One save is one transaction, so the set
+        /// lands or none of it does.
+        /// </para>
         /// </remarks>
-        Task AddRangeAsync(IReadOnlyCollection<Card> cards);
+        Task AddNumberedAsync(long projectId, IReadOnlyList<Card> cards);
         Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, long? typeId, int limit);
         Task<IReadOnlyList<Card>> SearchAcrossAsync(IReadOnlyCollection<long> projectIds, string term, long? typeId, int limit);
         /// <summary>
