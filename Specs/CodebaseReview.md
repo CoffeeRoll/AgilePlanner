@@ -1,0 +1,552 @@
+# Codebase review
+
+> **Status:** Reference - Findings from the read of 2026-11-13. Nothing here is built, and no code
+> was changed to write it. Measured against `dev` at `bbc5313` (core) and `d4e2cad` (plugins).
+
+A read of where the code stands after the advanced search merged, answering three questions:
+
+1. **Is any state held in process memory?** The API should hold none unless a cache layer owns
+   it. Part 1 is the audit.
+2. **What is more complex than it needs to be, or hard to keep correct as the code grows?**
+   Part 2.
+3. **What should be built or improved next?** Part 3, including the two requests that prompted
+   it: more of the build log in the Jenkins plugin, and a usable notes field in Triage.
+
+It follows [CodeQualityReview](CodeQualityReview.md), whose findings are all closed. Findings
+here are numbered (S for state, M for maintenance, F for features) so that later work can cite
+them. Every number was measured against the tree; where something is likely but not confirmed,
+the finding says so.
+
+## Scope
+
+| Repository | What was read |
+| --- | --- |
+| AgilePlanner (core) | The API's services, repositories, plugin host and data model; the web client's largest components; tests and build settings |
+| AgilePlanner.Plugins | All five plugins for process state; Jenkins and Triage in depth |
+| AgilePlanner.Charts | Values skimmed only |
+
+Not read in depth: the identity provisioner, the AppHost, the Gitea and planning poker plugins'
+internals, the plugin template, and the deployments repository.
+
+## What is already good
+
+- **Core holds one mutable static, and it is documented.** Everything else found is immutable or
+  lives for one request (Part 1).
+- **The build is nearly clean.** A full rebuild reports about 15 distinct warnings, and there is
+  not one `TODO`, `FIXME` or `HACK` in the API or the web client.
+- **The house guard tests work.** The authorization sweep, the catalog checks and the search
+  registry tests each failed when the thing they protect was broken on purpose.
+- **Decisions are written down.** The one-replica decision, the rejected SSE design and the
+  plugin data rules each saved this review from re-arguing a settled question.
+
+---
+
+## Part 1. State held in memory
+
+**There is no cache layer, and core caches no application data across requests.** Nothing
+registers `IMemoryCache`, `IDistributedCache`, `HybridCache`, output caching or response caching.
+One plugin holds a hand-rolled cache (S1). The remaining process-level state is the plugin set
+and the rate limiter (S2), both known, and both safe only because one API replica is the
+supported configuration ([Deployments](Deployments.md), "One node, one replica"). That document
+asks for "an audit of anything holding per-process state" before a second replica is considered.
+This is that audit.
+
+### S1. The Wiki.js plugin caches a login token in static fields (fix)
+
+`wikijs/WikiJsResourceProvider.cs` keeps `_cachedJwt` and `_cachedJwtAt` as `private static`
+fields behind a static `SemaphoreSlim`, and reuses the token for 20 minutes.
+
+- **It is not keyed by what it was issued for.** Changing the wiki's address or credentials in
+  the plugin's settings keeps sending the old token for up to 20 minutes.
+- **Nothing invalidates it.** If the wiki rejects the token (a restart, a rotated secret), every
+  call fails until the 20 minutes pass.
+- **It is the only cross-request cache in either repository**, and nothing outside the file
+  knows it exists.
+
+**Recommendation.** Drop it if a login per request is cheap enough (measure first). Otherwise
+key it by address and username, and clear it on a 401. If a second plugin ever needs a cache,
+give the SDK a small cache service so that the host owns the lifetime, rather than each plugin
+holding statics (F3).
+
+### S2. Process-level state in core (known, and tied to one replica)
+
+| What | Where | Why it is safe today |
+| --- | --- | --- |
+| The loaded plugins | `Resources/PluginCatalog.cs`: a static array, replaced on each registration. The only mutable static in core | Filled at startup, and it mirrors the assemblies this process loaded |
+| Plugin search fields | `Services/Search/PluginSearchFields.cs`: the only singleton core registers | Immutable after startup, derived from the loaded plugins |
+| The plugin pointer lock | `Resources/PluginInstaller.cs`: a static lock around `state.json` on the plugins volume | Covers one process, as the type's own comment says |
+| Rate limit windows | `Resources/RateLimiting.cs`: 600 requests a minute per user, 60 anonymous, 10 imports | Counters are per process, so the ceiling multiplies with replicas |
+| Plugin schema readiness | `PluginSdk.Data/PluginDatabase.cs`: a singleton and a hosted migrator per plugin database | Describes this process's own startup |
+| Restart on request | `Controllers/PluginInstallController.cs`: `Task.Run`, then `StopApplication` | Restarts only the process that served the request |
+
+Nothing here needs to change while one replica is the rule. It is the list to work through if
+that rule ever changes.
+
+### S3. Six request-scoped memos, each written by hand (two to fix)
+
+`PluginGate`, `PluginGrantStore`, `CardTypeCatalog`, `ProjectGraphCache`,
+`SearchFilterResolver.Session` and `PluginCallBudget` each keep fields for the length of one
+request. All six are scoped, so none outlives the request, and each says so in a comment. Two
+have problems:
+
+- **`PluginGate` reads the database synchronously, once per project, and swallows every
+  exception** (`catch { return []; }`, which fails open). A search across N projects makes N
+  blocking queries, and a real database error reads as "every plugin is enabled here".
+  **Recommendation.** Load the disabled set for all the projects asked about in one async query,
+  and let errors surface.
+- **`WikiJsResourceProvider` needs `PrepareAsync` called before its synchronous members see the
+  stored settings.** Until then it silently uses the bound options. That is an ordering rule the
+  types do not show. **Recommendation.** Resolve the settings in a factory, so that an instance
+  cannot exist unprepared.
+
+### S4. State on the browser side
+
+Not the question asked, and no problem found. Plugin pages poll (Jenkins every 3 to 15 seconds,
+planning poker every 3 to 5). Core pages neither poll nor refetch when the tab regains focus, so
+a board left open shows what it loaded until the reader navigates. F8 covers that.
+
+---
+
+## Part 2. Complexity and maintenance
+
+### Backend
+
+#### M1. `CardService` assembles each write's side effects by hand (high)
+
+`Services/CardService.cs` is 1,186 lines, with 17 constructor dependencies and 14 write methods.
+Each one repeats load, change, save and enrich, and picks its own side effects:
+
+| Write | Completion | Sprint scope | Container roll-up | Program rules | Plugin hook |
+| --- | --- | --- | --- | --- | --- |
+| Add | yes | yes | yes | yes | Created |
+| Update (the editor's save) | yes | yes | yes | yes | Updated |
+| Move (a board drag) | yes | - | yes | - | - |
+| SetState | yes | - | yes | - | - |
+| AssignToSprint | - | yes | yes | - | - |
+| AssignToEpic | - | - | yes | - | - |
+| Schedule | - | - | - | yes | - |
+| AssignToUser, AssignToParent, AssignToProgramEpic, SetFlags, Reorder | - | - | - | - | - |
+| Restore | - | - | yes | - | - |
+| Delete | - | yes | yes | - | Deleted |
+
+- **A plugin's `Updated` hook fires only on the editor's save.** Dragging a card to another
+  column, or changing its state, assignee, sprint or dates any other way, raises nothing.
+  `PLUGINS.md` and [PluginSdk](PluginSdk.md) promise "created, updated, or deleted" with no such
+  limit, so a plugin that reacts to state changes misses most of them.
+- **Whether the other gaps are intended cannot be told from the code.** That is the maintenance
+  cost: each new write path is another chance to leave a step out, and nothing would notice.
+
+**Recommendation.** One "card changed" step that every write path ends with. It compares the
+card before and after, and applies completion, sprint scope, roll-up and the plugin hook from
+that comparison. The write methods shrink to "load, change, hand over". Decide the hook question
+explicitly either way, and state the answer in the SDK docs. A test in the house style can then
+check that every public write method on the service goes through the step.
+
+#### M2. A card's rules are implemented two or three times (medium)
+
+- `TaskImportService` has its own `ApplyCompletion`, `RecordSprintScopeAsync` and `NewCard`,
+  parallel to `CardService`'s. The two `ApplyCompletion` bodies are identical.
+- `CardService`'s own comment notes that sprint carryover "bypasses this path entirely" and
+  edits cards through the repository.
+
+**Recommendation.** Move the rules a card obeys (completion follows state, scope events for
+active sprints, numbering) to one place that all three callers use. M1's step is the natural
+home.
+
+#### M3. Two plugin event mechanisms, raised from five places (medium)
+
+`ICardLifecycleHook` covers cards, from Add, Update and Delete. `IEntityLifecycleHook`, through
+`EntityLifecycle`, is the general mechanism, and only `SprintService` raises it, twice.
+Requirements, test plans, comments, links and projects raise nothing.
+
+**Recommendation.** Raise events from M1's step and its equivalents, not per service method. Fold
+card events into the general mechanism over time, keeping `ICardLifecycleHook` working for
+plugins built against it.
+
+#### M4. Three ways to list cards (medium)
+
+- **`GET cards` is seven endpoints in one**, chosen by which query parameter is present: a
+  project's cards, a typeahead in one project, a typeahead across projects, assigned to me, a
+  sprint, a backlog, a board. The order of the `if` blocks decides which wins when two are sent.
+- **`GET cards/query`** takes flat filters, through the `CardQuery` adapter, for the basic
+  search, the export's scope and the plugin data surface.
+- **`POST cards/search`** takes the filter model.
+
+Behind them the repository has a method per shape (`GetByBoard`, `GetBySprint`, `GetBacklog`,
+`GetAssignedTo`, `GetByProject`, `Search`, `SearchAcross`, `Query`).
+
+**Recommendation.** Every one of these is a condition the search engine can already express.
+Keep the routes, and build each as a `CardCondition` over the one compiler, so that a new card
+field or rule changes one place. Retire `CardQuery` once the basic search posts a filter.
+
+#### M5. No concurrency control on edits (high, and visible to users)
+
+No entity has a concurrency token, and no endpoint uses `ETag` or `If-Match`. `UpdateAsync`
+replaces every field from the request. The card editor also sends back the board, column, lane
+and sort order it loaded (M12), so an editor left open while a colleague drags the card saves it
+back where it was, and neither person is told.
+
+**Recommendation.** A version on `Card` (PostgreSQL's `xmin` needs no data migration), returned
+in `CardDto` and checked on save. A mismatch becomes a 409 the editor can explain (F5). Sending
+only the fields that changed removes most collisions before they start.
+
+#### M6. No transactions, and card numbers can collide (medium)
+
+- **Nothing opens a transaction.** Every repository method calls `SaveChangesAsync` itself, so
+  `CardService.AddAsync` commits up to four times: the card, the scope event, the hook's data,
+  the roll-up. A failure between them leaves the earlier steps in place.
+- **A card's number is `max + 1`, read before the insert, and no unique index backs it.**
+  Requirements have a unique index on project and number; cards do not. Two cards created in one
+  project at the same moment can receive the same ref.
+
+**Recommendation.** One transaction per service operation, which M1's step makes easy to place.
+Add the unique index on `(ProjectId, Number)` and retry on conflict.
+
+#### M7. The data model has few indexes and fewer foreign keys (medium)
+
+Most relations are bare id columns with no navigation property, so EF creates neither a
+constraint nor an index for them.
+
+- **The model has 14 foreign keys across 30 tables.** `Cards` has one, to its type. Nothing
+  stops a card pointing at a sprint, epic, parent or column that no longer exists.
+- **`Cards` has one index, on `CardTypeId`.** Every card query filters on `ProjectId`, and most
+  on a sprint, epic, parent, column or assignee, and none of those is indexed. Comments by card,
+  links by card, sprints by project and scope events by sprint are not indexed either.
+- **`AuditEntries` has no index and no retention.** It gains a row for every change to every
+  entity, and it is read by entity name and id.
+
+None of this hurts at today's sizes. It is the cheapest finding here to fix, and the first that
+will be felt as data grows.
+
+**Recommendation.** One migration adding the indexes the queries already imply: cards by
+project, sprint, epic, parent and column; comments and links by card; audit entries by entity.
+Add foreign keys where a dangling id would be a bug, starting with a card's project.
+
+#### M8. A drag rewrites its neighbours (medium)
+
+- **`ReorderAsync` loads every card in the project and renumbers them all.** One drag near the
+  top of a large backlog rewrites most of the project's rows, and writes an audit row for each.
+- **`MoveAsync` sets `UpdatedAt` on every card in the target column**, not only the one moved.
+  The search's default order is "most recently updated first", so cards that were merely
+  displaced by a drag rise to the top, and `updated:today` finds them.
+
+**Recommendation.** A rank that fits between two neighbours (a fractional or lexical rank), so
+that a move writes one row. Whatever the ranking, stop stamping `UpdatedAt` on cards whose
+content did not change.
+
+#### M9. The "always AutoMapper" rule is not fully applied, and nothing checks it (low)
+
+[CodeStandards](CodeStandards.md) section 2 bans hand-written conversions. About 60
+`new ...Dto` sites remain outside profiles, in 25 files. Many are legitimate (a result built from
+scratch), but these are conversions:
+
+- `ToDtoAsync` in `SystemController` and `TestRunService`, and `ToStepDto` in `TestPlanService`
+  and `TestRunService`;
+- inline projections in `CardsController.GetFields`, `ProjectController`,
+  `PluginSettingsController`, `PluginAssetsController`, `CardLinkService` and `ResourceService`.
+
+**Recommendation.** Convert them, then add a guard test that fails on a new one. Or narrow the
+rule's wording to what is true. A rule the code visibly breaks teaches people to ignore it,
+which is the standards document's own argument.
+
+#### M10. 79 hand-written registrations, and nothing validates them (low)
+
+`Program.cs` registers 79 scoped services line by line. A service that is added and never
+registered fails on the first request that needs it, not at startup, and no test builds the
+container.
+
+**Recommendation.** A test that builds the service provider with `ValidateOnBuild` and
+`ValidateScopes`. Group the registrations into one extension method per area, so that the file
+reads as a table of contents.
+
+### Frontend
+
+#### M11. The card editor writes its form out three times (high)
+
+`components/CardEditorDialog.tsx` is 1,365 lines and holds 31 `useState` calls in one component.
+The card's fields appear in three hand-written lists:
+
+1. **A reset effect** with 25 setters, copying the card into state.
+2. **A dirty check** with 17 comparisons, deciding whether closing loses work.
+3. **The save body**, mapping state back to a request.
+
+A new field must be added to all three and to the markup. Leaving it out of the dirty check
+means edits are discarded on close with no warning, and nothing would catch that.
+
+Two further problems come from the same shape:
+
+- **The effect runs only when the card's id changes**, so a card refetched while the dialog is
+  open does not refresh the form.
+- **The save sends the board, column, lane and sort order as loaded**, which is what makes M5
+  bite.
+
+**Recommendation.** One form model with three pure functions beside it, each next to its own
+test, as `searchQuery.ts` is: card to form, form to request, and "is it dirty" as the comparison
+of the form with card-to-form. The component then holds one piece of state, and a new field is
+one line in each function, with a test that a field in the form is also in the other two.
+
+#### M12. Derived state is synchronized in effects (medium)
+
+ESLint reports 46 warnings in 26 files. 26 of them are `react-hooks/set-state-in-effect`: state
+copied from props or query results inside an effect, the pattern behind M11's stale form. The
+rest are refs read during render (6), components and helpers exported from one file (7), and
+dependency lists (4).
+
+**Recommendation.** Clear them file by file. Most become a value computed during render, or
+state reset by a `key`. Then make lint part of CI (M15), so that the count stays at zero.
+
+#### M13. Pages that are one large component (low)
+
+| File | Lines | `useState` |
+| --- | ---: | ---: |
+| `components/CardEditorDialog.tsx` | 1,365 | 31 |
+| `pages/BoardPage.tsx` | 1,204 | 15 |
+| `pages/ProjectSettingsPage.tsx` | 963 | 19 |
+| `pages/TestPlansPage.tsx` | 677 | 13 |
+| `pages/ProjectDetailPage.tsx` | 650 | 13 |
+| `pages/RequirementsPage.tsx` | 624 | 12 |
+
+Size alone is not the finding. These are where the next accidental coupling will land, and
+almost none of it is under test (M17). Split them when they are next changed for a feature, not
+as a project of its own. [DataView](DataView.md) already plans to replace four browse pages'
+filter, sort and table code with one component.
+
+#### M14. Twelve call sites load every card in a project (low now)
+
+`useGetProjectCardsQuery` is used in 12 places. The board and planning pages fetch all of a
+project's cards and filter in the browser, which [AdvancedSearch](AdvancedSearch.md) also notes.
+Fine at hundreds of cards, slow at tens of thousands. The search engine and its filter box
+(F7) are the way out.
+
+### Build, tests and process
+
+#### M15. Nothing runs on a pull request (high)
+
+Neither repository has a CI workflow. The pull request that merged the advanced search ran zero
+checks. Every guard in the codebase (the authorization sweep, the catalog checks, the plugin
+boundary test, the contract check) runs only when somebody remembers to run it.
+
+**Recommendation.** One workflow per repository:
+
+- build with warnings as errors (M16);
+- the server tests, with a PostgreSQL service so that the gated search cases run too;
+- the web client's typecheck, tests, lint and production build;
+- the plugin contract check in the plugins repository.
+
+#### M16. The SDK is not pinned, and 15 warnings remain (low)
+
+- **There is no `global.json`.** On a machine with a newer preview SDK installed, `dotnet test`
+  does not run the suite, and the test executable has to be run directly. A pinned SDK makes
+  local and CI builds agree.
+- **A full rebuild reports about 15 distinct warnings:** 10 unused usings (`IDE0005`), a
+  moderate-severity advisory on `MessagePack` 2.5.302 (`NU1902`), and two xUnit analyzer notes.
+
+`Directory.Build.props` explains why warnings were not made errors when there were hundreds.
+There are now few enough to fix in one sitting.
+
+**Recommendation.** Fix the 15, update or replace `MessagePack`, then set
+`TreatWarningsAsErrors` in CI.
+
+#### M17. The user interface is tested by hand, on the cluster (medium)
+
+The web client has 470 tests in 45 files. 43 of the files test pure logic and 2 test
+components. Nothing drives a page. Every page is behind sign-in, so a change to one is verified
+by deploying it to the dev cluster and looking, which is slow and leaves nothing behind.
+
+**Recommendation.** A small end-to-end suite (Playwright) against the Aspire stack, signing in
+as a seeded test user. Five flows would cover most of the risk: create a card, drag it on the
+board, edit and save it, run a search in both modes, and export. It also gives agents and
+reviewers a way to check a page without the cluster.
+
+#### M18. Specs drift as they multiply (low)
+
+There are 40 specs. Some already disagree with the code or with themselves:
+
+- [PluginSdk](PluginSdk.md) lists `ICardFieldContributor` and `ICardLifecycleHook` as
+  implemented by "none yet", though Triage implements both, and it omits planning poker.
+- [PluginDataAccess](PluginDataAccess.md) carries "Implemented" and, two lines later, "DRAFT -
+  for review. No code changes yet." Seven other specs also carry two status lines.
+
+**Recommendation.** A guard test: every spec has exactly one status line, with a status the
+index defines, and the index lists every spec. Fix the stale tables it cannot see by hand.
+
+### Plugins
+
+#### M19. The Jenkins stage log passes Jenkins's response through, untested (medium)
+
+`PipelineRunsController.StageLog` returns the body of
+`{job}/{n}/execution/node/{stageId}/wfapi/log` as `text`, without reading it, and no test
+covers the call or the shape of the payload. F1 explains why that most likely produces the one
+line seen today, and what to build instead.
+
+#### M20. Triage's limits are constants (low)
+
+`TriageDeadlineHook` hard-codes the bug type as `1`, so a custom bug-like type gets no deadline,
+and the triage window as two business days. Its own comment records that a hook cannot read the
+values its contributor stored, so the deadline cannot depend on severity. F2 and F3 cover both.
+
+---
+
+## Part 3. Features and improvements
+
+### F1. Jenkins: show the build log, not one line (requested)
+
+**What happens today.** Clicking a stage calls
+`{job}/{n}/execution/node/{stageId}/wfapi/log` with the stage's id and shows the response in a
+panel 320 pixels high.
+
+**Why it is most likely one line.** In Jenkins's Workflow API a log belongs to a step, not to a
+stage. A stage's own node carries little or no output: its output is spread across the steps
+inside it, which `.../node/{stageId}/wfapi/describe` lists as `stageFlowNodes`, each with its
+own log link. The log response is also a JSON envelope (`text`, `hasMore`, `length`,
+`consoleUrl`) whose text is an HTML fragment capped in length, and the plugin shows the body
+without reading the envelope. Confirm both against the running Jenkins before building;
+[PipelineEditor](PipelineEditor.md) assumed a per-stage log link and left "how much log?" as
+an open question.
+
+**Proposed.**
+
+1. **Steps inside a stage.** Ask for the stage's steps, then each step's log. Return them as a
+   list (name, status, duration, text, truncated), read from the envelope on the server.
+2. **The whole console.** A "Console" view for the run, from
+   `{job}/{n}/logText/progressiveText?start=N`. Jenkins returns plain text from an offset, with
+   headers saying how far it got and whether more is coming, so the page can follow a live
+   build by polling with the last offset. No push channel is needed, which fits
+   [SSE](SSE.md)'s conclusion.
+3. **Bounded.** Cap what one request returns (the last few hundred kilobytes), say so when it
+   was cut, and link to the full log in Jenkins.
+4. **Readable.** Steps collapsed, with the failed one open. ANSI colors rendered. Follow the
+   tail while the build runs. Wrap toggle, copy, and find within the log. A taller panel, or
+   one that can be expanded.
+5. **Tested.** Fixture payloads recorded from Jenkins for a stage's description and a step's
+   log, so that the shape is no longer assumed (M19).
+
+Every read keeps forwarding the caller's own token, as today, so nobody sees a log here that
+Jenkins would refuse them.
+
+### F2. Triage: a notes field people can write in, and more (requested)
+
+**What happens today.** The card editor renders every plugin text field as a one-line input,
+200 pixels wide at minimum, in a row that wraps. Triage's notes field shares a row with three
+dropdowns, and its placeholder alone ("Steps to reproduce, affected customers, why this
+priority") is longer than the field.
+
+**Proposed.**
+
+1. **A multi-line field type.** `CardFieldDefinition.Type` gains `"multiline"`. The editor
+   renders it full width with several rows, growing with its content, optionally with the same
+   write and preview tabs as the description. Triage's notes use it. Search treats it as text.
+   This is an SDK addition (F3).
+2. **Fields laid out on purpose.** Short fields in a row, long ones on their own line, in the
+   order declared.
+3. **A deadline that follows severity.** Critical in one business day, low in five, set from
+   plugin settings instead of constants. Needs F3's "a hook can read its own values" and M1's
+   hook on every write path, so that the deadline moves when the severity changes.
+4. **Bug-like custom types count as bugs.** Choose the types in plugin settings (M20).
+5. **A triage queue.** With the advanced search this is a saved search (F7):
+   `type:bug triage.outcome:pending sort:triage.dueBy`. Add an overdue marker for
+   `triage.dueBy` in results.
+6. **Severity as a scale.** Triage sets `OptionOrder = HighestFirst` on severity once it builds
+   against SDK 3.4.0, which makes `triage.severity:>=high` work again.
+
+### F3. SDK additions that plugins are waiting on
+
+Each is additive, so the contract's minor version moves.
+
+| Addition | Unlocks |
+| --- | --- |
+| More card field types: `multiline`, `checkbox`, `user`, `url`, and a multi-select | F2, and richer plugins without a frontend bundle |
+| A field's width or grouping hint | F2's layout |
+| The hook's own stored values in `CardSnapshot` | F2's severity-driven deadline. Today a hook cannot read what its own contributor stored |
+| `Updated` raised on every write path (M1) | Any plugin that reacts to state, assignee or sprint changes |
+| A small cache service owned by the host | S1, without statics in plugins |
+
+### F4. Card history
+
+The audit trail already records every change to every card, with before and after values, who
+made it, and whether a plugin did. Nothing shows it: the only reader asks who deleted a card.
+
+**Proposed.** A History tab in the card editor: "Alice moved this from In progress to Closed,
+2 hours ago". Needs the index from M7. It is also the data that
+[AdvancedSearch](AdvancedSearch.md) phase 6 (`changed:state`, `was:assignee:me`) would search.
+
+### F5. Edit conflicts the editor can explain
+
+M5 as a feature. When a save meets a newer version, say what changed and who changed it (F4 has
+the data), and offer to keep the reader's edits on the fields nobody else touched. Smaller
+first step: reload the form when the open card changes underneath it (M11).
+
+### F6. Notifications
+
+Nothing in the product tells a person that something needs them: no code mentions
+notifications at all. Assigned to me, mentioned in a comment, and a watched card changing are
+the usual three.
+
+**Proposed.** In-app first: a bell with a list. M1's "card changed" step is the one place that
+would raise them, which is a second reason to build it. Email and subscriptions to saved
+searches (the search spec's phase 6) follow from the same events.
+
+### F7. Search: finish what is specified, then build on it
+
+In [AdvancedSearch](AdvancedSearch.md)'s order:
+
+1. **Free text over descriptions and comments** (phase 4).
+2. **Saved searches**, personal and shared (phase 5). Triage's queue (F2) and most team
+   dashboards are one of these.
+3. **The board and planning filter box** (phase 6), which also retires M14.
+
+And one addition the spec does not have:
+
+4. **Bulk actions on results.** Select rows, then set state, assignee, sprint or a tag. Export
+   already takes "every match"; this is the same idea for edits.
+
+### F8. Pages that notice they are stale
+
+A board left open shows what it loaded. [SSE](SSE.md) rejected pushing, with reasons that still
+hold. The cheap version: refetch the board, sprint and backlog queries when the tab regains
+focus, which RTK Query supports by option. With F5 the remaining window stops being dangerous.
+
+### F9. Already designed, not built
+
+For one view of the backlog. Each has a spec with the design done.
+
+| Spec | What it would add |
+| --- | --- |
+| [DataView](DataView.md) | One filter, sort and table component for the four browse pages (also M13) |
+| [Accessibility](Accessibility.md) | Color vision, contrast, keyboard and screen-reader support. Six phases, none started |
+| [MobileLayout](MobileLayout.md) | A layout that works on a phone. Seven phases, none started |
+| [InstalledPluginsLayout](InstalledPluginsLayout.md) | A clearer installed-plugins screen |
+| [LivePluginLoading](LivePluginLoading.md) part 2 | Restarting to apply plugins without anybody running a command |
+| [FederatedIdentity](FederatedIdentity.md) part 2 | OpenLDAP |
+| [AdvancedSearch](AdvancedSearch.md) phases 4 to 6 | F7 |
+
+---
+
+## Suggested order
+
+Small means a day or less, medium a few days, large a week or more.
+
+| # | Work | Size | Why now |
+| ---: | --- | --- | --- |
+| 1 | CI on both repositories, a pinned SDK, the 15 warnings (M15, M16) | Small | Everything after this is checked for free |
+| 2 | Indexes and the card number constraint (M7, M6) | Small | One migration; removes a correctness bug and the first scaling limit |
+| 3 | Jenkins logs (F1, M19) | Medium | Requested, and self-contained in one plugin |
+| 4 | Multi-line fields and Triage's notes (F2 items 1 and 2, F3) | Small | Requested. One SDK member, one editor branch |
+| 5 | The "card changed" step, with transactions and the hook decision (M1, M2, M3, M6) | Large | Removes the largest source of drift, and F4 and F6 build on it |
+| 6 | The card editor's form model, and a version check on save (M11, M5, F5) | Medium | Stops silent overwrites, the worst thing a user can hit today |
+| 7 | The Wiki.js token and `PluginGate` (S1, S3) | Small | The two real findings from Part 1 |
+| 8 | Card history (F4) | Medium | The data is already there |
+| 9 | An end-to-end suite (M17) | Medium | Makes pages checkable without the cluster |
+| 10 | Saved searches, then notifications (F7, F6) | Large | The next features people will ask for |
+
+Lint cleanup (M12), the AutoMapper sweep (M9), registration validation (M10), the spec guard
+(M18), ranking (M8) and the single card listing path (M4) fit between these as each area is
+next touched.
+
+## Decisions needed
+
+1. **Should `Updated` fire on every card write path** (M1)? The docs promise it; the code does
+   not do it. Triage's own hook ignores `Updated`, so no first-party plugin breaks either way.
+2. **Finish the AutoMapper rule or narrow it** (M9)?
+3. **Which comes first after the two requested items:** the "card changed" step (5), or the
+   editor and its conflict check (6)?

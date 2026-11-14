@@ -26,6 +26,7 @@ reorganise documentation. This page is the index instead.
 | --- | --- | --- |
 | [CodeStandards](CodeStandards.md) | Reference | How this codebase is put together: layout, naming, AutoMapper, comments, test conventions. Read before changing anything. |
 | [CodeQualityReview](CodeQualityReview.md) | Reference | Pre-release review of all five repositories: security, duplication, structure, SDK gaps. |
+| [CodebaseReview](CodebaseReview.md) | Reference | Review of November 2026: state held in memory, what is more complex than it needs to be, and what to build next. |
 
 ## Building a plugin
 
