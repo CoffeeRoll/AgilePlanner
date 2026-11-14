@@ -4,8 +4,11 @@
 > `bbc5313` (core) and `d4e2cad` (plugins).
 >
 > **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
-> advisories), M7's indexes and M6's unique card number. Each finding below says what was done
-> under it. Everything else is open.
+> advisories), M7's indexes and M6's unique card number. A finding's heading says when it is
+> done or partly done, and the text under it says what was built. Everything else is open.
+>
+> Each finding describes the code as it was when the review was written. Where that has
+> changed, the "done" notes under the finding are the current state.
 
 A read of where the code stands after the advanced search merged, answering three questions:
 
@@ -36,8 +39,8 @@ internals, the plugin template, and the deployments repository.
 
 - **Core holds one mutable static, and it is documented.** Everything else found is immutable or
   lives for one request (Part 1).
-- **The build is nearly clean.** A full rebuild reports about 15 distinct warnings, and there is
-  not one `TODO`, `FIXME` or `HACK` in the API or the web client.
+- **The build is nearly clean.** A full rebuild reported about 15 distinct warnings (none now,
+  see M16), and there is not one `TODO`, `FIXME` or `HACK` in the API or the web client.
 - **The house guard tests work.** The authorization sweep, the catalog checks and the search
   registry tests each failed when the thing they protect was broken on purpose.
 - **Decisions are written down.** The one-replica decision, the rejected SSE design and the
@@ -194,7 +197,7 @@ back where it was, and neither person is told.
 in `CardDto` and checked on save. A mismatch becomes a 409 the editor can explain (F5). Sending
 only the fields that changed removes most collisions before they start.
 
-#### M6. No transactions, and card numbers can collide (medium)
+#### M6. No transactions, and card numbers can collide (medium) - partly done
 
 - **Nothing opens a transaction.** Every repository method calls `SaveChangesAsync` itself, so
   `CardService.AddAsync` commits up to four times: the card, the scope event, the hook's data,
@@ -233,7 +236,7 @@ method, `AddNumberedAsync`, is now the only way a card gets a number.
   there is a 500. Test plans, test runs and step templates are numbered the same way with
   neither.
 
-#### M7. The data model has few indexes and fewer foreign keys (medium)
+#### M7. The data model has few indexes and fewer foreign keys (medium) - partly done
 
 Most relations are bare id columns with no navigation property, so EF creates neither a
 constraint nor an index for them.
@@ -376,7 +379,7 @@ Fine at hundreds of cards, slow at tens of thousands. The search engine and its 
 
 ### Build, tests and process
 
-#### M15. Nothing runs on a pull request (high)
+#### M15. Nothing runs on a pull request (high) - done for core
 
 Neither repository has a CI workflow. The pull request that merged the advanced search ran zero
 checks. Every guard in the codebase (the authorization sweep, the catalog checks, the plugin
@@ -411,7 +414,7 @@ runner cannot reach. Its CI needs one of:
 3. a job that checks out core at the matching version and packs the SDK into a local feed
    first, which needs a token that can read the core repository.
 
-#### M16. The SDK is not pinned, and 15 warnings remain (low)
+#### M16. The SDK is not pinned, and 15 warnings remain (low) - done
 
 - **There is no `global.json`.** On a machine with a newer preview SDK installed, `dotnet test`
   does not run the suite, and the test executable has to be run directly. A pinned SDK makes
