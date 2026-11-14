@@ -1,9 +1,7 @@
 # Archive page — everything that left the board, and how to get it back
 
-> **Status:** Implemented
-
-**Status:** IMPLEMENTED (Aug 2026), all five phases. Deviations are recorded under "As built" at
-the end.
+> **Status:** Implemented - All five phases, in August 2026. Deviations are recorded under
+> "As built" at the end.
 
 Third in the browse-hub series (`Specs/SprintsPage.md`, `Specs/EpicsPage.md`, both shipped Aug 2026)
 and it reuses their machinery. But the interesting problem here is not navigation — it is that the

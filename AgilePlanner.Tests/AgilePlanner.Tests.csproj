@@ -54,6 +54,10 @@
     <Content Include="..\AgilePlanner.WebReact\src\i18n\locales\en-US\search.json"
              Link="en-US.search.json"
              CopyToOutputDirectory="PreserveNewest" />
+    <!-- The specs, so that SpecIndexTests can hold each one's status line to the index. -->
+    <Content Include="..\Specs\*.md"
+             Link="Specs\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

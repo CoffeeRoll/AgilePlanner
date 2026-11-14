@@ -1,9 +1,7 @@
 # Epics page — browse hub + per-epic route
 
-> **Status:** Implemented
-
-**Status:** IMPLEMENTED (Aug 2026), all five phases. What the draft left open is answered under
-"Decisions taken during implementation" at the end.
+> **Status:** Implemented - All five phases, in August 2026. What the draft left open is
+> answered under "Decisions taken during implementation" at the end.
 
 Companion to `Specs/SprintsPage.md`. Same problem, same shape, and they share `workItemBrowse.ts` —
 read both, ship them as one pattern. Where sprints slice work by *time*, epics slice it by *theme*;

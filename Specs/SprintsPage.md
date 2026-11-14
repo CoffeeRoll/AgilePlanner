@@ -1,9 +1,7 @@
 # Sprints page — browse hub + per-sprint route
 
-> **Status:** Implemented
-
-**Status:** IMPLEMENTED (Aug 2026), all five phases. What the draft left open is answered under
-"Decisions taken during implementation" at the end.
+> **Status:** Implemented - All five phases, in August 2026. What the draft left open is
+> answered under "Decisions taken during implementation" at the end.
 
 Companion to `Specs/EpicsPage.md`, which has the same problem in the same shape. Read both together:
 they share helpers and should ship as one pattern, not two dialects.

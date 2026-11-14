@@ -1,9 +1,9 @@
 # Consistent language and internationalization
 
-**Status:** Built (section 8): the spelling fixes and their guard, the per-user locale on the
-server, the locale mechanism in the web client, every page's text moved into the catalog
-(section 8.2), and a code on every message the API sends a user (section 8.3). en-US is still
-the only locale; adding one is now a translation job.
+> **Status:** Implemented - Section 8 records what was built: the spelling fixes and their
+> guard, the per-user locale on the server, the locale mechanism in the web client, every
+> page's text moved into the catalog (section 8.2), and a code on every message the API sends
+> a user (section 8.3). en-US is still the only locale; adding one is now a translation job.
 
 **Scope, as decided:** build the i18n MECHANISM and ship en-US only. No second locale yet, and no
 plugin work in this effort (section 7 says what that defers and what it costs). The goal is that

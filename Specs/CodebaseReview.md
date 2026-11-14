@@ -4,7 +4,8 @@
 > `bbc5313` (core) and `d4e2cad` (plugins).
 >
 > **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
-> advisories), M7's indexes, M6's unique card number and M10 (registrations). A finding's heading says when it is
+> advisories), M7's indexes, M6's unique card number, M10 (registrations) and M18 (the spec
+> guard). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
 > Each finding describes the code as it was when the review was written. Where that has
@@ -525,7 +526,7 @@ as a seeded test user. Five flows would cover most of the risk: create a card, d
 board, edit and save it, run a search in both modes, and export. It also gives agents and
 reviewers a way to check a page without the cluster.
 
-#### M18. Specs drift as they multiply (low)
+#### M18. Specs drift as they multiply (low) - done
 
 There are 40 specs. Some already disagree with the code or with themselves:
 
@@ -536,6 +537,23 @@ There are 40 specs. Some already disagree with the code or with themselves:
 
 **Recommendation.** A guard test: every spec has exactly one status line, with a status the
 index defines, and the index lists every spec. Fix the stale tables it cannot see by hand.
+
+**Done.** `SpecIndexTests` holds three rules: a spec has one status line, directly under its
+title; its status is one the index defines; and the index lists every spec once, with the
+status the spec gives itself.
+
+- **Nine specs were brought into line.** Eight carried a second status line. Where it added
+  something ("all five phases, August 2026") it was folded into the first; where it was
+  false ("DRAFT - no code changes yet", on a spec marked Implemented) it was removed.
+  The ninth, [Internationalization](Internationalization.md), had only the old form, and
+  the index listed it as Design although its mechanism shipped. It is Implemented in both
+  places now.
+- **[PluginSdk](PluginSdk.md)'s table was corrected by hand:** Triage implements the two
+  card interfaces, and planning poker is a plugin.
+- **The test checks form, not truth.** A spec that still says Design after its work landed
+  passes. Keeping that right stays with whoever ships the work.
+- **Tried** on copies: a second status line, a status the index does not define, and a spec
+  missing from the index each fail a test that names the spec.
 
 #### M21. The web client has 29 npm advisories (medium, found while doing M16)
 

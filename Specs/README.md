@@ -63,7 +63,7 @@ The contract a third party integrates against. Start with PluginSdk, then Plugin
 | [QuickAdd](QuickAdd.md) | Partial | One dialog that creates any type into any bucket, replacing the per-project default type. |
 | [MobileLayout](MobileLayout.md) | Design | Making the installed PWA usable on a phone. |
 | [DataView](DataView.md) | Design | One component for the four browse pages: filter bar, sort, table and cards. |
-| [Internationalization](Internationalization.md) | Design | en-US as the source language, and what localizing core and plugins would take. |
+| [Internationalization](Internationalization.md) | Implemented | The locale mechanism, with en-US as the only locale, and what a second locale or a localized plugin would take. |
 | [AdvancedSearch](AdvancedSearch.md) | Partial | Searching work items by any field, plugin fields included: a qualifier syntax and a builder over one server-side filter. |
 | [Accessibility](Accessibility.md) | Design | Color vision, contrast, keyboard and screen-reader support: what fails today, measured, and the plan. |
 
@@ -111,7 +111,9 @@ numbers quoted in these specs are development numbers.
 ## Writing a new one
 
 - One file per subject, named for it, in this folder. Add a row to the table above.
-- Open with the title, then the status line, then what the document is for.
+- Open with the title, then the status line, then what the document is for. One status line,
+  using a status from the table above: `SpecIndexTests` checks that, and that the row here
+  agrees with it.
 - Record the options you rejected and why. That is the part nobody can reconstruct later.
 - When something ships, update the status line. A spec that still says "Design" after the work
   landed is worse than no spec, because it is confidently wrong.

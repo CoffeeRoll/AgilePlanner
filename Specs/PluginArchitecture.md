@@ -1,13 +1,11 @@
 # Plugin architecture: self-contained feature plugins with owned data
 
-> **Status:** Implemented - How a plugin is loaded, isolated and registered.
+> **Status:** Implemented - How a plugin is loaded, isolated and registered. Built in August
+> 2026; the per-step markers near the end record what was done.
 
 > **Historical note.** Mattermost was removed from the product in August 2026. It is still named below;
 > those mentions are history, not current state. The five bundled plugins are Gitea,
 > Jenkins, Wiki.js, Planning poker and Triage.
-
-**Status:** IMPLEMENTED (Aug 2026) — see the per-step ✅ markers near the end. (The line here said
-DRAFT long after the work landed; the step markers were the accurate record.)
 
 > **Superseded in part.** `IResourceGraph`, the SDK contract this document introduces, is now
 > `[Obsolete]` for plugins. It performs no permission check of its own — it was written to trust the

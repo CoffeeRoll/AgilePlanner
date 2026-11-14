@@ -278,19 +278,17 @@ the since-removed `IMemberContactProvider`; both went when it was removed in Aug
 
 | Interface | Implemented by |
 | --- | --- |
-| `IAgilePlannerPlugin` | Gitea, Wiki.js, Jenkins, Triage |
+| `IAgilePlannerPlugin` | Gitea, Wiki.js, Jenkins, Planning poker, Triage |
 | `IResourceProvider` | Gitea, Wiki.js, Jenkins |
 | `IRepositoryProvider` | Gitea |
 | `IPipelineRunner` | Jenkins |
 | `IWikiPageProvisioner` | Wiki.js (on the same class as its resource provider) |
-| `ICardFieldContributor` | *none yet* — host side is wired up |
-| `ICardLifecycleHook` | *none yet* — host side is wired up |
+| `ICardFieldContributor` | Triage (`TriageFields`) |
+| `ICardLifecycleHook` | Triage (`TriageDeadlineHook`) |
 
-The last two are fully supported by the host (`CardService` injects
-`IEnumerable<ICardLifecycleHook>` and `IEnumerable<ICardFieldContributor>`; `CardsController`
-serves contributed fields per project; the React card editor renders them generically) but
-have no in-repo plugin exercising them. A new plugin can use them without host changes —
-though as untried paths they deserve closer testing than the rest.
+The host's side of the last two: `CardService` injects `IEnumerable<ICardLifecycleHook>` and
+`IEnumerable<ICardFieldContributor>`, `CardsController` serves the contributed fields for a
+project, and the React card editor renders them generically.
 
 ## Compatibility and deprecation
 
