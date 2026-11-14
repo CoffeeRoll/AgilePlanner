@@ -200,11 +200,22 @@ is how a build starts failing for reasons unrelated to the change that caused it
 
 | Family | Version | Projects |
 |---|---|---|
-| `Aspire.*` | `13.4.6` | AppHost, ServiceDefaults, ApiService, Tests |
-| `Microsoft.EntityFrameworkCore.*` | `10.0.9` | DataAccess, PluginSdk.Data, Tests |
-| `Npgsql.EntityFrameworkCore.PostgreSQL` | `10.0.0` | DataAccess |
-| `OpenTelemetry.*` | `1.16.0` | ServiceDefaults |
+| `Aspire.Hosting.*` | `13.6.5` | AppHost, Tests, IntegrationTests |
+| Aspire client integrations (`Aspire.Npgsql.*`, `Aspire.Keycloak.Authentication`) | `13.4.6` | ApiService, ApiMigrationService, DataAccess, IdentityProvisioner |
+| `Microsoft.EntityFrameworkCore.*` | `10.0.13` | DataAccess, PluginSdk.Data, Tests |
+| `Npgsql.EntityFrameworkCore.PostgreSQL` | `10.0.3` | PluginSdk.Data, and DataAccess through the Aspire client integration |
+| `OpenTelemetry.*` | `1.17.0` | ServiceDefaults |
 | `MagicMapper` | `14.0.1` | Profiles, ApiService |
+
+**Aspire is two families, and they move separately.** The hosting packages run the development
+stack: the AppHost, and the tests that start it. Nothing deployed references them, so they can
+take a fix the day it is published. The client integrations are tied to EF Core: 13.6.5 of
+`Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` requires EF Core 10.0.14, and EF Core's version is
+one the plugins repository must match exactly (3.2). They move with EF Core, in a change that
+spans both repositories.
+
+**The API references no hosting package.** `Aspire.Hosting.*` in a deployed project ships the
+orchestrator, gRPC and a Kubernetes client in the image for nothing.
 
 Everything targets `net10.0`. After any version change, build the full solution and run the tests
 before committing: `dotnet build` then `dotnet test --project AgilePlanner.Tests`.

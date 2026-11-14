@@ -6,6 +6,16 @@
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>10fc53d8-4716-4804-9ee2-4ba509f6dbf7</UserSecretsId>
+
+    <!--
+      The orchestrator and the dashboard come from NuGet packages, not from an installed Aspire
+      CLI, so that building and running the stack needs the .NET SDK and a container runtime and
+      nothing else. That is what lets a new machine, and CI, run the integration tests without a
+      setup step. Aspire warns about the choice (ASPIRE010) because a few CLI features need its
+      bundle; none of them is used here.
+    -->
+    <AspireUseCliBundle>false</AspireUseCliBundle>
+    <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,10 +25,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspire.Hosting.AppHost" Version="13.4.6" />
-	  <PackageReference Include="Aspire.Hosting.Keycloak" Version="13.4.6-preview.1.26319.6" />
-	  <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="13.4.6" />
-    <PackageReference Include="Aspire.Hosting.Redis" Version="13.4.6" />
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="13.6.5" />
+	  <PackageReference Include="Aspire.Hosting.Keycloak" Version="13.6.5-preview.1.26559.7" />
+	  <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
+    <PackageReference Include="Aspire.Hosting.Redis" Version="13.6.5" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 

@@ -386,6 +386,24 @@ and more into the deployed image.
   `Microsoft.VisualStudio.Validation`, `System.IO.Hashing`). No first-party plugin uses them. A
   third-party plugin that did was relying on an accident.
 
+**The AppHost's share: done.** The hosting packages (`Aspire.Hosting.AppHost`, `.Keycloak`,
+`.PostgreSQL`, `.Redis` and `.Testing`) move from 13.4.6 to 13.6.5, the release that fixes all
+three advisories. `MessagePack` arrives through them at 2.5.307. No project in the solution has
+a package with a known advisory.
+
+- **The client integrations stay at 13.4.6.** They carry no advisory, and 13.6.5 of the
+  database one requires EF Core 10.0.14, which the plugins repository must match exactly. That
+  is a dependency release across both repositories, not a warning fix.
+  [CodeStandards](CodeStandards.md) 3.1 now lists the two as separate families and says why.
+- **That table was stale**, an instance of M18: it gave EF Core as 10.0.9 and OpenTelemetry as
+  1.16.0 while the projects reference 10.0.13 and 1.17.0. Corrected in the same change.
+- **13.6.5 adds a warning of its own**, `ASPIRE010`: the AppHost takes its orchestrator and
+  dashboard from NuGet packages, not from an installed Aspire CLI. That is deliberate, so that
+  building and testing need only the SDK and a container runtime. The AppHost project now says
+  so and suppresses the warning.
+- **Checked by running the stack.** The integration tests start everything through the upgraded
+  AppHost, sign in and call the API: 6 of 6 pass.
+
 #### M17. The user interface is tested by hand, on the cluster (medium)
 
 The web client has 470 tests in 45 files. 43 of the files test pure logic and 2 test
