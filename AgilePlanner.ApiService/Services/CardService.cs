@@ -614,8 +614,8 @@ public class CardService(
         newCard.State = mappedState ?? WorkflowState.NewName;
         ApplyCompletion(newCard);
 
-        // Place the new card at the end of its column.
-        newCard.SortOrder = await _cardRepository.GetMaxSortOrderAsync(newCard.ColumnId) + 1;
+        // A new card goes last in its project's order, which is also last in its column.
+        newCard.SortOrder = CardRank.After((await _cardRepository.GetLastInOrderAsync(newCard.ProjectId))?.SortOrder);
 
         // Jira-style per-project sequence, never reused: the next number after the highest the
         // project has ever had, soft-deleted cards included.
@@ -700,7 +700,7 @@ public class CardService(
 
     /// <summary>
     /// Drag-and-drop move: place the card into the target column+swimlane cell at the target
-    /// index and renumber the affected cells so SortOrder stays dense and stable.
+    /// index. Only the moved card is written; see <see cref="CardRank"/>.
     /// </summary>
     public async Task<CardDto?> MoveAsync(long id, MoveCardDto move)
     {
@@ -712,27 +712,23 @@ public class CardService(
 
         // A move names where the card goes. A column or lane that is not there (most often
         // removed a moment ago by somebody else) is nowhere to go, so the move is not found.
-        var cell = new CardPlacement(null, move.ColumnId, move.SwimlaneId, null);
-        if (await _cardRepository.ExistingPlacementAsync(cell) != cell)
+        var destination = new CardPlacement(null, move.ColumnId, move.SwimlaneId, null);
+        if (await _cardRepository.ExistingPlacementAsync(destination) != destination)
         {
             return null;
         }
 
-        var sourceColumnId = card.ColumnId;
-        var sourceSwimlaneId = card.SwimlaneId;
-        var cellChanged = sourceColumnId != move.ColumnId || sourceSwimlaneId != move.SwimlaneId;
+        // An explicit index says where the card goes among the cards already in the cell. With
+        // none, the card keeps its rank and so falls wherever that puts it.
+        if (move.TargetIndex is int requested)
+        {
+            var cell = (await _cardRepository.GetByCellOrderedAsync(move.ColumnId, move.SwimlaneId))
+                .Where(c => c.Id != id && c.ProjectId == card.ProjectId)
+                .ToList();
+            var index = Math.Clamp(requested, 0, cell.Count);
+            await PlaceInCellAsync(card, index > 0 ? cell[index - 1] : null, index < cell.Count ? cell[index] : null);
+        }
 
-        // Pull the destination cell without the moved card, then splice it back in at the target index.
-        var target = (await _cardRepository.GetByCellOrderedAsync(move.ColumnId, move.SwimlaneId))
-            .Where(c => c.Id != id)
-            .ToList();
-
-        // An explicit index positions the card (same-cell reorder); null preserves its rank -
-        // the card slots into the target cell wherever its current SortOrder places it.
-        var index = move.TargetIndex is int requested
-            ? Math.Clamp(requested, 0, target.Count)
-            : target.Count(c => (c.SortOrder ?? 0) < (card.SortOrder ?? 0)
-                || ((c.SortOrder ?? 0) == (card.SortOrder ?? 0) && c.Id < card.Id));
         var (mappedState, boardId) = await ResolveColumnAsync(move.ColumnId);
         card.ColumnId = move.ColumnId;
         card.SwimlaneId = move.SwimlaneId;
@@ -747,25 +743,6 @@ public class CardService(
         }
         ApplyCompletion(card);
         card.UpdatedAt = DateTime.UtcNow;
-        target.Insert(index, card);
-
-        for (var i = 0; i < target.Count; i++)
-        {
-            target[i].SortOrder = i;
-            target[i].UpdatedAt = DateTime.UtcNow;
-        }
-
-        // If the card changed cells, renumber the source cell too.
-        if (cellChanged)
-        {
-            var source = (await _cardRepository.GetByCellOrderedAsync(sourceColumnId, sourceSwimlaneId))
-                .Where(c => c.Id != id)
-                .ToList();
-            for (var i = 0; i < source.Count; i++)
-            {
-                source[i].SortOrder = i;
-            }
-        }
 
         await _cardRepository.SaveChangesAsync();
         // Moving to/from the Closed column can complete/reopen the card's container.
@@ -774,10 +751,9 @@ public class CardService(
     }
 
     /// <summary>
-    /// List drag (backlog/epic pages): place the card before/after a neighbor in the
-    /// project-wide ordering, then renumber the whole project densely. Renumbering keeps
-    /// every filtered view (backlog, epic children, board cells) in a consistent relative
-    /// order because subsequences preserve their order.
+    /// List drag (backlog/epic pages): place the card directly before or after another in the
+    /// project's order. Every list is a part of that order, so each keeps its own. Only the
+    /// moved card is written; see <see cref="CardRank"/>.
     /// </summary>
     public async Task<CardDto?> ReorderAsync(long id, ReorderCardDto dto)
     {
@@ -787,38 +763,82 @@ public class CardService(
             return null;
         }
 
-        // Ties happen (board moves renumber per cell), so break them by Id for determinism -
-        // the same ordering the read queries use.
-        var ordered = (await _cardRepository.GetByProjectAsync(card.ProjectId))
-            .Where(c => c.Id != id)
-            .OrderBy(c => c.SortOrder ?? long.MaxValue)
-            .ThenBy(c => c.Id)
-            .ToList();
-
-        var index = ordered.Count;
-        if (dto.BeforeCardId is long before)
+        var anchorId = dto.BeforeCardId ?? dto.AfterCardId;
+        var anchor = anchorId is long named && named != id ? await _cardRepository.GetByIdAsync(named) : null;
+        if (anchor is not null && anchor.ProjectId != card.ProjectId)
         {
-            var i = ordered.FindIndex(c => c.Id == before);
-            index = i >= 0 ? i : ordered.Count;
-        }
-        else if (dto.AfterCardId is long after)
-        {
-            var i = ordered.FindIndex(c => c.Id == after);
-            index = i >= 0 ? i + 1 : ordered.Count;
+            anchor = null;
         }
 
-        ordered.Insert(index, card);
-        for (var i = 0; i < ordered.Count; i++)
+        if (anchor is null)
         {
-            if (ordered[i].SortOrder != i)
-            {
-                ordered[i].SortOrder = i;
-            }
+            // Nothing to go beside (or no such card in this project): last.
+            await PlaceBetweenAsync(card, await _cardRepository.GetLastInOrderAsync(card.ProjectId, id), null);
+        }
+        else if (dto.BeforeCardId is not null)
+        {
+            await PlaceBetweenAsync(card, await _cardRepository.GetNeighbourInOrderAsync(anchor, before: true, id), anchor);
+        }
+        else
+        {
+            await PlaceBetweenAsync(card, anchor, await _cardRepository.GetNeighbourInOrderAsync(anchor, before: false, id));
         }
         card.UpdatedAt = DateTime.UtcNow;
 
         await _cardRepository.SaveChangesAsync();
         return (await EnrichAsync([card]))[0];
+    }
+
+    /// <summary>
+    /// Places a card between two cards of one board cell.
+    /// </summary>
+    /// <remarks>
+    /// The cell's cards are only some of the project's, and other lists (an epic's children, a
+    /// backlog) read the same order. So a card dropped first or last in a cell is put directly
+    /// beside the one neighbour it has, not a whole gap away from it, which would carry it past
+    /// cards of other lists that nobody dragged it past. Dropped into an empty cell, it has no
+    /// neighbour to be placed against and keeps its rank.
+    /// </remarks>
+    private async Task PlaceInCellAsync(Card card, Card? previous, Card? next)
+    {
+        if (previous is null && next is null)
+        {
+            return;
+        }
+        previous ??= await _cardRepository.GetNeighbourInOrderAsync(next!, before: true, card.Id);
+        next ??= await _cardRepository.GetNeighbourInOrderAsync(previous!, before: false, card.Id);
+        await PlaceBetweenAsync(card, previous, next);
+    }
+
+    /// <summary>
+    /// Gives a card the rank that puts it between two others in its project's order (either
+    /// may be missing, at an end), writing only that card while there is room between them.
+    /// </summary>
+    private async Task PlaceBetweenAsync(Card card, Card? previous, Card? next)
+    {
+        // A neighbour with no rank yet has no number to be placed against.
+        var ranked = (previous is null || previous.SortOrder is not null) && (next is null || next.SortOrder is not null);
+        if (ranked && CardRank.Between(previous?.SortOrder, next?.SortOrder) is long rank)
+        {
+            card.SortOrder = rank;
+            return;
+        }
+
+        // No room left between the two. The whole project gets fresh ranks, in the order it is
+        // in now with this card in its new place, and the room is back for a long time.
+        var ordered = (await _cardRepository.GetByProjectAsync(card.ProjectId))
+            .Where(c => c.Id != card.Id)
+            .OrderBy(c => c.SortOrder ?? long.MaxValue)
+            .ThenBy(c => c.Id)
+            .ToList();
+        var index = next is not null
+            ? ordered.FindIndex(c => c.Id == next.Id)
+            : previous is not null ? ordered.FindIndex(c => c.Id == previous.Id) + 1 : ordered.Count;
+        ordered.Insert(index < 0 ? ordered.Count : index, card);
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            ordered[i].SortOrder = CardRank.At(i);
+        }
     }
 
     /// <summary>

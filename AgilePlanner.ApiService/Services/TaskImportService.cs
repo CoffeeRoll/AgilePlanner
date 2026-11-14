@@ -116,10 +116,12 @@ public class TaskImportService(
         // Phase 1: the cards themselves, with every INTERNAL reference left null. A parent or epic
         // ref points at a card in the same file, which does not exist until this save assigns ids.
         var created = new List<Card>();
-        var sortOrder = await _cards.GetMaxSortOrderAsync(null);
+        // Imported cards go last in the project's order, in the order of the file.
+        var rank = (await _cards.GetLastInOrderAsync(project.Id))?.SortOrder;
         foreach (var item in plan.Items.Where(i => i.Action == ImportAction.Create))
         {
-            item.Card = NewCard(project.Id, item, sprintIdByName, importedBy, ++sortOrder);
+            rank = CardRank.After(rank);
+            item.Card = NewCard(project.Id, item, sprintIdByName, importedBy, rank.Value);
             created.Add(item.Card);
         }
         await _cards.AddNumberedAsync(project.Id, created);

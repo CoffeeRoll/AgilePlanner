@@ -373,6 +373,10 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
                 // "Assigned to me", across projects.
                 b.HasIndex(c => c.AssignedUserId);
+
+                // A project's cards in the order they were dragged into, and the card next to
+                // another in that order, which is what placing a dropped card asks for.
+                b.HasIndex(c => new { c.ProjectId, c.SortOrder });
             });
 
             // A card's comments, and the comment counts for a page of cards.

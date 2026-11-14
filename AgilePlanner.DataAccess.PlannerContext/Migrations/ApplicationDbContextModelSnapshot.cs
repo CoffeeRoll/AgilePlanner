@@ -501,6 +501,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_Cards_ProjectId_Number");
 
+                    b.HasIndex("ProjectId", "SortOrder");
+
                     b.ToTable("Cards");
                 });
 

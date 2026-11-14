@@ -6,7 +6,8 @@
 > **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
 > advisories), M7's indexes and its foreign keys for cards, M6's unique numbers (cards, and
 > every other numbered thing),
-> M10 (registrations), M18 (the spec guard) and M9 (the AutoMapper rule). A finding's heading says when it is
+> M8 (a drag writes one card), M10 (registrations), M18 (the spec guard) and M9 (the
+> AutoMapper rule). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
 > Each finding describes the code as it was when the review was written. Where that has
@@ -335,7 +336,7 @@ Add foreign keys where a dangling id would be a bug, starting with a card's proj
   sprint exist, so a card can most likely be saved into another project's sprint or column.
   Read from the code while writing the keys, not tried, and not changed here.
 
-#### M8. A drag rewrites its neighbours (medium)
+#### M8. A drag rewrites its neighbours (medium) - done
 
 - **`ReorderAsync` loads every card in the project and renumbers them all.** One drag near the
   top of a large backlog rewrites most of the project's rows, and writes an audit row for each.
@@ -346,6 +347,28 @@ Add foreign keys where a dangling id would be a bug, starting with a card's proj
 **Recommendation.** A rank that fits between two neighbours (a fractional or lexical rank), so
 that a move writes one row. Whatever the ranking, stop stamping `UpdatedAt` on cards whose
 content did not change.
+
+**Done.** A drag writes the card that moved, and nothing else.
+
+- **Ranks with room between them.** `SortOrder` is still a whole number, so its type on the
+  wire does not change. Ranks are handed out 65,536 apart, and a dropped card takes the
+  number halfway between its two neighbours' (`CardRank`). That works sixteen times in one
+  spot. When two neighbours are finally adjacent, the project is ranked afresh once.
+- **One order for a project.** The board used to number each cell from zero and the lists
+  numbered the whole project, so the two overwrote each other. Now every list is a part of
+  the project's one order. A card dropped first or last in a board cell is put directly
+  beside the one neighbour it has there, so it does not jump past cards of other lists.
+- **Only the moved card is stamped as updated.** `updated:today` no longer finds the cards
+  a drag merely passed.
+- **A new card goes last in its own project.** The old query took the highest number in a
+  column, and for a card with no column that meant every project's unplaced cards at once.
+- **The upgrade gives every card its own rank**, in the order each list showed it: by the
+  old number, then by id where two shared one, cards with none last (`SpacedCardRanks`). It
+  also indexes that order, which finding a card's neighbour reads.
+- **Tested** by seeding known ranks, dragging, and checking both the order and that every
+  other card still holds the rank and timestamp it was seeded with. The upgrade and both
+  kinds of drag are also run on PostgreSQL. Making a drop rank the whole project, or the
+  upgrade leave ranks as they were, each fails these tests.
 
 #### M9. The "always AutoMapper" rule is not fully applied, and nothing checks it (low) - done
 
@@ -820,9 +843,9 @@ Small means a day or less, medium a few days, large a week or more.
 | 9 | An end-to-end suite (M17) | Medium | Makes pages checkable without the cluster |
 | 10 | Saved searches, then notifications (F7, F6) | Large | The next features people will ask for |
 
-Lint cleanup (M12), the AutoMapper sweep (M9), registration validation (M10), the spec guard
-(M18), ranking (M8) and the single card listing path (M4) fit between these as each area is
-next touched.
+Lint cleanup (M12) and the single card listing path (M4) fit between these as each area is
+next touched. The AutoMapper sweep (M9), registration validation (M10), the spec guard (M18)
+and ranking (M8) are done.
 
 ## Decisions needed
 

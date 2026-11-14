@@ -151,7 +151,18 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<IReadOnlyList<Card>> GetByParentAsync(long parentId);
         Task<IReadOnlyList<Card>> GetBySprintAsync(long sprintId);
         Task<int> GetMaxNumberAsync(long projectId);
-        Task<long> GetMaxSortOrderAsync(long? columnId);
+
+        /// <summary>
+        /// The card that comes last in a project's order, leaving one card out of the count
+        /// (the one being placed), or null when there is no other.
+        /// </summary>
+        Task<Card?> GetLastInOrderAsync(long projectId, long exceptCardId = 0);
+
+        /// <summary>
+        /// The card directly before or after another in their project's order, leaving one
+        /// card out of the count (the one being placed). Null at either end.
+        /// </summary>
+        Task<Card?> GetNeighbourInOrderAsync(Card anchor, bool before, long exceptCardId);
         Task HardDeleteAsync(Card card);
         Task SaveChangesAsync();
 

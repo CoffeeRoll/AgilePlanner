@@ -394,7 +394,7 @@ namespace AgilePlanner.ApiService.Repositories
         }
 
         /// <summary>
-        /// Cards in a column+swimlane cell, ordered, for recomputing sort order on drag-and-drop.
+        /// Cards in a column+swimlane cell, ordered, to find where a dropped card goes among them.
         /// </summary>
         public async Task<List<Card>> GetByCellOrderedAsync(long? columnId, long? swimlaneId)
         {
@@ -431,15 +431,31 @@ namespace AgilePlanner.ApiService.Repositories
             await _context.SaveChangesAsync();
         }
 
-        public async Task<long> GetMaxSortOrderAsync(long? columnId)
+        public async Task<Card?> GetLastInOrderAsync(long projectId, long exceptCardId = 0)
         {
-            var query = _dbSet.Where(c => !c.IsDeleted && c.ColumnId == columnId);
-            if (!await query.AnyAsync())
-            {
-                return 0;
-            }
+            return await _dbSet
+                .Where(c => !c.IsDeleted && c.ProjectId == projectId && c.Id != exceptCardId && c.SortOrder != null)
+                .OrderByDescending(c => c.SortOrder)
+                .ThenByDescending(c => c.Id)
+                .FirstOrDefaultAsync();
+        }
 
-            return await query.MaxAsync(c => c.SortOrder ?? 0);
+        public async Task<Card?> GetNeighbourInOrderAsync(Card anchor, bool before, long exceptCardId)
+        {
+            // The order is by rank, then by id where two cards share one, as every list reads it.
+            var others = _dbSet.Where(c =>
+                !c.IsDeleted && c.ProjectId == anchor.ProjectId && c.Id != anchor.Id && c.Id != exceptCardId);
+            return before
+                ? await others
+                    .Where(c => c.SortOrder < anchor.SortOrder || (c.SortOrder == anchor.SortOrder && c.Id < anchor.Id))
+                    .OrderByDescending(c => c.SortOrder)
+                    .ThenByDescending(c => c.Id)
+                    .FirstOrDefaultAsync()
+                : await others
+                    .Where(c => c.SortOrder > anchor.SortOrder || (c.SortOrder == anchor.SortOrder && c.Id > anchor.Id))
+                    .OrderBy(c => c.SortOrder)
+                    .ThenBy(c => c.Id)
+                    .FirstOrDefaultAsync();
         }
     }
 }
