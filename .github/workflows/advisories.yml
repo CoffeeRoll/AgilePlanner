@@ -1,0 +1,47 @@
+# Fails when a NuGet package this repository uses has a known advisory.
+#
+# Weekly, and not on pull requests, on purpose. An advisory can be published at any time against
+# a package nobody touched. Failing an unrelated pull request for it teaches people to ignore
+# the check; a run of its own that goes red says exactly what happened.
+#
+# npm is not checked here. The web client has open advisories (Specs/CodebaseReview.md, M21),
+# and a check that is red from its first run is one nobody reads.
+name: Advisories
+
+on:
+  schedule:
+    # Mondays at 06:00 UTC.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nuget:
+    name: NuGet packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore AgilePlanner.slnx
+
+      # The command reports what it finds and still exits 0, so the result is read from what it
+      # printed.
+      - name: List packages with a known advisory
+        run: |
+          dotnet list AgilePlanner.slnx package --vulnerable --include-transitive | tee advisories.txt
+          if grep -q "has the following vulnerable packages" advisories.txt; then
+            echo "::error::A package has a known advisory. The list is above."
+            exit 1
+          fi

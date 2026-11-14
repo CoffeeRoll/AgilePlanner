@@ -1,7 +1,10 @@
 # Codebase review
 
-> **Status:** Reference - Findings from the read of 2026-11-13. Nothing here is built, and no code
-> was changed to write it. Measured against `dev` at `bbc5313` (core) and `d4e2cad` (plugins).
+> **Status:** Reference - Findings from the read of 2026-11-13, measured against `dev` at
+> `bbc5313` (core) and `d4e2cad` (plugins).
+>
+> **Built so far:** M15 for core (CI) and M16 (the pinned SDK, the warnings, the package
+> advisories). Each finding below says what was done under it. Everything else is open.
 
 A read of where the code stands after the advanced search merged, answering three questions:
 
@@ -333,6 +336,28 @@ boundary test, the contract check) runs only when somebody remembers to run it.
 - the web client's typecheck, tests, lint and production build;
 - the plugin contract check in the plugins repository.
 
+**Core: done.** `.github/workflows/ci.yml` runs on every pull request and on `dev`:
+
+- **Server.** Build, then `dotnet test`, with a PostgreSQL service, so the 125 search cases
+  that skip on a developer's machine run here: 1,361 tests, with 9 skipped for want of a plugin
+  feed.
+- **Web client.** Install, typecheck, tests, lint, production build. Lint passes with its 46
+  warnings (M12); once they are cleared it can refuse new ones.
+- **Rehearsed before it was pushed.** Both jobs were run in Linux containers from a clean copy
+  of the branch, with no sibling repositories, and passed.
+
+A second workflow, `advisories.yml`, checks the NuGet packages for known advisories every
+Monday (M16 says why that is not part of the pull request check).
+
+**The plugins repository: open, and it needs a decision.** It restores the SDK, for NuGet and
+for npm, from the registry the chart deploys (`artifacts.planner.local`), which a GitHub-hosted
+runner cannot reach. Its CI needs one of:
+
+1. a self-hosted runner on the network that has the registry;
+2. the SDK packages published somewhere a hosted runner can read, such as GitHub Packages;
+3. a job that checks out core at the matching version and packs the SDK into a local feed
+   first, which needs a token that can read the core repository.
+
 #### M16. The SDK is not pinned, and 15 warnings remain (low)
 
 - **There is no `global.json`.** On a machine with a newer preview SDK installed, `dotnet test`
@@ -404,6 +429,19 @@ a package with a known advisory.
 - **Checked by running the stack.** The integration tests start everything through the upgraded
   AppHost, sign in and call the API: 6 of 6 pass.
 
+**Warnings as errors on CI: done.** `Directory.Build.props` promotes every warning to an error
+when `CI` is set, which GitHub Actions does. On a developer's machine they stay warnings, so a
+half-finished change still builds.
+
+- **Both kinds of warning.** The compiler's and the analyzers' are promoted by one property, and
+  those a build target raises (a package's own, as `ASPIRE010` is) by another. Both are set.
+- **Advisories stay warnings, even there.** One can be published at any time, against a package
+  nobody touched, which is how these three arrived. Failing an unrelated pull request for it
+  teaches people to ignore the check, so the weekly workflow fails on them instead.
+- **Each case was tried:** a clean tree passes; an unused using fails on CI and only warns
+  without it; the Aspire warning fails on CI when unsuppressed; packages with advisories still
+  build.
+
 #### M17. The user interface is tested by hand, on the cluster (medium)
 
 The web client has 470 tests in 45 files. 43 of the files test pure logic and 2 test
@@ -426,6 +464,26 @@ There are 40 specs. Some already disagree with the code or with themselves:
 
 **Recommendation.** A guard test: every spec has exactly one status line, with a status the
 index defines, and the index lists every spec. Fix the stale tables it cannot see by hand.
+
+#### M21. The web client has 29 npm advisories (medium, found while doing M16)
+
+The review counted NuGet advisories and did not run `npm audit`. It reports 29: 1 critical, 5
+high, 15 moderate and 8 low.
+
+- **The critical one is `dompurify`**, the sanitizer `mermaid` uses when it draws a diagram
+  from text a user wrote. The advisories concern modes mermaid is not known to use, so this is
+  most likely not reachable, but it is the one runtime dependency on the list that handles
+  untrusted input.
+- **Most of the rest are build and test tools**: `vite`, `vitest`, `brace-expansion`,
+  `fast-uri`, and `workbox-build` through `vite-plugin-pwa`.
+- **About half have a fix inside the version ranges already declared.** `npm audit fix` and
+  `npm update` both crash on this workspace with npm 10.9 before changing anything, so none of
+  it could be applied in passing.
+
+**Recommendation.** Rebuild the lockfile from scratch, as [CodeStandards](CodeStandards.md) 3.4
+describes for a major change, then run the typecheck, tests, lint and build that CI now runs.
+Take `vite-plugin-pwa`'s major version separately. Then add `npm audit` to the weekly
+advisories workflow, which leaves it out today because it would be red from its first run.
 
 ### Plugins
 
@@ -585,7 +643,7 @@ Small means a day or less, medium a few days, large a week or more.
 
 | # | Work | Size | Why now |
 | ---: | --- | --- | --- |
-| 1 | CI on both repositories, a pinned SDK, the 15 warnings (M15, M16) | Small | Everything after this is checked for free |
+| 1 | CI on both repositories, a pinned SDK, the 15 warnings (M15, M16) | Small | Everything after this is checked for free. **Done for core;** the plugins repository's CI waits on a decision (M15) |
 | 2 | Indexes and the card number constraint (M7, M6) | Small | One migration; removes a correctness bug and the first scaling limit |
 | 3 | Jenkins logs (F1, M19) | Medium | Requested, and self-contained in one plugin |
 | 4 | Multi-line fields and Triage's notes (F2 items 1 and 2, F3) | Small | Requested. One SDK member, one editor branch |
