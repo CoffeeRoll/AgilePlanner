@@ -364,6 +364,28 @@ runner.
 **The xUnit notes: done.** Both were in the search tests: a save without the test's cancellation
 token, and an `Assert.Empty` over a filter where `Assert.DoesNotContain` says what is meant.
 
+**The advisories were three, not one.** The count above came from building the test project.
+Building the whole solution, and two advisories published since, gives:
+
+| Package | Severity | Reached |
+| --- | --- | --- |
+| `Aspire.Dashboard.Sdk` 13.4.6 | Critical | The AppHost, and the test projects through it |
+| `Aspire.Hosting`, `Aspire.Hosting.AppHost` 13.4.6 | High | The AppHost, the test projects, and the API |
+| `MessagePack` 2.5.302 | Moderate | The same, through `Aspire.Hosting` |
+
+**The API's share: done.** The API referenced `Aspire.Hosting.Keycloak`, a package for the
+AppHost that orchestrates a development stack. Nothing in the API used it; it had been there
+since the first commit. It brought `Aspire.Hosting`, `MessagePack`, gRPC, a Kubernetes client
+and more into the deployed image.
+
+- **Removed.** The published API goes from 85 assemblies and 38 MB to 54 and 17 MB, and has no
+  package with a known advisory.
+- **A plugin defers `Microsoft.*` and `System.*` assemblies to the host.** Five of the 31
+  assemblies that no longer ship have those prefixes (`Microsoft.Extensions.AI.Abstractions`,
+  `Microsoft.NET.StringTools`, `Microsoft.VisualStudio.Threading`,
+  `Microsoft.VisualStudio.Validation`, `System.IO.Hashing`). No first-party plugin uses them. A
+  third-party plugin that did was relying on an accident.
+
 #### M17. The user interface is tested by hand, on the cluster (medium)
 
 The web client has 470 tests in 45 files. 43 of the files test pure logic and 2 test
