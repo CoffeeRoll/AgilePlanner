@@ -270,8 +270,11 @@ When you change the data model, add a migration from the data access project wit
 Backend unit tests run with:
 
 ```
-dotnet run --project AgilePlanner.Tests
+dotnet test --project AgilePlanner.Tests
 ```
+
+`global.json` pins the .NET 10 SDK and names the test runner, so this works whichever other SDKs
+are installed. One class at a time: add `--filter-class AgilePlanner.Tests.BannerTests`.
 
 Frontend tests run from `AgilePlanner.WebReact` with `npm test`.
 

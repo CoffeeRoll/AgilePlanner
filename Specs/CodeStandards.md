@@ -207,7 +207,13 @@ is how a build starts failing for reasons unrelated to the change that caused it
 | `MagicMapper` | `14.0.1` | Profiles, ApiService |
 
 Everything targets `net10.0`. After any version change, build the full solution and run the tests
-before committing: `dotnet build` then `AgilePlanner.Tests/bin/Debug/net10.0/AgilePlanner.Tests.exe`.
+before committing: `dotnet build` then `dotnet test --project AgilePlanner.Tests`.
+
+**The SDK is pinned in `global.json`** to the .NET 10 SDK, any feature band (`10.0.100` with
+`rollForward: latestFeature`). Without it the newest SDK installed wins, and a preview of the next
+major version builds this repository with rules it was not written for. The same file names the
+test runner (`Microsoft.Testing.Platform`), which is where the released SDK reads it from;
+without that line `dotnet test` cannot run these projects at all.
 
 ### 3.2 The plugins repository pins to what the host runs
 

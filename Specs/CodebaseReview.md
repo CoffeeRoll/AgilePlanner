@@ -347,6 +347,18 @@ There are now few enough to fix in one sitting.
 **Recommendation.** Fix the 15, update or replace `MessagePack`, then set
 `TreatWarningsAsErrors` in CI.
 
+**The pin: done.** `global.json` pins the .NET 10 SDK, any feature band, and names the test
+runner.
+
+- **The runner setting was the real fault.** `dotnet.config` asked for
+  `Microsoft.Testing.Platform`, but only preview SDKs read that file. The released SDK reads the
+  setting from `global.json`, so `dotnet test` fell back to a mode these projects do not
+  support, on the .NET 10 SDK as well as on the preview of 11. With the setting moved,
+  `dotnet test --project AgilePlanner.Tests` runs the suite.
+- **Any 10.0 feature band, not one exact version.** The API's image is built from the floating
+  `sdk:10.0` tag, and an exact pin would break that build each time the tag moved.
+- **`dotnet.config` is now unused** and should be deleted. It is still in the tree.
+
 #### M17. The user interface is tested by hand, on the cluster (medium)
 
 The web client has 470 tests in 45 files. 43 of the files test pure logic and 2 test
