@@ -3,6 +3,7 @@ using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using AgilePlanner.Dtos.Search;
 using AgilePlanner.PluginSdk;
+using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
@@ -20,7 +21,8 @@ public class CardsController(
     ICardService svc,
     IBoardService boards,
     ISprintService sprints,
-    IProjectMemberService members) : PlannerControllerBase
+    IProjectMemberService members,
+    IMapper mapper) : PlannerControllerBase
 {
 
     private Task<bool> CanAccessProject(long projectId) => members.CanAccessAsync(projectId, User);
@@ -59,21 +61,7 @@ public class CardsController(
         }
         var result = contributors
             .Where(c => gate.IsEnabledForProject(c, projectId))
-            .Select(c => new CardFieldContributorDto
-            {
-                Provider = c.Key,
-                ProviderName = c.DisplayName,
-                // Contributors live in their plugin's assembly, which is named for its package.
-                Package = c.GetType().Assembly.GetName().Name ?? string.Empty,
-                Fields = c.Fields.Select(f => new CardFieldDefinitionDto
-                {
-                    Key = f.Key,
-                    Label = f.Label,
-                    Type = f.Type,
-                    Options = f.Options?.ToList(),
-                    Placeholder = f.Placeholder,
-                }).ToList(),
-            })
+            .Select(c => mapper.Map<ICardFieldContributor, CardFieldContributorDto>(c))
             .Where(c => c.Fields.Count > 0)
             .ToList();
         return Ok(result);

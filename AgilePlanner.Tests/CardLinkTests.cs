@@ -37,6 +37,7 @@ public class CardLinkTests : IDisposable
         new ProjectRepository(_db),
         new LinkTypeService(
             new LinkTypeRepository(_db), NullLogger<LinkTypeService>.Instance, TestMapper.Instance),
+        TestMapper.Instance,
         NullLogger<CardLinkService>.Instance);
 
     public CardLinkTests()

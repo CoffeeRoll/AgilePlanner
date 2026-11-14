@@ -4,8 +4,8 @@
 > `bbc5313` (core) and `d4e2cad` (plugins).
 >
 > **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
-> advisories), M7's indexes, M6's unique card number, M10 (registrations) and M18 (the spec
-> guard). A finding's heading says when it is
+> advisories), M7's indexes, M6's unique card number, M10 (registrations), M18 (the spec
+> guard) and M9 (the AutoMapper rule). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
 > Each finding describes the code as it was when the review was written. Where that has
@@ -294,7 +294,7 @@ hard-deleted while cards and links still point at them, so each of those needs a
 that a move writes one row. Whatever the ranking, stop stamping `UpdatedAt` on cards whose
 content did not change.
 
-#### M9. The "always AutoMapper" rule is not fully applied, and nothing checks it (low)
+#### M9. The "always AutoMapper" rule is not fully applied, and nothing checks it (low) - done
 
 [CodeStandards](CodeStandards.md) section 2 bans hand-written conversions. About 60
 `new ...Dto` sites remain outside profiles, in 25 files. Many are legitimate (a result built from
@@ -308,6 +308,29 @@ scratch), but these are conversions:
 **Recommendation.** Convert them, then add a guard test that fails on a new one. Or narrow the
 rule's wording to what is true. A rule the code visibly breaks teaches people to ignore it,
 which is the standards document's own argument.
+
+**Done: converted, with a guard.**
+
+- **Eighteen conversions moved into profiles**, in eleven classes: the ones listed above,
+  and three more found while sorting the rest (`PluginInstallController`, and the timeline
+  item and child project in `ProgramService`). Nine profiles are new and three are extended.
+  Where a DTO also carries values from a second query, the profile maps the shape and the
+  caller fills the rest, as [CodeStandards](CodeStandards.md) 2.3 describes.
+- **`HandWrittenConversionTests` is the guard.** It reads the compiled API for every DTO
+  constructed outside a profile, and fails on one that is not on its list. It reads IL, not
+  source, so `new()` with the type left out is seen, and so are lambdas and async methods.
+  The first run found four constructions a text search had missed.
+- **The list names 45 that stay, under eight reasons.** A result assembled from several
+  queries has no one source to map from; a request built to call a service is not converted
+  from anything; the search filter and the export file are trees built node by node. An
+  entry nothing matches any more fails too.
+- **Every profile in both assemblies is now validated whole.** The API's own were checked
+  one at a time, by whichever test named them.
+- **What changed on the wire: nothing.** Two places needed care, and each has a test: a card
+  field with no options still sends none (AutoMapper would send an empty list), and a
+  secret setting's value is still left out.
+- **Not covered.** A conversion to a type that is not a DTO, such as the snapshots handed to
+  a plugin. `ResourceService.ToSnapshot` is one, and stays.
 
 #### M10. 79 hand-written registrations, and nothing validates them (low) - done
 
@@ -752,6 +775,6 @@ next touched.
 
 1. **Should `Updated` fire on every card write path** (M1)? The docs promise it; the code does
    not do it. Triage's own hook ignores `Updated`, so no first-party plugin breaks either way.
-2. **Finish the AutoMapper rule or narrow it** (M9)?
+2. ~~Finish the AutoMapper rule or narrow it (M9)?~~ Finished, 2026-11-14.
 3. **Which comes first after the two requested items:** the "card changed" step (5), or the
    editor and its conflict check (6)?

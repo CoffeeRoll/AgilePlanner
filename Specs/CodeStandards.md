@@ -181,9 +181,18 @@ profile that reaches for a database is a profile that surprises people.
 
 ### 2.4 Every profile is tested
 
-A new profile gets a test class asserting `AssertConfigurationIsValid()`, plus a case for any
-member with real shape work behind it. Configuration validation is the cheap half: it catches an
-unmapped destination member at test time instead of at the first request that touches it.
+`ProfileConfigurationTests` asserts `AssertConfigurationIsValid()` over every profile in both
+assemblies, so a new profile is covered without being named. That is the cheap half: it catches
+an unmapped destination member at test time instead of at the first request that touches it.
+A new profile adds a case of its own for any member with real shape work behind it.
+
+### 2.5 The rule is checked
+
+`HandWrittenConversionTests` reads the compiled API for every DTO constructed outside a profile
+and fails on one it has not been told about. A DTO that is not a conversion (a result
+assembled from several queries, a request built to call a service, a node of the search
+filter) is added to that test's list, under the reason that covers it. Adding to the list is
+the decision that a profile does not fit, so it is made where a reviewer will see it.
 
 ---
 

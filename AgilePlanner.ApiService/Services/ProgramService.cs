@@ -149,24 +149,13 @@ public class ProgramService(
             .Select(c =>
             {
                 var (done, total) = c.BuiltInType == CardType.Milestone ? (0, 0) : Progress(c);
-                return new ProgramTimelineItemDto
-                {
-                    CardId = c.Id,
-                    ProjectId = c.ProjectId,
-                    ProjectKey = all[c.ProjectId].Key,
-                    Number = c.Number,
-                    Title = c.Title,
-                    Type = (int)c.CardTypeId,
-                    Color = c.Color,
-                    // Every item here is a built-in type, by the filter above.
-                    TypeColor = BuiltInCardTypes.For(c.BuiltInType!.Value).Color,
-                    StartDate = c.StartDate,
-                    DueDate = c.DueDate,
-                    ProgramEpicId = c.ProgramEpicId,
-                    DoneTasks = done,
-                    TotalTasks = total,
-                    Completed = c.CompletedAt != null,
-                };
+                var item = _mapper.Map<ProgramTimelineItemDto>(c);
+                item.ProjectKey = all[c.ProjectId].Key;
+                // Every item here is a built-in type, by the filter above.
+                item.TypeColor = BuiltInCardTypes.For(c.BuiltInType!.Value).Color;
+                item.DoneTasks = done;
+                item.TotalTasks = total;
+                return item;
             })
             .ToList();
 
@@ -175,13 +164,7 @@ public class ProgramService(
             ProgramId = programId,
             ProgramName = program.Name,
             ProgramKey = program.Key,
-            Children = directChildren.Select(p => new ProgramChildDto
-            {
-                ProjectId = p.Id,
-                Name = p.Name,
-                Key = p.Key,
-                IsProgram = p.Type == ProjectType.Program,
-            }).ToList(),
+            Children = _mapper.Map<List<ProgramChildDto>>(directChildren),
             Items = items,
         };
     }

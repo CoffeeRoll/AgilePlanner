@@ -41,6 +41,7 @@ public class TestRunSnapshotTests : IDisposable
         new TestRunRepository(_db),
         new TestPlanRepository(_db),
         NewPlanService(),
+        TestMapper.Instance,
         NullLogger<TestRunService>.Instance);
 
     private TestPlan AddPlan(int number = 1)

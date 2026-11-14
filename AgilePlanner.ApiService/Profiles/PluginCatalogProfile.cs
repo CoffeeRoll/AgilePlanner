@@ -37,5 +37,13 @@ public class PluginCatalogProfile : Profile
             .ForMember(d => d.IncompatibleReasonCoded, o => o.MapFrom(v => v.IncompatibleReason));
 
         CreateMap<PluginCatalogReader.CatalogSource, PluginCatalogSourceDto>();
+
+        // What the catalog says. What is installed here, and so whether an update is on offer,
+        // is read from this deployment's disk and filled by the controller.
+        CreateMap<PluginCatalogReader.CatalogPlugin, AvailablePluginDto>()
+            .ForMember(d => d.LatestCompatibleVersion, o => o.MapFrom(p => p.LatestCompatible!.Version))
+            .ForMember(d => d.Installed, o => o.Ignore())
+            .ForMember(d => d.InstalledVersion, o => o.Ignore())
+            .ForMember(d => d.UpdateAvailable, o => o.Ignore());
     }
 }

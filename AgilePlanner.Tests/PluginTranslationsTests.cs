@@ -92,7 +92,7 @@ public sealed class PluginTranslationsTests : IDisposable
     // ------------------------------------------------------------- endpoints
 
     private static PluginAssetsController Controller(ApplicationDbContext db) =>
-        new(new PluginGate(db), NullLogger<PluginAssetsController>.Instance)
+        new(new PluginGate(db), NullLogger<PluginAssetsController>.Instance, TestMapper.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
