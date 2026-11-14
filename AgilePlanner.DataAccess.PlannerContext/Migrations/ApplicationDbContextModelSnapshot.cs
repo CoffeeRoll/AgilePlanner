@@ -243,6 +243,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("EntityName", "EntityId");
+
                     b.ToTable("AuditEntries");
                 });
 
@@ -358,6 +360,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BoardId");
 
                     b.ToTable("Columns");
                 });
@@ -475,7 +479,23 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AssignedUserId");
+
+                    b.HasIndex("BoardId");
+
                     b.HasIndex("CardTypeId");
+
+                    b.HasIndex("EpicId");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("ProgramEpicId");
+
+                    b.HasIndex("SprintId");
+
+                    b.HasIndex("ColumnId", "SwimlaneId");
+
+                    b.HasIndex("ProjectId", "Number");
 
                     b.ToTable("Cards");
                 });
@@ -513,6 +533,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CardId");
+
                     b.ToTable("CardComments");
                 });
 
@@ -537,6 +559,10 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SourceCardId");
+
+                    b.HasIndex("TargetCardId");
 
                     b.ToTable("CardLinks");
                 });
@@ -939,6 +965,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProjectId");
+
                     b.ToTable("Sprints");
                 });
 
@@ -971,6 +999,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("SprintId");
+
                     b.ToTable("SprintScopeEvents");
                 });
 
@@ -993,6 +1023,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BoardId");
 
                     b.ToTable("Swimlanes");
                 });
@@ -1243,6 +1275,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "CardTypeId");
 
                     b.ToTable("WorkflowStates");
                 });

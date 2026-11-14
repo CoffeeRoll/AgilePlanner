@@ -3,8 +3,9 @@
 > **Status:** Reference - Findings from the read of 2026-11-13, measured against `dev` at
 > `bbc5313` (core) and `d4e2cad` (plugins).
 >
-> **Built so far:** M15 for core (CI) and M16 (the pinned SDK, the warnings, the package
-> advisories). Each finding below says what was done under it. Everything else is open.
+> **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
+> advisories) and M7's indexes. Each finding below says what was done under it. Everything else
+> is open.
 
 A read of where the code stands after the advanced search merged, answering three questions:
 
@@ -224,6 +225,31 @@ will be felt as data grows.
 **Recommendation.** One migration adding the indexes the queries already imply: cards by
 project, sprint, epic, parent and column; comments and links by card; audit entries by entity.
 Add foreign keys where a dangling id would be a bug, starting with a card's project.
+
+**The indexes: done.** One migration, `LookupIndexes`, adds 17, each declared in
+`ApplicationDbContext` beside the query it serves:
+
+| Table | Indexed by |
+| --- | --- |
+| `Cards` | project and number; sprint; epic; program epic; parent; board; column and lane; assignee |
+| `CardComments` | card |
+| `CardLinks` | source card; target card |
+| `Sprints`, `SprintScopeEvents` | project; sprint |
+| `Columns`, `Swimlanes` | board |
+| `WorkflowStates` | project and card type |
+| `AuditEntries` | entity name and id |
+
+- **Checked on PostgreSQL 18.3** with 60,000 cards, 120,000 comments and 300,000 audit rows:
+  each of nine repository queries (a project's cards, one card by ref, a sprint's, an epic's, a
+  parent's, a board cell, "assigned to me", comment counts, audit entries) is planned as an
+  index scan.
+- **No retention for the audit trail.** It is indexed now, which removes the cost of reading
+  it. How long to keep it is a product question, better answered with F4.
+
+**Foreign keys: open.** Not one mechanical change. Projects, cards and sprints are soft-deleted,
+so a card's project always exists and that key would be safe. Columns, lanes and link types are
+hard-deleted while cards and links still point at them, so each of those needs a decision
+(clear the reference, or refuse the delete) before a constraint can go on.
 
 #### M8. A drag rewrites its neighbours (medium)
 

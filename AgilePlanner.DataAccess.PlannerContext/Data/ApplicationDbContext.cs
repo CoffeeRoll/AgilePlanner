@@ -263,6 +263,61 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             // Custom types are looked up per project (built-ins have a null ProjectId).
             modelBuilder.Entity<CardTypeDefinition>()
                 .HasIndex(t => t.ProjectId);
+
+            ConfigureLookupIndexes(modelBuilder);
+        }
+
+        /// <summary>
+        /// An index for each way rows are looked up by another row's id.
+        /// </summary>
+        /// <remarks>
+        /// Most relations here are plain id columns with no navigation property, so EF Core creates
+        /// neither a constraint nor an index for them. Without these, every lookup below reads its
+        /// whole table. Each one is named for the query it serves.
+        /// </remarks>
+        private static void ConfigureLookupIndexes(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Card>(b =>
+            {
+                // A project's cards, which is where most queries start, and one card by its ref
+                // (AGP-42).
+                b.HasIndex(c => new { c.ProjectId, c.Number });
+
+                // The cards of one sprint, epic, program epic or parent.
+                b.HasIndex(c => c.SprintId);
+                b.HasIndex(c => c.EpicId);
+                b.HasIndex(c => c.ProgramEpicId);
+                b.HasIndex(c => c.ParentId);
+
+                // A board's cards, and one cell of it (a column, or a column and a lane).
+                b.HasIndex(c => c.BoardId);
+                b.HasIndex(c => new { c.ColumnId, c.SwimlaneId });
+
+                // "Assigned to me", across projects.
+                b.HasIndex(c => c.AssignedUserId);
+            });
+
+            // A card's comments, and the comment counts for a page of cards.
+            modelBuilder.Entity<CardComment>().HasIndex(c => c.CardId);
+
+            // A card's links, whichever end it is on.
+            modelBuilder.Entity<CardLink>().HasIndex(l => l.SourceCardId);
+            modelBuilder.Entity<CardLink>().HasIndex(l => l.TargetCardId);
+
+            // A project's sprints, and a sprint's scope changes.
+            modelBuilder.Entity<Sprint>().HasIndex(s => s.ProjectId);
+            modelBuilder.Entity<SprintScopeEvent>().HasIndex(e => e.SprintId);
+
+            // A board's columns and lanes.
+            modelBuilder.Entity<BoardColumn>().HasIndex(c => c.BoardId);
+            modelBuilder.Entity<Swimlane>().HasIndex(s => s.BoardId);
+
+            // The workflow states of one card type in one project.
+            modelBuilder.Entity<WorkflowState>().HasIndex(s => new { s.ProjectId, s.CardTypeId });
+
+            // The audit trail is read one entity at a time, and it gains a row for every change to
+            // every entity, so it is the table that most needs this.
+            modelBuilder.Entity<AuditEntry>().HasIndex(a => new { a.EntityName, a.EntityId });
         }
     }
 }
