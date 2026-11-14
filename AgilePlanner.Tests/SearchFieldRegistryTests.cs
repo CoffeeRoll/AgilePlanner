@@ -191,7 +191,7 @@ public class SearchFieldRegistryTests : IDisposable
             .SelectMany(section => Paths(catalog[section]!, section))
             .ToList();
 
-        Assert.Empty(labels.Where(l => !listed.Contains(l)));
+        Assert.DoesNotContain(labels, l => !listed.Contains(l));
 
         static IEnumerable<string> Paths(JsonNode node, string prefix) => node is JsonObject obj
             ? obj.SelectMany(p => Paths(p.Value!, $"{prefix}.{p.Key}"))

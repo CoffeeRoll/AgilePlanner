@@ -96,7 +96,7 @@ public class SearchValueSuggesterTests : IDisposable
         {
             _db.Sprints.Add(new Sprint { Id = 100 + i, ProjectId = 1, Name = $"Iteration {i}", CreatedByName = "admin" });
         }
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(SearchValueSuggester.Limit, (await Suggest("sprint")).Length);
     }

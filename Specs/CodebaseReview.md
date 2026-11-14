@@ -361,6 +361,9 @@ runner.
 
 **The unused usings: done.** All ten removed: eight in the API, two in the tests.
 
+**The xUnit notes: done.** Both were in the search tests: a save without the test's cancellation
+token, and an `Assert.Empty` over a filter where `Assert.DoesNotContain` says what is meant.
+
 #### M17. The user interface is tested by hand, on the cluster (medium)
 
 The web client has 470 tests in 45 files. 43 of the files test pure logic and 2 test
