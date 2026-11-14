@@ -359,6 +359,8 @@ runner.
   `sdk:10.0` tag, and an exact pin would break that build each time the tag moved.
 - **`dotnet.config` is now unused** and should be deleted. It is still in the tree.
 
+**The unused usings: done.** All ten removed: eight in the API, two in the tests.
+
 #### M17. The user interface is tested by hand, on the cluster (medium)
 
 The web client has 470 tests in 45 files. 43 of the files test pure logic and 2 test
