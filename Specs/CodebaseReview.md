@@ -4,7 +4,7 @@
 > `bbc5313` (core) and `d4e2cad` (plugins).
 >
 > **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
-> advisories), M7's indexes and M6's unique card number. A finding's heading says when it is
+> advisories), M7's indexes, M6's unique card number and M10 (registrations). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
 > Each finding describes the code as it was when the review was written. Where that has
@@ -308,7 +308,7 @@ scratch), but these are conversions:
 rule's wording to what is true. A rule the code visibly breaks teaches people to ignore it,
 which is the standards document's own argument.
 
-#### M10. 79 hand-written registrations, and nothing validates them (low)
+#### M10. 79 hand-written registrations, and nothing validates them (low) - done
 
 `Program.cs` registers 79 scoped services line by line. A service that is added and never
 registered fails on the first request that needs it, not at startup, and no test builds the
@@ -317,6 +317,22 @@ container.
 **Recommendation.** A test that builds the service provider with `ValidateOnBuild` and
 `ValidateScopes`. Group the registrations into one extension method per area, so that the file
 reads as a table of contents.
+
+**Done.**
+
+- **Grouped.** `ServiceRegistration.cs` holds the registrations, one method per area:
+  repositories, planning, search, import and export, documents, the reference graph, the
+  plugin host and system health. `Program.cs` now reads as four steps: what core registers,
+  the plugins, the HTTP side, the pipeline. Each registration moved with its comment.
+- **Checked.** `ServiceRegistrationTests` builds the container those methods fill, without
+  plugins, with the container's own validation on. MVC creates controllers, so the container
+  cannot see what they ask for; the test checks that too, for constructors and for actions
+  that take a service through `[FromServices]` (19 do).
+- **One order changed.** Requirements and the test documents now register before the plugins
+  load, as every other core service already did. A plugin registering one of those interfaces
+  would now replace core's. None does.
+- **Tried** by removing a registration a service needs, and one only a controller action
+  needs. Each fails a test that names the missing type.
 
 ### Frontend
 
