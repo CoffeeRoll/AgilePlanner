@@ -6,7 +6,7 @@
 > **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
 > advisories), M7's indexes and its foreign keys for cards, M6's unique numbers (cards, and
 > every other numbered thing),
-> M1 (one step for every card write), M8 (a drag writes one card), M10 (registrations), M18
+> M1 (one step for every card write), M2 (one set of card rules), M8 (a drag writes one card), M10 (registrations), M18
 > (the spec guard) and M9 (the AutoMapper rule). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
@@ -179,9 +179,9 @@ check that every public write method on the service goes through the step.
   lines each. The rules it lost are the 250 lines of `CardChanges`. It still has sixteen
   constructor dependencies, since reading and enriching cards did not move.
 
-**Still open:** an import and a sprint's carryover do not go through the step (M2).
+An import and a sprint's carryover use the same rules: see M2.
 
-#### M2. A card's rules are implemented two or three times (medium)
+#### M2. A card's rules are implemented two or three times (medium) - done
 
 - `TaskImportService` has its own `ApplyCompletion`, `RecordSprintScopeAsync` and `NewCard`,
   parallel to `CardService`'s. The two `ApplyCompletion` bodies are identical.
@@ -191,6 +191,25 @@ check that every public write method on the service goes through the step.
 **Recommendation.** Move the rules a card obeys (completion follows state, scope events for
 active sprints, numbering) to one place that all three callers use. M1's step is the natural
 home.
+
+**Done.** `CardChanges` holds each rule once, and all three callers use it.
+
+- **Sprint completion goes through the step.** Each unfinished card is handed over as any
+  changed card is, so a plugin's `Updated` hook hears of it. No scope change is recorded,
+  and not because the path is special: the sprint is already inactive, and the rule only
+  records active ones. The whole completion is one transaction.
+- **The import uses the shared completion and scope rules**, and its own copies are gone.
+  Numbering and rank were already shared (M6, M8). The whole import is one transaction, so
+  a file that fails at its last step leaves nothing in the project.
+- **The import still tells no plugin and rolls up no container**, as before. It carries the
+  plugin's own stored data in the file, and a `Created` hook that sets a value (Triage's
+  deadline) would overwrite what was imported. Whether it should is a decision, listed
+  below. The SDK docs now state the exception.
+- **Tested.** Completion tells a recording hook about the card handed back and records no
+  scope event. On PostgreSQL, through a connection set up as the deployed one is: an import
+  lands with its references and its scope event, an import whose scope event cannot be
+  saved leaves no card, and a completion hands back what is unfinished. Removing the
+  import's transaction, or saving the carried cards around the step, each fails a test.
 
 #### M3. Two plugin event mechanisms, raised from five places (medium)
 
@@ -304,8 +323,9 @@ container that closed or reopened are saved together, or not at all.
 
 **Still open under this finding:**
 
-- **Operations that are not card writes.** Completing a sprint and importing a file each
-  save several times (M2 covers both). The other services mostly save once per operation.
+- **Operations that are not card writes.** Completing a sprint and importing a file are each
+  one transaction too (M2). The other services mostly save once per operation, and were
+  left as they are.
 
 #### M7. The data model has few indexes and fewer foreign keys (medium) - partly done
 
@@ -903,5 +923,7 @@ and ranking (M8) are done.
 
 1. ~~Should `Updated` fire on every card write path (M1)?~~ Yes, decided 2026-11-14, and built.
 2. ~~Finish the AutoMapper rule or narrow it (M9)?~~ Finished, 2026-11-14.
-3. **Which comes first after the two requested items:** the "card changed" step (5), or the
-   editor and its conflict check (6)?
+3. ~~Which comes first after the two requested items: the "card changed" step (5), or the
+   editor and its conflict check (6)?~~ The step is built (M1).
+4. **Should an import tell plugins and roll up containers** (M2)? It does neither today. It
+   would need a way for a hook to see that the card arrived with its data already set.

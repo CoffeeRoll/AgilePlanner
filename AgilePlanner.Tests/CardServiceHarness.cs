@@ -34,9 +34,7 @@ internal static class CardServiceHarness
         var sprints = new SprintRepository(db);
         var types = new CardTypeCatalog(new CardTypeDefinitionRepository(db), cards, graph, TestMapper.Instance);
         var gate = new PluginGate(db);
-        var changes = new CardChanges(
-            cards, sprints, scopeEvents ?? new SprintScopeEventRepository(db), types, hooks ?? [], gate,
-            NullLogger<CardChanges>.Instance);
+        var changes = Changes(db, hooks, scopeEvents);
         return new CardService(
             cards,
             new CommentRepository(db),
@@ -55,5 +53,23 @@ internal static class CardServiceHarness
             gate,
             TestMapper.Instance,
             NullLogger<CardService>.Instance);
+    }
+
+    /// <summary>
+    /// The step every card write ends with, for a service other than the card service that
+    /// writes cards too: completing a sprint, importing a file.
+    /// </summary>
+    internal static CardChanges Changes(
+        ApplicationDbContext db,
+        ICardLifecycleHook[]? hooks = null,
+        ISprintScopeEventRepository? scopeEvents = null)
+    {
+        var cards = new CardRepository(db);
+        var types = new CardTypeCatalog(
+            new CardTypeDefinitionRepository(db), cards, new ProjectGraphCache(new ProjectRepository(db)),
+            TestMapper.Instance);
+        return new CardChanges(
+            cards, new SprintRepository(db), scopeEvents ?? new SprintScopeEventRepository(db), types,
+            hooks ?? [], new PluginGate(db), NullLogger<CardChanges>.Instance);
     }
 }

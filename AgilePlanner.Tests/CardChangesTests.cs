@@ -29,7 +29,7 @@ public class CardChangesTests : IDisposable
     private const long SprintId = 40;
 
     private readonly ApplicationDbContext _db = InMemoryDb.NewContext(Guid.NewGuid().ToString());
-    private readonly Recorder _plugin = new();
+    private readonly RecordingCardHook _plugin = new();
     private readonly ICardService _service;
 
     public CardChangesTests()
@@ -324,28 +324,5 @@ public class CardChangesTests : IDisposable
     {
         (await _db.Sprints.SingleAsync(s => s.Id == SprintId, Cancel)).IsActive = true;
         await _db.SaveChangesAsync(Cancel);
-    }
-
-    /// <summary>
-    /// A plugin's hook that writes down what it is told.
-    /// </summary>
-    private sealed class Recorder : ICardLifecycleHook
-    {
-        public string Key => "recorder";
-
-        public List<(CardLifecycleEvent Event, long CardId, string State)> Seen { get; } = [];
-
-        public IReadOnlyDictionary<string, object?>? Returns { get; set; }
-
-        public bool Throws { get; set; }
-
-        public Task<IReadOnlyDictionary<string, object?>?> OnCardEventAsync(
-            CardLifecycleEvent lifecycleEvent, CardSnapshot card, CancellationToken ct)
-        {
-            Seen.Add((lifecycleEvent, card.Id, card.State));
-            return Throws
-                ? throw new InvalidOperationException("A plugin that fails.")
-                : Task.FromResult(Returns);
-        }
     }
 }

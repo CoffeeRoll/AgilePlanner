@@ -253,10 +253,11 @@ tells every registered hook (gated per project).
 
 **When each event is raised.** `Created` for a card made through the API or by a plugin; `Updated` for every later write to
 it, whichever screen or call made it (the editor's save, a board drag, a reorder, a change of
-state, flags, dates, assignee, sprint, epic or parent, and coming back from the archive);
-`Deleted` when it is archived or removed. A container that closes or reopens because of its
-children is itself updated, so the hook hears of that too. Two bulk paths raise nothing: a
-file import, and a completed sprint handing its unfinished cards back to the backlog.
+state, flags, dates, assignee, sprint, epic or parent, coming back from the archive, and being
+handed back to the backlog when its sprint completes); `Deleted` when it is archived or
+removed. A container that closes or reopens because of its children is itself updated, so
+the hook hears of that too. A file import raises nothing: it carries the plugin's own stored
+data with it.
 
 Every write to a card ends in one step in core (`CardChanges`), and that step is what raises
 these, so a new way of changing a card cannot leave the hook out. `Created` and `Deleted` are

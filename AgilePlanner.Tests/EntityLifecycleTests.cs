@@ -59,6 +59,8 @@ public class EntityLifecycleTests : IDisposable
         new SprintRepository(_db),
         new CardRepository(_db),
         new SprintScopeEventRepository(_db),
+        CardServiceHarness.Changes(_db),
+        new PlannerTransaction(_db),
         Dispatcher(hooks),
         TestMapper.Instance,
         NullLogger<SprintService>.Instance);

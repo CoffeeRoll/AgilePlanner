@@ -1,4 +1,3 @@
-using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -16,8 +15,8 @@ namespace AgilePlanner.Tests;
 /// With retries configured, EF Core refuses a transaction that is started the plain way, so a
 /// test through a plain context would pass while every write in production failed.
 ///
-/// The failure is made by a store of sprint scope events that cannot save. It is the first thing
-/// an operation writes after the card itself, so it is where a half-saved operation would show.
+/// The failure is made by a store of sprint scope events that cannot save
+/// (<see cref="UnsavableScopeEvents"/>).
 /// </remarks>
 public class CardTransactionPostgresTests
 {
@@ -47,9 +46,9 @@ public class CardTransactionPostgresTests
     {
         await using var database = await SeededAsync();
         await using var request = database.NewRetryingContext();
-        var service = CardServiceHarness.Build(request, scopeEvents: new CannotSave());
+        var service = CardServiceHarness.Build(request, scopeEvents: new UnsavableScopeEvents());
 
-        await Assert.ThrowsAsync<StoreDown>(() => service.AddAsync(Create("Planned", SprintId), "admin"));
+        await Assert.ThrowsAsync<UnsavableScopeEvents.StoreDown>(() => service.AddAsync(Create("Planned", SprintId), "admin"));
 
         await using var check = database.NewContext();
         Assert.Empty(await check.Cards.ToListAsync(Cancel));
@@ -67,8 +66,8 @@ public class CardTransactionPostgresTests
 
         await using (var request = database.NewRetryingContext())
         {
-            var service = CardServiceHarness.Build(request, scopeEvents: new CannotSave());
-            await Assert.ThrowsAsync<StoreDown>(() => service.AssignToSprintAsync(cardId, SprintId));
+            var service = CardServiceHarness.Build(request, scopeEvents: new UnsavableScopeEvents());
+            await Assert.ThrowsAsync<UnsavableScopeEvents.StoreDown>(() => service.AssignToSprintAsync(cardId, SprintId));
         }
 
         await using var check = database.NewContext();
@@ -97,8 +96,8 @@ public class CardTransactionPostgresTests
 
         await using (var request = database.NewRetryingContext())
         {
-            var service = CardServiceHarness.Build(request, scopeEvents: new CannotSave());
-            await Assert.ThrowsAsync<StoreDown>(() => service.DeleteAsync(1));
+            var service = CardServiceHarness.Build(request, scopeEvents: new UnsavableScopeEvents());
+            await Assert.ThrowsAsync<UnsavableScopeEvents.StoreDown>(() => service.DeleteAsync(1));
         }
 
         await using var check = database.NewContext();
@@ -150,21 +149,4 @@ public class CardTransactionPostgresTests
         CreatedAt = DateTime.UtcNow,
         UpdatedAt = DateTime.UtcNow,
     };
-
-    /// <summary>
-    /// The failure these tests cause. A type of its own, so that a test expecting it cannot be
-    /// satisfied by some other failure, such as a transaction that could not be started.
-    /// </summary>
-    private sealed class StoreDown() : Exception("The scope event could not be saved.");
-
-    /// <summary>
-    /// A store of sprint scope events that fails on every save.
-    /// </summary>
-    private sealed class CannotSave : ISprintScopeEventRepository
-    {
-        public Task AddAsync(SprintScopeEvent scopeEvent) => throw new StoreDown();
-
-        public Task<IReadOnlyList<SprintScopeEvent>> GetBySprintAsync(long sprintId) =>
-            Task.FromResult<IReadOnlyList<SprintScopeEvent>>([]);
-    }
 }

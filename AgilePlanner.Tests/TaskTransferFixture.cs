@@ -1,4 +1,5 @@
 using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
@@ -241,20 +242,36 @@ internal sealed class TaskTransferFixture : IDisposable
         PluginState(),
         TestMapper.Instance);
 
-    internal TaskImportService Import() => new(
-        new CardRepository(Db),
-        new ProjectRepository(Db),
-        new SprintRepository(Db),
-        new SprintScopeEventRepository(Db),
-        new CommentRepository(Db),
-        new CardLinkRepository(Db),
-        new LinkTypeRepository(Db),
-        new WorkflowStateRepository(Db),
-        new MembershipRepository(Db),
-        new UserRepository(Db),
-        new ResourceRepository(Db),
-        Catalog(),
-        PluginState(),
+    internal TaskImportService Import() => ImportOn(Db, _contributors);
+
+    /// <summary>
+    /// The import service over any database, for a test that needs a real one.
+    /// </summary>
+    /// <param name="db">The database to import into.</param>
+    /// <param name="contributors">The plugins whose card fields are installed there.</param>
+    /// <param name="scopeEvents">Where sprint scope changes are recorded, for a test that needs that to fail.</param>
+    internal static TaskImportService ImportOn(
+        ApplicationDbContext db,
+        IReadOnlyList<ICardFieldContributor>? contributors = null,
+        ISprintScopeEventRepository? scopeEvents = null) => new(
+        new CardRepository(db),
+        new ProjectRepository(db),
+        new SprintRepository(db),
+        CardServiceHarness.Changes(db, scopeEvents: scopeEvents),
+        new PlannerTransaction(db),
+        new CommentRepository(db),
+        new CardLinkRepository(db),
+        new LinkTypeRepository(db),
+        new WorkflowStateRepository(db),
+        new MembershipRepository(db),
+        new UserRepository(db),
+        new ResourceRepository(db),
+        new CardTypeCatalog(
+            new CardTypeDefinitionRepository(db),
+            new CardRepository(db),
+            new ProjectGraphCache(new ProjectRepository(db)),
+            TestMapper.Instance),
+        new PluginStateCatalog(contributors ?? [], new PluginGate(db)),
         TestMapper.Instance,
         NullLogger<TaskImportService>.Instance);
 

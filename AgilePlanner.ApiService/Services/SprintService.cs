@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.PluginSdk;
@@ -17,6 +18,8 @@ public class SprintService(
     ISprintRepository _sprintRepository,
     ICardRepository _cardRepository,
     ISprintScopeEventRepository _scopeEvents,
+    CardChanges _cardChanges,
+    PlannerTransaction _transaction,
     EntityLifecycle _lifecycle,
     IMapper _mapper,
     ILogger<SprintService> _logger) : ISprintService
@@ -34,28 +37,41 @@ public class SprintService(
     /// </summary>
     public async Task<SprintDto?> CompleteAsync(long id)
     {
-        var sprint = await _sprintRepository.GetByIdAsync(id);
+        // One transaction: the sprint is not left completed with half its unfinished work still
+        // on it.
+        var sprint = await _transaction.RunAsync(async () =>
+        {
+            var completing = await _sprintRepository.GetByIdAsync(id);
+            if (completing is null)
+            {
+                return null;
+            }
+
+            var cards = await _cardRepository.GetBySprintAsync(id);
+            completing.CommittedPoints = cards.Sum(c => c.StoryPoints ?? 0);
+            completing.Status = SprintStatus.Completed;
+            completing.IsActive = false;
+            completing.CompletedAt = DateTime.UtcNow;
+            completing.UpdatedAt = DateTime.UtcNow;
+            await _sprintRepository.UpdateAsync(completing);
+
+            // Each unfinished card changes as any card does, so plugins hear of it. No scope
+            // change is recorded, because the sprint is no longer active: handing work back at
+            // the end is not what the scope report is for.
+            foreach (var card in cards.Where(c => c.CompletedAt is null))
+            {
+                var before = CardFacts.Of(card);
+                card.SprintId = null;
+                card.ColumnId = null;
+                card.SwimlaneId = null;
+                await _cardChanges.SaveAsync(card, before);
+            }
+            return completing;
+        });
         if (sprint is null)
         {
             return null;
         }
-
-        var cards = await _cardRepository.GetBySprintAsync(id);
-        sprint.CommittedPoints = cards.Sum(c => c.StoryPoints ?? 0);
-        sprint.Status = SprintStatus.Completed;
-        sprint.IsActive = false;
-        sprint.CompletedAt = DateTime.UtcNow;
-        sprint.UpdatedAt = DateTime.UtcNow;
-        await _sprintRepository.UpdateAsync(sprint);
-
-        foreach (var card in cards.Where(c => c.CompletedAt is null))
-        {
-            card.SprintId = null;
-            card.ColumnId = null;
-            card.SwimlaneId = null;
-            card.UpdatedAt = DateTime.UtcNow;
-        }
-        await _cardRepository.SaveChangesAsync();
 
         _logger.LogInformation("Completed sprint {SprintId} ({Points} pts committed)", id, sprint.CommittedPoints);
 

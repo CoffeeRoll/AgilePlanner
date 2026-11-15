@@ -65,8 +65,9 @@ public sealed class CardSnapshot
 /// <item>
 /// <see cref="CardLifecycleEvent.Updated"/>: any later write to the card, whichever screen or
 /// call made it: the editor's save, a board drag, a reorder, a change of state, flags, dates,
-/// assignee, sprint, epic or parent, and coming back from the archive. A container that closes
-/// or reopens because of its children is itself updated, and raises this too. Raised just
+/// assignee, sprint, epic or parent, coming back from the archive, and being handed back to
+/// the backlog when its sprint completes. A container that closes or reopens because of its
+/// children is itself updated, and raises this too. Raised just
 /// before the save, so that what the hook returns is stored by it; the snapshot is the card
 /// as it is about to be saved.
 /// </item>
@@ -76,8 +77,7 @@ public sealed class CardSnapshot
 /// </item>
 /// </list>
 /// <para>
-/// Two bulk paths raise nothing: a file import, which carries the plugin's own stored data
-/// with it, and a completed sprint handing its unfinished cards back to the backlog.
+/// A file import raises nothing: it carries the plugin's own stored data with it.
 /// </para>
 /// </remarks>
 public interface ICardLifecycleHook
