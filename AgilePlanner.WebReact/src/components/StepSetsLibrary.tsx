@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -274,12 +275,12 @@ function SetEditorDialog({
   const [name, setName] = useState("");
   const [steps, setSteps] = useState<DraftStep[]>([]);
 
-  useEffect(() => {
+  useAdjustOnChange([open, set], () => {
     if (open) {
       setName(set?.name ?? "");
       setSteps(set ? parseSetSteps(set.stepsJson) : []);
     }
-  }, [open, set]);
+  });
 
   const save = () => {
     const stepsJson = serializeSteps(steps);

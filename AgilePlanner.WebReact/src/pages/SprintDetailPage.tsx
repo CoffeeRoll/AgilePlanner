@@ -34,7 +34,7 @@ import WorkItemBrowser from "../components/WorkItemBrowser";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
 import EditSprintDialog from "../components/EditSprintDialog";
-import { statusChip } from "./SprintsPage";
+import SprintStatusChip from "../components/SprintStatusChip";
 import { daysLeftLabel } from "../sprintBrowse";
 import SlotHost from "../components/SlotHost";
 import { CoreSlots, type SprintSlotContext } from "../plugin-sdk/coreSlots";
@@ -175,7 +175,7 @@ export default function SprintDetailPage() {
             <Typography variant="h4" sx={{ overflowWrap: "anywhere" }}>
               {sprint.name}
             </Typography>
-            {statusChip(sprint)}
+            <SprintStatusChip sprint={sprint} />
             {daysLeft && (
               <Typography variant="caption" sx={{
                 color: "text.secondary"

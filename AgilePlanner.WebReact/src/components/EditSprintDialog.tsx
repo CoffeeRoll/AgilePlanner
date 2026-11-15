@@ -16,8 +16,8 @@ import { addDays, toIso } from "./timeline/dates";
 import { apiErrorMessage } from "../apiError";
 
 // The reader's calendar day, not UTC's: toISOString() alone is already tomorrow by evening in the US.
-export const todayIso = () => toIso(new Date()).slice(0, 10);
-export const twoWeeksIso = () => toIso(addDays(new Date(), 14)).slice(0, 10);
+const todayIso = () => toIso(new Date()).slice(0, 10);
+const twoWeeksIso = () => toIso(addDays(new Date(), 14)).slice(0, 10);
 
 interface Props {
   sprint: SprintDto;

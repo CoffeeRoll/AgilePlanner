@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Box, Typography } from "@mui/material";
 import ReactMarkdown from "react-markdown";
 import { useTranslation } from "react-i18next";import remarkGfm from "remark-gfm";
@@ -15,8 +15,9 @@ import { apiErrorMessage } from "../apiError";
 function MermaidDiagram({ code }: { code: string }) {
   const { t } = useTranslation();  const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Mermaid needs a unique element id per render.
-  const idRef = useRef(`mermaid-${Math.random().toString(36).slice(2)}`);
+  // Mermaid needs an element id of its own for each diagram, and one that is a plain CSS
+  // identifier: React's id carries punctuation, which is dropped.
+  const id = `mermaid-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -24,14 +25,14 @@ function MermaidDiagram({ code }: { code: string }) {
       try {
         const mermaid = (await import("mermaid")).default;
         mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral" });
-        const { svg: rendered } = await mermaid.render(idRef.current, code);
+        const { svg: rendered } = await mermaid.render(id, code);
         if (!cancelled) {
           setSvg(rendered);
           setError(null);
         }
       } catch (e) {
         // Mermaid can leave a failed render element behind; clean it up.
-        document.getElementById(idRef.current)?.remove();
+        document.getElementById(id)?.remove();
         if (!cancelled) {
           setError(apiErrorMessage(e, t("common.markdown.diagramFailed")));
         }
@@ -40,7 +41,7 @@ function MermaidDiagram({ code }: { code: string }) {
     return () => {
       cancelled = true;
     };
-  }, [code, t]);
+  }, [code, t, id]);
 
   if (error) {
     return (

@@ -128,12 +128,10 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
 
   // Start-collapsed mode: once the groups first arrive, collapse them all (later additions
   // stay expanded so a just-created group is visible).
-  useEffect(() => {
-    if (!collapseInitialized && groups.length > 0) {
-      setCollapsed(new Set(groups.filter((g) => g.children.length > 0).map((g) => g.item.id)));
-      setCollapseInitialized(true);
-    }
-  }, [collapseInitialized, groups]);
+  if (!collapseInitialized && groups.length > 0) {
+    setCollapsed(new Set(groups.filter((g) => g.children.length > 0).map((g) => g.item.id)));
+    setCollapseInitialized(true);
+  }
 
   // The bar for an item: missing one date -> single-day bar on the other; the in-flight drag
   // is applied live so the bar follows the cursor in whole-day steps.

@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -66,7 +67,8 @@ import { pluginOptionText, pluginText } from "../pluginText";
 import { useDebounced } from "../hooks/useDebounced";
 import MarkdownView from "./MarkdownView";
 import ReferencesPanel from "./ReferencesPanel";
-import PriorityIcon, { PRIORITIES, priorityLabel } from "./PriorityIcon";
+import PriorityIcon from "./PriorityIcon";
+import { PRIORITIES, priorityLabel } from "../priorities";
 import UserAvatar from "./UserAvatar";
 import { formatMinutes, parseDuration } from "../time";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
@@ -149,7 +151,7 @@ const EPIC_COLORS = [
 /** Types that carry their OWN color; everything else is colored by its type, so offering a
  * picker there would just break that consistency. */
 const COLORABLE_TYPES: CardType[] = [CardType.Epic, CardType.ProgramEpic, CardType.Milestone];
-export const isColorable = (t: CardType) => COLORABLE_TYPES.includes(t);
+const isColorable = (t: CardType) => COLORABLE_TYPES.includes(t);
 
 /** Container types whose CHANGE would strand the children hanging off them (an epic's tasks,
  * a Program Epic's epics), so their type is fixed once created - only the color is editable.
@@ -334,9 +336,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   // In-dialog navigation: clicking a linked item views that ticket; back returns to the
   // card the dialog was opened with.
   const [override, setOverride] = useState<CardDto | null>(null);
-  useEffect(() => {
+  useAdjustOnChange([card?.id], () => {
     setOverride(null);
-  }, [card?.id]);
+  });
   const active = override ?? card;
 
   const { data: comments = [] } = useGetCommentsQuery(active?.id ?? 0, { skip: !active });
@@ -425,7 +427,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
 
-  useEffect(() => {
+  useAdjustOnChange([active?.id], () => {
     if (active) {
       setTitle(active.title);
       setDescription(active.description ?? "");
@@ -456,8 +458,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       setLinkError(null);
       setSaveError(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active?.id]);
+  });
 
   // The state dropdown offers the workflow for this card's (possibly re-selected) type.
   const { data: workflow = [] } = useGetWorkflowQuery(

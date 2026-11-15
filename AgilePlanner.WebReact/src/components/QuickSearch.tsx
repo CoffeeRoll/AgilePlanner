@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";import {
   Box,
@@ -31,7 +31,7 @@ export default function QuickSearch() {
   const { t } = useTranslation();  const [term, setTerm] = useState("");
   const [focused, setFocused] = useState(false);
   const [selected, setSelected] = useState<CardDto | null>(null);
-  const anchorRef = useRef<HTMLDivElement | null>(null);
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
 
   const debounced = useDebounced(term);
   const active = debounced.trim().length >= 2;
@@ -54,7 +54,7 @@ export default function QuickSearch() {
 
   return (
     <ClickAwayListener onClickAway={() => setFocused(false)}>
-      <Box ref={anchorRef} sx={{ width: { xs: 180, sm: 320, md: 420 } }}>
+      <Box ref={setAnchor} sx={{ width: { xs: 180, sm: 320, md: 420 } }}>
         <TextField
           size="small"
           fullWidth
@@ -91,8 +91,8 @@ export default function QuickSearch() {
             "& input::placeholder": { color: "inherit", opacity: 0.7 },
           }}
         />
-        <Popper open={open} anchorEl={anchorRef.current} placement="bottom-start" sx={{ zIndex: (t) => t.zIndex.modal }}>
-          <Paper elevation={6} sx={{ width: anchorRef.current?.clientWidth ?? 420, mt: 0.5, overflow: "hidden" }}>
+        <Popper open={open} anchorEl={anchor} placement="bottom-start" sx={{ zIndex: (t) => t.zIndex.modal }}>
+          <Paper elevation={6} sx={{ width: anchor?.clientWidth ?? 420, mt: 0.5, overflow: "hidden" }}>
             <List dense disablePadding>
               {results.map((c) => (
                 <ListItemButton key={c.id} onClick={() => pick(c)}>

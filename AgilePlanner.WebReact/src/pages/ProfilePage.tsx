@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import {
   Alert,
   Box,
@@ -58,13 +59,13 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
+  useAdjustOnChange([me], () => {
     if (me) {
       setFirstName(me.firstName ?? "");
       setLastName(me.lastName ?? "");
       setImage(me.profileImageUrl ?? null);
     }
-  }, [me]);
+  });
 
   // Save enables only on real changes; it disabling again after a save signals success.
   const dirty =

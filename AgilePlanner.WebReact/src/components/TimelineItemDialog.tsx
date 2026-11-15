@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -68,14 +69,14 @@ export default function TimelineItemDialog({
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
-  useEffect(() => {
+  useAdjustOnChange([card, createType], () => {
     setTitle(card?.title ?? "");
     setStartDate(card?.startDate ? card.startDate.slice(0, 10) : "");
     setDueDate(card?.dueDate ? card.dueDate.slice(0, 10) : "");
     setProgramEpicId(card?.programEpicId != null ? String(card.programEpicId) : "");
     setError(null);
     setConfirmingDelete(false);
-  }, [card, createType]);
+  });
 
   const readOnly = !canEdit;
 

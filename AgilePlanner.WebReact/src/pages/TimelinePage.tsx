@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { Trans, useTranslation } from "react-i18next";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import {
@@ -75,10 +76,10 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
   // Row order: the project's own card order, or by planned start like a program timeline.
   // Display-only and remembered per project - nothing is written back to the server.
   const [order, setOrderState] = useState<TimelineOrder>("default");
-  useEffect(() => {
+  useAdjustOnChange([project.id], () => {
     const stored = readPref(prefKeys.timelineOrder(project.id));
     setOrderState(stored === "startDate" ? "startDate" : "default");
-  }, [project.id]);
+  });
   const setOrder = (v: TimelineOrder) => {
     setOrderState(v);
     writePref(prefKeys.timelineOrder(project.id), v);
@@ -121,7 +122,6 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
       loose: byOrder(tasks.filter((t) => t.epicId == null).map((t) => toItem(t))),
       milestones: cards.filter((c) => c.type === CardType.Milestone).map((c) => toItem(c)),
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cards, order]);
 
   if (!features.gantt) {

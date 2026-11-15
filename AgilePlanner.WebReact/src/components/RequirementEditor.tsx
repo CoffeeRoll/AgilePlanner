@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useTranslation } from "react-i18next";
 import {
   Button,
@@ -53,11 +54,11 @@ export default function RequirementEditor({
   const [mode, setMode] = useState<string>(requirement.body.trim() || !canEdit ? "preview" : "write");
 
   // Server-confirmed updates (e.g. after save) re-sync the form.
-  useEffect(() => {
+  useAdjustOnChange([requirement.title, requirement.body, requirement.status], () => {
     setTitle(requirement.title);
     setBody(requirement.body);
     setStatus(requirement.status);
-  }, [requirement.title, requirement.body, requirement.status]);
+  });
 
   const dirty = title !== requirement.title || body !== requirement.body || status !== requirement.status;
 
@@ -75,9 +76,9 @@ export default function RequirementEditor({
 
   // A newly available preferred view (e.g. the wiki page once linked) becomes the default,
   // unless the user is actively writing.
-  useEffect(() => {
+  useAdjustOnChange([preferredTabId], () => {
     if (preferredTabId) setMode((m) => (m === "write" ? m : preferredTabId));
-  }, [preferredTabId]);
+  });
 
   const activeTab = mode !== "write" && mode !== "preview" ? visibleTabs.find((tab) => tab.id === mode) : undefined;
 

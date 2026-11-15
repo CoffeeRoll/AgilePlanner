@@ -6,7 +6,7 @@
 > **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
 > advisories), M7's indexes and its foreign keys for cards, M6's unique numbers (cards, and
 > every other numbered thing),
-> M1 (one step for every card write), M2 (one set of card rules), M3 for cards (one place
+> M1 (one step for every card write), M2 (one set of card rules), M12 (no lint warnings), M3 for cards (one place
 > that raises their events), M4 in part (one base for every listing), M5 (a stale editor's
 > save is refused), M8 (a drag writes one card), M10 (registrations), M18
 > (the spec guard) and M9 (the AutoMapper rule). A finding's heading says when it is
@@ -612,7 +612,7 @@ test, as `searchQuery.ts` is: card to form, form to request, and "is it dirty" a
 of the form with card-to-form. The component then holds one piece of state, and a new field is
 one line in each function, with a test that a field in the form is also in the other two.
 
-#### M12. Derived state is synchronized in effects (medium)
+#### M12. Derived state is synchronized in effects (medium) - done
 
 ESLint reports 46 warnings in 26 files. 26 of them are `react-hooks/set-state-in-effect`: state
 copied from props or query results inside an effect, the pattern behind M11's stale form. The
@@ -621,6 +621,29 @@ dependency lists (4).
 
 **Recommendation.** Clear them file by file. Most become a value computed during render, or
 state reset by a `key`. Then make lint part of CI (M15), so that the count stays at zero.
+
+**Done.** ESLint reports nothing, and `npm run lint` now fails on a single warning, locally
+and on CI.
+
+- **State that follows a prop is adjusted while rendering.** Each of the 26 effects copied a
+  prop or a query result into state after the component had already been drawn with the
+  old one. They now use React's documented pattern for that, through one small hook,
+  `useAdjustOnChange`, which runs the same code on the same changes before anything is
+  drawn. Writing to storage and registering the service worker stay in effects, since
+  they reach outside the component. Two that only ever ran once, guarded by state, are now
+  plain checks in the render.
+- **The hook's one hazard is stated and tested.** A dependency rebuilt on every render
+  would adjust without end. Every one of the 26 was checked to be a prop, a primitive, a
+  query result or a memoized value; a test shows that React stops a rebuilt one with an
+  error rather than hanging.
+- **The rest:** helpers moved out of the files that export a component (priorities, an
+  epic's dates, a sprint's status chip); the quick search's popup anchors on its element in
+  state rather than reading a ref while rendering; the requirement page listens for an
+  unload only while it has unsaved edits; a diagram's element id is React's own rather
+  than a random number drawn while rendering; four dependency lists are memoized on what
+  they read.
+- **Checked by** the typecheck, the 472 web tests and the build. The pages themselves are
+  checked on the dev cluster (M17).
 
 #### M13. Pages that are one large component (low)
 
@@ -665,8 +688,8 @@ boundary test, the contract check) runs only when somebody remembers to run it.
 - **Server.** Build, then `dotnet test`, with a PostgreSQL service, so the 125 search cases
   that skip on a developer's machine run here: 1,361 tests, with 9 skipped for want of a plugin
   feed.
-- **Web client.** Install, typecheck, tests, lint, production build. Lint passes with its 46
-  warnings (M12); once they are cleared it can refuse new ones.
+- **Web client.** Install, typecheck, tests, lint, production build. Lint refuses any warning
+  since M12 cleared the 46 there were.
 - **Rehearsed before it was pushed.** Both jobs were run in Linux containers from a clean copy
   of the branch, with no sibling repositories, and passed.
 
@@ -998,9 +1021,8 @@ Small means a day or less, medium a few days, large a week or more.
 | 9 | An end-to-end suite (M17) | Medium | Makes pages checkable without the cluster |
 | 10 | Saved searches, then notifications (F7, F6) | Large | The next features people will ask for |
 
-Lint cleanup (M12) and the single card listing path (M4) fit between these as each area is
-next touched. The AutoMapper sweep (M9), registration validation (M10), the spec guard (M18)
-and ranking (M8) are done.
+The lint cleanup (M12), the shared base for card listings (M4), the AutoMapper sweep (M9),
+registration validation (M10), the spec guard (M18) and ranking (M8) are done.
 
 ## Decisions needed
 

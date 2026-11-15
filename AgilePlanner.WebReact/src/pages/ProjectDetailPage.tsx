@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { Link as RouterLink, Navigate, useParams } from "react-router-dom";
 import {
   Alert,
@@ -62,6 +63,11 @@ import { apiErrorMessage } from "../apiError";
  * changes. */
 type PanelId = "backlog" | "sprints" | "epics";
 
+/** The columns a project can show. Constants, so the choice keeps its identity between
+ * renders; nothing changes them in place. */
+const PANELS_WITH_EPICS: readonly PanelId[] = ["backlog", "sprints", "epics"];
+const PANELS_WITHOUT_EPICS: readonly PanelId[] = ["backlog", "sprints"];
+
 /** Column label; the grouping column reads "Boards" when the project plans dateless boards. */
 function panelLabel(id: PanelId, usesSprints: boolean): string {
   if (id === "backlog") return i18n.t("planning.panels.backlog");
@@ -92,23 +98,16 @@ export default function ProjectDetailPage() {
 
   // ---- Configurable layout: pick two or three columns, remembered per project. The grouping
   // column is "Sprints" or "Boards" depending on the project, but always the same panel.
-  const available = useMemo<PanelId[]>(
-    () => [
-      "backlog" as PanelId,
-      "sprints" as PanelId,
-      ...(features.epics ? ["epics" as PanelId] : []),
-    ],
-    [features.epics],
-  );
+  const available = features.epics ? PANELS_WITH_EPICS : PANELS_WITHOUT_EPICS;
 
   const [panels, setPanels] = useState<PanelId[]>([]);
-  useEffect(() => {
+  useAdjustOnChange([projectId, available], () => {
     // Array-checked as well as parse-checked: the stored value is whatever JSON was there, and a
     // non-array would reach .filter and throw from an effect on the project's main page.
     const raw = readJsonPref<PanelId[]>(prefKeys.planningPanels(projectId), []);
     const stored = (Array.isArray(raw) ? raw : []).filter((p) => available.includes(p));
     setPanels(stored.length >= Math.min(2, available.length) ? stored : available.slice(0, 2));
-  }, [projectId, available]);
+  });
 
   const visible = panels.length > 0 ? panels : available.slice(0, 2);
 
@@ -129,10 +128,10 @@ export default function ProjectDetailPage() {
 
   // Hide completed tasks from all three columns; on by default, remembered per project.
   const [hideCompleted, setHideCompletedState] = useState(true);
-  useEffect(() => {
+  useAdjustOnChange([projectId], () => {
     const stored = readPref(prefKeys.planningHideCompleted(projectId));
     setHideCompletedState(stored == null ? true : stored === "1");
-  }, [projectId]);
+  });
   const setHideCompleted = (v: boolean) => {
     setHideCompletedState(v);
     writePref(prefKeys.planningHideCompleted(projectId), v ? "1" : "0");
@@ -141,10 +140,10 @@ export default function ProjectDetailPage() {
   // Display-only ordering for every bucket in all three columns. Purely client-side: the
   // server's manual rank is untouched, so "Default" always restores the planned order.
   const [sort, setSortState] = useState<CardSort>("default");
-  useEffect(() => {
+  useAdjustOnChange([projectId], () => {
     const stored = readPref(prefKeys.planningSort(projectId));
     setSortState(isCardSort(stored) ? stored : "default");
-  }, [projectId]);
+  });
   const setSort = (v: CardSort) => {
     setSortState(v);
     writePref(prefKeys.planningSort(projectId), v);
@@ -166,10 +165,10 @@ export default function ProjectDetailPage() {
   // explicit expansions (reset when switching projects).
   const [expandedSprints, setExpandedSprints] = useState<Set<number>>(new Set());
   const [expandedEpics, setExpandedEpics] = useState<Set<number>>(new Set());
-  useEffect(() => {
+  useAdjustOnChange([projectId], () => {
     setExpandedSprints(new Set());
     setExpandedEpics(new Set());
-  }, [projectId]);
+  });
   const toggleIn = (set: Set<number>, id: number) => {
     const next = new Set(set);
     if (next.has(id)) next.delete(id);

@@ -22,7 +22,7 @@ import UserAvatar from "../components/UserAvatar";
 import WorkItemBrowser from "../components/WorkItemBrowser";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import { isEpicOverdue } from "../epicBrowse";
-import { epicDates } from "./EpicsPage";
+import { epicDates } from "../epicDates";
 
 /**
  * One epic, at its own URL - or, at `/epics/none`, the work belonging to no epic at all.
