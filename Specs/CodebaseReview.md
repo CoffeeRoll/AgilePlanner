@@ -8,7 +8,7 @@
 > every other numbered thing),
 > M1 (one step for every card write), M2 (one set of card rules), M12 (no lint warnings), M3 for cards (one place
 > that raises their events), M4 in part (one base for every listing), M5 (a stale editor's
-> save is refused), M8 (a drag writes one card), M10 (registrations), M18
+> save is refused), M11 (the card editor's form model), M8 (a drag writes one card), M10 (registrations), M18
 > (the spec guard) and M9 (the AutoMapper rule). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
@@ -588,7 +588,7 @@ reads as a table of contents.
 
 ### Frontend
 
-#### M11. The card editor writes its form out three times (high)
+#### M11. The card editor writes its form out three times (high) - done
 
 `components/CardEditorDialog.tsx` is 1,365 lines and holds 31 `useState` calls in one component.
 The card's fields appear in three hand-written lists:
@@ -611,6 +611,33 @@ Two further problems come from the same shape:
 test, as `searchQuery.ts` is: card to form, form to request, and "is it dirty" as the comparison
 of the form with card-to-form. The component then holds one piece of state, and a new field is
 one line in each function, with a test that a field in the form is also in the other two.
+
+**Done, as recommended.**
+
+- **`cardForm.ts` is the form.** `cardToForm`, `formIsDirty` and `formToRequest` are the whole
+  of how a card and its form relate, each a pure function with tests beside it. The reset,
+  the dirty check and the save body that were written out by hand in the component are gone.
+- **The guard is the one asked for.** A test changes each field of the form in turn and
+  checks both that the form counts as unsaved and that the save carries it, and another checks
+  that the test knows every field the form has. A field added to the form and forgotten in
+  either function fails, by name. Its first run caught that a task never keeps a color.
+- **One form, and the copy it was filled from.** The component holds the 17 fields as one
+  piece of state, beside the card they were filled from; its JSX is unchanged. Its state
+  hooks went from 31 to 18, the rest being what the dialog shows (a menu, a confirmation).
+- **A card read again now refreshes the form**, which it did not: the form followed only a
+  change of card. When the form holds no unsaved edits it follows the newer copy. When it
+  does, the edits are kept and the save is checked against the copy they were made on, so a
+  change made meanwhile is refused with M5's message rather than undone.
+- **After a save, the form is filled from what was saved.** An editor that stays open, on
+  the card page or in the poker room, can then save again: its next save is checked against
+  the copy it has just written, not the one it first loaded.
+- **Checked by** the 23 tests of the form, the typecheck, lint, the 495 web tests and the
+  build. The dialog itself is checked on the dev cluster (M17).
+
+**Not done: sending only the fields that changed.** The save still sends every field, which
+the server's update replaces. M5 makes that safe, since a save over a newer card is refused.
+Sending a patch instead would need a patch endpoint, and would let the editor keep the
+reader's edits on fields nobody else touched (F5).
 
 #### M12. Derived state is synchronized in effects (medium) - done
 
