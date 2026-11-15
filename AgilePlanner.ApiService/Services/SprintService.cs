@@ -21,9 +21,16 @@ public class SprintService(
     CardChanges _cardChanges,
     PlannerTransaction _transaction,
     EntityLifecycle _lifecycle,
+    IChangeOrigin _origin,
     IMapper _mapper,
     ILogger<SprintService> _logger) : ISprintService
 {
+    /// <summary>
+    /// Whoever is making this request, as an event names them: the person, or the plugin acting
+    /// with nobody present.
+    /// </summary>
+    private string Actor => _origin.UserName ?? _origin.PluginName ?? "system";
+
     public async Task<IReadOnlyList<SprintScopeEventDto>> GetScopeEventsAsync(long sprintId)
     {
         var events = await _scopeEvents.GetBySprintAsync(sprintId);
@@ -80,7 +87,7 @@ public class SprintService(
         // for a plugin to hear it (Specs/CodeQualityReview.md B1).
         await _lifecycle.RaiseAsync(
             EntityKinds.Sprint, sprint.Id, sprint.ProjectId, EntityLifecycleEvent.Transitioned,
-            actorName: sprint.CreatedByName, transition: "completed",
+            actorName: Actor, transition: "completed",
             details: new Dictionary<string, string?>
             {
                 ["name"] = sprint.Name,
@@ -178,7 +185,7 @@ public class SprintService(
 
         await _lifecycle.RaiseAsync(
             EntityKinds.Sprint, sprint.Id, sprint.ProjectId, EntityLifecycleEvent.Transitioned,
-            actorName: sprint.CreatedByName, transition: "activated",
+            actorName: Actor, transition: "activated",
             details: new Dictionary<string, string?> { ["name"] = sprint.Name });
 
         return _mapper.Map<SprintDto>(sprint);

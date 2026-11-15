@@ -23,10 +23,12 @@ internal static class CardServiceHarness
     /// <param name="db">The database the service reads and writes.</param>
     /// <param name="hooks">Plugin hooks to tell of card changes. None, unless a test is about them.</param>
     /// <param name="scopeEvents">Where sprint scope changes are recorded, for a test that needs that to fail.</param>
+    /// <param name="entityHooks">Hooks that observe every kind of thing, cards among them.</param>
     internal static CardService Build(
         ApplicationDbContext db,
         ICardLifecycleHook[]? hooks = null,
-        ISprintScopeEventRepository? scopeEvents = null)
+        ISprintScopeEventRepository? scopeEvents = null,
+        IEntityLifecycleHook[]? entityHooks = null)
     {
         var projects = new ProjectRepository(db);
         var graph = new ProjectGraphCache(projects);
@@ -34,7 +36,7 @@ internal static class CardServiceHarness
         var sprints = new SprintRepository(db);
         var types = new CardTypeCatalog(new CardTypeDefinitionRepository(db), cards, graph, TestMapper.Instance);
         var gate = new PluginGate(db);
-        var changes = Changes(db, hooks, scopeEvents);
+        var changes = Changes(db, hooks, scopeEvents, entityHooks);
         return new CardService(
             cards,
             new CommentRepository(db),
@@ -62,14 +64,19 @@ internal static class CardServiceHarness
     internal static CardChanges Changes(
         ApplicationDbContext db,
         ICardLifecycleHook[]? hooks = null,
-        ISprintScopeEventRepository? scopeEvents = null)
+        ISprintScopeEventRepository? scopeEvents = null,
+        IEntityLifecycleHook[]? entityHooks = null)
     {
         var cards = new CardRepository(db);
         var types = new CardTypeCatalog(
             new CardTypeDefinitionRepository(db), cards, new ProjectGraphCache(new ProjectRepository(db)),
             TestMapper.Instance);
+        var gate = new PluginGate(db);
         return new CardChanges(
             cards, new SprintRepository(db), scopeEvents ?? new SprintScopeEventRepository(db), types,
-            hooks ?? [], new PluginGate(db), NullLogger<CardChanges>.Instance);
+            hooks ?? [], gate,
+            new EntityLifecycle(entityHooks ?? [], gate, NullLogger<EntityLifecycle>.Instance),
+            new ChangeOrigin(db),
+            NullLogger<CardChanges>.Instance);
     }
 }

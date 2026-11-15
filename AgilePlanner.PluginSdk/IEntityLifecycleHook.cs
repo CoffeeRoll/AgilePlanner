@@ -16,6 +16,10 @@ namespace AgilePlanner.PluginSdk;
 /// A string also lets a PLUGIN raise events about its own entities, which an enum in core could
 /// never express. Namespace those with the plugin's key, e.g. "jenkins:pipeline".
 /// </para>
+/// <para>
+/// Core raises events for <see cref="Card"/> and <see cref="Sprint"/> today. The other kinds
+/// are named for when it does, and a hook that asks only for those hears nothing yet.
+/// </para>
 /// </remarks>
 public static class EntityKinds
 {

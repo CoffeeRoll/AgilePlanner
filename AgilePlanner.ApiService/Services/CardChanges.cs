@@ -6,6 +6,7 @@ using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,7 +25,10 @@ namespace AgilePlanner.ApiService.Services;
 /// <item>
 /// A container closes when the last of its children does, and reopens when one of them does.
 /// </item>
-/// <item>A plugin is told when a card is created, changed or removed.</item>
+/// <item>
+/// A plugin is told when a card is created, changed or removed: through the card's own hook, and
+/// through the hook that observes every kind of thing.
+/// </item>
 /// </list>
 ///
 /// A write does not choose which of these apply. It loads a card, changes it and hands it over
@@ -38,6 +42,8 @@ public sealed class CardChanges(
     ICardTypeCatalog _cardTypes,
     IEnumerable<ICardLifecycleHook> _hooks,
     PluginGate _gate,
+    EntityLifecycle _lifecycle,
+    IChangeOrigin _origin,
     ILogger<CardChanges> _logger)
 {
     /// <summary>
@@ -66,6 +72,7 @@ public sealed class CardChanges(
         {
             await _cards.UpdateAsync(card);
         }
+        await RaiseAsync(EntityLifecycleEvent.Created, card, CardFacts.Absent);
         await FollowAsync(card, CardFacts.Absent, CardFacts.Of(card));
     }
 
@@ -85,6 +92,7 @@ public sealed class CardChanges(
         // Before the save, so that what a hook returns is stored by it.
         await TellHooksAsync(CardLifecycleEvent.Updated, card);
         await _cards.UpdateAsync(card);
+        await RaiseAsync(EntityLifecycleEvent.Updated, card, before);
         await FollowAsync(card, before, CardFacts.Of(card));
     }
 
@@ -96,6 +104,7 @@ public sealed class CardChanges(
     public async Task RemovedAsync(Card card, CardFacts before)
     {
         await TellHooksAsync(CardLifecycleEvent.Deleted, card);
+        await RaiseAsync(EntityLifecycleEvent.Deleted, card, before);
         await FollowAsync(card, before, CardFacts.Absent);
     }
 
@@ -199,6 +208,32 @@ public sealed class CardChanges(
         var before = CardFacts.Of(container);
         container.State = state;
         await SaveAsync(container, before);
+    }
+
+    /// <summary>
+    /// Raises the change through the mechanism that covers every kind of thing, for a plugin
+    /// that observes them all through one hook rather than cards through their own.
+    /// </summary>
+    /// <remarks>
+    /// The details say which card and what state it is in, and what state it was in when the
+    /// change moved it. A hook that needs more reads the card: it is saved by now.
+    /// </remarks>
+    private Task RaiseAsync(EntityLifecycleEvent lifecycleEvent, Card card, CardFacts before)
+    {
+        var details = new Dictionary<string, string?>
+        {
+            ["number"] = card.Number.ToString(CultureInfo.InvariantCulture),
+            ["title"] = card.Title,
+            ["state"] = card.State,
+        };
+        if (lifecycleEvent == EntityLifecycleEvent.Updated && before.State is not null && before.State != card.State)
+        {
+            details["previousState"] = before.State;
+        }
+        return _lifecycle.RaiseAsync(
+            EntityKinds.Card, card.Id, card.ProjectId, lifecycleEvent,
+            actorName: _origin.UserName ?? _origin.PluginName ?? "system",
+            details: details);
     }
 
     private static CardSnapshot Snapshot(Card card) => new()

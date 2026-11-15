@@ -121,6 +121,7 @@ public class BulkCardWritesPostgresTests
         CardServiceHarness.Changes(db),
         new PlannerTransaction(db),
         new EntityLifecycle([], new PluginGate(db), NullLogger<EntityLifecycle>.Instance),
+        new ChangeOrigin(db),
         TestMapper.Instance,
         NullLogger<SprintService>.Instance);
 

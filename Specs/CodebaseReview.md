@@ -6,7 +6,8 @@
 > **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
 > advisories), M7's indexes and its foreign keys for cards, M6's unique numbers (cards, and
 > every other numbered thing),
-> M1 (one step for every card write), M2 (one set of card rules), M8 (a drag writes one card), M10 (registrations), M18
+> M1 (one step for every card write), M2 (one set of card rules), M3 for cards (one place
+> that raises their events), M8 (a drag writes one card), M10 (registrations), M18
 > (the spec guard) and M9 (the AutoMapper rule). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
@@ -211,7 +212,7 @@ home.
   saved leaves no card, and a completion hands back what is unfinished. Removing the
   import's transaction, or saving the carried cards around the step, each fails a test.
 
-#### M3. Two plugin event mechanisms, raised from five places (medium)
+#### M3. Two plugin event mechanisms, raised from five places (medium) - done for cards
 
 `ICardLifecycleHook` covers cards, from Add, Update and Delete. `IEntityLifecycleHook`, through
 `EntityLifecycle`, is the general mechanism, and only `SprintService` raises it, twice.
@@ -220,6 +221,25 @@ Requirements, test plans, comments, links and projects raise nothing.
 **Recommendation.** Raise events from M1's step and its equivalents, not per service method. Fold
 card events into the general mechanism over time, keeping `ICardLifecycleHook` working for
 plugins built against it.
+
+**Cards: done.** M1's step raises every card event, through both mechanisms.
+
+- **A card change reaches `IEntityLifecycleHook` too**, as kind `card`, on the same occasions
+  as the card's own hook, since one step raises both. A plugin that observes everything
+  through the general hook no longer needs a second one for cards. `ICardLifecycleHook` is
+  unchanged, and stays the one that can write to the card.
+- **An event says who acted.** Sprint events named whoever created the sprint, not whoever
+  completed or activated it. Card and sprint events now both name the person making the
+  request, as the audit trail does.
+- **[PluginSdk](PluginSdk.md) documents the general hook**, which it did not mention: what
+  it is, and a table of what core raises today. It also dropped its section on an interface
+  that was removed with Mattermost.
+
+**Still open: everything that is not a card or a sprint.** The SDK names five more kinds
+(project, requirement, test run, comment, membership) and nothing raises them. Raising each
+from its service is the per-method pattern this finding is about. The audit trail already
+sees every change to every entity in one place, and is the likely place to raise them from,
+but that puts plugin code inside a save and needs designing first.
 
 #### M4. Three ways to list cards (medium)
 
