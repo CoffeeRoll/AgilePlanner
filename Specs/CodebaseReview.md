@@ -6,8 +6,8 @@
 > **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
 > advisories), M7's indexes and its foreign keys for cards, M6's unique numbers (cards, and
 > every other numbered thing),
-> M8 (a drag writes one card), M10 (registrations), M18 (the spec guard) and M9 (the
-> AutoMapper rule). A finding's heading says when it is
+> M1 (one step for every card write), M8 (a drag writes one card), M10 (registrations), M18
+> (the spec guard) and M9 (the AutoMapper rule). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
 > Each finding describes the code as it was when the review was written. Where that has
@@ -121,7 +121,7 @@ a board left open shows what it loaded until the reader navigates. F8 covers tha
 
 ### Backend
 
-#### M1. `CardService` assembles each write's side effects by hand (high)
+#### M1. `CardService` assembles each write's side effects by hand (high) - done
 
 `Services/CardService.cs` is 1,186 lines, with 17 constructor dependencies and 14 write methods.
 Each one repeats load, change, save and enrich, and picks its own side effects:
@@ -151,6 +151,36 @@ card before and after, and applies completion, sprint scope, roll-up and the plu
 that comparison. The write methods shrink to "load, change, hand over". Decide the hook question
 explicitly either way, and state the answer in the SDK docs. A test in the house style can then
 check that every public write method on the service goes through the step.
+
+**Done.** `CardChanges` is that step, and every write in `CardService` ends in it.
+
+- **A write says only what it changes.** Each method loads a card, changes it and hands it
+  over with what the card was before (`CardFacts`: its state, sprint and containers). The
+  step saves it and works out the rest from comparing the two. The table above is gone: no
+  method chooses a side effect any more.
+- **The hook decision: `Updated` is raised by every write** (decided 2026-11-14). A board
+  drag, a reorder, a change of state, flags, dates, assignee, sprint, epic or parent, and a
+  restore all raise it now. So does a container that closes or reopens because of its
+  children, since it changes through the same step. `PLUGINS.md`, [PluginSdk](PluginSdk.md)
+  and the interface's own doc comment list when each event is raised.
+- **Two gaps the table hid are closed by the comparison.** An editor save that moves a card
+  between epics now rolls up the epic it left, not only the one it joined. Assigning a
+  program epic rolls up both, where it rolled up neither.
+- **One rule got narrower, on purpose.** A container is looked at again when a child's
+  state changes, or a child arrives or leaves. Renaming a child no longer reopens an epic
+  that somebody closed by hand over it, which the editor's save used to do as a side effect
+  and a change of assignee did not.
+- **The guard.** `CardChangesTests` lists every write method with a call that exercises it.
+  A method added to the service and not to the list fails one test; a method that does not
+  tell plugins fails another, which is what going around the step looks like from outside.
+  Making one method save by itself, dropping the roll-up of the epic a card left, and
+  comparing a restored card against its old self each fail these tests.
+- **`CardService` went from 1,247 lines to 992**, and most of its write methods are a few
+  lines each. The rules it lost are the 250 lines of `CardChanges`. It still has sixteen
+  constructor dependencies, since reading and enriching cards did not move.
+
+**Still open:** an import and a sprint's carryover do not go through the step (M2), and
+nothing here runs in a transaction yet (M6).
 
 #### M2. A card's rules are implemented two or three times (medium)
 
@@ -849,8 +879,7 @@ and ranking (M8) are done.
 
 ## Decisions needed
 
-1. **Should `Updated` fire on every card write path** (M1)? The docs promise it; the code does
-   not do it. Triage's own hook ignores `Updated`, so no first-party plugin breaks either way.
+1. ~~Should `Updated` fire on every card write path (M1)?~~ Yes, decided 2026-11-14, and built.
 2. ~~Finish the AutoMapper rule or narrow it (M9)?~~ Finished, 2026-11-14.
 3. **Which comes first after the two requested items:** the "card changed" step (5), or the
    editor and its conflict check (6)?

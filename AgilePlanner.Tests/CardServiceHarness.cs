@@ -2,6 +2,7 @@ using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
+using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AgilePlanner.Tests;
@@ -10,19 +11,27 @@ namespace AgilePlanner.Tests;
 /// A <see cref="CardService"/> over the real repositories.
 /// </summary>
 /// <remarks>
-/// Seventeen constructor parameters looks like a reason to stub, but all but two are repositories
-/// that the in-memory provider serves perfectly well, and the two that are not (the lifecycle hooks
-/// and field contributors) are plugin extension points with nothing registered in a core test.
+/// That many constructor parameters looks like a reason to stub, but nearly all are repositories
+/// that the in-memory provider serves perfectly well, and the ones that are not (the lifecycle
+/// hooks and field contributors) are plugin extension points with nothing registered in most tests.
 /// Wiring it up for real means a test of the service exercises the validation, the type catalog and
 /// the audit reader as the API does, rather than asserting against a mock of itself.
 /// </remarks>
 internal static class CardServiceHarness
 {
-    internal static CardService Build(ApplicationDbContext db)
+    /// <param name="db">The database the service reads and writes.</param>
+    /// <param name="hooks">Plugin hooks to tell of card changes. None, unless a test is about them.</param>
+    internal static CardService Build(ApplicationDbContext db, params ICardLifecycleHook[] hooks)
     {
         var projects = new ProjectRepository(db);
         var graph = new ProjectGraphCache(projects);
         var cards = new CardRepository(db);
+        var sprints = new SprintRepository(db);
+        var types = new CardTypeCatalog(new CardTypeDefinitionRepository(db), cards, graph, TestMapper.Instance);
+        var gate = new PluginGate(db);
+        var changes = new CardChanges(
+            cards, sprints, new SprintScopeEventRepository(db), types, hooks, gate,
+            NullLogger<CardChanges>.Instance);
         return new CardService(
             cards,
             new CommentRepository(db),
@@ -30,15 +39,14 @@ internal static class CardServiceHarness
             new UserRepository(db),
             new MembershipRepository(db),
             projects,
-            new SprintRepository(db),
-            new SprintScopeEventRepository(db),
+            sprints,
             graph,
             new CardLinkRepository(db),
-            new CardTypeCatalog(new CardTypeDefinitionRepository(db), cards, graph, TestMapper.Instance),
+            types,
             new AuditReader(db),
+            changes,
             [],
-            [],
-            new PluginGate(db),
+            gate,
             TestMapper.Instance,
             NullLogger<CardService>.Instance);
     }

@@ -316,12 +316,18 @@ project through the plugin gate, so controllers and UIs stay provider-agnostic:
   jsonb, namespaced by contributor key, so the core Card schema is never touched. Only fields
   advertised by an enabled contributor are accepted on save; disabling a plugin hides its
   fields but keeps stored values.
-- **`ICardLifecycleHook`** — react to work items being **created, updated, or deleted**. The
-  host fans out after the core operation succeeds (per-project plugin gating), passing a
-  `CardSnapshot` (id, ref number, title, type, state, assignee, completion). A hook may
-  return a dictionary that the host merges into the card's `PluginState` under the hook's
-  key (ignored for deletes). Hook failures are logged and swallowed — a plugin can never
-  break card operations.
+- **`ICardLifecycleHook`** - react to work items being **created, updated, or deleted**. The
+  host tells every hook enabled for the card's project, passing a `CardSnapshot` (id, ref
+  number, title, type, state, assignee, completion). A hook may return a dictionary that the
+  host merges into the card's `PluginState` under the hook's key (ignored for deletes). Hook
+  failures are logged and swallowed: a plugin can never break card operations.
+
+  `Created` for a card made through the API or by a plugin; `Updated` for every later write to
+  it, whichever screen or call made it (the editor's save, a board drag, a reorder, a change of
+  state, flags, dates, assignee, sprint, epic or parent, and coming back from the archive);
+  `Deleted` when it is archived or removed. A container that closes or reopens because of its
+  children is itself updated, so the hook hears of that too. Two bulk paths raise nothing: a
+  file import, and a completed sprint handing its unfinished cards back to the backlog.
 
 ## Frontend plugins
 

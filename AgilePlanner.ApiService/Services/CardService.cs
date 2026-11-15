@@ -12,7 +12,6 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Services;
@@ -25,12 +24,11 @@ public class CardService(
     IMembershipRepository _membershipRepository,
     IProjectRepository _projectRepository,
     ISprintRepository _sprintRepository,
-    ISprintScopeEventRepository _scopeEvents,
     ProjectGraphCache _projectGraph,
     ICardLinkRepository _cardLinkRepository,
     ICardTypeCatalog _cardTypes,
     AuditReader _audit,
-    IEnumerable<ICardLifecycleHook> _lifecycleHooks,
+    CardChanges _changes,
     IEnumerable<ICardFieldContributor> _fieldContributors,
     PluginGate _pluginGate,
     IMapper _mapper,
@@ -180,47 +178,6 @@ public class CardService(
     }
 
     /// <summary>
-    /// Records scope changes for ACTIVE sprints - a card entering or leaving one mid-flight
-    /// is exactly what "scope change" means on the sprint report. Inactive sprints record
-    /// nothing (planning a future sprint isn't a scope change), and sprint COMPLETION
-    /// carryover bypasses this path entirely (it edits cards via the repository). Title and
-    /// points are snapshotted so the log survives later edits and deletes.
-    /// </summary>
-    private async Task RecordSprintScopeAsync(Card card, long? fromSprintId, long? toSprintId)
-    {
-        if (fromSprintId == toSprintId)
-        {
-            return;
-        }
-        if (fromSprintId is long from)
-        {
-            await AddEventAsync(from, added: false);
-        }
-        if (toSprintId is long to)
-        {
-            await AddEventAsync(to, added: true);
-        }
-
-        async Task AddEventAsync(long sprintId, bool added)
-        {
-            var sprint = await _sprintRepository.GetByIdAsync(sprintId);
-            if (sprint is null || !sprint.IsActive)
-            {
-                return;
-            }
-            await _scopeEvents.AddAsync(new SprintScopeEvent
-            {
-                SprintId = sprintId,
-                CardId = card.Id,
-                CardTitle = card.Title,
-                StoryPoints = card.StoryPoints,
-                Added = added,
-                OccurredAt = DateTime.UtcNow,
-            });
-        }
-    }
-
-    /// <summary>
     /// Resolves the workflow state a column maps to (defaulting to the column's name),
     /// plus the board it belongs to. Completion is driven purely by the "Closed" state - never
     /// by column position - so restructuring a board can't corrupt completion.
@@ -238,106 +195,6 @@ public class CardService(
         }
         var mapped = string.IsNullOrWhiteSpace(column.MappedState) ? column.Name : column.MappedState;
         return (mapped, column.BoardId);
-    }
-
-    /// <summary>
-    /// Keeps CompletedAt in lockstep with the state: stamped when the card enters
-    /// "Closed" (preserved while it stays there), cleared when it leaves.
-    /// </summary>
-    private static void ApplyCompletion(Card card)
-    {
-        card.CompletedAt = card.State == WorkflowState.ClosedName
-            ? card.CompletedAt ?? DateTime.UtcNow
-            : null;
-    }
-
-    /// <summary>
-    /// Completion rollup: a container type (epic / program epic) closes when ALL its children are
-    /// closed, and reopens when any child reopens. Answers "all the epic's work is done but the
-    /// epic did nothing". Recurses up (an epic closing can complete its program epic). Only types
-    /// flagged <c>RollUpCompletion</c> auto-close; an empty container never does.
-    /// </summary>
-    private async Task RollUpParentCompletionAsync(long? parentId)
-    {
-        if (parentId is null)
-        {
-            return;
-        }
-        var parent = await _cardRepository.GetByIdAsync(parentId.Value);
-        if (parent is null || !await _cardTypes.RollsUpCompletionAsync(parent.CardTypeId))
-        {
-            return;
-        }
-
-        // Children hang off different FKs: epics own EpicId members, program epics own
-        // ProgramEpicId members.
-        var children = parent.BuiltInType == CardType.ProgramEpic
-            ? await _cardRepository.GetByProgramEpicAsync(parent.Id)
-            : await _cardRepository.GetByEpicAsync(parent.Id);
-        if (children.Count == 0)
-        {
-            return;
-        }
-
-        var newState = CardRollup.ResolveState(children.Select(c => c.State).ToList(), parent.State);
-        if (newState is null)
-        {
-            return; // already in the right state - nothing to do (and no needless recursion)
-        }
-
-        parent.State = newState;
-        ApplyCompletion(parent);
-        parent.UpdatedAt = DateTime.UtcNow;
-        await _cardRepository.UpdateAsync(parent);
-
-        // The parent's own completion just changed, so its parent may need to roll up too.
-        await RollUpParentCompletionAsync(parent.EpicId ?? parent.ProgramEpicId);
-    }
-
-    private static CardSnapshot Snapshot(Card card) => new()
-    {
-        Id = card.Id,
-        ProjectId = card.ProjectId,
-        Number = card.Number,
-        Title = card.Title,
-        Type = (int)card.CardTypeId,
-        State = card.State,
-        AssignedUserId = card.AssignedUserId,
-        CompletedAt = card.CompletedAt,
-    };
-
-
-    /// <summary>
-    /// Fans a lifecycle event out to plugin hooks (filtered per project through the plugin
-    /// gate) AFTER the core operation succeeded. A failing hook is logged and skipped -
-    /// plugins never break card operations. Returns true when a hook wrote data into the
-    /// card's plugin state (the caller persists it; ignored for deletes).
-    /// </summary>
-    private async Task<bool> RunLifecycleHooksAsync(CardLifecycleEvent lifecycleEvent, Card card)
-    {
-        var wroteData = false;
-        foreach (var hook in _lifecycleHooks)
-        {
-            if (!_pluginGate.IsEnabledForProject(hook, card.ProjectId))
-            {
-                continue;
-            }
-            try
-            {
-                var data = await hook.OnCardEventAsync(lifecycleEvent, Snapshot(card), CancellationToken.None);
-                if (data is { Count: > 0 } && lifecycleEvent != CardLifecycleEvent.Deleted)
-                {
-                    card.PluginState = PluginStateWriter.Merge(card.PluginState, hook.Key, data);
-                    wroteData = true;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Card lifecycle hook {Hook} failed for card {CardId} ({Event})",
-                    hook.Key, card.Id, lifecycleEvent);
-            }
-        }
-        return wroteData;
     }
 
     /// <summary>
@@ -511,14 +368,12 @@ public class CardService(
 
         // Everything else is left exactly as it was - CompletedAt included. A restored card that was
         // closed is still closed; restore undoes the deletion, not the work.
-        card.UpdatedAt = DateTime.UtcNow;
-        card = await _cardRepository.UpdateAsync(card);
+        //
+        // It arrives as a new card would, so it is compared against nothing: its container may
+        // now close or reopen, and no sprint is told it left, since deleting it already said so.
+        await _changes.SaveAsync(card, CardFacts.Absent);
 
         _logger.LogInformation("Restored card {CardId} to the backlog of project {ProjectId}", id, card.ProjectId);
-
-        // A card coming back can complete or reopen its container, exactly as one arriving would.
-        await RollUpParentCompletionAsync(card.EpicId ?? card.ProgramEpicId);
-
         return (await EnrichAsync([card]))[0];
     }
 
@@ -583,6 +438,44 @@ public class CardService(
         IReadOnlyCollection<long> projectIds, string term, long? typeId, int limit)
         => await EnrichAsync(await _cardRepository.SearchAcrossAsync(projectIds, term, typeId, Math.Clamp(limit, 1, 50)));
 
+    /// <summary>
+    /// The shape of every write to a card that exists: load it, change it, and hand it to
+    /// <see cref="CardChanges"/>, which saves it and applies whatever follows from the change.
+    /// </summary>
+    /// <remarks>
+    /// A write method says only what it changes. Completion, sprint scope, the containers that
+    /// close or reopen and telling plugins are not its to remember, so none of them can be
+    /// left out of a new one.
+    /// </remarks>
+    /// <param name="id">The card.</param>
+    /// <param name="change">
+    /// Changes the card. False when what the request names is not there, in which case the
+    /// card must not have been changed yet and nothing is saved.
+    /// </param>
+    /// <returns>The card as saved, or null when it, or what the request names, is not there.</returns>
+    private async Task<CardDto?> ChangeAsync(long id, Func<Card, Task<bool>> change)
+    {
+        var card = await _cardRepository.GetByIdAsync(id);
+        if (card is null)
+        {
+            return null;
+        }
+
+        var before = CardFacts.Of(card);
+        if (!await change(card))
+        {
+            return null;
+        }
+        await _changes.SaveAsync(card, before);
+        return (await EnrichAsync([card]))[0];
+    }
+
+    private Task<CardDto?> ChangeAsync(long id, Action<Card> change) => ChangeAsync(id, card =>
+    {
+        change(card);
+        return Task.FromResult(true);
+    });
+
     public async Task<CardDto> AddAsync(CreateCardDto cardDto, string createdBy)
     {
         var newCard = _mapper.Map<Card>(cardDto);
@@ -612,41 +505,17 @@ public class CardService(
         }
 
         newCard.State = mappedState ?? WorkflowState.NewName;
-        ApplyCompletion(newCard);
 
         // A new card goes last in its project's order, which is also last in its column.
         newCard.SortOrder = CardRank.After((await _cardRepository.GetLastInOrderAsync(newCard.ProjectId))?.SortOrder);
 
-        // Jira-style per-project sequence, never reused: the next number after the highest the
-        // project has ever had, soft-deleted cards included.
-        await _cardRepository.AddNumberedAsync(newCard.ProjectId, [newCard]);
+        await _changes.AddAsync(newCard);
         _logger.LogInformation("Created card {CardId} in project {ProjectId}", newCard.Id, newCard.ProjectId);
-
-        // A card born straight into an active sprint is added scope.
-        await RecordSprintScopeAsync(newCard, fromSprintId: null, toSprintId: newCard.SprintId);
-
-        // Plugin hooks run after the card exists (they get its id/number); any data they
-        // return lands in the card's plugin state.
-        if (await RunLifecycleHooksAsync(CardLifecycleEvent.Created, newCard))
-        {
-            newCard = await _cardRepository.UpdateAsync(newCard);
-        }
-
-        // Adding an open child reopens a container that had rolled up to closed.
-        await RollUpParentCompletionAsync(newCard.EpicId ?? newCard.ProgramEpicId);
-
         return (await EnrichAsync([newCard]))[0];
     }
 
-    public async Task<CardDto?> UpdateAsync(long id, UpdateCardDto dto)
+    public Task<CardDto?> UpdateAsync(long id, UpdateCardDto dto) => ChangeAsync(id, async card =>
     {
-        var card = await _cardRepository.GetByIdAsync(id);
-        if (card is null)
-        {
-            return null;
-        }
-
-        var previousSprintId = card.SprintId;
         card.Title = dto.Title;
         card.Description = dto.Description;
         card.CardTypeId = dto.Type;
@@ -683,39 +552,24 @@ public class CardService(
             card.State = dto.State.Trim();
         }
 
-        ApplyCompletion(card);
-        card.UpdatedAt = DateTime.UtcNow;
-
-        // Plugin-contributed editor fields, then update hooks - both write into the card's
-        // plugin state and are persisted by the single save below.
+        // Plugin-contributed editor fields. A hook that is told of this change may add to the same
+        // plugin state, and the one save stores both.
         ApplyPluginFields(card, dto.PluginFields);
-        await RunLifecycleHooksAsync(CardLifecycleEvent.Updated, card);
-
-        card = await _cardRepository.UpdateAsync(card);
-        await RecordSprintScopeAsync(card, previousSprintId, card.SprintId);
-        // A state edit can complete/reopen the card's container.
-        await RollUpParentCompletionAsync(card.EpicId ?? card.ProgramEpicId);
-        return (await EnrichAsync([card]))[0];
-    }
+        return true;
+    });
 
     /// <summary>
     /// Drag-and-drop move: place the card into the target column+swimlane cell at the target
     /// index. Only the moved card is written; see <see cref="CardRank"/>.
     /// </summary>
-    public async Task<CardDto?> MoveAsync(long id, MoveCardDto move)
+    public Task<CardDto?> MoveAsync(long id, MoveCardDto move) => ChangeAsync(id, async card =>
     {
-        var card = await _cardRepository.GetByIdAsync(id);
-        if (card is null)
-        {
-            return null;
-        }
-
         // A move names where the card goes. A column or lane that is not there (most often
         // removed a moment ago by somebody else) is nowhere to go, so the move is not found.
         var destination = new CardPlacement(null, move.ColumnId, move.SwimlaneId, null);
         if (await _cardRepository.ExistingPlacementAsync(destination) != destination)
         {
-            return null;
+            return false;
         }
 
         // An explicit index says where the card goes among the cards already in the cell. With
@@ -741,28 +595,16 @@ public class CardService(
         {
             card.State = mappedState;
         }
-        ApplyCompletion(card);
-        card.UpdatedAt = DateTime.UtcNow;
-
-        await _cardRepository.SaveChangesAsync();
-        // Moving to/from the Closed column can complete/reopen the card's container.
-        await RollUpParentCompletionAsync(card.EpicId ?? card.ProgramEpicId);
-        return (await EnrichAsync([card]))[0];
-    }
+        return true;
+    });
 
     /// <summary>
     /// List drag (backlog/epic pages): place the card directly before or after another in the
     /// project's order. Every list is a part of that order, so each keeps its own. Only the
     /// moved card is written; see <see cref="CardRank"/>.
     /// </summary>
-    public async Task<CardDto?> ReorderAsync(long id, ReorderCardDto dto)
+    public Task<CardDto?> ReorderAsync(long id, ReorderCardDto dto) => ChangeAsync(id, async card =>
     {
-        var card = await _cardRepository.GetByIdAsync(id);
-        if (card is null)
-        {
-            return null;
-        }
-
         var anchorId = dto.BeforeCardId ?? dto.AfterCardId;
         var anchor = anchorId is long named && named != id ? await _cardRepository.GetByIdAsync(named) : null;
         if (anchor is not null && anchor.ProjectId != card.ProjectId)
@@ -783,11 +625,8 @@ public class CardService(
         {
             await PlaceBetweenAsync(card, anchor, await _cardRepository.GetNeighbourInOrderAsync(anchor, before: false, id));
         }
-        card.UpdatedAt = DateTime.UtcNow;
-
-        await _cardRepository.SaveChangesAsync();
-        return (await EnrichAsync([card]))[0];
-    }
+        return true;
+    });
 
     /// <summary>
     /// Places a card between two cards of one board cell.
@@ -845,14 +684,8 @@ public class CardService(
     /// Context-menu markers: change ONLY the flag/blocked status. Null fields are left
     /// untouched; unblocking clears the blocked reason.
     /// </summary>
-    public async Task<CardDto?> SetFlagsAsync(long id, FlagCardDto dto)
+    public Task<CardDto?> SetFlagsAsync(long id, FlagCardDto dto) => ChangeAsync(id, card =>
     {
-        var card = await _cardRepository.GetByIdAsync(id);
-        if (card is null)
-        {
-            return null;
-        }
-
         if (dto.IsFlagged is bool flagged)
         {
             card.IsFlagged = flagged;
@@ -860,29 +693,18 @@ public class CardService(
         if (dto.IsBlocked is bool blocked)
         {
             card.IsBlocked = blocked;
-            card.BlockedReason = blocked ? NormalizeReason(dto.BlockedReason) : null;
+            card.BlockedReason = blocked && !string.IsNullOrWhiteSpace(dto.BlockedReason)
+                ? dto.BlockedReason.Trim()
+                : null;
         }
-        card.UpdatedAt = DateTime.UtcNow;
-
-        card = await _cardRepository.UpdateAsync(card);
-        return (await EnrichAsync([card]))[0];
-
-        static string? NormalizeReason(string? reason)
-            => string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
-    }
+    });
 
     /// <summary>
     /// Timeline drag: change ONLY the card's planned start/due dates (null clears them).
     /// Every other field is preserved.
     /// </summary>
-    public async Task<CardDto?> ScheduleAsync(long id, ScheduleCardDto dto)
+    public Task<CardDto?> ScheduleAsync(long id, ScheduleCardDto dto) => ChangeAsync(id, async card =>
     {
-        var card = await _cardRepository.GetByIdAsync(id);
-        if (card is null)
-        {
-            return null;
-        }
-
         card.StartDate = Timestamps.ToUtc(dto.StartDate);
         card.DueDate = Timestamps.ToUtc(dto.DueDate);
         // Timeline drags obey the program date rules: milestones stay single-date, parented
@@ -890,44 +712,26 @@ public class CardService(
         // children.
         await ValidateProgramRulesAsync(card);
         await ValidateNoStrandedChildrenAsync(card);
-        card.UpdatedAt = DateTime.UtcNow;
-
-        card = await _cardRepository.UpdateAsync(card);
-        return (await EnrichAsync([card]))[0];
-    }
+        return true;
+    });
 
     /// <summary>
     /// Assignee-lane drag: change ONLY the card's assignee (validated against project
     /// membership; invalid assignees are dropped to null). Every other field is preserved.
     /// </summary>
-    public async Task<CardDto?> AssignToUserAsync(long id, Guid? userId)
+    public Task<CardDto?> AssignToUserAsync(long id, Guid? userId) => ChangeAsync(id, async card =>
     {
-        var card = await _cardRepository.GetByIdAsync(id);
-        if (card is null)
-        {
-            return null;
-        }
-
         card.AssignedUserId = await ValidateAssigneeAsync(card.ProjectId, userId);
-        card.UpdatedAt = DateTime.UtcNow;
-
-        card = await _cardRepository.UpdateAsync(card);
-        return (await EnrichAsync([card]))[0];
-    }
+        return true;
+    });
 
     /// <summary>
     /// Planning-board move: change ONLY the card's sprint. Story points, assignee, and every
     /// other field are preserved. Moving to the backlog also clears the board position (and
     /// completion) so the card re-enters a future sprint cleanly.
     /// </summary>
-    public async Task<CardDto?> AssignToSprintAsync(long id, long? sprintId)
+    public Task<CardDto?> AssignToSprintAsync(long id, long? sprintId) => ChangeAsync(id, async card =>
     {
-        var card = await _cardRepository.GetByIdAsync(id);
-        if (card is null)
-        {
-            return null;
-        }
-
         // Only schedulable types belong in a sprint. Containers (epics) plan their children;
         // markers (milestones) live on the timeline. Their children go in sprints, not them.
         if (sprintId is not null && !await _cardTypes.IsSchedulableAsync(card.CardTypeId))
@@ -938,60 +742,33 @@ public class CardService(
         // A sprint that is not there, or is archived, is not one a card can be put in.
         if (sprintId is long wanted && await _sprintRepository.GetByIdAsync(wanted) is null)
         {
-            return null;
+            return false;
         }
 
-        var previousSprintId = card.SprintId;
-        var wasClosed = card.State == WorkflowState.ClosedName;
         card.SprintId = sprintId;
         if (sprintId is null)
         {
             card.ColumnId = null;
             card.SwimlaneId = null;
-            // A closed card returning to the backlog restarts its workflow.
+            // A closed card returning to the backlog restarts its workflow, which also reopens
+            // a container that had closed because this was its last open child.
             if (card.State == WorkflowState.ClosedName)
             {
                 card.State = WorkflowState.NewName;
             }
-            card.CompletedAt = null;
         }
-        card.UpdatedAt = DateTime.UtcNow;
-
-        card = await _cardRepository.UpdateAsync(card);
-        await RecordSprintScopeAsync(card, previousSprintId, card.SprintId);
-        // Reopening a card (Closed -> New on return to backlog) can reopen a rolled-up parent.
-        if (wasClosed && card.State != WorkflowState.ClosedName)
-        {
-            await RollUpParentCompletionAsync(card.EpicId ?? card.ProgramEpicId);
-        }
-        return (await EnrichAsync([card]))[0];
-    }
+        return true;
+    });
 
     /// <summary>
     /// Epic-board move: change ONLY the card's epic membership; every other field is preserved.
     /// </summary>
-    public async Task<CardDto?> AssignToEpicAsync(long id, long? epicId)
+    public Task<CardDto?> AssignToEpicAsync(long id, long? epicId) => ChangeAsync(id, async card =>
     {
-        var card = await _cardRepository.GetByIdAsync(id);
-        if (card is null)
-        {
-            return null;
-        }
-
-        var previousEpicId = card.EpicId;
+        // Either epic may close or reopen: the set of children changed on both sides.
         card.EpicId = await ValidateEpicAsync(card.ProjectId, card.BuiltInType, epicId);
-        card.UpdatedAt = DateTime.UtcNow;
-
-        card = await _cardRepository.UpdateAsync(card);
-        // Moving a child between epics can complete/reopen either side (the set of children on
-        // each end changed).
-        await RollUpParentCompletionAsync(card.EpicId);
-        if (previousEpicId != card.EpicId)
-        {
-            await RollUpParentCompletionAsync(previousEpicId);
-        }
-        return (await EnrichAsync([card]))[0];
-    }
+        return true;
+    });
 
     /// <summary>
     /// Validates a subtask parent for the create path: the parent must be a same-project
@@ -1022,35 +799,19 @@ public class CardService(
 
     /// <summary>
     /// Sets ONLY a card's workflow state (used to check a subtask off) - no full-replace,
-    /// so nothing else is touched. Updates completion and rolls up the parent.
+    /// so nothing else is touched.
     /// </summary>
-    public async Task<CardDto?> SetStateAsync(long id, string state)
+    public Task<CardDto?> SetStateAsync(long id, string state) => ChangeAsync(id, card =>
     {
-        var card = await _cardRepository.GetByIdAsync(id);
-        if (card is null)
-        {
-            return null;
-        }
         card.State = string.IsNullOrWhiteSpace(state) ? card.State : state.Trim();
-        ApplyCompletion(card);
-        card.UpdatedAt = DateTime.UtcNow;
-        card = await _cardRepository.UpdateAsync(card);
-        await RollUpParentCompletionAsync(card.EpicId ?? card.ProgramEpicId);
-        return (await EnrichAsync([card]))[0];
-    }
+    });
 
     /// <summary>
     /// Sets ONLY a card's subtask parent (or clears it). Throws (-> 400) on an illegal pairing so
     /// the caller gets a clear reason, rather than silently dropping like the create path.
     /// </summary>
-    public async Task<CardDto?> AssignToParentAsync(long id, long? parentId)
+    public Task<CardDto?> AssignToParentAsync(long id, long? parentId) => ChangeAsync(id, async card =>
     {
-        var card = await _cardRepository.GetByIdAsync(id);
-        if (card is null)
-        {
-            return null;
-        }
-
         if (parentId is null)
         {
             card.ParentId = null;
@@ -1074,11 +835,8 @@ public class CardService(
             }
             card.ParentId = parentId;
         }
-
-        card.UpdatedAt = DateTime.UtcNow;
-        card = await _cardRepository.UpdateAsync(card);
-        return (await EnrichAsync([card]))[0];
-    }
+        return true;
+    });
 
     /// <summary>
     /// Program-timeline assignment: change ONLY the card's Program Epic parent (bulk-assign
@@ -1087,13 +845,8 @@ public class CardService(
     /// outside it (forward-only - the next reschedule must land inside the range, and the
     /// outlier is obvious on the timeline).
     /// </summary>
-    public async Task<CardDto?> AssignToProgramEpicAsync(long id, long? programEpicId)
+    public Task<CardDto?> AssignToProgramEpicAsync(long id, long? programEpicId) => ChangeAsync(id, async card =>
     {
-        var card = await _cardRepository.GetByIdAsync(id);
-        if (card is null)
-        {
-            return null;
-        }
         if (card.BuiltInType is not (CardType.Epic or CardType.ProgramEpic))
         {
             throw new ApiErrorException(CardErrors.OnlyEpicsJoinProgramEpics());
@@ -1115,11 +868,8 @@ public class CardService(
         }
 
         card.ProgramEpicId = programEpicId;
-        card.UpdatedAt = DateTime.UtcNow;
-
-        card = await _cardRepository.UpdateAsync(card);
-        return (await EnrichAsync([card]))[0];
-    }
+        return true;
+    });
 
     /// <summary>
     /// Deletes per the project's setting (inherited through the parent chain): archive
@@ -1140,31 +890,26 @@ public class CardService(
             await DeleteAsync(child.Id);
         }
 
-        // Deleting a card out of an active sprint is removed scope.
-        await RecordSprintScopeAsync(card, card.SprintId, toSprintId: null);
-
-        // Removing a child changes its container's child set - the remaining ones may now all be
-        // closed. Recompute after the delete (the deleted card is excluded from the child query).
-        var parentId = card.EpicId ?? card.ProgramEpicId;
-
+        var before = CardFacts.Of(card);
         var all = await _projectGraph.GetAsync();
         if (ProjectHierarchy.ResolveArchiveDeletedCards(card.ProjectId, all))
         {
-            var archived = await _cardRepository.DeleteAsync(id);
-            if (archived)
+            if (!await _cardRepository.DeleteAsync(id))
             {
-                await RunLifecycleHooksAsync(CardLifecycleEvent.Deleted, card);
-                await RollUpParentCompletionAsync(parentId);
+                return false;
             }
-            return archived;
+        }
+        else
+        {
+            await _cardLinkRepository.DeleteForCardAsync(id);
+            await _commentRepository.HardDeleteForCardAsync(id);
+            await _cardRepository.HardDeleteAsync(card);
+            _logger.LogInformation("Permanently deleted card {CardId} (project opts out of archiving)", id);
         }
 
-        await _cardLinkRepository.DeleteForCardAsync(id);
-        await _commentRepository.HardDeleteForCardAsync(id);
-        await _cardRepository.HardDeleteAsync(card);
-        _logger.LogInformation("Permanently deleted card {CardId} (project opts out of archiving)", id);
-        await RunLifecycleHooksAsync(CardLifecycleEvent.Deleted, card);
-        await RollUpParentCompletionAsync(parentId);
+        // Either way the card has gone: an active sprint lost scope, its container's remaining
+        // children may now all be closed, and plugins are told.
+        await _changes.RemovedAsync(card, before);
         return true;
     }
 

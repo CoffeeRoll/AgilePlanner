@@ -249,8 +249,19 @@ having quietly discarded it.
 ### `ICardLifecycleHook.cs`
 
 **Optional capability: reacting to work items being created, updated, or deleted.** The host
-fans out to every registered hook (gated per project) **after the core operation has already
-succeeded**.
+tells every registered hook (gated per project).
+
+**When each event is raised.** `Created` for a card made through the API or by a plugin; `Updated` for every later write to
+it, whichever screen or call made it (the editor's save, a board drag, a reorder, a change of
+state, flags, dates, assignee, sprint, epic or parent, and coming back from the archive);
+`Deleted` when it is archived or removed. A container that closes or reopens because of its
+children is itself updated, so the hook hears of that too. Two bulk paths raise nothing: a
+file import, and a completed sprint handing its unfinished cards back to the backlog.
+
+Every write to a card ends in one step in core (`CardChanges`), and that step is what raises
+these, so a new way of changing a card cannot leave the hook out. `Created` and `Deleted` are
+raised after the card exists or has gone. `Updated` is raised just before the save, with the
+card as it is about to be saved, so that what the hook returns is stored by the same save.
 
 Interface members: `Key`, and
 `OnCardEventAsync(lifecycleEvent, card, ct)` returning an optional dictionary of
@@ -265,9 +276,9 @@ Supporting types:
   entity**, so a hook cannot mutate core fields as a side effect.
 
 Two constraints are contractual, not advisory: hooks **must be fast**, since they run inline
-after the operation, and **must not throw for expected failures**. A throwing hook is logged
-and skipped — it never fails the user's save. Combined with running post-commit, this means a
-misbehaving plugin cannot corrupt or block core card operations.
+with the operation, and **must not throw for expected failures**. A throwing hook is logged
+and skipped, and never fails the user's save, so a misbehaving plugin cannot block core card
+operations.
 
 ---
 
