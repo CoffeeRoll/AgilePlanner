@@ -107,6 +107,22 @@ public class CardsController(
         [FromQuery] int? limit,
         [FromQuery] bool assignedToMe = false)
     {
+        // Each of these names a different listing, and the request gets exactly one. Which one
+        // used to depend on the order of the checks below, so a request naming two was answered
+        // with one of them and gave no sign the other was ignored.
+        var named = new[]
+        {
+            projectId.HasValue || search is not null,
+            assignedToMe,
+            sprintId.HasValue,
+            backlogProjectId.HasValue,
+            boardId.HasValue,
+        }.Count(n => n);
+        if (named > 1)
+        {
+            return Invalid(CardErrors.OneScope());
+        }
+
         if (projectId.HasValue)
         {
             if (!await CanAccessProject(projectId.Value))

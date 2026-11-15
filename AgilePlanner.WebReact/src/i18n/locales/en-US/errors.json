@@ -36,6 +36,7 @@
     "programEpicOutsideParentProgram": "The Program Epic must belong to the project's parent program.",
     "programEpicOutsideProgram": "Program Epics can only be created inside a program.",
     "programTypesOnly": "Programs only plan Program Epics and Milestones.",
+    "oneScope": "Name one listing: projectId (with search for a typeahead), search alone, assignedToMe, sprintId, backlogProjectId or boardId.",
     "scopeRequired": "A scope is required: projectId, boardId, sprintId, backlogProjectId, search, or assignedToMe.",
     "wouldStrandChildren_one": "This date range would strand {{count}} child item outside it: {{refs}}. Adjust the children first.",
     "wouldStrandChildren_other": "This date range would strand {{count}} child items outside it: {{refs}}. Adjust the children first."

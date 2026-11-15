@@ -7,7 +7,8 @@
 > advisories), M7's indexes and its foreign keys for cards, M6's unique numbers (cards, and
 > every other numbered thing),
 > M1 (one step for every card write), M2 (one set of card rules), M3 for cards (one place
-> that raises their events), M5 (a stale editor's save is refused), M8 (a drag writes one card), M10 (registrations), M18
+> that raises their events), M4 in part (one base for every listing), M5 (a stale editor's
+> save is refused), M8 (a drag writes one card), M10 (registrations), M18
 > (the spec guard) and M9 (the AutoMapper rule). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
@@ -241,7 +242,7 @@ from its service is the per-method pattern this finding is about. The audit trai
 sees every change to every entity in one place, and is the likely place to raise them from,
 but that puts plugin code inside a save and needs designing first.
 
-#### M4. Three ways to list cards (medium)
+#### M4. Three ways to list cards (medium) - partly done
 
 - **`GET cards` is seven endpoints in one**, chosen by which query parameter is present: a
   project's cards, a typeahead in one project, a typeahead across projects, assigned to me, a
@@ -256,6 +257,31 @@ Behind them the repository has a method per shape (`GetByBoard`, `GetBySprint`, 
 **Recommendation.** Every one of these is a condition the search engine can already express.
 Keep the routes, and build each as a `CardCondition` over the one compiler, so that a new card
 field or rule changes one place. Retire `CardQuery` once the basic search posts a filter.
+
+**Done: the rules every listing shares are written once.**
+
+- **One base, one order.** Every listing in `CardRepository` starts from the cards that are
+  not archived and shows them in the order they were dragged into, each written once (`Live`,
+  `InOrder`). Thirteen copies of the first and nine of the second are gone. What still reads
+  the table directly does so on purpose: the archive, the numbering, and the version check.
+- **The typeahead matches through the search's own `text:` field.** "Title contains, or the
+  ref is" was written out three times: once for each typeahead and once for the search. A
+  test now checks, for several terms, that a dropdown finds exactly what a search finds.
+- **`GET cards` answers one listing, or refuses.** Which of its six listings a request got
+  depended on the order of the checks, so one naming a sprint and a board got the sprint's
+  cards with no sign the board was ignored. Naming two is now a 400, `cards.oneScope`. No
+  caller in either repository names two.
+
+**Not done, and why:**
+
+- **The listings are not search conditions.** A board's cards, a backlog and an epic's work
+  each depend on something the search deliberately does not offer: the board a card is on
+  (listed among the search's reasons for not searching a field), and a type's kind or whether
+  it can be scheduled. Building them as conditions would need search fields that nobody can
+  type, which is more to keep in step, not less. The search's turn comes with the board
+  filter box (F7), which is where a listing and a search would meet.
+- **`CardQuery` stays.** The plugin data surface takes it, so retiring it is a change to the
+  plugin contract, not to core.
 
 #### M5. No concurrency control on edits (high, and visible to users) - done
 

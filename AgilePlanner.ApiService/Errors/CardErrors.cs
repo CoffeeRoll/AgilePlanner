@@ -75,6 +75,11 @@ public static class CardErrors
     /// </summary>
     private static string? Day(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    public static ApiError OneScope() => new(
+        "cards.oneScope",
+        "Name one listing: projectId (with search for a typeahead), search alone, assignedToMe, "
+            + "sprintId, backlogProjectId or boardId.");
+
     public static ApiError ScopeRequired() => new(
         "cards.scopeRequired",
         "A scope is required: projectId, boardId, sprintId, backlogProjectId, search, or assignedToMe.");
