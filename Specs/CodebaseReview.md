@@ -340,6 +340,10 @@ container that closed or reopened are saved together, or not at all.
   the card is not created, the change is not made, and a delete brings back the subtask it
   had already removed. Running with no transaction, or starting it the plain way, each
   fails these tests.
+- **And once on the running stack.** `CardWriteTests`, in the integration tests, creates a
+  project and two cards, closes one and deletes it, through the API as it is really
+  configured and a database the migrations built. It is the one test where the connection
+  is not set up by hand. The integration tests are run locally, not by CI.
 
 **Still open under this finding:**
 
