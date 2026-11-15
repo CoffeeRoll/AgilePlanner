@@ -829,7 +829,7 @@ status the spec gives itself.
 - **Tried** on copies: a second status line, a status the index does not define, and a spec
   missing from the index each fail a test that names the spec.
 
-#### M21. The web client has 29 npm advisories (medium, found while doing M16)
+#### M21. The web client has 29 npm advisories (medium, found while doing M16) - blocked
 
 The review counted NuGet advisories and did not run `npm audit`. It reports 29: 1 critical, 5
 high, 15 moderate and 8 low.
@@ -848,6 +848,21 @@ high, 15 moderate and 8 low.
 describes for a major change, then run the typecheck, tests, lint and build that CI now runs.
 Take `vite-plugin-pwa`'s major version separately. Then add `npm audit` to the weekly
 advisories workflow, which leaves it out today because it would be red from its first run.
+
+**Tried, and blocked on npm itself.** The rebuild was attempted: `node_modules` and the
+lockfile removed, then a plain `npm install`. It fails the same way `npm audit fix` and
+`npm update` do, with "Cannot read properties of null (reading 'edgesOut')", inside npm's own
+resolution of peer dependencies. That is a bug in npm 10.9.0, the version Node 22.12 ships.
+So the standards' instruction for a major change cannot be followed on this machine at all,
+not only for advisories. The committed lockfile was restored and `npm ci` from it works.
+
+- **What 29 becomes once the rebuild runs:** twelve have a fix inside the declared ranges,
+  the critical `dompurify` among them. npm's other suggested fixes are downgrades to old
+  majors, and are not fixes.
+- **Needs a decision:** a newer npm for the rebuild (npm 11, or a Node 22 release that bundles
+  a fixed npm), on this machine and on CI, which installs whatever Node 22 brings.
+- **Also found:** the lockfile records the SDK workspace package as 3.0.1 while its
+  `package.json` says 3.5.0. `npm ci` ignores the difference; a rebuild corrects it.
 
 ### Plugins
 
