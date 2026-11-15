@@ -49,6 +49,14 @@ namespace AgilePlanner.Dtos.Planner
         public int? StoryPoints { get; set; }
 
         /// <summary>
+        /// The <see cref="CardDto.Version"/> of the card as the caller loaded it. When given,
+        /// the save is refused with a 409 if the card has been written since, because this
+        /// request replaces every field and would undo that write. Null saves regardless,
+        /// as every save did before.
+        /// </summary>
+        public uint? Version { get; set; }
+
+        /// <summary>
         /// Optional time tracking, in minutes. Full-replace (null clears).
         /// </summary>
         public int? AllocatedMinutes { get; set; }

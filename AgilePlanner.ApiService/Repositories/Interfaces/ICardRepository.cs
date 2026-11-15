@@ -195,6 +195,18 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         /// missing row, so a caller asks first and decides what a missing one means.
         /// </remarks>
         Task<CardPlacement> ExistingPlacementAsync(CardPlacement named);
+
+        /// <summary>
+        /// Holds a card for the rest of the transaction if it is still at the version given,
+        /// and says whether it was.
+        /// </summary>
+        /// <remarks>
+        /// For a write that replaces the whole card from a copy the caller loaded earlier.
+        /// Comparing and holding are one statement, so no other write can land between the
+        /// two: one that arrives afterwards waits until this transaction ends. Outside a
+        /// transaction it still compares, and holds nothing.
+        /// </remarks>
+        Task<bool> ClaimVersionAsync(Card card, uint version);
         Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, long? typeId, int limit);
         Task<IReadOnlyList<Card>> SearchAcrossAsync(IReadOnlyCollection<long> projectIds, string term, long? typeId, int limit);
         /// <summary>

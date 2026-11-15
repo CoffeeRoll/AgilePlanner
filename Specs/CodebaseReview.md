@@ -7,7 +7,7 @@
 > advisories), M7's indexes and its foreign keys for cards, M6's unique numbers (cards, and
 > every other numbered thing),
 > M1 (one step for every card write), M2 (one set of card rules), M3 for cards (one place
-> that raises their events), M8 (a drag writes one card), M10 (registrations), M18
+> that raises their events), M5 (a stale editor's save is refused), M8 (a drag writes one card), M10 (registrations), M18
 > (the spec guard) and M9 (the AutoMapper rule). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
@@ -257,7 +257,7 @@ Behind them the repository has a method per shape (`GetByBoard`, `GetBySprint`, 
 Keep the routes, and build each as a `CardCondition` over the one compiler, so that a new card
 field or rule changes one place. Retire `CardQuery` once the basic search posts a filter.
 
-#### M5. No concurrency control on edits (high, and visible to users)
+#### M5. No concurrency control on edits (high, and visible to users) - done
 
 No entity has a concurrency token, and no endpoint uses `ETag` or `If-Match`. `UpdateAsync`
 replaces every field from the request. The card editor also sends back the board, column, lane
@@ -267,6 +267,36 @@ back where it was, and neither person is told.
 **Recommendation.** A version on `Card` (PostgreSQL's `xmin` needs no data migration), returned
 in `CardDto` and checked on save. A mismatch becomes a 409 the editor can explain (F5). Sending
 only the fields that changed removes most collisions before they start.
+
+**Done, as recommended.** An editor left open over a colleague's change can no longer save
+it away.
+
+- **The version is the row's `xmin`.** Every PostgreSQL row already has it, so there is no
+  column to add and nothing that has to remember to update it: any write moves it on. The
+  migration `CardVersion` changes nothing in the database; it records the mapping.
+- **`CardDto.Version` and `UpdateCardDto.Version`**, both additive, so the contract moves to
+  3.5.0 in both version files. An update that names a version is refused with a 409 and the
+  code `cards.changedSinceLoaded` when the card has been written since. One that names none
+  saves as before, which keeps every existing caller, a plugin among them, working.
+- **Only the editor's save is checked.** It is the one write that replaces every field from
+  a copy loaded earlier. A drag, a change of state or a roll-up changes one thing on the
+  card as it is now, so checking them would refuse writes that conflict with nothing.
+- **Compared and held in one statement.** The check is an update that matches only the
+  version given, which takes the row for the rest of the transaction. A second save of the
+  same copy waits for the first, then finds the version moved and is refused.
+- **The editor sends the version it loaded** and, when its save is refused, keeps the
+  edits in the form and says why beside the Save button. Any other failed save is shown
+  there too; before, a failed save left the dialog open with nothing said.
+- **Tested against PostgreSQL:** a save from a current copy goes through; one from a copy
+  older than a colleague's drag is refused and leaves the drag in place; one naming no
+  version saves as before; a second save of the same copy is seen by PostgreSQL waiting on
+  the first and is then refused; and every kind of write moves the version on. Removing
+  the hold fails the waiting test. The web client's change is checked on the dev cluster,
+  since every page is behind sign-in (M17).
+
+**Not done: sending only the fields that changed.** That is the card editor's form model
+(M11), which would also let the editor say what changed instead of only that something did
+(F5).
 
 #### M6. No transactions, and card numbers can collide (medium) - done for cards
 
@@ -875,6 +905,9 @@ made it, and whether a plugin did. Nothing shows it: the only reader asks who de
 M5 as a feature. When a save meets a newer version, say what changed and who changed it (F4 has
 the data), and offer to keep the reader's edits on the fields nobody else touched. Smaller
 first step: reload the form when the open card changes underneath it (M11).
+
+M5 is built, so the refusal exists and says to reopen the card. What remains here is making
+it say what changed, and keeping the reader's edits that do not collide.
 
 ### F6. Notifications
 

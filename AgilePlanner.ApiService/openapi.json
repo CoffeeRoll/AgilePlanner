@@ -8412,6 +8412,16 @@
             ],
             "format": "int32"
           },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The uint CardDto.Version of the card as the caller loaded it. When given,\r\nthe save is refused with a 409 if the card has been written since, because this\r\nrequest replaces every field and would undo that write. Null saves regardless,\r\nas every save did before.",
+            "format": "uint32"
+          },
           "allocatedMinutes": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [

@@ -119,6 +119,14 @@ namespace AgilePlanner.Dtos.Planner
         public int? StoryPoints { get; set; }
 
         /// <summary>
+        /// A number that is different after every write to the card. An editor sends back the
+        /// one it loaded (<see cref="UpdateCardDto.Version"/>), so that its save is refused
+        /// when the card has changed since. It says only that the card changed: it does not
+        /// count, and is not in any order.
+        /// </summary>
+        public uint Version { get; set; }
+
+        /// <summary>
         /// Optional time tracking, in minutes.
         /// </summary>
         public int? AllocatedMinutes { get; set; }

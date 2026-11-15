@@ -8,6 +8,7 @@ using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AgilePlanner.PluginSdk;
 using AutoMapper;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -518,6 +519,15 @@ public class CardService(
 
     public Task<CardDto?> UpdateAsync(long id, UpdateCardDto dto) => ChangeAsync(id, async card =>
     {
+        // This replaces every field with what the editor holds. If the card has been written
+        // since the editor loaded it, that would quietly undo the other write: a colleague's
+        // drag to another column, saved back to where it was. An editor that says which copy
+        // it holds is refused instead, before anything is changed.
+        if (dto.Version is uint loaded && !await _cardRepository.ClaimVersionAsync(card, loaded))
+        {
+            throw new ApiErrorException(CardErrors.ChangedSinceLoaded(), StatusCodes.Status409Conflict);
+        }
+
         card.Title = dto.Title;
         card.Description = dto.Description;
         card.CardTypeId = dto.Type;

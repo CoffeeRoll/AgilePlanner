@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -18,18 +17,18 @@ public sealed class ApiErrorExceptionFilter(ProblemDetailsFactory _problems) : I
 {
     public void OnException(ExceptionContext context)
     {
-        if (context.Exception is not ApiErrorException { Error: var error })
+        if (context.Exception is not ApiErrorException { Error: var error, Status: var status })
         {
             return;
         }
 
         var problem = _problems.CreateProblemDetails(
-            context.HttpContext, StatusCodes.Status400BadRequest, detail: error.Detail);
+            context.HttpContext, status, detail: error.Detail);
         foreach (var (key, value) in error.Extensions)
         {
             problem.Extensions[key] = value;
         }
-        context.Result = new ObjectResult(problem) { StatusCode = StatusCodes.Status400BadRequest };
+        context.Result = new ObjectResult(problem) { StatusCode = status };
         context.ExceptionHandled = true;
     }
 }

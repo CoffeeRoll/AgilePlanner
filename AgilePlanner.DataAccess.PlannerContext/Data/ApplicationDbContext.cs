@@ -295,6 +295,18 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
             ConfigureLookupIndexes(modelBuilder);
             ConfigureReferences(modelBuilder);
+
+            // A card's version is the row's xmin, a column every PostgreSQL table already has.
+            // Read with the card and after each write. Deliberately not a concurrency token:
+            // that would make every save of a card conditional on it, and a roll-up or a drag
+            // that only meets another write in passing would be refused. The one write that
+            // does depend on it, the editor's save, checks it itself
+            // (CardRepository.ClaimVersionAsync).
+            modelBuilder.Entity<Card>()
+                .Property(c => c.Version)
+                .HasColumnName("xmin")
+                .HasColumnType("xid")
+                .ValueGeneratedOnAddOrUpdate();
         }
 
         /// <summary>

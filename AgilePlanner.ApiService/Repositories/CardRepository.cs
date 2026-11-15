@@ -422,6 +422,23 @@ namespace AgilePlanner.ApiService.Repositories
             named.SwimlaneId is long lane && await _context.Swimlanes.AnyAsync(s => s.Id == lane) ? lane : null,
             named.SprintId is long sprint && await _context.Sprints.AnyAsync(s => s.Id == sprint) ? sprint : null);
 
+        public async Task<bool> ClaimVersionAsync(Card card, uint version)
+        {
+            if (!_context.Database.IsRelational())
+            {
+                // No rows to hold: the copy just read is all there is to compare with.
+                return card.Version == version;
+            }
+
+            // An update that changes nothing still takes the row, which is the hold. It also
+            // moves the row's version on, which does not matter: the caller is about to save
+            // the card anyway, and a refused caller's transaction is rolled back.
+            var claimed = await _dbSet
+                .Where(c => c.Id == card.Id && c.Version == version)
+                .ExecuteUpdateAsync(set => set.SetProperty(c => c.UpdatedAt, c => c.UpdatedAt));
+            return claimed == 1;
+        }
+
         /// <summary>
         /// Permanently removes the card row (used when the project opts out of archiving).
         /// </summary>

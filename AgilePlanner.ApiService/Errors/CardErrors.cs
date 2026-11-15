@@ -38,6 +38,11 @@ public static class CardErrors
         ("count", count),
         ("refs", refs));
 
+    public static ApiError ChangedSinceLoaded() => new(
+        "cards.changedSinceLoaded",
+        "This card was changed by somebody else after it was opened here, so saving would undo "
+            + "their change. Reopen the card to see it as it is now, then make the change again.");
+
     public static ApiError NotSprintable(string type) => new(
         "cards.notSprintable",
         $"{type} items can't be added to a sprint.",

@@ -414,6 +414,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [linkSearch, setLinkSearch] = useState("");
   const [linkAllProjects, setLinkAllProjects] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
+  // Why the last save was refused: most often that somebody else changed the card meanwhile.
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Unsaved-changes guard: a navigation (linked card, back, close) that would lose edits is
   // parked here until the user confirms discarding.
@@ -452,6 +454,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       setLinkSel(null);
       setLinkSearch("");
       setLinkError(null);
+      setSaveError(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.id]);
@@ -546,6 +549,19 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
 
   const commitSave = async () => {
     setConfirming(null);
+    setSaveError(null);
+    try {
+      await sendSave();
+    } catch (e) {
+      // The edits stay in the form. A refusal for a card changed meanwhile says to reopen it,
+      // which shows the other person's change before this one is made again.
+      setSaveError(apiErrorMessage(e, t("cards.editor.saveFailed")));
+      return;
+    }
+    onClose();
+  };
+
+  const sendSave = async () => {
     await updateCard({
       id: active.id,
       body: {
@@ -581,9 +597,10 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         startDate: startDate ? `${startDate}T00:00:00Z` : null,
         dueDate: dueDate ? `${dueDate}T00:00:00Z` : null,
         assignedUserId: assignee || null,
+        // The copy this form was filled from. A card written since is not saved over.
+        version: active.version,
       },
     }).unwrap();
-    onClose();
   };
 
   const remove = async () => {
@@ -1301,7 +1318,12 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               </Button>
             )}
           </Box>
-          <Box>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            {saveError && (
+              <Alert severity="error" sx={{ py: 0 }}>
+                {saveError}
+              </Alert>
+            )}
             <Button onClick={requestClose}>{t("common.cancel")}</Button>
             <Button variant="contained" onClick={save} disabled={!dirty || saving || readOnly}>
               {saving ? t("cards.editor.saving") : t("common.save")}

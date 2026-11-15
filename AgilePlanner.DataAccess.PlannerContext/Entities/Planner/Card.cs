@@ -151,6 +151,18 @@ public class Card : AuditableEntity, INumberedInProject
     /// crafted request cannot store arbitrary JSON here.
     /// </remarks>
     public JsonDocument? PluginState { get; set; }
+
+    /// <summary>
+    /// A number that is different after every write to this card, so that something holding an
+    /// older copy can tell that it is older.
+    /// </summary>
+    /// <remarks>
+    /// The database supplies it and the application never sets it: it is PostgreSQL's own
+    /// record of which transaction last wrote the row. It says only that the card changed, not
+    /// what changed or how many times, and it is not kept in step by anything, so it cannot
+    /// be forgotten on a new write path.
+    /// </remarks>
+    public uint Version { get; set; }
 }
 
 public enum CardType

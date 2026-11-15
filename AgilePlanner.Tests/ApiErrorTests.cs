@@ -44,6 +44,24 @@ public partial class ApiErrorTests
     }
 
     /// <summary>
+    /// Most refusals are about the request, and are a 400. One that is about something else says
+    /// which status it is: a card that changed underneath an editor is a conflict.
+    /// </summary>
+    [Fact]
+    public void A_thrown_error_that_names_a_status_is_answered_with_it()
+    {
+        var context = Failed(new ApiErrorException(CardErrors.ChangedSinceLoaded(), StatusCodes.Status409Conflict));
+
+        NewFilter().OnException(context);
+
+        var result = Assert.IsType<ObjectResult>(context.Result);
+        Assert.Equal(StatusCodes.Status409Conflict, result.StatusCode);
+        var problem = Assert.IsType<ProblemDetails>(result.Value);
+        Assert.Equal(StatusCodes.Status409Conflict, problem.Status);
+        Assert.Equal("cards.changedSinceLoaded", problem.Extensions["code"]);
+    }
+
+    /// <summary>
     /// Anything else goes on to the handlers after it. An InvalidOperationException in particular is
     /// as likely to be LINQ's "Sequence contains no elements" as a rule, and is not this filter's to
     /// show anybody.

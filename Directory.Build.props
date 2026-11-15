@@ -86,7 +86,7 @@
     it fakes, which was true only by coincidence and would have stopped being true at this bump.
   -->
   <PropertyGroup>
-    <AgilePlannerContractVersion>3.4.0</AgilePlannerContractVersion>
+    <AgilePlannerContractVersion>3.5.0</AgilePlannerContractVersion>
   </PropertyGroup>
 
 </Project>

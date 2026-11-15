@@ -68,6 +68,7 @@
     "customColor": "Custom color",
     "clearColor": "Clear color",
     "linkFailed": "Could not create the link.",
+    "saveFailed": "Could not save the card.",
     "linkedTo": "Linked to",
     "openLinkedFailed": "Couldn't open the linked item.",
     "changeTypeColor": "Change type & color",

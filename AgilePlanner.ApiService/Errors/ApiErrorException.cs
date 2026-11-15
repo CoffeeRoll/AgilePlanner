@@ -20,7 +20,13 @@ namespace AgilePlanner.ApiService.Errors;
 /// framework's own exceptions, which no user should be shown.
 /// </para>
 /// </remarks>
-public sealed class ApiErrorException(ApiError error) : Exception(error.Detail)
+public sealed class ApiErrorException(ApiError error, int status = 400) : Exception(error.Detail)
 {
     public ApiError Error { get; } = error;
+
+    /// <summary>
+    /// The HTTP status the refusal is answered with. 400 unless the rule is about something
+    /// other than the request itself, such as 409 for a card that changed underneath it.
+    /// </summary>
+    public int Status { get; } = status;
 }
