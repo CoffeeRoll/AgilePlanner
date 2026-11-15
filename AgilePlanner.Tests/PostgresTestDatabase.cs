@@ -44,6 +44,16 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
     public ApplicationDbContext NewContext() => new(
         new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_connection).Options);
 
+    /// <summary>
+    /// A context set up as the deployed API's is: a statement that fails for a passing reason is
+    /// tried again. That setting changes how a transaction has to be started, so anything that
+    /// starts one is tested through this.
+    /// </summary>
+    public ApplicationDbContext NewRetryingContext() => new(
+        new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(_connection, npgsql => npgsql.EnableRetryOnFailure())
+            .Options);
+
     public async ValueTask DisposeAsync()
     {
         await using var db = NewContext();

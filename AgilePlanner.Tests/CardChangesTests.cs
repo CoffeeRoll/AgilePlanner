@@ -35,7 +35,7 @@ public class CardChangesTests : IDisposable
     public CardChangesTests()
     {
         CardPlacementWorld.Seed(_db, ProjectId, BoardId, ColumnId, LaneId, SprintId);
-        _service = CardServiceHarness.Build(_db, _plugin);
+        _service = CardServiceHarness.Build(_db, hooks: [_plugin]);
     }
 
     public void Dispose() => _db.Dispose();

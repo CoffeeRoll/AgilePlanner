@@ -28,6 +28,7 @@ internal static class ServiceRegistration
     public static IServiceCollection AddRepositories(this IServiceCollection services)
     {
         services.AddScoped<ICardRepository, CardRepository>();
+        services.AddScoped<PlannerTransaction>();
         services.AddScoped<Repositories.AuditReader>();
         services.AddScoped<IProjectRepository, ProjectRepository>();
         services.AddScoped<IBoardRepository, BoardRepository>();

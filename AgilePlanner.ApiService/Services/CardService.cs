@@ -29,6 +29,7 @@ public class CardService(
     ICardTypeCatalog _cardTypes,
     AuditReader _audit,
     CardChanges _changes,
+    PlannerTransaction _transaction,
     IEnumerable<ICardFieldContributor> _fieldContributors,
     PluginGate _pluginGate,
     IMapper _mapper,
@@ -371,7 +372,7 @@ public class CardService(
         //
         // It arrives as a new card would, so it is compared against nothing: its container may
         // now close or reopen, and no sprint is told it left, since deleting it already said so.
-        await _changes.SaveAsync(card, CardFacts.Absent);
+        await _transaction.RunAsync(() => _changes.SaveAsync(card, CardFacts.Absent));
 
         _logger.LogInformation("Restored card {CardId} to the backlog of project {ProjectId}", id, card.ProjectId);
         return (await EnrichAsync([card]))[0];
@@ -445,7 +446,8 @@ public class CardService(
     /// <remarks>
     /// A write method says only what it changes. Completion, sprint scope, the containers that
     /// close or reopen and telling plugins are not its to remember, so none of them can be
-    /// left out of a new one.
+    /// left out of a new one. The whole of it is one transaction: the card and everything
+    /// that followed from it are saved, or nothing is.
     /// </remarks>
     /// <param name="id">The card.</param>
     /// <param name="change">
@@ -453,7 +455,7 @@ public class CardService(
     /// card must not have been changed yet and nothing is saved.
     /// </param>
     /// <returns>The card as saved, or null when it, or what the request names, is not there.</returns>
-    private async Task<CardDto?> ChangeAsync(long id, Func<Card, Task<bool>> change)
+    private Task<CardDto?> ChangeAsync(long id, Func<Card, Task<bool>> change) => _transaction.RunAsync(async () =>
     {
         var card = await _cardRepository.GetByIdAsync(id);
         if (card is null)
@@ -468,7 +470,7 @@ public class CardService(
         }
         await _changes.SaveAsync(card, before);
         return (await EnrichAsync([card]))[0];
-    }
+    });
 
     private Task<CardDto?> ChangeAsync(long id, Action<Card> change) => ChangeAsync(id, card =>
     {
@@ -509,7 +511,7 @@ public class CardService(
         // A new card goes last in its project's order, which is also last in its column.
         newCard.SortOrder = CardRank.After((await _cardRepository.GetLastInOrderAsync(newCard.ProjectId))?.SortOrder);
 
-        await _changes.AddAsync(newCard);
+        await _transaction.RunAsync(() => _changes.AddAsync(newCard));
         _logger.LogInformation("Created card {CardId} in project {ProjectId}", newCard.Id, newCard.ProjectId);
         return (await EnrichAsync([newCard]))[0];
     }
@@ -875,7 +877,9 @@ public class CardService(
     /// Deletes per the project's setting (inherited through the parent chain): archive
     /// (soft-delete, the default) or permanent removal including comments and links.
     /// </summary>
-    public async Task<bool> DeleteAsync(long id)
+    public Task<bool> DeleteAsync(long id) => _transaction.RunAsync(() => RemoveAsync(id));
+
+    private async Task<bool> RemoveAsync(long id)
     {
         var card = await _cardRepository.GetByIdAsync(id);
         if (card is null)
@@ -887,7 +891,7 @@ public class CardService(
         // with a dangling ParentId), so remove them first, honoring the project's archive setting.
         foreach (var child in await _cardRepository.GetByParentAsync(id))
         {
-            await DeleteAsync(child.Id);
+            await RemoveAsync(child.Id);
         }
 
         var before = CardFacts.Of(card);

@@ -1,4 +1,5 @@
 using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
@@ -21,7 +22,11 @@ internal static class CardServiceHarness
 {
     /// <param name="db">The database the service reads and writes.</param>
     /// <param name="hooks">Plugin hooks to tell of card changes. None, unless a test is about them.</param>
-    internal static CardService Build(ApplicationDbContext db, params ICardLifecycleHook[] hooks)
+    /// <param name="scopeEvents">Where sprint scope changes are recorded, for a test that needs that to fail.</param>
+    internal static CardService Build(
+        ApplicationDbContext db,
+        ICardLifecycleHook[]? hooks = null,
+        ISprintScopeEventRepository? scopeEvents = null)
     {
         var projects = new ProjectRepository(db);
         var graph = new ProjectGraphCache(projects);
@@ -30,7 +35,7 @@ internal static class CardServiceHarness
         var types = new CardTypeCatalog(new CardTypeDefinitionRepository(db), cards, graph, TestMapper.Instance);
         var gate = new PluginGate(db);
         var changes = new CardChanges(
-            cards, sprints, new SprintScopeEventRepository(db), types, hooks, gate,
+            cards, sprints, scopeEvents ?? new SprintScopeEventRepository(db), types, hooks ?? [], gate,
             NullLogger<CardChanges>.Instance);
         return new CardService(
             cards,
@@ -45,6 +50,7 @@ internal static class CardServiceHarness
             types,
             new AuditReader(db),
             changes,
+            new PlannerTransaction(db),
             [],
             gate,
             TestMapper.Instance,

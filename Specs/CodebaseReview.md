@@ -179,8 +179,7 @@ check that every public write method on the service goes through the step.
   lines each. The rules it lost are the 250 lines of `CardChanges`. It still has sixteen
   constructor dependencies, since reading and enriching cards did not move.
 
-**Still open:** an import and a sprint's carryover do not go through the step (M2), and
-nothing here runs in a transaction yet (M6).
+**Still open:** an import and a sprint's carryover do not go through the step (M2).
 
 #### M2. A card's rules are implemented two or three times (medium)
 
@@ -230,7 +229,7 @@ back where it was, and neither person is told.
 in `CardDto` and checked on save. A mismatch becomes a 409 the editor can explain (F5). Sending
 only the fields that changed removes most collisions before they start.
 
-#### M6. No transactions, and card numbers can collide (medium) - partly done
+#### M6. No transactions, and card numbers can collide (medium) - done for cards
 
 - **Nothing opens a transaction.** Every repository method calls `SaveChangesAsync` itself, so
   `CardService.AddAsync` commits up to four times: the card, the scope event, the hook's data,
@@ -281,9 +280,32 @@ numbered the way cards are.
   duplicates in all three tables. Breaking the name match, or removing the upgrade's
   renumbering, each fails these tests.
 
+**Transactions: done for card operations.** Each write in `CardService` runs as one
+transaction (`PlannerTransaction`): the card, the scope event, what a hook returned and every
+container that closed or reopened are saved together, or not at all.
+
+- **An operation inside another joins it.** Deleting a card deletes its subtasks through the
+  same method, and the whole of that is one transaction.
+- **Nothing inside is retried.** The API's connection retries a statement that fails for a
+  passing reason, and would retry a whole transaction the same way: the operation's code
+  run a second time, over a context still holding what the first run changed. So a failure
+  inside is caught, the transaction is abandoned, and the request fails with nothing saved.
+  That gives up the automatic retry for card writes in exchange for never saving half of
+  one.
+- **A number that was taken is still read again.** Inside a transaction a refused insert
+  would normally poison everything after it. EF Core undoes just that save, so M6's retry
+  works unchanged.
+- **Tested through a connection set up as the deployed one is**, since retries change how a
+  transaction has to be started and a plain test connection would pass while production
+  failed. A store of scope events that cannot save is used to fail an operation part-way:
+  the card is not created, the change is not made, and a delete brings back the subtask it
+  had already removed. Running with no transaction, or starting it the plain way, each
+  fails these tests.
+
 **Still open under this finding:**
 
-- **Transactions.** Better placed with M1's step than added to each service method now.
+- **Operations that are not card writes.** Completing a sprint and importing a file each
+  save several times (M2 covers both). The other services mostly save once per operation.
 
 #### M7. The data model has few indexes and fewer foreign keys (medium) - partly done
 
