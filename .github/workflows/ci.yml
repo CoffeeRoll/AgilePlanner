@@ -1,0 +1,91 @@
+# Everything a change has to pass before it merges: the server builds without a warning and
+# its tests pass, and the web client type-checks, passes its tests, lints and builds.
+#
+# The guard tests in this repository (the authorization sweep, the catalog checks, the search
+# registry checks) only protect anything if they run on every change, and this is what runs
+# them.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+
+# A newer push to the same branch makes the run for the older one pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Server build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # The search tests run their cases a second time against a real PostgreSQL when
+    # AGP_TEST_POSTGRES is set, and skip otherwise. Here they run. The password is for a
+    # database that exists for the length of this job and holds only test data.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      AGP_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=postgres
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The SDK version comes from global.json, so CI and a developer's machine build with
+      # the same one.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Directory.Build.props turns warnings into errors when CI is set, which GitHub Actions
+      # does. Nothing here needs to ask for it.
+      - name: Build
+        run: dotnet build AgilePlanner.slnx
+
+      - name: Test
+        run: dotnet test --project AgilePlanner.Tests --no-build
+
+  web:
+    name: Web client checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build

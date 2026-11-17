@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -395,12 +396,12 @@ function CreateRequirementDialog({
   const { t } = useTranslation();
 
   // Start blank each time the dialog opens.
-  useEffect(() => {
+  useAdjustOnChange([open], () => {
     if (open) {
       setTitle("");
       setDescription("");
     }
-  }, [open]);
+  });
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>

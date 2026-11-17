@@ -44,18 +44,9 @@ import {
   type EpicStatusFilter,
 } from "../epicBrowse";
 import { useListView } from "../hooks/useListView";
-import { formatDate } from "../format";
-import { parseDay } from "../components/timeline/dates";
-import { i18n } from "../i18n";
+import { epicDates } from "../epicDates";
 
 
-const fmtDate = (d?: string | null) =>
-  d ? formatDate(parseDay(d), "monthDayYear") : null;
-
-export const epicDates = (e: CardDto) =>
-  e.startDate || e.dueDate
-    ? i18n.t("epics.dates", { start: fmtDate(e.startDate) ?? "…", end: fmtDate(e.dueDate) ?? "…" })
-    : null;
 
 /**
  * Epics browse hub: search, filter and sort over the project's containers, opening one at its own
@@ -72,7 +63,7 @@ export default function EpicsPage() {
   const { data, isLoading } = useGetProjectEpicsQuery(projectId);
   const { t } = useTranslation();
 
-  const epics = data?.epics ?? [];
+  const epics = useMemo(() => data?.epics ?? [], [data]);
 
   const [measure, setMeasure] = useState<Measure>("points");
   const [search, setSearch] = useState("");
@@ -92,11 +83,11 @@ export default function EpicsPage() {
     else chooseSort(key);
   };
 
-  const options: EpicBrowseOptions = { search, status, contents, sort, descending, overdueOnly };
-  const shown = useMemo(
-    () => filterSortEpics(epics, options),
-    [epics, search, status, contents, sort, descending, overdueOnly],
+  const options = useMemo<EpicBrowseOptions>(
+    () => ({ search, status, contents, sort, descending, overdueOnly }),
+    [search, status, contents, sort, descending, overdueOnly],
   );
+  const shown = useMemo(() => filterSortEpics(epics, options), [epics, options]);
   const health = useMemo(() => epicHealth(epics), [epics]);
 
   const narrowed = search.trim() !== "" || status !== "open" || contents !== "any" || overdueOnly;

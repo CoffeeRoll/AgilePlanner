@@ -47,12 +47,39 @@ public sealed class CardSnapshot
 
 /// <summary>
 /// Optional plugin capability: react to work items being created, updated, or deleted. The
-/// host fans out to every registered hook (filtered per project through the plugin gate)
-/// AFTER the core operation succeeds. A hook may return data to persist: it is merged into
-/// the card's plugin state under the hook's <see cref="Key"/> (ignored for
-/// <see cref="CardLifecycleEvent.Deleted"/>). Hooks must be fast and MUST NOT throw for
-/// expected failures - a throwing hook is logged and skipped, never failing the operation.
+/// host tells every registered hook (filtered per project through the plugin gate). A hook
+/// may return data to persist: it is merged into the card's plugin state under the hook's
+/// <see cref="Key"/> (ignored for <see cref="CardLifecycleEvent.Deleted"/>). Hooks must be
+/// fast and MUST NOT throw for expected failures - a throwing hook is logged and skipped,
+/// never failing the operation.
 /// </summary>
+/// <remarks>
+/// <para>
+/// When each event is raised:
+/// </para>
+/// <list type="bullet">
+/// <item>
+/// <see cref="CardLifecycleEvent.Created"/>: a card was made through the API or by a plugin.
+/// Raised once the card exists, so the snapshot carries its id and number.
+/// </item>
+/// <item>
+/// <see cref="CardLifecycleEvent.Updated"/>: any later write to the card, whichever screen or
+/// call made it: the editor's save, a board drag, a reorder, a change of state, flags, dates,
+/// assignee, sprint, epic or parent, coming back from the archive, and being handed back to
+/// the backlog when its sprint completes. A container that closes or reopens because of its
+/// children is itself updated, and raises this too. Raised just
+/// before the save, so that what the hook returns is stored by it; the snapshot is the card
+/// as it is about to be saved.
+/// </item>
+/// <item>
+/// <see cref="CardLifecycleEvent.Deleted"/>: the card was archived or removed, as was each of
+/// its subtasks. Raised after it has gone.
+/// </item>
+/// </list>
+/// <para>
+/// A file import raises nothing: it carries the plugin's own stored data with it.
+/// </para>
+/// </remarks>
 public interface ICardLifecycleHook
 {
     /// <summary>

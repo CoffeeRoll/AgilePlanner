@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import {
@@ -60,12 +61,12 @@ export default function TestRunPage() {
   const [error, setError] = useState<string | null>(null);
   const fail = (e: unknown) => setError(apiErrorMessage(e));
 
-  useEffect(() => {
+  useAdjustOnChange([run], () => {
     if (run) {
       setStatus(run.status);
       setNotes(run.notes ?? "");
     }
-  }, [run]);
+  });
 
   if (!project || !run) return (
     <Typography sx={{
@@ -371,9 +372,9 @@ function StepNotes({
 }) {
   const [value, setValue] = useState(step.notes ?? "");
   const { t } = useTranslation();
-  useEffect(() => {
+  useAdjustOnChange([step.notes], () => {
     setValue(step.notes ?? "");
-  }, [step.notes]);
+  });
 
   if (!canEdit) {
     return value ? (

@@ -2,8 +2,6 @@
 
 > **Status:** Implemented - Capabilities, grants and the authorizer.
 
-**Status:** DRAFT — for review. No code changes yet.
-
 ## Goal
 
 Give plugins a **general** way to read and write core data, replacing today's single hard-coded

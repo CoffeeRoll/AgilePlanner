@@ -46,7 +46,10 @@ namespace AgilePlanner.Profiles
             CreateMap<UpdateCardDto, Card>(MemberList.Source)
                 .ForMember(d => d.CardTypeId, o => o.MapFrom(s => (long)s.Type))
                 .ForSourceMember(s => s.Type, o => o.DoNotValidate())
-                .ForSourceMember(s => s.PluginFields, o => o.DoNotValidate());
+                .ForSourceMember(s => s.PluginFields, o => o.DoNotValidate())
+                // What the caller loaded, to be compared with the row. Never copied onto it.
+                .ForMember(d => d.Version, o => o.Ignore())
+                .ForSourceMember(s => s.Version, o => o.DoNotValidate());
         }
     }
 }

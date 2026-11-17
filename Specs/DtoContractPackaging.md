@@ -6,8 +6,8 @@
 > those mentions are history, not current state. The five bundled plugins are Gitea,
 > Jenkins, Wiki.js, Planning poker and Triage.
 
-**Status:** both questions are settled. `AgilePlanner.Dtos` ships whole; the SDK is split into a
-contract package and a data package. Implemented.
+**Outcome:** both questions are settled. `AgilePlanner.Dtos` ships whole; the SDK is split into a
+contract package and a data package.
 **Relates to:** Specs/PluginPublishing.md, which owns the publishing sequence.
 
 ## The forcing constraint

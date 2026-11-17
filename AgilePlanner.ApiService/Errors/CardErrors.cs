@@ -38,6 +38,11 @@ public static class CardErrors
         ("count", count),
         ("refs", refs));
 
+    public static ApiError ChangedSinceLoaded() => new(
+        "cards.changedSinceLoaded",
+        "This card was changed by somebody else after it was opened here, so saving would undo "
+            + "their change. Reopen the card to see it as it is now, then make the change again.");
+
     public static ApiError NotSprintable(string type) => new(
         "cards.notSprintable",
         $"{type} items can't be added to a sprint.",
@@ -69,6 +74,11 @@ public static class CardErrors
     /// A calendar day as an ISO date, which is what the web client's <c>day</c> formatter reads.
     /// </summary>
     private static string? Day(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    public static ApiError OneScope() => new(
+        "cards.oneScope",
+        "Name one listing: projectId (with search for a typeahead), search alone, assignedToMe, "
+            + "sprintId, backlogProjectId or boardId.");
 
     public static ApiError ScopeRequired() => new(
         "cards.scopeRequired",

@@ -1,3 +1,4 @@
+using AgilePlanner.PluginSdk;
 using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
@@ -28,13 +29,16 @@ public class SprintCompletionTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    private SprintService NewService() => new(
+    private SprintService NewService(params ICardLifecycleHook[] cardHooks) => new(
         new SprintRepository(_db),
         new CardRepository(_db),
         new SprintScopeEventRepository(_db),
+        CardServiceHarness.Changes(_db, cardHooks),
+        new PlannerTransaction(_db),
         // Real dispatcher with no hooks registered: RaiseAsync becomes a no-op, which is what a
         // core test wants. The hook path itself is covered by EntityLifecycleTests.
         new EntityLifecycle([], new PluginGate(_db), NullLogger<EntityLifecycle>.Instance),
+        new ChangeOrigin(_db),
         TestMapper.Instance,
         NullLogger<SprintService>.Instance);
 
@@ -78,6 +82,25 @@ public class SprintCompletionTests : IDisposable
     private Card Reload(Card card) => _db.Cards.Single(c => c.Id == card.Id);
 
     // ---- completing --------------------------------------------------------------------------
+
+    /// <summary>
+    /// A card handed back to the backlog changed, and a plugin that follows cards hears of it as
+    /// it would of any other change. It is not a change to the sprint's scope: the sprint is over.
+    /// </summary>
+    [Fact]
+    public async Task Handing_unfinished_work_back_tells_plugins_and_is_not_a_change_of_scope()
+    {
+        var sprint = AddSprint();
+        var unfinished = AddCard(sprint.Id);
+        AddCard(sprint.Id, done: true);
+        var plugin = new RecordingCardHook();
+
+        await NewService(plugin).CompleteAsync(sprint.Id);
+
+        var told = Assert.Single(plugin.Seen);
+        Assert.Equal((CardLifecycleEvent.Updated, unfinished.Id), (told.Event, told.CardId));
+        Assert.Empty(_db.SprintScopeEvents);
+    }
 
     [Fact]
     public async Task Completing_a_sprint_marks_it_completed_and_inactive()

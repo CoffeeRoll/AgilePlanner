@@ -151,19 +151,62 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<IReadOnlyList<Card>> GetByParentAsync(long parentId);
         Task<IReadOnlyList<Card>> GetBySprintAsync(long sprintId);
         Task<int> GetMaxNumberAsync(long projectId);
-        Task<long> GetMaxSortOrderAsync(long? columnId);
+
+        /// <summary>
+        /// The card that comes last in a project's order, leaving one card out of the count
+        /// (the one being placed), or null when there is no other.
+        /// </summary>
+        Task<Card?> GetLastInOrderAsync(long projectId, long exceptCardId = 0);
+
+        /// <summary>
+        /// The card directly before or after another in their project's order, leaving one
+        /// card out of the count (the one being placed). Null at either end.
+        /// </summary>
+        Task<Card?> GetNeighbourInOrderAsync(Card anchor, bool before, long exceptCardId);
         Task HardDeleteAsync(Card card);
         Task SaveChangesAsync();
 
         /// <summary>
-        /// Inserts many cards in ONE save, filling their generated ids.
+        /// Inserts new cards of one project under its next numbers, in the order given, in ONE
+        /// save, filling their numbers and generated ids.
         /// </summary>
         /// <remarks>
-        /// For import (Specs/ImportExport.md), where the alternative is a save per card: a hundred
-        /// round trips, and a hundred points at which a failure leaves a half-written file behind.
-        /// One save is one transaction, so the set lands or none of it does.
+        /// <para>
+        /// The only way a card gets a number. The next number is the project's highest plus one,
+        /// read before the insert, so two requests at the same moment read the same one. A unique
+        /// index refuses the second; this numbers the cards again from what the project has now
+        /// and saves again, a few times at most. Callers never see the collision.
+        /// </para>
+        /// <para>
+        /// One save for however many cards, because of import (Specs/ImportExport.md): the
+        /// alternative is a save per card, a hundred round trips and a hundred points at which a
+        /// failure leaves a half-written file behind. One save is one transaction, so the set
+        /// lands or none of it does.
+        /// </para>
         /// </remarks>
-        Task AddRangeAsync(IReadOnlyCollection<Card> cards);
+        Task AddNumberedAsync(long projectId, IReadOnlyList<Card> cards);
+
+        /// <summary>
+        /// Which of the rows a card would name are there: its board, column, lane and sprint.
+        /// </summary>
+        /// <remarks>
+        /// Each id comes back as given when its row exists, and null when it does not. An
+        /// archived board or sprint still exists. The database refuses a card that names a
+        /// missing row, so a caller asks first and decides what a missing one means.
+        /// </remarks>
+        Task<CardPlacement> ExistingPlacementAsync(CardPlacement named);
+
+        /// <summary>
+        /// Holds a card for the rest of the transaction if it is still at the version given,
+        /// and says whether it was.
+        /// </summary>
+        /// <remarks>
+        /// For a write that replaces the whole card from a copy the caller loaded earlier.
+        /// Comparing and holding are one statement, so no other write can land between the
+        /// two: one that arrives afterwards waits until this transaction ends. Outside a
+        /// transaction it still compares, and holds nothing.
+        /// </remarks>
+        Task<bool> ClaimVersionAsync(Card card, uint version);
         Task<IReadOnlyList<Card>> SearchAsync(long projectId, string term, long? typeId, int limit);
         Task<IReadOnlyList<Card>> SearchAcrossAsync(IReadOnlyCollection<long> projectIds, string term, long? typeId, int limit);
         /// <summary>

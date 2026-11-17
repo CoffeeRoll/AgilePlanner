@@ -1,5 +1,6 @@
 ﻿using AgilePlanner.ApiService.Resources;
 using AgilePlanner.Dtos.Plugins;
+using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Logging;
@@ -23,7 +24,8 @@ namespace AgilePlanner.ApiService.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/v1/plugins")]
-public class PluginAssetsController(PluginGate gate, ILogger<PluginAssetsController> logger)
+public class PluginAssetsController(
+    PluginGate gate, ILogger<PluginAssetsController> logger, IMapper mapper)
     : PlannerControllerBase
 {
     /// <summary>
@@ -65,10 +67,10 @@ public class PluginAssetsController(PluginGate gate, ILogger<PluginAssetsControl
                 continue;
             }
 
-            PluginManifest? manifest;
+            FrontendPluginManifest? manifest;
             try
             {
-                manifest = JsonSerializer.Deserialize<PluginManifest>(
+                manifest = JsonSerializer.Deserialize<FrontendPluginManifest>(
                     System.IO.File.ReadAllText(manifestPath), ManifestJson);
             }
             catch (Exception ex)
@@ -85,15 +87,9 @@ public class PluginAssetsController(PluginGate gate, ILogger<PluginAssetsControl
                 continue;
             }
 
-            result.Add(new FrontendPluginDto
-            {
-                Id = manifest.Id,
-                Entry = $"/api/v1/plugins/{manifest.Id}/web/{manifest.Entry}",
-                Integrity = manifest.Integrity ?? "",
-                Sdk = manifest.Sdk ?? "",
-                Version = manifest.Version ?? "",
-                Package = plugin.AssemblyName,
-            });
+            var frontend = mapper.Map<FrontendPluginDto>(manifest);
+            frontend.Package = plugin.AssemblyName;
+            result.Add(frontend);
         }
 
         return result;
@@ -211,7 +207,7 @@ public class PluginAssetsController(PluginGate gate, ILogger<PluginAssetsControl
             }
             try
             {
-                var manifest = JsonSerializer.Deserialize<PluginManifest>(
+                var manifest = JsonSerializer.Deserialize<FrontendPluginManifest>(
                     System.IO.File.ReadAllText(manifestPath), ManifestJson);
                 if (string.Equals(manifest?.Id, id, StringComparison.OrdinalIgnoreCase))
                 {
@@ -224,18 +220,5 @@ public class PluginAssetsController(PluginGate gate, ILogger<PluginAssetsControl
             }
         }
         return null;
-    }
-
-    /// <summary>
-    /// plugin.json, as the frontend build writes it.
-    /// </summary>
-    private sealed class PluginManifest
-    {
-        public string? Id { get; set; }
-        public string? BackendPlugin { get; set; }
-        public string? Sdk { get; set; }
-        public string? Version { get; set; }
-        public string? Entry { get; set; }
-        public string? Integrity { get; set; }
     }
 }

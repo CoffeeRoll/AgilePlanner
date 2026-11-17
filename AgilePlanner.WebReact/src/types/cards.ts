@@ -89,6 +89,9 @@ export interface CardDto {
   priority?: number | null;
   sortOrder?: number | null;
   storyPoints?: number | null;
+  /** Different after every write to the card. An editor sends back the one it loaded, so that
+   * its save is refused when the card has changed since. It does not count. */
+  version: number;
   /** Optional time tracking, in minutes. */
   allocatedMinutes?: number | null;
   spentMinutes?: number | null;
@@ -212,6 +215,9 @@ export interface UpdateCardDto {
   priority?: number | null;
   sortOrder?: number | null;
   storyPoints?: number | null;
+  /** The version the caller loaded. When given, a save over a card written since is refused
+   * with a 409. Null or omitted saves regardless. */
+  version?: number | null;
   /** Optional time tracking, in minutes. Full-replace (null clears). */
   allocatedMinutes?: number | null;
   spentMinutes?: number | null;

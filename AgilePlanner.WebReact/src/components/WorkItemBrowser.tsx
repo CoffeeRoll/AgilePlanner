@@ -62,14 +62,17 @@ export default function WorkItemBrowser({
   const [params, setParams] = useSearchParams();
   const { t } = useTranslation();
 
-  const filter: WorkItemFilter = {
-    search: params.get("q") ?? "",
-    state: params.get("state") ?? "",
-    assignee: params.get("assignee") ?? "",
-    type: params.get("type") ?? "",
-    sort: (params.get("sort") as WorkItemSortKey) ?? "order",
-    descending: params.get("dir") === "desc",
-  };
+  const filter = useMemo<WorkItemFilter>(
+    () => ({
+      search: params.get("q") ?? "",
+      state: params.get("state") ?? "",
+      assignee: params.get("assignee") ?? "",
+      type: params.get("type") ?? "",
+      sort: (params.get("sort") as WorkItemSortKey) ?? "order",
+      descending: params.get("dir") === "desc",
+    }),
+    [params],
+  );
   const group = (params.get("group") as WorkItemGroupKey) ?? defaultGroup;
 
   // Only non-default values reach the URL, so a plain sprint link stays plain.

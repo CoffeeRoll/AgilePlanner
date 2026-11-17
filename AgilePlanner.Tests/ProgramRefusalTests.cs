@@ -1,6 +1,5 @@
 using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories;
-using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;

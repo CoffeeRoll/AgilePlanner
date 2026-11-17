@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import {
   AppBar,
   Box,
@@ -342,11 +343,11 @@ function SidebarContent({
   // page (no in-sidebar switcher anymore).
   const [lastId, setLastId] = useState<number>(() => Number(readPref(LAST_PROJECT_KEY) ?? 0));
   useEffect(() => {
-    if (routeProjectId) {
-      writePref(LAST_PROJECT_KEY, String(routeProjectId));
-      setLastId(routeProjectId);
-    }
+    if (routeProjectId) writePref(LAST_PROJECT_KEY, String(routeProjectId));
   }, [routeProjectId]);
+  useAdjustOnChange([routeProjectId], () => {
+    if (routeProjectId) setLastId(routeProjectId);
+  });
 
   const currentId =
     routeProjectId ||

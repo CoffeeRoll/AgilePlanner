@@ -99,25 +99,26 @@ public class HealthCheckTests
     /// <summary>
     /// The tests above register the checks themselves, which makes them a statement about the
     /// intended shape and NOT proof that the API still registers a database check. Deleting that
-    /// line from `Program.cs` would leave every one of them green.
+    /// line from `Program` would leave every one of them green.
     /// </summary>
     /// <remarks>
     /// So this reads the real thing. Scanning IL rather than source because a moved file or a
-    /// renamed directory makes source scanning pass by finding nothing - and `Main` is not async
-    /// here, so the written code is in the method itself rather than a state machine (the trap
-    /// that made the ErrorShapeTests scanner vacuous).
+    /// renamed directory makes source scanning pass by finding nothing - and `AddWeb`, where
+    /// the check is registered, is not async, so the written code is in the method itself
+    /// rather than a state machine (the trap that made the ErrorShapeTests scanner vacuous).
     /// </remarks>
     [Fact]
     public void The_API_itself_registers_a_database_health_check()
     {
-        var main = typeof(ApiService.Program)
-            .GetMethod("Main", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-        Assert.NotNull(main);
+        var registers = typeof(ApiService.Program).GetMethod(
+            nameof(ApiService.Program.AddWeb),
+            BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+        Assert.NotNull(registers);
 
-        var il = main!.GetMethodBody()?.GetILAsByteArray();
+        var il = registers!.GetMethodBody()?.GetILAsByteArray();
         Assert.NotNull(il);
 
-        var module = main.Module;
+        var module = registers.Module;
         var calls = new List<string>();
         for (var i = 0; i < il!.Length - 4; i++)
         {

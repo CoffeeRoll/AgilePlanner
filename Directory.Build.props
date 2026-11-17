@@ -30,10 +30,8 @@
 
   <PropertyGroup>
     <!--
-      Analyzers. `latest` rather than a pinned wave so the rules track the SDK, and warnings stay
-      warnings: this repository has an existing body of code that predates them, and turning them
-      into errors would mean fixing every one of them today or suppressing them in bulk, which is
-      how a warning list becomes decoration.
+      Analyzers. `latest` rather than a pinned wave so the rules track the SDK. What they report
+      is a warning on a developer's machine and an error on CI (see below).
     -->
     <AnalysisLevel>latest</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
@@ -48,10 +46,31 @@
       ...and the doc-completeness warnings that come with it are suppressed, because they are not
       the point and there are 4,326 of them. CS1591 fires on every public member without an XML
       comment; this codebase comments what needs explaining rather than everything, deliberately.
-      Left unsuppressed they would bury the 200-odd diagnostics that do mean something, which is
-      the failure mode described above.
+      Left unsuppressed they would bury the diagnostics that do mean something.
     -->
     <NoWarn>$(NoWarn);CS1591;CS1573;CS1574;CS1570;CS1734</NoWarn>
+  </PropertyGroup>
+
+  <!--
+    On CI a warning is an error. The solution builds with none, and it only stays that way if the
+    build that gates a merge refuses a new one. On a developer's machine they stay warnings, so
+    that a half-finished change still builds.
+
+    Package advisories (NU1901 to NU1904) stay warnings even on CI. One can be published at any
+    time, against a package nobody touched, and failing an unrelated pull request for it teaches
+    people to ignore the check. The weekly Advisories workflow fails on them instead.
+
+    GitHub Actions sets CI to true, as most CI systems do.
+
+    Each rule is stated twice because two kinds of warning exist: the compiler's and the
+    analyzers', and those a build target raises (a package's own, such as Aspire's). A different
+    property promotes each.
+  -->
+  <PropertyGroup Condition="'$(CI)' == 'true'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</MSBuildWarningsNotAsErrors>
   </PropertyGroup>
 
   <!--
@@ -67,7 +86,7 @@
     it fakes, which was true only by coincidence and would have stopped being true at this bump.
   -->
   <PropertyGroup>
-    <AgilePlannerContractVersion>3.4.0</AgilePlannerContractVersion>
+    <AgilePlannerContractVersion>3.5.0</AgilePlannerContractVersion>
   </PropertyGroup>
 
 </Project>

@@ -17,6 +17,8 @@ namespace AgilePlanner.Profiles
                 .ForMember(d => d.RunCount, o => o.Ignore())
                 .ForMember(d => d.LastRunStatus, o => o.Ignore())
                 .ForMember(d => d.LastRunAt, o => o.Ignore());
+
+            CreateMap<TestPlanStep, TestPlanStepDto>();
         }
     }
 }

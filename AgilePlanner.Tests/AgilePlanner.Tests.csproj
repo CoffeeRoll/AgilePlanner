@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspire.Hosting.Testing" Version="13.4.6" />
+    <PackageReference Include="Aspire.Hosting.Testing" Version="13.6.5" />
     <PackageReference Include="coverlet.collector" Version="10.0.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -53,6 +53,10 @@
          (SearchFieldRegistryTests). -->
     <Content Include="..\AgilePlanner.WebReact\src\i18n\locales\en-US\search.json"
              Link="en-US.search.json"
+             CopyToOutputDirectory="PreserveNewest" />
+    <!-- The specs, so that SpecIndexTests can hold each one's status line to the index. -->
+    <Content Include="..\Specs\*.md"
+             Link="Specs\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

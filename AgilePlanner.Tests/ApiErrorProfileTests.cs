@@ -1,4 +1,3 @@
-using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Profiles;
 using AgilePlanner.Dtos;
 using AgilePlanner.PluginSdk;

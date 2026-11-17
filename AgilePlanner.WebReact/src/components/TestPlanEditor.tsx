@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { Trans, useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
@@ -144,14 +145,14 @@ export default function TestPlanEditor({
     });
 
   // Server-confirmed updates re-sync the form; steps arrive with the full plan.
-  useEffect(() => {
+  useAdjustOnChange([full, savedSteps], () => {
     if (full) {
       setTitle(full.title);
       setBody(full.body);
       setStatus(full.status);
       setSteps(savedSteps);
     }
-  }, [full, savedSteps]);
+  });
 
   const planDirty = full != null && (title !== full.title || body !== full.body || status !== full.status);
   const stepsDirty = full != null && stepsKey(steps) !== stepsKey(savedSteps);
@@ -624,9 +625,9 @@ function SaveSetDialog({
 }) {
   const [name, setName] = useState(initialName);
   const { t } = useTranslation();
-  useEffect(() => {
+  useAdjustOnChange([open, initialName], () => {
     if (open) setName(initialName);
-  }, [open, initialName]);
+  });
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>

@@ -146,6 +146,20 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<ProjectFavorite> ProjectFavorites { get; set; }
 
+        /// <summary>
+        /// The unique index that keeps two cards in one project from sharing a number. Named, so
+        /// that whatever inserts a card can tell this refusal from any other.
+        /// </summary>
+        public const string CardNumberIndex = "IX_Cards_ProjectId_Number";
+
+        /// <summary>
+        /// The same index for each of the other things numbered within a project.
+        /// </summary>
+        public const string RequirementNumberIndex = "IX_Requirements_ProjectId_Number";
+        public const string TestPlanNumberIndex = "IX_TestPlans_ProjectId_Number";
+        public const string TestRunNumberIndex = "IX_TestRuns_ProjectId_Number";
+        public const string TestStepTemplateNumberIndex = "IX_TestStepTemplates_ProjectId_Number";
+
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
         {
@@ -206,10 +220,25 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             modelBuilder.Entity<ResourceLink>()
                 .HasIndex(l => l.TargetRefId);
 
-            // Requirement numbers are a per-project sequence ("REQ-7").
+            // Each is numbered within its project (REQ-7, TST-3, RUN-12, SET-2), and the number
+            // is how people refer to it, so it names one row. NumberedInsert retries the save
+            // that one of these indexes refuses.
             modelBuilder.Entity<Requirement>()
                 .HasIndex(r => new { r.ProjectId, r.Number })
-                .IsUnique();
+                .IsUnique()
+                .HasDatabaseName(RequirementNumberIndex);
+            modelBuilder.Entity<TestPlan>()
+                .HasIndex(t => new { t.ProjectId, t.Number })
+                .IsUnique()
+                .HasDatabaseName(TestPlanNumberIndex);
+            modelBuilder.Entity<TestRun>()
+                .HasIndex(r => new { r.ProjectId, r.Number })
+                .IsUnique()
+                .HasDatabaseName(TestRunNumberIndex);
+            modelBuilder.Entity<TestStepTemplate>()
+                .HasIndex(t => new { t.ProjectId, t.Number })
+                .IsUnique()
+                .HasDatabaseName(TestStepTemplateNumberIndex);
 
             modelBuilder.Entity<SystemSetting>()
                 .HasIndex(s => s.Key)
@@ -263,6 +292,126 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             // Custom types are looked up per project (built-ins have a null ProjectId).
             modelBuilder.Entity<CardTypeDefinition>()
                 .HasIndex(t => t.ProjectId);
+
+            ConfigureLookupIndexes(modelBuilder);
+            ConfigureReferences(modelBuilder);
+
+            // A card's version is the row's xmin, a column every PostgreSQL table already has.
+            // Read with the card and after each write. Deliberately not a concurrency token:
+            // that would make every save of a card conditional on it, and a roll-up or a drag
+            // that only meets another write in passing would be refused. The one write that
+            // does depend on it, the editor's save, checks it itself
+            // (CardRepository.ClaimVersionAsync).
+            modelBuilder.Entity<Card>()
+                .Property(c => c.Version)
+                .HasColumnName("xmin")
+                .HasColumnType("xid")
+                .ValueGeneratedOnAddOrUpdate();
+        }
+
+        /// <summary>
+        /// A foreign key for each row a card names by id, and for what belongs to a project or a
+        /// board.
+        /// </summary>
+        /// <remarks>
+        /// These relations are plain id columns with no navigation property, so EF Core creates no
+        /// constraint for them, and nothing stopped a row naming one that was not there. What
+        /// happens when the named row is removed depends on how it is removed:
+        ///
+        /// <list type="bullet">
+        /// <item>
+        /// Projects, boards and sprints are archived, never removed, so the row is always there.
+        /// Restrict says so: removing one outright while something names it is refused.
+        /// </item>
+        /// <item>
+        /// Columns and lanes are removed outright, and a card can be (when its project does not
+        /// archive). Whatever named the removed row stops naming anything, which every reader
+        /// already handles as a card with no column, no lane, no epic or no parent.
+        /// </item>
+        /// </list>
+        /// </remarks>
+        private static void ConfigureReferences(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Card>(b =>
+            {
+                b.HasOne<Project>().WithMany().HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Restrict);
+                b.HasOne<Board>().WithMany().HasForeignKey(c => c.BoardId).OnDelete(DeleteBehavior.Restrict);
+                b.HasOne<Sprint>().WithMany().HasForeignKey(c => c.SprintId).OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne<BoardColumn>().WithMany().HasForeignKey(c => c.ColumnId).OnDelete(DeleteBehavior.SetNull);
+                b.HasOne<Swimlane>().WithMany().HasForeignKey(c => c.SwimlaneId).OnDelete(DeleteBehavior.SetNull);
+
+                // Each of these names another card.
+                b.HasOne<Card>().WithMany().HasForeignKey(c => c.EpicId).OnDelete(DeleteBehavior.SetNull);
+                b.HasOne<Card>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.SetNull);
+                b.HasOne<Card>().WithMany().HasForeignKey(c => c.ProgramEpicId).OnDelete(DeleteBehavior.SetNull);
+            });
+
+            modelBuilder.Entity<Sprint>()
+                .HasOne<Project>().WithMany().HasForeignKey(s => s.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<BoardColumn>()
+                .HasOne<Board>().WithMany().HasForeignKey(c => c.BoardId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<Swimlane>()
+                .HasOne<Board>().WithMany().HasForeignKey(s => s.BoardId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        /// <summary>
+        /// An index for each way rows are looked up by another row's id.
+        /// </summary>
+        /// <remarks>
+        /// Most relations here are plain id columns with no navigation property, so EF Core creates
+        /// neither a constraint nor an index for them. Without these, every lookup below reads its
+        /// whole table. Each one is named for the query it serves.
+        /// </remarks>
+        private static void ConfigureLookupIndexes(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Card>(b =>
+            {
+                // A project's cards, which is where most queries start, and one card by its ref
+                // (AGP-42). Unique, because a ref names one card: a number is read as "the highest
+                // so far, plus one", so two cards created in the same moment read the same one,
+                // and this refuses the second insert. NumberedInsert numbers it again.
+                b.HasIndex(c => new { c.ProjectId, c.Number }).IsUnique().HasDatabaseName(CardNumberIndex);
+
+                // The cards of one sprint, epic, program epic or parent.
+                b.HasIndex(c => c.SprintId);
+                b.HasIndex(c => c.EpicId);
+                b.HasIndex(c => c.ProgramEpicId);
+                b.HasIndex(c => c.ParentId);
+
+                // A board's cards, and one cell of it (a column, or a column and a lane).
+                b.HasIndex(c => c.BoardId);
+                b.HasIndex(c => new { c.ColumnId, c.SwimlaneId });
+
+                // "Assigned to me", across projects.
+                b.HasIndex(c => c.AssignedUserId);
+
+                // A project's cards in the order they were dragged into, and the card next to
+                // another in that order, which is what placing a dropped card asks for.
+                b.HasIndex(c => new { c.ProjectId, c.SortOrder });
+            });
+
+            // A card's comments, and the comment counts for a page of cards.
+            modelBuilder.Entity<CardComment>().HasIndex(c => c.CardId);
+
+            // A card's links, whichever end it is on.
+            modelBuilder.Entity<CardLink>().HasIndex(l => l.SourceCardId);
+            modelBuilder.Entity<CardLink>().HasIndex(l => l.TargetCardId);
+
+            // A project's sprints, and a sprint's scope changes.
+            modelBuilder.Entity<Sprint>().HasIndex(s => s.ProjectId);
+            modelBuilder.Entity<SprintScopeEvent>().HasIndex(e => e.SprintId);
+
+            // A board's columns and lanes.
+            modelBuilder.Entity<BoardColumn>().HasIndex(c => c.BoardId);
+            modelBuilder.Entity<Swimlane>().HasIndex(s => s.BoardId);
+
+            // The workflow states of one card type in one project.
+            modelBuilder.Entity<WorkflowState>().HasIndex(s => new { s.ProjectId, s.CardTypeId });
+
+            // The audit trail is read one entity at a time, and it gains a row for every change to
+            // every entity, so it is the table that most needs this.
+            modelBuilder.Entity<AuditEntry>().HasIndex(a => new { a.EntityName, a.EntityId });
         }
     }
 }

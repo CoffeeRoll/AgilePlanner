@@ -181,9 +181,18 @@ profile that reaches for a database is a profile that surprises people.
 
 ### 2.4 Every profile is tested
 
-A new profile gets a test class asserting `AssertConfigurationIsValid()`, plus a case for any
-member with real shape work behind it. Configuration validation is the cheap half: it catches an
-unmapped destination member at test time instead of at the first request that touches it.
+`ProfileConfigurationTests` asserts `AssertConfigurationIsValid()` over every profile in both
+assemblies, so a new profile is covered without being named. That is the cheap half: it catches
+an unmapped destination member at test time instead of at the first request that touches it.
+A new profile adds a case of its own for any member with real shape work behind it.
+
+### 2.5 The rule is checked
+
+`HandWrittenConversionTests` reads the compiled API for every DTO constructed outside a profile
+and fails on one it has not been told about. A DTO that is not a conversion (a result
+assembled from several queries, a request built to call a service, a node of the search
+filter) is added to that test's list, under the reason that covers it. Adding to the list is
+the decision that a profile does not fit, so it is made where a reviewer will see it.
 
 ---
 
@@ -200,14 +209,31 @@ is how a build starts failing for reasons unrelated to the change that caused it
 
 | Family | Version | Projects |
 |---|---|---|
-| `Aspire.*` | `13.4.6` | AppHost, ServiceDefaults, ApiService, Tests |
-| `Microsoft.EntityFrameworkCore.*` | `10.0.9` | DataAccess, PluginSdk.Data, Tests |
-| `Npgsql.EntityFrameworkCore.PostgreSQL` | `10.0.0` | DataAccess |
-| `OpenTelemetry.*` | `1.16.0` | ServiceDefaults |
+| `Aspire.Hosting.*` | `13.6.5` | AppHost, Tests, IntegrationTests |
+| Aspire client integrations (`Aspire.Npgsql.*`, `Aspire.Keycloak.Authentication`) | `13.4.6` | ApiService, ApiMigrationService, DataAccess, IdentityProvisioner |
+| `Microsoft.EntityFrameworkCore.*` | `10.0.13` | DataAccess, PluginSdk.Data, Tests |
+| `Npgsql.EntityFrameworkCore.PostgreSQL` | `10.0.3` | PluginSdk.Data, and DataAccess through the Aspire client integration |
+| `OpenTelemetry.*` | `1.17.0` | ServiceDefaults |
 | `MagicMapper` | `14.0.1` | Profiles, ApiService |
 
+**Aspire is two families, and they move separately.** The hosting packages run the development
+stack: the AppHost, and the tests that start it. Nothing deployed references them, so they can
+take a fix the day it is published. The client integrations are tied to EF Core: 13.6.5 of
+`Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` requires EF Core 10.0.14, and EF Core's version is
+one the plugins repository must match exactly (3.2). They move with EF Core, in a change that
+spans both repositories.
+
+**The API references no hosting package.** `Aspire.Hosting.*` in a deployed project ships the
+orchestrator, gRPC and a Kubernetes client in the image for nothing.
+
 Everything targets `net10.0`. After any version change, build the full solution and run the tests
-before committing: `dotnet build` then `AgilePlanner.Tests/bin/Debug/net10.0/AgilePlanner.Tests.exe`.
+before committing: `dotnet build` then `dotnet test --project AgilePlanner.Tests`.
+
+**The SDK is pinned in `global.json`** to the .NET 10 SDK, any feature band (`10.0.100` with
+`rollForward: latestFeature`). Without it the newest SDK installed wins, and a preview of the next
+major version builds this repository with rules it was not written for. The same file names the
+test runner (`Microsoft.Testing.Platform`), which is where the released SDK reads it from;
+without that line `dotnet test` cannot run these projects at all.
 
 ### 3.2 The plugins repository pins to what the host runs
 

@@ -1,6 +1,7 @@
 ﻿using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
+using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -17,7 +18,8 @@ namespace AgilePlanner.ApiService.Controllers;
 [Route("api/v1/projects")]
 public class ProjectController(
     IProjectService svc,
-    IProjectMemberService members) : PlannerControllerBase
+    IProjectMemberService members,
+    IMapper mapper) : PlannerControllerBase
 {
     // Projects the caller is a member of, plus public projects (viewable read-only:
     // MyRole is null on those).
@@ -197,16 +199,7 @@ public class ProjectController(
         var result = new List<ProjectPluginDto>();
         foreach (var p in Resources.PluginCatalog.Plugins.Where(p => gate.IsPluginEnabled(p.Name)))
         {
-            var settings = await grants.GetProjectSettingsAsync(p.Name, id, ct);
-            result.Add(new ProjectPluginDto
-            {
-                Name = p.Name,
-                Enabled = gate.IsPluginEnabledForProject(p.Name, id),
-                EffectiveCapabilities = [.. await grants.EffectiveCapabilitiesAsync(p.Name, id, ct)],
-                WithheldCapabilities = [.. settings.Withheld],
-                RequiresSystemActor = p.Capabilities?.RequiresSystemActor ?? false,
-                SystemActorAllowed = settings.SystemActorAllowed,
-            });
+            result.Add(await DescribePluginAsync(p, id, gate, grants, ct));
         }
         return Ok(result);
     }
@@ -239,16 +232,27 @@ public class ProjectController(
         await grants.SetProjectSettingsAsync(plugin.Name, id,
             new Resources.PluginProjectSettings(dto.WithheldCapabilities, dto.SystemActorAllowed), ct);
 
-        var settings = await grants.GetProjectSettingsAsync(plugin.Name, id, ct);
-        return Ok(new ProjectPluginDto
-        {
-            Name = plugin.Name,
-            Enabled = gate.IsPluginEnabledForProject(plugin.Name, id),
-            EffectiveCapabilities = [.. await grants.EffectiveCapabilitiesAsync(plugin.Name, id, ct)],
-            WithheldCapabilities = [.. settings.Withheld],
-            RequiresSystemActor = plugin.Capabilities?.RequiresSystemActor ?? false,
-            SystemActorAllowed = settings.SystemActorAllowed,
-        });
+        return Ok(await DescribePluginAsync(plugin, id, gate, grants, ct));
+    }
+
+    /// <summary>
+    /// One plugin as a project sees it: what the plugin declares, from the map, and what this
+    /// project allows it.
+    /// </summary>
+    private async Task<ProjectPluginDto> DescribePluginAsync(
+        Resources.LoadedPlugin plugin,
+        long projectId,
+        Resources.PluginGate gate,
+        Resources.PluginGrantStore grants,
+        CancellationToken ct)
+    {
+        var settings = await grants.GetProjectSettingsAsync(plugin.Name, projectId, ct);
+        var dto = mapper.Map<ProjectPluginDto>(plugin);
+        dto.Enabled = gate.IsPluginEnabledForProject(plugin.Name, projectId);
+        dto.EffectiveCapabilities = [.. await grants.EffectiveCapabilitiesAsync(plugin.Name, projectId, ct)];
+        dto.WithheldCapabilities = [.. settings.Withheld];
+        dto.SystemActorAllowed = settings.SystemActorAllowed;
+        return dto;
     }
 
     // ---- Members ----

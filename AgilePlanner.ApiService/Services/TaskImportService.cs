@@ -1,4 +1,5 @@
 ﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
@@ -32,7 +33,8 @@ public class TaskImportService(
     ICardRepository _cards,
     IProjectRepository _projects,
     ISprintRepository _sprints,
-    ISprintScopeEventRepository _scopeEvents,
+    CardChanges _changes,
+    PlannerTransaction _transaction,
     ICommentRepository _comments,
     ICardLinkRepository _cardLinks,
     ILinkTypeRepository _linkTypes,
@@ -101,7 +103,16 @@ public class TaskImportService(
         return preview;
     }
 
-    public async Task<ImportResultDto> ImportAsync(
+    /// <summary>
+    /// Imports a file as one transaction. An import saves many times over (the cards, then what
+    /// refers to them, then comments, links and resources), and a file that fails part-way
+    /// leaves nothing behind to clean up or to collide with on the second attempt.
+    /// </summary>
+    public Task<ImportResultDto> ImportAsync(
+        long projectId, TaskExportDocument document, ImportDecisionsDto decisions, string importedBy) =>
+        _transaction.RunAsync(() => ImportFileAsync(projectId, document, decisions, importedBy));
+
+    private async Task<ImportResultDto> ImportFileAsync(
         long projectId, TaskExportDocument document, ImportDecisionsDto decisions, string importedBy)
     {
         var plan = await BuildPlanAsync(projectId, document, decisions);
@@ -116,13 +127,23 @@ public class TaskImportService(
         // Phase 1: the cards themselves, with every INTERNAL reference left null. A parent or epic
         // ref points at a card in the same file, which does not exist until this save assigns ids.
         var created = new List<Card>();
-        var sortOrder = await _cards.GetMaxSortOrderAsync(null);
+        // Imported cards go last in the project's order, in the order of the file.
+        var rank = (await _cards.GetLastInOrderAsync(project.Id))?.SortOrder;
         foreach (var item in plan.Items.Where(i => i.Action == ImportAction.Create))
         {
-            item.Card = NewCard(project.Id, item, sprintIdByName, importedBy, ++sortOrder);
+            rank = CardRank.After(rank);
+            item.Card = NewCard(project.Id, item, sprintIdByName, importedBy, rank.Value);
             created.Add(item.Card);
         }
-        await _cards.AddRangeAsync(created);
+        await _cards.AddNumberedAsync(project.Id, created);
+        if (created.Count > 0)
+        {
+            // The plan numbered these before anything was saved, for the preview. If somebody
+            // created a card in the meantime they were numbered again as they were saved, so the
+            // result reports what they got.
+            plan.FirstNumber = created[0].Number;
+            plan.LastNumber = created[^1].Number;
+        }
 
         // Phase 2: everything that needed those ids - internal references, and the fields of the
         // items being replaced rather than created.
@@ -209,7 +230,6 @@ public class TaskImportService(
         var target = await SnapshotAsync(project);
         plan.LinkTypes = target.LinkTypes;
         plan.ForwardLabels = target.LinkTypes.Select(t => t.ForwardLabel).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        plan.ActiveSprintIds = target.ActiveSprintIds;
         plan.FromThisProject = !string.IsNullOrWhiteSpace(document.ExportedFrom?.ProjectKey)
             && string.Equals(document.ExportedFrom!.ProjectKey, project.Key, StringComparison.OrdinalIgnoreCase);
 
@@ -355,10 +375,6 @@ public class TaskImportService(
         foreach (var sprint in await _sprints.GetByProjectAsync(project.Id))
         {
             target.SprintIdByName.TryAdd(sprint.Name, sprint.Id);
-            if (sprint.IsActive)
-            {
-                target.ActiveSprintIds.Add(sprint.Id);
-            }
         }
         target.SprintPoints = await _cards.GetSprintRollupsAsync(project.Id);
 
@@ -757,7 +773,7 @@ public class TaskImportService(
                 ? importedBy
                 : item.Source.CreatedByName!.Trim(),
         };
-        ApplyCompletion(card);
+        CardChanges.ApplyCompletion(card);
         ApplyPluginState(card, item);
         return card;
     }
@@ -809,7 +825,7 @@ public class TaskImportService(
             card.SprintId = SprintIdFor(item, sprintIdByName);
         }
         card.UpdatedAt = DateTime.UtcNow;
-        ApplyCompletion(card);
+        CardChanges.ApplyCompletion(card);
         ApplyPluginState(card, item);
     }
 
@@ -997,41 +1013,19 @@ public class TaskImportService(
     /// Records imported work arriving in an ACTIVE sprint as a scope change.
     /// </summary>
     /// <remarks>
-    /// The same events adding or moving work by hand records, under the same rule: only ACTIVE
-    /// sprints, because planning a future sprint is not a scope change. A sprint's history should
-    /// not have a gap where an import happened - fourteen points appearing mid-sprint is exactly
-    /// what the scope report exists to show.
+    /// The same events adding or moving work by hand records, by the same rule, which
+    /// <see cref="CardChanges"/> holds. A sprint's history should not have a gap where an import
+    /// happened - fourteen points appearing mid-sprint is exactly what the scope report exists to
+    /// show.
     /// </remarks>
     private async Task RecordSprintScopeAsync(ImportPlan plan)
     {
         foreach (var item in plan.Items.Where(i => i.Card is not null))
         {
-            var card = item.Card!;
-            if (card.SprintId == item.PreviousSprintId)
-            {
-                continue; // a replace that left the sprint alone changed nobody's scope
-            }
-            if (item.PreviousSprintId is long from && plan.ActiveSprintIds.Contains(from))
-            {
-                await AddEventAsync(card, from, added: false);
-            }
-            if (card.SprintId is long to && plan.ActiveSprintIds.Contains(to))
-            {
-                await AddEventAsync(card, to, added: true);
-            }
+            // A replace that left the sprint alone changed nobody's scope, and records nothing.
+            await _changes.RecordSprintScopeAsync(item.Card!, item.PreviousSprintId, item.Card!.SprintId);
         }
     }
-
-    private Task AddEventAsync(Card card, long sprintId, bool added) =>
-        _scopeEvents.AddAsync(new SprintScopeEvent
-        {
-            SprintId = sprintId,
-            CardId = card.Id,
-            CardTitle = card.Title,
-            StoryPoints = card.StoryPoints,
-            Added = added,
-            OccurredAt = DateTime.UtcNow,
-        });
 
     // ---- small shared rules ----
 
@@ -1048,15 +1042,6 @@ public class TaskImportService(
             card.PluginState = PluginStateWriter.Merge(card.PluginState, section.Key, section.Value);
         }
     }
-
-    /// <summary>
-    /// Completion in lockstep with the state, as everywhere else: a card is complete
-    /// exactly when it is in "Closed".
-    /// </summary>
-    private static void ApplyCompletion(Card card) =>
-        card.CompletedAt = card.State == WorkflowState.ClosedName
-            ? card.CompletedAt ?? DateTime.UtcNow
-            : null;
 
     // ---- the plan ----
 
@@ -1132,7 +1117,6 @@ public class TaskImportService(
 
         public IReadOnlyList<LinkType> LinkTypes { get; set; } = [];
         public ISet<string> ForwardLabels { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        public ISet<long> ActiveSprintIds { get; set; } = new HashSet<long>();
 
         /// <summary>
         /// What a link whose type is not in this deployment degrades to: a symmetric
@@ -1168,7 +1152,6 @@ public class TaskImportService(
         public Dictionary<string, long> CardIdByTitle { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, long> ContainerIdByTitle { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, long> SprintIdByName { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public HashSet<long> ActiveSprintIds { get; set; } = new();
         public IReadOnlyDictionary<long, ContainerCounts> SprintPoints { get; set; } =
             new Dictionary<long, ContainerCounts>();
         public HashSet<Guid> MemberIds { get; } = new();

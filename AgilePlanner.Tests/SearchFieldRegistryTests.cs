@@ -191,7 +191,7 @@ public class SearchFieldRegistryTests : IDisposable
             .SelectMany(section => Paths(catalog[section]!, section))
             .ToList();
 
-        Assert.Empty(labels.Where(l => !listed.Contains(l)));
+        Assert.DoesNotContain(labels, l => !listed.Contains(l));
 
         static IEnumerable<string> Paths(JsonNode node, string prefix) => node is JsonObject obj
             ? obj.SelectMany(p => Paths(p.Value!, $"{prefix}.{p.Key}"))
@@ -211,6 +211,7 @@ public class SearchFieldRegistryTests : IDisposable
         ["ColumnId"] = "Its column on that board, which follows from its state.",
         ["SwimlaneId"] = "Its lane on that board, a way of drawing it.",
         ["SortOrder"] = "Its place in a list someone ordered by hand, which means nothing outside that list.",
+        ["Version"] = "Different after every write and nothing more. It is how an editor tells that its copy is old.",
         ["Color"] = "How the card is drawn, which says nothing about the work.",
         ["CreatedByUserId"] = "Never set; creator: matches the username a card records instead (CreatedByName).",
         ["IsDeleted"] = "Every search leaves deleted cards out (D5); the archive lists them.",

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -44,18 +44,15 @@ export default function RequirementEditorPage() {
   // beforeunload prompt for tab close / reload.
   const [dirty, setDirty] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const dirtyRef = useRef(false);
-  dirtyRef.current = dirty;
 
   const onDirtyChange = useCallback((d: boolean) => setDirty(d), []);
 
   useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (dirtyRef.current) e.preventDefault();
-    };
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, []);
+  }, [dirty]);
 
   const backToList = () => navigate(`/projects/${projectId}/requirements`);
   const leave = () => (dirty ? setConfirmLeave(true) : backToList());

@@ -23,10 +23,10 @@ IAgilePlannerPlugin          ← required entry point; registers services
     ├── IResourceProvider          reference graph (resolve / refresh / search / content)
     ├── IRepositoryProvider        source control: list repos, create branches
     ├── IPipelineRunner            CI: trigger a run of a linked job
-    ├── IMemberContactProvider     resolve members to chat handles
     ├── IWikiPageProvisioner       provision external wiki pages
     ├── ICardFieldContributor      extra fields in the card editor
-    └── ICardLifecycleHook         react to card created/updated/deleted
+    ├── ICardLifecycleHook         react to card created/updated/deleted
+    └── IEntityLifecycleHook       observe anything created/updated/deleted/transitioned
 ```
 
 Two conventions run through every capability interface:
@@ -192,22 +192,6 @@ Supporting types:
   `"Jenkins rejected the request…"`), and a `Url` to watch the run or queue item. As
   elsewhere, failure is a result with `Started = false`, never an exception.
 
-### `IMemberContactProvider.cs`
-
-**Optional capability: resolving project members to their identities on an external
-communication service** (team chat, forums). Powers the contact chips on the project Team page.
-
-Interface members: `Key`, `DisplayName`, and `GetContactsAsync(emails, ct)` — a **batch**
-lookup, so rendering a team page is one call rather than one per member.
-
-**`MemberContact`** carries the `Email` it was resolved from, the user's **current** `Handle`
-on the service, and an optional deep-link `Url` that opens a conversation.
-
-The deliberate design note here: **lookups are live and handles are never persisted.** When
-someone renames themselves on the chat service, the next fetch simply reflects it — there is
-no sync job and no stale-cache class of bug. Emails with no account are absent from the
-result; an unreachable service returns empty.
-
 ### `IWikiPageProvisioner.cs`
 
 **Optional capability: provisioning documentation pages in an external wiki.** The
@@ -249,8 +233,20 @@ having quietly discarded it.
 ### `ICardLifecycleHook.cs`
 
 **Optional capability: reacting to work items being created, updated, or deleted.** The host
-fans out to every registered hook (gated per project) **after the core operation has already
-succeeded**.
+tells every registered hook (gated per project).
+
+**When each event is raised.** `Created` for a card made through the API or by a plugin; `Updated` for every later write to
+it, whichever screen or call made it (the editor's save, a board drag, a reorder, a change of
+state, flags, dates, assignee, sprint, epic or parent, coming back from the archive, and being
+handed back to the backlog when its sprint completes); `Deleted` when it is archived or
+removed. A container that closes or reopens because of its children is itself updated, so
+the hook hears of that too. A file import raises nothing: it carries the plugin's own stored
+data with it.
+
+Every write to a card ends in one step in core (`CardChanges`), and that step is what raises
+these, so a new way of changing a card cannot leave the hook out. `Created` and `Deleted` are
+raised after the card exists or has gone. `Updated` is raised just before the save, with the
+card as it is about to be saved, so that what the hook returns is stored by the same save.
 
 Interface members: `Key`, and
 `OnCardEventAsync(lifecycleEvent, card, ct)` returning an optional dictionary of
@@ -265,9 +261,41 @@ Supporting types:
   entity**, so a hook cannot mutate core fields as a side effect.
 
 Two constraints are contractual, not advisory: hooks **must be fast**, since they run inline
-after the operation, and **must not throw for expected failures**. A throwing hook is logged
-and skipped — it never fails the user's save. Combined with running post-commit, this means a
-misbehaving plugin cannot corrupt or block core card operations.
+with the operation, and **must not throw for expected failures**. A throwing hook is logged
+and skipped, and never fails the user's save, so a misbehaving plugin cannot block core card
+operations.
+
+### `IEntityLifecycleHook.cs`
+
+**Optional capability: observing things happen across the application, of any kind.** The
+general form of the card hook. It cannot write anything back: it is a notification, which is
+what makes it safe to raise from anywhere.
+
+Interface members: `Key`, `Kinds` (the kinds the hook wants; empty means all of them), and
+`OnEntityEventAsync(context, ct)`.
+
+Supporting types:
+- **`EntityKinds`** - string constants, not an enum, so that a new kind is not a change to the
+  contract and a plugin can raise events about its own things (`jenkins:pipeline`).
+- **`EntityLifecycleEvent`** - `Created`, `Updated`, `Deleted`, and `Transitioned` for a change
+  of state that is not a field edit, such as a sprint starting.
+- **`EntityLifecycleContext`** - `EntityKind`, `EntityId`, `ProjectId`, `Event`, `Transition`,
+  `ActorName` (whoever made the change, as the audit trail names them) and `Details`, a small
+  dictionary of text that differs by kind.
+
+**What core raises today:**
+
+| Kind | Events | Details |
+| --- | --- | --- |
+| `card` | `Created`, `Updated`, `Deleted`, on the same occasions as `ICardLifecycleHook` | `number`, `title`, `state`, and `previousState` when the change moved it |
+| `sprint` | `Transitioned` to `activated` or `completed` | `name`, and `committedPoints` on completion |
+
+`EntityKinds` also names `project`, `requirement`, `testrun`, `comment` and `membership`.
+Nothing raises those yet, so a hook that asks only for them hears nothing.
+
+Card events come from the same one step in core that raises the card hook, so the two cannot
+disagree about when a card changed. The same two constraints apply: a hook must be fast, and a
+hook that throws is logged and skipped.
 
 ---
 
@@ -278,19 +306,18 @@ the since-removed `IMemberContactProvider`; both went when it was removed in Aug
 
 | Interface | Implemented by |
 | --- | --- |
-| `IAgilePlannerPlugin` | Gitea, Wiki.js, Jenkins, Triage |
+| `IAgilePlannerPlugin` | Gitea, Wiki.js, Jenkins, Planning poker, Triage |
 | `IResourceProvider` | Gitea, Wiki.js, Jenkins |
 | `IRepositoryProvider` | Gitea |
 | `IPipelineRunner` | Jenkins |
 | `IWikiPageProvisioner` | Wiki.js (on the same class as its resource provider) |
-| `ICardFieldContributor` | *none yet* — host side is wired up |
-| `ICardLifecycleHook` | *none yet* — host side is wired up |
+| `ICardFieldContributor` | Triage (`TriageFields`) |
+| `ICardLifecycleHook` | Triage (`TriageDeadlineHook`) |
+| `IEntityLifecycleHook` | *none yet* |
 
-The last two are fully supported by the host (`CardService` injects
-`IEnumerable<ICardLifecycleHook>` and `IEnumerable<ICardFieldContributor>`; `CardsController`
-serves contributed fields per project; the React card editor renders them generically) but
-have no in-repo plugin exercising them. A new plugin can use them without host changes —
-though as untried paths they deserve closer testing than the rest.
+The host's side of the last two: `CardService` injects `IEnumerable<ICardLifecycleHook>` and
+`IEnumerable<ICardFieldContributor>`, `CardsController` serves the contributed fields for a
+project, and the React card editor renders them generically.
 
 ## Compatibility and deprecation
 

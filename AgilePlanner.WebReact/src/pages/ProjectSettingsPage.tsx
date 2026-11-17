@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { Trans, useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import {
@@ -143,7 +144,7 @@ export default function ProjectSettingsPage() {
   const nameNotice = duplicateNameNotice(name, allProjects, projectId);
   const keyNotice = takenKeyNotice(keyCheck, keyChanged);
 
-  useEffect(() => {
+  useAdjustOnChange([project], () => {
     if (project) {
       setDeleteBehavior(
         project.archiveDeletedCards == null ? "inherit" : project.archiveDeletedCards ? "archive" : "delete",
@@ -166,7 +167,7 @@ export default function ProjectSettingsPage() {
       setKeyText(project.key);
       setDescription(project.description ?? "");
     }
-  }, [project]);
+  });
 
   // Save buttons enable only when something actually changed; after a save the refetched
   // project resets the form, so the button disabling again doubles as the "saved" signal.

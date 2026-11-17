@@ -3,13 +3,14 @@ using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+using AgilePlanner.Dtos.Planner;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AgilePlanner.Tests;
 
 /// <summary>
-/// Telling plugins that something happened, for things that are not cards.
+/// Telling plugins that something happened, whatever kind of thing it happened to.
 /// </summary>
 /// <remarks>
 /// `IEntityLifecycleHook` is the general form of the card hooks (Specs/CodeQualityReview.md B1).
@@ -59,7 +60,10 @@ public class EntityLifecycleTests : IDisposable
         new SprintRepository(_db),
         new CardRepository(_db),
         new SprintScopeEventRepository(_db),
+        CardServiceHarness.Changes(_db),
+        new PlannerTransaction(_db),
         Dispatcher(hooks),
+        new ChangeOrigin(_db),
         TestMapper.Instance,
         NullLogger<SprintService>.Instance);
 
@@ -195,6 +199,21 @@ public class EntityLifecycleTests : IDisposable
         Assert.Equal("Sprint 1", seen.Details["name"]);
     }
 
+    /// <summary>
+    /// Alice created the sprint and Bob completed it. The event is about the completion.
+    /// </summary>
+    [Fact]
+    public async Task A_sprint_event_names_whoever_acted_not_whoever_created_the_sprint()
+    {
+        var hook = new RecordingHook();
+        var sprint = AddSprint();
+        _db.AuditActor = AuditActor.User("bob");
+
+        await NewSprintService(hook).CompleteAsync(sprint.Id);
+
+        Assert.Equal("bob", Assert.Single(hook.Seen).ActorName);
+    }
+
     [Fact]
     public async Task Activating_a_sprint_tells_the_hooks()
     {
@@ -220,5 +239,69 @@ public class EntityLifecycleTests : IDisposable
         Assert.NotNull(result);
         Assert.Equal(SprintStatus.Completed, _db.Set<Sprint>().Single().Status);
         Assert.NotNull(_db.Set<Sprint>().Single().CompletedAt);
+    }
+
+    // ---- cards ---------------------------------------------------------------------------------
+
+    private static CreateCardDto NewCard() =>
+        new() { ProjectId = ProjectId, Title = "A card", Type = (int)CardType.Task };
+
+    /// <summary>
+    /// Cards have a hook of their own, and are raised here as well, so that a plugin observing
+    /// everything through this one hook does not have to implement a second for cards.
+    /// </summary>
+    [Fact]
+    public async Task Creating_changing_and_removing_a_card_tells_the_hooks()
+    {
+        var hook = new RecordingHook();
+        var cards = CardServiceHarness.Build(_db, entityHooks: [hook]);
+
+        var card = await cards.AddAsync(NewCard(), "tester");
+        await cards.SetStateAsync(card.Id, WorkflowState.ClosedName);
+        await cards.DeleteAsync(card.Id);
+
+        Assert.Equal(
+            [EntityLifecycleEvent.Created, EntityLifecycleEvent.Updated, EntityLifecycleEvent.Deleted],
+            hook.Seen.Select(seen => seen.Event));
+        Assert.All(hook.Seen, seen =>
+            Assert.Equal((EntityKinds.Card, card.Id, ProjectId), (seen.EntityKind, seen.EntityId, seen.ProjectId)));
+    }
+
+    [Fact]
+    public async Task A_card_event_says_which_card_what_state_and_what_state_it_left()
+    {
+        var hook = new RecordingHook();
+        var cards = CardServiceHarness.Build(_db, entityHooks: [hook]);
+        var card = await cards.AddAsync(NewCard(), "tester");
+
+        await cards.SetStateAsync(card.Id, WorkflowState.ClosedName);
+        await cards.SetFlagsAsync(card.Id, new FlagCardDto { IsFlagged = true });
+
+        var created = hook.Seen[0].Details;
+        Assert.Equal((card.Number.ToString(), "A card", WorkflowState.NewName), (created["number"], created["title"], created["state"]));
+        Assert.False(created.ContainsKey("previousState"));
+        var closed = hook.Seen[1].Details;
+        Assert.Equal((WorkflowState.ClosedName, WorkflowState.NewName), (closed["state"], closed["previousState"]));
+        // A change that left the state alone does not claim to have moved it.
+        Assert.False(hook.Seen[2].Details.ContainsKey("previousState"));
+    }
+
+    [Fact]
+    public async Task A_card_event_names_whoever_made_the_change()
+    {
+        var hook = new RecordingHook();
+        _db.AuditActor = AuditActor.User("alice");
+
+        await CardServiceHarness.Build(_db, entityHooks: [hook]).AddAsync(NewCard(), "tester");
+
+        Assert.Equal("alice", Assert.Single(hook.Seen).ActorName);
+    }
+
+    [Fact]
+    public async Task A_broken_plugin_cannot_fail_a_card_write()
+    {
+        var card = await CardServiceHarness.Build(_db, entityHooks: [new ThrowingHook()]).AddAsync(NewCard(), "tester");
+
+        Assert.Equal("A card", _db.Cards.Single(c => c.Id == card.Id).Title);
     }
 }

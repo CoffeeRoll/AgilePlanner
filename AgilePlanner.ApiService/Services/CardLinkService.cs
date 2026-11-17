@@ -2,6 +2,7 @@
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
+using AutoMapper;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -19,6 +20,7 @@ public class CardLinkService(
     ICardRepository _cards,
     IProjectRepository _projects,
     ILinkTypeService _linkTypes,
+    IMapper _mapper,
     ILogger<CardLinkService> _logger) : ICardLinkService
 {
     public async Task<long?> GetProjectIdForCardAsync(long cardId)
@@ -131,17 +133,12 @@ public class CardLinkService(
                 continue;
             }
 
-            result.Add(new CardLinkDto
-            {
-                Id = link.Id,
-                LinkTypeId = link.LinkTypeId,
-                SourceCardId = source.Id,
-                SourceRef = $"{keys.GetValueOrDefault(source.ProjectId, "")}-{source.Number}",
-                SourceTitle = source.Title,
-                TargetCardId = target.Id,
-                TargetRef = $"{keys.GetValueOrDefault(target.ProjectId, "")}-{target.Number}",
-                TargetTitle = target.Title,
-            });
+            var dto = _mapper.Map<CardLinkDto>(link);
+            dto.SourceRef = $"{keys.GetValueOrDefault(source.ProjectId, "")}-{source.Number}";
+            dto.SourceTitle = source.Title;
+            dto.TargetRef = $"{keys.GetValueOrDefault(target.ProjectId, "")}-{target.Number}";
+            dto.TargetTitle = target.Title;
+            result.Add(dto);
         }
         return result;
     }

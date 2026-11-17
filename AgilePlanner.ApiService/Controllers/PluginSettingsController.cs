@@ -3,9 +3,9 @@ using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services;
 using AgilePlanner.Dtos.Plugins;
 using AgilePlanner.PluginSdk;
+using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,7 +25,7 @@ namespace AgilePlanner.ApiService.Controllers;
 [ApiController]
 [Authorize]
 public class PluginSettingsController(
-    PluginSettingsStore _store, IProjectAccess _projects) : PlannerControllerBase
+    PluginSettingsStore _store, IProjectAccess _projects, IMapper _mapper) : PlannerControllerBase
 {
     // ---- system scope ----------------------------------------------------------------------
 
@@ -116,24 +116,13 @@ public class PluginSettingsController(
         var fields = resolved
             // Each page shows only the fields it can actually change.
             .Where(r => r.Field.Scope == scope)
-            .Select(r => new PluginSettingFieldDto
+            .Select(r =>
             {
-                Key = r.Field.Key,
-                Label = r.Field.Label,
-                Kind = r.Field.Kind.ToString(),
-                Scope = r.Field.Scope.ToString(),
-                Required = r.Field.Required,
-                Help = r.Field.Help,
-                Options = r.Field.Options?.ToList() ?? [],
-                // A secret's value never leaves the server, whatever the caller's role. There is
-                // no admin screen that needs to display a stored credential, and every one that
-                // does it becomes a way to read it back out.
-                Value = r.Field.Kind == PluginSettingKind.Secret ? null : r.Value,
-                HasValue = !string.IsNullOrEmpty(r.Value),
-                Source = r.Source.ToString(),
-                IsOverridden = r.Source == PluginSettingsStore.PluginSettingSource.Project
+                var field = _mapper.Map<PluginSettingFieldDto>(r);
+                field.IsOverridden = r.Source == PluginSettingsStore.PluginSettingSource.Project
                     ? projectId is not null
-                    : r.Source == PluginSettingsStore.PluginSettingSource.System && projectId is null,
+                    : r.Source == PluginSettingsStore.PluginSettingSource.System && projectId is null;
+                return field;
             })
             .ToList();
 

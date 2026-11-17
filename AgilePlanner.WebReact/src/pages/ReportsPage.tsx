@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import {
@@ -57,12 +57,10 @@ function SprintReportsPage() {
   const completedSprints = useMemo(() => sprints.filter((s) => s.status === SprintStatus.Completed), [sprints]);
 
   const [sprintId, setSprintId] = useState<number | "">("");
-  useEffect(() => {
-    if (sprintId === "" && sprints.length > 0) {
-      const preferred = completedSprints[0] ?? sprints.find((s) => s.isActive) ?? sprints[0];
-      if (preferred) setSprintId(preferred.id);
-    }
-  }, [sprints, completedSprints, sprintId]);
+  if (sprintId === "" && sprints.length > 0) {
+    const preferred = completedSprints[0] ?? sprints.find((s) => s.isActive) ?? sprints[0];
+    if (preferred) setSprintId(preferred.id);
+  }
 
   const sprint = sprints.find((s) => s.id === sprintId);
   const { data: cards = [] } = useGetCardsBySprintQuery(sprintId === "" ? 0 : sprintId, { skip: sprintId === "" });

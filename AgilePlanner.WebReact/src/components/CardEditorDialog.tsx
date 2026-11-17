@@ -1,4 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode, type SetStateAction } from "react";
+import {
+  cardToForm,
+  formIsDirty,
+  formToRequest,
+  isColorable,
+  type CardForm,
+  type CardOption,
+} from "../cardForm";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -66,21 +75,38 @@ import { pluginOptionText, pluginText } from "../pluginText";
 import { useDebounced } from "../hooks/useDebounced";
 import MarkdownView from "./MarkdownView";
 import ReferencesPanel from "./ReferencesPanel";
-import PriorityIcon, { PRIORITIES, priorityLabel } from "./PriorityIcon";
+import PriorityIcon from "./PriorityIcon";
+import { PRIORITIES, priorityLabel } from "../priorities";
 import UserAvatar from "./UserAvatar";
 import { formatMinutes, parseDuration } from "../time";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import { formatDate } from "../format";
 import { apiErrorMessage } from "../apiError";
 
-/** Option shape for the searchable card pickers (epic, link target). */
-interface CardOption {
-  id: number;
-  label: string;
-}
 
 /** The workflow state that means complete - stamping CompletedAt and driving reports. */
 const CLOSED_STATE = "Closed";
+
+/** The form before any card has filled it. */
+const BLANK_FORM: CardForm = {
+  title: "",
+  description: "",
+  type: CardType.Task,
+  state: "New",
+  assignee: "",
+  sprint: "",
+  epic: null,
+  storyPoints: "",
+  programEpicId: "",
+  tags: [],
+  allocated: "",
+  spent: "",
+  pluginFields: {},
+  startDate: "",
+  dueDate: "",
+  color: "",
+  priority: "",
+};
 
 const toCardOption = (c: CardDto): CardOption => ({ id: c.id, label: `${cardRef(c)} · ${c.title}` });
 
@@ -100,28 +126,6 @@ interface Props {
   variant?: "compact" | "full";
 }
 
-/** Flattens a card's plugin-state JSON into editable string values per plugin key. Complex
- * (object/array) hook data is skipped - only scalar field values are editor-managed. */
-function parsePluginState(json?: string | null): Record<string, Record<string, string>> {
-  if (!json) return {};
-  try {
-    const root = JSON.parse(json) as Record<string, unknown>;
-    const out: Record<string, Record<string, string>> = {};
-    for (const [provider, section] of Object.entries(root)) {
-      if (section && typeof section === "object" && !Array.isArray(section)) {
-        out[provider] = {};
-        for (const [key, value] of Object.entries(section as Record<string, unknown>)) {
-          if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-            out[provider][key] = String(value);
-          }
-        }
-      }
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
 
 // Curated epic swatches, ordered around the hue wheel. All mid-tone so the white epic-chip
 // text stays legible; a custom picker below covers anything not here.
@@ -146,10 +150,6 @@ const EPIC_COLORS = [
   "#757575", // grey
 ];
 
-/** Types that carry their OWN color; everything else is colored by its type, so offering a
- * picker there would just break that consistency. */
-const COLORABLE_TYPES: CardType[] = [CardType.Epic, CardType.ProgramEpic, CardType.Milestone];
-export const isColorable = (t: CardType) => COLORABLE_TYPES.includes(t);
 
 /** Container types whose CHANGE would strand the children hanging off them (an epic's tasks,
  * a Program Epic's epics), so their type is fixed once created - only the color is editable.
@@ -334,9 +334,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   // In-dialog navigation: clicking a linked item views that ticket; back returns to the
   // card the dialog was opened with.
   const [override, setOverride] = useState<CardDto | null>(null);
-  useEffect(() => {
+  useAdjustOnChange([card?.id], () => {
     setOverride(null);
-  }, [card?.id]);
+  });
   const active = override ?? card;
 
   const { data: comments = [] } = useGetCommentsQuery(active?.id ?? 0, { skip: !active });
@@ -371,26 +371,42 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const readOnly = readOnlyProp || (cardProject != null && !canEditProject(cardProject));
   const [fetchCard] = useLazyGetCardQuery();
 
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  // The form: what is being edited, and the copy of the card it was filled from. Filling,
+  // comparing and saving it are cardForm.ts, so a field is added there and nowhere else.
+  const [form, setForm] = useState<CardForm>(BLANK_FORM);
+  const [loaded, setLoaded] = useState<CardDto | null>(null);
+  const setField =
+    <K extends keyof CardForm>(key: K) =>
+    (value: SetStateAction<CardForm[K]>) =>
+      setForm((f) => ({
+        ...f,
+        [key]: typeof value === "function" ? (value as (prev: CardForm[K]) => CardForm[K])(f[key]) : value,
+      }));
+  const {
+    title, description, type, state, assignee, sprint, epic: epicSel, storyPoints, programEpicId, tags,
+    allocated, spent, pluginFields: pluginFieldValues, startDate, dueDate, color, priority,
+  } = form;
+  const setTitle = setField("title");
+  const setDescription = setField("description");
+  const setType = setField("type");
+  const setState = setField("state");
+  const setAssignee = setField("assignee");
+  const setSprint = setField("sprint");
+  const setEpicSel = setField("epic");
+  const setStoryPoints = setField("storyPoints");
+  const setProgramEpicId = setField("programEpicId");
+  const setTags = setField("tags");
+  const setAllocated = setField("allocated");
+  const setSpent = setField("spent");
+  const setPluginFieldValues = setField("pluginFields");
+  const setStartDate = setField("startDate");
+  const setDueDate = setField("dueDate");
+  const setColor = setField("color");
+  const setPriority = setField("priority");
   const [descMode, setDescMode] = useState<"write" | "preview">("write");
-  const [type, setType] = useState<CardType>(CardType.Task);
-  const [state, setState] = useState("New");
   /** Which confirmation is pending, if any (see save). */
   const [confirming, setConfirming] = useState<"close" | "reopen" | null>(null);
-  const [assignee, setAssignee] = useState("");
-  const [sprint, setSprint] = useState("");
-  const [epicSel, setEpicSel] = useState<CardOption | null>(null);
   const [epicSearch, setEpicSearch] = useState("");
-  const [storyPoints, setStoryPoints] = useState("");
-  const [programEpicId, setProgramEpicId] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
-  const [allocated, setAllocated] = useState(""); // human duration, e.g. "2h 30m"
-  const [spent, setSpent] = useState("");
-  const [pluginFieldValues, setPluginFieldValues] = useState<Record<string, Record<string, string>>>({});
-  const [startDate, setStartDate] = useState(""); // yyyy-MM-dd
-  const [dueDate, setDueDate] = useState("");
-  const [color, setColor] = useState("");
   // The type + color pop-out anchored to the title chip.
   const [chipAnchor, setChipAnchor] = useState<HTMLElement | null>(null);
   const currentType = cardTypes.find((ct) => ct.type === type);
@@ -406,7 +422,6 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   // is hidden for epics/program-epics/milestones and non-schedulable custom types. Falls back to
   // the saved card's flag while the type list loads, to avoid a flash.
   const typeSchedulable = currentType?.schedulable ?? active?.schedulable ?? true;
-  const [priority, setPriority] = useState("");
   const [newComment, setNewComment] = useState("");
   const [commentMode, setCommentMode] = useState<"write" | "preview">("write");
   const [relation, setRelation] = useState(""); // "{linkTypeId}:out" | "{linkTypeId}:in"
@@ -414,6 +429,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [linkSearch, setLinkSearch] = useState("");
   const [linkAllProjects, setLinkAllProjects] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
+  // Why the last save was refused: most often that somebody else changed the card meanwhile.
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Unsaved-changes guard: a navigation (linked card, back, close) that would lose edits is
   // parked here until the user confirms discarding.
@@ -423,38 +440,33 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
 
-  useEffect(() => {
-    if (active) {
-      setTitle(active.title);
-      setDescription(active.description ?? "");
-      // Descriptions with content open rendered (like requirement docs); empty ones open
-      // ready to write.
-      setDescMode((active.description ?? "").trim() && !readOnly ? "preview" : readOnly ? "preview" : "write");
-      setType(active.type);
-      setState(active.state);
-      setAssignee(active.assignedUserId ?? "");
-      setSprint(active.sprintId != null ? String(active.sprintId) : "");
-      setEpicSel(active.epicId != null ? { id: active.epicId, label: active.epicTitle ?? `#${active.epicId}` } : null);
-      setEpicSearch("");
-      setStoryPoints(active.storyPoints != null ? String(active.storyPoints) : "");
-      setProgramEpicId(active.programEpicId != null ? String(active.programEpicId) : "");
-      setTags(active.tags ?? []);
-      setAllocated(formatMinutes(active.allocatedMinutes));
-      setSpent(formatMinutes(active.spentMinutes));
-      setPluginFieldValues(parsePluginState(active.pluginState));
-      setStartDate(active.startDate ? active.startDate.slice(0, 10) : "");
-      setDueDate(active.dueDate ? active.dueDate.slice(0, 10) : "");
-      setColor(active.color ?? "");
-      setPriority(active.priority != null ? String(active.priority) : "");
-      setNewComment("");
-      setRelation("");
-      setConfirmingDelete(false);
-      setLinkSel(null);
-      setLinkSearch("");
-      setLinkError(null);
+  useAdjustOnChange([active], () => {
+    if (!active) return;
+    if (loaded && active.id === loaded.id) {
+      // The same card, read again: after a save, or a change made elsewhere. The form follows
+      // it unless it holds unsaved edits. Those are kept, and saving them is refused as made
+      // over a newer card, which says so, rather than quietly undoing the other change.
+      if (!formIsDirty(form, loaded)) {
+        setForm(cardToForm(active));
+        setLoaded(active);
+      }
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active?.id]);
+    // Another card: the form, and everything else the dialog was in the middle of.
+    setForm(cardToForm(active));
+    setLoaded(active);
+    // Descriptions with content open rendered (like requirement docs); empty ones open
+    // ready to write.
+    setDescMode((active.description ?? "").trim() && !readOnly ? "preview" : readOnly ? "preview" : "write");
+    setEpicSearch("");
+    setNewComment("");
+    setRelation("");
+    setConfirmingDelete(false);
+    setLinkSel(null);
+    setLinkSearch("");
+    setLinkError(null);
+    setSaveError(null);
+  });
 
   // The state dropdown offers the workflow for this card's (possibly re-selected) type.
   const { data: workflow = [] } = useGetWorkflowQuery(
@@ -485,24 +497,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const showProgramEpic = type === CardType.Epic && programParentId > 0;
 
   // Comments and links save immediately, so only the form fields count as unsaved edits.
-  const dirty =
-    title !== active.title ||
-    description !== (active.description ?? "") ||
-    type !== active.type ||
-    state !== active.state ||
-    assignee !== (active.assignedUserId ?? "") ||
-    sprint !== (active.sprintId != null ? String(active.sprintId) : "") ||
-    (type !== CardType.Epic && (epicSel?.id ?? null) !== (active.epicId ?? null)) ||
-    storyPoints !== (active.storyPoints != null ? String(active.storyPoints) : "") ||
-    programEpicId !== (active.programEpicId != null ? String(active.programEpicId) : "") ||
-    JSON.stringify(tags) !== JSON.stringify(active.tags ?? []) ||
-    (parseDuration(allocated) ?? null) !== (active.allocatedMinutes ?? null) ||
-    (parseDuration(spent) ?? null) !== (active.spentMinutes ?? null) ||
-    JSON.stringify(pluginFieldValues) !== JSON.stringify(parsePluginState(active.pluginState)) ||
-    startDate !== (active.startDate ? active.startDate.slice(0, 10) : "") ||
-    dueDate !== (active.dueDate ? active.dueDate.slice(0, 10) : "") ||
-    color !== (active.color ?? "") ||
-    priority !== (active.priority != null ? String(active.priority) : "");
+  const dirty = formIsDirty(form, loaded ?? active);
 
   /** Runs the navigation immediately when clean; otherwise asks to discard first. */
   const guard = (action: () => void) => {
@@ -546,44 +541,27 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
 
   const commitSave = async () => {
     setConfirming(null);
-    await updateCard({
-      id: active.id,
-      body: {
-        title: title.trim() || active.title,
-        description: description || null,
-        type,
-        state,
-        boardId: active.boardId,
-        columnId: active.columnId,
-        swimlaneId: active.swimlaneId,
-        sprintId: sprint ? Number(sprint) : null,
-        epicId: type === CardType.Epic ? null : epicSel?.id ?? null,
-        // Only epics/milestones keep a color; converting to another type drops it so the
-        // card falls back to its type color.
-        color: (isColorable(type) && color) || null,
-        priority: priority === "" ? null : Number(priority),
-        sortOrder: active.sortOrder,
-        storyPoints: storyPoints === "" ? null : Number(storyPoints),
-        programEpicId: showProgramEpic && programEpicId ? Number(programEpicId) : null,
-        tags,
-        // An unparseable duration falls back to the stored value rather than clearing it.
-        allocatedMinutes: parseDuration(allocated) === undefined ? active.allocatedMinutes ?? null : parseDuration(allocated),
-        spentMinutes: parseDuration(spent) === undefined ? active.spentMinutes ?? null : parseDuration(spent),
-        pluginFields:
-          cardFields.length === 0
-            ? undefined
-            : Object.fromEntries(
-                cardFields.map((c) => [
-                  c.provider,
-                  Object.fromEntries(c.fields.map((f) => [f.key, pluginFieldValues[c.provider]?.[f.key] || null])),
-                ]),
-              ),
-        startDate: startDate ? `${startDate}T00:00:00Z` : null,
-        dueDate: dueDate ? `${dueDate}T00:00:00Z` : null,
-        assignedUserId: assignee || null,
-      },
-    }).unwrap();
+    setSaveError(null);
+    try {
+      await sendSave();
+    } catch (e) {
+      // The edits stay in the form. A refusal for a card changed meanwhile says to reopen it,
+      // which shows the other person's change before this one is made again.
+      setSaveError(apiErrorMessage(e, t("cards.editor.saveFailed")));
+      return;
+    }
     onClose();
+  };
+
+  const sendSave = async () => {
+    const saved = await updateCard({
+      id: active.id,
+      body: formToRequest(form, loaded ?? active, { showProgramEpic, cardFields }),
+    }).unwrap();
+    // What was saved is now what the form was filled from, so a second save from an editor
+    // that stays open is made over this one and not refused.
+    setForm(cardToForm(saved));
+    setLoaded(saved);
   };
 
   const remove = async () => {
@@ -1301,7 +1279,12 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               </Button>
             )}
           </Box>
-          <Box>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            {saveError && (
+              <Alert severity="error" sx={{ py: 0 }}>
+                {saveError}
+              </Alert>
+            )}
             <Button onClick={requestClose}>{t("common.cancel")}</Button>
             <Button variant="contained" onClick={save} disabled={!dirty || saving || readOnly}>
               {saving ? t("cards.editor.saving") : t("common.save")}

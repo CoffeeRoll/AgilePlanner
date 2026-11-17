@@ -175,13 +175,7 @@ public class ResourceService(
             {
                 continue;
             }
-            result.Add(new ResourceLinkDto
-            {
-                Id = link.Id,
-                Relation = link.Relation,
-                Direction = outgoing ? "outgoing" : "incoming",
-                Resource = _mapper.Map<ResourceRefDto>(other),
-            });
+            result.Add(Describe(link, outgoing, other));
         }
         return result;
     }
@@ -221,13 +215,7 @@ public class ResourceService(
             "{SourceUri} {Relation} {Uri} (provider {Provider})",
             sourceRef.Uri, relation, targetRef.Uri, targetRef.Provider);
 
-        return new ResourceLinkDto
-        {
-            Id = link.Id,
-            Relation = link.Relation,
-            Direction = "outgoing",
-            Resource = _mapper.Map<ResourceRefDto>(targetRef),
-        };
+        return Describe(link, outgoing: true, targetRef);
     }
 
     public Task<bool> DetachAsync(long linkId) => _resources.DeleteLinkAsync(linkId);
@@ -312,13 +300,7 @@ public class ResourceService(
         var content = provider is null ? null : await provider.GetContentAsync(ToSnapshot(reference), ct);
         return content is null
             ? null
-            : new ResourceContentDto
-            {
-                Format = content.Format,
-                Body = content.Body,
-                Title = content.Title,
-                UpdatedAt = content.UpdatedAt,
-            };
+            : _mapper.Map<ResourceContentDto>(content);
     }
 
     public async Task<IReadOnlyList<ResourceProviderDto>> GetProvidersAsync(
@@ -331,14 +313,7 @@ public class ResourceService(
             // PublicBaseUrl is synchronous, and for a settings-backed provider it is only correct
             // once its configuration has been read. See IResourceProvider.PrepareAsync.
             await p.PrepareAsync(ct);
-            result.Add(new ResourceProviderDto
-            {
-                Key = p.Key,
-                DisplayName = p.DisplayName,
-                Kinds = p.Kinds.ToList(),
-                InputHint = p.InputHint,
-                PublicBaseUrl = p.PublicBaseUrl,
-            });
+            result.Add(_mapper.Map<IResourceProvider, ResourceProviderDto>(p));
         }
         return result;
     }
@@ -347,14 +322,26 @@ public class ResourceService(
         long projectId, string query, CancellationToken ct)
     {
         var hits = await _registry.SearchAsync(query, projectId, limit: 12, ct);
-        return hits.Select(h => new ResourceSearchResultDto
+        var results = _mapper.Map<List<ResourceSearchResultDto>>(hits);
+        foreach (var result in results)
         {
-            Input = h.Input,
-            Resource = Preview(h.Descriptor, projectId),
-        }).ToList();
+            result.Resource.ProjectId = projectId;
+        }
+        return results;
     }
 
     // ---- internals ----
+
+    /// <summary>
+    /// A link as seen from one of its ends: which way it points, and the resource at the other.
+    /// </summary>
+    private ResourceLinkDto Describe(ResourceLink link, bool outgoing, ResourceRef other)
+    {
+        var dto = _mapper.Map<ResourceLinkDto>(link);
+        dto.Direction = outgoing ? "outgoing" : "incoming";
+        dto.Resource = _mapper.Map<ResourceRefDto>(other);
+        return dto;
+    }
 
     /// <summary>
     /// Plugins get a read-only snapshot, never the persistence entity.

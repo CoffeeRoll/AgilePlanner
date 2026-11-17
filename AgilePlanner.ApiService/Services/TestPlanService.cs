@@ -27,9 +27,6 @@ public class TestPlanService(
     private static readonly JsonSerializerOptions _json = new() { PropertyNameCaseInsensitive = true };
 
     /// <summary>
-    /// The content shape stored inside a reusable set's StepsJson.
-    /// </summary>
-    private sealed record SetStepContent(string? Description, string? ExpectedResult, string? Notes, string? ImageDataUrl);
 
     public async Task<long?> GetProjectIdAsync(long id)
         => (await _testPlans.GetByIdAsync(id))?.ProjectId;
@@ -43,7 +40,7 @@ public class TestPlanService(
         }
         var dto = _mapper.Map<TestPlanDto>(plan);
         // Steps ride on single-plan GETs only - they carry images and would bloat lists.
-        dto.Steps = (await _testPlans.GetStepsAsync(id)).Select(ToStepDto).ToList();
+        dto.Steps = _mapper.Map<List<TestPlanStepDto>>(await _testPlans.GetStepsAsync(id));
         return dto;
     }
 
@@ -59,7 +56,7 @@ public class TestPlanService(
         {
             if (step.TestStepTemplateId is not long templateId)
             {
-                result.Add(ToStepDto(step));
+                result.Add(_mapper.Map<TestPlanStepDto>(step));
                 continue;
             }
             var template = await _stepTemplates.GetByIdAsync(templateId);
@@ -69,23 +66,17 @@ public class TestPlanService(
             }
             foreach (var c in ParseSet(template.StepsJson))
             {
-                result.Add(new TestPlanStepDto
-                {
-                    Description = c.Description ?? string.Empty,
-                    ExpectedResult = c.ExpectedResult ?? string.Empty,
-                    Notes = c.Notes,
-                    ImageDataUrl = c.ImageDataUrl,
-                });
+                result.Add(_mapper.Map<TestPlanStepDto>(c));
             }
         }
         return result;
     }
 
-    private static IReadOnlyList<SetStepContent> ParseSet(string stepsJson)
+    private static IReadOnlyList<TestStepSetContent> ParseSet(string stepsJson)
     {
         try
         {
-            return JsonSerializer.Deserialize<List<SetStepContent>>(stepsJson, _json) ?? [];
+            return JsonSerializer.Deserialize<List<TestStepSetContent>>(stepsJson, _json) ?? [];
         }
         catch (JsonException)
         {
@@ -116,7 +107,7 @@ public class TestPlanService(
             plan.UpdatedAt = DateTime.UtcNow;
             await _testPlans.UpdateAsync(plan);
         }
-        return saved.Select(ToStepDto).ToList();
+        return _mapper.Map<List<TestPlanStepDto>>(saved);
     }
 
     public async Task<IReadOnlyList<TestPlanDto>> GetByProjectAsync(long projectId)
@@ -159,17 +150,17 @@ public class TestPlanService(
 
     public async Task<TestPlanDto> AddAsync(CreateTestPlanDto dto, string createdBy)
     {
-        var plan = await _testPlans.AddAsync(new TestPlan
+        var plan = new TestPlan
         {
             ProjectId = dto.ProjectId,
-            Number = await _testPlans.GetMaxNumberAsync(dto.ProjectId) + 1,
             Title = dto.Title.Trim(),
             Body = dto.Body ?? string.Empty,
             Status = NormalizeStatus(dto.Status),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             CreatedByName = createdBy,
-        });
+        };
+        await _testPlans.AddNumberedAsync(plan);
 
         _logger.LogInformation("Created test plan TST-{Number} in project {ProjectId}",
             plan.Number, plan.ProjectId);
@@ -197,15 +188,5 @@ public class TestPlanService(
     private static string NormalizeStatus(string? status)
         => string.IsNullOrWhiteSpace(status) ? "draft" : status.Trim().ToLowerInvariant();
 
-    private static TestPlanStepDto ToStepDto(TestPlanStep s) => new()
-    {
-        Id = s.Id,
-        Position = s.Position,
-        Description = s.Description,
-        ExpectedResult = s.ExpectedResult,
-        Notes = s.Notes,
-        ImageDataUrl = s.ImageDataUrl,
-        TestStepTemplateId = s.TestStepTemplateId,
-    };
 
 }

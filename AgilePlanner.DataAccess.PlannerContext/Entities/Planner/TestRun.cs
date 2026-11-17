@@ -9,7 +9,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 /// executed. Runs join the reference graph ("agileplanner://testrun/{id}", refs "RUN-{n}"
 /// per project) so work items can reference the run that verified them.
 /// </summary>
-public class TestRun : AuditableEntity
+public class TestRun : AuditableEntity, INumberedInProject
 {
     public long TestPlanId { get; set; }
     public TestPlan TestPlan { get; set; } = default!;

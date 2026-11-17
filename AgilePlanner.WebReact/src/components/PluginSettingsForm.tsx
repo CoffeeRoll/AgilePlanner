@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useState } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -49,9 +50,9 @@ export default function PluginSettingsForm({
 
   // Drop pending edits once the saved values come back, so the fields show what is stored rather
   // than what was typed. Keyed on the server's own view of each field.
-  useEffect(() => {
+  useAdjustOnChange([fields], () => {
     setEdits({});
-  }, [fields]);
+  });
 
   const dirty = Object.keys(edits).length > 0;
 

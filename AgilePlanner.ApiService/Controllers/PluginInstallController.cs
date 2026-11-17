@@ -81,25 +81,16 @@ public class PluginInstallController(
             var onDisk = DiskVersion(p.Id) ?? installedVersion;
             var awaitingRestart = pending.Contains(p.Id);
             var latest = p.LatestCompatible;
-            return new AvailablePluginDto
-            {
-                Id = p.Id,
-                Name = p.Name,
-                Summary = p.Summary,
-                Source = p.Source,
-                CatalogName = p.CatalogName,
-                Publisher = p.Publisher,
-                Installed = loadedIds.Contains(p.Id) || onDisk is not null,
-                // The version that will be running after a restart, which is what the user just
-                // chose. Reporting the loaded one made a completed update look like it had not
-                // happened.
-                InstalledVersion = onDisk ?? installedVersion,
-                // An update already applied is not an update still available.
-                UpdateAvailable = !awaitingRestart && onDisk is not null && latest is not null
-                                  && !string.Equals(onDisk, latest.Version, StringComparison.Ordinal),
-                LatestCompatibleVersion = latest?.Version,
-                Versions = _mapper.Map<List<PluginVersionDto>>(p.Versions),
-            };
+            var dto = _mapper.Map<AvailablePluginDto>(p);
+            dto.Installed = loadedIds.Contains(p.Id) || onDisk is not null;
+            // The version that will be running after a restart, which is what the user just
+            // chose. Reporting the loaded one made a completed update look like it had not
+            // happened.
+            dto.InstalledVersion = onDisk ?? installedVersion;
+            // An update already applied is not an update still available.
+            dto.UpdateAvailable = !awaitingRestart && onDisk is not null && latest is not null
+                                  && !string.Equals(onDisk, latest.Version, StringComparison.Ordinal);
+            return dto;
         }).ToList();
 
         return Ok(new AvailablePluginsDto

@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
@@ -199,12 +200,12 @@ export default function BoardPage() {
   const [hoverCell, setHoverCell] = useState<string | null>(null);
   // Rows are either the configured swimlanes or one lane per assignee; remembered per board.
   const [laneMode, setLaneMode] = useState<"configured" | "assignee">("configured");
-  useEffect(() => {
+  useAdjustOnChange([activeBoardId], () => {
     if (!activeBoardId) return;
     setLaneMode(
       readPref(prefKeys.boardLanes(activeBoardId)) === "assignee" ? "assignee" : "configured",
     );
-  }, [activeBoardId]);
+  });
   const changeLaneMode = (_e: unknown, v: "configured" | "assignee" | null) => {
     if (!v) return;
     setLaneMode(v);
@@ -393,7 +394,7 @@ export default function BoardPage() {
 
   // Collapsible swimlanes (per board view; resets when switching boards or lane modes).
   const [collapsedLanes, setCollapsedLanes] = useState<Set<string>>(new Set());
-  useEffect(() => setCollapsedLanes(new Set()), [activeBoardId, laneMode]);
+  useAdjustOnChange([activeBoardId, laneMode], () => setCollapsedLanes(new Set()));
   const toggleLane = (key: string) =>
     setCollapsedLanes((prev) => {
       const nextSet = new Set(prev);

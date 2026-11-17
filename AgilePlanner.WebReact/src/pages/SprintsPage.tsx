@@ -4,7 +4,6 @@ import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import {
   Box,
   Button,
-  Chip,
   LinearProgress,
   MenuItem,
   Paper,
@@ -28,6 +27,7 @@ import { useGetProjectQuery, useGetSprintsQuery } from "../store/api";
 import { SprintStatus, type SprintDto } from "../types";
 import type { Measure } from "../reports";
 import MeasureToggle from "../components/MeasureToggle";
+import SprintStatusChip from "../components/SprintStatusChip";
 import {
   defaultDescending,
   filterSortSprints,
@@ -53,11 +53,6 @@ const dateRange = (s: SprintDto) =>
     ? i18n.t("sprints.dates", { start: fmtDate(s.startDate) ?? "-", end: fmtDate(s.endDate) ?? "-" })
     : i18n.t("sprints.noDates");
 
-export function statusChip(sprint: SprintDto) {
-  if (sprint.isActive) return <Chip size="small" color="warning" label={i18n.t("sprints.chip.active")} />;
-  if (isCompleted(sprint)) return <Chip size="small" label={i18n.t("sprints.chip.completed")} />;
-  return <Chip size="small" variant="outlined" label={i18n.t("sprints.chip.planned")} />;
-}
 
 /**
  * Sprints browse hub: search, filter and sort over every sprint, opening one at its own route.
@@ -90,8 +85,11 @@ export default function SprintsPage() {
     else chooseSort(key);
   };
 
-  const options: SprintBrowseOptions = { search, status, sort, descending, endingThisMonth };
-  const shown = useMemo(() => filterSortSprints(sprints, options), [sprints, search, status, sort, descending, endingThisMonth]);
+  const options = useMemo<SprintBrowseOptions>(
+    () => ({ search, status, sort, descending, endingThisMonth }),
+    [search, status, sort, descending, endingThisMonth],
+  );
+  const shown = useMemo(() => filterSortSprints(sprints, options), [sprints, options]);
 
   // Health counts come from the FULL set: the strip is how you reach a filter, so it has to keep
   // telling the truth once one is applied.
@@ -319,7 +317,7 @@ export default function SprintsPage() {
                     return (
                       <TableRow key={s.id} hover sx={{ cursor: "pointer" }} onClick={() => open(s.id)}>
                         <TableCell sx={{ fontWeight: 600 }}>{s.name}</TableCell>
-                        <TableCell>{statusChip(s)}</TableCell>
+                        <TableCell><SprintStatusChip sprint={s} /></TableCell>
                         <TableCell sx={{ whiteSpace: "nowrap" }}>{dateRange(s)}</TableCell>
                         <TableCell align="right">{s.itemCount}</TableCell>
                         <TableCell sx={{ minWidth: 140 }}>
@@ -382,7 +380,7 @@ function SprintCard({ sprint, measure, onOpen }: { sprint: SprintDto; measure: M
           }}>
           {sprint.name}
         </Typography>
-        {statusChip(sprint)}
+        <SprintStatusChip sprint={sprint} />
       </Stack>
 
       <Typography variant="caption" sx={{

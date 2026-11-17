@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Snackbar } from "@mui/material";
 import { useTranslation } from "react-i18next";import { registerSW } from "virtual:pwa-register";
 
@@ -12,7 +12,8 @@ import { useTranslation } from "react-i18next";import { registerSW } from "virtu
 export default function PwaUpdatePrompt() {
   const { t } = useTranslation();  const [needRefresh, setNeedRefresh] = useState(false);
   const [offlineReady, setOfflineReady] = useState(false);
-  const [update, setUpdate] = useState<(() => Promise<void>) | null>(null);
+  // Not state: nothing renders from it, the button only calls it.
+  const update = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
     // registerSW is a no-op in dev (devOptions disabled) and when the browser has no
@@ -21,8 +22,7 @@ export default function PwaUpdatePrompt() {
       onNeedRefresh: () => setNeedRefresh(true),
       onOfflineReady: () => setOfflineReady(true),
     });
-    // Stored in a closure: setState would otherwise call the function as an updater.
-    setUpdate(() => () => updateSW(true));
+    update.current = () => updateSW(true);
   }, []);
 
   return (
@@ -43,7 +43,7 @@ export default function PwaUpdatePrompt() {
           severity="info"
           variant="filled"
           action={
-            <Button color="inherit" size="small" onClick={() => void update?.()}>
+            <Button color="inherit" size="small" onClick={() => void update.current?.()}>
               {t("shell.update.reload")}
             </Button>
           }
