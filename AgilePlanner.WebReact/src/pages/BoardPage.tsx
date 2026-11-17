@@ -798,6 +798,10 @@ export default function BoardPage() {
                         <Paper
                           key={col.id}
                           variant="outlined"
+                          // Named for its column, and its lane when the board has lanes, so a screen
+                          // reader (and the end-to-end tests) can tell one cell from another.
+                          role="group"
+                          aria-label={lane.name ? `${col.name}, ${lane.name}` : col.name}
                           onDragOver={(e) => {
                             e.preventDefault();
                             if (dragged == null) return;
