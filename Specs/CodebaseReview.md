@@ -3,13 +3,13 @@
 > **Status:** Reference - Findings from the read of 2026-11-13, measured against `dev` at
 > `bbc5313` (core) and `d4e2cad` (plugins).
 >
-> **Built so far:** M15 for core (CI), M16 (the pinned SDK, the warnings, the package
-> advisories), M7's indexes and its foreign keys for cards, M6's unique numbers (cards, and
-> every other numbered thing),
-> M1 (one step for every card write), M2 (one set of card rules), M12 (no lint warnings), M3 for cards (one place
-> that raises their events), M4 in part (one base for every listing), M5 (a stale editor's
-> save is refused), M11 (the card editor's form model), M8 (a drag writes one card), M10 (registrations), M18
-> (the spec guard) and M9 (the AutoMapper rule). A finding's heading says when it is
+> **Built so far:** M15 for core (CI); M16 (the pinned SDK, the warnings, the package
+> advisories); M7's indexes and its foreign keys for cards; M6 (unique numbers for cards and
+> every other numbered thing, and transactions); M1 (one step for every card write); M2 (one
+> set of card rules); M3 for cards (one place that raises their events); M4 in part (one base
+> for every listing); M5 (a stale editor's save is refused); M8 (a drag writes one card); M9
+> (the AutoMapper rule); M10 (registrations); M11 (the card editor's form model); M12 (no lint
+> warnings); M17 (browser tests); M18 (the spec guard). A finding's heading says when it is
 > done or partly done, and the text under it says what was built. Everything else is open.
 >
 > Each finding describes the code as it was when the review was written. Where that has
@@ -816,7 +816,7 @@ half-finished change still builds.
   without it; the Aspire warning fails on CI when unsuppressed; packages with advisories still
   build.
 
-#### M17. The user interface is tested by hand, on the cluster (medium)
+#### M17. The user interface is tested by hand, on the cluster (medium) - done locally
 
 The web client has 470 tests in 45 files. 43 of the files test pure logic and 2 test
 components. Nothing drives a page. Every page is behind sign-in, so a change to one is verified
@@ -826,6 +826,35 @@ by deploying it to the dev cluster and looking, which is slow and leaves nothing
 as a seeded test user. Five flows would cover most of the risk: create a card, drag it on the
 board, edit and save it, run a search in both modes, and export. It also gives agents and
 reviewers a way to check a page without the cluster.
+
+**Done, on this machine; not yet on CI.**
+
+- **Playwright for .NET, in `AgilePlanner.IntegrationTests`.** The browser tests share the
+  fixture that already starts the whole stack through the AppHost, so one run brings up
+  Keycloak, PostgreSQL, the API and the web container once for both kinds of test. Using the
+  .NET package rather than the npm one also kept the suite clear of M21's npm problem.
+- **They sign in as a person does**, through the app's own form, as the seeded `admin`.
+- **Eight tests:** signing in; a card added in a column; a card dragged to another column,
+  checked on the page and in the API; an edit saved; a save over a colleague's change refused
+  with M5's message, the edits kept and the colleague's change intact; the basic search; the
+  advanced search typed as text; and a search exported, with the downloaded file read back.
+  Each makes its own project through the API, so no test depends on another's leftovers.
+- **A failing test leaves a screenshot and a Playwright trace**, which replays every step with
+  the page and its network requests. The first failure was read that way.
+- **Two things the stack needed.** The testing builder randomizes ports, but the web container
+  is told Keycloak's address as a fixed `https://localhost:8080`, so the fixture keeps the
+  declared ports. And each board cell is now a named group (its column, and its lane when
+  there are lanes), which is how the tests find a cell and how a screen reader announces it.
+- **It found a bug on its first runs.** The rate limiter keyed a signed-in user by the
+  token's `sub` claim, which the API's token handler renames by default, so every signed-in
+  request was counted by address: everyone behind one proxy shared 60 requests a minute.
+  Fixed in its own commit, with a test through a real token.
+- **How to run them** is in the README, under Testing.
+
+**Not on CI yet.** The AppHost builds the Gitea, Wiki.js and Jenkins images from the plugins
+repository beside this one, which a hosted runner does not have. That is M15's open
+decision for the plugins repository; once a runner can reach it, the integration project
+can run there as it does here.
 
 #### M18. Specs drift as they multiply (low) - done
 
@@ -1060,7 +1089,7 @@ Small means a day or less, medium a few days, large a week or more.
 | 6 | The card editor's form model, and a version check on save (M11, M5, F5) | Medium | Stops silent overwrites, the worst thing a user can hit today |
 | 7 | The Wiki.js token and `PluginGate` (S1, S3) | Small | The two real findings from Part 1 |
 | 8 | Card history (F4) | Medium | The data is already there |
-| 9 | An end-to-end suite (M17) | Medium | Makes pages checkable without the cluster |
+| 9 | An end-to-end suite (M17) | Medium | Makes pages checkable without the cluster. **Done locally**; CI waits on the plugins repository (M15) |
 | 10 | Saved searches, then notifications (F7, F6) | Large | The next features people will ask for |
 
 The lint cleanup (M12), the shared base for card listings (M4), the AutoMapper sweep (M9),
