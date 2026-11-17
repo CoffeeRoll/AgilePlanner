@@ -1,8 +1,11 @@
 using AgilePlanner.ApiService.Controllers;
 using AgilePlanner.ApiService.Resources;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
@@ -35,6 +38,38 @@ public class RateLimitingTests
                 new ClaimsIdentity([new Claim("sub", userId)], authenticationType: "test"));
         }
         return context;
+    }
+
+    /// <summary>
+    /// A signed-in user as the API really sees one: from a token the bearer handler validated,
+    /// with its default mapping of claim names. The other cases here build a principal by hand
+    /// with a raw "sub" claim, which no real request carries, and so passed while every real
+    /// user was keyed by address, sharing one anonymous budget of 60 a minute.
+    /// </summary>
+    [Fact]
+    public async Task A_user_signed_in_with_a_real_token_gets_their_own_budget()
+    {
+        // The mapping the API's bearer handler applies, unless something turns it off.
+        Assert.True(new JwtBearerOptions().MapInboundClaims);
+        var key = new SymmetricSecurityKey(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray());
+        var handler = new JsonWebTokenHandler { MapInboundClaims = true };
+        var token = handler.CreateToken(new SecurityTokenDescriptor
+        {
+            Claims = new Dictionary<string, object> { ["sub"] = "alice-subject", ["preferred_username"] = "alice" },
+            SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256),
+        });
+        var validated = await handler.ValidateTokenAsync(token, new TokenValidationParameters
+        {
+            IssuerSigningKey = key,
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            ValidateLifetime = false,
+        });
+        Assert.True(validated.IsValid);
+        var context = new DefaultHttpContext { User = new ClaimsPrincipal(validated.ClaimsIdentity) };
+        context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.7");
+
+        Assert.Equal("user:alice-subject", RateLimiting.PartitionKey(context));
     }
 
     /// <summary>
