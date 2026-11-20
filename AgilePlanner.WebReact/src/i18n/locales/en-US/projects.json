@@ -58,6 +58,7 @@
     "keyTaken": "{{key}} is already taken - this will be saved as {{suggested}}.",
     "keyAssigned": "{{requested}} was taken, so this was created as {{assigned}}."
   },
+  "unavailable": "This project couldn't be loaded - it may not exist, or you may not have access.",
   "team": {
     "title": "Team",
     "subtitle": "Everyone on {{name}}, and how to reach them.",
