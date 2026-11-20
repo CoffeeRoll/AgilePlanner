@@ -330,8 +330,12 @@ and the same for `SignInTests`, `CardEditorTests` and `SearchTests`.
   use it (below).
 - **Set `AGP_TEST_STACK=running` to use a stack that is already up**, started with
   `dotnet run --project AgilePlanner.AppHost`. A run then takes seconds instead of minutes, which
-  is the way to work while writing a test. The stack's web image is built when the AppHost starts,
-  so restart it after changing the web app.
+  is the way to work while writing a test. The running API holds its assemblies open, so build
+  only the test project (`dotnet build AgilePlanner.IntegrationTests
+  -p:BuildProjectReferences=false`) and test with `--no-build`. The stack's web image is built
+  when the AppHost starts, so restart it after changing the web app.
+- **Every browser test also fails on an uncaught error in the page, or a server error from the
+  API**, whatever its own steps check.
 - **Set `AGP_E2E_HEADED=1` to watch** the browser instead of running it hidden.
 - **A failing test leaves a screenshot and a trace** in `TestResults/e2e` beside the test
   assembly. `pwsh bin/Debug/net10.0/playwright.ps1 show-trace <file>.zip` replays it step by

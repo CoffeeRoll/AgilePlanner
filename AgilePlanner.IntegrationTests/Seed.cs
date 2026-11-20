@@ -18,6 +18,19 @@ public sealed class Seed(HttpClient admin)
 {
     public sealed record ProjectRef(long Id, string Key, string Name);
 
+    /// <summary>
+    /// The kinds of project the API creates, by the numbers it takes. A Generic project has every
+    /// feature turned on, and its board has the columns To Do, In Progress and Done.
+    /// </summary>
+    public enum ProjectType
+    {
+        Kanban = 0,
+        Scrum = 1,
+        Waterfall = 2,
+        IssueTracker = 3,
+        Generic = 4,
+    }
+
     public sealed record CardRef(long Id, string Title, string State, uint Version);
 
     /// <summary>
@@ -25,10 +38,10 @@ public sealed class Seed(HttpClient admin)
     /// </summary>
     public static string Unique() => Guid.NewGuid().ToString("N")[..8];
 
-    public async Task<ProjectRef> ProjectAsync()
+    public async Task<ProjectRef> ProjectAsync(ProjectType type = ProjectType.Kanban)
     {
         var name = $"E2E {Unique()}";
-        var project = await SendAsync(HttpMethod.Post, "/api/v1/projects", new { name });
+        var project = await SendAsync(HttpMethod.Post, "/api/v1/projects", new { name, type = (int)type });
         return new ProjectRef(project.GetProperty("id").GetInt64(), project.GetProperty("key").GetString()!, name);
     }
 
