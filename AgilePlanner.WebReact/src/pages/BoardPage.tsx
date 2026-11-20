@@ -685,9 +685,12 @@ export default function BoardPage() {
                         const atMinimum = baseOrder.length <= 2;
                         return (
                           <>
+                            {/* Each named for its column as well as its action: a screen reader
+                                reaches them one after another across every column. */}
                             <IconButton
                               size="small"
                               title={t("board.column.moveLeft")}
+                              aria-label={t("board.column.moveLeftNamed", { column: col.name })}
                               disabled={baseIndex <= 0}
                               onClick={() => moveColumn(col.id, -1)}
                             >
@@ -696,6 +699,7 @@ export default function BoardPage() {
                             <IconButton
                               size="small"
                               title={t("board.column.moveRight")}
+                              aria-label={t("board.column.moveRightNamed", { column: col.name })}
                               disabled={baseIndex < 0 || baseIndex >= baseOrder.length - 1}
                               onClick={() => moveColumn(col.id, 1)}
                             >
@@ -704,6 +708,7 @@ export default function BoardPage() {
                             <Tooltip title={t("board.column.setWip")}>
                               <IconButton
                                 size="small"
+                                aria-label={t("board.column.setWipNamed", { column: col.name })}
                                 onClick={() => setWipCol(col)}
                               >
                                 <TuneIcon fontSize="inherit" />
@@ -712,6 +717,7 @@ export default function BoardPage() {
                             <IconButton
                               size="small"
                               title={atMinimum ? t("board.column.minimum") : t("board.column.delete")}
+                              aria-label={t("board.column.deleteNamed", { column: col.name })}
                               disabled={atMinimum}
                               onClick={() => run(() => deleteColumn(col.id).unwrap())}
                             >
@@ -747,7 +753,7 @@ export default function BoardPage() {
                         cursor: "pointer",
                         "&:hover": { bgcolor: "action.hover" }
                       }}>
-                      <IconButton size="small" sx={{ p: 0 }} aria-label={laneCollapsed ? t("board.lanes.expand") : t("board.lanes.collapse")}>
+                      <IconButton size="small" sx={{ p: 0 }} aria-label={laneCollapsed ? t("board.lanes.expand", { lane: lane.name }) : t("board.lanes.collapse", { lane: lane.name })}>
                         {laneCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
                       </IconButton>
                       {laneMode === "assignee" ? (
@@ -775,6 +781,7 @@ export default function BoardPage() {
                         <IconButton
                           size="small"
                           title={t("board.lanes.delete")}
+                          aria-label={t("board.lanes.deleteNamed", { lane: lane.name })}
                           onClick={(e) => {
                             e.stopPropagation();
                             void run(() => deleteSwimlane(lane.laneId!).unwrap());
