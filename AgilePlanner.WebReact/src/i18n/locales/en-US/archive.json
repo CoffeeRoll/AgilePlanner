@@ -49,6 +49,7 @@
     "by": "deleted by {{name}}",
     "plain": "deleted",
     "restore": "Restore to the backlog",
+    "restoreNamed": "Restore {{ref}} to the backlog",
     "restored": "{{ref}} restored to the backlog.",
     "restoreFailed": "Restore failed."
   },
@@ -75,6 +76,7 @@
     "close": "Close",
     "cloning": "Cloning…",
     "clone": "Clone to backlog",
+    "cloneNamed": "Clone {{ref}} to the backlog",
     "cloned": "“{{title}}” cloned to the backlog.",
     "cloneFailed": "Clone failed."
   }

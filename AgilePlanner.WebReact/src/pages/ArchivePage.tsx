@@ -409,7 +409,14 @@ function ClosedTab({ projectId, canEdit }: { projectId: number; canEdit: boolean
             ? (c) => (
                 <Tooltip title={t("archive.card.clone")}>
                   <span>
-                    <IconButton edge="end" size="small" disabled={cloning} onClick={() => cloneCard(c)}>
+                    {/* Named on the button: the tooltip's name lands on the span around it. */}
+                    <IconButton
+                      edge="end"
+                      size="small"
+                      disabled={cloning}
+                      onClick={() => cloneCard(c)}
+                      aria-label={t("archive.card.cloneNamed", { ref: cardRef(c) })}
+                    >
                       <ContentCopyIcon fontSize="small" />
                     </IconButton>
                   </span>
@@ -492,7 +499,14 @@ function DeletedTab({
             ? (c) => (
                 <Tooltip title={t("archive.deleted.restore")}>
                   <span>
-                    <IconButton edge="end" size="small" disabled={restoring} onClick={() => restoreCard(c)}>
+                    {/* Named on the button: the tooltip's name lands on the span around it. */}
+                    <IconButton
+                      edge="end"
+                      size="small"
+                      disabled={restoring}
+                      onClick={() => restoreCard(c)}
+                      aria-label={t("archive.deleted.restoreNamed", { ref: cardRef(c) })}
+                    >
                       <RestoreFromTrashIcon fontSize="small" />
                     </IconButton>
                   </span>
