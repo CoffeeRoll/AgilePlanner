@@ -106,11 +106,18 @@ public class BoardTests(AuthenticatedApi api)
             await OpenAsync(page, project);
             Assert.True(await LeftOfAsync(Cell(page, "To Do"), Cell(page, "In Progress")));
 
+            // The move saves both columns' places, in two requests; the board is reloaded once
+            // both are answered, to see that they were saved.
+            var saved = 0;
+            page.Response += (_, response) =>
+            {
+                if (response.Request.Method == "PUT" && response.Url.Contains("/api/v1/columns/"))
+                {
+                    System.Threading.Interlocked.Increment(ref saved);
+                }
+            };
             await Button(page, "Move In Progress left").ClickAsync();
-            // The move saves both columns' places; the board redraws once both are saved, and is
-            // reloaded after that to see that they were.
-            await WaitUntilAsync(() => LeftOfAsync(Cell(page, "In Progress"), Cell(page, "To Do")));
-            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            await WaitUntilAsync(() => Task.FromResult(System.Threading.Volatile.Read(ref saved) >= 2));
             await page.ReloadAsync();
             await Expect(Cell(page, "In Progress")).ToBeVisibleAsync();
 
@@ -254,7 +261,7 @@ public class BoardTests(AuthenticatedApi api)
         var deadline = System.DateTime.UtcNow.AddSeconds(20);
         while (!await condition())
         {
-            Assert.True(System.DateTime.UtcNow < deadline, "Waited 20 seconds for the board to change.");
+            Assert.True(System.DateTime.UtcNow < deadline, "Waited 20 seconds for the board's change to be saved.");
             await Task.Delay(100, TestContext.Current.CancellationToken);
         }
     }
