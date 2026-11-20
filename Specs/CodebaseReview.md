@@ -839,6 +839,16 @@ reviewers a way to check a page without the cluster.
   with M5's message, the edits kept and the colleague's change intact; the basic search; the
   advanced search typed as text; and a search exported, with the downloaded file read back.
   Each makes its own project through the API, so no test depends on another's leftovers.
+- **Widened to every part of the app** in a second pass: about a hundred browser tests, a
+  class per area (planning, sprints, epics, the board's columns and lanes, a card's own page,
+  requirements, test plans and runs, the timeline, reports, the archive, project and system
+  settings, the profile, programs), a smoke test that opens every page, and tests that sign in
+  as the seeded ordinary accounts to check what members, observers and outsiders may do. Every
+  browser test also fails on an uncaught page error or a server error from the API. With
+  `AGP_TEST_STACK=running` they use a stack already started by hand, so a run takes seconds.
+  They found a search bug (a ref matched every card of its number), project pages that loaded
+  for good when the project could not be opened, an untranslated message, and a dozen controls
+  with no name or no state for a screen reader; each is fixed in its own commit.
 - **A failing test leaves a screenshot and a Playwright trace**, which replays every step with
   the page and its network requests. The first failure was read that way.
 - **Two things the stack needed.** The testing builder randomizes ports, but the web container
