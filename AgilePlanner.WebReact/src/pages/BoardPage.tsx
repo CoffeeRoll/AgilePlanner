@@ -420,7 +420,7 @@ export default function BoardPage() {
         const count = cards.filter((c) => cardColumn(c) === columnId).length;
         if (count >= target.wipLimit) {
           setDragged(null);
-          setError(`"${target.name}" is at its WIP limit (${target.wipLimit}). Finish something first.`);
+          setError(t("board.wip.atLimit", { column: target.name, limit: target.wipLimit }));
           return;
         }
       }

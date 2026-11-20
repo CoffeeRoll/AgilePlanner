@@ -82,6 +82,7 @@
     "placeholder": "No limit",
     "enforced": "This project enforces WIP limits: moves into a full column are blocked.",
     "advisory": "Advisory: the column count turns red when over the limit. Enable “WIP limits” in project settings to block moves into full columns.",
-    "clear": "Clear limit"
+    "clear": "Clear limit",
+    "atLimit": "“{{column}}” is at its WIP limit ({{limit}}). Finish something first."
   }
 }
