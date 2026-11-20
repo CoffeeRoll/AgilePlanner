@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
@@ -144,6 +145,30 @@ public sealed class Seed(HttpClient admin)
         }
         return await GetCardAsync(epic.Id);
     }
+
+    public Task<RequirementDto> RequirementAsync(ProjectDto project, string title, string? status = null) =>
+        SendAsync<RequirementDto>(HttpMethod.Post, "/api/v1/requirements",
+            new CreateRequirementDto { ProjectId = project.Id, Title = title, Status = status });
+
+    public Task<RequirementDto> GetRequirementAsync(long id) =>
+        SendAsync<RequirementDto>(HttpMethod.Get, $"/api/v1/requirements/{id}");
+
+    /// <summary>
+    /// A test plan with steps, each a thing to do and what should happen.
+    /// </summary>
+    public async Task<TestPlanDto> TestPlanAsync(ProjectDto project, string title, params (string Do, string Expect)[] steps)
+    {
+        var plan = await SendAsync<TestPlanDto>(HttpMethod.Post, "/api/v1/testplans",
+            new CreateTestPlanDto { ProjectId = project.Id, Title = title });
+        await SendAsync(HttpMethod.Put, $"/api/v1/testplans/{plan.Id}/steps", new SaveTestPlanStepsDto
+        {
+            Steps = [.. steps.Select(s => new SaveTestPlanStepDto { Description = s.Do, ExpectedResult = s.Expect })],
+        });
+        return await GetTestPlanAsync(plan.Id);
+    }
+
+    public Task<TestPlanDto> GetTestPlanAsync(long id) =>
+        SendAsync<TestPlanDto>(HttpMethod.Get, $"/api/v1/testplans/{id}");
 
     /// <summary>
     /// The signed-in administrator, as the app knows them.
