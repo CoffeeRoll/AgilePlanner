@@ -38,6 +38,31 @@ public sealed class Seed(HttpClient admin)
     }
 
     /// <summary>
+    /// The kinds of card, by the numbers the API takes.
+    /// </summary>
+    public enum CardType
+    {
+        Task = 0,
+        Bug = 1,
+        Story = 2,
+        Epic = 3,
+        Feature = 4,
+        ProgramEpic = 5,
+        Milestone = 6,
+        Subtask = 7,
+    }
+
+    /// <summary>
+    /// A sprint's status, by the numbers the API gives it.
+    /// </summary>
+    public enum SprintStatus
+    {
+        Planned = 0,
+        Active = 1,
+        Completed = 2,
+    }
+
+    /// <summary>
     /// A suffix no earlier run used.
     /// </summary>
     public static string Unique() => Guid.NewGuid().ToString("N")[..8];
@@ -82,6 +107,20 @@ public sealed class Seed(HttpClient admin)
     public Task<SprintDto> SprintAsync(ProjectDto project, string name, DateTime? start = null, DateTime? end = null) =>
         SendAsync<SprintDto>(HttpMethod.Post, "/api/v1/sprints",
             new CreateSprintDto { ProjectId = project.Id, Name = name, StartDate = start, EndDate = end });
+
+    public Task<SprintDto> GetSprintAsync(long id) =>
+        SendAsync<SprintDto>(HttpMethod.Get, $"/api/v1/sprints/{id}");
+
+    /// <summary>
+    /// A sprint that is running: dated from today for two weeks, and activated.
+    /// </summary>
+    public async Task<SprintDto> ActiveSprintAsync(ProjectDto project, string name)
+    {
+        var today = DateTime.UtcNow.Date;
+        var sprint = await SprintAsync(project, name, today, today.AddDays(14));
+        await SendAsync(HttpMethod.Post, $"/api/v1/sprints/{sprint.Id}/activate");
+        return await GetSprintAsync(sprint.Id);
+    }
 
     /// <summary>
     /// The signed-in administrator, as the app knows them.
