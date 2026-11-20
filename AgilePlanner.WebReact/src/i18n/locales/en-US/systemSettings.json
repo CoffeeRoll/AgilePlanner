@@ -18,6 +18,8 @@
       "createProjects": "Create projects",
       "createPrograms": "Create programs"
     },
+    "createProjectsNamed": "{{name}} can create projects",
+    "createProgramsNamed": "{{name}} can create programs",
     "admin": "Admin"
   },
   "linkTypes": {
