@@ -123,6 +123,29 @@ public sealed class Seed(HttpClient admin)
     }
 
     /// <summary>
+    /// Completes a running sprint: its finished work is archived with it, the rest goes back to
+    /// the backlog.
+    /// </summary>
+    public async Task<SprintDto> CompleteSprintAsync(long id)
+    {
+        await SendAsync(HttpMethod.Post, $"/api/v1/sprints/{id}/complete");
+        return await GetSprintAsync(id);
+    }
+
+    /// <summary>
+    /// An epic in the project, and the cards it holds.
+    /// </summary>
+    public async Task<CardDto> EpicAsync(ProjectDto project, string title, params CardDto[] holding)
+    {
+        var epic = await CardAsync(project, title, c => c.Type = (int)CardType.Epic);
+        foreach (var card in holding)
+        {
+            await SendAsync(HttpMethod.Put, $"/api/v1/cards/{card.Id}/epic", new AssignCardEpicDto { EpicId = epic.Id });
+        }
+        return await GetCardAsync(epic.Id);
+    }
+
+    /// <summary>
     /// The signed-in administrator, as the app knows them.
     /// </summary>
     public Task<UserDto> MeAsync() =>
