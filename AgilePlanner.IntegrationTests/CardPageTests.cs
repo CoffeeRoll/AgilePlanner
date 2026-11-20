@@ -120,7 +120,7 @@ public class CardPageTests(AuthenticatedApi api)
             var main = await OpenAsync(page, card);
             await Expect(main.GetByText("No linked items.")).ToBeVisibleAsync();
 
-            await main.GetByPlaceholder("Search items by title or ref…").FillAsync(other.Title);
+            await main.GetByPlaceholder("Search items by title or ref\u2026").FillAsync(other.Title);
             await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(Regex.Escape(other.Title)) }).ClickAsync();
             await main.GetByRole(AriaRole.Button, new() { Name = "Link", Exact = true }).ClickAsync();
 
@@ -195,7 +195,7 @@ public class CardPageTests(AuthenticatedApi api)
 
             var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = $"Clone {Ref(card)}" });
             await dialog.GetByRole(AriaRole.Combobox, new() { Name = "Clone into" }).ClickAsync();
-            await page.GetByRole(AriaRole.Option, new() { Name = $"{target.Key} · {target.Name}", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = $"{target.Key} \u00b7 {target.Name}", Exact = true }).ClickAsync();
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Clone", Exact = true }).ClickAsync();
 
             await Expect(page.GetByText($"\"{card.Title}\" cloned to the {target.Key} backlog.")).ToBeVisibleAsync();

@@ -146,7 +146,7 @@ public class PlanningTests(AuthenticatedApi api)
             await OpenAsync(page, project);
             await Bucket(page, sprint.Name).GetByRole(AriaRole.Button, new() { Name = "Complete", Exact = true }).ClickAsync();
 
-            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = $"Complete “{sprint.Name}”?" });
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = $"Complete \u201c{sprint.Name}\u201d?" });
             await Expect(dialog).ToContainTextAsync("1 completed item (0 pts) will be archived with this sprint.");
             await Expect(dialog).ToContainTextAsync("1 unfinished item (0 pts) will return to the backlog for re-planning.");
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Complete sprint", Exact = true }).ClickAsync();

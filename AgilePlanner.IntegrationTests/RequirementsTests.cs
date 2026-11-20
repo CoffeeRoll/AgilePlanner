@@ -114,7 +114,7 @@ public class RequirementsTests(AuthenticatedApi api)
         await browser.RunAsync(nameof(AWorkItemIsReferencedFromARequirement), async page =>
         {
             var main = await OpenAsync(page, requirement);
-            await main.GetByPlaceholder("Search work items, requirements, Gitea, wiki - or paste any URL…")
+            await main.GetByPlaceholder("Search work items, requirements, Gitea, wiki - or paste any URL\u2026")
                 .FillAsync($"{card.ProjectKey}-{card.Number}");
             await main.GetByRole(AriaRole.Button, new() { Name = "Add reference", Exact = true }).ClickAsync();
 

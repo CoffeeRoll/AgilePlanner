@@ -72,7 +72,7 @@ public class SprintsTests(AuthenticatedApi api)
             await page.GetByRole(AriaRole.Button, new() { Name = "Table view", Exact = true }).ClickAsync();
             await Expect(Row(page, other.Name)).ToHaveCountAsync(1);
 
-            await page.GetByPlaceholder("Search sprints…").FillAsync(wanted.Name);
+            await page.GetByPlaceholder("Search sprints\u2026").FillAsync(wanted.Name);
 
             await Expect(Row(page, wanted.Name)).ToHaveCountAsync(1);
             await Expect(Row(page, other.Name)).ToHaveCountAsync(0);
@@ -144,7 +144,7 @@ public class SprintsTests(AuthenticatedApi api)
             await page.GotoAsync($"/projects/{project.Id}/sprints/{sprint.Id}");
             await page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Button, new() { Name = "Complete", Exact = true }).ClickAsync();
 
-            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = $"Complete “{sprint.Name}”?" });
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = $"Complete \u201c{sprint.Name}\u201d?" });
             await Expect(dialog).ToContainTextAsync("1 unfinished item (3 pts) will return to the backlog for re-planning.");
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Complete sprint", Exact = true }).ClickAsync();
             await Expect(dialog).ToBeHiddenAsync();

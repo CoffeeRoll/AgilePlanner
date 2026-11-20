@@ -60,7 +60,7 @@ public class TimelineTests(AuthenticatedApi api)
             var main = page.GetByRole(AriaRole.Main);
             await Expect(main.GetByText("The timeline is disabled for this project.", new() { Exact = false })).ToBeVisibleAsync();
 
-            await main.GetByRole(AriaRole.Link, new() { Name = "Settings → Features" }).ClickAsync();
+            await main.GetByRole(AriaRole.Link, new() { Name = "Settings \u2192 Features" }).ClickAsync();
             await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex($"/projects/{project.Id}/settings"));
         });
     }
