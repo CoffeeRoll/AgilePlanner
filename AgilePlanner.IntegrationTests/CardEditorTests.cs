@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using AgilePlanner.Dtos.Planner;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
@@ -16,7 +17,7 @@ public class CardEditorTests(AuthenticatedApi api)
     /// <summary>
     /// Opens a card from its project's board.
     /// </summary>
-    private static async Task<ILocator> OpenAsync(IPage page, Seed.ProjectRef project, Seed.CardRef card)
+    private static async Task<ILocator> OpenAsync(IPage page, ProjectDto project, CardDto card)
     {
         await page.GotoAsync($"/projects/{project.Id}/board");
         await page.GetByRole(AriaRole.Group, new() { Name = "Backlog", Exact = true }).GetByText(card.Title).ClickAsync();
