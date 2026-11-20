@@ -14,7 +14,7 @@ namespace AgilePlanner.IntegrationTests;
 /// <para>
 /// Every page is behind sign-in, so before this a change to one could only be checked by deploying
 /// it and looking. These drive the real pages against the real API, through the app's own sign-in
-/// form, as the seeded administrator the integration tests already use.
+/// form, as the seeded administrator unless a test names another of the seeded accounts.
 /// </para>
 /// <para>
 /// Chromium is Playwright's own build, installed on first use into the machine's Playwright folder
@@ -25,8 +25,22 @@ namespace AgilePlanner.IntegrationTests;
 /// </remarks>
 public sealed class WebBrowser : IAsyncDisposable
 {
-    private const string AdminUser = "admin";
-    private const string AdminPassword = "Admin123!";
+    /// <summary>
+    /// Somebody to sign in as: one of the accounts the identity provisioner seeds for local
+    /// stacks, with the passwords it gives them.
+    /// </summary>
+    public sealed record Account(string Username, string Password, string DisplayName)
+    {
+        /// <summary>The system administrator, who may do anything.</summary>
+        public static Account Admin { get; } = new("admin", "Admin123!", "Default Admin");
+
+        /// <summary>An ordinary user, with no project until one is shared with them.</summary>
+        public static Account Member { get; } = new("member", "Member123!", "Test Member");
+
+        public static Account Alice { get; } = new("alice", "Alice123!", "Alice Nguyen");
+
+        public static Account Bob { get; } = new("bob", "Bob123!", "Bob Ramirez");
+    }
 
     private readonly IPlaywright _playwright;
     private readonly IBrowser _browser;
@@ -76,7 +90,7 @@ public sealed class WebBrowser : IAsyncDisposable
     /// caught, or if the API answers any request with a server error. Either can leave a page
     /// looking right while something behind it broke.
     /// </remarks>
-    public async Task RunAsync(string testName, Func<IPage, Task> steps)
+    public async Task RunAsync(string testName, Func<IPage, Task> steps, Account? account = null)
     {
         await using var context = await _browser.NewContextAsync(new BrowserNewContextOptions
         {
@@ -101,7 +115,7 @@ public sealed class WebBrowser : IAsyncDisposable
         };
         try
         {
-            await SignInAsync(page);
+            await SignInAsync(page, account ?? Account.Admin);
             await steps(page);
             Assert.True(problems.IsEmpty, string.Join(Environment.NewLine, problems));
             await context.Tracing.StopAsync();
@@ -126,11 +140,11 @@ public sealed class WebBrowser : IAsyncDisposable
     /// <summary>
     /// Signs in through the app's own form, and waits for the app to replace it.
     /// </summary>
-    private static async Task SignInAsync(IPage page)
+    private static async Task SignInAsync(IPage page, Account account)
     {
         await page.GotoAsync("/");
-        await page.GetByLabel("Username").FillAsync(AdminUser);
-        await page.GetByLabel("Password").FillAsync(AdminPassword);
+        await page.GetByLabel("Username").FillAsync(account.Username);
+        await page.GetByLabel("Password").FillAsync(account.Password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
         await page.GetByText("All projects").WaitForAsync();
     }

@@ -105,6 +105,18 @@ public sealed class Seed(HttpClient admin)
         return await SendAsync<CardDto>(HttpMethod.Put, $"/api/v1/cards/{id}", card);
     }
 
+    /// <summary>
+    /// Deletes a card; a project that archives deleted cards (the default) keeps it, restorable.
+    /// </summary>
+    public Task DeleteCardAsync(long id) =>
+        SendAsync(HttpMethod.Delete, $"/api/v1/cards/{id}");
+
+    /// <summary>
+    /// The cards in a project's backlog: on no sprint and no board.
+    /// </summary>
+    public Task<CardDto[]> BacklogAsync(ProjectDto project) =>
+        SendAsync<CardDto[]>(HttpMethod.Get, $"/api/v1/cards?backlogProjectId={project.Id}");
+
     public Task<SprintDto> SprintAsync(ProjectDto project, string name, DateTime? start = null, DateTime? end = null) =>
         SendAsync<SprintDto>(HttpMethod.Post, "/api/v1/sprints",
             new CreateSprintDto { ProjectId = project.Id, Name = name, StartDate = start, EndDate = end });
@@ -169,6 +181,25 @@ public sealed class Seed(HttpClient admin)
 
     public Task<TestPlanDto> GetTestPlanAsync(long id) =>
         SendAsync<TestPlanDto>(HttpMethod.Get, $"/api/v1/testplans/{id}");
+
+    /// <summary>
+    /// Shares a project with a seeded account, in a role: 0 member, 1 admin, 2 observer.
+    /// </summary>
+    public async Task AddMemberAsync(ProjectDto project, WebBrowser.Account account, int role)
+    {
+        var users = await SendAsync<UserDto[]>(HttpMethod.Get, "/api/v1/users");
+        var user = users.Single(u => u.Username == account.Username);
+        await SendAsync(HttpMethod.Post, $"/api/v1/projects/{project.Id}/members",
+            new AddProjectMemberDto { UserId = user.Id, Role = role });
+    }
+
+    /// <summary>
+    /// Makes a project visible to its members only. A new project is visible to everyone signed
+    /// in, read-only to those not on it.
+    /// </summary>
+    public Task MembersOnlyAsync(ProjectDto project) =>
+        SendAsync(HttpMethod.Put, $"/api/v1/projects/{project.Id}",
+            new UpdateProjectDto { Name = project.Name, Type = project.Type, IsPublic = false });
 
     /// <summary>
     /// The signed-in administrator, as the app knows them.
