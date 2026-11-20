@@ -25,6 +25,8 @@ namespace AgilePlanner.IntegrationTests;
 public sealed class AuthenticatedApi : IAsyncLifetime
 {
     private DistributedApplication? _app;
+    private WebBrowser? _browser;
+    private readonly SemaphoreSlim _browserStart = new(1, 1);
 
     public HttpClient Admin { get; private set; } = default!;
 
@@ -43,6 +45,12 @@ public sealed class AuthenticatedApi : IAsyncLifetime
         var builder = await DistributedApplicationTestingBuilder
             .CreateAsync<Projects.AgilePlanner_AppHost>();
 
+        // The ports the AppHost declares, not random ones. The testing builder randomizes them by
+        // default, but the web container is told where Keycloak is as a fixed address
+        // (https://localhost:8080), so in a browser, signing in would reach nothing. It also means
+        // a stack started by hand must be stopped before these run.
+        builder.Configuration["DcpPublisher:RandomizePorts"] = "false";
+
         _app = await builder.BuildAsync();
         await _app.StartAsync();
 
@@ -51,6 +59,10 @@ public sealed class AuthenticatedApi : IAsyncLifetime
         var ready = new CancellationTokenSource(TimeSpan.FromMinutes(10)).Token;
         await _app.ResourceNotifications.WaitForResourceHealthyAsync("keycloak", ready);
         await _app.ResourceNotifications.WaitForResourceHealthyAsync("apiservice", ready);
+        // The web app is a container built from the repository's Dockerfile, so on a cold cache it
+        // is the last thing ready.
+        await _app.ResourceNotifications.WaitForResourceHealthyAsync("webreact", ready);
+        Web = _app.GetEndpoint("webreact", "https");
 
         Anonymous = _app.CreateHttpClient("apiservice");
 
@@ -90,8 +102,35 @@ public sealed class AuthenticatedApi : IAsyncLifetime
             ?? throw new InvalidOperationException("Token response carried no access_token.");
     }
 
+    /// <summary>
+    /// Where the web app is served.
+    /// </summary>
+    public Uri Web { get; private set; } = default!;
+
+    /// <summary>
+    /// A browser for the web app, started the first time a test asks, so that a run of the API
+    /// tests alone never installs or launches one.
+    /// </summary>
+    public async Task<WebBrowser> BrowserAsync()
+    {
+        await _browserStart.WaitAsync();
+        try
+        {
+            return _browser ??= await WebBrowser.StartAsync(Web);
+        }
+        finally
+        {
+            _browserStart.Release();
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
+        if (_browser is not null)
+        {
+            await _browser.DisposeAsync();
+        }
+        _browserStart.Dispose();
         Admin?.Dispose();
         Anonymous?.Dispose();
         if (_app is not null)

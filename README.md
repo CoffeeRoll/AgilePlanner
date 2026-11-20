@@ -309,6 +309,29 @@ thing to read is the run's own output: it carries the API's logs, the provisione
 container's, which is usually enough to tell a stack that did not come up from a deployment-shaped
 defect that only shows through a real token.
 
+### Browser tests
+
+The same project drives the web app in a browser, through [Playwright](https://playwright.dev/dotnet/):
+it signs in through the app's own form as `admin`, then adds a card on the board, drags it to
+another column, edits and saves it, saves over a change made meanwhile, searches in both modes,
+and exports a search. Every page is behind sign-in, so these are how a change to one is checked
+without deploying it. To run only them:
+
+```
+dotnet test --project AgilePlanner.IntegrationTests --filter-class AgilePlanner.IntegrationTests.BoardTests
+```
+
+and the same for `SignInTests`, `CardEditorTests` and `SearchTests`.
+
+- **The first run installs Chromium**, Playwright's own build of about 170 MB, into
+  `%LOCALAPPDATA%\ms-playwright` (`~/.cache/ms-playwright` elsewhere). Later runs reuse it.
+- **The stack uses the ports the AppHost declares**, because the web app is told Keycloak is at
+  `https://localhost:8080`. Stop a stack started by hand before running these.
+- **Set `AGP_E2E_HEADED=1` to watch** the browser instead of running it hidden.
+- **A failing test leaves a screenshot and a trace** in `TestResults/e2e` beside the test
+  assembly. `pwsh bin/Debug/net10.0/playwright.ps1 show-trace <file>.zip` replays it step by
+  step, with the page and its network requests at each one.
+
 ## License and cost
 
 AgilePlanner is free and open source under the Apache License 2.0. You are welcome to run it, self-host it, modify it, and distribute it, for any number of users and for any purpose, including commercial use, at no cost. See the [`LICENSE`](LICENSE) file for the full terms.

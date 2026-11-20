@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Globalization;
+using System.Security.Claims;
 using System.Threading;
 using System.Threading.RateLimiting;
 using System.Threading.Tasks;
@@ -120,8 +121,13 @@ public static class RateLimiting
     /// </remarks>
     internal static string PartitionKey(HttpContext context)
     {
+        // The bearer handler maps a token's claims onto .NET's names by default, so the subject
+        // arrives as the name identifier, not as "sub". Reading "sub" alone found no user in a
+        // real token, and every signed-in caller fell into their address's anonymous budget.
         var user = context.User?.Identity?.IsAuthenticated == true
-            ? context.User.FindFirst("sub")?.Value ?? context.User.Identity.Name
+            ? context.User.FindFirst("sub")?.Value
+                ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? context.User.Identity.Name
             : null;
 
         return user is not null
