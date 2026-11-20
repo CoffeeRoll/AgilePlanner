@@ -326,7 +326,12 @@ and the same for `SignInTests`, `CardEditorTests` and `SearchTests`.
 - **The first run installs Chromium**, Playwright's own build of about 170 MB, into
   `%LOCALAPPDATA%\ms-playwright` (`~/.cache/ms-playwright` elsewhere). Later runs reuse it.
 - **The stack uses the ports the AppHost declares**, because the web app is told Keycloak is at
-  `https://localhost:8080`. Stop a stack started by hand before running these.
+  `https://localhost:8080`. Stop a stack started by hand before running these, or tell them to
+  use it (below).
+- **Set `AGP_TEST_STACK=running` to use a stack that is already up**, started with
+  `dotnet run --project AgilePlanner.AppHost`. A run then takes seconds instead of minutes, which
+  is the way to work while writing a test. The stack's web image is built when the AppHost starts,
+  so restart it after changing the web app.
 - **Set `AGP_E2E_HEADED=1` to watch** the browser instead of running it hidden.
 - **A failing test leaves a screenshot and a trace** in `TestResults/e2e` beside the test
   assembly. `pwsh bin/Debug/net10.0/playwright.ps1 show-trace <file>.zip` replays it step by
