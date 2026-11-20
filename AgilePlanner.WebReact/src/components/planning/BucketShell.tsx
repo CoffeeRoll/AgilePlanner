@@ -33,6 +33,9 @@ export interface BucketProps {
 export interface BucketShellProps extends BucketProps {
   /** Header title - a string, or a custom node (e.g. the epic chip + title + edit button). */
   title: ReactNode;
+  /** The bucket's name as plain text: what a screen reader announces on entering it, since the
+   * title can be a node with buttons in it. */
+  label: string;
   subtitle?: ReactNode;
   headerAction?: ReactNode;
   cards: CardDto[];
@@ -73,7 +76,7 @@ export interface BucketShellProps extends BucketProps {
  * and epic buckets are thin wrappers over this so the drag/reorder machinery exists once.
  */
 export default function BucketShell({
-  title, subtitle, headerAction, cards, canEdit, dragged, setDragged, onDrop, onCardClick,
+  title, label, subtitle, headerAction, cards, canEdit, dragged, setDragged, onDrop, onCardClick,
   footer, maxHeight, onDropOnCard, onCardContextMenu, hideCompleted, collapsible,
   collapsed: collapsedProp, onToggleCollapse, hideTitle, sort = "default",
   rowVariant = "default", deferDragStart, hideFooterWhenCollapsed, emptyKind = "items",
@@ -98,6 +101,8 @@ export default function BucketShell({
   return (
     <Paper
       variant="outlined"
+      role="group"
+      aria-label={label}
       onDragOver={(e) => {
         e.preventDefault();
         setOver(true);

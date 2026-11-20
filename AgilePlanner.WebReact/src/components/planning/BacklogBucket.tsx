@@ -56,6 +56,7 @@ export default function BacklogBucket({
   return (
     <BucketShell
       title={t("planning.panels.backlog")}
+      label={t("planning.panels.backlog")}
       cards={cards}
       hideTitle
       {...rest}
