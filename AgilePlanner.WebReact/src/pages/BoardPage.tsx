@@ -505,7 +505,9 @@ export default function BoardPage() {
             value={scopeSprint ? String(scopeSprint.id) : "project"}
             onChange={(e) => selectScope(e.target.value)}
             sx={{ minWidth: 240, "& .MuiSelect-select": { fontWeight: 600 } }}
-            aria-label={t("board.select")}
+            // On the select itself: an aria-label on the field lands on its wrapper, and leaves
+            // the combobox a screen reader reaches with no name.
+            slotProps={{ htmlInput: { "aria-label": t("board.select") } }}
           >
             <MenuItem value="project">{t("board.projectBoard")}</MenuItem>
             {boardSprints.map((s) => (

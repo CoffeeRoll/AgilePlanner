@@ -213,7 +213,8 @@ export default function TestRunPage() {
                         size="small"
                         value={step.status}
                         onChange={(e) => setStepStatus(step, e.target.value)}
-                        aria-label={t("testPlans.run.stepResult", { number: i + 1 })}
+                        // On the select itself, not the field's wrapper, so the combobox is named.
+                        slotProps={{ htmlInput: { "aria-label": t("testPlans.run.stepResult", { number: i + 1 }) } }}
                         sx={{ minWidth: 140 }}
                       >
                         {STEP_STATUSES.map((s) => (
