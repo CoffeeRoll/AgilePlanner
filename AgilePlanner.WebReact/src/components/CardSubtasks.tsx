@@ -79,11 +79,13 @@ export default function CardSubtasks({
             <Stack key={s.id} direction="row" spacing={0.5} sx={{
               alignItems: "center"
             }}>
+              {/* Named for its subtask, so a screen reader says what is being ticked off. */}
               <Checkbox
                 size="small"
                 checked={isDone}
                 disabled={!canEdit}
                 onChange={() => setState({ id: s.id, state: isDone ? OPEN : CLOSED })}
+                slotProps={{ input: { "aria-label": s.title } }}
                 sx={{ p: 0.5 }}
               />
               <Typography
