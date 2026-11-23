@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Autocomplete,
@@ -56,6 +56,7 @@ const arity = (op: string) => (op === "has" ? 0 : op === "between" ? 2 : op === 
  */
 export default function ClauseEditor({ anchor, fields, initial, onApply, onRemove, onClose }: Props) {
   const { t } = useTranslation();
+  const titleId = useId();
   const [fieldKey, setFieldKey] = useState(initial?.field ?? "");
   const [op, setOp] = useState(initial?.op ?? "");
   const [values, setValues] = useState<string[]>(initial?.values ?? []);
@@ -94,6 +95,9 @@ export default function ClauseEditor({ anchor, fields, initial, onApply, onRemov
       onClose={onClose}
       anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
       transformOrigin={{ vertical: "top", horizontal: "left" }}
+      // A popover is no landmark of its own: named as a dialog, a screen reader says that an
+      // editor opened and which one, rather than landing on its first field unannounced.
+      slotProps={{ paper: { role: "dialog", "aria-labelledby": titleId } }}
     >
       <Box
         component="form"
@@ -103,7 +107,7 @@ export default function ClauseEditor({ anchor, fields, initial, onApply, onRemov
         }}
         sx={{ p: 2, width: 380, maxWidth: "calc(100vw - 32px)" }}
       >
-        <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
+        <Typography id={titleId} variant="subtitle2" sx={{ mb: 1.5 }}>
           {initial ? t("search.editor.editTitle") : t("search.editor.addTitle")}
         </Typography>
         <Stack spacing={1.5}>
