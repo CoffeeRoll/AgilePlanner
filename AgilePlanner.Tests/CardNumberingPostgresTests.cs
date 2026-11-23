@@ -12,8 +12,8 @@ namespace AgilePlanner.Tests;
 /// </summary>
 /// <remarks>
 /// Against a real PostgreSQL (<see cref="PostgresTestDatabase"/>), because the in-memory provider
-/// enforces no unique index: there, two cards can share a number and nothing objects, which is
-/// exactly the fault these guard against.
+/// has no locks and enforces no unique index: there, two cards can share a number and nothing
+/// objects, which is exactly the fault these guard against.
 /// </remarks>
 public class CardNumberingPostgresTests
 {
@@ -31,25 +31,45 @@ public class CardNumberingPostgresTests
     }
 
     /// <summary>
-    /// Two requests read the project's highest number before either inserts, so both pick the same
-    /// next one. The second is refused by the index, reads again, and takes the one after.
+    /// A request numbering in a project while another one is waits for that one's transaction to
+    /// end, and only then reads the highest number, so it reads past what the first one saved.
     /// </summary>
+    /// <remarks>
+    /// The first request is driven by hand, so the test can stop it while it holds the project.
+    /// Reading before the wait would read too low, and the insert would then be refused.
+    /// </remarks>
     [Fact]
-    public async Task A_number_taken_between_the_read_and_the_insert_is_read_again()
+    public async Task A_card_created_while_another_is_being_saved_waits_and_takes_the_next_number()
     {
         await using var database = Database();
-        await using var db = database.NewContext();
-        await SeedProjectAsync(db, numbers: [1]);
-        var repository = new Counting(db) { FirstReadIsStale = true };
-        var card = NewCard(projectId: 1);
+        await using (var setup = database.NewContext())
+        {
+            await SeedProjectAsync(setup, numbers: [1]);
+        }
+        await using var first = database.NewContext();
+        await using var transaction = await first.Database.BeginTransactionAsync(Cancel);
+        var firstCard = NewCard(projectId: 1);
+        await new CardRepository(first).AddNumberedAsync(1, [firstCard]);
 
-        await repository.AddNumberedAsync(1, [card]);
+        await using var request = database.NewRetryingContext();
+        var repository = new Counting(request);
+        var secondCard = NewCard(projectId: 1);
+        var second = Task.Run(() => repository.AddNumberedAsync(1, [secondCard]), Cancel);
 
-        Assert.Equal(2, card.Number);
-        Assert.Equal(2, repository.Reads);
-        Assert.Equal([1, 2], await NumbersAsync(db, projectId: 1));
+        Assert.True(await database.WaitUntilBlockedAsync(second, Cancel), "The second request did not wait for the first.");
+        Assert.Equal(0, repository.Reads);
+        await transaction.CommitAsync(Cancel);
+        await second;
+
+        Assert.Equal((2, 3, 1), (firstCard.Number, secondCard.Number, repository.Reads));
+        Assert.Equal([1, 2, 3], await NumbersAsync(request, projectId: 1));
     }
 
+    /// <summary>
+    /// However many arrive at once, each takes its turn, so there is no limit to run out of. Each
+    /// stays open a moment past its save, as creating a card through the API does while it tells
+    /// plugins and updates the card's sprint and epic.
+    /// </summary>
     [Fact]
     public async Task Cards_created_at_the_same_moment_get_consecutive_numbers()
     {
@@ -59,25 +79,27 @@ public class CardNumberingPostgresTests
             await SeedProjectAsync(setup, numbers: []);
         }
 
-        // One fewer than the attempts allowed: a request is only refused when another one won,
-        // so the unluckiest of four is refused three times.
-        const int racers = NumberedInsert.MaxAttempts - 1;
-        await Task.WhenAll(Enumerable.Range(0, racers).Select(async _ =>
+        const int racers = 25;
+        await Task.WhenAll(Enumerable.Range(0, racers).Select(_ => Task.Run(async () =>
         {
-            await using var db = database.NewContext();
-            await new CardRepository(db).AddNumberedAsync(1, [NewCard(projectId: 1)]);
-        }));
+            await using var db = database.NewRetryingContext();
+            await new PlannerTransaction(db).RunAsync(async () =>
+            {
+                await new CardRepository(db).AddNumberedAsync(1, [NewCard(projectId: 1)]);
+                await Task.Delay(20, Cancel);
+            });
+        }, Cancel)));
 
         await using var check = database.NewContext();
         Assert.Equal(Enumerable.Range(1, racers), await NumbersAsync(check, projectId: 1));
     }
 
     /// <summary>
-    /// Only a taken number is retried. Any other refusal would be refused again, and retrying it
-    /// would only delay the error and hide which save caused it.
+    /// A save refused for any reason fails at once, and leaves nothing held: the next request in
+    /// the project goes ahead while the refused one's context is still open.
     /// </summary>
     [Fact]
-    public async Task A_refusal_for_any_other_reason_is_not_retried()
+    public async Task A_refused_save_fails_at_once_and_holds_nothing()
     {
         await using var database = Database();
         await using var db = database.NewContext();
@@ -89,6 +111,10 @@ public class CardNumberingPostgresTests
         await Assert.ThrowsAsync<DbUpdateException>(() => repository.AddNumberedAsync(1, [card]));
 
         Assert.Equal(1, repository.Reads);
+        await using var next = database.NewContext();
+        var nextCard = NewCard(projectId: 1);
+        await new CardRepository(next).AddNumberedAsync(1, [nextCard]).WaitAsync(TimeSpan.FromSeconds(30), Cancel);
+        Assert.Equal(2, nextCard.Number);
     }
 
     /// <summary>
@@ -162,20 +188,16 @@ public class CardNumberingPostgresTests
     };
 
     /// <summary>
-    /// The repository, counting how often it reads a project's highest number, and able to read
-    /// it one too low the first time: what a request sees when another's card is not committed
-    /// yet.
+    /// The repository, counting how often it reads a project's highest number.
     /// </summary>
     private sealed class Counting(ApplicationDbContext db) : CardRepository(db)
     {
-        public bool FirstReadIsStale { get; init; }
-
         public int Reads { get; private set; }
 
         public override async Task<int> GetMaxNumberAsync(long projectId)
         {
-            var highest = await base.GetMaxNumberAsync(projectId);
-            return ++Reads == 1 && FirstReadIsStale ? highest - 1 : highest;
+            Reads++;
+            return await base.GetMaxNumberAsync(projectId);
         }
     }
 }

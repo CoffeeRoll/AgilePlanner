@@ -370,7 +370,7 @@ namespace AgilePlanner.ApiService.Repositories
         /// Saves new cards of one project, giving each the next number in it.
         /// </summary>
         public Task AddNumberedAsync(long projectId, IReadOnlyList<Card> cards) => NumberedInsert.SaveAsync(
-            _context, cards, () => GetMaxNumberAsync(projectId), ApplicationDbContext.CardNumberIndex);
+            _context, cards, () => GetMaxNumberAsync(projectId));
 
         public async Task<CardPlacement> ExistingPlacementAsync(CardPlacement named) => new(
             named.BoardId is long board && await _context.Boards.AnyAsync(b => b.Id == board) ? board : null,
