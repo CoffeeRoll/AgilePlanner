@@ -329,6 +329,7 @@ one is checked without deploying it. There is a test class for each part of the 
 | `ProgramTests` | Programs and their child projects |
 | `PermissionsTests` | What members, observers and outsiders can see and do |
 | `SearchTests` | Both search modes, and exporting a search |
+| `SearchBuilderTests` | The advanced search's builder: filters, exclusions, "any of" groups, the text it stands for, sorting, columns, paging |
 
 To run one class:
 
