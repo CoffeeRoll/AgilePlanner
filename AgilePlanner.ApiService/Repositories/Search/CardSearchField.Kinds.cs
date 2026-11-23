@@ -14,21 +14,37 @@ namespace AgilePlanner.ApiService.Repositories.Search
     public abstract partial class CardSearchField
     {
         /// <summary>
-        /// Free text: the title contains it, or it ends in a card's number ("AGP-42" or "42"). The
-        /// same match the search page's term has always made.
+        /// Free text: the title contains it, or it is a card's ref. A ref with its project's key
+        /// ("AGP-42") is that one card; a bare number ("42") is that number in any project searched.
         /// </summary>
         private sealed class FreeTextField() : CardSearchField(nameof(Text), Reading(c => c.Title), Reading(c => c.Number))
         {
             public override Expression<Func<Card, bool>> Compile(
                 SearchOperator op, IReadOnlyList<object> values, ApplicationDbContext db) =>
-                op == SearchOperator.Contains ? AnyOf(values.Cast<string>().Select(TitleOrNumber)) : throw Unsupported(op);
+                op == SearchOperator.Contains
+                    ? AnyOf(values.Cast<string>().Select(value => TitleOrRef(value, db)))
+                    : throw Unsupported(op);
 
-            private static Expression<Func<Card, bool>> TitleOrNumber(string value)
+            private static Expression<Func<Card, bool>> TitleOrRef(string value, ApplicationDbContext db)
             {
                 var text = value.Trim().ToLowerInvariant();
                 var dash = text.LastIndexOf('-');
                 int? number = int.TryParse(dash >= 0 ? text[(dash + 1)..] : text, out var parsed) ? parsed : null;
-                return c => c.Title.ToLower().Contains(text) || (number != null && c.Number == number);
+                if (number is null)
+                {
+                    return c => c.Title.ToLower().Contains(text);
+                }
+                if (dash <= 0)
+                {
+                    return c => c.Title.ToLower().Contains(text) || c.Number == number;
+                }
+                // The key matters: every project has a card 42, so "AGP-42" read as 42 alone found
+                // them all, and a typeahead's short list could leave out the one card asked for.
+                // Keys are stored in capitals.
+                var key = text[..dash].ToUpperInvariant();
+                var projects = db.Set<Project>();
+                return c => c.Title.ToLower().Contains(text)
+                    || (c.Number == number && projects.Any(p => p.Id == c.ProjectId && p.Key == key));
             }
         }
 

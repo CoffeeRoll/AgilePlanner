@@ -54,6 +54,7 @@ export default function SprintBucket({
 
   return (
     <BucketShell
+      label={sprint.name}
       title={
         <Stack
           direction="row"

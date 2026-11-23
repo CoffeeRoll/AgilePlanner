@@ -1,0 +1,217 @@
+using System.Net.Http;
+using System.Threading.Tasks;
+using AgilePlanner.Dtos.Planner;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace AgilePlanner.IntegrationTests;
+
+/// <summary>
+/// The planning page: the backlog, sprints and epics, and moving work between them.
+/// </summary>
+/// <remarks>
+/// Each bucket (the backlog, a sprint, an epic) is a group named for what it holds, which is how
+/// a screen reader tells them apart and how these find one. The projects are Scrum projects, which
+/// plan in sprints.
+/// </remarks>
+[Collection(nameof(AuthenticatedApiCollection))]
+public class PlanningTests(AuthenticatedApi api)
+{
+    private readonly Seed _seed = new(api.Admin);
+
+    private static ILocator Bucket(IPage page, string name) =>
+        page.GetByRole(AriaRole.Group, new() { Name = name, Exact = true });
+
+    private static Task OpenAsync(IPage page, ProjectDto project) =>
+        page.GotoAsync($"/projects/{project.Id}");
+
+    private static Task ExpandAsync(ILocator bucket) =>
+        bucket.GetByRole(AriaRole.Button, new() { Name = "Expand", Exact = true }).ClickAsync();
+
+    [Fact]
+    public async Task AnItemAddedToTheBacklogIsListedThere()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var title = $"Backlog item {Seed.Unique()}";
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AnItemAddedToTheBacklogIsListedThere), async page =>
+        {
+            await OpenAsync(page, project);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add a backlog item", Exact = true }).ClickAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Add an item" });
+            await dialog.GetByLabel("Title").FillAsync(title);
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+
+            await Expect(dialog).ToBeHiddenAsync();
+            await Expect(Bucket(page, "Backlog").GetByText(title)).ToBeVisibleAsync();
+        });
+    }
+
+    [Fact]
+    public async Task ASprintNamedOnThePlanningPageIsAdded()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var name = $"Sprint {Seed.Unique()}";
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ASprintNamedOnThePlanningPageIsAdded), async page =>
+        {
+            await OpenAsync(page, project);
+            var field = page.GetByPlaceholder("New sprint name");
+            await field.FillAsync(name);
+            await field.PressAsync("Enter");
+
+            await Expect(Bucket(page, name)).ToBeVisibleAsync();
+            await Expect(field).ToHaveValueAsync("");
+        });
+
+        var sprints = await _seed.SendAsync<SprintDto[]>(HttpMethod.Get, $"/api/v1/sprints?projectId={project.Id}");
+        var sprint = Assert.Single(sprints);
+        Assert.Equal((name, (int)Seed.SprintStatus.Planned), (sprint.Name, sprint.Status));
+    }
+
+    [Fact]
+    public async Task AnItemDraggedIntoASprintIsPlannedInIt()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var sprint = await _seed.SprintAsync(project, $"Sprint {Seed.Unique()}");
+        var card = await _seed.CardAsync(project, $"Planned {Seed.Unique()}");
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AnItemDraggedIntoASprintIsPlannedInIt), async page =>
+        {
+            await OpenAsync(page, project);
+            await Bucket(page, "Backlog").GetByText(card.Title).DragToAsync(Bucket(page, sprint.Name));
+
+            // A sprint starts collapsed; it takes a drop all the same.
+            await ExpandAsync(Bucket(page, sprint.Name));
+            await Expect(Bucket(page, sprint.Name).GetByText(card.Title)).ToBeVisibleAsync();
+            await Expect(Bucket(page, "Backlog").GetByText(card.Title)).ToHaveCountAsync(0);
+        });
+
+        Assert.Equal(sprint.Id, (await _seed.GetCardAsync(card.Id)).SprintId);
+    }
+
+    /// <summary>
+    /// A sprint needs dates to run. Activating one without them opens its editor, filled with a
+    /// two-week default, and saving that activates it.
+    /// </summary>
+    [Fact]
+    public async Task ASprintWithoutDatesIsGivenThemAsItIsActivated()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var sprint = await _seed.SprintAsync(project, $"Sprint {Seed.Unique()}");
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ASprintWithoutDatesIsGivenThemAsItIsActivated), async page =>
+        {
+            await OpenAsync(page, project);
+            var bucket = Bucket(page, sprint.Name);
+            await bucket.GetByRole(AriaRole.Button, new() { Name = "Activate", Exact = true }).ClickAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Edit sprint" });
+            await Expect(dialog.GetByText("Start and end dates are required before this sprint can be activated."))
+                .ToBeVisibleAsync();
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+
+            await Expect(dialog).ToBeHiddenAsync();
+            await Expect(bucket.GetByText("Active", new() { Exact = true })).ToBeVisibleAsync();
+            await Expect(bucket.GetByRole(AriaRole.Button, new() { Name = "Complete", Exact = true })).ToBeVisibleAsync();
+        });
+
+        var saved = await _seed.GetSprintAsync(sprint.Id);
+        Assert.True(saved.IsActive);
+        Assert.NotNull(saved.StartDate);
+        Assert.NotNull(saved.EndDate);
+    }
+
+    /// <summary>
+    /// Completing a sprint says what happens to its work before it happens: the finished work is
+    /// archived with it, and the unfinished work goes back to the backlog.
+    /// </summary>
+    [Fact]
+    public async Task CompletingASprintSendsItsUnfinishedWorkBackToTheBacklog()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var sprint = await _seed.ActiveSprintAsync(project, $"Sprint {Seed.Unique()}");
+        var unfinished = await _seed.CardAsync(project, $"Unfinished {Seed.Unique()}", c => c.SprintId = sprint.Id);
+        var finished = await _seed.CardAsync(project, $"Finished {Seed.Unique()}", c => c.SprintId = sprint.Id);
+        await _seed.SetStateAsync(finished.Id, "Closed");
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(CompletingASprintSendsItsUnfinishedWorkBackToTheBacklog), async page =>
+        {
+            await OpenAsync(page, project);
+            await Bucket(page, sprint.Name).GetByRole(AriaRole.Button, new() { Name = "Complete", Exact = true }).ClickAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = $"Complete \u201c{sprint.Name}\u201d?" });
+            await Expect(dialog).ToContainTextAsync("1 completed item (0 pts) will be archived with this sprint.");
+            await Expect(dialog).ToContainTextAsync("1 unfinished item (0 pts) will return to the backlog for re-planning.");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Complete sprint", Exact = true }).ClickAsync();
+
+            await Expect(dialog).ToBeHiddenAsync();
+            await Expect(Bucket(page, sprint.Name)).ToHaveCountAsync(0);
+            await Expect(Bucket(page, "Backlog").GetByText(unfinished.Title)).ToBeVisibleAsync();
+        });
+
+        Assert.Equal((int)Seed.SprintStatus.Completed, (await _seed.GetSprintAsync(sprint.Id)).Status);
+        Assert.Null((await _seed.GetCardAsync(unfinished.Id)).SprintId);
+        Assert.Equal(sprint.Id, (await _seed.GetCardAsync(finished.Id)).SprintId);
+    }
+
+    [Fact]
+    public async Task AnEpicMadeOnThePlanningPageTakesAnItemDraggedIntoIt()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var card = await _seed.CardAsync(project, $"Grouped {Seed.Unique()}");
+        var epic = $"Epic {Seed.Unique()}";
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AnEpicMadeOnThePlanningPageTakesAnItemDraggedIntoIt), async page =>
+        {
+            await OpenAsync(page, project);
+            // The page shows two of its three columns until asked for the third.
+            await page.GetByRole(AriaRole.Group, new() { Name = "Visible planning columns" })
+                .GetByRole(AriaRole.Button, new() { Name = "Epics", Exact = true }).ClickAsync();
+            var field = page.GetByPlaceholder("New epic title");
+            await field.FillAsync(epic);
+            await field.PressAsync("Enter");
+            await Expect(Bucket(page, epic)).ToBeVisibleAsync();
+
+            await Bucket(page, "Backlog").GetByText(card.Title).DragToAsync(Bucket(page, epic));
+
+            await ExpandAsync(Bucket(page, epic));
+            await Expect(Bucket(page, epic).GetByText(card.Title)).ToBeVisibleAsync();
+        });
+
+        Assert.Equal(epic, (await _seed.GetCardAsync(card.Id)).EpicTitle);
+    }
+
+    /// <summary>
+    /// Completed work is hidden by default, and the switch brings it back.
+    /// </summary>
+    [Fact]
+    public async Task CompletedWorkIsHiddenUntilAskedFor()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var open = await _seed.CardAsync(project, $"Open {Seed.Unique()}");
+        var done = await _seed.CardAsync(project, $"Done {Seed.Unique()}");
+        await _seed.SetStateAsync(done.Id, "Closed");
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(CompletedWorkIsHiddenUntilAskedFor), async page =>
+        {
+            await OpenAsync(page, project);
+            var backlog = Bucket(page, "Backlog");
+            await Expect(backlog.GetByText(open.Title)).ToBeVisibleAsync();
+            await Expect(backlog.GetByText(done.Title)).ToHaveCountAsync(0);
+
+            await page.GetByRole(AriaRole.Switch, new() { Name = "Hide completed" }).ClickAsync();
+
+            await Expect(backlog.GetByText(done.Title)).ToBeVisibleAsync();
+            await Expect(backlog.GetByText(open.Title)).ToBeVisibleAsync();
+        });
+    }
+}

@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using AgilePlanner.Dtos.Planner;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
@@ -16,7 +17,7 @@ public class CardEditorTests(AuthenticatedApi api)
     /// <summary>
     /// Opens a card from its project's board.
     /// </summary>
-    private static async Task<ILocator> OpenAsync(IPage page, Seed.ProjectRef project, Seed.CardRef card)
+    private static async Task<ILocator> OpenAsync(IPage page, ProjectDto project, CardDto card)
     {
         await page.GotoAsync($"/projects/{project.Id}/board");
         await page.GetByRole(AriaRole.Group, new() { Name = "Backlog", Exact = true }).GetByText(card.Title).ClickAsync();
@@ -73,5 +74,37 @@ public class CardEditorTests(AuthenticatedApi api)
 
         var saved = await _seed.GetCardAsync(card.Id);
         Assert.Equal((card.Title, "In Progress"), (saved.Title, saved.State));
+    }
+
+    /// <summary>
+    /// Closing the editor with edits in it asks before throwing them away, and keeping on editing
+    /// keeps them.
+    /// </summary>
+    [Fact]
+    public async Task ClosingWithUnsavedEditsAsksBeforeDiscardingThem()
+    {
+        var project = await _seed.ProjectAsync();
+        var card = await _seed.CardAsync(project, $"Untouched {Seed.Unique()}");
+        var unsaved = $"Unsaved {Seed.Unique()}";
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ClosingWithUnsavedEditsAsksBeforeDiscardingThem), async page =>
+        {
+            var editor = await OpenAsync(page, project, card);
+            await editor.GetByLabel("Title", new() { Exact = true }).FillAsync(unsaved);
+
+            var discard = page.GetByRole(AriaRole.Dialog, new() { Name = "Discard unsaved changes?" });
+            await page.Keyboard.PressAsync("Escape");
+            await discard.GetByRole(AriaRole.Button, new() { Name = "Keep editing", Exact = true }).ClickAsync();
+            await Expect(discard).ToBeHiddenAsync();
+            await Expect(editor.GetByLabel("Title", new() { Exact = true })).ToHaveValueAsync(unsaved);
+
+            await editor.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).ClickAsync();
+            await discard.GetByRole(AriaRole.Button, new() { Name = "Discard", Exact = true }).ClickAsync();
+            await Expect(editor).ToBeHiddenAsync();
+            await Expect(page.GetByText(card.Title)).ToBeVisibleAsync();
+        });
+
+        Assert.Equal(card.Title, (await _seed.GetCardAsync(card.Id)).Title);
     }
 }

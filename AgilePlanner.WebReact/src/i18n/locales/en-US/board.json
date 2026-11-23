@@ -22,9 +22,10 @@
     "byAssignee": "By assignee",
     "expandAll": "Expand all swimlanes",
     "collapseAll": "Collapse all swimlanes",
-    "expand": "Expand swimlane",
-    "collapse": "Collapse swimlane",
-    "delete": "Delete swimlane"
+    "expand": "Expand the {{lane}} swimlane",
+    "collapse": "Collapse the {{lane}} swimlane",
+    "delete": "Delete swimlane",
+    "deleteNamed": "Delete the {{lane}} swimlane"
   },
   "projectBoard": "Project board",
   "loading": "Loading board…",
@@ -44,10 +45,14 @@
     "wipEnforced": "{{count}} of {{limit}} WIP limit (enforced)",
     "wipAdvisory": "{{count}} of {{limit}} WIP limit (advisory)",
     "moveLeft": "Move left",
+    "moveLeftNamed": "Move {{column}} left",
     "moveRight": "Move right",
+    "moveRightNamed": "Move {{column}} right",
     "setWip": "Set WIP limit",
+    "setWipNamed": "Set the WIP limit of {{column}}",
     "minimum": "Boards need at least two columns",
-    "delete": "Delete column"
+    "delete": "Delete column",
+    "deleteNamed": "Delete the {{column}} column"
   },
   "items_one": "{{count}} item",
   "items_other": "{{count}} items",
@@ -77,6 +82,7 @@
     "placeholder": "No limit",
     "enforced": "This project enforces WIP limits: moves into a full column are blocked.",
     "advisory": "Advisory: the column count turns red when over the limit. Enable “WIP limits” in project settings to block moves into full columns.",
-    "clear": "Clear limit"
+    "clear": "Clear limit",
+    "atLimit": "“{{column}}” is at its WIP limit ({{limit}}). Finish something first."
   }
 }

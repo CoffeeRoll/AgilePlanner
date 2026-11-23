@@ -420,7 +420,7 @@ export default function BoardPage() {
         const count = cards.filter((c) => cardColumn(c) === columnId).length;
         if (count >= target.wipLimit) {
           setDragged(null);
-          setError(`"${target.name}" is at its WIP limit (${target.wipLimit}). Finish something first.`);
+          setError(t("board.wip.atLimit", { column: target.name, limit: target.wipLimit }));
           return;
         }
       }
@@ -505,7 +505,9 @@ export default function BoardPage() {
             value={scopeSprint ? String(scopeSprint.id) : "project"}
             onChange={(e) => selectScope(e.target.value)}
             sx={{ minWidth: 240, "& .MuiSelect-select": { fontWeight: 600 } }}
-            aria-label={t("board.select")}
+            // On the select itself: an aria-label on the field lands on its wrapper, and leaves
+            // the combobox a screen reader reaches with no name.
+            slotProps={{ htmlInput: { "aria-label": t("board.select") } }}
           >
             <MenuItem value="project">{t("board.projectBoard")}</MenuItem>
             {boardSprints.map((s) => (
@@ -685,9 +687,12 @@ export default function BoardPage() {
                         const atMinimum = baseOrder.length <= 2;
                         return (
                           <>
+                            {/* Each named for its column as well as its action: a screen reader
+                                reaches them one after another across every column. */}
                             <IconButton
                               size="small"
                               title={t("board.column.moveLeft")}
+                              aria-label={t("board.column.moveLeftNamed", { column: col.name })}
                               disabled={baseIndex <= 0}
                               onClick={() => moveColumn(col.id, -1)}
                             >
@@ -696,6 +701,7 @@ export default function BoardPage() {
                             <IconButton
                               size="small"
                               title={t("board.column.moveRight")}
+                              aria-label={t("board.column.moveRightNamed", { column: col.name })}
                               disabled={baseIndex < 0 || baseIndex >= baseOrder.length - 1}
                               onClick={() => moveColumn(col.id, 1)}
                             >
@@ -704,6 +710,7 @@ export default function BoardPage() {
                             <Tooltip title={t("board.column.setWip")}>
                               <IconButton
                                 size="small"
+                                aria-label={t("board.column.setWipNamed", { column: col.name })}
                                 onClick={() => setWipCol(col)}
                               >
                                 <TuneIcon fontSize="inherit" />
@@ -712,6 +719,7 @@ export default function BoardPage() {
                             <IconButton
                               size="small"
                               title={atMinimum ? t("board.column.minimum") : t("board.column.delete")}
+                              aria-label={t("board.column.deleteNamed", { column: col.name })}
                               disabled={atMinimum}
                               onClick={() => run(() => deleteColumn(col.id).unwrap())}
                             >
@@ -747,7 +755,7 @@ export default function BoardPage() {
                         cursor: "pointer",
                         "&:hover": { bgcolor: "action.hover" }
                       }}>
-                      <IconButton size="small" sx={{ p: 0 }} aria-label={laneCollapsed ? t("board.lanes.expand") : t("board.lanes.collapse")}>
+                      <IconButton size="small" sx={{ p: 0 }} aria-label={laneCollapsed ? t("board.lanes.expand", { lane: lane.name }) : t("board.lanes.collapse", { lane: lane.name })}>
                         {laneCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
                       </IconButton>
                       {laneMode === "assignee" ? (
@@ -775,6 +783,7 @@ export default function BoardPage() {
                         <IconButton
                           size="small"
                           title={t("board.lanes.delete")}
+                          aria-label={t("board.lanes.deleteNamed", { lane: lane.name })}
                           onClick={(e) => {
                             e.stopPropagation();
                             void run(() => deleteSwimlane(lane.laneId!).unwrap());

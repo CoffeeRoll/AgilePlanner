@@ -1117,6 +1117,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               size="small"
               value={effectiveRelation}
               onChange={(e) => setRelation(e.target.value)}
+              // It shows no label, so it is named: otherwise a screen reader hears the relation
+              // ("Blocks") with nothing to say what is being chosen.
+              slotProps={{ htmlInput: { "aria-label": t("cards.editor.linkType") } }}
               sx={{ minWidth: 200 }}
             >
               {relationOptions.map((o) => (

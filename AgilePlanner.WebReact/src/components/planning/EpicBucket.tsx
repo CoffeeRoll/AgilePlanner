@@ -48,6 +48,7 @@ export default function EpicBucket({
       deferDragStart
       hideFooterWhenCollapsed
       {...rest}
+      label={epic.title}
       title={
         <Stack
           direction="row"

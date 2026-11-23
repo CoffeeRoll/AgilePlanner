@@ -467,6 +467,9 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
                           checked={Boolean(u.isProjectCreator)}
                           disabled={saving}
                           onChange={(_, c) => toggle(u, "isProjectCreator", c)}
+                          // The form label is empty (the column heading says what it is), so the
+                          // switch is named for its user and its permission.
+                          slotProps={{ input: { "aria-label": t("systemSettings.users.createProjectsNamed", { name: displayName(u) }) } }}
                         />
                       }
                       label=""
@@ -485,6 +488,7 @@ function UserPermissions({ enabled }: { enabled: boolean }) {
                           checked={Boolean(u.isProgramCreator)}
                           disabled={saving}
                           onChange={(_, c) => toggle(u, "isProgramCreator", c)}
+                          slotProps={{ input: { "aria-label": t("systemSettings.users.createProgramsNamed", { name: displayName(u) }) } }}
                         />
                       }
                       label=""

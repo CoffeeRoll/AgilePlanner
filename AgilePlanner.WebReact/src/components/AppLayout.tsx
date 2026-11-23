@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import {
+  Alert,
   AppBar,
   Box,
   Divider,
@@ -41,7 +42,7 @@ import ViewTimelineIcon from "@mui/icons-material/ViewTimeline";
 import LogoutIcon from "@mui/icons-material/Logout";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";import { logout } from "../auth";
-import { useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectsQuery } from "../store/api";
+import { useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectQuery, useGetProjectsQuery } from "../store/api";
 import { projectBoard, projectBoardPath } from "../boards";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
@@ -176,10 +177,28 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         {/* Spacer so content clears the fixed top bar and its banners. */}
         <Toolbar />
         <Box sx={{ height: bannerHeight }} />
-        {children}
+        <ProjectRoute>{children}</ProjectRoute>
       </Box>
     </Box>
   );
+}
+
+/**
+ * A project page whose project the API will not give: one that does not exist, or that the
+ * signed-in user may not see. Each project page waits for its project before it draws anything,
+ * so without this one would say "Loading" for good. The query is the one the page itself makes,
+ * so this adds no request.
+ */
+function ProjectRoute({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const { t } = useTranslation();
+  const match = location.pathname.match(/^\/projects\/(\d+)/);
+  const projectId = match ? Number(match[1]) : 0;
+  const { isError } = useGetProjectQuery(projectId, { skip: !projectId });
+  if (projectId && isError) {
+    return <Alert severity="warning">{t("projects.unavailable")}</Alert>;
+  }
+  return <>{children}</>;
 }
 
 /** A single sidebar nav row that collapses to an icon (with a tooltip) on the icon rail. */

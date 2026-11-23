@@ -104,6 +104,27 @@ public class CardListingTests : IDisposable
         Assert.Equal(2, two.Count);
     }
 
+    /// <summary>
+    /// Every project has a card 2. A ref with its key finds that project's, in any case; a bare
+    /// number still finds the number in every project searched.
+    /// </summary>
+    [Theory]
+    [InlineData("AGP-2", "Agile two")]
+    [InlineData("apo-2", "Apollo two")]
+    [InlineData("2", "Agile two", "Apollo two")]
+    [InlineData("XYZ-2")]
+    public async Task A_ref_with_its_key_finds_that_projects_card_only(string term, params string[] expected)
+    {
+        Add("Agile one");
+        Add("Agile two");
+        Add("Apollo two", projectId: 2).Number = 2;
+        _db.SaveChanges();
+
+        var found = await new CardRepository(_db).SearchAcrossAsync([1, 2], term, typeId: null, limit: 50);
+
+        Assert.Equal(expected.Order(), found.Select(c => c.Title).Order());
+    }
+
     [Fact]
     public async Task Every_listing_leaves_archived_cards_out()
     {

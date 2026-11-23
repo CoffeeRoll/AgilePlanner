@@ -311,22 +311,49 @@ defect that only shows through a real token.
 
 ### Browser tests
 
-The same project drives the web app in a browser, through [Playwright](https://playwright.dev/dotnet/):
-it signs in through the app's own form as `admin`, then adds a card on the board, drags it to
-another column, edits and saves it, saves over a change made meanwhile, searches in both modes,
-and exports a search. Every page is behind sign-in, so these are how a change to one is checked
-without deploying it. To run only them:
+The same project drives the web app in a browser, through [Playwright](https://playwright.dev/dotnet/),
+signed in through the app's own form. Every page is behind sign-in, so these are how a change to
+one is checked without deploying it. There is a test class for each part of the app:
+
+| Class | What it covers |
+| --- | --- |
+| `PageTests` | Every page opens, with its heading, without an error |
+| `SignInTests`, `ShellTests` | Signing in; the quick search, the account menu, the sidebar |
+| `DashboardTests` | Making a project, favorites, a project's figures, my assigned work |
+| `PlanningTests`, `SprintsTests`, `EpicsTests` | The backlog, sprints and epics, and moving work between them |
+| `BoardTests` | Cards on the board, columns, swimlanes, WIP limits, flags |
+| `CardEditorTests`, `CardPageTests` | Editing a card, and every part of a card on its own page |
+| `RequirementsTests`, `TestPlanTests` | Requirements; test plans and their runs |
+| `TimelineTests`, `ReportsTests`, `ArchiveTests` | The timeline, a sprint's report, the archive |
+| `ProjectSettingsTests`, `SystemSettingsTests`, `ProfileTests` | Settings, tab by tab |
+| `ProgramTests` | Programs and their child projects |
+| `PermissionsTests` | What members, observers and outsiders can see and do |
+| `SearchTests` | Both search modes, and exporting a search |
+
+To run one class:
 
 ```
 dotnet test --project AgilePlanner.IntegrationTests --filter-class AgilePlanner.IntegrationTests.BoardTests
 ```
 
-and the same for `SignInTests`, `CardEditorTests` and `SearchTests`.
-
+- **Each test makes what it needs through the API**, in a project of its own, so none depends
+  on another. Tests that change the whole instance (system settings, the administrator's
+  profile) put back what they changed.
+- **Most sign in as `admin`;** `PermissionsTests` signs in as the ordinary accounts the identity
+  provisioner seeds (`member`, `alice`, `bob`).
 - **The first run installs Chromium**, Playwright's own build of about 170 MB, into
   `%LOCALAPPDATA%\ms-playwright` (`~/.cache/ms-playwright` elsewhere). Later runs reuse it.
 - **The stack uses the ports the AppHost declares**, because the web app is told Keycloak is at
-  `https://localhost:8080`. Stop a stack started by hand before running these.
+  `https://localhost:8080`. Stop a stack started by hand before running these, or tell them to
+  use it (below).
+- **Set `AGP_TEST_STACK=running` to use a stack that is already up**, started with
+  `dotnet run --project AgilePlanner.AppHost`. A run then takes seconds instead of minutes, which
+  is the way to work while writing a test. The running API holds its assemblies open, so build
+  only the test project (`dotnet build AgilePlanner.IntegrationTests
+  -p:BuildProjectReferences=false`) and test with `--no-build`. The stack's web image is built
+  when the AppHost starts, so restart it after changing the web app.
+- **Every browser test also fails on an uncaught error in the page, or a server error from the
+  API**, whatever its own steps check.
 - **Set `AGP_E2E_HEADED=1` to watch** the browser instead of running it hidden.
 - **A failing test leaves a screenshot and a trace** in `TestResults/e2e` beside the test
   assembly. `pwsh bin/Debug/net10.0/playwright.ps1 show-trace <file>.zip` replays it step by

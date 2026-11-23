@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -116,6 +116,7 @@ function QuickAddForm({
 }: QuickAddProps) {
   const [createCard, { isLoading: saving }] = useCreateCardMutation();
   const { t } = useTranslation();
+  const typeLabelId = useId();
   const { data: allTypes = [] } = useGetCardTypesQuery(projectId, { skip: !projectId });
   // A program plans only program-level types, none of which is scheduled into a sprint or an
   // epic, so neither list is worth fetching there.
@@ -224,10 +225,18 @@ function QuickAddForm({
 
           {/* Chips rather than a select: one tap, and the colors match the cards they create. */}
           <Box>
-            <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 0.75 }}>
+            <Typography id={typeLabelId} variant="caption" sx={{ color: "text.secondary", display: "block", mb: 0.75 }}>
               {t("cards.quickAdd.type")}
             </Typography>
-            <Stack direction="row" spacing={0.75} sx={{ flexWrap: "wrap", gap: 0.75 }}>
+            {/* A named group of toggles, each saying whether it is the chosen one: the fill that
+                shows it on screen is color alone. */}
+            <Stack
+              direction="row"
+              spacing={0.75}
+              role="group"
+              aria-labelledby={typeLabelId}
+              sx={{ flexWrap: "wrap", gap: 0.75 }}
+            >
               {types.map((ct) => {
                 const active = ct.type === type;
                 return (
@@ -236,6 +245,7 @@ function QuickAddForm({
                     label={ct.name}
                     size="small"
                     clickable
+                    aria-pressed={active}
                     onClick={() => setTypeChoice(ct.type)}
                     variant={active ? "filled" : "outlined"}
                     sx={
