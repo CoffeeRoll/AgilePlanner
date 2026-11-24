@@ -1,7 +1,6 @@
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -14,57 +13,60 @@ namespace AgilePlanner.ApiService.Repositories;
 /// </summary>
 /// <remarks>
 /// A number is "the highest the project has had, plus one". Two requests that read the highest at
-/// the same moment read the same value, and the table's unique index refuses the second insert.
-/// That refusal is expected, so it is retried here: read again, number again, save again.
+/// the same moment would read the same value, so the read is made holding the project's row: a
+/// second request numbering in the same project waits until the first one's transaction ends, and
+/// then reads a highest that counts what the first one saved. However many arrive at once, each
+/// gets the next number, in turn. The unique index on project and number stays, and refuses a
+/// duplicate from anything that numbers a row some other way.
 /// </remarks>
 internal static class NumberedInsert
 {
-    /// <summary>
-    /// How many times a set of new rows is numbered before giving up. Each failed attempt means
-    /// another request created a row in the same project in the same instant, so more than two in
-    /// a row is already unusual.
-    /// </summary>
-    internal const int MaxAttempts = 5;
-
     /// <param name="context">The context the rows are saved through.</param>
     /// <param name="rows">New rows, all of one project. They are numbered in this order.</param>
     /// <param name="highest">Reads the highest number the project has had, deleted rows counted.</param>
-    /// <param name="numberIndex">The unique index on project and number, by its database name.</param>
-    public static async Task SaveAsync<T>(
-        ApplicationDbContext context, IReadOnlyList<T> rows, Func<Task<int>> highest, string numberIndex)
+    public static Task SaveAsync<T>(ApplicationDbContext context, IReadOnlyList<T> rows, Func<Task<int>> highest)
         where T : class, INumberedInProject
     {
         if (rows.Count == 0)
         {
-            return;
+            return Task.CompletedTask;
         }
-        await context.Set<T>().AddRangeAsync(rows);
-        for (var attempt = 1; ; attempt++)
+
+        // The hold lasts as long as the transaction it is taken in. Inside the caller's, the
+        // numbers stay taken until the caller commits, which is what keeps the next request from
+        // reading past them; with no transaction open, this opens one around the read and the save.
+        return new PlannerTransaction(context).RunAsync(async () =>
         {
+            await HoldProjectAsync(context, rows[0].ProjectId);
             var number = await highest();
             foreach (var row in rows)
             {
                 row.Number = ++number;
             }
-            try
-            {
-                await context.SaveChangesAsync();
-                return;
-            }
-            catch (DbUpdateException ex) when (attempt < MaxAttempts && IsNumberTaken(ex, numberIndex))
-            {
-                // Another row took one of these numbers between the read and the insert. Nothing
-                // was saved and the rows are still waiting to be inserted, so the loop numbers
-                // them again from what the project has now.
-            }
-        }
+            await context.Set<T>().AddRangeAsync(rows);
+            await context.SaveChangesAsync();
+        });
     }
 
     /// <summary>
-    /// Whether a save was refused because a number was already taken, as opposed to anything else
-    /// a save can be refused for.
+    /// Locks the project's row until the transaction ends, so that nobody else numbers in it
+    /// meanwhile.
     /// </summary>
-    private static bool IsNumberTaken(DbUpdateException ex, string numberIndex) =>
-        ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } refusal
-        && refusal.ConstraintName == numberIndex;
+    /// <remarks>
+    /// <c>FOR NO KEY UPDATE</c> rather than <c>FOR UPDATE</c>. Inserting any row that refers to the
+    /// project takes a key-share lock on the project's row, which <c>FOR UPDATE</c> waits for and
+    /// this does not. An import adds its sprints before its cards, so two imports into one project
+    /// under <c>FOR UPDATE</c> would each wait for the other. This waits only for other numbering
+    /// and for a change to the project itself.
+    /// </remarks>
+    private static async Task HoldProjectAsync(ApplicationDbContext context, long projectId)
+    {
+        if (!context.Database.IsRelational())
+        {
+            // The in-memory provider most tests use has no locks, and nothing to wait for.
+            return;
+        }
+        await context.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM "Projects" WHERE "Id" = {projectId} FOR NO KEY UPDATE""");
+    }
 }

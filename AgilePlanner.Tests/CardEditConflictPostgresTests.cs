@@ -127,9 +127,7 @@ public class CardEditConflictPostgresTests
     /// <remarks>
     /// The first editor's save is driven by hand, so the test can stop it while it holds the
     /// card. Two saves simply started together would most often run one after the other, and
-    /// would pass whether or not anything was held. Whether the second is waiting is asked of
-    /// PostgreSQL, not judged from how long it has taken: opening a connection can itself take
-    /// seconds.
+    /// would pass whether or not anything was held.
     /// </remarks>
     [Fact]
     public async Task A_second_save_of_the_same_copy_waits_for_the_first_and_is_then_refused()
@@ -147,12 +145,7 @@ public class CardEditConflictPostgresTests
             return await CardServiceHarness.Build(request).UpdateAsync(opened.Id, EditorSave(opened, "Second", opened.Version));
         }, Cancel);
 
-        var blocked = false;
-        for (var waited = 0; waited < 300 && !second.IsCompleted && !blocked; waited++)
-        {
-            await Task.Delay(100, Cancel);
-            blocked = await AnySessionWaitsOnALockAsync(database);
-        }
+        var blocked = await database.WaitUntilBlockedAsync(second, Cancel);
         Assert.False(second.IsCompleted, "The second save went ahead while the first held the card.");
         Assert.True(blocked, "The second save never reached the card the first was holding.");
 
@@ -164,19 +157,6 @@ public class CardEditConflictPostgresTests
         Assert.Equal(StatusCodes.Status409Conflict, refused.Status);
         await using var check = database.NewContext();
         Assert.Equal("First", (await check.Cards.SingleAsync(Cancel)).Title);
-    }
-
-    /// <summary>
-    /// Whether some session on the test's database is waiting for a lock another one holds.
-    /// </summary>
-    private static async Task<bool> AnySessionWaitsOnALockAsync(PostgresTestDatabase database)
-    {
-        await using var probe = database.NewContext();
-        return await probe.Database
-            .SqlQueryRaw<int>(
-                "SELECT count(*)::int AS \"Value\" FROM pg_stat_activity "
-                + "WHERE datname = current_database() AND wait_event_type = 'Lock'")
-            .SingleAsync(Cancel) > 0;
     }
 
     /// <summary>

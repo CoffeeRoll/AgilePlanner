@@ -54,6 +54,34 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
             .UseNpgsql(_connection, npgsql => npgsql.EnableRetryOnFailure())
             .Options);
 
+    /// <summary>
+    /// Waits until some session on the database is held up by a lock another one holds, or until
+    /// <paramref name="request"/> ends, whichever comes first.
+    /// </summary>
+    /// <remarks>
+    /// Whether anything is waiting is asked of PostgreSQL, not judged from how long a request has
+    /// taken: opening a connection can itself take seconds.
+    /// </remarks>
+    /// <returns>Whether a session came to wait. False if the request ended first, or after 30 seconds.</returns>
+    public async Task<bool> WaitUntilBlockedAsync(Task request, CancellationToken cancel)
+    {
+        for (var waited = 0; waited < 300 && !request.IsCompleted; waited++)
+        {
+            await Task.Delay(100, cancel);
+            await using var probe = NewContext();
+            var waiting = await probe.Database
+                .SqlQueryRaw<int>(
+                    "SELECT count(*)::int AS \"Value\" FROM pg_stat_activity "
+                    + "WHERE datname = current_database() AND wait_event_type = 'Lock'")
+                .SingleAsync(cancel);
+            if (waiting > 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public async ValueTask DisposeAsync()
     {
         await using var db = NewContext();

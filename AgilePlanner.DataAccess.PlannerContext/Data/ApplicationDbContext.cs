@@ -147,8 +147,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         public DbSet<ProjectFavorite> ProjectFavorites { get; set; }
 
         /// <summary>
-        /// The unique index that keeps two cards in one project from sharing a number. Named, so
-        /// that whatever inserts a card can tell this refusal from any other.
+        /// The unique index that keeps two cards in one project from sharing a number, by its name
+        /// in the database.
         /// </summary>
         public const string CardNumberIndex = "IX_Cards_ProjectId_Number";
 
@@ -221,8 +221,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 .HasIndex(l => l.TargetRefId);
 
             // Each is numbered within its project (REQ-7, TST-3, RUN-12, SET-2), and the number
-            // is how people refer to it, so it names one row. NumberedInsert retries the save
-            // that one of these indexes refuses.
+            // is how people refer to it, so it names one row. NumberedInsert gives out the numbers;
+            // these refuse a duplicate from anything else.
             modelBuilder.Entity<Requirement>()
                 .HasIndex(r => new { r.ProjectId, r.Number })
                 .IsUnique()
@@ -368,9 +368,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             modelBuilder.Entity<Card>(b =>
             {
                 // A project's cards, which is where most queries start, and one card by its ref
-                // (AGP-42). Unique, because a ref names one card: a number is read as "the highest
-                // so far, plus one", so two cards created in the same moment read the same one,
-                // and this refuses the second insert. NumberedInsert numbers it again.
+                // (AGP-42). Unique, because a ref names one card. NumberedInsert gives out the
+                // numbers, one request at a time per project; this refuses a duplicate from
+                // anything else.
                 b.HasIndex(c => new { c.ProjectId, c.Number }).IsUnique().HasDatabaseName(CardNumberIndex);
 
                 // The cards of one sprint, epic, program epic or parent.

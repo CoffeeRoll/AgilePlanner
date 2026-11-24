@@ -375,6 +375,29 @@ numbered the way cards are.
   duplicates in all three tables. Breaking the name match, or removing the upgrade's
   renumbering, each fails these tests.
 
+**Numbering under a lock: done.** The retry had a limit. Fifty-five cards created at once in
+one project failed thirteen with a 500: under that much contention some requests lost five times
+in a row, and inside card creation's transaction each loss first waited for the winner to commit.
+
+- **The project's row is held while numbering.** `NumberedInsert` locks the project's row
+  (`SELECT ... FOR NO KEY UPDATE`) before it reads the highest number, inside the caller's
+  transaction or one of its own. A second request numbering in the same project waits for the
+  first to commit, then reads past it. There is no retry and no limit: a hundred cards created
+  at once through the API were numbered 1 to 100.
+- **`FOR NO KEY UPDATE`, not `FOR UPDATE`.** Inserting any row that refers to the project takes
+  a key-share lock on it, which `FOR UPDATE` waits for. An import adds its sprints before its
+  cards, so two imports into one project would each wait for the other.
+- **The cost.** Creates in one project take turns, each for as long as its transaction runs:
+  for a card, its hooks and roll-ups; for an import, the whole file. A change to the project's
+  own row waits the same way. Other projects are not affected.
+- **The unique indexes stay**, and refuse a duplicate from anything that numbers a row some
+  other way.
+- **Tested against PostgreSQL.** A request arriving while another holds the project waits
+  before it reads, and reads once; 25 cards, and 25 requirements, created at once get
+  consecutive numbers; a refused save leaves the project free; and each of the other four kinds
+  waits its turn through its own repository. Against the retry, the waiting test and both
+  25-at-once tests fail.
+
 **Transactions: done for card operations.** Each write in `CardService` runs as one
 transaction (`PlannerTransaction`): the card, the scope event, what a hook returned and every
 container that closed or reopened are saved together, or not at all.

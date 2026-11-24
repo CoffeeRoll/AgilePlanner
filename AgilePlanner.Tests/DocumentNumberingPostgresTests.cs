@@ -13,10 +13,10 @@ namespace AgilePlanner.Tests;
 /// as a card is, and stay so when two are created at once.
 /// </summary>
 /// <remarks>
-/// Against a real PostgreSQL, for the reason <see cref="CardNumberingPostgresTests"/> gives. The
-/// retry knows a taken number by the name of the index that refused it, so each kind is tried
-/// against its own: a name that did not match the database's would turn the retry into an error
-/// nobody sees until two people press Save together.
+/// Against a real PostgreSQL, for the reason <see cref="CardNumberingPostgresTests"/> gives. Each
+/// kind is numbered through its own repository, which says which project to hold and how to read
+/// its highest number, so each is tried: a mistake in either shows only when two people press
+/// Save together.
 /// </remarks>
 public class DocumentNumberingPostgresTests
 {
@@ -34,38 +34,48 @@ public class DocumentNumberingPostgresTests
     }
 
     [Fact]
-    public Task A_requirement_whose_number_was_taken_is_numbered_again() =>
-        TakenNumberIsReadAgainAsync(Requirement, ApplicationDbContext.RequirementNumberIndex);
+    public Task A_requirement_created_while_another_is_being_saved_takes_the_next_number() =>
+        WaitsItsTurnAsync(Requirement, (db, row) => new RequirementRepository(db).AddNumberedAsync(row));
 
     [Fact]
-    public Task A_test_plan_whose_number_was_taken_is_numbered_again() =>
-        TakenNumberIsReadAgainAsync(Plan, ApplicationDbContext.TestPlanNumberIndex);
+    public Task A_test_plan_created_while_another_is_being_saved_takes_the_next_number() =>
+        WaitsItsTurnAsync(Plan, (db, row) => new TestPlanRepository(db).AddNumberedAsync(row));
 
     [Fact]
-    public Task A_test_run_whose_number_was_taken_is_numbered_again() =>
-        TakenNumberIsReadAgainAsync(Run, ApplicationDbContext.TestRunNumberIndex);
+    public Task A_test_run_created_while_another_is_being_saved_takes_the_next_number() =>
+        WaitsItsTurnAsync(Run, (db, row) => new TestRunRepository(db).AddNumberedAsync(row));
 
     [Fact]
-    public Task A_step_set_whose_number_was_taken_is_numbered_again() =>
-        TakenNumberIsReadAgainAsync(StepSet, ApplicationDbContext.TestStepTemplateNumberIndex);
+    public Task A_step_set_created_while_another_is_being_saved_takes_the_next_number() =>
+        WaitsItsTurnAsync(StepSet, (db, row) => new TestStepTemplateRepository(db).AddNumberedAsync(row));
 
     /// <summary>
-    /// The first read comes back one too low, as it does when another request's row is not
-    /// committed yet. The index refuses the save, and the second read gives the right number.
+    /// The first row is saved in a transaction left open, so the second request has to wait for
+    /// it. Once it commits, the second takes the number after it.
     /// </summary>
-    private static async Task TakenNumberIsReadAgainAsync<T>(Func<long, int, T> row, string index)
+    private static async Task WaitsItsTurnAsync<T>(Func<long, int, T> row, Func<ApplicationDbContext, T, Task> add)
         where T : class, INumberedInProject
     {
         await using var database = Database();
-        await using var db = database.NewContext();
-        await db.Database.MigrateAsync(Cancel);
-        await SeedAsync(db, row(1, 1));
-        var added = row(1, 0);
-        var reads = 0;
+        await using (var setup = database.NewContext())
+        {
+            await setup.Database.MigrateAsync(Cancel);
+            await SeedAsync(setup, row(1, 1));
+        }
+        await using var first = database.NewContext();
+        await using var transaction = await first.Database.BeginTransactionAsync(Cancel);
+        var firstRow = row(1, 0);
+        await add(first, firstRow);
 
-        await NumberedInsert.SaveAsync(db, [added], () => Task.FromResult(++reads == 1 ? 0 : 1), index);
+        await using var request = database.NewRetryingContext();
+        var secondRow = row(1, 0);
+        var second = Task.Run(() => add(request, secondRow), Cancel);
 
-        Assert.Equal((2, 2), (added.Number, reads));
+        Assert.True(await database.WaitUntilBlockedAsync(second, Cancel), "The second request did not wait for the first.");
+        await transaction.CommitAsync(Cancel);
+        await second;
+
+        Assert.Equal((2, 3), (firstRow.Number, secondRow.Number));
     }
 
     [Fact]
@@ -78,12 +88,12 @@ public class DocumentNumberingPostgresTests
             await SeedAsync<Requirement>(setup);
         }
 
-        const int racers = NumberedInsert.MaxAttempts - 1;
-        await Task.WhenAll(Enumerable.Range(0, racers).Select(async _ =>
+        const int racers = 25;
+        await Task.WhenAll(Enumerable.Range(0, racers).Select(_ => Task.Run(async () =>
         {
-            await using var db = database.NewContext();
+            await using var db = database.NewRetryingContext();
             await new RequirementRepository(db).AddNumberedAsync(Requirement(1, 0));
-        }));
+        }, Cancel)));
 
         await using var check = database.NewContext();
         var numbers = await check.Set<Requirement>().OrderBy(r => r.Number).Select(r => r.Number).ToListAsync(Cancel);
