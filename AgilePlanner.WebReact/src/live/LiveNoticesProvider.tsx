@@ -102,6 +102,10 @@ export default function LiveNoticesProvider({ projectId, children }: { projectId
         return;
       }
       clearTimeout(hiddenTimer);
+      // A hidden tab's timers can be held back by the browser for up to a minute, the gathering
+      // one included; what it has gathered is shown now rather than whenever that runs.
+      clearTimeout(gatherTimer.current);
+      flush();
       if (!connection.running) connection.start(); // reloads when it opens
       else if (!liveNow.current) deliver([RESYNC], 0);
     };
