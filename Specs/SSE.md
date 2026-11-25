@@ -1,6 +1,6 @@
 # Server-sent events
 
-> **Status:** Design - Not built. Reverses the earlier rejection: three features now want live updates.
+> **Status:** Partial - Built on feat/live-updates in both repositories; the Jenkins callback still needs a run against a real Jenkins.
 
 ## Summary
 
@@ -12,16 +12,20 @@ Three features use it:
 
 - **The board** updates when someone else moves or edits a card, with an option to turn that off.
 - **Planning poker** stops polling every 3 and 5 seconds.
-- **Pipelines** stop polling between builds, and the list stops polling altogether, once Jenkins
-  tells AgilePlanner when a build starts and finishes. Stage progress inside a running build is
-  still polled: Jenkins says nothing at stage boundaries.
+- **Pipelines** show a build starting at once, and poll Jenkins far less once Jenkins tells
+  AgilePlanner when a build starts and finishes. Stage progress inside a running build is still
+  polled: Jenkins says nothing at stage boundaries.
+
+Notices travel on a bus and reach browsers through sinks, so neither one API instance nor
+server-sent events is built in: a broker between replicas, or another transport, is a new
+implementation of one interface ("Where notices travel").
 
 This document first evaluated server-sent events and recommended against them, for one consumer
 (pipeline status). It named the conditions that would change the answer, and the first one is now
 met: "A second and third live consumer appear - notifications, a board that updates as other people
 move cards, presence." The history of that decision is at the end.
 
-## Where the app polls today
+## Where the app polled before
 
 | Page | Polls | While | File |
 | --- | --- | --- | --- |
@@ -97,26 +101,37 @@ Three kinds of message:
 
 ```text
 event: change
-data: {"kind":"card","id":42,"action":"updated","origin":"3f9c..."}
+data: {"kind":"card","id":"42","action":"updated","origin":"3f9c..."}
 
 event: resync
 data: {}
 
-: heartbeat
+event: heartbeat
+data: {}
 ```
 
 - `change` names one thing that changed. `kind` is `card`, `sprint` or `plugin`; a plugin's notice
-  also carries `plugin` and `topic` (below). `origin` is the tab that caused it, when a tab did.
+  also carries `plugin` and `topic` (below). `id` is text, so a plugin's ids need not be numbers,
+  and is absent when several things changed at once (an import). `origin` is the tab that caused
+  it, when a tab did.
 - `resync` tells the page to reload everything it shows: the server dropped notices for this stream
   (below).
-- A heartbeat comment every 20 seconds, so an idle stream is told apart from a dead one, and so no
-  proxy closes it for being quiet. The shortest idle limit on the way is nginx's 60 seconds.
+- `heartbeat` as soon as the stream opens, and after every 20 seconds with nothing else to say, so
+  the page knows the stream works, an idle stream is told apart from a dead one, and no proxy
+  closes it for being quiet. The shortest idle limit on the way is nginx's 60 seconds. It is an
+  event rather than a comment line because .NET's `SseItem` cannot write comments.
 
 ### Where notices come from
 
 **Core changes.** `EntityLifecycle` already raises an event for every card created, changed or
-deleted, and for sprint transitions, with the kind, id and project. The live hub listens there,
-as core code rather than as a plugin hook.
+deleted, and for sprint transitions, with the kind, id and project; every card change, moves
+included, goes through `CardChanges`, which raises them. `EntityLifecycle` turns each into a
+notice, as core code rather than as a plugin hook, named by the event (`created`, `updated`,
+`deleted`) or the transition (`activated`, `completed`).
+
+Two writers raise no lifecycle event and add notices directly: sprint create, edit and delete
+(`SprintService`), and an import, which sends one card notice for the whole file rather than one
+per card (`TaskImportService`).
 
 **Only after the change is committed.** Card changes raise their lifecycle events inside the
 database transaction (`CardChanges`, run inside `PlannerTransaction`). A notice sent at that moment
@@ -127,46 +142,86 @@ nothing. A change made outside any request is sent once it is saved.
 **One notice per thing per request.** An import of 200 cards sends 200 notices, which the page
 gathers (below). Within a request, repeated notices for the same thing are sent once.
 
-**Plugins.** A new host service in the SDK, implemented by core like `IChangeOrigin` and
-`IProjectAccess`:
+**Plugins.** A host service in the SDK, `ILiveNotices`, with the same shape as
+`IPluginData<TPlugin>` ([PluginSdk](PluginSdk.md)):
 
 ```csharp
-public interface ILiveNotices
-{
-    /// Tells pages open on the project that something of this plugin's changed.
-    void Changed(long projectId, string topic, string? id = null);
-}
+// In ConfigureServices:
+context.Services.AddLiveNotices<MyPlugin>(context.Identity);
+
+// Injected as ILiveNotices<MyPlugin>:
+void Changed(long projectId, string topic, string? id = null);
 ```
 
-- The host stamps the plugin's own key on the notice, so one plugin cannot send another's.
-- A plugin disabled in the project sends nothing (`IPluginGate`, as for lifecycle hooks).
+- The host binds it to the plugin's host-issued identity and puts the plugin's name on every
+  notice, so one plugin cannot send as another.
+- A plugin disabled in the project sends nothing.
 - The same after-commit buffer applies.
-- An addition to the contract: the minor version goes up in both version files
-  ([DtoContractPackaging](DtoContractPackaging.md)).
+- A topic that is not 1 to 64 letters, digits, `.`, `-` or `_`, or an id over 64 characters, is
+  refused with an `ArgumentException`.
+- Contract 3.6.0, published to the dev feed with the plugins moved onto it.
 
 ### Who stays connected
 
-- **When the reader's access token expires, the stream ends.** The server reads the token's expiry
-  when the stream opens and closes it then. The page reconnects at once with a fresh token, which
-  checks project access again. Keycloak's default token life is five minutes, and this repository
-  does not change it, so access removed while a stream is open lasts at most that long.
-- **Sooner when it is known.** Removing a member from a project closes that member's streams for it
-  straight away.
+- **When the reader's access token expires, the stream ends**, and after 30 minutes at most
+  whatever the token says. The server reads the token's expiry when the stream opens and closes it
+  then. The page reconnects at once with a fresh token, which checks project access again.
+  Keycloak's default token life is five minutes, and this repository does not change it, so
+  access removed while a stream is open lasts at most that long.
+- **Sooner when it is known.** Removing a member from a project closes all of that user's streams,
+  on every project, straight away. Each reconnects and is checked again, which also covers the
+  projects the membership reached through a program, without repeating those rules here.
 - **At most 10 streams per user**, so a misbehaving client cannot hold unlimited connections.
 - **Streams end when the API begins to stop.** A held request delays a graceful shutdown until the
   host's 30-second timeout, and plugin installs restart the API. On `ApplicationStopping`, every
   stream is closed and the pages reconnect to the new process.
 
-### The hub
+### Where notices travel
 
-A singleton holding, per project, the open streams. Each stream has a bounded queue (256 notices).
-A reader too slow to keep up has its queue emptied and gets one `resync` instead, so a slow
-connection cannot grow server memory.
+Two seams, so that live updates are tied neither to one API instance nor to server-sent events:
 
-There is no backplane. The API runs as one replica ([Deployments](Deployments.md), "One node, one
-replica"), so every stream and every change are in the same process. **If a second replica ever
-returns, this needs one** (Redis or PostgreSQL `LISTEN/NOTIFY`), and that belongs on the list in
-Deployments.md's "If this changes".
+```text
+change --> LiveNoticeBuffer --> ILiveNoticeBus --> ILiveNoticeSink(s) --> readers
+           (held until the     (between API        (one per transport
+            request succeeds)   instances)           in this process)
+```
+
+- **`ILiveNoticeBus`** carries a notice from where the change was made to every place a reader may
+  be connected. Today's is `InProcessLiveNoticeBus`, which hands it straight to this process's
+  sinks: enough for one replica.
+- **`ILiveNoticeSink`** delivers to the readers connected to this process over one transport.
+  `LiveNoticeHub`, the server-sent events hub, is the only sink today. Another transport would
+  register beside it, and every notice would reach both. A sink that fails is logged and keeps the
+  notice from no other.
+
+Nothing that raises a notice knows about either, so a broker or a new transport changes no caller.
+
+**The hub.** The server-sent events sink: the streams open on this process. Each stream has a
+bounded queue (256 notices). A reader too slow to keep up has its queue emptied and gets one
+`resync` instead, so a slow connection cannot grow server memory.
+
+### Several replicas
+
+The API runs as one replica ([Deployments](Deployments.md), "One node, one replica"), so every
+stream and every change are in the same process and the in-process bus is enough. **A second
+replica needs a bus that reaches the others**: each instance publishes its notices to it and
+delivers what it receives to its own sinks. That belongs on the list in Deployments.md's "If this
+changes", and it is not the only item there: plugin installs and the restart that loads them
+assume one replica too, so a broker alone does not make several replicas work.
+
+The candidates, for notices a few hundred bytes long:
+
+| Bus | For | Against |
+| --- | --- | --- |
+| **PostgreSQL `LISTEN/NOTIFY`** | Every install already runs PostgreSQL: nothing new to deploy, back up or upgrade. Payloads up to 8,000 bytes, far more than a notice. | A dedicated listening connection per instance. Delivery is at-most-once, which rule 3 already allows for. |
+| **RabbitMQ** | A fanout exchange is exactly this shape, and it is a good general broker: worth adding if background jobs or sending events to other systems need one too. | A new stateful service in every install, through the chart, Compose, upgrades and backups. The same cost that ruled Redis out before. |
+| **Redis pub/sub** | Simple, fast. | The same new-service cost, for nothing PostgreSQL cannot do here. |
+
+**Recommended: PostgreSQL `LISTEN/NOTIFY` first**, and RabbitMQ when something else needs a broker
+too, at which point it earns its place for this as well.
+
+**Whichever it is, it stays behind the API.** Connecting browsers to a broker directly (RabbitMQ's
+Web STOMP or Web MQTT, say) was considered and is rejected below.
 
 ## The proxies in front
 
@@ -184,27 +239,35 @@ The nginx change lives in `docker/40-render-config.sh` beside the `/api/` block 
 same cookie stripping and upstream variable. The API also sends `X-Accel-Buffering: no` on the
 stream, which nginx honors per response, as a second guard.
 
-**Checked through the real chain, not assumed.** A test against the local stack opens the stream
-through the web container and fails if the first heartbeat does not arrive in time. A buffering
-proxy shows up there as a stream that says nothing.
+**Checked through the real chain, not assumed.** The browser tests (`LiveUpdatesTests`) wait for
+the page's stream to open through the web container, then change a card through the API and
+expect the open board to show it. A buffering proxy shows up there as a board that never moves.
+Timed by hand on the local stack, a notice reached a reader the moment its change was made, and
+quiet streams heard a heartbeat every 20 seconds.
 
 ## Browser
 
 ### The connection
 
-One `LiveNotices` provider, mounted by the project layout, so it opens when a project page opens
-and closes when the reader leaves the project.
+One `LiveNoticesProvider`, mounted by the project layout (`AppLayout`'s project route, keyed by
+project), so it opens when a project page opens and closes when the reader leaves the project.
+Plugin pages sit under it too.
 
 - **Transport:** `fetch` with the `Authorization` header from `getAccessToken()` (so it works with
   either outcome of [TokenStorage](TokenStorage.md)), reading the body as a stream. The event-stream
-  format is a few lines of parsing; no new package.
+  format is a few lines of parsing (`live/eventStream.ts`); no new package.
 - **Reconnect** after a drop, waiting 1, 2, 5, 10, then 30 seconds between tries, with jitter. After
-  the token-expiry close, at once.
-- **On every open**, the page reloads what it shows (rule 3).
+  a stream that opened and then ended (the token-expiry close), at once. A refusal (no access) is
+  not retried.
+- **On every open**, the page reloads what it shows (rule 3). The first open, just after the page
+  loaded its data, reloads too but counts as no change for a reader holding reloads back.
 - **A hidden tab lets go.** Hidden for more than two minutes, the stream closes; when the tab is
-  shown again it reopens and reloads. This keeps forgotten tabs from holding connections.
-- **Live or not** is exposed to the page: live once the first heartbeat arrives, not live after
-  three failed tries or 45 seconds without a heartbeat.
+  shown again it reopens and reloads. This keeps forgotten tabs from holding connections. Showing
+  a tab also applies at once what it gathered while hidden, since browsers hold a hidden tab's
+  timers back.
+- **Live or not** is exposed to the page: live from the first message until the connection drops,
+  and not live otherwise. A stream silent for 45 seconds is dropped and reopened, which is how a
+  buffering proxy shows itself.
 
 ### Turning notices into reloads
 
@@ -218,10 +281,13 @@ and closes when the reader leaves the project.
 
 ### For plugins
 
-The web plugin SDK gains two hooks: `useLiveNotice(topic, handler)`, which hears the calling
-plugin's own topics on the current project, and `useLiveStatus()`, which says whether the stream is
-live, so a plugin can stop polling only when it can. An addition, so a minor version bump in
-`packages/plugin-sdk` as well.
+The web plugin SDK gains two hooks (contract 3.6):
+
+- `useLiveNotice(plugin, topic, handler)` calls the handler for each of the plugin's notices on the
+  topic from the current project, and with null whenever the stream (re)opens or the server asked
+  for a resync. `plugin` is the plugin's name as its backend declares it (`IAgilePlannerPlugin.Name`),
+  which is what the host puts on its notices.
+- `useLiveStatus()` says whether the stream is live, so a plugin stops polling only when it can.
 
 ## The features
 
@@ -252,11 +318,15 @@ F8, done as part of this.
 
 ### Planning poker
 
-- The server sends `session` notices on every change to a session (card picked, vote, reveal,
-  clear, points applied, ended) and `lobby` notices when a session starts or ends.
-- The room reloads the session on a `session` notice for it; the lobby reloads the list on `lobby`.
-- **While live, neither polls.** When not live, both keep today's 3 and 5 seconds.
-- Votes reach other readers exactly as they do today: masked by the session endpoint until revealed.
+- The server sends a `session` notice with the room's id on every change to a room: started, task
+  picked, vote, reveal, clear, points applied, ended. A change it refuses sends nothing.
+- The room reloads on its own room's notice. The lobby reloads on any, since it shows each room's
+  task and voter count; one topic serves both.
+- **While live, neither polls.** When not live, both keep the old 3 and 5 seconds.
+- Votes reach other readers exactly as before: masked by the session endpoint until revealed.
+
+Checked on the local stack: a vote cast through the API appeared in a room open in the browser
+with one reload, and the room asked for nothing in between.
 
 ### Pipelines
 
@@ -273,52 +343,72 @@ starts a build, so other readers' lists show it building at once.
   finalized.
 - **AgilePlanner adds the property itself.** It already writes the `config.xml` of the jobs it
   manages, to sync the pipeline's script before each run (`JenkinsPipelineRunner`). The same write
-  adds the endpoint, so no job is configured by hand. The element names are checked against a
-  configuration saved by the running Jenkins before this is built, as the build-log work did.
-- **The callback** is a plugin endpoint Jenkins can reach without a Keycloak token. It is
-  identified by a secret in its URL, generated per deployment and kept in the plugin's settings. The
-  callback names a job and a build number; the plugin finds the pipelines linked to that job and
-  sends each project a `run` notice. A leaked secret lets someone cause reloads and nothing more,
-  since a notice carries no data. Rotating it rewrites the endpoint on each job's next sync.
-- **The address Jenkins calls** is a plugin setting, because inside a cluster it is the API's
-  service address, not the public one.
+  adds the endpoint, on a new job and on the sync before each run, so no job is configured by
+  hand. A job already posting to a valid address for its project is left alone, so the
+  configuration is not rewritten on every run (`Pipelines/BuildNotices.cs`).
+- **The callback** is an anonymous plugin endpoint, `POST api/v1/pipelines/build-notices/{token}`.
+  The token is the project id signed with the API's own data-protection keys: no secret to set or
+  store, and the keys rotate on their own schedule (a token signed with a retired key stops
+  validating, and the next run writes a fresh one). A valid token sends the project a `run` notice
+  with no id; nothing Jenkins sends is read. A token that leaked lets someone make one project's
+  pipelines pages reload, and nothing more.
+- **On when "Callback URL" is set**: a new plugin setting for where Jenkins reaches the API, which
+  inside a cluster is the API's service address, not the public one. `GET api/v1/pipelines/build-notices`
+  tells the pages whether it is set.
 
-**What polling remains.** While live and with callbacks arriving:
+**What polling remains.** When Jenkins reports builds back and the live stream is open:
 
-- The pipelines list stops polling. It reloads on `run` notices, which also drives the server's
-  re-resolve of the last run, read with the reader's token as today.
-- The run view stops its 15-second poll between builds. While a build runs it keeps polling every
-  3 seconds for stage progress: the Notification plugin has no per-stage events, and changing the
-  user's pipeline script to report stages is not this design's business.
-- **Jobs AgilePlanner does not manage** (linked jobs whose script lives in source control) get no
-  property, send no callback, and keep today's polling.
+| Page | While a build runs | Between builds |
+| --- | --- | --- |
+| Pipelines list | Every 30s instead of 6s, and on every `run` notice | Not at all, as before |
+| Run view | Every 3s, as before | Every 60s instead of 15s, and on its pipeline's or Jenkins' `run` notices |
+
+The run view keeps 3 seconds while a build runs because the Notification plugin reports when a
+build starts and finishes, not each stage, and changing the user's pipeline script to report
+stages is not this design's business. The slower polls are a safety net for a notice that never
+came. Without callbacks, or without a live stream, both pages poll as before. **Jobs AgilePlanner
+does not manage** (linked jobs whose script lives in source control) get no property, send no
+callback, and are polled as before.
+
+**Still to check:** the property's element names follow the Notification plugin's documented
+format (as Jenkins Job Builder writes it) and have not yet been accepted by a running Jenkins.
+Before relying on it: install the plugin (the local stack's Jenkins image builds from the main
+plugins checkout's `plugins.txt` until this branch merges), set Callback URL to an address
+Jenkins can reach, run a pipeline, and watch the project's stream for a `run` notice with no id.
 
 The reader's own token still reads Jenkins throughout: a notice only says when to read.
 
-## Building it
+## What was built
 
-Three phases, in order, each leaving the app working.
+In three phases, each leaving the app working, on `feat/live-updates` in both repositories.
 
-1. **The stream and the board.** The endpoint, hub, after-commit buffer, `X-Client-Id`, the nginx
-   location, the browser provider, the board's live updates and switch, and reload-on-focus when not
-   live. Tests: the hub (queues, overflow to `resync`, closing on expiry and on member removal); the
-   endpoint (refuses without project access); notices sent only after commit and not after a failed
-   request; the stream's heartbeat through the local stack's nginx; and a browser test with two
-   readers, where one moves a card and the other's board shows it, with the switch on and off.
-2. **Plugins and planning poker.** `ILiveNotices`, the web SDK hooks, contract minor bumps on both
-   sides, and planning poker moved from polling to notices. A browser test with two readers in one
-   room.
+1. **The stream and the board** (core). The endpoint, hub, after-commit buffer, `X-Client-Id`, the
+   nginx location, the browser provider, the board's live updates and switch, and reload-on-focus
+   when not live; then the bus and sink seams. Tested: the hub (queues, overflow to `resync`,
+   closing a user's streams, stopping, expiry); the endpoint (refuses without project access, the
+   per-user limit, lifetime); notices sent only after a request succeeds; each source of notices;
+   the bus and its wiring; the browser client (parsing, reconnecting, silence); and browser tests
+   with the switch on and off.
+2. **Plugins and planning poker.** `ILiveNotices` and the web hooks (contract 3.6.0, published),
+   the plugins moved to it, and planning poker moved from polling to notices. Tested in the plugins
+   repository and by hand on the local stack. There is no browser test for it: core's browser
+   suite does not test plugins.
 3. **Pipelines.** The `run` notice from the run endpoint, the Notification plugin in Jenkins, the
-   property written into managed jobs, the callback endpoint and its settings, and the polling
-   reduced as above. Tested against the local stack's Jenkins: a build started there reaches an
-   open pipelines list without it polling.
+   property written into managed jobs, the callback endpoint, its setting, and the polling reduced
+   as above. Unit-tested; the run against a real Jenkins is still to do (above).
 
-Phases 2 and 3 also change the plugins repository, on a branch of the same name.
+## What this is the start of
 
-Later, and not part of this design: a notice on an open card when someone else changes it,
-notifications (the "Watch tickets" backlog item needs a way to reach a reader, and this is it),
-presence ("who else is looking"), and one connection shared by all of a browser's tabs if
-connection counts ever matter.
+- **Notifications** (the "Watch tickets" backlog item). A notification is something a person reads
+  later, on any device, and marks read: that is a table in the database, an inbox, not a message
+  on a broker. This stream is how a page learns there is a new one, the same way it learns a card
+  moved, through a notice that names it.
+- **A notice on an open card** when someone else changes it, so its editor can say so before the
+  save is refused.
+- **Presence** ("who else is looking"), which would need the stream to carry readers as well as
+  changes.
+- **One connection shared by all of a browser's tabs**, if connection counts ever matter.
+- **Several replicas**, through a bus that reaches them (above).
 
 ## Decided
 
@@ -344,6 +434,20 @@ connection counts ever matter.
   every feature's changes, which is this design without the standard format.
 - **WebSockets or SignalR.** Two-way traffic is not needed here. SignalR adds a client package, and
   its browser transport also takes the token in the query string.
+- **Browsers connected to a broker directly** (RabbitMQ's Web STOMP or Web MQTT over a WebSocket).
+  It works, and it is a common pattern elsewhere, but here it costs more than it gives:
+  - *Access rules twice.* Who may hear a project changes with memberships, programs and public
+    settings. The broker would need its own copy of those rules (topic permissions mapped from
+    Keycloak scopes), kept in step with the API's. Behind the API they are checked once, when a
+    stream opens, and again on every reload.
+  - *Another public endpoint.* The broker's WebSocket would have to pass every proxy in front of
+    the app, as the stream already does.
+  - *Delivery retries do not remove the resync.* Retrying is right between services that will
+    come back. A closed tab may never come back, so its queue either goes with its connection or
+    grows without end, and a page still reloads what it shows when it reconnects (rule 3).
+  - *One connection either way.* The stream already carries every topic for a tab.
+
+  A broker between the API's instances keeps what it is good at; see "Several replicas".
 - **Notices that carry the changed data.** See rule 1: every message would need authorizing per
   reader and per field.
 - **A Jenkins-wide build listener** (such as the Global Build Notification plugin) instead of a

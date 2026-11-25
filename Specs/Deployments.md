@@ -230,7 +230,9 @@ Not a one-way door, and the work is known rather than open-ended:
 1. A lock file around `state.json` so two processes cannot both rewrite the pointer.
 2. Convergence on restart - each replica noticing the pointer changed and cycling itself, with a
    stagger and a minimum uptime.
-3. A backplane before anything pushes events, or per-replica upstream reads.
+3. A live-notice bus that reaches every replica: an `ILiveNoticeBus` over PostgreSQL
+   `LISTEN/NOTIFY` first, or RabbitMQ if something else needs a broker too ([SSE](SSE.md),
+   "Several replicas").
 4. An audit of anything holding per-process state; `PluginGate` is scoped per request today, which
    is the shape that survives.
 
