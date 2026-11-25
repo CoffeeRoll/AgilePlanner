@@ -66,8 +66,9 @@ import {
   useSearchCardsQuery,
   useUpdateCardMutation,
 } from "../store/api";
-import { CardType, SprintStatus, type CardDto, type CardLinkDto } from "../types";
-import { cardPath, cardRef, cardTypeLabel } from "../labels";
+import { CardType, ProjectType, SprintStatus, type CardDto, type CardLinkDto } from "../types";
+import { offeredTypes } from "../quickAdd";
+import { cardPath, cardRef, cardTypeLabel, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
@@ -360,13 +361,14 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const { data: parentProgramCards = [] } = useGetProjectCardsQuery(programParentId, { skip: !programParentId });
   const programEpicOptions = parentProgramCards.filter((c) => c.type === CardType.ProgramEpic);
 
-  // The effective type list for this project (built-ins + inherited customs). ProgramEpic and
-  // Subtask are created contextually, never picked here, so they're kept out of the picker.
+  // The effective type list for this project (built-ins + inherited customs): what this project
+  // can create, plus the card's own type when that is one it no longer offers (a retired type), so
+  // the picker still shows what the card is.
   const { data: cardTypes = [] } = useGetCardTypesQuery(active?.projectId ?? 0, { skip: !active });
-  const pickableBuiltins = [CardType.Task, CardType.Bug, CardType.Story, CardType.Epic, CardType.Feature, CardType.Milestone];
+  const offered = offeredTypes(cardTypes, cardProject?.type ?? ProjectType.Kanban);
   const typeOptions = cardTypes
-    .filter((ct) => !ct.isBuiltIn || pickableBuiltins.includes(ct.type))
-    .map((ct) => ({ value: ct.type, label: ct.name }));
+    .filter((ct) => offered.includes(ct) || ct.type === active?.type)
+    .map((ct) => ({ value: ct.type, label: seededName(ct.name, ct.nameKey) }));
 
   // Read-only when the host says so OR the caller can't edit the active card's project.
   const readOnly = readOnlyProp || (cardProject != null && !canEditProject(cardProject));

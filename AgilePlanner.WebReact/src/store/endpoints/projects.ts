@@ -6,7 +6,7 @@
  * unchanged.
  */
 import { api } from "../apiBase";
-import type { CardTypeDefinitionDto, CreateProjectDto, ProjectDto, ProjectKeyCheckDto, ProjectPluginDto, UpdateProjectDto, UpsertCardTypeDto } from "../../types";
+import type { CardTypeDefinitionDto, CreateProjectDto, HierarchyLevelDto, ProjectDto, ProjectKeyCheckDto, ProjectPluginDto, UpdateProjectDto, UpsertCardTypeDto } from "../../types";
 
 export const projectsApi = api.injectEndpoints({
   endpoints: (build) => ({
@@ -60,6 +60,11 @@ export const projectsApi = api.injectEndpoints({
       invalidatesTags: ["ProjectPlugins"],
     }),
     // Card types + capabilities for a project (built-ins + inherited custom types).
+    // The hierarchy's levels, application-wide.
+    getCardLevels: build.query<HierarchyLevelDto[], void>({
+      query: () => "card-levels",
+      providesTags: ["CardTypes"],
+    }),
     getCardTypes: build.query<CardTypeDefinitionDto[], number>({
       query: (projectId) => `projects/${projectId}/card-types`,
       providesTags: ["CardTypes"],
@@ -101,6 +106,7 @@ export const {
   useUpdateProjectMutation,
   useGetProjectPluginsQuery,
   useSetProjectPluginSettingsMutation,
+  useGetCardLevelsQuery,
   useGetCardTypesQuery,
   useCreateCardTypeMutation,
   useUpdateCardTypeMutation,

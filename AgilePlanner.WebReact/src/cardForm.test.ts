@@ -40,6 +40,7 @@ const card: CardDto = {
   commentCount: 0,
   checklistDone: 0,
   checklistTotal: 0,
+  plannable: false,
   itemCount: 0,
   doneItemCount: 0,
   totalPoints: 0,

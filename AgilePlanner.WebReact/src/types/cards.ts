@@ -20,14 +20,16 @@ export enum CardType {
 }
 
 /**
- * A card type and its capabilities (from GET projects/{id}/card-types). Built-ins today; custom
- * types arrive later. Behavior should be gated by these flags rather than by checking a specific
- * `CardType` - that's the whole point of the card-types refactor (see Specs/CardTypes.md).
+ * A card type and what it does (from GET projects/{id}/card-types): the built-ins and the project's
+ * custom types. Behavior should be gated by these rather than by checking a specific `CardType`
+ * (see Specs/CardHierarchy.md).
  */
 export interface CardTypeDefinitionDto {
   /** Matches CardDto.type. */
   type: CardType;
   name: string;
+  /** The translation key a seeded type is shown by until renamed; null otherwise. */
+  nameKey?: string | null;
   /** Chip color (hex). */
   color: string;
   /** "WorkItem" | "Container" | "Marker". */
@@ -37,9 +39,33 @@ export interface CardTypeDefinitionDto {
   timelineMarker: boolean;
   canContainChildren: boolean;
   rollUpCompletion: boolean;
+  /** The rank of the level it sits on: 0 for work, higher for containers. Null for a marker. */
   level: number | null;
   /** A card of this type cannot close while any line of its checklist is open. */
   checklistBlocksClose: boolean;
+  /** The level it sits on, and its name. Null for a marker. */
+  levelId?: number | null;
+  levelName?: string | null;
+  levelNameKey?: string | null;
+  /** Where a card of the type can be created. */
+  scope: "Project" | "Program" | "Both";
+  /** A container that can be planned into a sprint, committing the work under it. */
+  plannable: boolean;
+  /** Its children's dates default from its own and must fall inside them. */
+  childrenWithinDates: boolean;
+  /** The types it may hold; empty for any type on a lower level. */
+  allowedChildTypeIds: number[];
+  /** Cannot be chosen for a new card; cards that have it keep it. */
+  isRetired: boolean;
+}
+
+/** One level of the card hierarchy (GET card-levels). Rank 0 is work. */
+export interface HierarchyLevelDto {
+  id: number;
+  name: string;
+  /** The translation key a seeded level is shown by until renamed; null otherwise. */
+  nameKey?: string | null;
+  rank: number;
 }
 
 /** Create/edit payload for a project's custom card type (project admins). On create the base
@@ -50,6 +76,8 @@ export interface UpsertCardTypeDto {
   color?: string | null;
   /** "WorkItem" | "Container" | "Marker" - used on create to preset capabilities. */
   kind?: "WorkItem" | "Container" | "Marker" | null;
+  /** On create: the level it sits on, or null for the one its kind implies. */
+  levelId?: number | null;
   /** Whether a card of the type must have its checklist done before it closes. */
   checklistBlocksClose?: boolean | null;
 }
@@ -81,6 +109,8 @@ export interface CardDto {
   type: CardType;
   /** The type's display name (enriched) - "Task", "Spike", ... */
   typeName: string;
+  /** The translation key a seeded type is shown by until renamed (enriched); show `typeName` when null. */
+  typeNameKey?: string | null;
   /** The type's chip color as a hex string (enriched). */
   typeColor: string;
   /** Type capabilities (enriched server-side). Gate behavior on these, not on `type`, so custom
@@ -88,6 +118,11 @@ export interface CardDto {
   schedulable: boolean;
   timelineMarker: boolean;
   canContainChildren: boolean;
+  /** The rank of the level the card's type sits on: 0 for work, higher for a container. Null for a marker. */
+  levelRank?: number | null;
+  levelName?: string | null;
+  /** A container that can be planned into a sprint. */
+  plannable: boolean;
   /** Workflow state name. Cards start in "New"; "Closed" means complete. */
   state: string;
   priority?: number | null;

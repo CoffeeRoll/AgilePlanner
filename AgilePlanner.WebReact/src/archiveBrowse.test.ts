@@ -26,6 +26,7 @@ const card = (over: Partial<CardDto> & { id: number; number: number; title: stri
   commentCount: 0,
   checklistDone: 0,
   checklistTotal: 0,
+  plannable: false,
   version: 1,
   itemCount: 0,
   doneItemCount: 0,

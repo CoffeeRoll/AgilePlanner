@@ -1,8 +1,16 @@
 import { i18n } from "./i18n";
 import { CardType, ProjectType } from "./types";
 
-// Both run outside React, so they translate through the instance. They are called while
+// These run outside React, so they translate through the instance. They are called while
 // rendering, so the locale they use is the active one.
+
+/**
+ * A card type's or level's name as shown: its translation while it is a seeded one nobody has
+ * renamed (the server sends its key), and otherwise the name it is stored under.
+ */
+export function seededName(name: string, nameKey?: string | null): string {
+  return nameKey && i18n.exists(nameKey) ? String(i18n.t(nameKey as never)) : name;
+}
 
 export function projectTypeLabel(type: ProjectType): string {
   switch (type) {

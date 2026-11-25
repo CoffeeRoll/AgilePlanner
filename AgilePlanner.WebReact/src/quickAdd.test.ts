@@ -27,28 +27,33 @@ const type = (over: Partial<CardTypeDefinitionDto> & { type: CardType; name: str
   timelineMarker: false,
   canContainChildren: false,
   rollUpCompletion: false,
-  level: 10,
+  level: 0,
   checklistBlocksClose: false,
+  scope: "Project",
+  plannable: false,
+  childrenWithinDates: false,
+  allowedChildTypeIds: [],
+  isRetired: false,
   ...over,
 });
 
-const TASK = type({ type: CardType.Task, name: "Task", canContainChildren: true });
+const TASK = type({ type: CardType.Task, name: "Task" });
 const BUG = type({ type: CardType.Bug, name: "Bug" });
 const STORY = type({ type: CardType.Story, name: "Story" });
 const EPIC = type({
   type: CardType.Epic, name: "Epic", kind: "Container",
-  schedulable: false, canContainChildren: true, rollUpCompletion: true, level: 20,
+  schedulable: false, canContainChildren: true, rollUpCompletion: true, level: 2,
 });
 const PROGRAM_EPIC = type({
-  type: CardType.ProgramEpic, name: "Program Epic", kind: "Container",
-  schedulable: false, canContainChildren: true, rollUpCompletion: true, level: 30,
+  type: CardType.ProgramEpic, name: "Program Epic", kind: "Container", scope: "Program",
+  schedulable: false, canContainChildren: true, rollUpCompletion: true, level: 3,
 });
 const MILESTONE = type({
-  type: CardType.Milestone, name: "Milestone", kind: "Marker",
+  type: CardType.Milestone, name: "Milestone", kind: "Marker", scope: "Both",
   schedulable: false, timelineMarker: true, level: null,
 });
-const SUBTASK = type({ type: CardType.Subtask, name: "Subtask", schedulable: false, level: 5 });
-const SPIKE = type({ type: 42 as CardType, name: "Spike", isBuiltIn: false, level: 10 });
+const SUBTASK = type({ type: CardType.Subtask, name: "Subtask", isRetired: true });
+const SPIKE = type({ type: 42 as CardType, name: "Spike", isBuiltIn: false });
 
 const ALL = [TASK, BUG, STORY, EPIC, PROGRAM_EPIC, MILESTONE, SUBTASK, SPIKE];
 
@@ -74,18 +79,18 @@ describe("offeredTypes", () => {
     expect(names(offeredTypes(ALL, ProjectType.Scrum))).not.toContain("Program Epic");
   });
 
-  /** A subtask needs a parent, and the only screen that knows one is the parent's own. */
-  it("never offers a Subtask", () => {
+  /** A retired type cannot be chosen for a new card. Subtasks became checklist lines. */
+  it("never offers a retired type", () => {
     for (const p of [ProjectType.Kanban, ProjectType.Scrum, ProjectType.Program]) {
       expect(names(offeredTypes(ALL, p))).not.toContain("Subtask");
     }
   });
 
   /**
-   * A program plans only program-level work. A custom type has no built-in type, so the server
-   * rejects it in a program as neither of the two allowed kinds - it must not be offered.
+   * A program plans only program-level work: the types whose scope includes programs. A custom
+   * type is made in a project and scoped to projects, so it is not offered there.
    */
-  it("offers only Program Epic and Milestone in a program, and no custom types", () => {
+  it("offers only the program-scoped types in a program, and no project types", () => {
     expect(names(offeredTypes(ALL, ProjectType.Program))).toEqual(["Program Epic", "Milestone"]);
   });
 
@@ -195,9 +200,8 @@ describe("preselectedType", () => {
     expect(preselectedType(null, program)).toBe(CardType.ProgramEpic);
   });
 
-  it("prefers a lower level over list order", () => {
-    const low = type({ type: 50 as CardType, name: "Chore", isBuiltIn: false, level: 3 });
-    expect(preselectedType(null, [BUG, low, TASK])).toBe(50);
+  it("prefers work over a container or a marker listed before it", () => {
+    expect(preselectedType(null, [EPIC, MILESTONE, BUG, TASK])).toBe(CardType.Bug);
   });
 
   it("survives a project whose types are all custom", () => {

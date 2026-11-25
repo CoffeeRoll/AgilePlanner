@@ -150,7 +150,7 @@ export default function CardTypesSettings({
           mb: 3
         }}>
         {builtins.map((type) => (
-          <CardTypeChip key={type.type} card={{ type: type.type, typeName: type.name, typeColor: type.color }} />
+          <CardTypeChip key={type.type} card={{ type: type.type, typeName: type.name, typeNameKey: type.nameKey, typeColor: type.color }} />
         ))}
       </Stack>
 
