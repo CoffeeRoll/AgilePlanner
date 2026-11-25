@@ -9112,9 +9112,16 @@
               "string"
             ],
             "description": "\"WorkItem\" | \"Container\" | \"Marker\" - used on create to preset capabilities."
+          },
+          "checklistBlocksClose": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether a card of the type must have its checklist done before it closes. Null leaves\r\nit as it is (off for a new type)."
           }
         },
-        "description": "Create/edit payload for a project's custom card type. On create, the base\r\nstring? UpsertCardTypeDto.Kind presets the type's capabilities (D4); on edit only the name and color\r\nchange (the kind is fixed once cards may already be of the type)."
+        "description": "Create/edit payload for a project's custom card type. On create, the base\r\nstring? UpsertCardTypeDto.Kind presets the type's capabilities (D4); on edit the name, the color and the\r\nchecklist rule change (the kind is fixed once cards may already be of the type)."
       }
     }
   },

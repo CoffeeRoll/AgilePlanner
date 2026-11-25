@@ -45,6 +45,11 @@ public class CardTypeDefinition
     public int? Level { get; set; }
 
     /// <summary>
+    /// A card of this type cannot be closed while any line of its checklist is open.
+    /// </summary>
+    public bool ChecklistBlocksClose { get; set; }
+
+    /// <summary>
     /// The capability record used across the app, built from this row.
     /// </summary>
     public CardTypeInfo ToInfo() => new()
@@ -60,6 +65,7 @@ public class CardTypeDefinition
         RollUpCompletion = RollUpCompletion,
         Level = Level,
         IsBuiltIn = IsBuiltIn,
+        ChecklistBlocksClose = ChecklistBlocksClose,
     };
 
     /// <summary>

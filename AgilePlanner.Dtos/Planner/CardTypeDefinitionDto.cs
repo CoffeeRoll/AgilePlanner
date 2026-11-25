@@ -33,5 +33,10 @@ namespace AgilePlanner.Dtos.Planner
         public bool CanContainChildren { get; set; }
         public bool RollUpCompletion { get; set; }
         public int? Level { get; set; }
+
+        /// <summary>
+        /// A card of this type cannot be closed while any line of its checklist is open.
+        /// </summary>
+        public bool ChecklistBlocksClose { get; set; }
     }
 }

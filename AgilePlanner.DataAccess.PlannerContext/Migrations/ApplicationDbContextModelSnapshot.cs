@@ -621,6 +621,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<bool>("CanContainChildren")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("ChecklistBlocksClose")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Color")
                         .IsRequired()
                         .HasColumnType("text");

@@ -90,6 +90,12 @@ public sealed class CardTypeInfo
     /// True for the code-defined built-ins; false for project-defined custom types.
     /// </summary>
     public bool IsBuiltIn { get; init; } = true;
+
+    /// <summary>
+    /// A card of this type cannot be closed while any line of its checklist is open. Off for
+    /// every built-in; a project turns it on for the types that need it.
+    /// </summary>
+    public bool ChecklistBlocksClose { get; init; }
 }
 
 /// <summary>

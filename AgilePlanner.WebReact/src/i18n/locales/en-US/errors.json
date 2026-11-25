@@ -27,6 +27,7 @@
   "cards": {
     "cannotParent": "A {{child}} can't be a subtask of a {{parent}}.",
     "changedSinceLoaded": "This card was changed by somebody else after you opened it, so saving would undo their change. Reopen the card to see it as it is now, then make your change again.",
+    "checklistIncomplete": "This card can close once its checklist is done. Open items: {{open}} of {{total}}.",
     "notSprintable": "{{type}} items can't be added to a sprint.",
     "onlyEpicsJoinProgramEpics": "Only epics can be assigned to a Program Epic.",
     "outsideProgramEpicDates": "Dates must fall within the parent Program Epic's range, {{start, day}} to {{due, day}}.",

@@ -48,6 +48,15 @@ public static class CardErrors
         $"{type} items can't be added to a sprint.",
         ("type", type));
 
+    /// <summary>
+    /// Closing a card whose type requires its checklist done, with items still open.
+    /// </summary>
+    public static ApiError ChecklistIncomplete(int open, int total) => new(
+        "cards.checklistIncomplete",
+        $"This card can close once its checklist is done. Open items: {open} of {total}.",
+        ("open", open),
+        ("total", total));
+
     public static ApiError OwnParent() => new(
         "cards.ownParent",
         "A card can't be its own parent.");

@@ -75,6 +75,7 @@ public class CardTypeCatalog(
             CanContainChildren = canContain,
             RollUpCompletion = rollUp,
             Level = level,
+            ChecklistBlocksClose = dto.ChecklistBlocksClose ?? false,
         });
         _customById = null; // invalidate the per-request cache
         return _mapper.Map<CardTypeDefinitionDto>(created.ToInfo());
@@ -89,6 +90,7 @@ public class CardTypeCatalog(
         }
         def.Name = (dto.Name ?? "").Trim();
         def.Color = NormalizeColor(dto.Color);
+        def.ChecklistBlocksClose = dto.ChecklistBlocksClose ?? def.ChecklistBlocksClose;
         var updated = await _definitions.UpdateAsync(def);
         _customById = null;
         return _mapper.Map<CardTypeDefinitionDto>(updated.ToInfo());

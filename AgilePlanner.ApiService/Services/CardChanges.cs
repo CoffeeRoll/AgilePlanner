@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Interfaces;
@@ -21,6 +22,9 @@ namespace AgilePlanner.ApiService.Services;
 ///
 /// <list type="bullet">
 /// <item>It is complete exactly while it is closed.</item>
+/// <item>
+/// It cannot be closed while its checklist has open items, when its type says so.
+/// </item>
 /// <item>Entering or leaving an active sprint is a change to that sprint's scope.</item>
 /// <item>
 /// A container closes when the last of its children does, and reopens when one of them does.
@@ -39,6 +43,7 @@ public sealed class CardChanges(
     ICardRepository _cards,
     ISprintRepository _sprints,
     ISprintScopeEventRepository _scopeEvents,
+    IChecklistRepository _checklists,
     ICardTypeCatalog _cardTypes,
     IEnumerable<ICardLifecycleHook> _hooks,
     PluginGate _gate,
@@ -86,6 +91,10 @@ public sealed class CardChanges(
     /// </param>
     public async Task SaveAsync(Card card, CardFacts before)
     {
+        if (await OpenChecklistItemsAsync(card, before) is { } open)
+        {
+            throw new ApiErrorException(CardErrors.ChecklistIncomplete(open.Open, open.Total));
+        }
         ApplyCompletion(card);
         card.UpdatedAt = DateTime.UtcNow;
 
@@ -149,6 +158,30 @@ public sealed class CardChanges(
     }
 
     /// <summary>
+    /// The open items that stop this change, which closes the card, when its type requires the
+    /// checklist done first. Null when nothing stops it.
+    /// </summary>
+    /// <remarks>
+    /// Only the move into Closed is checked. A card that is already closed stays closed when an
+    /// open item is added to it, and reopening is never stopped: the rule guards finishing, not
+    /// being finished. A card coming back from the archive (<see cref="CardFacts.Absent"/>
+    /// before) is not entering anything, so it is not checked either.
+    /// </remarks>
+    private async Task<(int Open, int Total)?> OpenChecklistItemsAsync(Card card, CardFacts before)
+    {
+        if (card.State != WorkflowState.ClosedName
+            || before.State is null
+            || before.State == WorkflowState.ClosedName
+            || !(await _cardTypes.ResolveAsync(card.CardTypeId)).ChecklistBlocksClose)
+        {
+            return null;
+        }
+        var counts = (await _checklists.CountByCardsAsync([card.Id])).GetValueOrDefault(card.Id);
+        var open = counts.Total - counts.Done;
+        return open > 0 ? (open, counts.Total) : null;
+    }
+
+    /// <summary>
     /// What a saved change sets in motion, decided by comparing the card before and after.
     /// </summary>
     private async Task FollowAsync(Card card, CardFacts before, CardFacts after)
@@ -202,11 +235,19 @@ public sealed class CardChanges(
             return; // already in the right state
         }
 
+        // A container whose own checklist must be done first stays open. The child that finished
+        // has done nothing wrong, so its save is not refused for the container's list.
+        var before = CardFacts.Of(container);
+        container.State = state;
+        if (await OpenChecklistItemsAsync(container, before) is not null)
+        {
+            container.State = before.State!;
+            return;
+        }
+
         // The container changes as any card does, so the same things follow: plugins are told,
         // and its own container may close or reopen in turn (an epic closing can complete its
         // program epic).
-        var before = CardFacts.Of(container);
-        container.State = state;
         await SaveAsync(container, before);
     }
 
