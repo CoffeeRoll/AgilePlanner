@@ -64,6 +64,7 @@ import WipLimitDialog from "../components/board/WipLimitDialog";
 import { projectBoard } from "../boards";
 import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
 import CardMarkers from "../components/CardMarkers";
+import ChecklistBadge from "../components/ChecklistBadge";
 import DropSlot from "../components/DropSlot";
 import UserAvatar from "../components/UserAvatar";
 import { readPref, writePref } from "../storage";
@@ -926,6 +927,7 @@ export default function BoardPage() {
                                   {cardRef(card)}
                                 </Typography>
                                 <CardMarkers card={card} />
+                                <ChecklistBadge card={card} />
                                 <Box sx={{ flexGrow: 1 }} />
                                 {card.assignedUserName && (
                                   <UserAvatar name={card.assignedUserName} imageUrl={card.assignedUserImageUrl} size={22} />

@@ -38,6 +38,8 @@ export interface CardTypeDefinitionDto {
   canContainChildren: boolean;
   rollUpCompletion: boolean;
   level: number | null;
+  /** A card of this type cannot close while any line of its checklist is open. */
+  checklistBlocksClose: boolean;
 }
 
 /** Create/edit payload for a project's custom card type (project admins). On create the base
@@ -48,6 +50,8 @@ export interface UpsertCardTypeDto {
   color?: string | null;
   /** "WorkItem" | "Container" | "Marker" - used on create to preset capabilities. */
   kind?: "WorkItem" | "Container" | "Marker" | null;
+  /** Whether a card of the type must have its checklist done before it closes. */
+  checklistBlocksClose?: boolean | null;
 }
 
 export interface CardDto {
@@ -107,6 +111,9 @@ export interface CardDto {
   assignedUserName?: string | null;
   assignedUserImageUrl?: string | null;
   commentCount: number;
+  /** How much of the card's checklist is done, out of how many items. Both 0 with no checklist. */
+  checklistDone: number;
+  checklistTotal: number;
   /** For a CONTAINER card (epic or custom container): how much work sits inside it. Enriched by
    * the epics endpoint only - 0 everywhere else. Direct members only, so a subtask counts toward
    * its parent rather than its parent's epic. See Specs/EpicsPage.md. */
@@ -161,6 +168,18 @@ export interface EpicsResultDto {
   unassignedDoneItemCount: number;
   unassignedTotalPoints: number;
   unassignedDonePoints: number;
+}
+
+/** One line of a card's checklist. */
+export interface ChecklistItemDto {
+  id: number;
+  cardId: number;
+  title: string;
+  isDone: boolean;
+  /** Order within the checklist, 0-based. */
+  position: number;
+  /** When it was ticked off; null while open. */
+  completedAt?: string | null;
 }
 
 export interface CardCommentDto {

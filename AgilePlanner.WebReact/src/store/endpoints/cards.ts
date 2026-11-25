@@ -1,5 +1,5 @@
 /**
- * Work items, their links, subtasks and comments.
+ * Work items, their links, subtasks, checklists and comments.
  *
  * Injected into the shared slice rather than declared in one 1,010-line `createApi`
  * (Specs/CodeQualityReview.md D4). `store/api.ts` re-exports every hook, so call sites are
@@ -7,7 +7,7 @@
  */
 import { api } from "../apiBase";
 import { CardType } from "../../types";
-import type { CardCommentDto, CardDto, CardFieldContributorDto, CardLinkDto, CreateCardDto, CreateCardLinkDto, CreateCommentDto, EpicsResultDto, FlagCardDto, MoveCardDto, QueryCardsResultDto, ReorderCardDto, ScheduleCardDto, SprintScopeEventDto, UpdateCardDto } from "../../types";
+import type { CardCommentDto, CardDto, CardFieldContributorDto, CardLinkDto, ChecklistItemDto, CreateCardDto, CreateCardLinkDto, CreateCommentDto, EpicsResultDto, FlagCardDto, MoveCardDto, QueryCardsResultDto, ReorderCardDto, ScheduleCardDto, SprintScopeEventDto, UpdateCardDto } from "../../types";
 
 export const cardsApi = api.injectEndpoints({
   endpoints: (build) => ({
@@ -131,6 +131,37 @@ export const cardsApi = api.injectEndpoints({
       invalidatesTags: ["Cards"],
     }),
 
+    // ---- Checklists ----
+    // A change to the list also changes the card's done/total counts, which every card query
+    // carries, so those refetch too. A new order changes no count.
+    getChecklist: build.query<ChecklistItemDto[], number>({
+      query: (cardId) => `cards/${cardId}/checklist`,
+      providesTags: (_result, _error, cardId) => [{ type: "Checklist", id: cardId }],
+    }),
+    addChecklistItem: build.mutation<ChecklistItemDto, { cardId: number; title: string }>({
+      query: ({ cardId, title }) => ({ url: `cards/${cardId}/checklist`, method: "POST", body: { title } }),
+      invalidatesTags: (_result, _error, { cardId }) => [{ type: "Checklist", id: cardId }, "Cards"],
+    }),
+    updateChecklistItem: build.mutation<
+      ChecklistItemDto,
+      { cardId: number; itemId: number; title?: string; isDone?: boolean }
+    >({
+      query: ({ cardId, itemId, title, isDone }) => ({
+        url: `cards/${cardId}/checklist/${itemId}`,
+        method: "PATCH",
+        body: { title, isDone },
+      }),
+      invalidatesTags: (_result, _error, { cardId }) => [{ type: "Checklist", id: cardId }, "Cards"],
+    }),
+    deleteChecklistItem: build.mutation<void, { cardId: number; itemId: number }>({
+      query: ({ cardId, itemId }) => ({ url: `cards/${cardId}/checklist/${itemId}`, method: "DELETE" }),
+      invalidatesTags: (_result, _error, { cardId }) => [{ type: "Checklist", id: cardId }, "Cards"],
+    }),
+    reorderChecklist: build.mutation<ChecklistItemDto[], { cardId: number; itemIds: number[] }>({
+      query: ({ cardId, itemIds }) => ({ url: `cards/${cardId}/checklist/order`, method: "PUT", body: { itemIds } }),
+      invalidatesTags: (_result, _error, { cardId }) => [{ type: "Checklist", id: cardId }],
+    }),
+
     // ---- Card links ----
     getCardLinks: build.query<CardLinkDto[], number>({
       query: (cardId) => `cardlinks?cardId=${cardId}`,
@@ -218,6 +249,11 @@ export const {
   useGetSubtasksQuery,
   useAssignCardParentMutation,
   useSetCardStateMutation,
+  useGetChecklistQuery,
+  useAddChecklistItemMutation,
+  useUpdateChecklistItemMutation,
+  useDeleteChecklistItemMutation,
+  useReorderChecklistMutation,
   useGetCardLinksQuery,
   useAddCardLinkMutation,
   useDeleteCardLinkMutation,

@@ -39,6 +39,6 @@ export const api = createApi({
   // `api.enhanceEndpoints({ addTagTypes: [...] })`, which pushes into the list below rather than
   // creating a second one. Plugin tags are never listed here, or core would name plugins' nouns
   // so they could invalidate their own caches (Specs/CodeQualityReview.md B2).
-  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Members", "Users", "Me", "Links", "LinkTypes", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "PluginSettings", "AvailablePlugins", "Programs", "SystemUsers", "CardTypes", "SystemHealth", "Banners", "PartnerApps", "Preferences"],
+  tagTypes: ["Projects", "Boards", "Columns", "Swimlanes", "Cards", "Sprints", "Comments", "Checklist", "Members", "Users", "Me", "Links", "LinkTypes", "Workflow", "Resources", "Requirements", "TestPlans", "TestRuns", "TestStepTemplates", "Providers", "SystemPlugins", "ProjectPlugins", "PluginSettings", "AvailablePlugins", "Programs", "SystemUsers", "CardTypes", "SystemHealth", "Banners", "PartnerApps", "Preferences"],
   endpoints: () => ({}),
 });

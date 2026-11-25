@@ -125,6 +125,7 @@
       "containerHint": "Groups other cards and rolls up their completion (like Epic). Not scheduled.",
       "marker": "Marker",
       "markerHint": "A single-date marker on the timeline (like Milestone). Never on the board."
-    }
+    },
+    "checklistBlocksClose": "Close only when the checklist is done"
   }
 }

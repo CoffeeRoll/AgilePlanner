@@ -37,6 +37,8 @@ const card = (over: Partial<CardDto> = {}): CardDto =>
     isFlagged: false,
     isBlocked: false,
     commentCount: 0,
+    checklistDone: 0,
+    checklistTotal: 0,
     createdAt: "2026-06-01T00:00:00Z",
     updatedAt: "2026-06-01T00:00:00Z",
     createdByName: "t",

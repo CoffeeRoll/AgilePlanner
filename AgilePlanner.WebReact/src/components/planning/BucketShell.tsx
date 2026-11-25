@@ -11,6 +11,7 @@ import { cardRef } from "../../labels";
 import CardTypeChip from "../CardTypeChip";
 import { cardMenuData } from "../useCardFlagMenu";
 import CardMarkers from "../CardMarkers";
+import ChecklistBadge from "../ChecklistBadge";
 import DropSlot from "../DropSlot";
 import Expandable from "../Expandable";
 import PriorityIcon from "../PriorityIcon";
@@ -256,6 +257,7 @@ export default function BucketShell({
                   {cardRef(c)}
                 </Typography>
                 <CardMarkers card={c} />
+                <ChecklistBadge card={c} />
                 <Typography
                   variant="body2"
                   sx={{

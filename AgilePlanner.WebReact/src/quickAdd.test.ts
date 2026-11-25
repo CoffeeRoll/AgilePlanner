@@ -28,6 +28,7 @@ const type = (over: Partial<CardTypeDefinitionDto> & { type: CardType; name: str
   canContainChildren: false,
   rollUpCompletion: false,
   level: 10,
+  checklistBlocksClose: false,
   ...over,
 });
 

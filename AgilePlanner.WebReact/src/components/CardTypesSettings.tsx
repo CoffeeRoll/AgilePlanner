@@ -4,12 +4,14 @@ import {
   Box,
   Button,
   Divider,
+  FormControlLabel,
   IconButton,
   List,
   ListItem,
   ListItemText,
   MenuItem,
   Stack,
+  Switch,
   TextField,
   Tooltip,
   Typography,
@@ -210,6 +212,25 @@ export default function CardTypesSettings({
               >
                 <CardTypeChip card={{ type: type.type, typeName: type.name, typeColor: type.color }} sx={{ mr: 1 }} />
                 <ListItemText secondary={kindLabel(type.kind)} />
+                <FormControlLabel
+                  sx={{ mr: 10 }}
+                  control={
+                    <Switch
+                      size="small"
+                      checked={type.checklistBlocksClose}
+                      onChange={(e) =>
+                        run(() =>
+                          updateType({
+                            projectId,
+                            typeId: type.type,
+                            body: { name: type.name, color: type.color, checklistBlocksClose: e.target.checked },
+                          }).unwrap(),
+                        )
+                      }
+                    />
+                  }
+                  label={<Typography variant="caption">{t("projectSettings.cardTypes.checklistBlocksClose")}</Typography>}
+                />
               </ListItem>
             ),
           )}

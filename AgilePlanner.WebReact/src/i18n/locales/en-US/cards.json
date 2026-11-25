@@ -159,6 +159,17 @@
     "done": "\"{{title}}\" cloned to the {{project}} backlog.",
     "failed": "Clone failed."
   },
+  "checklist": {
+    "title": "Checklist",
+    "done": "{{done}}/{{total}} done",
+    "badge": "Checklist: {{done}} of {{total}} done",
+    "placeholder": "Add an item",
+    "delete": "Delete \"{{title}}\"",
+    "rename": "Rename \"{{title}}\"",
+    "move": "Move \"{{title}}\". Drag it, or press Alt+Up or Alt+Down.",
+    "closeBlocked_one": "Finish the checklist to close this card: {{count}} item is open.",
+    "closeBlocked_other": "Finish the checklist to close this card: {{count}} items are open."
+  },
   "subtasks": {
     "title": "Subtasks",
     "done": "{{done}}/{{total}} done",

@@ -42,7 +42,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloneCardButton from "./CloneCardButton";
 import ConfirmCloseDialog from "./ConfirmCloseDialog";
-import CardSubtasks from "./CardSubtasks";
+import CardChecklist from "./CardChecklist";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 import SendIcon from "@mui/icons-material/Send";
@@ -53,6 +53,7 @@ import {
   useDeleteCardLinkMutation,
   useDeleteCardMutation,
   useGetCardLinksQuery,
+  useGetChecklistQuery,
   useGetCommentsQuery,
   useGetLinkTypesQuery,
   useGetWorkflowQuery,
@@ -410,6 +411,11 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   // The type + color pop-out anchored to the title chip.
   const [chipAnchor, setChipAnchor] = useState<HTMLElement | null>(null);
   const currentType = cardTypes.find((ct) => ct.type === type);
+  // A type that requires the checklist done keeps Closed out of reach until it is. The list is
+  // read live, so ticking the last item here frees Closed without reopening the card.
+  const { data: checklist = [] } = useGetChecklistQuery(active?.id ?? 0, { skip: !active || active.id <= 0 });
+  const openItems = checklist.filter((i) => !i.isDone).length;
+  const closeBlocked = !!currentType?.checklistBlocksClose && openItems > 0 && active?.state !== CLOSED_STATE;
   const typeName = currentType?.name ?? cardTypeLabel(type);
   // The type as picked here, which may not be the saved one yet; the saved card's while the
   // type list loads.
@@ -689,13 +695,17 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               label={t("cards.editor.state")}
               value={state}
               onChange={(e) => setState(e.target.value)}
-              helperText={state === "Closed" ? t("cards.editor.closedHelp") : undefined}
+              helperText={
+                closeBlocked
+                  ? t("cards.checklist.closeBlocked", { count: openItems })
+                  : state === "Closed" ? t("cards.editor.closedHelp") : undefined
+              }
               sx={{ flex: 1 }}
             >
               {/* Current value stays selectable even if it left the workflow (orphan state). */}
               {!workflow.some((s) => s.name === state) && <MenuItem value={state}>{t("cards.editor.retired", { state })}</MenuItem>}
               {workflow.map((s) => (
-                <MenuItem key={s.id} value={s.name}>
+                <MenuItem key={s.id} value={s.name} disabled={closeBlocked && s.name === CLOSED_STATE}>
                   {s.name}
                 </MenuItem>
               ))}
@@ -895,10 +905,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             )}
           />
 
-          {/* Subtasks: only on a saved container card (a Task). */}
-          {active && active.id > 0 && active.canContainChildren && (
-            <CardSubtasks parentId={active.id} projectId={active.projectId} canEdit={!readOnly} />
-          )}
+          {/* The checklist, on any saved card. */}
+          {active && active.id > 0 && <CardChecklist cardId={active.id} canEdit={!readOnly} />}
 
           {full && (
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
