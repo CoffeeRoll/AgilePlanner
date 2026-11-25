@@ -196,6 +196,8 @@ internal static class ServiceRegistration
     {
         services.AddSingleton<LiveNoticeHub>();
         services.AddScoped<LiveNoticeBuffer>();
+        // What a plugin's AddLiveNotices<TPlugin> resolves to bind its notices to its identity.
+        services.AddScoped<ILiveNoticesFactory, LiveNoticesFactory>();
         return services;
     }
 

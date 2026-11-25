@@ -65,6 +65,13 @@ export {
   useRefreshResourceMutation,
 } from "../store/api";
 
+// ---- Live updates --------------------------------------------------------------------
+// The project's live stream (Specs/SSE.md). A plugin's backend sends notices through
+// ILiveNotices; its page hears them here and reloads, and keeps polling while the stream is not
+// live. Since contract 3.6.
+export { useLiveNotice, useLiveStatus } from "../live/pluginHooks";
+export type { LiveNotice } from "../live/notices";
+
 // ---- Utilities -----------------------------------------------------------------------
 // apiMessageText shows a MessageDto (a coded message inside a successful response) the way
 // apiErrorMessage shows a refusal: from the catalog when it has the code, else the English.
