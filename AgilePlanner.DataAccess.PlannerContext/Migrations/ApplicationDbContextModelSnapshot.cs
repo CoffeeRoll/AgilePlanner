@@ -511,6 +511,38 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.ToTable("Cards");
                 });
 
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardChecklistItem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CardId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDone")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardId", "Position");
+
+                    b.ToTable("CardChecklistItems");
+                });
+
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardComment", b =>
                 {
                     b.Property<long>("Id")
@@ -1439,6 +1471,15 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .WithMany()
                         .HasForeignKey("SwimlaneId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardChecklistItem", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", null)
+                        .WithMany()
+                        .HasForeignKey("CardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectFavorite", b =>

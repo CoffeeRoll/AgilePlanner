@@ -107,6 +107,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<CardComment> CardComments { get; set; }
 
+        public DbSet<CardChecklistItem> CardChecklistItems { get; set; }
+
         public DbSet<CardLink> CardLinks { get; set; }
 
         public DbSet<LinkType> LinkTypes { get; set; }
@@ -347,6 +349,14 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 b.HasOne<Card>().WithMany().HasForeignKey(c => c.ProgramEpicId).OnDelete(DeleteBehavior.SetNull);
             });
 
+            // A checklist item belongs to its card, so it goes when the card is removed outright.
+            // Archiving a card is not removing it: the checklist stays for a restore.
+            modelBuilder.Entity<CardChecklistItem>(b =>
+            {
+                b.HasOne<Card>().WithMany().HasForeignKey(i => i.CardId).OnDelete(DeleteBehavior.Cascade);
+                b.Property(i => i.Title).HasMaxLength(CardChecklistItem.TitleMaxLength);
+            });
+
             modelBuilder.Entity<Sprint>()
                 .HasOne<Project>().WithMany().HasForeignKey(s => s.ProjectId).OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<BoardColumn>()
@@ -393,6 +403,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
             // A card's comments, and the comment counts for a page of cards.
             modelBuilder.Entity<CardComment>().HasIndex(c => c.CardId);
+
+            // A card's checklist in order, and the done/total counts for a page of cards.
+            modelBuilder.Entity<CardChecklistItem>().HasIndex(i => new { i.CardId, i.Position });
 
             // A card's links, whichever end it is on.
             modelBuilder.Entity<CardLink>().HasIndex(l => l.SourceCardId);

@@ -41,6 +41,11 @@
     "wouldStrandChildren_one": "This date range would strand {{count}} child item outside it: {{refs}}. Adjust the children first.",
     "wouldStrandChildren_other": "This date range would strand {{count}} child items outside it: {{refs}}. Adjust the children first."
   },
+  "checklist": {
+    "orderMismatch": "The new order must list every item of this checklist exactly once.",
+    "titleRequired": "A checklist item needs a title.",
+    "titleTooLong": "A checklist item's title can be at most {{max}} characters."
+  },
   "import": {
     "duplicateRef": "Two or more items share the ref \"{{ref}}\".",
     "epicsDropped_one": "{{count}} epic reference points outside this file and was dropped.",
