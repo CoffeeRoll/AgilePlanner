@@ -12,8 +12,9 @@ Three features use it:
 
 - **The board** updates when someone else moves or edits a card, with an option to turn that off.
 - **Planning poker** stops polling every 3 and 5 seconds.
-- **Pipelines** stop polling once AgilePlanner hears about builds, which needs one more piece: Jenkins
-  telling AgilePlanner when a build changes.
+- **Pipelines** stop polling between builds, and the list stops polling altogether, once Jenkins
+  tells AgilePlanner when a build starts and finishes. Stage progress inside a running build is
+  still polled: Jenkins says nothing at stage boundaries.
 
 This document first evaluated server-sent events and recommended against them, for one consumer
 (pipeline status). It named the conditions that would change the answer, and the first one is now
@@ -260,18 +261,39 @@ F8, done as part of this.
 ### Pipelines
 
 Jenkins runs the builds, and today nothing tells AgilePlanner when one moves on. A stream alone
-does not change that, so this comes in two steps.
+does not change that, so Jenkins has to report builds as well.
 
-1. **Builds started from AgilePlanner.** The run endpoint sends a `run` notice for the pipeline when
-   it starts a build, so other readers' lists show it building at once. The run view keeps polling
-   while a build is live, as today.
-2. **Builds reported by Jenkins.** A plugin endpoint that Jenkins calls on build start, stage change
-   and finish, authenticated with a shared secret from the plugin's settings, sends a `run` notice.
-   Jenkins needs a plugin that posts build events, configured in `casc.yaml`; which one is decided
-   when this step is built. With it, the run view and list stop their fast polling while live, and
-   keep a 30-second poll as a safety net for builds whose notice never came.
+**Builds started from AgilePlanner.** The run endpoint sends a `run` notice for the pipeline when it
+starts a build, so other readers' lists show it building at once.
 
-The reader's own token still reads Jenkins in both steps: the notice only says when to read.
+**Builds reported by Jenkins.**
+
+- **The Notification plugin** (`notification`, added to `jenkins/plugins.txt`). It is configured per
+  job, as a property in the job's `config.xml`, and posts JSON when a build starts, completes and is
+  finalized.
+- **AgilePlanner adds the property itself.** It already writes the `config.xml` of the jobs it
+  manages, to sync the pipeline's script before each run (`JenkinsPipelineRunner`). The same write
+  adds the endpoint, so no job is configured by hand. The element names are checked against a
+  configuration saved by the running Jenkins before this is built, as the build-log work did.
+- **The callback** is a plugin endpoint Jenkins can reach without a Keycloak token. It is
+  identified by a secret in its URL, generated per deployment and kept in the plugin's settings. The
+  callback names a job and a build number; the plugin finds the pipelines linked to that job and
+  sends each project a `run` notice. A leaked secret lets someone cause reloads and nothing more,
+  since a notice carries no data. Rotating it rewrites the endpoint on each job's next sync.
+- **The address Jenkins calls** is a plugin setting, because inside a cluster it is the API's
+  service address, not the public one.
+
+**What polling remains.** While live and with callbacks arriving:
+
+- The pipelines list stops polling. It reloads on `run` notices, which also drives the server's
+  re-resolve of the last run, read with the reader's token as today.
+- The run view stops its 15-second poll between builds. While a build runs it keeps polling every
+  3 seconds for stage progress: the Notification plugin has no per-stage events, and changing the
+  user's pipeline script to report stages is not this design's business.
+- **Jobs AgilePlanner does not manage** (linked jobs whose script lives in source control) get no
+  property, send no callback, and keep today's polling.
+
+The reader's own token still reads Jenkins throughout: a notice only says when to read.
 
 ## Building it
 
@@ -286,23 +308,26 @@ Three phases, in order, each leaving the app working.
 2. **Plugins and planning poker.** `ILiveNotices`, the web SDK hooks, contract minor bumps on both
    sides, and planning poker moved from polling to notices. A browser test with two readers in one
    room.
-3. **Pipelines.** The `run` notice from the run endpoint, then the Jenkins callback and the slower
-   safety-net polling.
+3. **Pipelines.** The `run` notice from the run endpoint, the Notification plugin in Jenkins, the
+   property written into managed jobs, the callback endpoint and its settings, and the polling
+   reduced as above. Tested against the local stack's Jenkins: a build started there reaches an
+   open pipelines list without it polling.
+
+Phases 2 and 3 also change the plugins repository, on a branch of the same name.
 
 Later, and not part of this design: a notice on an open card when someone else changes it,
 notifications (the "Watch tickets" backlog item needs a way to reach a reader, and this is it),
 presence ("who else is looking"), and one connection shared by all of a browser's tabs if
 connection counts ever matter.
 
-## Decisions for the reader
+## Decided
 
-1. **Live updates on by default?** Recommended: on. The point is that the board is right without
-   asking, and a reader who dislikes it turns it off once.
-2. **Per browser, or per account?** Recommended: per browser, like the board's other view choices.
-   Per account would need a new user setting and an endpoint to write it, for a choice people make
-   once.
-3. **The Jenkins callback (pipelines step 2).** It adds a Jenkins plugin and a secret to configure.
-   Recommended: build step 1 with the rest, and decide step 2 once the stream has run for a while.
+1. **Live updates are on by default.** The point is that the board is right without asking, and a
+   reader who dislikes it turns it off once.
+2. **The switch is remembered per browser**, like the board's other view choices. Per account
+   would need a new user setting and an endpoint to write it, for a choice people make once.
+3. **The Jenkins callback is built with the rest**, in phase 3, since phases 2 and 3 change the
+   plugins repository anyway.
 
 ## Considered and rejected
 
@@ -321,6 +346,10 @@ connection counts ever matter.
   its browser transport also takes the token in the query string.
 - **Notices that carry the changed data.** See rule 1: every message would need authorizing per
   reader and per field.
+- **A Jenkins-wide build listener** (such as the Global Build Notification plugin) instead of a
+  per-job property. It would also cover jobs AgilePlanner does not manage, but it is configured in
+  Jenkins rather than by AgilePlanner, which makes it a manual step on every install. The per-job
+  property rides on a write AgilePlanner already makes.
 - **Replay from the last-seen event id.** Needs a buffer per project on the server and still fails
   across a restart. Reloading on reconnect is always right; revisit only if that reload is shown to
   be costly.
