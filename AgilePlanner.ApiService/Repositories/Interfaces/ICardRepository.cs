@@ -99,12 +99,6 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         /// </summary>
         Task<IReadOnlyList<Card>> GetClosedByProjectAsync(long projectId);
 
-        /// <summary>
-        /// Per-epic roll-ups for one project, in ONE grouped query. The <b>0 key</b> is the
-        /// "no epic" bucket - work belonging to no container - which comes from the same pass so it
-        /// cannot disagree with the epic rows.
-        /// </summary>
-        Task<IReadOnlyDictionary<long, ContainerCounts>> GetEpicRollupsAsync(long projectId);
 
         /// <summary>
         /// Runs a search (Specs/AdvancedSearch.md D5): the scope, then the condition, then the

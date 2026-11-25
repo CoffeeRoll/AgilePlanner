@@ -1,4 +1,4 @@
-﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.DataAccess.PlannerContext.Data;
@@ -119,27 +119,6 @@ namespace AgilePlanner.ApiService.Repositories
             return await InOrder(EpicWorkItems(projectId)
                 .Where(c => epicId == null ? c.ParentId == null : c.ParentId == epicId))
                 .ToListAsync();
-        }
-
-        public async Task<IReadOnlyDictionary<long, ContainerCounts>> GetEpicRollupsAsync(long projectId)
-        {
-            // The 0 key is the no-container bucket, produced by the same grouping as the container
-            // rows so the two can never disagree about the project's totals.
-            var rows = await EpicWorkItems(projectId)
-                .GroupBy(c => c.ParentId ?? 0)
-                .Select(g => new
-                {
-                    EpicId = g.Key,
-                    ItemCount = g.Count(),
-                    DoneItemCount = g.Count(c => c.CompletedAt != null),
-                    TotalPoints = g.Sum(c => c.StoryPoints ?? 0),
-                    DonePoints = g.Sum(c => c.CompletedAt != null ? (c.StoryPoints ?? 0) : 0),
-                })
-                .ToListAsync();
-
-            return rows.ToDictionary(
-                r => r.EpicId,
-                r => new ContainerCounts(r.ItemCount, r.DoneItemCount, r.TotalPoints, r.DonePoints));
         }
 
         public async Task<IReadOnlyList<Card>> GetBySprintAsync(long sprintId) =>
