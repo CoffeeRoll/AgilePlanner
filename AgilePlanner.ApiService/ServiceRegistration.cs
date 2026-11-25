@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.LiveNotices;
 using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
@@ -184,6 +185,17 @@ internal static class ServiceRegistration
         // Lets lifecycle hooks and field contributors tell a plugin's write from a person's, so they
         // can decline to react to their own (Specs/PluginDataAccess.md section E).
         services.AddScoped<IChangeOrigin, ChangeOrigin>();
+        return services;
+    }
+
+    /// <summary>
+    /// Live updates (Specs/SSE.md): the hub every open stream is held in, and the per-request
+    /// buffer that keeps a change's notices back until the change is committed.
+    /// </summary>
+    public static IServiceCollection AddLiveNotices(this IServiceCollection services)
+    {
+        services.AddSingleton<LiveNoticeHub>();
+        services.AddScoped<LiveNoticeBuffer>();
         return services;
     }
 

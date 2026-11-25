@@ -1,4 +1,5 @@
 ﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.LiveNotices;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Search;
 using AgilePlanner.DataAccess.PlannerContext.Data;
@@ -79,6 +80,15 @@ public partial class Program
         // Attribute every write to the caller. After authentication (the principal must exist) and
         // before anything that writes, so the audit trail never has to be remembered per endpoint.
         app.UseAuditAttribution();
+
+        // Hold the notices a request raises until it has succeeded (Specs/SSE.md). Before anything
+        // that writes, like the audit attribution above.
+        app.UseLiveNotices();
+
+        // End the open streams as soon as the API begins to stop. Each is a request that never
+        // finishes by itself, and a graceful shutdown would otherwise wait out its whole timeout
+        // for them - on every plugin install, which restarts the API.
+        app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<LiveNoticeHub>().CloseAll());
 
         // Map controller routes.
         app.MapControllers();
@@ -193,6 +203,7 @@ public partial class Program
             .AddDocuments()
             .AddResourceGraph()
             .AddPluginHost()
+            .AddLiveNotices()
             .AddSystemHealth(builder.Configuration);
 
         // NOTE: whole features can live in FEATURE PLUGINS (see Specs/PluginArchitecture.md): their
