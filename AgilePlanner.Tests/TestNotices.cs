@@ -12,7 +12,13 @@ internal static class TestNotices
     /// <summary>
     /// A buffer on a hub with nobody connected, so every notice goes nowhere.
     /// </summary>
-    public static LiveNoticeBuffer Buffer() => new(new LiveNoticeHub());
+    public static LiveNoticeBuffer Buffer() => new(Bus(new LiveNoticeHub()));
+
+    /// <summary>
+    /// The in-process bus, delivering to this hub alone.
+    /// </summary>
+    public static ILiveNoticeBus Bus(LiveNoticeHub hub) =>
+        new InProcessLiveNoticeBus([hub], Microsoft.Extensions.Logging.Abstractions.NullLogger<InProcessLiveNoticeBus>.Instance);
 
     /// <summary>
     /// A buffer, and a reader listening on one project through the same hub. Nothing is held, as
@@ -26,7 +32,7 @@ internal static class TestNotices
             .GetAsyncEnumerator(TestContext.Current.CancellationToken);
         Assert.True(await messages.MoveNextAsync());
         Assert.Equal(LiveStream.HeartbeatEvent, messages.Current.EventType);
-        return (new LiveNoticeBuffer(hub), new Listener(messages));
+        return (new LiveNoticeBuffer(Bus(hub)), new Listener(messages));
     }
 
     internal sealed class Listener(IAsyncEnumerator<SseItem<string>> messages)

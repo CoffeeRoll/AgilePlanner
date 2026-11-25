@@ -41,7 +41,7 @@ public class LiveNoticeHubTests
         await NextAsync(b);
         await NextAsync(c);
 
-        hub.Publish(1, [Card(42)]);
+        hub.Deliver(1, [Card(42)]);
 
         Assert.Contains("\"id\":\"42\"", (await NextAsync(a)).Data);
         Assert.Contains("\"id\":\"42\"", (await NextAsync(b)).Data);
@@ -62,7 +62,7 @@ public class LiveNoticeHubTests
         await using var messages = Opened(stream);
         await NextAsync(messages);
 
-        hub.Publish(1, [Card(42) with { Origin = "tab-1" }]);
+        hub.Deliver(1, [Card(42) with { Origin = "tab-1" }]);
 
         var message = await NextAsync(messages);
         Assert.Equal(LiveStream.ChangeEvent, message.EventType);
@@ -89,10 +89,10 @@ public class LiveNoticeHubTests
         await using var messages = Opened(stream);
         await NextAsync(messages);
 
-        hub.Publish(1, Enumerable.Range(1, LiveNoticeHub.QueueLength + 50).Select(Card).ToList());
+        hub.Deliver(1, Enumerable.Range(1, LiveNoticeHub.QueueLength + 50).Select(Card).ToList());
 
         Assert.Equal(LiveStream.ResyncEvent, (await NextAsync(messages)).EventType);
-        hub.Publish(1, [Card(7)]);
+        hub.Deliver(1, [Card(7)]);
         Assert.Contains("\"id\":\"7\"", (await NextAsync(messages)).Data);
     }
 
@@ -114,7 +114,7 @@ public class LiveNoticeHubTests
 
         Assert.False(await a1.MoveNextAsync());
         Assert.False(await a2.MoveNextAsync());
-        hub.Publish(1, [Card(1)]);
+        hub.Deliver(1, [Card(1)]);
         Assert.Contains("\"id\":\"1\"", (await NextAsync(b)).Data);
     }
 
@@ -171,7 +171,7 @@ public class LiveNoticeHubTests
         stream.Dispose();
 
         Assert.Equal(0, hub.Count);
-        hub.Publish(1, [Card(1)]);
+        hub.Deliver(1, [Card(1)]);
     }
 
     private static IAsyncEnumerator<SseItem<string>> Opened(LiveStream stream) =>

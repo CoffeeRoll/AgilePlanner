@@ -43,7 +43,7 @@ public class PluginLiveNoticesTests : IDisposable
         await using var messages = stream.ReadAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken)
             .GetAsyncEnumerator(TestContext.Current.CancellationToken);
         Assert.True(await messages.MoveNextAsync());
-        var plugin = new LiveNoticesFactory(new LiveNoticeBuffer(hub), new PluginGate(_db)).For(new PluginIdentity("Jenkins", "AgilePlanner.Plugins.Jenkins"));
+        var plugin = new LiveNoticesFactory(new LiveNoticeBuffer(TestNotices.Bus(hub)), new PluginGate(_db)).For(new PluginIdentity("Jenkins", "AgilePlanner.Plugins.Jenkins"));
 
         plugin.Changed(ProjectId, "run", "4");
 

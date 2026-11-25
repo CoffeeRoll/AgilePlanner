@@ -133,7 +133,7 @@ public class LiveNoticeBufferTests
         var listener = hub.Open(1, Reader)!.ReadAsync(TimeSpan.FromMilliseconds(150), Cancel).GetAsyncEnumerator(Cancel);
         Assert.True(await listener.MoveNextAsync());
         Assert.Equal(LiveStream.HeartbeatEvent, listener.Current.EventType);
-        return (hub, new LiveNoticeBuffer(hub), listener);
+        return (hub, new LiveNoticeBuffer(TestNotices.Bus(hub)), listener);
     }
 
     private static Task Run(LiveNoticeBuffer buffer, Func<HttpContext, Task> endpoint, string? clientId = null)

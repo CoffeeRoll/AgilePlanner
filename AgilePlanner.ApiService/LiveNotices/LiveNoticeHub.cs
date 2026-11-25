@@ -6,22 +6,21 @@ using System.Threading;
 namespace AgilePlanner.ApiService.LiveNotices;
 
 /// <summary>
-/// Every open stream, and the way notices reach the ones on the project they concern
-/// (Specs/SSE.md).
+/// The server-sent events sink: every stream open on this process, and the way notices reach the
+/// ones on the project they concern (Specs/SSE.md).
 /// </summary>
 /// <remarks>
 /// <para>
-/// In-process, with no backplane, because the API runs as one replica (Specs/Deployments.md, "One
-/// node, one replica"): every stream and every change are in this process. A second replica would
-/// need one, and that is listed where the one-replica decision is.
+/// It knows only this process's streams. Notices reach it through <see cref="ILiveNoticeBus"/>,
+/// which is what would carry them between replicas; nothing here changes when one does.
 /// </para>
 /// <para>
-/// The streams are kept in one set and scanned per publish. A deployment holds tens of open
+/// The streams are kept in one set and scanned per delivery. A deployment holds tens of open
 /// streams, a few hundred at the very most, which a scan handles in microseconds; an index by
 /// project would be more code to keep right for no measurable gain.
 /// </para>
 /// </remarks>
-public sealed class LiveNoticeHub
+public sealed class LiveNoticeHub : ILiveNoticeSink
 {
     /// <summary>
     /// Notices held for one reader before the rest are dropped in favor of a resync.
@@ -58,7 +57,7 @@ public sealed class LiveNoticeHub
     /// <summary>
     /// Tells every stream open on the project of these changes.
     /// </summary>
-    public void Publish(long projectId, IReadOnlyCollection<LiveNotice> notices)
+    public void Deliver(long projectId, IReadOnlyCollection<LiveNotice> notices)
     {
         if (notices.Count == 0)
         {

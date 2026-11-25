@@ -25,7 +25,7 @@ namespace AgilePlanner.ApiService.LiveNotices;
 /// two steps does not make every open page reload twice.
 /// </para>
 /// </remarks>
-public sealed class LiveNoticeBuffer(LiveNoticeHub _hub)
+public sealed class LiveNoticeBuffer(ILiveNoticeBus _bus)
 {
     private readonly Lock _lock = new();
     private readonly List<(long ProjectId, LiveNotice Notice)> _held = [];
@@ -42,7 +42,7 @@ public sealed class LiveNoticeBuffer(LiveNoticeHub _hub)
             var stamped = notice with { Origin = _origin };
             if (!_holding)
             {
-                _hub.Publish(projectId, [stamped]);
+                _bus.Publish(projectId, [stamped]);
                 return;
             }
             if (!_held.Contains((projectId, stamped)))
@@ -78,7 +78,7 @@ public sealed class LiveNoticeBuffer(LiveNoticeHub _hub)
         }
         foreach (var project in held.GroupBy(h => h.ProjectId))
         {
-            _hub.Publish(project.Key, project.Select(h => h.Notice).ToList());
+            _bus.Publish(project.Key, project.Select(h => h.Notice).ToList());
         }
     }
 
