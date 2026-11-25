@@ -25,13 +25,14 @@ import HelpOutlineIcon from "@mui/icons-material/HelpOutlined";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
-import { useGetProjectEpicsQuery, useGetProjectQuery } from "../store/api";
+import { useGetCardLevelsQuery, useGetProjectEpicsQuery, useGetProjectQuery } from "../store/api";
 import type { CardDto } from "../types";
-import { cardRef } from "../labels";
+import { cardRef, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
 import type { Measure } from "../reports";
 import MeasureToggle from "../components/MeasureToggle";
 import {
+  containerLevels,
   defaultDescending,
   epicAmounts,
   epicHealth,
@@ -61,9 +62,18 @@ export default function EpicsPage() {
   const navigate = useNavigate();
   const { data: project } = useGetProjectQuery(projectId);
   const { data, isLoading } = useGetProjectEpicsQuery(projectId);
+  const { data: hierarchyLevels = [] } = useGetCardLevelsQuery();
   const { t } = useTranslation();
 
   const epics = useMemo(() => data?.epics ?? [], [data]);
+  // Containers sit on levels (features, epics, ...). A filter is offered once they span more
+  // than one.
+  const levels = useMemo(() => containerLevels(epics), [epics]);
+  const levelName = (rank: number) => {
+    const level = hierarchyLevels.find((l) => l.rank === rank);
+    return level ? seededName(level.name, level.nameKey) : String(rank);
+  };
+  const [level, setLevel] = useState<number | "any">("any");
 
   const [measure, setMeasure] = useState<Measure>("points");
   const [search, setSearch] = useState("");
@@ -84,18 +94,19 @@ export default function EpicsPage() {
   };
 
   const options = useMemo<EpicBrowseOptions>(
-    () => ({ search, status, contents, sort, descending, overdueOnly }),
-    [search, status, contents, sort, descending, overdueOnly],
+    () => ({ search, status, contents, sort, descending, overdueOnly, level }),
+    [search, status, contents, sort, descending, overdueOnly, level],
   );
   const shown = useMemo(() => filterSortEpics(epics, options), [epics, options]);
   const health = useMemo(() => epicHealth(epics), [epics]);
 
-  const narrowed = search.trim() !== "" || status !== "open" || contents !== "any" || overdueOnly;
+  const narrowed = search.trim() !== "" || status !== "open" || contents !== "any" || overdueOnly || level !== "any";
   const clearFilters = () => {
     setSearch("");
     setStatus("open");
     setContents("any");
     setOverdueOnly(false);
+    setLevel("any");
   };
 
   const open = (id: number) => navigate(`/projects/${projectId}/epics/${id}`);
@@ -199,6 +210,23 @@ export default function EpicsPage() {
               <MenuItem value="work">{t("epics.contents.work")}</MenuItem>
               <MenuItem value="empty">{t("epics.contents.empty")}</MenuItem>
             </TextField>
+            {levels.length > 1 && (
+              <TextField
+                select
+                size="small"
+                label={t("epics.level.label")}
+                value={String(level)}
+                onChange={(e) => setLevel(e.target.value === "any" ? "any" : Number(e.target.value))}
+                sx={{ minWidth: 140 }}
+              >
+                <MenuItem value="any">{t("epics.level.any")}</MenuItem>
+                {levels.map((rank) => (
+                  <MenuItem key={rank} value={String(rank)}>
+                    {levelName(rank)}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
             <TextField
               select
               size="small"

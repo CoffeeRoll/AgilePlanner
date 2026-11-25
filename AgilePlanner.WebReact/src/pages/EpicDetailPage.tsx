@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link as RouterLink, Navigate, useParams } from "react-router-dom";
+import { Link as RouterLink, Navigate, useNavigate, useParams } from "react-router-dom";
 import { Alert, Box, Button, Chip, Divider, LinearProgress, Stack, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
@@ -19,9 +19,10 @@ import { completedAmount, type Measure } from "../reports";
 import CardEditorDialog from "../components/CardEditorDialog";
 import MeasureToggle from "../components/MeasureToggle";
 import UserAvatar from "../components/UserAvatar";
+import CardTypeChip from "../components/CardTypeChip";
 import WorkItemBrowser from "../components/WorkItemBrowser";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
-import { isEpicOverdue } from "../epicBrowse";
+import { childContainers, epicAmounts, isEpicOverdue } from "../epicBrowse";
 import { epicDates } from "../epicDates";
 
 /**
@@ -42,6 +43,7 @@ export default function EpicDetailPage() {
   const { data: cards = [], isLoading: cardsLoading } = useGetEpicItemsQuery({ projectId, epicId });
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
   const { t } = useTranslation();
+  const navigate = useNavigate();
 
   const [measure, setMeasure] = useState<Measure>("points");
   const [selected, setSelected] = useState<CardDto | null>(null);
@@ -83,9 +85,17 @@ export default function EpicDetailPage() {
     );
   }
 
-  const total = measure === "tasks" ? cards.length : cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
-  const done = completedAmount(cards, measure);
+  // A container's progress is the work under it at any depth, as the server counts it; the list
+  // below is only what sits straight in it. The no-container bucket has nothing nested to count.
+  const { done, total } = epic
+    ? epicAmounts(epic, measure)
+    : {
+        done: completedAmount(cards, measure),
+        total: measure === "tasks" ? cards.length : cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0),
+      };
   const pct = total > 0 ? (done / total) * 100 : 0;
+  const inside = epic ? childContainers(epicsResult?.epics ?? [], epic.id) : [];
+  const partOf = epic?.epicId != null ? epicsResult?.epics.find((e) => e.id === epic.epicId) : undefined;
 
   const byState = new Map<string, number>();
   for (const c of cards) byState.set(c.state, (byState.get(c.state) ?? 0) + 1);
@@ -178,6 +188,15 @@ export default function EpicDetailPage() {
         )}
       </Stack>
 
+      {partOf && (
+        <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
+          {t("epics.detail.partOf")}{" "}
+          <RouterLink to={`/projects/${projectId}/epics/${partOf.id}`}>
+            {cardRef(partOf)} · {partOf.title}
+          </RouterLink>
+        </Typography>
+      )}
+
       {epic?.description && (
         <Typography
           variant="body2"
@@ -238,6 +257,46 @@ export default function EpicDetailPage() {
       )}
 
       <Divider sx={{ my: 2 }} />
+
+      {inside.length > 0 && (
+        <Box sx={{ mb: 2 }}>
+          <Typography variant="subtitle2" sx={{ color: "text.secondary", mb: 1 }}>
+            {t("epics.detail.containers", { count: inside.length })}
+          </Typography>
+          <Stack spacing={0.75}>
+            {inside.map((child) => {
+              const amounts = epicAmounts(child, measure);
+              const share = amounts.total > 0 ? (amounts.done / amounts.total) * 100 : 0;
+              return (
+                <Stack
+                  key={child.id}
+                  direction="row"
+                  spacing={1}
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => navigate(`/projects/${projectId}/epics/${child.id}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") navigate(`/projects/${projectId}/epics/${child.id}`);
+                  }}
+                  sx={{ alignItems: "center", cursor: "pointer", "&:hover": { bgcolor: "action.hover" }, px: 1, py: 0.5, borderRadius: 1 }}
+                >
+                  <CardTypeChip card={child} />
+                  <Typography variant="caption" sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>
+                    {cardRef(child)}
+                  </Typography>
+                  <Typography variant="body2" sx={{ flexGrow: 1, overflowWrap: "anywhere" }}>
+                    {child.title}
+                  </Typography>
+                  <LinearProgress variant="determinate" value={share} sx={{ width: 120, height: 6, borderRadius: 3 }} />
+                  <Typography variant="caption" sx={{ color: "text.secondary", whiteSpace: "nowrap", minWidth: 64, textAlign: "right" }}>
+                    {t(measure === "tasks" ? "epics.detail.doneOfTasks" : "epics.detail.doneOfPoints", amounts)}
+                  </Typography>
+                </Stack>
+              );
+            })}
+          </Stack>
+        </Box>
+      )}
 
       <Typography
         variant="subtitle2"
