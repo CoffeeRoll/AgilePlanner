@@ -1,7 +1,8 @@
 # Card hierarchy: levels, containers and checklists
 
-> **Status:** Design - Not built. Builds on `CardTypes.md` (Implemented) and replaces its
-> containment model (D2, D5, D6) and its subtasks (Step 3). Everything else in that spec stands.
+> **Status:** Design - Not built; decisions H1-H6 confirmed. Builds on `CardTypes.md`
+> (Implemented) and replaces its containment model (D2, D5, D6) and its subtasks (Step 3).
+> Everything else in that spec stands.
 
 ## Summary
 
@@ -479,13 +480,16 @@ reason `CardTypes.md` gave in August. Phases 4 to 7 build on them and can be reo
 - **Keeping the program rules as program-only code.** They are the largest remaining group of named
   types, and the first thing a "Portfolio" level would break.
 
-## Decisions to confirm
+## Decisions
 
-| # | Decision | Recommendation |
-| --- | --- | --- |
-| H1 | Is the level ladder application-wide, or per program tree? | Application-wide. |
-| H2 | What happens to existing Feature cards? | Retire the old type and leave the cards as they are. |
-| H3 | Subtask detail beyond the title and done state stays on the archived card. Acceptable? | Yes. The data is pre-release, and the migration logs counts. |
-| H4 | Does planning a container move work out of the running sprint? | No. It stays and is listed. |
-| H5 | Seed Task and Story both, or only one? | Both, with per-project hiding for teams that use one. |
-| H6 | Can a checklist go on any card, or only on work? | Any card. |
+All six were confirmed as recommended, on 2026-11-25. The sections above already describe the
+confirmed choice; each row points at where.
+
+| # | Decision | Confirmed | Where |
+| --- | --- | --- | --- |
+| H1 | Is the level ladder application-wide, or per program tree? | Application-wide. | Levels |
+| H2 | What happens to existing Feature cards? | The old type is retired and its cards are left as they are. | Migration, step 2 |
+| H3 | Does subtask detail beyond the title and done state move to the checklist? | No. It stays on the archived subtask card, and the migration logs counts. | Migration, step 1 |
+| H4 | Does planning a container move work out of the running sprint? | No. That work stays and is listed. | Planning a container |
+| H5 | Seed Task and Story both, or only one? | Both, with per-project hiding for teams that use one. | Types that behave the same |
+| H6 | Can a checklist go on any card, or only on work? | Any card. | Checklists |
