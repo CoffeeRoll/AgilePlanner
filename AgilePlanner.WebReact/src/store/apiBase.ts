@@ -2,6 +2,7 @@ import { createApi, fetchBaseQuery, type BaseQueryFn } from "@reduxjs/toolkit/qu
 import type { FetchArgs, FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { clearSession, forceRefresh, getAccessToken } from "../auth";
 import { config } from "../config";
+import { CLIENT_ID_HEADER, clientId } from "../live/clientId";
 
 const rawBaseQuery = fetchBaseQuery({
   // apiUrl="" -> "/api/v1" (same-origin via the container's nginx proxy); full URL in dev.
@@ -9,6 +10,8 @@ const rawBaseQuery = fetchBaseQuery({
   prepareHeaders: async (headers) => {
     const token = await getAccessToken();
     if (token) headers.set("Authorization", `Bearer ${token}`);
+    // Names this tab, so the live notices its own writes cause can be told apart (Specs/SSE.md).
+    headers.set(CLIENT_ID_HEADER, clientId);
     return headers;
   },
 });
