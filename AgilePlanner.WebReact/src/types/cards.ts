@@ -91,12 +91,14 @@ export interface CardDto {
   sprintId?: number | null;
   number: number;
   projectKey: string;
+  /** The parent when it is in the same project (an older name for parentId; says nothing of its type). */
   epicId?: number | null;
   epicTitle?: string | null;
   epicColor?: string | null;
-  /** Subtask parent (a Task in the same project), if this card is a subtask. */
+  /** The container the card sits in, in its project or the program above. */
   parentId?: number | null;
   parentTitle?: string | null;
+  /** The parent when it is in the program above (an older name for parentId). */
   programEpicId?: number | null;
   programEpicTitle?: string | null;
   color?: string | null;
@@ -232,7 +234,7 @@ export interface CreateCardDto {
   swimlaneId?: number | null;
   sprintId?: number | null;
   epicId?: number | null;
-  /** Subtask parent (a Task in the same project), when creating a subtask. */
+  /** The container the card sits in, in its project or the program above. */
   parentId?: number | null;
   /** Parent Program Epic (required for epics in a project under a program). */
   programEpicId?: number | null;
@@ -255,8 +257,11 @@ export interface UpdateCardDto {
   columnId?: number | null;
   swimlaneId?: number | null;
   sprintId?: number | null;
+  /** The card's parent: the container it sits in, in its project or the program above. */
+  parentId?: number | null;
+  /** Older name for the parent, read by the server only when parentId is absent. */
   epicId?: number | null;
-  /** Parent Program Epic (required for epics in a project under a program). */
+  /** Older name for a parent in the program above, read only when parentId and epicId are absent. */
   programEpicId?: number | null;
   color?: string | null;
   /** Free-form labels. Full-replace; null or omitted clears them. */

@@ -25,9 +25,9 @@ export interface CardForm {
   assignee: string;
   /** A sprint id as text, or "" for the backlog. */
   sprint: string;
-  epic: CardOption | null;
+  /** The container the card sits in, in its project or the program above. */
+  parent: CardOption | null;
   storyPoints: string;
-  programEpicId: string;
   tags: string[];
   /** A duration as typed, e.g. "2h 30m". */
   allocated: string;
@@ -80,9 +80,8 @@ export function cardToForm(card: CardDto): CardForm {
     state: card.state,
     assignee: card.assignedUserId ?? "",
     sprint: text(card.sprintId),
-    epic: card.epicId != null ? { id: card.epicId, label: card.epicTitle ?? `#${card.epicId}` } : null,
+    parent: card.parentId != null ? { id: card.parentId, label: card.parentTitle ?? `#${card.parentId}` } : null,
     storyPoints: text(card.storyPoints),
-    programEpicId: text(card.programEpicId),
     tags: card.tags ?? [],
     allocated: formatMinutes(card.allocatedMinutes),
     spent: formatMinutes(card.spentMinutes),
@@ -107,10 +106,8 @@ export function formIsDirty(form: CardForm, card: CardDto): boolean {
     form.state !== saved.state ||
     form.assignee !== saved.assignee ||
     form.sprint !== saved.sprint ||
-    // An epic is in no epic, so a choice made before the type became Epic is not an edit.
-    (form.type !== CardType.Epic && (form.epic?.id ?? null) !== (card.epicId ?? null)) ||
+    (form.parent?.id ?? null) !== (card.parentId ?? null) ||
     form.storyPoints !== saved.storyPoints ||
-    form.programEpicId !== saved.programEpicId ||
     JSON.stringify(form.tags) !== JSON.stringify(saved.tags) ||
     // Durations compare by what they mean, so "90m" over a stored 1h 30m is not an edit.
     (parseDuration(form.allocated) ?? null) !== (card.allocatedMinutes ?? null) ||
@@ -125,8 +122,6 @@ export function formIsDirty(form: CardForm, card: CardDto): boolean {
 
 /** What the save needs that the form does not hold. */
 export interface SaveContext {
-  /** Whether the card can have a program epic, which depends on its project. */
-  showProgramEpic: boolean;
   /** The plugin fields the editor showed for this card's project. */
   cardFields: CardFieldContributorDto[];
 }
@@ -149,14 +144,15 @@ export function formToRequest(form: CardForm, card: CardDto, context: SaveContex
     columnId: card.columnId,
     swimlaneId: card.swimlaneId,
     sprintId: form.sprint ? Number(form.sprint) : null,
-    epicId: form.type === CardType.Epic ? null : form.epic?.id ?? null,
+    // The one parent. The older epicId and programEpicId are not sent: the server reads them only
+    // when parentId is absent, and a stale one here would put back a parent that was cleared.
+    parentId: form.parent?.id ?? null,
     // Only epics and milestones keep a color; converting to another type drops it, so the card
     // falls back to its type's.
     color: (isColorable(form.type) && form.color) || null,
     priority: form.priority === "" ? null : Number(form.priority),
     sortOrder: card.sortOrder,
     storyPoints: form.storyPoints === "" ? null : Number(form.storyPoints),
-    programEpicId: context.showProgramEpic && form.programEpicId ? Number(form.programEpicId) : null,
     tags: form.tags,
     // A duration that does not parse keeps the stored value rather than clearing it.
     allocatedMinutes: allocated === undefined ? card.allocatedMinutes ?? null : allocated,

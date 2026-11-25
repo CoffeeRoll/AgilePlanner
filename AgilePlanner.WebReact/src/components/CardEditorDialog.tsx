@@ -60,7 +60,7 @@ import {
   useGetCardTypesQuery,
   useLazyGetCardQuery,
   useGetCardFieldsQuery,
-  useGetProjectCardsQuery,
+  useGetProjectEpicsQuery,
   useGetMembersQuery,
   useGetSprintsQuery,
   useSearchCardsQuery,
@@ -68,6 +68,7 @@ import {
 } from "../store/api";
 import { CardType, ProjectType, SprintStatus, type CardDto, type CardLinkDto } from "../types";
 import { offeredTypes } from "../quickAdd";
+import { canParent, type ParentPlace } from "../hierarchy";
 import { cardPath, cardRef, cardTypeLabel, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
 import { projectFeatures } from "../features";
@@ -97,9 +98,8 @@ const BLANK_FORM: CardForm = {
   state: "New",
   assignee: "",
   sprint: "",
-  epic: null,
+  parent: null,
   storyPoints: "",
-  programEpicId: "",
   tags: [],
   allocated: "",
   spent: "",
@@ -355,11 +355,12 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const sprints = allSprints.filter((s) => s.status !== SprintStatus.Completed);
   // Plugin-contributed fields for this project, rendered generically below.
   const { data: cardFields = [] } = useGetCardFieldsQuery(active?.projectId ?? 0, { skip: !active || !full });
-  // A project under a program: its epics must be parented to one of the parent program's
-  // Program Epics (cardProject fetched above carries the parent link).
+  // The containers a card may sit in: its own project's, and those of the program above it, when
+  // it has one (cardProject carries the link). Each list is a project's containers only, which is
+  // short, so the picker filters them here rather than asking the server per keystroke.
   const programParentId = cardProject?.parentProjectId ?? 0;
-  const { data: parentProgramCards = [] } = useGetProjectCardsQuery(programParentId, { skip: !programParentId });
-  const programEpicOptions = parentProgramCards.filter((c) => c.type === CardType.ProgramEpic);
+  const { data: projectContainers } = useGetProjectEpicsQuery(active?.projectId ?? 0, { skip: !active });
+  const { data: programContainers } = useGetProjectEpicsQuery(programParentId, { skip: !programParentId });
 
   // The effective type list for this project (built-ins + inherited customs): what this project
   // can create, plus the card's own type when that is one it no longer offers (a retired type), so
@@ -386,7 +387,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
         [key]: typeof value === "function" ? (value as (prev: CardForm[K]) => CardForm[K])(f[key]) : value,
       }));
   const {
-    title, description, type, state, assignee, sprint, epic: epicSel, storyPoints, programEpicId, tags,
+    title, description, type, state, assignee, sprint, parent, storyPoints, tags,
     allocated, spent, pluginFields: pluginFieldValues, startDate, dueDate, color, priority,
   } = form;
   const setTitle = setField("title");
@@ -395,9 +396,8 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const setState = setField("state");
   const setAssignee = setField("assignee");
   const setSprint = setField("sprint");
-  const setEpicSel = setField("epic");
+  const setParent = setField("parent");
   const setStoryPoints = setField("storyPoints");
-  const setProgramEpicId = setField("programEpicId");
   const setTags = setField("tags");
   const setAllocated = setField("allocated");
   const setSpent = setField("spent");
@@ -409,7 +409,6 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const [descMode, setDescMode] = useState<"write" | "preview">("write");
   /** Which confirmation is pending, if any (see save). */
   const [confirming, setConfirming] = useState<"close" | "reopen" | null>(null);
-  const [epicSearch, setEpicSearch] = useState("");
   // The type + color pop-out anchored to the title chip.
   const [chipAnchor, setChipAnchor] = useState<HTMLElement | null>(null);
   const currentType = cardTypes.find((ct) => ct.type === type);
@@ -466,7 +465,6 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     // Descriptions with content open rendered (like requirement docs); empty ones open
     // ready to write.
     setDescMode((active.description ?? "").trim() && !readOnly ? "preview" : readOnly ? "preview" : "write");
-    setEpicSearch("");
     setNewComment("");
     setRelation("");
     setConfirmingDelete(false);
@@ -482,14 +480,9 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
     { skip: !card },
   );
 
-  // Server-side typeahead for the epic and link pickers - filtered and capped on the API,
-  // never the whole card table. When the input still shows the selected label, search with
-  // "" so reopening the dropdown lists the first matches instead of an over-specific query.
-  const epicTerm = useDebounced(epicSel && epicSearch === epicSel.label ? "" : epicSearch);
-  const { data: epicResults = [], isFetching: epicSearching } = useSearchCardsQuery(
-    { projectId: active?.projectId ?? 0, search: epicTerm, type: CardType.Epic },
-    { skip: !active || type === CardType.Epic || !features.epics },
-  );
+  // Server-side typeahead for the link picker - filtered and capped on the API, never the whole
+  // card table. When the input still shows the selected label, search with "" so reopening the
+  // dropdown lists the first matches instead of an over-specific query.
   const linkTerm = useDebounced(linkSel && linkSearch === linkSel.label ? "" : linkSearch);
   // Dependencies may cross projects: "all projects" searches every project the caller can
   // access (the server enforces visibility); refs like "AGP-42" disambiguate the results.
@@ -500,9 +493,20 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
 
   if (!card || !active) return null;
 
-  // Epics in a project under a program MAY carry a Program Epic parent; when set, the
-  // epic's dates are constrained to the parent's range (enforced server-side).
-  const showProgramEpic = type === CardType.Epic && programParentId > 0;
+  // The parents this card's type may have, by the one rule (hierarchy.ts): its own project's
+  // containers, then those of the program above. The current one stays listed even when the rule
+  // has changed under it, since what a container already holds is kept.
+  const childType = cardTypes.find((ct) => ct.type === type);
+  const typeOf = (c: CardDto) => cardTypes.find((ct) => ct.type === c.type);
+  const fits = (c: CardDto, place: ParentPlace) => {
+    const parentType = typeOf(c);
+    return c.id !== active.id && !!childType && !!parentType && canParent(childType, parentType, place);
+  };
+  const parentOptions: CardOption[] = [
+    ...(projectContainers?.epics ?? []).filter((c) => fits(c, "SameProject")),
+    ...(programContainers?.epics ?? []).filter((c) => fits(c, "ParentProgram")),
+  ].map(toCardOption);
+  if (parent && !parentOptions.some((o) => o.id === parent.id)) parentOptions.unshift(parent);
 
   // Comments and links save immediately, so only the form fields count as unsaved edits.
   const dirty = formIsDirty(form, loaded ?? active);
@@ -518,8 +522,6 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
 
   const requestClose = () => guard(onClose);
 
-  // Epics only (also guard client-side: the picker must never offer a non-epic parent).
-  const epicOptions = epicResults.filter((c) => c.id !== active.id && c.type === CardType.Epic).map(toCardOption);
   const linkOptions = linkResults
     .filter((c) => c.id !== active.id && !links.some((l) => l.sourceCardId === c.id || l.targetCardId === c.id))
     .map(toCardOption);
@@ -564,7 +566,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const sendSave = async () => {
     const saved = await updateCard({
       id: active.id,
-      body: formToRequest(form, loaded ?? active, { showProgramEpic, cardFields }),
+      body: formToRequest(form, loaded ?? active, { cardFields }),
     }).unwrap();
     // What was saved is now what the form was filled from, so a second save from an editor
     // that stays open is made over this one and not refused.
@@ -854,40 +856,20 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             );
           })()}
 
-          {/* Hidden when the project has epics off (programs always do - a program milestone
-              has no epics to link to). */}
-          {features.epics && type !== CardType.Epic && (
+          {/* The one parent: shown when there is a container this card may sit in, or it
+              already sits in one. A parent whose type sets its children's dates (a program epic)
+              holds this card's dates inside its own, enforced server-side. */}
+          {parentOptions.length > 0 && (
             <Autocomplete
-              options={epicOptions}
-              value={epicSel}
-              onChange={(_, v) => setEpicSel(v)}
-              inputValue={epicSearch}
-              onInputChange={(_, v) => setEpicSearch(v)}
-              filterOptions={(x) => x} // options are already filtered server-side
-              loading={epicSearching}
-              isOptionEqualToValue={(o, v) => o.id === v.id}
-              renderInput={(params) => <TextField {...params} label={t("cards.editor.epic")} placeholder={t("cards.editor.epicSearch")} />}
-            />
-          )}
-
-          {/* This project is under a program: its epics may roll up to a Program Epic.
-              When one is set, dates are constrained to its range (enforced server-side). */}
-          {showProgramEpic && (
-            <TextField
-              select
-              label={t("cards.editor.programEpic")}
-              value={programEpicId}
-              onChange={(e) => setProgramEpicId(e.target.value)}
+              options={parentOptions}
+              value={parent}
+              onChange={(_, v) => setParent(v)}
               disabled={readOnly}
-              helperText={t("cards.editor.programEpicHelp")}
-            >
-              <MenuItem value="">{t("common.none")}</MenuItem>
-              {programEpicOptions.map((pe) => (
-                <MenuItem key={pe.id} value={String(pe.id)}>
-                  {pe.projectKey}-{pe.number} · {pe.title}
-                </MenuItem>
-              ))}
-            </TextField>
+              isOptionEqualToValue={(o, v) => o.id === v.id}
+              renderInput={(params) => (
+                <TextField {...params} label={t("cards.editor.parent")} placeholder={t("cards.editor.parentSearch")} />
+              )}
+            />
           )}
 
           {/* Explicit generics because options is empty: MUI infers Value from it, and from an

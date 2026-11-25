@@ -19,10 +19,9 @@ const card: CardDto = {
   state: "In Progress",
   assignedUserId: "u-1",
   sprintId: 3,
-  epicId: 9,
-  epicTitle: "Accounts",
+  parentId: 9,
+  parentTitle: "Accounts",
   storyPoints: 5,
-  programEpicId: 11,
   allocatedMinutes: 150,
   spentMinutes: 30,
   pluginState: JSON.stringify({ triage: { severity: "high" } }),
@@ -51,7 +50,6 @@ const card: CardDto = {
 };
 
 const context: SaveContext = {
-  showProgramEpic: true,
   cardFields: [
     {
       provider: "triage",
@@ -70,9 +68,8 @@ const changed: { [K in keyof CardForm]: CardForm[K] } = {
   state: "Closed",
   assignee: "u-2",
   sprint: "4",
-  epic: { id: 12, label: "Billing" },
+  parent: { id: 12, label: "Billing" },
   storyPoints: "8",
-  programEpicId: "13",
   tags: ["auth", "urgent"],
   allocated: "3h",
   spent: "1h",
@@ -92,9 +89,8 @@ describe("cardForm", () => {
       state: "In Progress",
       assignee: "u-1",
       sprint: "3",
-      epic: { id: 9, label: "Accounts" },
+      parent: { id: 9, label: "Accounts" },
       storyPoints: "5",
-      programEpicId: "11",
       tags: ["auth"],
       allocated: "2h 30m",
       spent: "30m",
@@ -117,9 +113,8 @@ describe("cardForm", () => {
       type: card.type,
       state: card.state,
       sprintId: card.sprintId,
-      epicId: card.epicId,
+      parentId: card.parentId,
       storyPoints: card.storyPoints,
-      programEpicId: card.programEpicId,
       tags: card.tags,
       allocatedMinutes: card.allocatedMinutes,
       spentMinutes: card.spentMinutes,
@@ -136,7 +131,7 @@ describe("cardForm", () => {
   // either function fails here, by name.
   it.each(Object.keys(changed) as (keyof CardForm)[])("counts a change to %s, and saves it", (field) => {
     // Only epics and milestones keep a color, so a color is tried on an epic.
-    const base: CardDto = field === "color" ? { ...card, type: CardType.Epic, epicId: null } : card;
+    const base: CardDto = field === "color" ? { ...card, type: CardType.Epic, parentId: null } : card;
     const form = { ...cardToForm(base), [field]: changed[field] };
 
     expect(formIsDirty(form, base)).toBe(true);
@@ -165,11 +160,21 @@ describe("cardForm", () => {
     expect(formToRequest(unreadable, card, context).allocatedMinutes).toBe(150);
   });
 
-  it("drops an epic and a color the type cannot have", () => {
-    const epic = { ...cardToForm(card), type: CardType.Epic, epic: { id: 12, label: "Billing" } };
+  it("drops a color the type cannot have", () => {
     const task = { ...cardToForm(card), color: "#123456" };
 
-    expect(formToRequest(epic, card, context).epicId).toBeNull();
     expect(formToRequest(task, card, context).color).toBeNull();
+  });
+
+  /**
+   * A cleared parent must stay cleared. The server reads the older epicId and programEpicId only
+   * when parentId is absent, so sending a stale one would put the parent back.
+   */
+  it("sends only the one parent, never the older names for it", () => {
+    const cleared = formToRequest({ ...cardToForm(card), parent: null }, card, context);
+
+    expect(cleared.parentId).toBeNull();
+    expect(cleared.epicId).toBeUndefined();
+    expect(cleared.programEpicId).toBeUndefined();
   });
 });
