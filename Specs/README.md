@@ -50,6 +50,7 @@ The contract a third party integrates against. Start with PluginSdk, then Plugin
 | Spec | Status | What it covers |
 | --- | --- | --- |
 | [CardTypes](CardTypes.md) | Implemented | Card types as data: capabilities, custom types, subtasks, containment. |
+| [CardHierarchy](CardHierarchy.md) | Design | Levels of container types, plannable and nestable containers, one parent column, and checklists in place of subtasks. |
 | [Programs](Programs.md) | Implemented | Programs as a planning layer over projects. |
 | [ProjectIdentity](ProjectIdentity.md) | Implemented | Project keys, card refs, and renaming. |
 | [SprintsPage](SprintsPage.md) | Implemented | The sprint browse page. |
