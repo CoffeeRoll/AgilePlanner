@@ -70,9 +70,9 @@ public class ContainerRollupTests : IDisposable
         {
             ProjectId = projectId,
             CardTypeId = typeId,
-            EpicId = epicId,
+            ParentId = parentId ?? epicId,
             SprintId = sprintId,
-            ParentId = parentId,
+            
             StoryPoints = points,
             CompletedAt = done ? DateTime.UtcNow : null,
             IsDeleted = deleted,

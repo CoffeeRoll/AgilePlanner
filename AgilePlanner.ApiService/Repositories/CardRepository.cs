@@ -74,9 +74,7 @@ namespace AgilePlanner.ApiService.Repositories
         }
 
         /// <summary>
-        /// What counts as WORK inside an epic: types on the work level, and not markers. A card with
-        /// a ParentId is left out: the only cards that had one were subtasks, which belonged to their
-        /// parent rather than to its epic.
+        /// What counts as WORK inside a container: types on the work level, and not markers.
         /// </summary>
         /// <remarks>
         /// <para>
@@ -89,7 +87,7 @@ namespace AgilePlanner.ApiService.Repositories
         /// </para>
         /// </remarks>
         private IQueryable<Card> EpicWorkItems(long projectId) =>
-            Live.Where(c => c.ProjectId == projectId && c.ParentId == null
+            Live.Where(c => c.ProjectId == projectId
                 && _context.Set<CardTypeDefinition>().Any(t =>
                     t.Id == c.CardTypeId && t.LevelId == HierarchyLevel.WorkId && !t.TimelineMarker));
 
@@ -119,16 +117,16 @@ namespace AgilePlanner.ApiService.Repositories
         public async Task<IReadOnlyList<Card>> GetEpicItemsAsync(long projectId, long? epicId)
         {
             return await InOrder(EpicWorkItems(projectId)
-                .Where(c => epicId == null ? c.EpicId == null : c.EpicId == epicId))
+                .Where(c => epicId == null ? c.ParentId == null : c.ParentId == epicId))
                 .ToListAsync();
         }
 
         public async Task<IReadOnlyDictionary<long, ContainerCounts>> GetEpicRollupsAsync(long projectId)
         {
-            // The 0 key is the no-epic bucket, produced by the same grouping as the epic rows so the
-            // two can never disagree about the project's totals.
+            // The 0 key is the no-container bucket, produced by the same grouping as the container
+            // rows so the two can never disagree about the project's totals.
             var rows = await EpicWorkItems(projectId)
-                .GroupBy(c => c.EpicId ?? 0)
+                .GroupBy(c => c.ParentId ?? 0)
                 .Select(g => new
                 {
                     EpicId = g.Key,
@@ -189,20 +187,6 @@ namespace AgilePlanner.ApiService.Repositories
                 return [];
             }
             return await InOrder(Live.Where(c => projectIds.Contains(c.ProjectId))).ToListAsync();
-        }
-
-        public async Task<IReadOnlyList<Card>> GetByProgramEpicAsync(long programEpicId)
-        {
-            return await Live
-                .Where(c => c.ProgramEpicId == programEpicId)
-                .ToListAsync();
-        }
-
-        public async Task<IReadOnlyList<Card>> GetByEpicAsync(long epicId)
-        {
-            return await Live
-                .Where(c => c.EpicId == epicId)
-                .ToListAsync();
         }
 
         public async Task<IReadOnlyList<Card>> GetByParentAsync(long parentId) =>

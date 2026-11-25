@@ -872,26 +872,24 @@ public class TaskImportService(
     }
 
     /// <summary>
-    /// Parent and epic, once every card in the file has an id.
+    /// The parent, once every card in the file has an id: the row's <c>parent</c>, or else its
+    /// <c>epic</c>, the name a file from before one parent used for a container. A pair the
+    /// hierarchy does not allow is dropped, as a ref to outside the file is.
     /// </summary>
     private static void ApplyInternalReferences(
         Card card, PlannedItem item, ImportPlan plan, IReadOnlyDictionary<string, long> cardIdByRef)
     {
-        if (!string.IsNullOrWhiteSpace(item.Source.Epic)
-            && cardIdByRef.TryGetValue(item.Source.Epic!, out var epicId)
-            && plan.ByRef.TryGetValue(item.Source.Epic!, out var epic)
-            && epic.Type.Kind == CardTypeKind.Container
-            && item.Type.Kind != CardTypeKind.Container)
+        foreach (var named in new[] { item.Source.Parent, item.Source.Epic })
         {
-            card.EpicId = epicId;
-        }
-        if (!string.IsNullOrWhiteSpace(item.Source.Parent)
-            && cardIdByRef.TryGetValue(item.Source.Parent!, out var parentId)
-            && plan.ByRef.TryGetValue(item.Source.Parent!, out var parent)
-            && parentId != card.Id
-            && CardHierarchy.CanParent(item.Type, parent.Type))
-        {
-            card.ParentId = parentId;
+            if (!string.IsNullOrWhiteSpace(named)
+                && cardIdByRef.TryGetValue(named!, out var parentId)
+                && plan.ByRef.TryGetValue(named!, out var parent)
+                && parentId != card.Id
+                && CardHierarchy.CanParent(item.Type, parent.Type, ParentPlace.SameProject))
+            {
+                card.ParentId = parentId;
+                return;
+            }
         }
     }
 

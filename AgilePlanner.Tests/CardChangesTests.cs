@@ -95,20 +95,10 @@ public class CardChangesTests : IDisposable
             await s.AssignToSprintAsync(w.Task, SprintId);
             return w.Task;
         },
-        [nameof(ICardService.AssignToEpicAsync)] = async (s, w) =>
-        {
-            await s.AssignToEpicAsync(w.Task, w.Epic);
-            return w.Task;
-        },
         [nameof(ICardService.AssignToParentAsync)] = async (s, w) =>
         {
-            await s.AssignToParentAsync(w.Task, null);
+            await s.AssignToParentAsync(w.Task, w.Epic);
             return w.Task;
-        },
-        [nameof(ICardService.AssignToProgramEpicAsync)] = async (s, w) =>
-        {
-            await s.AssignToProgramEpicAsync(w.Epic, null);
-            return w.Epic;
         },
         [nameof(ICardService.RestoreAsync)] = async (s, w) =>
         {
@@ -302,7 +292,7 @@ public class CardChangesTests : IDisposable
             CardTypeId = (long)type,
             State = state,
             CompletedAt = state == WorkflowState.ClosedName ? DateTime.UtcNow : null,
-            EpicId = epicId,
+            ParentId = epicId,
             SprintId = sprintId,
             BoardId = columnId is null ? null : BoardId,
             ColumnId = columnId,

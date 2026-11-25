@@ -163,7 +163,7 @@ public class TaskExportService(
     }
 
     /// <summary>
-    /// An epic's work, plus the epic itself. Without the container the items' <c>epic</c>
+    /// A container's work, plus the container itself. Without the container the items' parent
     /// refs would all point outside the file and be dropped on the way in, which turns "export this
     /// epic" into "export a pile of tasks that used to belong to something".
     /// </summary>
@@ -370,15 +370,14 @@ public class TaskExportService(
         {
             item.Sprint = sprintName;
         }
-        // Parents and epics only when the other end is IN the file. A ref pointing outside it
-        // would be an id in disguise, and would resolve to nothing on the way in.
+        // The parent only when it is IN the file. A ref pointing outside it would be an id in
+        // disguise, and would resolve to nothing on the way in. It is written under both names:
+        // an older deployment reads a container from "epic" and only a subtask's task from
+        // "parent".
         if (card.ParentId is long parentId && refById.TryGetValue(parentId, out var parentRef))
         {
             item.Parent = parentRef;
-        }
-        if (card.EpicId is long epicId && refById.TryGetValue(epicId, out var epicRef))
-        {
-            item.Epic = epicRef;
+            item.Epic = parentRef;
         }
         if (options.Comments && comments.TryGetValue(card.Id, out var written))
         {

@@ -139,7 +139,7 @@ public class ChecklistCloseRuleTests : IDisposable
         var child = new Card
         {
             ProjectId = ProjectId, Number = 2, Title = "Last step", CardTypeId = (long)CardType.Task,
-            EpicId = container.Id, CreatedByName = "tester",
+            ParentId = container.Id, CreatedByName = "tester",
         };
         _db.Cards.Add(child);
         _db.SaveChanges();

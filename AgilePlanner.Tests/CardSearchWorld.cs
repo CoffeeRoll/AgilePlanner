@@ -293,7 +293,7 @@ internal static class CardSearchWorld
                 c.StoryPoints = 3;
                 c.Tags = ["regression"];
                 c.SprintId = 14;
-                c.EpicId = 1;
+                c.ParentId = 1;
                 c.DueDate = Day(10, 20);
                 c.State = "In progress";
                 c.Description = "Timeout after checkout";

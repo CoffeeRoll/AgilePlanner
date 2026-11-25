@@ -49,6 +49,7 @@ internal static class CardServiceHarness
             graph,
             new CardLinkRepository(db),
             types,
+            new CardParents(cards, types, graph),
             new AuditReader(db),
             changes,
             new PlannerTransaction(db),

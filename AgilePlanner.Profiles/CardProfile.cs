@@ -17,6 +17,9 @@ namespace AgilePlanner.Profiles
                 .ForMember(d => d.ChecklistDone, o => o.Ignore())
                 .ForMember(d => d.ChecklistTotal, o => o.Ignore())
                 .ForMember(d => d.ProjectKey, o => o.Ignore())
+                // The older names for the parent, worked out from where it is (CardService).
+                .ForMember(d => d.EpicId, o => o.Ignore())
+                .ForMember(d => d.ProgramEpicId, o => o.Ignore())
                 .ForMember(d => d.EpicTitle, o => o.Ignore())
                 .ForMember(d => d.EpicColor, o => o.Ignore())
                 .ForMember(d => d.ParentTitle, o => o.Ignore())
@@ -45,14 +48,23 @@ namespace AgilePlanner.Profiles
                 .ForMember(d => d.DeletedAt, o => o.Ignore());
             // Type is consumed by the CardTypeId expression above; source validation does not
             // follow a MapFrom onto a differently named member, so it is excused by hand.
+            // The parent is chosen and checked by CardService, from ParentId or its older names.
             CreateMap<CreateCardDto, Card>(MemberList.Source)
                 .ForMember(d => d.CardTypeId, o => o.MapFrom(s => (long)s.Type))
-                .ForSourceMember(s => s.Type, o => o.DoNotValidate());
+                .ForMember(d => d.ParentId, o => o.Ignore())
+                .ForSourceMember(s => s.Type, o => o.DoNotValidate())
+                .ForSourceMember(s => s.ParentId, o => o.DoNotValidate())
+                .ForSourceMember(s => s.EpicId, o => o.DoNotValidate())
+                .ForSourceMember(s => s.ProgramEpicId, o => o.DoNotValidate());
             // PluginFields is applied by CardService, which validates it against each plugin's
             // declared fields before writing - a straight copy here would bypass that.
             CreateMap<UpdateCardDto, Card>(MemberList.Source)
                 .ForMember(d => d.CardTypeId, o => o.MapFrom(s => (long)s.Type))
+                .ForMember(d => d.ParentId, o => o.Ignore())
                 .ForSourceMember(s => s.Type, o => o.DoNotValidate())
+                .ForSourceMember(s => s.ParentId, o => o.DoNotValidate())
+                .ForSourceMember(s => s.EpicId, o => o.DoNotValidate())
+                .ForSourceMember(s => s.ProgramEpicId, o => o.DoNotValidate())
                 .ForSourceMember(s => s.PluginFields, o => o.DoNotValidate())
                 // What the caller loaded, to be compared with the row. Never copied onto it.
                 .ForMember(d => d.Version, o => o.Ignore())

@@ -34,12 +34,16 @@ public class CardRefusalTests : IDisposable
     private Task<CardDto> AddAsync(CardType type) =>
         NewService().AddAsync(new CreateCardDto { ProjectId = ProjectId, Title = "Item", Type = (int)type }, "tester");
 
+    /// <summary>
+    /// The program epic's scope is programs: the rule is the type's setting, and names it.
+    /// </summary>
     [Fact]
-    public async Task A_Program_Epic_outside_a_program_is_refused()
+    public async Task A_program_scoped_type_outside_a_program_is_refused()
     {
         var refused = await Assert.ThrowsAsync<ApiErrorException>(() => AddAsync(CardType.ProgramEpic));
 
-        Assert.Equal("cards.programEpicOutsideProgram", refused.Error.Code);
+        Assert.Equal("cards.typeOnlyInPrograms", refused.Error.Code);
+        Assert.Equal("Program Epic", refused.Error.Args["type"]);
     }
 
     [Fact]

@@ -23,38 +23,42 @@ namespace AgilePlanner.Dtos.Planner
         public string ProjectKey { get; set; } = string.Empty;
 
         /// <summary>
-        /// Parent epic card id, if any.
+        /// The parent (enriched) when it is in the same project: an older name for
+        /// <see cref="ParentId"/>, from when only an epic could be a parent. Says nothing about
+        /// the parent's type.
         /// </summary>
         public long? EpicId { get; set; }
 
         /// <summary>
-        /// Parent epic title (enriched).
+        /// That parent's title (enriched).
         /// </summary>
         public string? EpicTitle { get; set; }
 
         /// <summary>
-        /// Parent epic color (enriched): the epic's own, else its type's. Null only when there is
-        /// no epic.
+        /// That parent's color (enriched): its own, else its type's. Null only when there is no
+        /// parent in the same project.
         /// </summary>
         public string? EpicColor { get; set; }
 
         /// <summary>
-        /// Parent card id for a subtask (a Task in the same project), if any.
+        /// The card's parent: the container it sits in, in this project or the program it sits
+        /// under. See Specs/CardHierarchy.md, "One parent".
         /// </summary>
         public long? ParentId { get; set; }
 
         /// <summary>
-        /// Parent card title (enriched), for a subtask.
+        /// The parent's title (enriched).
         /// </summary>
         public string? ParentTitle { get; set; }
 
         /// <summary>
-        /// Parent Program Epic card id (lives in the parent program), if any.
+        /// The parent (enriched) when it is in the parent program: an older name for
+        /// <see cref="ParentId"/>, from when only a Program Epic could be one there.
         /// </summary>
         public long? ProgramEpicId { get; set; }
 
         /// <summary>
-        /// Parent Program Epic title (enriched).
+        /// That parent's title (enriched).
         /// </summary>
         public string? ProgramEpicTitle { get; set; }
 

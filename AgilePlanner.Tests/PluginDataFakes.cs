@@ -163,7 +163,6 @@ internal sealed class FakeCardService : ICardService
     // Not reached by the plugin data surface.
     public Task<CardDto?> AssignToEpicAsync(long id, long? epicId) => throw new NotSupportedException();
     public Task<CardDto?> AssignToParentAsync(long id, long? parentId) => throw new NotSupportedException();
-    public Task<CardDto?> AssignToProgramEpicAsync(long id, long? programEpicId) => throw new NotSupportedException();
     public Task<IReadOnlyList<CardDto>> GetAssignedToAsync(Guid userId, IReadOnlyCollection<long> projectIds) => throw new NotSupportedException();
     public Task<IReadOnlyList<CardDto>> GetBacklogAsync(long projectId) => throw new NotSupportedException();
     public Task<IReadOnlyList<CardDto>> GetByBoardAsync(long boardId) => throw new NotSupportedException();
@@ -173,7 +172,7 @@ internal sealed class FakeCardService : ICardService
     public Task<IReadOnlyList<CardDto>> GetArchivedAsync(long projectId, bool deleted) => throw new NotSupportedException();
     public Task<long?> GetDeletedProjectIdAsync(long id) => throw new NotSupportedException();
     public Task<CardDto?> RestoreAsync(long id) => throw new NotSupportedException();
-    public Task<(long ProjectId, CardType? BuiltInType)?> GetProjectAndTypeAsync(long cardId) => throw new NotSupportedException();
+    public Task<(long ProjectId, CardTypeKind Kind)?> GetProjectAndKindAsync(long cardId) => throw new NotSupportedException();
     public Task<CardDto?> GetDtoByRefAsync(string projectKey, int number) => throw new NotSupportedException();
     public Task<CardDto?> MoveAsync(long id, MoveCardDto move) => throw new NotSupportedException();
     public Task<CardDto?> ReorderAsync(long id, ReorderCardDto dto) => throw new NotSupportedException();

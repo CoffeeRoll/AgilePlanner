@@ -351,7 +351,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         /// <item>
         /// Columns and lanes are removed outright, and a card can be (when its project does not
         /// archive). Whatever named the removed row stops naming anything, which every reader
-        /// already handles as a card with no column, no lane, no epic or no parent.
+        /// already handles as a card with no column, no lane or no parent.
         /// </item>
         /// </list>
         /// </remarks>
@@ -366,10 +366,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 b.HasOne<BoardColumn>().WithMany().HasForeignKey(c => c.ColumnId).OnDelete(DeleteBehavior.SetNull);
                 b.HasOne<Swimlane>().WithMany().HasForeignKey(c => c.SwimlaneId).OnDelete(DeleteBehavior.SetNull);
 
-                // Each of these names another card.
-                b.HasOne<Card>().WithMany().HasForeignKey(c => c.EpicId).OnDelete(DeleteBehavior.SetNull);
+                // The card's container.
                 b.HasOne<Card>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.SetNull);
-                b.HasOne<Card>().WithMany().HasForeignKey(c => c.ProgramEpicId).OnDelete(DeleteBehavior.SetNull);
             });
 
             // A checklist item belongs to its card, so it goes when the card is removed outright.
@@ -406,10 +404,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 // anything else.
                 b.HasIndex(c => new { c.ProjectId, c.Number }).IsUnique().HasDatabaseName(CardNumberIndex);
 
-                // The cards of one sprint, epic, program epic or parent.
+                // The cards of one sprint, and the cards in one container.
                 b.HasIndex(c => c.SprintId);
-                b.HasIndex(c => c.EpicId);
-                b.HasIndex(c => c.ProgramEpicId);
                 b.HasIndex(c => c.ParentId);
 
                 // A board's cards, and one cell of it (a column, or a column and a lane).

@@ -71,8 +71,7 @@ public class ArchiveRestoreTests : IDisposable
             IsDeleted = deleted,
             CompletedAt = closed ? new DateTime(2026, 3, 3, 0, 0, 0, DateTimeKind.Utc) : null,
             State = closed ? "Closed" : "New",
-            EpicId = epicId,
-            ParentId = parentId,
+            ParentId = parentId ?? epicId,
             SprintId = sprintId,
             ColumnId = columnId,
             Title = "card",
@@ -109,16 +108,18 @@ public class ArchiveRestoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Closed_work_means_completed_non_container_non_subtask()
+    public async Task Closed_work_means_completed_work_wherever_it_sits()
     {
         var closed = AddCard(closed: true);
         AddCard(); // open
         AddCard(closed: true, deleted: true); // closed AND deleted belongs to the deleted tab
-        AddCard(EpicType, closed: true); // a container is not "work"
+        var epic = AddCard(EpicType, closed: true); // a container is not "work"
         AddCard(MilestoneType, closed: true); // nor is a marker
-        AddCard(SubtaskType, closed: true, parentId: closed.Id); // rolls up to its parent
+        var inEpic = AddCard(closed: true, parentId: epic.Id); // work in a container is still work
 
-        Assert.Equal([closed.Id], (await Repo().GetClosedByProjectAsync(ProjectId)).Select(c => c.Id));
+        Assert.Equal(
+            new[] { closed.Id, inEpic.Id }.Order(),
+            (await Repo().GetClosedByProjectAsync(ProjectId)).Select(c => c.Id).Order());
     }
 
     [Fact]

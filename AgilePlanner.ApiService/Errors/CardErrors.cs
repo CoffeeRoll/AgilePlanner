@@ -5,29 +5,35 @@ using System.Globalization;
 namespace AgilePlanner.ApiService.Errors;
 
 /// <summary>
-/// What a card is refused for: program planning, sprints, and the subtask hierarchy.
+/// What a card is refused for: where its type may be created, sprints, the hierarchy, and the
+/// dates a container sets for what it holds.
 /// </summary>
 public static class CardErrors
 {
-    public static ApiError ProgramTypesOnly() => new(
-        "cards.programTypesOnly",
-        "Programs only plan Program Epics and Milestones.");
-
-    public static ApiError ProgramEpicOutsideProgram() => new(
-        "cards.programEpicOutsideProgram",
-        "Program Epics can only be created inside a program.");
-
-    public static ApiError ParentProgramEpicElsewhere(string program) => new(
-        "cards.parentProgramEpicElsewhere",
-        $"The parent Program Epic must belong to the parent program \"{program}\".",
-        ("program", program));
+    /// <summary>
+    /// A type whose scope is projects only, created in a program.
+    /// </summary>
+    public static ApiError TypeNotInPrograms(string type) => new(
+        "cards.typeNotInPrograms",
+        $"{type} items can't be created in a program.",
+        ("type", type));
 
     /// <summary>
-    /// Outside the parent Program Epic's range, either end of which may be open (null).
+    /// A type whose scope is programs only, created in a project.
     /// </summary>
-    public static ApiError OutsideProgramEpicDates(DateTime? start, DateTime? due) => new(
-        "cards.outsideProgramEpicDates",
-        $"Dates must fall within the parent Program Epic's range ({Day(start) ?? "open"} - {Day(due) ?? "open"}).",
+    public static ApiError TypeOnlyInPrograms(string type) => new(
+        "cards.typeOnlyInPrograms",
+        $"{type} items can only be created inside a program.",
+        ("type", type));
+
+    /// <summary>
+    /// Outside the range of a parent whose type holds its children to its dates. Either end of the
+    /// range may be open (null).
+    /// </summary>
+    public static ApiError OutsideParentDates(string parent, DateTime? start, DateTime? due) => new(
+        "cards.outsideParentDates",
+        $"Dates must fall within the dates of its parent, {parent}: {Day(start) ?? "open"} - {Day(due) ?? "open"}.",
+        ("parent", parent),
         ("start", Day(start)),
         ("due", Day(due)));
 
@@ -63,21 +69,24 @@ public static class CardErrors
 
     public static ApiError ParentInAnotherProject() => new(
         "cards.parentInAnotherProject",
-        "The parent must be a card in the same project.");
+        "The parent must be in this project, or in the program it sits under.");
 
+    /// <summary>
+    /// A parent asked for by id that is not there: removed, or archived.
+    /// </summary>
+    public static ApiError ParentNotFound() => new(
+        "cards.parentNotFound",
+        "That parent is no longer there.");
+
+    /// <summary>
+    /// A pair the hierarchy does not allow: the parent's level is not above the child's, or its
+    /// type holds only other types.
+    /// </summary>
     public static ApiError CannotParent(string child, string parent) => new(
         "cards.cannotParent",
-        $"A {child} can't be a subtask of a {parent}.",
+        $"A {child} can't go under a {parent}.",
         ("child", child),
         ("parent", parent));
-
-    public static ApiError OnlyEpicsJoinProgramEpics() => new(
-        "cards.onlyEpicsJoinProgramEpics",
-        "Only epics can be assigned to a Program Epic.");
-
-    public static ApiError ProgramEpicOutsideParentProgram() => new(
-        "cards.programEpicOutsideParentProgram",
-        "The Program Epic must belong to the project's parent program.");
 
     /// <summary>
     /// A calendar day as an ISO date, which is what the web client's <c>day</c> formatter reads.

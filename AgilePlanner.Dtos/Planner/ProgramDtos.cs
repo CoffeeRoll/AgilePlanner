@@ -68,9 +68,25 @@ namespace AgilePlanner.Dtos.Planner
         public DateTime? DueDate { get; set; }
 
         /// <summary>
-        /// Parent ProgramEpic card id (for grouping under this program's epics).
+        /// The card's parent, wherever it is.
+        /// </summary>
+        public long? ParentId { get; set; }
+
+        /// <summary>
+        /// The parent when it is in another project (the program above), for grouping a child
+        /// project's container under this program's: an older name for <see cref="ParentId"/>.
         /// </summary>
         public long? ProgramEpicId { get; set; }
+
+        /// <summary>
+        /// A single-date marker rather than a bar.
+        /// </summary>
+        public bool TimelineMarker { get; set; }
+
+        /// <summary>
+        /// The rank of the level the card's type sits on; null for a marker.
+        /// </summary>
+        public int? LevelRank { get; set; }
 
         /// <summary>
         /// Task-based progress: completed/total tasks under this epic (rolled up

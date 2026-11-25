@@ -53,10 +53,8 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
     /// each one's cards to draw one.
     /// </summary>
     /// <remarks>
-    /// <b>Direct membership only.</b> A subtask is not counted toward its parent's sprint or epic:
-    /// subtasks carry neither (see <c>CardSubtasks</c>, which creates them with a parent and nothing
-    /// else), and their parent is the card that holds the membership and usually the estimate.
-    /// Counting both would double-count an estimated parent against its own breakdown.
+    /// Work only: a container's own estimate is not counted, so planning a feature into a sprint
+    /// never counts the feature and its stories twice.
     /// </remarks>
     public readonly record struct ContainerCounts(int ItemCount, int DoneItemCount, int TotalPoints, int DonePoints)
     {
@@ -138,15 +136,7 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<Card?> GetByProjectAndNumberAsync(long projectId, int number);
         Task<IReadOnlyList<Card>> GetByProjectsAsync(IReadOnlyCollection<long> projectIds);
         /// <summary>
-        /// Cards (any project) whose ProgramEpicId points at the given ProgramEpic.
-        /// </summary>
-        Task<IReadOnlyList<Card>> GetByProgramEpicAsync(long programEpicId);
-        /// <summary>
-        /// An epic's child cards (same project) - its EpicId members.
-        /// </summary>
-        Task<IReadOnlyList<Card>> GetByEpicAsync(long epicId);
-        /// <summary>
-        /// A card's subtasks - its ParentId children (same project), sorted.
+        /// The cards directly under a container, in any project, sorted.
         /// </summary>
         Task<IReadOnlyList<Card>> GetByParentAsync(long parentId);
         Task<IReadOnlyList<Card>> GetBySprintAsync(long sprintId);

@@ -1,32 +1,55 @@
-﻿using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
+using System.Linq;
 
 namespace AgilePlanner.ApiService.Services;
 
 /// <summary>
-/// The pure legality rule for the work-item parent hierarchy (<see cref="Card.ParentId"/>):
-/// which types may be a subtask parent, and of what. Kept separate from the DB orchestration in
-/// <see cref="CardService"/> so it can be unit-tested. See Specs/CardTypes.md (D2/D6).
+/// Which card types may hold which: the one rule for <see cref="Card.ParentId"/>, kept apart from
+/// the database work in <see cref="CardParents"/> so it can be tested on its own. See
+/// Specs/CardHierarchy.md, "One parent".
 /// </summary>
+/// <remarks>
+/// <para>
+/// No parent chain can loop back on itself. Inside a project every step up raises the level's rank,
+/// so a chain cannot return to where it started. Across projects a parent is only ever in the
+/// parent program, and the program tree has no loops, so a chain can go up it but never down.
+/// </para>
+/// <para>
+/// Across a program boundary the parent may be on the same level as the child: a program epic in a
+/// child program sits under one in its parent program, both on the Program Epic level.
+/// </para>
+/// </remarks>
 public static class CardHierarchy
 {
     /// <summary>
-    /// Whether <paramref name="child"/> may be parented (as a subtask) under
-    /// <paramref name="parent"/>. The parent must be a <b>schedulable container</b> - i.e. a
-    /// work item that can hold children (a Task) - which is what keeps subtasks off epics and
-    /// markers (they aren't schedulable, so epic membership stays on EpicId). Level-monotonic:
-    /// the child must sit strictly below the parent, so a task can't be a subtask of a task.
+    /// Whether a card of type <paramref name="child"/> may sit under a card of type
+    /// <paramref name="parent"/> that is at <paramref name="place"/>.
     /// </summary>
-    public static bool CanParent(CardTypeInfo child, CardTypeInfo parent)
+    public static bool CanParent(CardTypeInfo child, CardTypeInfo parent, ParentPlace place)
     {
-        if (!parent.CanContainChildren || !parent.Schedulable)
+        // Work holds a checklist, not cards, and a marker holds nothing.
+        if (parent.Kind != CardTypeKind.Container || parent.Level is not int parentRank)
         {
             return false;
         }
-        // Markers have no level and never participate in the hierarchy.
-        if (child.Level is not int childLevel || parent.Level is not int parentLevel)
+        if (parent.AllowedChildTypeIds.Count > 0 && !parent.AllowedChildTypeIds.Contains(child.Id))
         {
             return false;
         }
-        return childLevel < parentLevel;
+
+        // A marker may mark a container's work, in its own project. It counts as nothing there.
+        if (child.Kind == CardTypeKind.Marker)
+        {
+            return place == ParentPlace.SameProject;
+        }
+        var childRank = child.Level!.Value;
+
+        return place switch
+        {
+            ParentPlace.SameProject => parentRank > childRank,
+            ParentPlace.ParentProgram =>
+                parent.Scope is CardTypeScope.Program or CardTypeScope.Both && parentRank >= childRank,
+            _ => false,
+        };
     }
 }

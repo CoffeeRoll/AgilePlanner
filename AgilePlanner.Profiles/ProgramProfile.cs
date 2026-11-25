@@ -20,6 +20,9 @@ namespace AgilePlanner.Profiles
                 // card's children are worked out across the whole program, by the service.
                 .ForMember(d => d.ProjectKey, o => o.Ignore())
                 .ForMember(d => d.TypeColor, o => o.Ignore())
+                .ForMember(d => d.TimelineMarker, o => o.Ignore())
+                .ForMember(d => d.LevelRank, o => o.Ignore())
+                .ForMember(d => d.ProgramEpicId, o => o.Ignore())
                 .ForMember(d => d.DoneTasks, o => o.Ignore())
                 .ForMember(d => d.TotalTasks, o => o.Ignore());
         }

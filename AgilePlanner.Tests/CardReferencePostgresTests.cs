@@ -69,17 +69,15 @@ public class CardReferencePostgresTests
     }
 
     /// <summary>
-    /// A project that does not archive removes a card outright. What named it as an epic, a
-    /// parent or a program epic is left naming nothing, not a card that is gone.
+    /// A project that does not archive removes a card outright. What named it as its parent is
+    /// left naming nothing, not a card that is gone.
     /// </summary>
     [Fact]
     public async Task Removing_a_card_outright_leaves_the_cards_that_named_it_without_it()
     {
         await using var database = await SeededAsync();
         var namedId = await AddAsync(database, Card(c => c.CardTypeId = (long)CardType.Epic));
-        var byEpic = await AddAsync(database, Card(c => c.EpicId = namedId));
         var byParent = await AddAsync(database, Card(c => c.ParentId = namedId));
-        var byProgramEpic = await AddAsync(database, Card(c => c.ProgramEpicId = namedId));
 
         await using (var db = database.NewContext())
         {
@@ -87,9 +85,7 @@ public class CardReferencePostgresTests
             await repository.HardDeleteAsync((await repository.GetByIdAsync(namedId))!);
         }
 
-        Assert.Null((await ReadAsync(database, byEpic)).EpicId);
         Assert.Null((await ReadAsync(database, byParent)).ParentId);
-        Assert.Null((await ReadAsync(database, byProgramEpic)).ProgramEpicId);
     }
 
     [Fact]
@@ -102,9 +98,7 @@ public class CardReferencePostgresTests
         await RefusedAsync(database, Card(c => c.ColumnId = Missing));
         await RefusedAsync(database, Card(c => c.SwimlaneId = Missing));
         await RefusedAsync(database, Card(c => c.SprintId = Missing));
-        await RefusedAsync(database, Card(c => c.EpicId = Missing));
         await RefusedAsync(database, Card(c => c.ParentId = Missing));
-        await RefusedAsync(database, Card(c => c.ProgramEpicId = Missing));
     }
 
     [Fact]
@@ -167,7 +161,6 @@ public class CardReferencePostgresTests
             c.ColumnId = ColumnId;
             c.SwimlaneId = LaneId;
             c.SprintId = SprintId;
-            c.EpicId = 1;
         });
         sound.Id = 2;
         var dangling = Card(c =>
@@ -176,25 +169,27 @@ public class CardReferencePostgresTests
             c.ColumnId = Missing;
             c.SwimlaneId = Missing;
             c.SprintId = Missing;
-            c.EpicId = Missing;
             c.ParentId = Missing;
-            c.ProgramEpicId = Missing;
         });
         dangling.Id = 3;
         db.Cards.AddRange(epic, sound, dangling);
         await db.SaveChangesAsync(Cancel);
+        // The epic and program epic columns of the time, which the model no longer has.
+        await db.Database.ExecuteSqlAsync($"UPDATE \"Cards\" SET \"EpicId\" = 1 WHERE \"Id\" = 2", Cancel);
+        await db.Database.ExecuteSqlAsync(
+            $"UPDATE \"Cards\" SET \"EpicId\" = {Missing}, \"ProgramEpicId\" = {Missing} WHERE \"Id\" = 3", Cancel);
 
         await migrator.MigrateAsync(cancellationToken: Cancel);
 
+        // The sound card's epic became its parent, later on the way up.
         var kept = await ReadAsync(database, 2);
         Assert.Equal(
             (BoardId, ColumnId, LaneId, SprintId, 1L),
-            (kept.BoardId, kept.ColumnId, kept.SwimlaneId, kept.SprintId, kept.EpicId));
+            (kept.BoardId, kept.ColumnId, kept.SwimlaneId, kept.SprintId, kept.ParentId));
         var cleared = await ReadAsync(database, 3);
         Assert.Equal(
-            (null, null, null, null, null, null, null),
-            (cleared.BoardId, cleared.ColumnId, cleared.SwimlaneId, cleared.SprintId,
-                cleared.EpicId, cleared.ParentId, cleared.ProgramEpicId));
+            (null, null, null, null, null),
+            (cleared.BoardId, cleared.ColumnId, cleared.SwimlaneId, cleared.SprintId, cleared.ParentId));
     }
 
     private static async Task<long> AddAsync(PostgresTestDatabase database, Card card)

@@ -206,8 +206,8 @@ public sealed class CardChanges(
     }
 
     /// <summary>
-    /// Completion rollup: a container type (epic / program epic) closes when ALL its children are
-    /// closed, and reopens when any child reopens. Answers "all the epic's work is done but the
+    /// Completion rollup: a container type closes when ALL its children are closed, and reopens
+    /// when any child reopens. Answers "all the epic's work is done but the
     /// epic did nothing". Only types flagged <c>RollUpCompletion</c> auto-close; an empty
     /// container never does.
     /// </summary>
@@ -219,11 +219,16 @@ public sealed class CardChanges(
             return;
         }
 
-        // Children hang off different columns: epics own EpicId members, program epics own
-        // ProgramEpicId members.
-        var children = container.BuiltInType == CardType.ProgramEpic
-            ? await _cards.GetByProgramEpicAsync(container.Id)
-            : await _cards.GetByEpicAsync(container.Id);
+        // Everything under it, in any project, except markers: a marker notes a date in a
+        // container's work and is not part of it.
+        var children = new List<Card>();
+        foreach (var child in await _cards.GetByParentAsync(container.Id))
+        {
+            if (!await _cardTypes.IsMarkerAsync(child.CardTypeId))
+            {
+                children.Add(child);
+            }
+        }
         if (children.Count == 0)
         {
             return;

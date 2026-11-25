@@ -6988,6 +6988,7 @@
               "integer",
               "string"
             ],
+            "description": "The older name for long? CreateCardDto.ParentId, from when only an epic could be a parent.",
             "format": "int64"
           },
           "parentId": {
@@ -6997,7 +6998,7 @@
               "integer",
               "string"
             ],
-            "description": "Parent card for a subtask (a Task in the same project); validated server-side.",
+            "description": "The card's parent: the container it sits in, in this project or the program it sits\r\nunder; validated server-side. Null for none, in which case long? CreateCardDto.EpicId and then\r\nlong? CreateCardDto.ProgramEpicId are read instead.",
             "format": "int64"
           },
           "programEpicId": {
@@ -7007,7 +7008,7 @@
               "integer",
               "string"
             ],
-            "description": "Parent Program Epic (a ProgramEpic card in the project's parent program).",
+            "description": "The older name for long? CreateCardDto.ParentId when the parent was a Program Epic in the\r\nparent program.",
             "format": "int64"
           },
           "color": {
@@ -8553,6 +8554,16 @@
             ],
             "format": "int64"
           },
+          "parentId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The card's parent: the container it sits in, in this project or the program it sits\r\nunder. Null for none, in which case long? UpdateCardDto.EpicId and then\r\nlong? UpdateCardDto.ProgramEpicId are read instead, for a client that still sends those.",
+            "format": "int64"
+          },
           "epicId": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -8560,6 +8571,7 @@
               "integer",
               "string"
             ],
+            "description": "The older name for long? UpdateCardDto.ParentId, from when only an epic could be a parent.",
             "format": "int64"
           },
           "programEpicId": {
@@ -8569,7 +8581,7 @@
               "integer",
               "string"
             ],
-            "description": "Parent Program Epic (a ProgramEpic card in the project's parent program).\r\nRequired for Epics in projects under a program (forward-only enforcement).",
+            "description": "The older name for long? UpdateCardDto.ParentId when the parent was a Program Epic in the\r\nparent program.",
             "format": "int64"
           },
           "color": {

@@ -414,9 +414,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<DateTime?>("DueDate")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<long?>("EpicId")
-                        .HasColumnType("bigint");
-
                     b.Property<bool>("IsBlocked")
                         .HasColumnType("boolean");
 
@@ -436,9 +433,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .HasColumnType("jsonb");
 
                     b.Property<long?>("Priority")
-                        .HasColumnType("bigint");
-
-                    b.Property<long?>("ProgramEpicId")
                         .HasColumnType("bigint");
 
                     b.Property<long>("ProjectId")
@@ -490,11 +484,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasIndex("CardTypeId");
 
-                    b.HasIndex("EpicId");
-
                     b.HasIndex("ParentId");
-
-                    b.HasIndex("ProgramEpicId");
 
                     b.HasIndex("SprintId");
 
@@ -1495,17 +1485,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", null)
                         .WithMany()
-                        .HasForeignKey("EpicId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", null)
-                        .WithMany()
                         .HasForeignKey("ParentId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", null)
-                        .WithMany()
-                        .HasForeignKey("ProgramEpicId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", null)
