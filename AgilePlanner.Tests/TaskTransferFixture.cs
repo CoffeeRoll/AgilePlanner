@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.LiveNotices;
 using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
@@ -253,7 +254,8 @@ internal sealed class TaskTransferFixture : IDisposable
     internal static TaskImportService ImportOn(
         ApplicationDbContext db,
         IReadOnlyList<ICardFieldContributor>? contributors = null,
-        ISprintScopeEventRepository? scopeEvents = null) => new(
+        ISprintScopeEventRepository? scopeEvents = null,
+        LiveNoticeBuffer? notices = null) => new(
         new CardRepository(db),
         new ProjectRepository(db),
         new SprintRepository(db),
@@ -272,6 +274,7 @@ internal sealed class TaskTransferFixture : IDisposable
             new ProjectGraphCache(new ProjectRepository(db)),
             TestMapper.Instance),
         new PluginStateCatalog(contributors ?? [], new PluginGate(db)),
+        notices ?? TestNotices.Buffer(),
         TestMapper.Instance,
         NullLogger<TaskImportService>.Instance);
 

@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Repositories;
+﻿using AgilePlanner.ApiService.LiveNotices;
+using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
 using AgilePlanner.ApiService.Services.Interfaces;
@@ -21,6 +22,7 @@ public class SprintService(
     CardChanges _cardChanges,
     PlannerTransaction _transaction,
     EntityLifecycle _lifecycle,
+    LiveNoticeBuffer _notices,
     IChangeOrigin _origin,
     IMapper _mapper,
     ILogger<SprintService> _logger) : ISprintService
@@ -143,6 +145,7 @@ public class SprintService(
 
         sprint = await _sprintRepository.AddAsync(sprint);
         _logger.LogInformation("Created sprint {SprintId} in project {ProjectId}", sprint.Id, sprint.ProjectId);
+        Notify(sprint, "created");
         return _mapper.Map<SprintDto>(sprint);
     }
 
@@ -162,6 +165,7 @@ public class SprintService(
         sprint.UpdatedAt = DateTime.UtcNow;
 
         sprint = await _sprintRepository.UpdateAsync(sprint);
+        Notify(sprint, "updated");
         return _mapper.Map<SprintDto>(sprint);
     }
 
@@ -191,5 +195,26 @@ public class SprintService(
         return _mapper.Map<SprintDto>(sprint);
     }
 
-    public Task<bool> DeleteAsync(long id) => _sprintRepository.DeleteAsync(id);
+    public async Task<bool> DeleteAsync(long id)
+    {
+        var sprint = await _sprintRepository.GetByIdAsync(id);
+        if (sprint is null || !await _sprintRepository.DeleteAsync(id))
+        {
+            return false;
+        }
+        Notify(sprint, "deleted");
+        return true;
+    }
+
+    /// <summary>
+    /// Tells the pages open on the sprint's project. Starting and completing a sprint need no call
+    /// here: they raise lifecycle events, which do it.
+    /// </summary>
+    private void Notify(Sprint sprint, string action) =>
+        _notices.Add(sprint.ProjectId, new LiveNotice
+        {
+            Kind = LiveNoticeKinds.Sprint,
+            Id = sprint.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Action = action,
+        });
 }

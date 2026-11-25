@@ -1,4 +1,5 @@
 ﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.LiveNotices;
 using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
@@ -44,6 +45,7 @@ public class TaskImportService(
     IResourceRepository _resources,
     ICardTypeCatalog _cardTypes,
     PluginStateCatalog _pluginState,
+    LiveNoticeBuffer _notices,
     IMapper _mapper,
     ILogger<TaskImportService> _logger) : ITaskImportService
 {
@@ -181,6 +183,14 @@ public class TaskImportService(
         await AddLinksAsync(plan, cardIdByRef);
         await AddResourcesAsync(plan, project.Key, importedBy);
         await RecordSprintScopeAsync(plan);
+
+        // One notice for the whole file rather than one per card: a page reloads its cards either
+        // way. A sprint notice too, when the file brought sprints with it.
+        _notices.Add(project.Id, new LiveNotice { Kind = LiveNoticeKinds.Card, Action = "imported" });
+        if (sprintIdByName.Count > 0)
+        {
+            _notices.Add(project.Id, new LiveNotice { Kind = LiveNoticeKinds.Sprint, Action = "imported" });
+        }
 
         _logger.LogInformation(
             "Imported {Created} created, {Replaced} replaced and {Joined} joined items into project {ProjectId}",
