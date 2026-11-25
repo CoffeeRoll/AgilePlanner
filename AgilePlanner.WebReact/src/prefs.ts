@@ -36,6 +36,11 @@ export const prefKeys = {
   /** "configured" | "assignee" - board lane mode, per board. */
   boardLanes: (boardId: number) => `agileplanner.board.lanes.${boardId}`,
   /**
+   * "1" | "0" - the board shows other people's changes as they happen (Specs/SSE.md). One choice
+   * for every board in this browser; on unless turned off.
+   */
+  boardLive: "agileplanner.board.live",
+  /**
    * The card type this user last created in a project, seeding the quick-add picker
    * (Specs/QuickAdd.md D3). Per project because projects define their own custom types, so a
    * single global memory would keep offering one that does not exist where you are standing.
