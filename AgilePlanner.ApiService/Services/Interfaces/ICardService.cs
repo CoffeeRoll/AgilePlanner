@@ -17,7 +17,6 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<bool> DeleteAsync(long id);
         Task<IReadOnlyList<CardDto>> GetAssignedToAsync(Guid userId, IReadOnlyCollection<long> projectIds);
         Task<IReadOnlyList<CardDto>> GetBacklogAsync(long projectId);
-        Task<IReadOnlyList<CardDto>> GetByParentAsync(long parentId);
         Task<CardDto?> SetStateAsync(long id, string state);
         Task<IReadOnlyList<CardDto>> GetByBoardAsync(long boardId);
         Task<IReadOnlyList<CardDto>> GetByProjectAsync(long projectId);

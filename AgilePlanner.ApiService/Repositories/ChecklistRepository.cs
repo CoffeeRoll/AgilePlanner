@@ -61,6 +61,16 @@ namespace AgilePlanner.ApiService.Repositories
             await _context.SaveChangesAsync();
         }
 
+        public async Task RemoveForCardsAsync(IReadOnlyCollection<long> cardIds)
+        {
+            if (cardIds.Count == 0)
+            {
+                return;
+            }
+            _dbSet.RemoveRange(await _dbSet.Where(i => cardIds.Contains(i.CardId)).ToListAsync());
+            await _context.SaveChangesAsync();
+        }
+
         public async Task SaveAsync(IReadOnlyCollection<CardChecklistItem> items)
         {
             _dbSet.UpdateRange(items);

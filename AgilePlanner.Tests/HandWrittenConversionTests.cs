@@ -106,6 +106,7 @@ public class HandWrittenConversionTests
         ["TaskExportService: ExportOriginDto"] = ExportDocument,
         ["TaskExportService: ExportWorkflowStateDto"] = ExportDocument,
         ["TaskImportService: ExportDefinitionsDto"] = ExportDocument,
+        ["TaskImportService: ExportChecklistItemDto"] = ExportDocument,
 
         ["SearchValueSuggester: SearchValueDto"] = Suggestion,
 

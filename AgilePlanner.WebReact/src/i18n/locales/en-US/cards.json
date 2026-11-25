@@ -170,12 +170,6 @@
     "closeBlocked_one": "Finish the checklist to close this card: {{count}} item is open.",
     "closeBlocked_other": "Finish the checklist to close this card: {{count}} items are open."
   },
-  "subtasks": {
-    "title": "Subtasks",
-    "done": "{{done}}/{{total}} done",
-    "delete": "Delete subtask",
-    "placeholder": "Add a subtask"
-  },
   "detail": {
     "notFound": "This item couldn't be loaded - it may not exist, or you may not have access."
   },

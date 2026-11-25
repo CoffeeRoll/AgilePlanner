@@ -1204,30 +1204,6 @@
         }
       }
     },
-    "/api/v1/cards/{id}/subtasks": {
-      "get": {
-        "tags": [
-          "Cards"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/api/v1/cards/{id}/state": {
       "put": {
         "tags": [
@@ -7512,6 +7488,17 @@
           }
         }
       },
+      "ExportChecklistItemDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
       "ExportCommentDto": {
         "type": "object",
         "properties": {
@@ -8211,7 +8198,7 @@
             "type": "string"
           }
         },
-        "description": "Sets only a card's workflow state - the narrow state-only update (used to check a\r\nsubtask off without a full-replace update)."
+        "description": "Sets only a card's workflow state - the narrow state-only update, which leaves every other\r\nfield as it is."
       },
       "SetPluginEnabledDto": {
         "type": "object",
@@ -8433,6 +8420,13 @@
             "items": {
               "$ref": "#/components/schemas/ExportCommentDto"
             }
+          },
+          "checklist": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportChecklistItemDto"
+            },
+            "description": "The card's checklist, in order. Full mode only."
           },
           "links": {
             "type": "array",

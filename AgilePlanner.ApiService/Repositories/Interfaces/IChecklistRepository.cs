@@ -42,5 +42,11 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task SaveAsync(IReadOnlyCollection<CardChecklistItem> items);
 
         Task<bool> DeleteAsync(long id);
+
+        /// <summary>
+        /// Removes every item of the given cards' checklists, in one save (an import that
+        /// replaces them).
+        /// </summary>
+        Task RemoveForCardsAsync(IReadOnlyCollection<long> cardIds);
     }
 }

@@ -34,6 +34,7 @@ namespace AgilePlanner.Profiles
                 .ForMember(d => d.Sprint, o => o.Ignore())
                 // Fetched per card, and only in full mode.
                 .ForMember(d => d.Comments, o => o.Ignore())
+                .ForMember(d => d.Checklist, o => o.Ignore())
                 .ForMember(d => d.Resources, o => o.Ignore())
                 // Read out of the card's JSON document by the service; the stored shape and the
                 // exported one are different types with the same meaning.
@@ -43,6 +44,10 @@ namespace AgilePlanner.Profiles
             // user reference the target could resolve.
             CreateMap<CardComment, ExportCommentDto>()
                 .ForMember(d => d.Author, o => o.MapFrom(c => c.CreatedByName));
+
+            // Order is the list's own order in the file, so the position is not written.
+            CreateMap<CardChecklistItem, ExportChecklistItemDto>()
+                .ForMember(d => d.Done, o => o.MapFrom(i => i.IsDone));
 
             CreateMap<Sprint, ExportSprintDto>();
 

@@ -435,19 +435,7 @@ public class CardsController(
         return updated is null ? NotFound() : Ok(updated);
     }
 
-    // A card's subtasks (its ParentId children).
-    [HttpGet("{id:long}/subtasks")]
-    public async Task<IActionResult> GetSubtasks(long id)
-    {
-        var projectId = await svc.GetProjectIdAsync(id);
-        if (projectId is null || !await CanAccessProject(projectId.Value))
-        {
-            return projectId is null ? NotFound() : Forbid();
-        }
-        return Ok(await svc.GetByParentAsync(id));
-    }
-
-    // Sets only a card's workflow state (e.g. checking a subtask off).
+    // Sets only a card's workflow state.
     [HttpPut("{id:long}/state")]
     public async Task<IActionResult> SetState(long id, SetCardStateDto dto)
     {

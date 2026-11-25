@@ -1,5 +1,5 @@
 /**
- * Work items, their links, subtasks, checklists and comments.
+ * Work items, their links, checklists and comments.
  *
  * Injected into the shared slice rather than declared in one 1,010-line `createApi`
  * (Specs/CodeQualityReview.md D4). `store/api.ts` re-exports every hook, so call sites are
@@ -115,17 +115,12 @@ export const cardsApi = api.injectEndpoints({
       query: ({ id, programEpicId }) => ({ url: `cards/${id}/program-epic`, method: "PUT", body: { programEpicId } }),
       invalidatesTags: ["Cards", "Programs"],
     }),
-    // ---- Subtasks (a card's ParentId children) ----
-    getSubtasks: build.query<CardDto[], number>({
-      query: (parentId) => `cards/${parentId}/subtasks`,
-      providesTags: ["Cards"],
-    }),
-    // Sets (or clears, with null) a card's subtask parent.
+    // Sets (or clears, with null) a card's parent.
     assignCardParent: build.mutation<CardDto, { id: number; parentId: number | null }>({
       query: ({ id, parentId }) => ({ url: `cards/${id}/parent`, method: "PUT", body: { parentId } }),
       invalidatesTags: ["Cards"],
     }),
-    // Narrow state-only update (e.g. checking a subtask off) - avoids a full-replace update.
+    // Narrow state-only update - avoids a full-replace update.
     setCardState: build.mutation<CardDto, { id: number; state: string }>({
       query: ({ id, state }) => ({ url: `cards/${id}/state`, method: "PUT", body: { state } }),
       invalidatesTags: ["Cards"],
@@ -246,7 +241,6 @@ export const {
   useAssignCardUserMutation,
   useAssignCardEpicMutation,
   useAssignCardProgramEpicMutation,
-  useGetSubtasksQuery,
   useAssignCardParentMutation,
   useSetCardStateMutation,
   useGetChecklistQuery,

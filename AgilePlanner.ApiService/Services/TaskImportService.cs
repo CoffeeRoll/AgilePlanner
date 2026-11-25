@@ -36,6 +36,7 @@ public class TaskImportService(
     CardChanges _changes,
     PlannerTransaction _transaction,
     ICommentRepository _comments,
+    IChecklistRepository _checklists,
     ICardLinkRepository _cardLinks,
     ILinkTypeRepository _linkTypes,
     IWorkflowStateRepository _workflowStates,
@@ -178,6 +179,7 @@ public class TaskImportService(
         await _cards.SaveChangesAsync();
 
         await AddCommentsAsync(plan, importedBy);
+        await AddChecklistsAsync(plan);
         await AddLinksAsync(plan, cardIdByRef);
         await AddResourcesAsync(plan, project.Key, importedBy);
         await RecordSprintScopeAsync(plan);
@@ -245,6 +247,10 @@ public class TaskImportService(
         {
             plan.Items.Add(await PlanItemAsync(source, document, plan, target, categories, decisions));
         }
+        FoldSubtasksIntoChecklists(plan);
+        refsInFile = plan.Items.Select(i => i.Ref)
+            .Where(r => !string.IsNullOrWhiteSpace(r))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var nextNumber = await _cards.GetMaxNumberAsync(project.Id) + 1;
         foreach (var item in plan.Items.Where(i => i.Action == ImportAction.Create))
@@ -283,6 +289,7 @@ public class TaskImportService(
         {
             item.Tags ??= [];
             item.Comments ??= [];
+            item.Checklist ??= [];
             item.Links ??= [];
             item.Resources ??= [];
             item.PluginState ??= new Dictionary<string, Dictionary<string, string?>>();
@@ -676,6 +683,41 @@ public class TaskImportService(
     }
 
     /// <summary>
+    /// Rows that are a work item under another work item become lines of that item's checklist.
+    /// </summary>
+    /// <remarks>
+    /// A file exported before checklists existed carries a task's subtasks as rows of their own,
+    /// each naming the task as its parent. A work item no longer holds cards (Specs/CardHierarchy.md),
+    /// so such a row is read as what it was used for: a line to tick off. Its title and whether it
+    /// was closed carry over; the rest of the row does not, and the preview says how many rows were
+    /// folded so that nobody is surprised by the count of cards.
+    /// </remarks>
+    private static void FoldSubtasksIntoChecklists(ImportPlan plan)
+    {
+        var folded = plan.Items
+            .Where(i => i.Type.Kind == CardTypeKind.WorkItem
+                && !string.IsNullOrWhiteSpace(i.Source.Parent)
+                && plan.ByRef.TryGetValue(i.Source.Parent!, out var parent)
+                && parent != i
+                && parent.Type.Kind == CardTypeKind.WorkItem)
+            .ToList();
+        if (folded.Count == 0)
+        {
+            return;
+        }
+        foreach (var row in folded)
+        {
+            plan.ByRef[row.Source.Parent!].FoldedLines.Add(new ExportChecklistItemDto
+            {
+                Title = row.Source.Title,
+                Done = row.State == WorkflowState.ClosedName,
+            });
+        }
+        plan.Remove(folded);
+        plan.Notices.Add("checklist", ImportErrors.SubtasksBecameChecklistItems(folded.Count), folded.Count);
+    }
+
+    /// <summary>
     /// References that point outside the file, counted once rather than per item - a
     /// dropped link is a fact about the file, and forty of them are one fact.
     /// </summary>
@@ -894,6 +936,40 @@ public class TaskImportService(
         await _comments.AddRangeAsync(comments);
     }
 
+    /// <summary>
+    /// Each card's checklist from the file. A replaced card's list is replaced only when the file
+    /// gives it one: a row that says nothing about a checklist leaves the card's alone.
+    /// </summary>
+    private async Task AddChecklistsAsync(ImportPlan plan)
+    {
+        var withLists = plan.Items
+            .Where(i => i.Card is not null && i.Lines.Any(l => !string.IsNullOrWhiteSpace(l.Title)))
+            .ToList();
+        await _checklists.RemoveForCardsAsync(withLists
+            .Where(i => i.Action == ImportAction.Replace)
+            .Select(i => i.Card!.Id)
+            .ToList());
+
+        var items = new List<CardChecklistItem>();
+        foreach (var item in withLists)
+        {
+            var position = 0;
+            foreach (var line in item.Lines.Where(l => !string.IsNullOrWhiteSpace(l.Title)))
+            {
+                var title = line.Title.Trim();
+                items.Add(new CardChecklistItem
+                {
+                    CardId = item.Card!.Id,
+                    Title = title.Length > CardChecklistItem.TitleMaxLength ? title[..CardChecklistItem.TitleMaxLength] : title,
+                    IsDone = line.Done,
+                    CompletedAt = line.Done ? DateTime.UtcNow : null,
+                    Position = position++,
+                });
+            }
+        }
+        await _checklists.AddRangeAsync(items);
+    }
+
     private async Task AddLinksAsync(ImportPlan plan, IReadOnlyDictionary<string, long> cardIdByRef)
     {
         var byForward = plan.LinkTypes.ToDictionary(t => t.ForwardLabel, t => t.Id, StringComparer.OrdinalIgnoreCase);
@@ -1083,6 +1159,17 @@ public class TaskImportService(
         public long? PreviousSprintId { get; set; }
 
         /// <summary>
+        /// Checklist lines that came from the file's subtask rows under this item, kept apart
+        /// from <see cref="Source"/> so planning never changes the document it was given.
+        /// </summary>
+        public List<ExportChecklistItemDto> FoldedLines { get; } = new();
+
+        /// <summary>
+        /// The card's checklist as the file gives it: its own lines, then its folded subtasks.
+        /// </summary>
+        public IEnumerable<ExportChecklistItemDto> Lines => Source.Checklist.Concat(FoldedLines);
+
+        /// <summary>
         /// Accepted sections only, ready to merge into the card's plugin state.
         /// </summary>
         public Dictionary<string, IReadOnlyDictionary<string, object?>> PluginState { get; } = new();
@@ -1128,6 +1215,15 @@ public class TaskImportService(
             ?? LinkTypes.FirstOrDefault())?.ForwardLabel ?? "relates to";
 
         private Dictionary<string, PlannedItem>? _byRef;
+
+        /// <summary>
+        /// Takes items out of the plan, and forgets the lookup built over the old list.
+        /// </summary>
+        public void Remove(IReadOnlyCollection<PlannedItem> items)
+        {
+            Items.RemoveAll(items.Contains);
+            _byRef = null;
+        }
 
         /// <summary>
         /// The file's items by ref, for resolving one item's reference to another.

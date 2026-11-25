@@ -805,12 +805,6 @@ public class CardService(
     }
 
     /// <summary>
-    /// A card's subtasks (its ParentId children).
-    /// </summary>
-    public async Task<IReadOnlyList<CardDto>> GetByParentAsync(long parentId)
-        => await EnrichAsync(await _cardRepository.GetByParentAsync(parentId));
-
-    /// <summary>
     /// Sets ONLY a card's workflow state (used to check a subtask off) - no full-replace,
     /// so nothing else is touched.
     /// </summary>
@@ -898,13 +892,9 @@ public class CardService(
             return false;
         }
 
-        // Subtasks can't outlive their parent (they'd be invisible orphans - non-schedulable
-        // with a dangling ParentId), so remove them first, honoring the project's archive setting.
-        foreach (var child in await _cardRepository.GetByParentAsync(id))
-        {
-            await RemoveAsync(child.Id);
-        }
-
+        // What belongs to the card goes with it: its checklist, through the database when the card
+        // is removed outright, and kept for a restore when it is archived. Cards under it are
+        // not its belongings, so they stay.
         var before = CardFacts.Of(card);
         var all = await _projectGraph.GetAsync();
         if (ProjectHierarchy.ResolveArchiveDeletedCards(card.ProjectId, all))
