@@ -1088,9 +1088,10 @@ And one addition the spec does not have:
 
 ### F8. Pages that notice they are stale
 
-A board left open shows what it loaded. [SSE](SSE.md) rejected pushing, with reasons that still
-hold. The cheap version: refetch the board, sprint and backlog queries when the tab regains
-focus, which RTK Query supports by option. With F5 the remaining window stops being dangerous.
+A board left open shows what it loaded. [SSE](SSE.md) now designs live updates for an open
+board. Its fallback, for when the stream is not live, is the cheap version: refetch the board,
+sprint and backlog queries when the tab regains focus, which RTK Query supports by option. With
+F5 the remaining window stops being dangerous.
 
 ### F9. Already designed, not built
 
