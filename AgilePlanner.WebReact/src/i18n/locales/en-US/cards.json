@@ -5,9 +5,16 @@
     "story": "Story",
     "epic": "Epic",
     "feature": "Feature",
+    "featureWorkItem": "Feature (work item)",
     "programEpic": "Program Epic",
     "milestone": "Milestone",
     "subtask": "Subtask"
+  },
+  "levels": {
+    "work": "Work",
+    "feature": "Feature",
+    "epic": "Epic",
+    "programEpic": "Program Epic"
   },
   "priority": {
     "veryHigh": "Very high",

@@ -28,27 +28,30 @@ public class ArchiveRestoreTests : IDisposable
     public ArchiveRestoreTests()
     {
         _db.CardTypeDefinitions.AddRange(
-            Type(TaskType, "Task", CardTypeKind.WorkItem, canContain: true),
-            Type(EpicType, "Epic", CardTypeKind.Container, canContain: true),
-            Type(MilestoneType, "Milestone", CardTypeKind.Marker, canContain: false),
-            Type(SubtaskType, "Subtask", CardTypeKind.WorkItem, canContain: false));
+            Type(TaskType, "Task", CardTypeKind.WorkItem),
+            Type(EpicType, "Epic", CardTypeKind.Container),
+            Type(MilestoneType, "Milestone", CardTypeKind.Marker),
+            Type(SubtaskType, "Subtask", CardTypeKind.WorkItem));
         _db.SaveChanges();
     }
 
     public void Dispose() => _db.Dispose();
 
     /// <summary>
-    /// Mirrors the seed: Task can hold subtasks yet its KIND is WorkItem.
+    /// Mirrors the seed: work on the work level, a container above it, a marker on none.
     /// </summary>
-    private static CardTypeDefinition Type(long id, string name, CardTypeKind kind, bool canContain) => new()
+    private static CardTypeDefinition Type(long id, string name, CardTypeKind kind) => new()
     {
         Id = id,
         Name = name,
         Color = "#888888",
-        Kind = kind,
-        CanContainChildren = canContain,
+        LevelId = kind switch
+        {
+            CardTypeKind.WorkItem => HierarchyLevel.WorkId,
+            CardTypeKind.Container => BuiltInHierarchyLevels.EpicId,
+            _ => null,
+        },
         TimelineMarker = kind == CardTypeKind.Marker,
-        Schedulable = kind == CardTypeKind.WorkItem,
     };
 
     private Card AddCard(

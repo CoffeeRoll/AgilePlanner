@@ -13,9 +13,8 @@ namespace AgilePlanner.ApiService.Services.Interfaces
     /// <summary>
     /// The single source for "what can this card type do". Behavior across the app asks the
     /// catalog (e.g. <see cref="IsSchedulableAsync"/>) instead of checking specific types, so a
-    /// custom type resolves correctly everywhere. Built-ins resolve from code
-    /// (<see cref="BuiltInCardTypes"/>) with no DB hit; custom types resolve from a per-request
-    /// cache of the definition rows. Also owns custom-type CRUD (project admins).
+    /// custom type resolves correctly everywhere. Every type resolves from a per-request cache of
+    /// the definition rows and the levels they sit on. Also owns custom-type CRUD (project admins).
     /// </summary>
     public interface ICardTypeCatalog
     {
@@ -24,6 +23,11 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// owned by the project or any ancestor program (for the picker and search filter).
         /// </summary>
         Task<IReadOnlyList<CardTypeDefinitionDto>> GetForProjectAsync(long projectId);
+
+        /// <summary>
+        /// The hierarchy's levels, lowest rank first. Application-wide.
+        /// </summary>
+        Task<IReadOnlyList<HierarchyLevelDto>> GetLevelsAsync();
 
         /// <summary>
         /// The capabilities of a card type by id (built-in enum value or custom row id),

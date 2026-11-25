@@ -98,6 +98,10 @@ public class ControllerAuthorizationTests : IDisposable
             "Suggests values from the projects the caller can read, and nothing else, so a caller who " +
             "reads no project is offered nothing from one. People come from the same directory " +
             "UsersController.GetAll already serves to every signed-in user.",
+        ["HierarchyLevelsController.Get"] =
+            "The hierarchy's levels are a global vocabulary like link types, not project data: a " +
+            "page needs their names and ranks to lay containers out by level. Changing them is " +
+            "system-admin only.",
         ["LinkTypesController.GetAll"] =
             "Link types are a global vocabulary, not project data: the card editor needs the list " +
             "to render at all. Writing them is system-admin only.",

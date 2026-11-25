@@ -22,7 +22,8 @@
     "builtIn": "Built-in types can't be deleted.",
     "inUse": "This type is still used by some cards. Reassign them first.",
     "notCustom": "Not a custom type of this project (built-ins can't be edited).",
-    "notDeleted": "That card type could not be deleted."
+    "notDeleted": "That card type could not be deleted.",
+    "unknownLevel": "There is no such level in the hierarchy."
   },
   "cards": {
     "cannotParent": "A {{child}} can't be a subtask of a {{parent}}.",

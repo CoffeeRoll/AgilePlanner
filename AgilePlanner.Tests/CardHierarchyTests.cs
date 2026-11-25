@@ -12,10 +12,13 @@ public class CardHierarchyTests
 {
     private static CardTypeInfo Info(CardType t) => BuiltInCardTypes.For(t);
 
+    /// <summary>
+    /// A work item holds a checklist, not cards, so not even the retired Subtask goes under one.
+    /// </summary>
     [Fact]
-    public void Subtask_may_go_under_a_task()
+    public void Nothing_goes_under_a_work_item()
     {
-        Assert.True(CardHierarchy.CanParent(Info(CardType.Subtask), Info(CardType.Task)));
+        Assert.False(CardHierarchy.CanParent(Info(CardType.Subtask), Info(CardType.Task)));
     }
 
     [Fact]

@@ -54,6 +54,11 @@
     <Content Include="..\AgilePlanner.WebReact\src\i18n\locales\en-US\search.json"
              Link="en-US.search.json"
              CopyToOutputDirectory="PreserveNewest" />
+    <!-- The names the seeded card types and levels are shown by: each one's NameKey needs one
+         (SeedNameKeyTests). -->
+    <Content Include="..\AgilePlanner.WebReact\src\i18n\locales\en-US\cards.json"
+             Link="en-US.cards.json"
+             CopyToOutputDirectory="PreserveNewest" />
     <!-- The specs, so that SpecIndexTests can hold each one's status line to the index. -->
     <Content Include="..\Specs\*.md"
              Link="Specs\%(Filename)%(Extension)"

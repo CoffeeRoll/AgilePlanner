@@ -71,8 +71,7 @@ public class Card : AuditableEntity, INumberedInProject
     /// Milestone/Epic/ProgramEpic" check.
     /// </summary>
     [NotMapped]
-    public CardType? BuiltInType =>
-        BuiltInCardTypes.IsBuiltInId(CardTypeId) ? (CardType)CardTypeId : null;
+    public CardType? BuiltInType => BuiltInCardTypes.For(CardTypeId)?.Type;
 
     /// <summary>
     /// Workflow state name. Every card starts in "New" and is complete exactly when

@@ -1,4 +1,5 @@
-﻿using AgilePlanner.ApiService.Repositories.Interfaces;
+﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
@@ -11,30 +12,63 @@ using AutoMapper;
 namespace AgilePlanner.ApiService.Services;
 
 /// <summary>
-/// Resolves card-type capabilities and serves the per-project effective type list. Built-ins come
-/// from <see cref="BuiltInCardTypes"/> (no DB hit); custom types come from the definition rows,
-/// cached for the request. Also owns custom-type CRUD.
+/// Resolves what a card type does and serves the per-project effective type list and the
+/// hierarchy's levels. Also owns custom-type CRUD.
 /// </summary>
+/// <remarks>
+/// Every type is a row, built-ins included, and every row is read once per request, with the levels
+/// and the allowed-children lists. A database that has no row for a built-in (a test's in-memory
+/// one, which the migrations never seeded) reads that built-in's seed from code instead, so both
+/// answer the same.
+/// </remarks>
 public class CardTypeCatalog(
     ICardTypeDefinitionRepository _definitions,
     ICardRepository _cards,
     ProjectGraphCache _projectGraph,
     IMapper _mapper) : ICardTypeCatalog
 {
-    // Custom types (by id), loaded once per request. Built-in cards never touch this.
-    private Dictionary<long, CardTypeInfo>? _customById;
+    private IReadOnlyList<HierarchyLevel>? _levels;
+    private Dictionary<long, CardTypeInfo>? _byId;
 
-    private async Task<Dictionary<long, CardTypeInfo>> CustomsByIdAsync()
-        => _customById ??= (await _definitions.GetCustomAsync()).ToDictionary(d => d.Id, d => d.ToInfo());
+    private async Task<IReadOnlyList<HierarchyLevel>> LevelsAsync()
+    {
+        if (_levels is null)
+        {
+            var stored = await _definitions.GetLevelsAsync();
+            _levels = stored.Count > 0 ? stored : BuiltInHierarchyLevels.All;
+        }
+        return _levels;
+    }
+
+    private async Task<Dictionary<long, CardTypeInfo>> ByIdAsync()
+    {
+        if (_byId is not null)
+        {
+            return _byId;
+        }
+
+        var levels = (await LevelsAsync()).ToDictionary(l => l.Id);
+        var rows = (await _definitions.GetAllAsync()).ToList();
+        var allowed = (await _definitions.GetAllowedChildrenAsync()).ToList();
+        var stored = rows.Select(r => r.Id).ToHashSet();
+        foreach (var seed in BuiltInCardTypes.Rows.Where(r => !stored.Contains(r.Id)))
+        {
+            rows.Add(seed);
+            allowed.AddRange(BuiltInCardTypes.AllowedChildren.Where(a => a.ParentTypeId == seed.Id));
+        }
+
+        _byId = rows.ToDictionary(
+            r => r.Id,
+            r => r.ToInfo(
+                r.LevelId is long levelId ? levels.GetValueOrDefault(levelId) : null,
+                allowed.Where(a => a.ParentTypeId == r.Id).Select(a => a.ChildTypeId).ToList()));
+        return _byId;
+    }
 
     public async Task<CardTypeInfo> ResolveAsync(long cardTypeId)
     {
-        if (BuiltInCardTypes.For(cardTypeId) is { } builtIn)
-        {
-            return builtIn;
-        }
-        var customs = await CustomsByIdAsync();
-        return customs.TryGetValue(cardTypeId, out var info) ? info : BuiltInCardTypes.For(CardType.Task);
+        var byId = await ByIdAsync();
+        return byId.TryGetValue(cardTypeId, out var info) ? info : BuiltInCardTypes.For(CardType.Task);
     }
 
     public async Task<bool> IsSchedulableAsync(long cardTypeId) => (await ResolveAsync(cardTypeId)).Schedulable;
@@ -49,36 +83,39 @@ public class CardTypeCatalog(
     {
         var all = await _projectGraph.GetAsync();
         var chain = ProjectHierarchy.AncestorChain(projectId, all).ToHashSet();
-        var customs = (await _definitions.GetCustomAsync())
+        var types = (await ByIdAsync()).Values;
+
+        var builtIns = types.Where(t => t.ProjectId is null).OrderBy(t => t.SortOrder).ThenBy(t => t.Id);
+        var customs = types
             .Where(t => t.ProjectId is long pid && chain.Contains(pid))
             .OrderBy(t => t.SortOrder)
-            .ThenBy(t => t.Name)
-            .Select(t => t.ToInfo());
-
-        return _mapper.Map<List<CardTypeDefinitionDto>>(BuiltInCardTypes.All.Concat(customs));
+            .ThenBy(t => t.Name);
+        return _mapper.Map<List<CardTypeDefinitionDto>>(builtIns.Concat(customs));
     }
+
+    public async Task<IReadOnlyList<HierarchyLevelDto>> GetLevelsAsync()
+        => _mapper.Map<List<HierarchyLevelDto>>(await LevelsAsync());
 
     public async Task<CardTypeDefinitionDto> CreateAsync(long projectId, UpsertCardTypeDto dto)
     {
         var kind = ParseKind(dto.Kind);
-        var (schedulable, marker, canContain, rollUp, level) = CardTypeDefinition.Defaults(kind);
+        var levelId = await LevelForAsync(kind, dto.LevelId);
+        var container = levelId is long id && id != HierarchyLevel.WorkId;
         var created = await _definitions.AddAsync(new CardTypeDefinition
         {
             ProjectId = projectId,
             Name = (dto.Name ?? "").Trim(),
             Color = NormalizeColor(dto.Color),
-            Kind = kind,
             IsBuiltIn = false,
             SortOrder = 0,
-            Schedulable = schedulable,
-            TimelineMarker = marker,
-            CanContainChildren = canContain,
-            RollUpCompletion = rollUp,
-            Level = level,
+            LevelId = levelId,
+            TimelineMarker = levelId is null,
+            Scope = CardTypeScope.Project,
+            RollUpCompletion = container,
             ChecklistBlocksClose = dto.ChecklistBlocksClose ?? false,
         });
-        _customById = null; // invalidate the per-request cache
-        return _mapper.Map<CardTypeDefinitionDto>(created.ToInfo());
+        _byId = null; // invalidate the per-request cache
+        return _mapper.Map<CardTypeDefinitionDto>(await InfoAsync(created));
     }
 
     public async Task<CardTypeDefinitionDto?> UpdateAsync(long projectId, long typeId, UpsertCardTypeDto dto)
@@ -91,9 +128,9 @@ public class CardTypeCatalog(
         def.Name = (dto.Name ?? "").Trim();
         def.Color = NormalizeColor(dto.Color);
         def.ChecklistBlocksClose = dto.ChecklistBlocksClose ?? def.ChecklistBlocksClose;
-        var updated = await _definitions.UpdateAsync(def);
-        _customById = null;
-        return _mapper.Map<CardTypeDefinitionDto>(updated.ToInfo());
+        await _definitions.UpdateAsync(def);
+        _byId = null;
+        return _mapper.Map<CardTypeDefinitionDto>(await InfoAsync(def));
     }
 
     public async Task<CardTypeDeleteResult> DeleteAsync(long projectId, long typeId)
@@ -112,8 +149,42 @@ public class CardTypeCatalog(
             return CardTypeDeleteResult.InUse;
         }
         await _definitions.RemoveAsync(def);
-        _customById = null;
+        _byId = null;
         return CardTypeDeleteResult.Deleted;
+    }
+
+    /// <summary>
+    /// What a custom row does, read from the row itself: a custom type holds whatever is lower,
+    /// since only a system admin sets an allowed-children list.
+    /// </summary>
+    private async Task<CardTypeInfo> InfoAsync(CardTypeDefinition row)
+    {
+        var level = row.LevelId is long levelId ? (await LevelsAsync()).FirstOrDefault(l => l.Id == levelId) : null;
+        return row.ToInfo(level, []);
+    }
+
+    /// <summary>
+    /// The level a new type sits on: the one asked for, or else the one its kind implies. Work sits
+    /// on the work level, a marker on none, and a container on the lowest level above work.
+    /// </summary>
+    private async Task<long?> LevelForAsync(CardTypeKind kind, long? asked)
+    {
+        var levels = await LevelsAsync();
+        if (asked is long levelId)
+        {
+            if (levels.All(l => l.Id != levelId))
+            {
+                throw new ApiErrorException(CardTypeErrors.UnknownLevel());
+            }
+            return levelId;
+        }
+        return kind switch
+        {
+            CardTypeKind.Marker => null,
+            CardTypeKind.Container => levels.Where(l => l.Rank > 0).OrderBy(l => l.Rank).FirstOrDefault()?.Id
+                ?? throw new ApiErrorException(CardTypeErrors.UnknownLevel()),
+            _ => HierarchyLevel.WorkId,
+        };
     }
 
     private static CardTypeKind ParseKind(string? kind) =>
@@ -124,5 +195,4 @@ public class CardTypeCatalog(
         var c = (color ?? "").Trim();
         return c.Length == 0 ? "#757575" : c;
     }
-
 }

@@ -86,6 +86,12 @@ namespace AgilePlanner.Dtos.Planner
         public string TypeName { get; set; } = string.Empty;
 
         /// <summary>
+        /// The translation key a seeded type is shown by until it is renamed (enriched); null
+        /// otherwise, when TypeName is what to show.
+        /// </summary>
+        public string? TypeNameKey { get; set; }
+
+        /// <summary>
         /// The type's color as a hex string (enriched): what the card shows when it has no Color
         /// of its own. The one source of a type's color; clients keep no palette of their own.
         /// </summary>
@@ -105,9 +111,21 @@ namespace AgilePlanner.Dtos.Planner
         public bool TimelineMarker { get; set; }
 
         /// <summary>
-        /// May hold child cards (epic membership, subtasks).
+        /// May hold child cards: a container.
         /// </summary>
         public bool CanContainChildren { get; set; }
+
+        /// <summary>
+        /// The rank of the level the card's type sits on (enriched): 0 for work, higher for a
+        /// container. Null for a marker.
+        /// </summary>
+        public int? LevelRank { get; set; }
+        public string? LevelName { get; set; }
+
+        /// <summary>
+        /// A container that can be planned into a sprint (enriched).
+        /// </summary>
+        public bool Plannable { get; set; }
 
         /// <summary>
         /// Workflow state name. Cards start in "New"; "Closed" means complete.

@@ -52,9 +52,14 @@ describe("the en-US catalog", () => {
     // A key is used when it appears quoted. That covers t("..."), and any other way a key is
     // written down literally. Except the keys looked up by a name the server sends, which no source
     // names: errors.* by a response's code, which the server's ApiErrorTests checks against its
-    // codes, and the search builder's labels for the fields, operators, keywords and values the
-    // server lists, which its SearchFieldRegistryTests checks against its registry.
-    const serverNamed = ["errors.", "search.fields.", "search.operators.", "search.keywords.", "search.values."];
+    // codes, the search builder's labels for the fields, operators, keywords and values the
+    // server lists, which its SearchFieldRegistryTests checks against its registry, and the names of
+    // the seeded card types and levels, sent as each one's nameKey, which its SeedNameKeyTests
+    // checks against the seed.
+    const serverNamed = [
+      "errors.", "search.fields.", "search.operators.", "search.keywords.", "search.values.",
+      "cards.types.", "cards.levels.",
+    ];
     const unused = keys.filter((key) => {
       if (serverNamed.some((prefix) => key.startsWith(prefix))) return false;
       const k = sourceKey(key);

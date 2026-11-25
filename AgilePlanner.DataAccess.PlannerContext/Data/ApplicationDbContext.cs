@@ -93,6 +93,10 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<CardTypeDefinition> CardTypeDefinitions { get; set; }
 
+        public DbSet<HierarchyLevel> HierarchyLevels { get; set; }
+
+        public DbSet<CardTypeAllowedChild> CardTypeAllowedChildren { get; set; }
+
         public DbSet<Project> Projects { get; set; }
 
         public DbSet<Board> Boards { get; set; }
@@ -294,6 +298,25 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             // Custom types are looked up per project (built-ins have a null ProjectId).
             modelBuilder.Entity<CardTypeDefinition>()
                 .HasIndex(t => t.ProjectId);
+
+            // A type sits on a level, which cannot be removed while one does. A rank names one
+            // place in the ladder, so two levels cannot share it.
+            modelBuilder.Entity<CardTypeDefinition>()
+                .HasOne<HierarchyLevel>()
+                .WithMany()
+                .HasForeignKey(t => t.LevelId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<HierarchyLevel>()
+                .HasIndex(l => l.Rank)
+                .IsUnique();
+
+            // What a container may hold goes with either type.
+            modelBuilder.Entity<CardTypeAllowedChild>(b =>
+            {
+                b.HasKey(a => new { a.ParentTypeId, a.ChildTypeId });
+                b.HasOne<CardTypeDefinition>().WithMany().HasForeignKey(a => a.ParentTypeId).OnDelete(DeleteBehavior.Cascade);
+                b.HasOne<CardTypeDefinition>().WithMany().HasForeignKey(a => a.ChildTypeId).OnDelete(DeleteBehavior.Cascade);
+            });
 
             ConfigureLookupIndexes(modelBuilder);
             ConfigureReferences(modelBuilder);

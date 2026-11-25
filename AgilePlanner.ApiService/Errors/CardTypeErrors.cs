@@ -22,6 +22,10 @@ public static class CardTypeErrors
         "cardTypes.inUse",
         "This type is still used by some cards. Reassign them first.");
 
+    public static ApiError UnknownLevel() => new(
+        "cardTypes.unknownLevel",
+        "There is no such level in the hierarchy.");
+
     public static ApiError NotDeleted() => new(
         "cardTypes.notDeleted",
         "That card type could not be deleted.");

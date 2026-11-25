@@ -24,6 +24,7 @@ namespace AgilePlanner.Profiles
                 // Numeric type id on the wire; name/color are enriched from the catalog.
                 .ForMember(d => d.Type, o => o.MapFrom(c => (int)c.CardTypeId))
                 .ForMember(d => d.TypeName, o => o.Ignore())
+                .ForMember(d => d.TypeNameKey, o => o.Ignore())
                 .ForMember(d => d.TypeColor, o => o.Ignore())
                 // JsonDocument -> raw JSON string for the wire.
                 .ForMember(d => d.PluginState, o => o.MapFrom(
@@ -32,6 +33,9 @@ namespace AgilePlanner.Profiles
                 .ForMember(d => d.Schedulable, o => o.Ignore())
                 .ForMember(d => d.TimelineMarker, o => o.Ignore())
                 .ForMember(d => d.CanContainChildren, o => o.Ignore())
+                .ForMember(d => d.LevelRank, o => o.Ignore())
+                .ForMember(d => d.LevelName, o => o.Ignore())
+                .ForMember(d => d.Plannable, o => o.Ignore())
                 // Rolled up from children, and the deletion attribution from the audit trail.
                 .ForMember(d => d.ItemCount, o => o.Ignore())
                 .ForMember(d => d.DoneItemCount, o => o.Ignore())

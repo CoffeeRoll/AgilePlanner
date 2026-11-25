@@ -1968,6 +1968,18 @@
         }
       }
     },
+    "/api/v1/card-levels": {
+      "get": {
+        "tags": [
+          "HierarchyLevels"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/linktypes": {
       "get": {
         "tags": [
@@ -9106,6 +9118,16 @@
               "string"
             ],
             "description": "\"WorkItem\" | \"Container\" | \"Marker\" - used on create to preset capabilities."
+          },
+          "levelId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The level the type sits on, on create. Null for the level its string? UpsertCardTypeDto.Kind\r\nimplies: work for a work item, none for a marker, and the lowest level above work for a\r\ncontainer.",
+            "format": "int64"
           },
           "checklistBlocksClose": {
             "type": [

@@ -74,16 +74,14 @@ namespace AgilePlanner.ApiService.Repositories
         }
 
         /// <summary>
-        /// What counts as WORK inside an epic: types whose <b>kind</b> is WorkItem, excluding
-        /// SUBTASKS (ParentId set) - those carry no EpicId and would otherwise all land in the
-        /// no-epic bucket, reporting work as homeless when it belongs to its parent.
+        /// What counts as WORK inside an epic: types on the work level, and not markers. A card with
+        /// a ParentId is left out: the only cards that had one were subtasks, which belonged to their
+        /// parent rather than to its epic.
         /// </summary>
         /// <remarks>
         /// <para>
-        /// Gated on <see cref="CardTypeKind"/>, NOT on <c>CanContainChildren</c>. That flag means
-        /// "may hold children", and the built-in <b>Task</b> sets it because tasks host subtasks -
-        /// so a <c>!CanContainChildren</c> test silently excluded every Task from every roll-up.
-        /// Kind is the question actually being asked: is this a piece of work, a bucket, or a marker?
+        /// The work level has a fixed id (<see cref="HierarchyLevel.WorkId"/>), so this asks the
+        /// type row alone, with no join to the levels.
         /// </para>
         /// <para>
         /// Shared by the roll-up and by the item listing on purpose: a count and a list built from
@@ -93,7 +91,7 @@ namespace AgilePlanner.ApiService.Repositories
         private IQueryable<Card> EpicWorkItems(long projectId) =>
             Live.Where(c => c.ProjectId == projectId && c.ParentId == null
                 && _context.Set<CardTypeDefinition>().Any(t =>
-                    t.Id == c.CardTypeId && t.Kind == CardTypeKind.WorkItem));
+                    t.Id == c.CardTypeId && t.LevelId == HierarchyLevel.WorkId && !t.TimelineMarker));
 
         public async Task<IReadOnlyList<Card>> GetDeletedByProjectAsync(long projectId)
         {
@@ -241,10 +239,11 @@ namespace AgilePlanner.ApiService.Repositories
         /// </summary>
         public async Task<IReadOnlyList<Card>> GetBacklogByProjectAsync(long projectId)
         {
-            // Only schedulable types are plannable rows - this excludes epics/milestones and
-            // subtasks (managed under their parent), and includes custom work-item types.
+            // Only work is a backlog row: types on the work level that are not markers. Containers
+            // and markers are left out, and a project's own work types are in.
             return await InOrder(Live.Where(c => c.ProjectId == projectId && c.SprintId == null
-                && _context.Set<CardTypeDefinition>().Any(t => t.Id == c.CardTypeId && t.Schedulable)))
+                && _context.Set<CardTypeDefinition>().Any(t =>
+                    t.Id == c.CardTypeId && t.LevelId == HierarchyLevel.WorkId && !t.TimelineMarker)))
                 .ToListAsync();
         }
 

@@ -333,9 +333,11 @@ public sealed partial class SearchFilterResolver(
         {
             if (_typeIdsByName is null)
             {
-                var custom = await resolver.CardTypes.GetCustomAsync();
-                _typeIdsByName = BuiltInCardTypes.All.Select(t => (t.Name, t.Id))
-                    .Concat(custom.Select(t => (t.Name, t.Id)))
+                // Every row, and the seed for any built-in a database has no row for.
+                var rows = await resolver.CardTypes.GetAllAsync();
+                var stored = rows.Select(t => t.Id).ToHashSet();
+                _typeIdsByName = rows.Select(t => (t.Name, t.Id))
+                    .Concat(BuiltInCardTypes.All.Where(t => !stored.Contains(t.Id)).Select(t => (t.Name, t.Id)))
                     .GroupBy(t => Squash(t.Name))
                     .ToDictionary(g => g.Key, g => g.Select(t => t.Id).ToList());
             }

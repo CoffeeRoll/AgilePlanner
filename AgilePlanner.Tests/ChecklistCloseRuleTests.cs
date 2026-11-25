@@ -28,13 +28,13 @@ public class ChecklistCloseRuleTests : IDisposable
         _db.CardTypeDefinitions.AddRange(
             new CardTypeDefinition
             {
-                Id = StrictTypeId, ProjectId = ProjectId, Name = "Release task", Kind = CardTypeKind.WorkItem,
-                Schedulable = true, Level = 10, ChecklistBlocksClose = true,
+                Id = StrictTypeId, ProjectId = ProjectId, Name = "Release task",
+                LevelId = HierarchyLevel.WorkId, ChecklistBlocksClose = true,
             },
             new CardTypeDefinition
             {
-                Id = StrictContainerTypeId, ProjectId = ProjectId, Name = "Release", Kind = CardTypeKind.Container,
-                CanContainChildren = true, RollUpCompletion = true, Level = 20, ChecklistBlocksClose = true,
+                Id = StrictContainerTypeId, ProjectId = ProjectId, Name = "Release",
+                LevelId = BuiltInHierarchyLevels.EpicId, RollUpCompletion = true, ChecklistBlocksClose = true,
             });
         _db.SaveChanges();
         _cards = CardServiceHarness.Build(_db);

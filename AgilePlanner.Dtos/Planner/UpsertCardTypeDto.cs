@@ -20,6 +20,13 @@
         public string? Kind { get; set; }
 
         /// <summary>
+        /// The level the type sits on, on create. Null for the level its <see cref="Kind"/>
+        /// implies: work for a work item, none for a marker, and the lowest level above work for a
+        /// container.
+        /// </summary>
+        public long? LevelId { get; set; }
+
+        /// <summary>
         /// Whether a card of the type must have its checklist done before it closes. Null leaves
         /// it as it is (off for a new type).
         /// </summary>

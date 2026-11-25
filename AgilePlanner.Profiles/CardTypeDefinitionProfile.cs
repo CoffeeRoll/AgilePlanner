@@ -12,7 +12,10 @@ namespace AgilePlanner.Profiles
             // card type as a number and its kind as a string, so neither can be conventional.
             CreateMap<CardTypeInfo, CardTypeDefinitionDto>()
                 .ForMember(d => d.Type, o => o.MapFrom(t => (int)t.Id))
-                .ForMember(d => d.Kind, o => o.MapFrom(t => t.Kind.ToString()));
+                .ForMember(d => d.Kind, o => o.MapFrom(t => t.Kind.ToString()))
+                .ForMember(d => d.Scope, o => o.MapFrom(t => t.Scope.ToString()));
+
+            CreateMap<HierarchyLevel, HierarchyLevelDto>();
         }
     }
 }

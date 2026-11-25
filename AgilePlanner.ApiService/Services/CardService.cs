@@ -966,10 +966,14 @@ public class CardService(
             // on, so a custom type renders and behaves correctly without the client knowing its id.
             var info = await _cardTypes.ResolveAsync(dto.Type);
             dto.TypeName = info.Name;
+            dto.TypeNameKey = info.NameKey;
             dto.TypeColor = info.Color;
             dto.Schedulable = info.Schedulable;
             dto.TimelineMarker = info.TimelineMarker;
             dto.CanContainChildren = info.CanContainChildren;
+            dto.LevelRank = info.Level;
+            dto.LevelName = info.LevelName;
+            dto.Plannable = info.Plannable;
             if (dto.ParentId.HasValue && epicsById.TryGetValue(dto.ParentId.Value, out var parent))
             {
                 dto.ParentTitle = parent.Title;

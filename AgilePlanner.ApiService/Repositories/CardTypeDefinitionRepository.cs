@@ -13,8 +13,13 @@ namespace AgilePlanner.ApiService.Repositories
         private readonly ApplicationDbContext _context = context;
         private readonly DbSet<CardTypeDefinition> _dbSet = context.Set<CardTypeDefinition>();
 
-        public async Task<IReadOnlyList<CardTypeDefinition>> GetCustomAsync()
-            => await _dbSet.Where(t => t.ProjectId != null).ToListAsync();
+        public async Task<IReadOnlyList<CardTypeDefinition>> GetAllAsync() => await _dbSet.ToListAsync();
+
+        public async Task<IReadOnlyList<HierarchyLevel>> GetLevelsAsync()
+            => await _context.Set<HierarchyLevel>().OrderBy(l => l.Rank).ToListAsync();
+
+        public async Task<IReadOnlyList<CardTypeAllowedChild>> GetAllowedChildrenAsync()
+            => await _context.Set<CardTypeAllowedChild>().ToListAsync();
 
         public async Task<CardTypeDefinition?> GetByIdAsync(long id)
             => await _dbSet.FirstOrDefaultAsync(t => t.Id == id);
