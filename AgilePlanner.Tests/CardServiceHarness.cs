@@ -40,6 +40,7 @@ internal static class CardServiceHarness
         return new CardService(
             cards,
             new CommentRepository(db),
+            new ChecklistRepository(db),
             new ColumnRepository(db),
             new UserRepository(db),
             new MembershipRepository(db),

@@ -8,11 +8,14 @@ namespace AgilePlanner.Profiles
     {
         public CardProfile()
         {
-            // AssignedUserName and CommentCount are enriched by the service, not the entity.
+            // AssignedUserName, CommentCount and the checklist counts are enriched by the
+            // service, not the entity.
             CreateMap<Card, CardDto>()
                 .ForMember(d => d.AssignedUserName, o => o.Ignore())
                 .ForMember(d => d.AssignedUserImageUrl, o => o.Ignore())
                 .ForMember(d => d.CommentCount, o => o.Ignore())
+                .ForMember(d => d.ChecklistDone, o => o.Ignore())
+                .ForMember(d => d.ChecklistTotal, o => o.Ignore())
                 .ForMember(d => d.ProjectKey, o => o.Ignore())
                 .ForMember(d => d.EpicTitle, o => o.Ignore())
                 .ForMember(d => d.EpicColor, o => o.Ignore())

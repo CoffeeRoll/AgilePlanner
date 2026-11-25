@@ -154,6 +154,13 @@ namespace AgilePlanner.Dtos.Planner
         public int CommentCount { get; set; }
 
         /// <summary>
+        /// How much of the card's checklist is done, out of how many items (enriched). Both 0
+        /// when the card has no checklist.
+        /// </summary>
+        public int ChecklistDone { get; set; }
+        public int ChecklistTotal { get; set; }
+
+        /// <summary>
         /// For a CONTAINER card (an epic or custom container): how much work sits inside it.
         /// Enriched by the epics endpoint only - every other response leaves these at 0, because most
         /// cards are not containers and would carry three dead fields.

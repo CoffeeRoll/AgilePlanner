@@ -20,6 +20,7 @@ namespace AgilePlanner.ApiService.Services;
 public class CardService(
     ICardRepository _cardRepository,
     ICommentRepository _commentRepository,
+    IChecklistRepository _checklistRepository,
     IColumnRepository _columnRepository,
     IUserRepository _userRepository,
     IMembershipRepository _membershipRepository,
@@ -938,7 +939,9 @@ public class CardService(
             return dtos;
         }
 
-        var counts = await _commentRepository.CountByCardsAsync(dtos.Select(d => d.Id).ToList());
+        var cardIds = dtos.Select(d => d.Id).ToList();
+        var counts = await _commentRepository.CountByCardsAsync(cardIds);
+        var checklists = await _checklistRepository.CountByCardsAsync(cardIds);
 
         // Project keys (for "AGP-42"-style refs) and epic titles.
         var projectIds = cards.Select(c => c.ProjectId).Distinct().ToList();
@@ -965,6 +968,9 @@ public class CardService(
         foreach (var dto in dtos)
         {
             dto.CommentCount = counts.TryGetValue(dto.Id, out var n) ? n : 0;
+            var checklist = checklists.GetValueOrDefault(dto.Id);
+            dto.ChecklistDone = checklist.Done;
+            dto.ChecklistTotal = checklist.Total;
             dto.ProjectKey = keyByProject.GetValueOrDefault(dto.ProjectId, "");
             // Resolved type: display (name/color) plus the capabilities the client gates behavior
             // on, so a custom type renders and behaves correctly without the client knowing its id.
