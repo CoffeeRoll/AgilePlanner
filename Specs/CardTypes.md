@@ -1,6 +1,7 @@
 # Card Types, Capabilities, and Containment — Design & Plan
 
 > **Status:** Implemented - Custom types, capabilities and subtasks all shipped.
+> `CardHierarchy.md` (Design) proposes replacing the containment model and the subtasks.
 
 ## Status
 
