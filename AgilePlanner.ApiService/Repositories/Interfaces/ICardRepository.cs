@@ -197,5 +197,15 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         /// Any card (including soft-deleted) of the given type - the custom-type delete guard.
         /// </summary>
         Task<bool> AnyOfTypeAsync(long cardTypeId);
+
+        /// <summary>
+        /// Every live card of a type, in any project.
+        /// </summary>
+        Task<IReadOnlyList<Card>> GetOfTypeAsync(long cardTypeId);
+
+        /// <summary>
+        /// The live cards directly under any of the given cards.
+        /// </summary>
+        Task<IReadOnlyList<Card>> GetByParentIdsAsync(IReadOnlyCollection<long> parentIds);
     }
 }

@@ -30,6 +30,22 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<IReadOnlyList<HierarchyLevelDto>> GetLevelsAsync();
 
         /// <summary>
+        /// The built-in types, for a system admin to edit.
+        /// </summary>
+        Task<IReadOnlyList<CardTypeDefinitionDto>> GetBuiltInsAsync();
+
+        /// <summary>
+        /// Edits a built-in type (system admins). Null when it is not one.
+        /// </summary>
+        Task<CardTypeDefinitionDto?> UpdateBuiltInAsync(long typeId, UpsertCardTypeDto dto);
+
+        /// <summary>
+        /// Hides a type the project can see from its pickers, or shows it again. False when the
+        /// project cannot see the type.
+        /// </summary>
+        Task<bool> SetHiddenAsync(long projectId, long typeId, bool hidden);
+
+        /// <summary>
         /// The capabilities of a card type by id (built-in enum value or custom row id),
         /// falling back to Task for an unknown id so callers never null-check.
         /// </summary>

@@ -80,6 +80,23 @@ namespace AgilePlanner.Dtos.Planner
         public bool IsRetired { get; set; }
 
         /// <summary>
+        /// Hidden from this project's pickers by the project or one above it. Cards that have it
+        /// keep it.
+        /// </summary>
+        public bool IsHidden { get; set; }
+
+        /// <summary>
+        /// Hidden by this project itself, so this project can show it again; one hidden higher up
+        /// is shown again there.
+        /// </summary>
+        public bool HiddenHere { get; set; }
+
+        /// <summary>
+        /// The project that defined a custom type; null for a built-in.
+        /// </summary>
+        public long? ProjectId { get; set; }
+
+        /// <summary>
         /// A card of this type cannot be closed while any line of its checklist is open.
         /// </summary>
         public bool ChecklistBlocksClose { get; set; }

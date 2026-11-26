@@ -21,11 +21,17 @@
   "cardTypes": {
     "builtIn": "Built-in types can't be deleted.",
     "inUse": "This type is still used by some cards. Reassign them first.",
+    "kindChangeMovesCards": "Cards of this type would move on or off every board. Change it only while no card has it.",
     "levelInUse": "Some card types sit on this level. Move them to another level first.",
     "levelNameRequired": "A level needs a name.",
+    "levelBreaksPairs_one": "On that level, {{count}} card would sit under a parent that can't hold it. Move it first.",
+    "levelBreaksPairs_other": "On that level, {{count}} cards would sit under a parent that can't hold them. Move them first.",
     "notCustom": "Not a custom type of this project (built-ins can't be edited).",
+    "notBuiltIn": "Not a built-in type.",
     "notDeleted": "That card type could not be deleted.",
     "unknownLevel": "There is no such level in the hierarchy.",
+    "unknownAllowedType": "A type in the list of what it may hold does not exist.",
+    "unknownScope": "\"{{scope}}\" is not a scope. Use Project, Program or Both.",
     "workLevelFixed": "The work level is always rank 0 and can't be moved or deleted."
   },
   "cards": {

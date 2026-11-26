@@ -90,7 +90,31 @@ public class CardTypeCatalog(
             .Where(t => t.ProjectId is long pid && chain.Contains(pid))
             .OrderBy(t => t.SortOrder)
             .ThenBy(t => t.Name);
-        return _mapper.Map<List<CardTypeDefinitionDto>>(builtIns.Concat(customs));
+        var dtos = _mapper.Map<List<CardTypeDefinitionDto>>(builtIns.Concat(customs));
+
+        // Hidden by this project or any above it: kept out of its pickers, and of those below.
+        var hidden = await _definitions.GetHiddenAsync(chain);
+        foreach (var dto in dtos)
+        {
+            dto.IsHidden = hidden.Any(h => h.CardTypeId == dto.Type);
+            dto.HiddenHere = hidden.Any(h => h.CardTypeId == dto.Type && h.ProjectId == projectId);
+        }
+        return dtos;
+    }
+
+    public async Task<IReadOnlyList<CardTypeDefinitionDto>> GetBuiltInsAsync()
+        => _mapper.Map<List<CardTypeDefinitionDto>>(
+            (await ByIdAsync()).Values.Where(t => t.ProjectId is null).OrderBy(t => t.SortOrder).ThenBy(t => t.Id));
+
+    public async Task<bool> SetHiddenAsync(long projectId, long typeId, bool hidden)
+    {
+        var visible = await GetForProjectAsync(projectId);
+        if (visible.All(t => t.Type != typeId))
+        {
+            return false;
+        }
+        await _definitions.SetHiddenAsync(projectId, typeId, hidden);
+        return true;
     }
 
     public async Task<IReadOnlyList<HierarchyLevelDto>> GetLevelsAsync()
@@ -110,12 +134,23 @@ public class CardTypeCatalog(
             SortOrder = 0,
             LevelId = levelId,
             TimelineMarker = levelId is null,
-            Scope = CardTypeScope.Project,
-            RollUpCompletion = container,
+            Scope = dto.Scope is null ? CardTypeScope.Project : ParseScope(dto.Scope),
+            RollUpCompletion = dto.RollUpCompletion ?? container,
+            Plannable = dto.Plannable ?? false,
+            ChildrenWithinDates = dto.ChildrenWithinDates ?? false,
             ChecklistBlocksClose = dto.ChecklistBlocksClose ?? false,
         });
+        if (dto.AllowedChildTypeIds is { Count: > 0 } allowed)
+        {
+            var known = await ByIdAsync();
+            if (allowed.Any(id => !known.ContainsKey(id)))
+            {
+                throw new ApiErrorException(CardTypeErrors.UnknownAllowedType());
+            }
+            await _definitions.ReplaceAllowedChildrenAsync(created.Id, allowed);
+        }
         _byId = null; // invalidate the per-request cache
-        return _mapper.Map<CardTypeDefinitionDto>(await InfoAsync(created));
+        return _mapper.Map<CardTypeDefinitionDto>(await InfoAsync(created, dto.AllowedChildTypeIds ?? []));
     }
 
     public async Task<CardTypeDefinitionDto?> UpdateAsync(long projectId, long typeId, UpsertCardTypeDto dto)
@@ -125,12 +160,116 @@ public class CardTypeCatalog(
         {
             return null;
         }
-        def.Name = (dto.Name ?? "").Trim();
-        def.Color = NormalizeColor(dto.Color);
+        return await ApplyAsync(def, dto);
+    }
+
+    public async Task<CardTypeDefinitionDto?> UpdateBuiltInAsync(long typeId, UpsertCardTypeDto dto)
+    {
+        var def = await _definitions.GetByIdAsync(typeId);
+        if (def is null || def.ProjectId is not null)
+        {
+            return null;
+        }
+        return await ApplyAsync(def, dto);
+    }
+
+    /// <summary>
+    /// Applies an edit to a type's row: whatever the request sets, and nothing it leaves null.
+    /// </summary>
+    private async Task<CardTypeDefinitionDto> ApplyAsync(CardTypeDefinition def, UpsertCardTypeDto dto)
+    {
+        var name = (dto.Name ?? "").Trim();
+        if (name != def.Name)
+        {
+            def.Name = name;
+            def.NameKey = null; // a seeded type renamed shows its new name, not its translation
+        }
+        if (dto.Color is not null)
+        {
+            def.Color = NormalizeColor(dto.Color);
+        }
+        if (dto.LevelId is long levelId && levelId != def.LevelId)
+        {
+            await CheckLevelChangeAsync(def, levelId);
+            def.LevelId = levelId;
+            def.TimelineMarker = false;
+        }
+        if (dto.Scope is not null)
+        {
+            def.Scope = ParseScope(dto.Scope);
+        }
+        def.Plannable = dto.Plannable ?? def.Plannable;
+        def.RollUpCompletion = dto.RollUpCompletion ?? def.RollUpCompletion;
+        def.ChildrenWithinDates = dto.ChildrenWithinDates ?? def.ChildrenWithinDates;
         def.ChecklistBlocksClose = dto.ChecklistBlocksClose ?? def.ChecklistBlocksClose;
+        def.IsRetired = dto.IsRetired ?? def.IsRetired;
         await _definitions.UpdateAsync(def);
+
+        if (dto.AllowedChildTypeIds is { } allowed)
+        {
+            var known = await ByIdAsync();
+            if (allowed.Any(id => !known.ContainsKey(id)))
+            {
+                throw new ApiErrorException(CardTypeErrors.UnknownAllowedType());
+            }
+            await _definitions.ReplaceAllowedChildrenAsync(def.Id, allowed);
+        }
+
         _byId = null;
-        return _mapper.Map<CardTypeDefinitionDto>(await InfoAsync(def));
+        return _mapper.Map<CardTypeDefinitionDto>(await ResolveAsync(def.Id));
+    }
+
+    /// <summary>
+    /// Refuses a level change that would move a type's cards on or off boards, or put a card under
+    /// a parent no higher than it (Specs/CardHierarchy.md, "One parent").
+    /// </summary>
+    private async Task CheckLevelChangeAsync(CardTypeDefinition def, long levelId)
+    {
+        var levels = await LevelsAsync();
+        var level = levels.FirstOrDefault(l => l.Id == levelId)
+            ?? throw new ApiErrorException(CardTypeErrors.UnknownLevel());
+        var cards = await _cards.GetOfTypeAsync(def.Id);
+        if (cards.Count == 0)
+        {
+            return;
+        }
+
+        var current = await ResolveAsync(def.Id);
+        var wasWork = current.Kind == CardTypeKind.WorkItem;
+        if (current.Kind == CardTypeKind.Marker || wasWork != (level.Rank == 0))
+        {
+            throw new ApiErrorException(CardTypeErrors.KindChangeMovesCards());
+        }
+
+        var broken = 0;
+        var parents = (await _cards.GetByIdsAsync(cards.Where(c => c.ParentId.HasValue).Select(c => c.ParentId!.Value).Distinct().ToList()))
+            .ToDictionary(p => p.Id);
+        foreach (var card in cards)
+        {
+            if (card.ParentId is long parentId && parents.TryGetValue(parentId, out var parent)
+                && (await ResolveAsync(parent.CardTypeId)).Level is int parentRank
+                && !CardHierarchy.RanksFit(level.Rank, parentRank, Place(card, parent)))
+            {
+                broken++;
+            }
+        }
+        var byId = cards.ToDictionary(c => c.Id);
+        foreach (var child in await _cards.GetByParentIdsAsync(byId.Keys.ToList()))
+        {
+            if ((await ResolveAsync(child.CardTypeId)).Level is int childRank
+                && !CardHierarchy.RanksFit(childRank, level.Rank, Place(child, byId[child.ParentId!.Value])))
+            {
+                broken++;
+            }
+        }
+        if (broken > 0)
+        {
+            throw new ApiErrorException(CardTypeErrors.LevelBreaksPairs(broken));
+        }
+
+        // A parent is only ever in the child's project or the program above it.
+        static ParentPlace Place(Card child, Card parent) =>
+            child.ProjectId == parent.ProjectId ? ParentPlace.SameProject : ParentPlace.ParentProgram;
     }
 
     public async Task<CardTypeDeleteResult> DeleteAsync(long projectId, long typeId)
@@ -154,13 +293,13 @@ public class CardTypeCatalog(
     }
 
     /// <summary>
-    /// What a custom row does, read from the row itself: a custom type holds whatever is lower,
-    /// since only a system admin sets an allowed-children list.
+    /// What a new row does, read from the row itself and the list it was given, rather than from
+    /// the cache (a test database hands out the id 0 that a built-in has).
     /// </summary>
-    private async Task<CardTypeInfo> InfoAsync(CardTypeDefinition row)
+    private async Task<CardTypeInfo> InfoAsync(CardTypeDefinition row, IReadOnlyList<long> allowed)
     {
         var level = row.LevelId is long levelId ? (await LevelsAsync()).FirstOrDefault(l => l.Id == levelId) : null;
-        return row.ToInfo(level, []);
+        return row.ToInfo(level, allowed);
     }
 
     /// <summary>
@@ -189,6 +328,11 @@ public class CardTypeCatalog(
 
     private static CardTypeKind ParseKind(string? kind) =>
         Enum.TryParse<CardTypeKind>(kind, ignoreCase: true, out var k) ? k : CardTypeKind.WorkItem;
+
+    private static CardTypeScope ParseScope(string scope) =>
+        Enum.TryParse<CardTypeScope>(scope, ignoreCase: true, out var s) && Enum.IsDefined(s)
+            ? s
+            : throw new ApiErrorException(CardTypeErrors.UnknownScope(scope));
 
     private static string NormalizeColor(string? color)
     {

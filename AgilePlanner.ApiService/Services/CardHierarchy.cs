@@ -46,10 +46,22 @@ public static class CardHierarchy
 
         return place switch
         {
-            ParentPlace.SameProject => parentRank > childRank,
+            ParentPlace.SameProject => RanksFit(childRank, parentRank, place),
             ParentPlace.ParentProgram =>
-                parent.Scope is CardTypeScope.Program or CardTypeScope.Both && parentRank >= childRank,
+                parent.Scope is CardTypeScope.Program or CardTypeScope.Both && RanksFit(childRank, parentRank, place),
             _ => false,
         };
     }
+
+    /// <summary>
+    /// Whether a parent on <paramref name="parentRank"/> is high enough for a child on
+    /// <paramref name="childRank"/>: above it in a project, at or above it across a program boundary.
+    /// The part of the rule a change of level can break; an allowed-children list is forward-only.
+    /// </summary>
+    public static bool RanksFit(int childRank, int parentRank, ParentPlace place) => place switch
+    {
+        ParentPlace.SameProject => parentRank > childRank,
+        ParentPlace.ParentProgram => parentRank >= childRank,
+        _ => false,
+    };
 }

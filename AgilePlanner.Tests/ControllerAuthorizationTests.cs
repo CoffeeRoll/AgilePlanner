@@ -98,6 +98,9 @@ public class ControllerAuthorizationTests : IDisposable
             "Suggests values from the projects the caller can read, and nothing else, so a caller who " +
             "reads no project is offered nothing from one. People come from the same directory " +
             "UsersController.GetAll already serves to every signed-in user.",
+        ["BuiltInCardTypesController.Get"] =
+            "The built-in types are a global vocabulary every project already lists through its own " +
+            "card-types endpoint. Changing them is system-admin only.",
         ["HierarchyLevelsController.Get"] =
             "The hierarchy's levels are a global vocabulary like link types, not project data: a " +
             "page needs their names and ranks to lay containers out by level. Changing them is " +

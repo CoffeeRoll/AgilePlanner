@@ -21,6 +21,33 @@ namespace AgilePlanner.ApiService.Repositories
         public async Task<IReadOnlyList<CardTypeAllowedChild>> GetAllowedChildrenAsync()
             => await _context.Set<CardTypeAllowedChild>().ToListAsync();
 
+        public async Task<IReadOnlyList<ProjectHiddenCardType>> GetHiddenAsync(IReadOnlyCollection<long> projectIds)
+            => await _context.Set<ProjectHiddenCardType>().Where(h => projectIds.Contains(h.ProjectId)).ToListAsync();
+
+        public async Task SetHiddenAsync(long projectId, long cardTypeId, bool hidden)
+        {
+            var set = _context.Set<ProjectHiddenCardType>();
+            var row = await set.FirstOrDefaultAsync(h => h.ProjectId == projectId && h.CardTypeId == cardTypeId);
+            if (hidden && row is null)
+            {
+                await set.AddAsync(new ProjectHiddenCardType { ProjectId = projectId, CardTypeId = cardTypeId });
+            }
+            else if (!hidden && row is not null)
+            {
+                set.Remove(row);
+            }
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task ReplaceAllowedChildrenAsync(long parentTypeId, IReadOnlyCollection<long> childTypeIds)
+        {
+            var set = _context.Set<CardTypeAllowedChild>();
+            set.RemoveRange(await set.Where(a => a.ParentTypeId == parentTypeId).ToListAsync());
+            await set.AddRangeAsync(childTypeIds.Distinct()
+                .Select(id => new CardTypeAllowedChild { ParentTypeId = parentTypeId, ChildTypeId = id }));
+            await _context.SaveChangesAsync();
+        }
+
         public async Task<HierarchyLevel> AddLevelAsync(HierarchyLevel level)
         {
             await _context.Set<HierarchyLevel>().AddAsync(level);

@@ -344,6 +344,62 @@
         }
       }
     },
+    "/api/v1/card-types": {
+      "get": {
+        "tags": [
+          "BuiltInCardTypes"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/card-types/{typeId}": {
+      "put": {
+        "tags": [
+          "BuiltInCardTypes"
+        ],
+        "parameters": [
+          {
+            "name": "typeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertCardTypeDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertCardTypeDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertCardTypeDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/cardlinks": {
       "get": {
         "tags": [
@@ -1621,6 +1677,61 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/card-types/{typeId}/hidden": {
+      "put": {
+        "tags": [
+          "CardTypes"
+        ],
+        "summary": "Hides a type this project can see from its pickers, and those of the projects under it, or\r\nshows it again. Cards that have the type keep it.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "typeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCardTypeHiddenDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCardTypeHiddenDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCardTypeHiddenDto"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -8404,6 +8515,15 @@
         },
         "description": "Sets only a card's workflow state - the narrow state-only update, which leaves every other\r\nfield as it is."
       },
+      "SetCardTypeHiddenDto": {
+        "type": "object",
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "description": "Hides an inherited card type from a project's pickers, or shows it again. Cards that have the\r\ntype keep it."
+      },
       "SetPluginEnabledDto": {
         "type": "object",
         "properties": {
@@ -9320,7 +9440,7 @@
               "null",
               "string"
             ],
-            "description": "\"WorkItem\" | \"Container\" | \"Marker\" - used on create to preset capabilities."
+            "description": "\"WorkItem\" | \"Container\" | \"Marker\" - on create, when long? UpsertCardTypeDto.LevelId is not given,\r\nthe level it implies: work, the lowest level above work, or none."
           },
           "levelId": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -9329,7 +9449,7 @@
               "integer",
               "string"
             ],
-            "description": "The level the type sits on, on create. Null for the level its string? UpsertCardTypeDto.Kind\r\nimplies: work for a work item, none for a marker, and the lowest level above work for a\r\ncontainer.",
+            "description": "The level the type sits on. Changing it is refused while it would move cards on or off\r\nboards, or put an existing card's parent below it.",
             "format": "int64"
           },
           "checklistBlocksClose": {
@@ -9337,10 +9457,60 @@
               "null",
               "boolean"
             ],
-            "description": "Whether a card of the type must have its checklist done before it closes. Null leaves\r\nit as it is (off for a new type)."
+            "description": "Whether a card of the type must have its checklist done before it closes."
+          },
+          "scope": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "\"Project\" | \"Program\" | \"Both\": where a card of the type can be created."
+          },
+          "plannable": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "A container that can be planned into a sprint."
+          },
+          "rollUpCompletion": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "A container that closes when all its children close."
+          },
+          "childrenWithinDates": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "A container whose children's dates must fall inside its own."
+          },
+          "allowedChildTypeIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            },
+            "description": "The types a container may hold; empty for any lower level. Forward-only: what it already\r\nholds is kept."
+          },
+          "isRetired": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the type can no longer be chosen for a new card."
           }
         },
-        "description": "Create/edit payload for a project's custom card type. On create, the base\r\nstring? UpsertCardTypeDto.Kind presets the type's capabilities (D4); on edit the name, the color and the\r\nchecklist rule change (the kind is fixed once cards may already be of the type)."
+        "description": "Create/edit payload for a card type: a project's custom type, or a built-in edited by a\r\nsystem admin. A member left null is left as it is on edit, and takes the default its kind or\r\nlevel gives on create (Specs/CardHierarchy.md, \"Types\")."
       },
       "UpsertHierarchyLevelDto": {
         "type": "object",

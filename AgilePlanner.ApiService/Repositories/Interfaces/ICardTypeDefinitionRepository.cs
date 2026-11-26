@@ -24,6 +24,21 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         /// </summary>
         Task<IReadOnlyList<CardTypeAllowedChild>> GetAllowedChildrenAsync();
 
+        /// <summary>
+        /// The types hidden by any of the given projects.
+        /// </summary>
+        Task<IReadOnlyList<ProjectHiddenCardType>> GetHiddenAsync(IReadOnlyCollection<long> projectIds);
+
+        /// <summary>
+        /// Hides a type in a project, or shows it again.
+        /// </summary>
+        Task SetHiddenAsync(long projectId, long cardTypeId, bool hidden);
+
+        /// <summary>
+        /// Replaces the list of types a container type may hold.
+        /// </summary>
+        Task ReplaceAllowedChildrenAsync(long parentTypeId, IReadOnlyCollection<long> childTypeIds);
+
         Task<HierarchyLevel> AddLevelAsync(HierarchyLevel level);
 
         /// <summary>

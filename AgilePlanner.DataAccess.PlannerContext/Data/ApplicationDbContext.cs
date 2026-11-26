@@ -97,6 +97,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<CardTypeAllowedChild> CardTypeAllowedChildren { get; set; }
 
+        public DbSet<ProjectHiddenCardType> ProjectHiddenCardTypes { get; set; }
+
         public DbSet<Project> Projects { get; set; }
 
         public DbSet<Board> Boards { get; set; }
@@ -309,6 +311,14 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             modelBuilder.Entity<HierarchyLevel>()
                 .HasIndex(l => l.Rank)
                 .IsUnique();
+
+            // A project's hidden types go with the project or the type.
+            modelBuilder.Entity<ProjectHiddenCardType>(b =>
+            {
+                b.HasKey(h => new { h.ProjectId, h.CardTypeId });
+                b.HasOne<Project>().WithMany().HasForeignKey(h => h.ProjectId).OnDelete(DeleteBehavior.Cascade);
+                b.HasOne<CardTypeDefinition>().WithMany().HasForeignKey(h => h.CardTypeId).OnDelete(DeleteBehavior.Cascade);
+            });
 
             // What a container may hold goes with either type.
             modelBuilder.Entity<CardTypeAllowedChild>(b =>

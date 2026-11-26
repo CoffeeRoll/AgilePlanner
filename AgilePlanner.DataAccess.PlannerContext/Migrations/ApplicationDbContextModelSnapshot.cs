@@ -833,6 +833,21 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.ToTable("ProjectFavorites");
                 });
 
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectHiddenCardType", b =>
+                {
+                    b.Property<long>("ProjectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("CardTypeId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("ProjectId", "CardTypeId");
+
+                    b.HasIndex("CardTypeId");
+
+                    b.ToTable("ProjectHiddenCardTypes");
+                });
+
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectMember", b =>
                 {
                     b.Property<long>("ProjectId")
@@ -1554,6 +1569,21 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectHiddenCardType", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("CardTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectMember", b =>

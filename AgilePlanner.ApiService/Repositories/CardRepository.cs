@@ -326,6 +326,14 @@ namespace AgilePlanner.ApiService.Repositories
         public async Task<bool> AnyOfTypeAsync(long cardTypeId)
             => await _dbSet.AnyAsync(c => c.CardTypeId == cardTypeId);
 
+        public async Task<IReadOnlyList<Card>> GetOfTypeAsync(long cardTypeId)
+            => await Live.Where(c => c.CardTypeId == cardTypeId).ToListAsync();
+
+        public async Task<IReadOnlyList<Card>> GetByParentIdsAsync(IReadOnlyCollection<long> parentIds)
+            => parentIds.Count == 0
+                ? []
+                : await Live.Where(c => c.ParentId != null && parentIds.Contains(c.ParentId.Value)).ToListAsync();
+
         public async Task SaveChangesAsync() => await _context.SaveChangesAsync();
 
         /// <summary>
