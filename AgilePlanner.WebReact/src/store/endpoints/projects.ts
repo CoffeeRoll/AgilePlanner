@@ -60,10 +60,40 @@ export const projectsApi = api.injectEndpoints({
       invalidatesTags: ["ProjectPlugins"],
     }),
     // Card types + capabilities for a project (built-ins + inherited custom types).
-    // The hierarchy's levels, application-wide.
+    // The hierarchy's levels, application-wide; system admins change them.
     getCardLevels: build.query<HierarchyLevelDto[], void>({
       query: () => "card-levels",
       providesTags: ["CardTypes"],
+    }),
+    addCardLevel: build.mutation<HierarchyLevelDto, { name: string; rank?: number | null }>({
+      query: (body) => ({ url: "card-levels", method: "POST", body }),
+      invalidatesTags: ["CardTypes", "Cards"],
+    }),
+    renameCardLevel: build.mutation<HierarchyLevelDto, { id: number; name: string }>({
+      query: ({ id, name }) => ({ url: `card-levels/${id}`, method: "PUT", body: { name } }),
+      invalidatesTags: ["CardTypes", "Cards"],
+    }),
+    deleteCardLevel: build.mutation<void, number>({
+      query: (id) => ({ url: `card-levels/${id}`, method: "DELETE" }),
+      invalidatesTags: ["CardTypes"],
+    }),
+    // The built-in types, which system admins edit.
+    getBuiltInCardTypes: build.query<CardTypeDefinitionDto[], void>({
+      query: () => "card-types",
+      providesTags: ["CardTypes"],
+    }),
+    updateBuiltInCardType: build.mutation<CardTypeDefinitionDto, { typeId: number; body: UpsertCardTypeDto }>({
+      query: ({ typeId, body }) => ({ url: `card-types/${typeId}`, method: "PUT", body }),
+      invalidatesTags: ["CardTypes", "Cards"],
+    }),
+    // Hides a type from a project's pickers, or shows it again.
+    setCardTypeHidden: build.mutation<void, { projectId: number; typeId: number; hidden: boolean }>({
+      query: ({ projectId, typeId, hidden }) => ({
+        url: `projects/${projectId}/card-types/${typeId}/hidden`,
+        method: "PUT",
+        body: { hidden },
+      }),
+      invalidatesTags: ["CardTypes"],
     }),
     getCardTypes: build.query<CardTypeDefinitionDto[], number>({
       query: (projectId) => `projects/${projectId}/card-types`,
@@ -107,6 +137,12 @@ export const {
   useGetProjectPluginsQuery,
   useSetProjectPluginSettingsMutation,
   useGetCardLevelsQuery,
+  useAddCardLevelMutation,
+  useRenameCardLevelMutation,
+  useDeleteCardLevelMutation,
+  useGetBuiltInCardTypesQuery,
+  useUpdateBuiltInCardTypeMutation,
+  useSetCardTypeHiddenMutation,
   useGetCardTypesQuery,
   useCreateCardTypeMutation,
   useUpdateCardTypeMutation,

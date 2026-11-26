@@ -8,7 +8,8 @@
     "linkTypes": "Link types",
     "health": "System health",
     "banners": "Banners",
-    "otherApps": "Other apps"
+    "otherApps": "Other apps",
+    "hierarchy": "Card hierarchy"
   },
   "users": {
     "intro": "Who can create projects and programs. System admins can always create both.",
@@ -35,6 +36,19 @@
     "reverse": "Reverse label",
     "reversePlaceholder": "e.g. Is duplicated by",
     "hint": "Leave the reverse label empty for symmetric relations (like “Relates to”)."
+  },
+  "hierarchy": {
+    "intro": "The levels every card type sits on, from work up, and the built-in types. A type on a level holds cards of types on the levels below it. Levels are shared by every project.",
+    "levels": "Levels",
+    "workLevel": "Work - on boards and in sprints",
+    "rank": "Level {{rank}}",
+    "rename": "Rename level",
+    "delete": "Delete level",
+    "newLevel": "New level",
+    "where": "Where",
+    "onTop": "On top",
+    "below": "Below {{name}}",
+    "builtIns": "Built-in types"
   },
   "health": {
     "intro": "How this instance is behaving right now. Health checks run regardless; the rest needs telemetry enabled on the deployment.",

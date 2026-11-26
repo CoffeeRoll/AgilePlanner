@@ -57,6 +57,12 @@ export interface CardTypeDefinitionDto {
   allowedChildTypeIds: number[];
   /** Cannot be chosen for a new card; cards that have it keep it. */
   isRetired: boolean;
+  /** Hidden from this project's pickers, by it or a project above it. */
+  isHidden?: boolean;
+  /** Hidden by this project itself, so it can show it again here. */
+  hiddenHere?: boolean;
+  /** The project that defined a custom type; null for a built-in. */
+  projectId?: number | null;
 }
 
 /** One level of the card hierarchy (GET card-levels). Rank 0 is work. */
@@ -76,10 +82,17 @@ export interface UpsertCardTypeDto {
   color?: string | null;
   /** "WorkItem" | "Container" | "Marker" - used on create to preset capabilities. */
   kind?: "WorkItem" | "Container" | "Marker" | null;
-  /** On create: the level it sits on, or null for the one its kind implies. */
+  /** The level it sits on; on create, null for the one its kind implies. */
   levelId?: number | null;
   /** Whether a card of the type must have its checklist done before it closes. */
   checklistBlocksClose?: boolean | null;
+  scope?: "Project" | "Program" | "Both" | null;
+  plannable?: boolean | null;
+  rollUpCompletion?: boolean | null;
+  childrenWithinDates?: boolean | null;
+  /** The types a container may hold; empty for any lower level. */
+  allowedChildTypeIds?: number[] | null;
+  isRetired?: boolean | null;
 }
 
 export interface CardDto {

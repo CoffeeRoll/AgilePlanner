@@ -42,15 +42,15 @@ export const PROJECT_ONLY: Destination = { kind: "project" };
  *
  * Mirrors the server's rules rather than restating them loosely, because anything offered here
  * and refused is a dead option the user has no way to understand. Each type says where it can be
- * created (its scope: projects, programs, or both), and a retired type cannot be chosen for a new
- * card at all.
+ * created (its scope: projects, programs, or both), and a retired type, or one the project has
+ * hidden, cannot be chosen for a new card.
  */
 export function offeredTypes(
   types: CardTypeDefinitionDto[],
   projectType: ProjectType,
 ): CardTypeDefinitionDto[] {
   const here = projectType === ProjectType.Program ? "Program" : "Project";
-  return types.filter((t) => !t.isRetired && (t.scope === here || t.scope === "Both"));
+  return types.filter((t) => !t.isRetired && !t.isHidden && (t.scope === here || t.scope === "Both"));
 }
 
 /** What a destination adjustment did, so the dialog can say why the field changed under them. */

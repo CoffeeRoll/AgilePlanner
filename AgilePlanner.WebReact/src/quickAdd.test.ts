@@ -79,6 +79,10 @@ describe("offeredTypes", () => {
     expect(names(offeredTypes(ALL, ProjectType.Scrum))).not.toContain("Program Epic");
   });
 
+  it("never offers a type the project has hidden", () => {
+    expect(names(offeredTypes([TASK, { ...STORY, isHidden: true }], ProjectType.Kanban))).toEqual(["Task"]);
+  });
+
   /** A retired type cannot be chosen for a new card. Subtasks became checklist lines. */
   it("never offers a retired type", () => {
     for (const p of [ProjectType.Kanban, ProjectType.Scrum, ProjectType.Program]) {
