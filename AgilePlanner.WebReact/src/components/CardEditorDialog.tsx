@@ -69,7 +69,7 @@ import {
 import { CardType, ProjectType, SprintStatus, type CardDto, type CardLinkDto } from "../types";
 import { offeredTypes } from "../quickAdd";
 import { canParent, type ParentPlace } from "../hierarchy";
-import { cardPath, cardRef, cardTypeLabel, seededName } from "../labels";
+import { cardPath, cardRef, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
@@ -94,7 +94,8 @@ const CLOSED_STATE = "Closed";
 const BLANK_FORM: CardForm = {
   title: "",
   description: "",
-  type: CardType.Task,
+  // No type until the form is filled from a card, which happens before it shows.
+  type: 0 as CardType,
   state: "New",
   assignee: "",
   sprint: "",
@@ -153,12 +154,6 @@ const EPIC_COLORS = [
 ];
 
 
-/** Container types whose CHANGE would strand the children hanging off them (an epic's tasks,
- * a Program Epic's epics), so their type is fixed once created - only the color is editable.
- * This also keeps ProgramEpic (which isn't in the type list) out of the select entirely. */
-const TYPE_LOCKED_TYPES: CardType[] = [CardType.Epic, CardType.ProgramEpic];
-const isTypeLocked = (t: CardType) => TYPE_LOCKED_TYPES.includes(t);
-
 /** Type + color pop-out anchored to the title chip - set both without the full editor.
  * Containers (epics/Program Epics) show their type read-only; color is offered for the
  * types that carry one. */
@@ -170,6 +165,7 @@ function TypeColorPopover({
   typeOptions,
   typeName,
   typeLocked,
+  colorable,
   color,
   typeColor,
   onColor,
@@ -183,6 +179,8 @@ function TypeColorPopover({
   /** The current type's display name (for the locked-container view). */
   typeName: string;
   typeLocked: boolean;
+  /** Whether the type keeps a color of its own. */
+  colorable: boolean;
   color: string;
   /** The type's color: where the custom picker starts while the card has none of its own. */
   typeColor: string;
@@ -190,7 +188,6 @@ function TypeColorPopover({
 }) {
   const { t } = useTranslation();
   const isCustom = !!color && !EPIC_COLORS.includes(color);
-  const colorable = isColorable(type);
   return (
     <Popover
       open={Boolean(anchorEl)}
@@ -417,14 +414,14 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const { data: checklist = [] } = useGetChecklistQuery(active?.id ?? 0, { skip: !active || active.id <= 0 });
   const openItems = checklist.filter((i) => !i.isDone).length;
   const closeBlocked = !!currentType?.checklistBlocksClose && openItems > 0 && active?.state !== CLOSED_STATE;
-  const typeName = currentType?.name ?? cardTypeLabel(type);
+  const typeName = currentType ? seededName(currentType.name, currentType.nameKey) : active?.typeName ?? "";
+  const colorable = isColorable(currentType);
   // The type as picked here, which may not be the saved one yet; the saved card's while the
   // type list loads.
   const typeColor = currentType?.color ?? active?.typeColor ?? "";
-  const chipColor = cardColor({ color: isColorable(type) ? color : null, typeColor });
-  // A container type (a built-in epic or a custom Container) can't be switched - doing so would
-  // strand everything parented to it.
-  const typeLocked = isTypeLocked(type) || currentType?.kind === "Container";
+  const chipColor = cardColor({ color: colorable ? color : null, typeColor });
+  // A container's type can't be switched here - doing so could strand everything under it.
+  const typeLocked = currentType?.kind === "Container";
   // Only schedulable types can be put in a sprint (enforced server-side too), so the sprint field
   // is hidden for epics/program-epics/milestones and non-schedulable custom types. Falls back to
   // the saved card's flag while the type list loads, to avoid a flash.
@@ -566,7 +563,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
   const sendSave = async () => {
     const saved = await updateCard({
       id: active.id,
-      body: formToRequest(form, loaded ?? active, { cardFields }),
+      body: formToRequest(form, loaded ?? active, { cardFields, colorable }),
     }).unwrap();
     // What was saved is now what the form was filled from, so a second save from an editor
     // that stays open is made over this one and not refused.
@@ -663,6 +660,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             typeOptions={typeOptions}
             typeName={typeName}
             typeLocked={typeLocked}
+            colorable={colorable}
             color={color}
             typeColor={typeColor}
             onColor={setColor}
@@ -753,7 +751,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
                 ))}
               </TextField>
             )}
-            {features.storyPoints && type !== CardType.Milestone && (
+            {features.storyPoints && !currentType?.timelineMarker && (
               <TextField
                 label={t("cards.editor.storyPoints")}
                 type="number"
@@ -766,7 +764,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           </Stack>
 
           {/* A milestone is a single point in time - one date, mirrored onto both bounds. */}
-          {type === CardType.Milestone ? (
+          {currentType?.timelineMarker ? (
             <TextField
               label={t("cards.editor.date")}
               type="date"

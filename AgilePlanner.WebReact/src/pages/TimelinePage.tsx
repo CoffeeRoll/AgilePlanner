@@ -20,13 +20,15 @@ import ListAltIcon from "@mui/icons-material/ListAlt";
 import PlaylistAddCheckIcon from "@mui/icons-material/PlaylistAddCheck";
 import SpaceDashboardIcon from "@mui/icons-material/SpaceDashboard";
 import {
+  useGetCardTypesQuery,
   useGetProgramTimelineQuery,
   useGetProjectCardsQuery,
   useGetProjectQuery,
   useLazyGetCardQuery,
 } from "../store/api";
 import { CardType, ProjectRole, ProjectType, type CardDto, type ProjectDto, type ProgramTimelineItemDto } from "../types";
-import { cardRef } from "../labels";
+import { cardRef, seededName } from "../labels";
+import { offeredTypes } from "../quickAdd";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
@@ -67,6 +69,9 @@ export default function TimelinePage() {
 
 function ProjectTimeline({ project }: { project: ProjectDto }) {
   const { data: cards = [] } = useGetProjectCardsQuery(project.id);
+  const { data: types = [] } = useGetCardTypesQuery(project.id);
+  // The marker this project creates from the timeline: the first single-date type it offers.
+  const markerType = offeredTypes(types, project.type).find((ct) => ct.timelineMarker);
   const { t } = useTranslation();
   const canEdit = canEditProject(project);
   const features = projectFeatures(project);
@@ -173,9 +178,9 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
             <MenuItem value="default">{t("timeline.order.default")}</MenuItem>
             <MenuItem value="startDate">{t("timeline.order.startDate")}</MenuItem>
           </TextField>
-          {canEdit && (
+          {canEdit && markerType && (
             <Button size="small" variant="outlined" startIcon={<FlagIcon />} onClick={() => setCreatingMilestone(true)}>
-              {t("timeline.add.milestone")}
+              {t("timeline.add.item", { type: seededName(markerType.name, markerType.nameKey) })}
             </Button>
           )}
           <Button size="small" startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${project.id}`}>
@@ -204,10 +209,10 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
 
       <CardEditorDialog card={selected} readOnly={!canEdit} onClose={() => setSelected(null)} />
 
-      {creatingMilestone && (
+      {creatingMilestone && markerType && (
         <TimelineItemDialog
           card={null}
-          createType={CardType.Milestone}
+          createType={markerType.type}
           projectId={project.id}
           canEdit={canEdit}
           onClose={() => setCreatingMilestone(false)}
@@ -228,6 +233,11 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
   const canEdit = canEditProject(project);
   const [selected, setSelected] = useState<CardDto | null>(null);
   const [creating, setCreating] = useState<CardType | null>(null);
+  // What a program creates from its timeline: the first container and the first marker it offers.
+  const { data: types = [] } = useGetCardTypesQuery(programId);
+  const programTypes = offeredTypes(types, project.type);
+  const containerType = programTypes.find((ct) => ct.kind === "Container");
+  const markerType = programTypes.find((ct) => ct.timelineMarker);
   const [assignFor, setAssignFor] = useState<ProgramTimelineItemDto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -269,12 +279,16 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
           </Button>
           {canEdit && (
             <>
-              <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setCreating(CardType.ProgramEpic)}>
-                {t("timeline.add.programEpic")}
-              </Button>
-              <Button size="small" variant="outlined" startIcon={<FlagIcon />} onClick={() => setCreating(CardType.Milestone)}>
-                {t("timeline.add.milestone")}
-              </Button>
+              {containerType && (
+                <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setCreating(containerType.type)}>
+                  {t("timeline.add.item", { type: seededName(containerType.name, containerType.nameKey) })}
+                </Button>
+              )}
+              {markerType && (
+                <Button size="small" variant="outlined" startIcon={<FlagIcon />} onClick={() => setCreating(markerType.type)}>
+                  {t("timeline.add.item", { type: seededName(markerType.name, markerType.nameKey) })}
+                </Button>
+              )}
             </>
           )}
         </Stack>
@@ -333,10 +347,11 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
         />
       )}
 
-      {/* Program Epics edit through the light dialog; epics AND milestones use the full card
-          editor (color, description, links, references, status), which turns read-only by
-          itself when the user can't edit the item's project. */}
-      {selected && selected.type === CardType.ProgramEpic ? (
+      {/* The program's own containers edit through the light dialog; a child project's
+          containers and every marker use the full card editor (color, description, links,
+          references, status), which turns read-only by itself when the user can't edit the
+          item's project. */}
+      {selected && selected.projectId === programId && !selected.timelineMarker ? (
         <TimelineItemDialog
           card={selected}
           projectId={selected.projectId}
@@ -344,7 +359,7 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
           onClose={() => setSelected(null)}
         />
       ) : (
-        <CardEditorDialog card={selected?.type !== CardType.ProgramEpic ? selected : null} onClose={() => setSelected(null)} />
+        <CardEditorDialog card={selected} onClose={() => setSelected(null)} />
       )}
 
       {creating != null && (

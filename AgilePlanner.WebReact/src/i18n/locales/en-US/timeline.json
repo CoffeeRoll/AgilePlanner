@@ -8,8 +8,7 @@
     "startDate": "Start date"
   },
   "add": {
-    "milestone": "Milestone",
-    "programEpic": "Program Epic"
+    "item": "Add {{type}}"
   },
   "planWork": "Plan work",
   "intro": "Gantt-style planning: drag a bar to move it, drag its edges to change the start or due date, click it to open the item. Milestones live on the pinned lane below the dates.",
@@ -46,11 +45,8 @@
     "schedule": "+ Schedule"
   },
   "item": {
-    "newMilestone": "New Milestone",
-    "newProgramEpic": "New Program Epic",
-    "milestone": "Milestone",
-    "programEpic": "Program Epic",
     "title": "Title",
+    "newItem": "New {{type}}",
     "parent": "Parent Program Epic",
     "parentHint": "Optional - when set, dates must fall within the parent's range ({{program}}).",
     "parentHintUnnamed": "Optional - when set, dates must fall within the parent's range (parent program).",

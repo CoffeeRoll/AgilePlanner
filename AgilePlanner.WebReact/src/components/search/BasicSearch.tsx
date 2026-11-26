@@ -2,9 +2,15 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Autocomplete, Button, InputAdornment, MenuItem, Paper, Stack, TextField, Tooltip } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
-import { useGetProjectsQuery, useGetSearchFieldsQuery, useGetUsersQuery, useQueryCardsQuery } from "../../store/api";
-import { CardType, type CardDto, type UserDto } from "../../types";
-import { cardTypeLabel } from "../../labels";
+import {
+  useGetBuiltInCardTypesQuery,
+  useGetProjectsQuery,
+  useGetSearchFieldsQuery,
+  useGetUsersQuery,
+  useQueryCardsQuery,
+} from "../../store/api";
+import type { CardDto, CardType, UserDto } from "../../types";
+import { seededName } from "../../labels";
 import { useDebounced } from "../../hooks/useDebounced";
 import { useSearchPages } from "../../hooks/useSearchPages";
 import type { SearchColumn } from "../../searchColumns";
@@ -13,15 +19,6 @@ import SearchResults from "./SearchResults";
 
 const PAGE = 50;
 
-const TYPE_OPTIONS = [
-  CardType.Task,
-  CardType.Bug,
-  CardType.Story,
-  CardType.Feature,
-  CardType.Epic,
-  CardType.ProgramEpic,
-  CardType.Milestone,
-];
 
 /** The sorts GET cards/query takes. Its other columns show, but cannot be sorted here. */
 const SORTS = new Set(["ref", "type", "title", "state", "priority", "assignee", "due", "created", "updated"]);
@@ -53,6 +50,10 @@ export default function BasicSearch({ initialTerm, onOpen }: Props) {
   const [exporting, setExporting] = useState(false);
 
   const { data: projects = [] } = useGetProjectsQuery();
+  // Across projects, the types every project shares: the built-ins still in use. A project's own
+  // types are searched from its own pages.
+  const { data: builtIns = [] } = useGetBuiltInCardTypesQuery();
+  const typeOptions = builtIns.filter((ct) => !ct.isRetired);
   // For the plugin fields' columns, which this search shows but cannot filter or sort by.
   const { data: fields = [] } = useGetSearchFieldsQuery();
 
@@ -139,9 +140,9 @@ export default function BasicSearch({ initialTerm, onOpen }: Props) {
             </TextField>
             <TextField select size="small" label={t("search.filter.type")} value={type} onChange={(e) => setType(e.target.value)} sx={{ minWidth: 140 }}>
               <MenuItem value="">{t("search.filter.anyType")}</MenuItem>
-              {TYPE_OPTIONS.map((option) => (
-                <MenuItem key={option} value={String(option)}>
-                  {cardTypeLabel(option)}
+              {typeOptions.map((option) => (
+                <MenuItem key={option.type} value={String(option.type)}>
+                  {seededName(option.name, option.nameKey)}
                 </MenuItem>
               ))}
             </TextField>

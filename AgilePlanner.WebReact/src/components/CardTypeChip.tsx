@@ -1,7 +1,7 @@
 import { Chip } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material";
 import type { CardDto } from "../types";
-import { cardTypeLabel, seededName } from "../labels";
+import { seededName } from "../labels";
 import { readableText } from "../cardColors";
 
 /**
@@ -19,7 +19,7 @@ export default function CardTypeChip({
   return (
     <Chip
       size="small"
-      label={card.typeName ? seededName(card.typeName, card.typeNameKey) : cardTypeLabel(card.type)}
+      label={seededName(card.typeName, card.typeNameKey)}
       sx={{ bgcolor: card.typeColor, color: readableText(card.typeColor), ...sx }}
     />
   );

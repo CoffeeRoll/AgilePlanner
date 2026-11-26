@@ -771,16 +771,18 @@ export default function ProjectSettingsPage() {
  * tasks - they surface in the board's orphan list until moved to a mapped state.
  */
 function WorkflowSettings({ projectId, onError }: { projectId: number; onError: (message: string) => void }) {
-  const [cardType, setCardType] = useState<CardType>(CardType.Task);
+  // The type whose workflow is shown: the one picked, or else the first the project offers.
+  const [pickedType, setCardType] = useState<CardType | null>(null);
   const [newState, setNewState] = useState("");
   const { t } = useTranslation();
 
-  const { data: states = [] } = useGetWorkflowQuery({ projectId, cardType });
   // Types that carry a workflow: whatever this project can create, except markers, which have no
   // board workflow to configure.
   const { data: cardTypes = [] } = useGetCardTypesQuery(projectId);
   const { data: project } = useGetProjectQuery(projectId);
   const workflowTypes = offeredTypes(cardTypes, project?.type ?? ProjectType.Kanban).filter((type) => !type.timelineMarker);
+  const cardType = pickedType ?? workflowTypes[0]?.type ?? (0 as CardType);
+  const { data: states = [] } = useGetWorkflowQuery({ projectId, cardType }, { skip: workflowTypes.length === 0 });
   const [addState] = useAddWorkflowStateMutation();
   const [deleteState] = useDeleteWorkflowStateMutation();
 

@@ -1,4 +1,4 @@
-import { CardType, type CardDto, type CardFieldContributorDto, type UpdateCardDto } from "./types";
+import type { CardDto, CardFieldContributorDto, CardType, CardTypeDefinitionDto, UpdateCardDto } from "./types";
 import { formatMinutes, parseDuration } from "./time";
 
 /** A card chosen in one of the editor's searchable pickers. */
@@ -41,9 +41,9 @@ export interface CardForm {
   priority: string;
 }
 
-/** Types that carry their OWN color; everything else is colored by its type. */
-const COLORABLE_TYPES: CardType[] = [CardType.Epic, CardType.ProgramEpic, CardType.Milestone];
-export const isColorable = (t: CardType) => COLORABLE_TYPES.includes(t);
+/** Containers and markers carry their OWN color; work is colored by its type. Asked of the type's
+ * definition, so a project's own container types are colorable too. */
+export const isColorable = (type?: Pick<CardTypeDefinitionDto, "kind"> | null) => type != null && type.kind !== "WorkItem";
 
 /** Flattens a card's plugin-state JSON into editable string values per plugin key. Complex
  * (object/array) hook data is skipped - only scalar field values are editor-managed. */
@@ -124,6 +124,8 @@ export function formIsDirty(form: CardForm, card: CardDto): boolean {
 export interface SaveContext {
   /** The plugin fields the editor showed for this card's project. */
   cardFields: CardFieldContributorDto[];
+  /** Whether the chosen type keeps a color of its own (isColorable). */
+  colorable: boolean;
 }
 
 /**
@@ -147,9 +149,9 @@ export function formToRequest(form: CardForm, card: CardDto, context: SaveContex
     // The one parent. The older epicId and programEpicId are not sent: the server reads them only
     // when parentId is absent, and a stale one here would put back a parent that was cleared.
     parentId: form.parent?.id ?? null,
-    // Only epics and milestones keep a color; converting to another type drops it, so the card
-    // falls back to its type's.
-    color: (isColorable(form.type) && form.color) || null,
+    // Only containers and markers keep a color; converting to work drops it, so the card falls
+    // back to its type's.
+    color: (context.colorable && form.color) || null,
     priority: form.priority === "" ? null : Number(form.priority),
     sortOrder: card.sortOrder,
     storyPoints: form.storyPoints === "" ? null : Number(form.storyPoints),

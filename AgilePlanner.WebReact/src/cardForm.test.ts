@@ -50,6 +50,7 @@ const card: CardDto = {
 };
 
 const context: SaveContext = {
+  colorable: true,
   cardFields: [
     {
       provider: "triage",
@@ -130,8 +131,8 @@ describe("cardForm", () => {
   // as an edit when changed, and reaches the save. A field added to the form and forgotten in
   // either function fails here, by name.
   it.each(Object.keys(changed) as (keyof CardForm)[])("counts a change to %s, and saves it", (field) => {
-    // Only epics and milestones keep a color, so a color is tried on an epic.
-    const base: CardDto = field === "color" ? { ...card, type: CardType.Epic, parentId: null } : card;
+    // Only containers and markers keep a color, and the context says this type is one.
+    const base: CardDto = card;
     const form = { ...cardToForm(base), [field]: changed[field] };
 
     expect(formIsDirty(form, base)).toBe(true);
@@ -163,7 +164,7 @@ describe("cardForm", () => {
   it("drops a color the type cannot have", () => {
     const task = { ...cardToForm(card), color: "#123456" };
 
-    expect(formToRequest(task, card, context).color).toBeNull();
+    expect(formToRequest(task, card, { ...context, colorable: false }).color).toBeNull();
   });
 
   /**
