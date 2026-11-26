@@ -180,7 +180,7 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
           </TextField>
           {canEdit && markerType && (
             <Button size="small" variant="outlined" startIcon={<FlagIcon />} onClick={() => setCreatingMilestone(true)}>
-              {t("timeline.add.item", { type: seededName(markerType.name, markerType.nameKey) })}
+              {seededName(markerType.name, markerType.nameKey)}
             </Button>
           )}
           <Button size="small" startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${project.id}`}>
@@ -281,12 +281,12 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
             <>
               {containerType && (
                 <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setCreating(containerType.type)}>
-                  {t("timeline.add.item", { type: seededName(containerType.name, containerType.nameKey) })}
+                  {seededName(containerType.name, containerType.nameKey)}
                 </Button>
               )}
               {markerType && (
                 <Button size="small" variant="outlined" startIcon={<FlagIcon />} onClick={() => setCreating(markerType.type)}>
-                  {t("timeline.add.item", { type: seededName(markerType.name, markerType.nameKey) })}
+                  {seededName(markerType.name, markerType.nameKey)}
                 </Button>
               )}
             </>
