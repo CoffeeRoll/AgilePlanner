@@ -7,7 +7,7 @@
  */
 import { api } from "../apiBase";
 import { CardType } from "../../types";
-import type { CardCommentDto, CardDto, CardFieldContributorDto, CardLinkDto, ChecklistItemDto, CreateCardDto, CreateCardLinkDto, CreateCommentDto, EpicsResultDto, FlagCardDto, MoveCardDto, QueryCardsResultDto, ReorderCardDto, ScheduleCardDto, SprintScopeEventDto, UpdateCardDto } from "../../types";
+import type { CardCommentDto, CardDto, CardFieldContributorDto, CardLinkDto, ChecklistItemDto, PlanPreviewDto, CreateCardDto, CreateCardLinkDto, CreateCommentDto, EpicsResultDto, FlagCardDto, MoveCardDto, QueryCardsResultDto, ReorderCardDto, ScheduleCardDto, SprintScopeEventDto, UpdateCardDto } from "../../types";
 
 export const cardsApi = api.injectEndpoints({
   endpoints: (build) => ({
@@ -124,6 +124,17 @@ export const cardsApi = api.injectEndpoints({
     setCardState: build.mutation<CardDto, { id: number; state: string }>({
       query: ({ id, state }) => ({ url: `cards/${id}/state`, method: "PUT", body: { state } }),
       invalidatesTags: ["Cards"],
+    }),
+
+    // ---- Planning a container ----
+    // What planning a plannable container into a sprint (null: the backlog) would do.
+    getPlanPreview: build.query<PlanPreviewDto, { id: number; sprintId: number | null }>({
+      query: ({ id, sprintId }) => `cards/${id}/plan${sprintId != null ? `?sprintId=${sprintId}` : ""}`,
+      providesTags: ["Cards"],
+    }),
+    planContainer: build.mutation<PlanPreviewDto, { id: number; sprintId: number | null }>({
+      query: ({ id, sprintId }) => ({ url: `cards/${id}/plan`, method: "PUT", body: { sprintId } }),
+      invalidatesTags: ["Cards", "Programs"],
     }),
 
     // ---- Checklists ----
@@ -243,6 +254,8 @@ export const {
   useAssignCardProgramEpicMutation,
   useAssignCardParentMutation,
   useSetCardStateMutation,
+  useGetPlanPreviewQuery,
+  usePlanContainerMutation,
   useGetChecklistQuery,
   useAddChecklistItemMutation,
   useUpdateChecklistItemMutation,

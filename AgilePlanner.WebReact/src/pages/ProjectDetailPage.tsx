@@ -54,6 +54,7 @@ import QuickAddDialog from "../components/QuickAddDialog";
 import BacklogBucket from "../components/planning/BacklogBucket";
 import SprintBucket from "../components/planning/SprintBucket";
 import EpicBucket from "../components/planning/EpicBucket";
+import PlanContainerDialog from "../components/PlanContainerDialog";
 import RemoveFromEpicStrip from "../components/planning/RemoveFromEpicStrip";
 import ExportBucketMenu from "../components/transfer/ExportBucketMenu";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
@@ -263,11 +264,18 @@ export default function ProjectDetailPage() {
   };
 
   // Drop a dragged card into a bucket. Uses the dedicated sprint-assign endpoint so ONLY the
-  // sprint changes - story points, assignee, etc. are preserved server-side.
+  // sprint changes - story points, assignee, etc. are preserved server-side. A plannable container
+  // dropped there plans the open work under it instead, after a preview.
+  const [planning, setPlanning] = useState<{ container: CardDto; sprintId: number | null } | null>(null);
   const assignTo = (sprintId: number | null) => {
     const card = dragged;
     setDragged(null);
-    if (!card || (card.sprintId ?? null) === sprintId) return;
+    if (!card) return;
+    if (card.canContainChildren) {
+      if (card.plannable) setPlanning({ container: card, sprintId });
+      return;
+    }
+    if ((card.sprintId ?? null) === sprintId) return;
     assignCardSprint({ id: card.id, sprintId }).unwrap().catch(fail);
   };
 
@@ -664,6 +672,15 @@ export default function ProjectDetailPage() {
       </Box>
 
       {cardMenu}
+
+      {planning && (
+        <PlanContainerDialog
+          container={planning.container}
+          sprintId={planning.sprintId}
+          sprintName={planningSprints.find((s) => s.id === planning.sprintId)?.name}
+          onClose={() => setPlanning(null)}
+        />
+      )}
 
       <CardEditorDialog
         card={selected}

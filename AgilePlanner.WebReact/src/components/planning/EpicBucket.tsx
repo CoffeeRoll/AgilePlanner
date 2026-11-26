@@ -1,5 +1,6 @@
-import { Chip, IconButton, LinearProgress, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Chip, IconButton, LinearProgress, Stack, Tooltip, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import EditIcon from "@mui/icons-material/Edit";
 import { useTranslation } from "react-i18next";
 import type { CardDto } from "../../types";
@@ -60,6 +61,23 @@ export default function EpicBucket({
             alignItems: "center",
             flexWrap: "wrap"
           }}>
+          {/* A plannable container is planned by dragging it onto a sprint, which moves the open
+              work under it (Specs/CardHierarchy.md, "Planning a container"). */}
+          {epic.plannable && rest.canEdit && (
+            <Tooltip title={t("planning.plan.drag")}>
+              <Box
+                component="span"
+                draggable
+                role="img"
+                aria-label={t("planning.plan.drag")}
+                onDragStart={() => setTimeout(() => rest.setDragged(epic), 0)}
+                onDragEnd={() => rest.setDragged(null)}
+                sx={{ display: "inline-flex", cursor: "grab", color: "text.secondary" }}
+              >
+                <DragIndicatorIcon fontSize="small" />
+              </Box>
+            </Tooltip>
+          )}
           <Chip
             size="small"
             label={cardRef(epic)}

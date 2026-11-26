@@ -207,6 +207,33 @@ export interface EpicsResultDto {
   unassignedDonePoints: number;
 }
 
+/** One piece of work in a container's plan. */
+export interface PlanItemDto {
+  id: number;
+  number: number;
+  /** "AGP-42". */
+  ref: string;
+  title: string;
+  storyPoints?: number | null;
+  sprintId?: number | null;
+  /** The sprint it is in now; null in the backlog. */
+  sprintName?: string | null;
+}
+
+/** What planning a container into a sprint (or the backlog) would do, or did. */
+export interface PlanPreviewDto {
+  containerId: number;
+  sprintId?: number | null;
+  /** Open work from the backlog or a sprint not started, which moves. */
+  moving: PlanItemDto[];
+  /** Open work in the running sprint, which stays. */
+  inRunningSprint: PlanItemDto[];
+  /** Closed work, which stays where it was done. */
+  closed: number;
+  /** Open work already there. */
+  alreadyThere: number;
+}
+
 /** One line of a card's checklist. */
 export interface ChecklistItemDto {
   id: number;
