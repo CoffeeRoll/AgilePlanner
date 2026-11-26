@@ -1292,6 +1292,86 @@
         }
       }
     },
+    "/api/v1/cards/{id}/plan": {
+      "get": {
+        "tags": [
+          "Cards"
+        ],
+        "summary": "What planning a plannable container into a sprint would do: the open work under it that\r\nmoves, and what stays and why. Omit sprintId for the backlog.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sprintId",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Cards"
+        ],
+        "summary": "Plans a plannable container into a sprint, or back to the backlog: the open work under it\r\nmoves, as if each card were dragged. See Specs/CardHierarchy.md, \"Planning a container\".",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanContainerDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanContainerDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanContainerDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/cards/{id}/program-epic": {
       "put": {
         "tags": [
@@ -7846,6 +7926,21 @@
           }
         },
         "description": "Payload for drag-and-drop: move a card to a column + swimlane cell at a given position."
+      },
+      "PlanContainerDto": {
+        "type": "object",
+        "properties": {
+          "sprintId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "Where to plan a container's work: a sprint, or null for the backlog."
       },
       "PublishRequirementPageDto": {
         "required": [

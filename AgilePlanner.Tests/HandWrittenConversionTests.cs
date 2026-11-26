@@ -67,6 +67,7 @@ public class HandWrittenConversionTests
         ["CardService: EpicsResultDto"] = Assembled,
         ["CardService: QueryCardsResultDto"] = Assembled,
         ["CardSearchService: CardSearchResultDto"] = Assembled,
+        ["ContainerPlanning: PlanPreviewDto"] = Assembled,
         ["PartnerAppsController: PartnerAppsAdminDto"] = Assembled,
         ["PluginAssetsController: PluginTranslationsDto"] = Assembled,
         ["PluginInstallController: AvailablePluginsDto"] = Assembled,

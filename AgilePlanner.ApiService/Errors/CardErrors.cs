@@ -63,6 +63,23 @@ public static class CardErrors
         ("open", open),
         ("total", total));
 
+    /// <summary>
+    /// Planning a card into a sprint as a container, when its type is not a plannable one.
+    /// </summary>
+    public static ApiError NotPlannable(string type) => new(
+        "cards.notPlannable",
+        $"{type} items can't be planned into a sprint.",
+        ("type", type));
+
+    public static ApiError PlanSprintElsewhere() => new(
+        "cards.planSprintElsewhere",
+        "That sprint is not in this card's project.");
+
+    public static ApiError PlanSprintCompleted(string sprint) => new(
+        "cards.planSprintCompleted",
+        $"{sprint} is complete, so nothing can be planned into it.",
+        ("sprint", sprint));
+
     public static ApiError OwnParent() => new(
         "cards.ownParent",
         "A card can't be its own parent.");

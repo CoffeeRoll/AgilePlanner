@@ -1,4 +1,5 @@
 ﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Services;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using AgilePlanner.Dtos.Search;
@@ -458,6 +459,41 @@ public class CardsController(
         }
         var updated = await svc.AssignToParentAsync(id, dto.ParentId);
         return updated is null ? NotFound() : Ok(updated);
+    }
+
+    /// <summary>
+    /// What planning a plannable container into a sprint would do: the open work under it that
+    /// moves, and what stays and why. Omit <paramref name="sprintId"/> for the backlog.
+    /// </summary>
+    [HttpGet("{id:long}/plan")]
+    public async Task<IActionResult> PreviewPlan(long id, [FromQuery] long? sprintId, [FromServices] ContainerPlanning planning)
+    {
+        var projectId = await svc.GetProjectIdAsync(id);
+        if (projectId is null)
+        {
+            return NotFound();
+        }
+        if (!await CanAccessProject(projectId.Value))
+        {
+            return Forbid();
+        }
+        var preview = await planning.PreviewAsync(id, sprintId);
+        return preview is null ? NotFound() : Ok(preview);
+    }
+
+    /// <summary>
+    /// Plans a plannable container into a sprint, or back to the backlog: the open work under it
+    /// moves, as if each card were dragged. See Specs/CardHierarchy.md, "Planning a container".
+    /// </summary>
+    [HttpPut("{id:long}/plan")]
+    public async Task<IActionResult> Plan(long id, PlanContainerDto dto, [FromServices] ContainerPlanning planning)
+    {
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+        var done = await planning.CommitAsync(id, dto.SprintId);
+        return done is null ? NotFound() : Ok(done);
     }
 
     // Program timeline: changes only the card's parent (bulk-assign workflow). The older name for
