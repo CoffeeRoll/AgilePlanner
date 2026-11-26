@@ -60,6 +60,7 @@ internal static class ServiceRegistration
         services.AddScoped<CardChanges>();
         services.AddScoped<CardParents>();
         services.AddScoped<ContainerPlanning>();
+        services.AddScoped<HierarchyLevelService>();
         services.AddScoped<ICardTypeCatalog, CardTypeCatalog>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IProgramService, ProgramService>();

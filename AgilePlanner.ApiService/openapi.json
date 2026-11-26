@@ -2058,6 +2058,102 @@
             "description": "OK"
           }
         }
+      },
+      "post": {
+        "tags": [
+          "HierarchyLevels"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertHierarchyLevelDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertHierarchyLevelDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertHierarchyLevelDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/card-levels/{id}": {
+      "put": {
+        "tags": [
+          "HierarchyLevels"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertHierarchyLevelDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertHierarchyLevelDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertHierarchyLevelDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "HierarchyLevels"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/api/v1/linktypes": {
@@ -9245,6 +9341,25 @@
           }
         },
         "description": "Create/edit payload for a project's custom card type. On create, the base\r\nstring? UpsertCardTypeDto.Kind presets the type's capabilities (D4); on edit the name, the color and the\r\nchecklist rule change (the kind is fixed once cards may already be of the type)."
+      },
+      "UpsertHierarchyLevelDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "rank": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "On create: where the level goes. The level at this rank and those above it move up one\r\nto make room, keeping their order. 1 or more; work is rank 0 and stays there. Ignored on\r\na rename.",
+            "format": "int32"
+          }
+        },
+        "description": "A new level of the card hierarchy, or a new name for one. Levels are added anywhere above\r\nwork and renamed, but never reordered (Specs/CardHierarchy.md, \"Levels\")."
       }
     }
   },

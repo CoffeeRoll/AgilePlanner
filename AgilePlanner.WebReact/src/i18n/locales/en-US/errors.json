@@ -21,9 +21,12 @@
   "cardTypes": {
     "builtIn": "Built-in types can't be deleted.",
     "inUse": "This type is still used by some cards. Reassign them first.",
+    "levelInUse": "Some card types sit on this level. Move them to another level first.",
+    "levelNameRequired": "A level needs a name.",
     "notCustom": "Not a custom type of this project (built-ins can't be edited).",
     "notDeleted": "That card type could not be deleted.",
-    "unknownLevel": "There is no such level in the hierarchy."
+    "unknownLevel": "There is no such level in the hierarchy.",
+    "workLevelFixed": "The work level is always rank 0 and can't be moved or deleted."
   },
   "cards": {
     "cannotParent": "A {{child}} can't go under a {{parent}}.",
