@@ -1,4 +1,4 @@
-import type { CardTypeDefinitionDto } from "./types";
+import type { CardDto, CardTypeDefinitionDto } from "./types";
 
 /** Where a proposed parent is, seen from the card that would go under it. */
 export type ParentPlace = "SameProject" | "ParentProgram" | "Elsewhere";
@@ -20,4 +20,30 @@ export function canParent(child: CardTypeDefinitionDto, parent: CardTypeDefiniti
   if (place === "SameProject") return parent.level > childRank;
   if (place === "ParentProgram") return (parent.scope === "Program" || parent.scope === "Both") && parent.level >= childRank;
   return false;
+}
+
+/**
+ * The work under a container at any depth, among the cards given: what its progress counts, as the
+ * server's does. Containers and markers inside it are walked through, not counted.
+ */
+export function workUnder(cards: readonly CardDto[], containerId: number): CardDto[] {
+  const byParent = new Map<number, CardDto[]>();
+  for (const c of cards) {
+    if (c.parentId == null) continue;
+    const list = byParent.get(c.parentId) ?? [];
+    list.push(c);
+    byParent.set(c.parentId, list);
+  }
+  const work: CardDto[] = [];
+  const seen = new Set<number>([containerId]);
+  const queue = [containerId];
+  while (queue.length > 0) {
+    for (const child of byParent.get(queue.shift()!) ?? []) {
+      if (seen.has(child.id)) continue;
+      seen.add(child.id);
+      if (child.schedulable) work.push(child);
+      else queue.push(child.id);
+    }
+  }
+  return work;
 }

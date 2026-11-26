@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { canParent } from "./hierarchy";
-import { CardType, type CardTypeDefinitionDto } from "./types";
+import { canParent, workUnder } from "./hierarchy";
+import { CardType, type CardDto, type CardTypeDefinitionDto } from "./types";
 
 /**
  * The client's copy of the server's parenting rule. The two must agree: a parent offered here and
@@ -67,5 +67,23 @@ describe("canParent", () => {
 
   it("refuses a parent anywhere else", () => {
     expect(canParent(STORY, EPIC, "Elsewhere")).toBe(false);
+  });
+});
+
+describe("workUnder", () => {
+  const card = (id: number, parentId: number | null, schedulable: boolean) =>
+    ({ id, parentId, schedulable }) as CardDto;
+
+  it("counts work at any depth and walks through the containers on the way", () => {
+    const cards = [
+      card(1, null, false), // epic
+      card(2, 1, false), // feature in it
+      card(3, 2, true), // story in the feature
+      card(4, 1, true), // story straight in the epic
+      card(5, null, true), // elsewhere
+    ];
+
+    expect(workUnder(cards, 1).map((c) => c.id).sort()).toEqual([3, 4]);
+    expect(workUnder(cards, 2).map((c) => c.id)).toEqual([3]);
   });
 });

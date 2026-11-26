@@ -29,6 +29,9 @@ export interface BucketProps {
   /** Display-only ordering. Anything but "default" suspends drag-to-reorder inside the
    * bucket, since a manual rank can't be seen through a sorted view. */
   sort?: CardSort;
+  /** The card being dragged may not go here (a container that cannot hold its type): the bucket
+   * dims and takes no drop, rather than accepting one the server would refuse. */
+  refusesDrop?: boolean;
 }
 
 export interface BucketShellProps extends BucketProps {
@@ -80,7 +83,7 @@ export default function BucketShell({
   title, label, subtitle, headerAction, cards, canEdit, dragged, setDragged, onDrop, onCardClick,
   footer, maxHeight, onDropOnCard, onCardContextMenu, hideCompleted, collapsible,
   collapsed: collapsedProp, onToggleCollapse, hideTitle, sort = "default",
-  rowVariant = "default", deferDragStart, hideFooterWhenCollapsed, emptyKind = "items",
+  rowVariant = "default", deferDragStart, hideFooterWhenCollapsed, emptyKind = "items", refusesDrop = false,
 }: BucketShellProps) {
   const [over, setOver] = useState(false);
   const { t } = useTranslation();
@@ -105,6 +108,8 @@ export default function BucketShell({
       role="group"
       aria-label={label}
       onDragOver={(e) => {
+        // Not preventing the default is what tells the browser this is no place to drop.
+        if (refusesDrop) return;
         e.preventDefault();
         setOver(true);
       }}
@@ -141,6 +146,7 @@ export default function BucketShell({
         p: 1.5,
         bgcolor: over ? "board.highlight" : "board.bucket",
         border: (theme) => (over ? `2px solid ${theme.palette.primary.main}` : undefined),
+        opacity: refusesDrop ? 0.45 : 1,
         display: "flex",
         flexDirection: "column",
         minHeight: 0,
