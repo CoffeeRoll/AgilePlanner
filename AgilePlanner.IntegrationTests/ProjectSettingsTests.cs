@@ -133,8 +133,11 @@ public class ProjectSettingsTests(AuthenticatedApi api)
         await browser.RunAsync(nameof(ACustomCardTypeIsOfferedForNewWork), async page =>
         {
             var main = await OpenTabAsync(page, project, "Card types");
-            await main.GetByLabel("Name").FillAsync(type);
-            await Button(main, "Add").ClickAsync();
+            await Button(main, "Add a type").ClickAsync();
+            var editor = page.GetByRole(AriaRole.Dialog, new() { Name = "New card type" });
+            await editor.GetByLabel("Name").FillAsync(type);
+            await Button(editor, "Save").ClickAsync();
+            await Expect(editor).ToBeHiddenAsync();
             await Expect(main.GetByText(type, new() { Exact = true })).ToBeVisibleAsync();
 
             await page.GotoAsync($"/projects/{project.Id}");

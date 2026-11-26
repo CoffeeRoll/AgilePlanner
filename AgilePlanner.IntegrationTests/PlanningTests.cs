@@ -175,7 +175,11 @@ public class PlanningTests(AuthenticatedApi api)
             // The page shows two of its three columns until asked for the third.
             await page.GetByRole(AriaRole.Group, new() { Name = "Visible planning columns" })
                 .GetByRole(AriaRole.Button, new() { Name = "Epics", Exact = true }).ClickAsync();
-            var field = page.GetByPlaceholder("New epic title");
+            // A project with no containers yet shows the lowest level that holds work; epics are a
+            // level up.
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "Level of containers shown" }).ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = "Epic", Exact = true }).ClickAsync();
+            var field = page.GetByPlaceholder("New Epic title");
             await field.FillAsync(epic);
             await field.PressAsync("Enter");
             await Expect(Bucket(page, epic)).ToBeVisibleAsync();

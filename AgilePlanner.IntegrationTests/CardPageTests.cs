@@ -9,7 +9,7 @@ namespace AgilePlanner.IntegrationTests;
 
 /// <summary>
 /// A card's own page, the full editor: everything the board's editor does, and the parts of a
-/// card it leaves out (subtasks, links, comments, cloning and deleting).
+/// card it leaves out (the checklist, links, comments, cloning and deleting).
 /// </summary>
 [Collection(nameof(AuthenticatedApiCollection))]
 public class CardPageTests(AuthenticatedApi api)
@@ -55,32 +55,32 @@ public class CardPageTests(AuthenticatedApi api)
     }
 
     [Fact]
-    public async Task ASubtaskIsAddedAndTickedOff()
+    public async Task AChecklistItemIsAddedAndTickedOff()
     {
         var project = await _seed.ProjectAsync();
-        var card = await _seed.CardAsync(project, $"Parent {Seed.Unique()}");
-        var subtask = $"Subtask {Seed.Unique()}";
+        var card = await _seed.CardAsync(project, $"Release {Seed.Unique()}");
+        var line = $"Write the notes {Seed.Unique()}";
         var browser = await api.BrowserAsync();
 
-        await browser.RunAsync(nameof(ASubtaskIsAddedAndTickedOff), async page =>
+        await browser.RunAsync(nameof(AChecklistItemIsAddedAndTickedOff), async page =>
         {
             var main = await OpenAsync(page, card);
-            var field = main.GetByPlaceholder("Add a subtask");
-            await field.FillAsync(subtask);
+            var field = main.GetByPlaceholder("Add an item");
+            await field.FillAsync(line);
             await field.PressAsync("Enter");
             await Expect(main.GetByText("0/1 done")).ToBeVisibleAsync();
 
             // The box shows what the server holds, so it ticks once the change is saved.
-            var box = main.GetByRole(AriaRole.Checkbox, new() { Name = subtask, Exact = true });
+            var box = main.GetByRole(AriaRole.Checkbox, new() { Name = line, Exact = true });
             await box.ClickAsync();
 
             await Expect(box).ToBeCheckedAsync();
             await Expect(main.GetByText("1/1 done")).ToBeVisibleAsync();
         });
 
-        var subtasks = await _seed.SendAsync<CardDto[]>(HttpMethod.Get, $"/api/v1/cards/{card.Id}/subtasks");
-        var saved = Assert.Single(subtasks);
-        Assert.Equal((subtask, "Closed"), (saved.Title, saved.State));
+        var checklist = await _seed.SendAsync<ChecklistItemDto[]>(HttpMethod.Get, $"/api/v1/cards/{card.Id}/checklist");
+        var saved = Assert.Single(checklist);
+        Assert.Equal((line, true), (saved.Title, saved.IsDone));
     }
 
     [Fact]

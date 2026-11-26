@@ -39,7 +39,7 @@ public sealed class Seed(HttpClient admin)
     }
 
     /// <summary>
-    /// The kinds of card, by the numbers the API takes.
+    /// The built-in card types a test creates, by the ids the API takes.
     /// </summary>
     public enum CardType
     {
@@ -47,10 +47,9 @@ public sealed class Seed(HttpClient admin)
         Bug = 1,
         Story = 2,
         Epic = 3,
-        Feature = 4,
         ProgramEpic = 5,
         Milestone = 6,
-        Subtask = 7,
+        Feature = 8,
     }
 
     /// <summary>
