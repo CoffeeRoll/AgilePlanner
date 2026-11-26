@@ -507,11 +507,13 @@ export default function ProjectSettingsPage() {
             </Box>
           )}
 
+          {/* Named for what it saves, as "Save details" is: each plugin's settings form above has a
+              Save of its own. */}
           <Box sx={{
             mt: 3
           }}>
             <Button variant="contained" onClick={saveFeatures} disabled={!featuresDirty || savingBehavior}>
-              {savingBehavior ? t("projectSettings.saving") : t("common.save")}
+              {savingBehavior ? t("projectSettings.saving") : t("projectSettings.features.save")}
             </Button>
           </Box>
         </Box>
@@ -899,8 +901,9 @@ function ProjectPluginSettings({ projectId, name }: { projectId: number; name: s
     return null;
   }
 
+  // A named group, so its Save is heard as this plugin's rather than as the page's.
   return (
-    <Box sx={{ pl: 6, pb: 1 }}>
+    <Box role="group" aria-label={t("projectSettings.features.pluginSettings", { name })} sx={{ pl: 6, pb: 1 }}>
       <PluginSettingsForm
         namespace={data?.package}
         fields={fields}

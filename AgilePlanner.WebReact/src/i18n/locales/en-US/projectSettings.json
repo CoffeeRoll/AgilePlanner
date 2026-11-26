@@ -60,8 +60,10 @@
     "testPlansHint": "Record test procedures and link them to the requirements and work they verify.",
     "hardWip": "Enforce WIP limits",
     "hardWipHint": "Block dropping tasks into board columns that are at their limit.",
+    "save": "Save features",
     "integrations": "Integrations",
     "integrationsIntro": "Plugins enabled on this server. Turning one off here hides its references, search results, and actions in this project only.",
+    "pluginSettings": "{{name}} settings",
     "unattended": "Allow this plugin to act on its own, without a user",
     "unattendedHint": "Needed for background automation. Anything it does is recorded as done by the plugin.",
     "unattendedMay": "It may: {{list}}."
