@@ -37,6 +37,11 @@ export interface TimelineItem {
   /** Completed vs total tasks; drives the bar's progress fill when total > 0. */
   progress?: { done: number; total: number };
   closed?: boolean;
+  /** The rank of the level its type sits on: 0 for work, higher for a container, null for a marker. */
+  level?: number | null;
+  /** How deep in its group's tree the row sits: 1 under the group's container, 2 under one of its
+   * containers, and so on. */
+  depth?: number;
 }
 
 export interface TimelineGroup {
@@ -51,7 +56,8 @@ export interface MilestoneSubLane {
   items: TimelineItem[];
 }
 
-const isEpicLike = (t: CardType) => t === CardType.Epic || t === CardType.ProgramEpic;
+/** A container's row: bold, and a bar sized for one when first scheduled. */
+const isContainer = (it: TimelineItem) => (it.level ?? 0) > 0;
 // A status, not a type: anything closed shows as done, whatever its color.
 const DONE_COLOR = "#66996b";
 
@@ -232,7 +238,9 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
 
   // Put an unscheduled item on the timeline with a sensible default window.
   const scheduleDefault = (it: TimelineItem) => {
-    const span = it.type === CardType.ProgramEpic ? 27 : it.type === CardType.Epic ? 13 : 2;
+    // A default window that grows with the level: days for work, weeks for a container, a month
+    // and more for the levels above.
+    const span = it.level == null || it.level <= 0 ? 2 : it.level === 1 ? 6 : it.level === 2 ? 13 : 27;
     scheduleCard({ id: it.id, body: { startDate: toIso(today), dueDate: toIso(addDays(today, span)) } })
       .unwrap()
       .catch(fail);
@@ -497,7 +505,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
                     <TimelineRow
                       key={c.id}
                       item={c}
-                      depth={1}
+                      depth={c.depth ?? 1}
                       bar={barOf(c)}
                       chartStart={chartStart}
                       chartW={chartW}
@@ -584,7 +592,7 @@ interface TimelineRowProps {
 
 function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, canEdit, dragging, overdue, collapsible, collapsed, stripe, action, onToggleCollapse, onBeginDrag, onOpen, onScheduleDefault }: TimelineRowProps) {
   const { t } = useTranslation();
-  const epicLike = isEpicLike(item.type);
+  const epicLike = isContainer(item);
   // Every bar in its type's color, so a bug reads as a bug here as it does on the board.
   const barColor = item.closed ? DONE_COLOR : cardColor(item);
   const progressPct = item.progress && item.progress.total > 0 ? Math.round((item.progress.done / item.progress.total) * 100) : null;

@@ -14,7 +14,7 @@ import {
 import ViewTimelineIcon from "@mui/icons-material/ViewTimeline";
 import FlagIcon from "@mui/icons-material/Flag";
 import { useGetProgramTimelineQuery, useGetProjectQuery } from "../store/api";
-import { CardType, ProjectType, type ProgramTimelineItemDto } from "../types";
+import { ProjectType, type ProgramTimelineItemDto } from "../types";
 import { fmtCalendarDay } from "../components/timeline/dates";
 import { cardColor, readableText } from "../cardColors";
 
@@ -32,8 +32,9 @@ export default function ProgramDashboardPage() {
   const items = useMemo(() => timeline?.items ?? [], [timeline]);
   // This program's OWN Program Epics and Milestones (the timeline also carries the direct
   // children's epics and milestones); the rollups already aggregate the whole subtree.
-  const programEpics = items.filter((i) => i.type === CardType.ProgramEpic && i.projectId === programId);
-  const milestones = items.filter((i) => i.type === CardType.Milestone && i.projectId === programId);
+  // The program's own bars (its containers) and its own markers.
+  const programEpics = items.filter((i) => !i.timelineMarker && i.projectId === programId);
+  const milestones = items.filter((i) => i.timelineMarker && i.projectId === programId);
   const children = timeline?.children ?? [];
 
   const totals = useMemo(() => {

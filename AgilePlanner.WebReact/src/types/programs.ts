@@ -28,7 +28,7 @@ export interface ProgramTimelineItemDto {
   projectKey: string;
   number: number;
   title: string;
-  /** 3=Epic (child project), 5=ProgramEpic, 6=Milestone. */
+  /** The card's type id. Render and group by the fields below, not by comparing this. */
   type: CardType;
   /** The card's own color; null means its type's. */
   color?: string | null;
@@ -36,7 +36,14 @@ export interface ProgramTimelineItemDto {
   typeColor: string;
   startDate?: string | null;
   dueDate?: string | null;
+  /** The card's parent, wherever it is. */
+  parentId?: number | null;
+  /** The parent when it is in another project (the program above): an older name for parentId. */
   programEpicId?: number | null;
+  /** A single-date marker rather than a bar. */
+  timelineMarker: boolean;
+  /** The rank of the level the card's type sits on; null for a marker. */
+  levelRank?: number | null;
   doneTasks: number;
   totalTasks: number;
   /** The card's workflow state is Closed - drives check-off and overdue detection. */

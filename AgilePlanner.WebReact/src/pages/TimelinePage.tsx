@@ -34,7 +34,8 @@ import CardEditorDialog from "../components/CardEditorDialog";
 import TimelineItemDialog from "../components/TimelineItemDialog";
 import AssignEpicsDialog from "../components/AssignEpicsDialog";
 import TimelineChart, { type TimelineGroup, type TimelineItem } from "../components/timeline/TimelineChart";
-import { buildProgramTimeline, byStartDate } from "../components/timeline/model";
+import { buildProgramTimeline, byStartDate, nest } from "../components/timeline/model";
+import { workUnder } from "../hierarchy";
 import { readPref, writePref } from "../storage";
 
 /** Project timeline row order. Programs are always start-ordered, so they have no toggle. */
@@ -96,31 +97,34 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
     dueDate: c.dueDate,
     progress,
     closed: c.state === "Closed",
+    level: c.levelRank,
   });
 
   const { groups, loose, milestones } = useMemo(() => {
-    const epics = cards.filter((c) => c.type === CardType.Epic);
-    const tasks = cards.filter((c) => c.type !== CardType.Epic && c.type !== CardType.Milestone);
-    // Sorting the built items (not the cards) keeps the comparator identical to the program
-    // timeline's, which orders TimelineItems the same way.
-    const byOrder = (items: TimelineItem[]) =>
-      order === "startDate" ? [...items].sort(byStartDate) : items;
-
-    const built: TimelineGroup[] = epics.map((epic) => {
-      const children = tasks.filter((t) => t.epicId === epic.id);
-      const done = children.filter((t) => t.completedAt != null).length;
-      return {
-        item: toItem(epic, { done, total: children.length }),
-        children: byOrder(children.map((t) => toItem(t))),
-      };
-    });
-    // Groups order by their epic's own start date; their tasks are already sorted above.
-    const groups = order === "startDate" ? [...built].sort((a, b) => byStartDate(a.item, b.item)) : built;
+    // Containers of every level head their trees, with what is under them nested at its depth;
+    // markers ride their own lane. Progress is the work under a container at any depth.
+    const bars = cards.filter((c) => !c.timelineMarker);
+    const progressOf = (c: CardDto) => {
+      if (!c.canContainChildren) return undefined;
+      const work = workUnder(cards, c.id);
+      return { done: work.filter((w) => w.completedAt != null).length, total: work.length };
+    };
+    const nested = nest(
+      bars,
+      (c) => c.id,
+      (c) => c.parentId,
+      (c) => c.canContainChildren,
+      order === "startDate" ? byStartDate : undefined,
+    );
+    const groups: TimelineGroup[] = nested.groups.map((g) => ({
+      item: toItem(g.root, progressOf(g.root)),
+      children: g.descendants.map((d) => ({ ...toItem(d.item, progressOf(d.item)), depth: d.depth })),
+    }));
 
     return {
       groups,
-      loose: byOrder(tasks.filter((t) => t.epicId == null).map((t) => toItem(t))),
-      milestones: cards.filter((c) => c.type === CardType.Milestone).map((c) => toItem(c)),
+      loose: nested.loose.map((c) => toItem(c)),
+      milestones: cards.filter((c) => c.timelineMarker).map((c) => toItem(c)),
     };
   }, [cards, order]);
 
