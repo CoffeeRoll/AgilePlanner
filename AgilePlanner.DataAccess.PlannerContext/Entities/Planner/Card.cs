@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
+
 using System.Text.Json;
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
@@ -49,21 +49,10 @@ public class Card : AuditableEntity, INumberedInProject
     public string? Description { get; set; }
 
     /// <summary>
-    /// The card's type, as a FK to <see cref="CardTypeDefinition"/>. Built-in types keep
-    /// their <see cref="CardType"/> enum value as the id (0..7); custom types use their row id.
-    /// Behavior is resolved through <c>ICardTypeCatalog</c> / <see cref="BuiltInType"/>, never by
-    /// casting this back to the enum.
+    /// The card's type, as a FK to <see cref="CardTypeDefinition"/>. What the type does is
+    /// resolved through <c>ICardTypeCatalog</c>: its level and settings, never which type it is.
     /// </summary>
-    public long CardTypeId { get; set; } = (long)CardType.Task;
-
-    /// <summary>
-    /// The built-in enum this card is, or null when it is a custom type. Not mapped -
-    /// a convenience for the epic/program/milestone logic that is specific to a particular
-    /// built-in. A custom-typed card returns null, so it correctly fails every "is this a
-    /// Milestone/Epic/ProgramEpic" check.
-    /// </summary>
-    [NotMapped]
-    public CardType? BuiltInType => BuiltInCardTypes.For(CardTypeId)?.Type;
+    public long CardTypeId { get; set; }
 
     /// <summary>
     /// Workflow state name. Every card starts in "New" and is complete exactly when

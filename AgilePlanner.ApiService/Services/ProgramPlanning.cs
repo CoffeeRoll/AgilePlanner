@@ -27,24 +27,23 @@ public static class ProgramPlanning
         => completedAt is null && dueDate is DateTime due && due < today;
 
     /// <summary>
-    /// Folds one card into a program-report row: non-epic, non-milestone types count as
-    /// tasks; Epics and ProgramEpics as epics; Milestones track completion/overdue counts
-    /// and elect the EARLIEST incomplete dated milestone as "next" (even when overdue -
-    /// that's exactly the one that needs attention).
+    /// Folds one card into a program-report row by the kind of its type: work counts as tasks,
+    /// containers on any level as epics, and markers track completion/overdue counts and elect the
+    /// EARLIEST incomplete dated one as "next" (even when overdue - that's exactly the one that
+    /// needs attention).
     /// </summary>
-    public static void Apply(ProgramReportRowDto row, Card card, DateTime today)
+    public static void Apply(ProgramReportRowDto row, Card card, CardTypeKind kind, DateTime today)
     {
         var completed = card.CompletedAt != null;
         var overdue = IsOverdue(card.DueDate, card.CompletedAt, today);
-        switch (card.BuiltInType)
+        switch (kind)
         {
-            case CardType.Epic:
-            case CardType.ProgramEpic:
+            case CardTypeKind.Container:
                 row.TotalEpics++;
                 if (completed) { row.CompletedEpics++; }
                 if (overdue) { row.OverdueEpics++; }
                 break;
-            case CardType.Milestone:
+            case CardTypeKind.Marker:
                 row.TotalMilestones++;
                 if (completed) { row.CompletedMilestones++; }
                 if (overdue) { row.OverdueMilestones++; }

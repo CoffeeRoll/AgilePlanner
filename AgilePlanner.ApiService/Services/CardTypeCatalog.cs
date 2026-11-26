@@ -68,7 +68,14 @@ public class CardTypeCatalog(
     public async Task<CardTypeInfo> ResolveAsync(long cardTypeId)
     {
         var byId = await ByIdAsync();
-        return byId.TryGetValue(cardTypeId, out var info) ? info : BuiltInCardTypes.For(CardType.Task);
+        if (byId.TryGetValue(cardTypeId, out var info))
+        {
+            return info;
+        }
+        // A card names its type by a key the database enforces, so this is a row gone missing:
+        // answer with ordinary work, the first type there is of it, rather than fail the request.
+        return byId.Values.Where(t => t.Kind == CardTypeKind.WorkItem).OrderBy(t => t.SortOrder).ThenBy(t => t.Id).FirstOrDefault()
+            ?? byId.Values.First();
     }
 
     public async Task<bool> IsSchedulableAsync(long cardTypeId) => (await ResolveAsync(cardTypeId)).Schedulable;

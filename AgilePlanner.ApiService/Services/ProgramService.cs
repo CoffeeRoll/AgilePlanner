@@ -223,7 +223,7 @@ public class ProgramService(
             var row = c.ProjectId == programId
                 ? own
                 : rowByTop[topOf[c.ProjectId]];
-            ProgramPlanning.Apply(row, c, today);
+            ProgramPlanning.Apply(row, c, (await _cardTypes.ResolveAsync(c.CardTypeId)).Kind, today);
         }
 
         return new ProgramReportDto

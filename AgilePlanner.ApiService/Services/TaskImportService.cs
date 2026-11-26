@@ -352,16 +352,14 @@ public class TaskImportService(
         // never be right for a file, and being wrong here is invisible because nobody reviews each
         // imported row.
         //
-        // It is derived from capabilities rather than named, so a project that has
-        // replaced the built-ins with its own types still resolves: ordinary work at the lowest
-        // level, which is a Task in a default project. OrderBy is stable, so a tie between
-        // same-level types keeps the catalog's own order.
+        // It is derived from what the types do rather than named, so a project that has replaced
+        // the built-ins with its own types still resolves: the first type of work it offers, which
+        // is a Task in a default project.
         target.DefaultType = target.TypesByName.Values
-            .Where(t => t.Schedulable)
-            .OrderBy(t => t.Level ?? int.MaxValue)
+            .Where(t => t.Schedulable && !t.IsRetired)
+            .OrderBy(t => t.SortOrder)
             .FirstOrDefault()
-            ?? target.TypesByName.Values.FirstOrDefault()
-            ?? BuiltInCardTypes.For(CardType.Task);
+            ?? target.TypesByName.Values.First();
 
         var cards = await _cards.GetByProjectAsync(project.Id);
         foreach (var card in cards)
@@ -435,14 +433,17 @@ public class TaskImportService(
         IReadOnlyDictionary<string, string?> categories,
         ImportDecisionsDto decisions)
     {
-        var item = new PlannedItem { Source = source, Ref = source.Ref ?? string.Empty };
-
         var type = ImportResolver.CardType(source.Type, target.TypeNames, target.DefaultType.Name);
         if (type.Outcome != ImportResolver.Resolution.Matched)
         {
             plan.Notices.Add("type", type.Note);
         }
-        item.Type = target.TypesByName.TryGetValue(type.Value!, out var info) ? info : target.DefaultType;
+        var item = new PlannedItem
+        {
+            Source = source,
+            Ref = source.Ref ?? string.Empty,
+            Type = target.TypesByName.TryGetValue(type.Value!, out var info) ? info : target.DefaultType,
+        };
 
         var states = await StatesForAsync(target, plan.Project!.Id, item.Type.Id);
         var state = ImportResolver.State(
@@ -1142,7 +1143,7 @@ public class TaskImportService(
     {
         public required TaskExportItemDto Source { get; init; }
         public required string Ref { get; init; }
-        public CardTypeInfo Type { get; set; } = BuiltInCardTypes.For(CardType.Task);
+        public required CardTypeInfo Type { get; set; }
         public string State { get; set; } = WorkflowState.NewName;
         public string? SprintName { get; set; }
         public Guid? AssignedUserId { get; set; }
@@ -1238,7 +1239,7 @@ public class TaskImportService(
     private sealed class ImportTarget
     {
         public Dictionary<string, CardTypeInfo> TypesByName { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public CardTypeInfo DefaultType { get; set; } = BuiltInCardTypes.For(CardType.Task);
+        public CardTypeInfo DefaultType { get; set; } = null!; // set by SnapshotAsync before use
         public Dictionary<long, List<(string Name, string Category)>> StatesByType { get; } = new();
         public Dictionary<long, Card> Cards { get; } = new();
         public Dictionary<string, long> CardIdByRef { get; } = new(StringComparer.OrdinalIgnoreCase);
