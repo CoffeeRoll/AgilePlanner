@@ -367,11 +367,8 @@ public class CardService(
 
         // Every container of the project, on any level and of any type, built-in or the project's
         // own: what makes a card one is the level its type sits on.
-        var kinds = new List<(Card Card, CardTypeKind Kind)>();
-        foreach (var card in all)
-        {
-            kinds.Add((card, (await _cardTypes.ResolveAsync(card.CardTypeId)).Kind));
-        }
+        var ranked = await RankedAsync(all);
+        var kinds = ranked.Select(r => (r.Card, r.Kind)).ToList();
         var containers = kinds.Where(k => k.Kind == CardTypeKind.Container).Select(k => k.Card).ToList();
 
         var rollups = ContainerProgress.Of(kinds);
@@ -388,6 +385,10 @@ public class CardService(
         // Key 0 is the work under no container, from that same count.
         var unassigned = rollups.TryGetValue(0, out var none) ? none : ContainerCounts.Empty;
 
+        // And for each container level, the work in no container on it.
+        var levels = (await _cardTypes.GetLevelsAsync()).Where(l => l.Rank > 0).ToList();
+        var outside = ContainerProgress.OutsideLevels(ranked, levels.Select(l => l.Rank).ToList());
+
         return new EpicsResultDto
         {
             Epics = epics,
@@ -395,7 +396,46 @@ public class CardService(
             UnassignedDoneItemCount = unassigned.DoneItemCount,
             UnassignedTotalPoints = unassigned.TotalPoints,
             UnassignedDonePoints = unassigned.DonePoints,
+            OutsideLevels = levels.Select(l => new OutsideLevelDto
+            {
+                LevelId = l.Id,
+                ItemCount = outside[l.Rank].ItemCount,
+                DoneItemCount = outside[l.Rank].DoneItemCount,
+                TotalPoints = outside[l.Rank].TotalPoints,
+                DonePoints = outside[l.Rank].DonePoints,
+            }).ToList(),
         };
+    }
+
+    public async Task<IReadOnlyList<CardDto>> GetOutsideLevelAsync(long projectId, long levelId)
+    {
+        var level = (await _cardTypes.GetLevelsAsync()).FirstOrDefault(l => l.Id == levelId);
+        if (level is null)
+        {
+            return [];
+        }
+        var ranked = await RankedAsync(await _cardRepository.GetByProjectAsync(projectId));
+        var byId = ranked.ToDictionary(r => r.Card.Id, r => (r.Card, r.Rank));
+        var outside = ranked
+            .Where(r => r.Kind == CardTypeKind.WorkItem && !ContainerProgress.RanksAbove(r.Card, byId).Contains(level.Rank))
+            .Select(r => r.Card)
+            .ToList();
+        return await EnrichAsync(outside);
+    }
+
+    /// <summary>
+    /// Each card with what its type does and the rank of its level; -1 for a marker, which sits on
+    /// none.
+    /// </summary>
+    private async Task<List<(Card Card, CardTypeKind Kind, int Rank)>> RankedAsync(IReadOnlyList<Card> cards)
+    {
+        var ranked = new List<(Card Card, CardTypeKind Kind, int Rank)>();
+        foreach (var card in cards)
+        {
+            var type = await _cardTypes.ResolveAsync(card.CardTypeId);
+            ranked.Add((card, type.Kind, type.Level ?? -1));
+        }
+        return ranked;
     }
 
     public async Task<IReadOnlyList<CardDto>> SearchAsync(long projectId, string term, long? typeId, int limit)

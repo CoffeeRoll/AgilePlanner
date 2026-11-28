@@ -222,6 +222,17 @@ export interface EpicsResultDto {
   unassignedDoneItemCount: number;
   unassignedTotalPoints: number;
   unassignedDonePoints: number;
+  /** For each container level, the work in no container on it: its "No {level}" bucket. */
+  outsideLevels?: OutsideLevelDto[];
+}
+
+/** The work in no container on one level. A story straight in an epic is in no feature. */
+export interface OutsideLevelDto {
+  levelId: number;
+  itemCount: number;
+  doneItemCount: number;
+  totalPoints: number;
+  donePoints: number;
 }
 
 /** One piece of work in a container's plan. */

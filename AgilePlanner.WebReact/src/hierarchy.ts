@@ -23,10 +23,11 @@ export function canParent(child: CardTypeDefinitionDto, parent: CardTypeDefiniti
 }
 
 /**
- * The cards that could go in a container on level `rank` but sit in none on that level or above:
- * what the level's "No {level}" bucket lists, so they can be dragged into one. Containers on lower
- * levels always; work only with `includeWork`, since work in no container is already the backlog.
- * A parent outside the cards given (in a program above) does not count as one here.
+ * The cards that could go in a container on level `rank` but sit in none on that level: what the
+ * level's "No {level}" bucket lists, so they can be dragged into one. A story straight in an epic
+ * is in no feature. Containers on lower levels always; work only with `includeWork`, since work in
+ * no container is already the backlog. A parent outside the cards given (in a program above) ends
+ * the walk.
  */
 export function outsideLevel(
   cards: readonly CardDto[],
@@ -42,7 +43,7 @@ export function outsideLevel(
       seen.add(id);
       const parent = byId.get(id);
       if (!parent) return false;
-      if ((parent.levelRank ?? 0) >= rank) return true;
+      if (parent.levelRank === rank) return true;
     }
     return false;
   };

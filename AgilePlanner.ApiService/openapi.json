@@ -538,7 +538,7 @@
         "tags": [
           "Cards"
         ],
-        "summary": "The work inside one epic. Omit epicId for the \"no epic\" bucket - work\r\nbelonging to no container, which is where things go missing.",
+        "summary": "The work inside one epic. Omit epicId for the \"no epic\" bucket - work\r\nbelonging to no container, which is where things go missing - or give\r\nlevelId instead for the work in no container on that level.",
         "parameters": [
           {
             "name": "projectId",
@@ -554,6 +554,18 @@
           },
           {
             "name": "epicId",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "levelId",
             "in": "query",
             "schema": {
               "pattern": "^-?(?:0|[1-9]\\d*)$",
