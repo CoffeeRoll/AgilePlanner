@@ -2,11 +2,28 @@
   "panels": {
     "backlog": "Backlog",
     "sprints": "Sprints",
-    "boards": "Boards",
-    "epics": "Epics",
-    "visible": "Visible planning columns"
+    "boards": "Boards"
   },
   "hideCompleted": "Hide completed",
+  "layouts": {
+    "choose": "Planning layout",
+    "presets": "Presets",
+    "mine": "My layouts",
+    "shared": "Shared in this project",
+    "changedMark": "(changed)",
+    "preset": {
+      "backlogAndSprints": "Backlog and sprints",
+      "backlogAndBoards": "Backlog and boards",
+      "sprintsAnd": "Sprints and {{level}}",
+      "boardsAnd": "Boards and {{level}}",
+      "breakdown": "Breakdown",
+      "plan": "Plan {{level}}"
+    },
+    "unavailable": {
+      "level": "This project has no {{level}}.",
+      "containersOff": "Containers are switched off in this project."
+    }
+  },
   "sort": {
     "label": "Sort",
     "paused": "Drag to reorder is paused",
@@ -26,7 +43,6 @@
   "noBoards": "No boards yet.",
   "createAbove": "Create one above.",
   "askAdmin": "Ask a project admin to create one.",
-  "containerLevel": "Level of containers shown",
   "newContainerType": "Type of the new container",
   "newContainerTitle": "New {{type}} title",
   "noContainersCanEdit": "No {{level}} yet - create one above to start breaking down work.",

@@ -25,8 +25,13 @@ export const prefKeys = {
    * VERSION rather than a flag is what makes an edited banner reappear on its own.
    */
   bannerDismissals: "agileplanner.banners.dismissed",
-  /** JSON array of visible planning panels for a project. */
+  /**
+   * JSON array of visible planning panels for a project, from before layouts. Read once, to open
+   * the preset that matches it, then removed.
+   */
   planningPanels: (projectId: number) => `agileplanner.planning.panels.${projectId}`,
+  /** The planning layout last used in a project: "preset:{id}" or "saved:{id}". */
+  planningLayout: (projectId: number) => `agileplanner.planning.layout.${projectId}`,
   /** "1" | "0" - hide completed tasks on the planning page. */
   planningHideCompleted: (projectId: number) => `agileplanner.planning.hideCompleted.${projectId}`,
   /** "default" | "priority" | "dueDate" - display-only card order on the planning page. */

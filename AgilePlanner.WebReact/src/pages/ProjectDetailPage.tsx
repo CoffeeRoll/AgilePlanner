@@ -13,8 +13,6 @@ import {
   Stack,
   Switch,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -30,8 +28,21 @@ import {
   useGetProjectCardsQuery,
   useGetProjectQuery,
   useGetSprintsQuery,
+  useGetPlanningLayoutsQuery,
 } from "../store/api";
-import { ProjectRole, ProjectType, SprintStatus, type CardDto, type SprintDto } from "../types";
+import { useProjectLevels } from "../projectLevels";
+import {
+  columnKey,
+  columnsOf,
+  presetFromOldPanels,
+  presetKey,
+  presets,
+  savedKey,
+  type ColumnSpec,
+  type Preset,
+} from "../planningLayouts";
+import LayoutMenu, { type LayoutChoice } from "../components/planning/LayoutMenu";
+import { ProjectRole, ProjectType, SprintStatus, type CardDto, type PlanningLayoutDto, type SprintDto } from "../types";
 import { projectTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
 import { projectBoard, projectBoardPath } from "../boards";
@@ -40,7 +51,6 @@ import { prefKeys } from "../prefs";
 import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
 import { BACKLOG, offeredTypes, type Destination } from "../quickAdd";
 import { levelPlural } from "../labels";
-import { i18n } from "../i18n";
 import { useTranslation } from "react-i18next";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
@@ -55,25 +65,8 @@ import ExportBucketMenu from "../components/transfer/ExportBucketMenu";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
 import EditSprintDialog from "../components/EditSprintDialog";
-import { readJsonPref, readPref, writeJsonPref, writePref } from "../storage";
+import { readJsonPref, readPref, removePref, writePref } from "../storage";
 import { apiErrorMessage } from "../apiError";
-
-/** The planning page's configurable columns. The "sprints" column plans into sprints, or - when
- * the project has sprints disabled - into dateless "boards" (a sprint IS a board); only the label
- * changes. */
-type PanelId = "backlog" | "sprints" | "epics";
-
-/** The columns a project can show. Constants, so the choice keeps its identity between
- * renders; nothing changes them in place. */
-const PANELS_WITH_EPICS: readonly PanelId[] = ["backlog", "sprints", "epics"];
-const PANELS_WITHOUT_EPICS: readonly PanelId[] = ["backlog", "sprints"];
-
-/** Column label; the grouping column reads "Boards" when the project plans dateless boards. */
-function panelLabel(id: PanelId, usesSprints: boolean): string {
-  if (id === "backlog") return i18n.t("planning.panels.backlog");
-  if (id === "epics") return i18n.t("planning.panels.epics");
-  return usesSprints ? i18n.t("planning.panels.sprints") : i18n.t("planning.panels.boards");
-}
 
 export default function ProjectDetailPage() {
   const projectId = Number(useParams().projectId);
@@ -96,35 +89,66 @@ export default function ProjectDetailPage() {
   // Both modes plan into (non-completed) sprints; boards are just dateless sprints.
   const planningSprints = sprints.filter((s) => s.status !== SprintStatus.Completed);
 
-  // ---- Configurable layout: pick two or three columns, remembered per project. The grouping
-  // column is "Sprints" or "Boards" depending on the project, but always the same panel.
-  const available = features.epics ? PANELS_WITH_EPICS : PANELS_WITHOUT_EPICS;
-
-  const [panels, setPanels] = useState<PanelId[]>([]);
-  useAdjustOnChange([projectId, available], () => {
-    // Array-checked as well as parse-checked: the stored value is whatever JSON was there, and a
-    // non-array would reach .filter and throw from an effect on the project's main page.
-    const raw = readJsonPref<PanelId[]>(prefKeys.planningPanels(projectId), []);
-    const stored = (Array.isArray(raw) ? raw : []).filter((p) => available.includes(p));
-    setPanels(stored.length >= Math.min(2, available.length) ? stored : available.slice(0, 2));
-  });
-
-  const visible = panels.length > 0 ? panels : available.slice(0, 2);
-
-  const changePanels = (_e: unknown, value: PanelId[]) => {
-    // Two-column minimum (one when the project type only offers a single column). Unpressing a
-    // shown column while only two are visible would drop below it; instead of dead-ending, swap
-    // that column for the currently-hidden one so the count holds steady and the control stays
-    // responsive.
-    let next = value;
-    if (value.length < Math.min(2, available.length)) {
-      const hidden = available.filter((p) => !visible.includes(p));
-      next = hidden.length > 0 ? [...value, ...hidden] : visible;
-    }
-    const ordered = available.filter((p) => next.includes(p));
-    setPanels(ordered);
-    writeJsonPref(prefKeys.planningPanels(projectId), ordered);
+  // ---- Layouts: the columns shown, from a preset, a layout of the user's own or one shared with
+  // the project (Specs/PlanningLayouts.md). The last one used is remembered per project.
+  const { levels: projectLevels } = useProjectLevels(projectId);
+  const { data: cardTypes = [] } = useGetCardTypesQuery(projectId);
+  const { data: savedLayouts = [] } = useGetPlanningLayoutsQuery(projectId);
+  const { data: hierarchyLevels = [] } = useGetCardLevelsQuery();
+  const levelPluralById = (id: number) => {
+    const level = hierarchyLevels.find((l) => l.id === id);
+    return level ? levelPlural(level) : "";
   };
+  const offeredContainers = offeredTypes(cardTypes, project?.type ?? ProjectType.Kanban).filter((ct) => ct.kind === "Container");
+  const plannableLevels = projectLevels.filter((l) => offeredContainers.some((ct) => ct.level === l.rank && ct.plannable));
+  const presetName = (preset: Preset) => {
+    const level = preset.level ? levelPlural(preset.level) : "";
+    switch (preset.id) {
+      case "backlogAndSprints":
+        return usesSprints ? t("planning.layouts.preset.backlogAndSprints") : t("planning.layouts.preset.backlogAndBoards");
+      case "sprintsAndTop":
+        return usesSprints ? t("planning.layouts.preset.sprintsAnd", { level }) : t("planning.layouts.preset.boardsAnd", { level });
+      case "breakdown":
+        return t("planning.layouts.preset.breakdown");
+      case "planLevel":
+        return t("planning.layouts.preset.plan", { level });
+    }
+  };
+  const layouts: (LayoutChoice & { columns: ColumnSpec[]; saved?: PlanningLayoutDto })[] = [
+    ...presets(features.epics, projectLevels, plannableLevels).map((p) => ({
+      key: presetKey(p.id),
+      name: presetName(p),
+      group: "preset" as const,
+      columns: p.columns,
+    })),
+    ...savedLayouts.map((l) => ({
+      key: savedKey(l.id),
+      name: l.name,
+      group: l.projectId == null ? ("mine" as const) : ("shared" as const),
+      columns: columnsOf(l),
+      saved: l,
+    })),
+  ];
+  const [layoutKey, setLayoutKey] = useState<string>(presetKey("backlogAndSprints"));
+  useAdjustOnChange([projectId], () => {
+    const stored = readPref(prefKeys.planningLayout(projectId));
+    if (stored) {
+      setLayoutKey(stored);
+      return;
+    }
+    // The columns this project showed before layouts open as the preset that matches them.
+    const old = presetFromOldPanels(readJsonPref<unknown>(prefKeys.planningPanels(projectId), null));
+    removePref(prefKeys.planningPanels(projectId));
+    setLayoutKey(presetKey(old ?? "backlogAndSprints"));
+    if (old) writePref(prefKeys.planningLayout(projectId), presetKey(old));
+  });
+  // A saved layout still loading, or one deleted since, falls back to the first preset.
+  const layout = layouts.find((l) => l.key === layoutKey) ?? layouts[0];
+  const chooseLayout = (key: string) => {
+    setLayoutKey(key);
+    writePref(prefKeys.planningLayout(projectId), key);
+  };
+  const columns = layout.columns;
 
   // Hide completed tasks from all three columns; on by default, remembered per project.
   const [hideCompleted, setHideCompletedState] = useState(true);
@@ -149,28 +173,11 @@ export default function ProjectDetailPage() {
     writePref(prefKeys.planningSort(projectId), v);
   };
 
-  // The containers column's data: all project cards (a container's contents span backlog,
-  // sprints, and done work). The column shows one level of containers: features, epics, or
-  // whatever levels the project's types sit on.
+  // The containers columns' data: all project cards (a container's contents span backlog,
+  // sprints, and done work).
   const { data: projectCards = [] } = useGetProjectCardsQuery(projectId, {
-    skip: !visible.includes("epics"),
+    skip: !columns.some((c) => c.kind === "level"),
   });
-  const { data: cardTypes = [] } = useGetCardTypesQuery(projectId);
-  const { data: hierarchyLevels = [] } = useGetCardLevelsQuery();
-  const containerTypes = offeredTypes(cardTypes, project?.type ?? ProjectType.Kanban).filter((ct) => ct.kind === "Container");
-  const containerRanks = [...new Set(containerTypes.map((ct) => ct.level).filter((r): r is number => r != null))].sort((a, b) => a - b);
-  const [pickedRank, setPickedRank] = useState<number | null>(null);
-  // Until one is picked: the highest level the project has containers on, which is where planning
-  // starts, or else the lowest level it could create one on.
-  const containerRank =
-    pickedRank ??
-    projectCards.reduce<number | null>((top, c) => (c.levelRank != null && c.levelRank > 0 && (top == null || c.levelRank > top) ? c.levelRank : top), null) ??
-    containerRanks[0] ??
-    null;
-  const levelHeading = (rank: number | null) => {
-    const level = hierarchyLevels.find((l) => l.rank === rank);
-    return level ? levelPlural(level) : t("planning.panels.epics");
-  };
 
   const [createSprint, { isLoading: creatingSprint }] = useCreateSprintMutation();
 
@@ -277,86 +284,13 @@ export default function ProjectDetailPage() {
     return <Navigate to={`/projects/${projectId}/timeline`} replace />;
   }
 
-  return (
-    <Box>
-      <Stack
-        direction="row"
-        sx={{
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 1,
-          mb: 2
-        }}>
-        <Stack direction="row" spacing={1} sx={{
-          alignItems: "center"
-        }}>
-          <Typography variant="h4">{project.name}</Typography>
-          <Chip label={projectTypeLabel(project.type)} />
-        </Stack>
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{
-            alignItems: "center",
-            flexWrap: "wrap"
-          }}>
-          <FormControlLabel
-            control={<Switch size="small" checked={hideCompleted} onChange={(_, v) => setHideCompleted(v)} />}
-            label={t("planning.hideCompleted")}
-            sx={{ mr: 0 }}
-          />
-          <TextField
-            select
-            size="small"
-            label={t("planning.sort.label")}
-            value={sort}
-            onChange={(e) => setSort(e.target.value as CardSort)}
-            sx={{ minWidth: 130 }}
-            helperText={sort === "default" ? undefined : t("planning.sort.paused")}
-            slotProps={{ formHelperText: { sx: { mx: 0, mt: 0.25, whiteSpace: "nowrap" } } }}
-          >
-            {CARD_SORTS.map((s) => (
-              <MenuItem key={s.value} value={s.value}>
-                {t(s.labelKey)}
-              </MenuItem>
-            ))}
-          </TextField>
-          {available.length > 1 && (
-            <ToggleButtonGroup size="small" value={visible} onChange={changePanels} aria-label={t("planning.panels.visible")}>
-              {available.map((p) => (
-                <ToggleButton key={p} value={p} sx={{ px: 1.5, textTransform: "none" }}>
-                  {panelLabel(p, usesSprints)}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-          )}
-          {primaryBoard && (
-            <Button variant="contained" startIcon={<ViewKanbanIcon />} component={RouterLink} to={projectBoardPath(primaryBoard.projectId)}>
-              {t("planning.openBoard")}
-            </Button>
-          )}
-        </Stack>
-      </Stack>
-
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
-
-      {/* Configurable columns with independent scrolling; the toggle above picks which
-          two or three of backlog/sprints/epics are shown. */}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "1fr", md: `repeat(${visible.length}, 1fr)` },
-          gap: 2,
-          alignItems: "start",
-        }}
-      >
-        {visible.includes("backlog") && (
-          <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
+  // One column of the layout. A level column the project cannot show keeps its place, so
+  // switching projects does not shuffle the others.
+  const renderColumn = (column: ColumnSpec) => {
+    switch (column.kind) {
+      case "backlog":
+        return (
+          <Box key="backlog" sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
             <Stack
               direction="row"
               sx={{ alignItems: "center", justifyContent: "space-between", flexShrink: 0, mb: 1 }}
@@ -389,10 +323,10 @@ export default function ProjectDetailPage() {
               onError={fail}
             />
           </Box>
-        )}
-
-        {visible.includes("sprints") && (
-          <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
+        );
+      case "sprints":
+        return (
+          <Box key="sprints" sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
             <Stack
               direction="row"
               spacing={0.5}
@@ -491,33 +425,26 @@ export default function ProjectDetailPage() {
               </Stack>
             </Box>
           </Box>
-        )}
-
-        {visible.includes("epics") && containerRank != null && (
+        );
+      case "level": {
+        const level = projectLevels.find((l) => l.id === column.levelId);
+        if (!features.epics || !level) {
+          return (
+            <Paper key={columnKey(column)} variant="outlined" sx={{ p: 2, color: "text.secondary" }}>
+              <Typography variant="body2">
+                {features.epics
+                  ? t("planning.layouts.unavailable.level", { level: levelPluralById(column.levelId) })
+                  : t("planning.layouts.unavailable.containersOff")}
+              </Typography>
+            </Paper>
+          );
+        }
+        return (
           <LevelColumn
-            key={`${projectId}-${containerRank}`}
+            key={`${projectId}-${columnKey(column)}`}
             projectId={projectId}
             projectType={project.type}
-            rank={containerRank}
-            title={
-              containerRanks.length > 1 ? (
-                <TextField
-                  select
-                  size="small"
-                  variant="standard"
-                  value={containerRank}
-                  onChange={(e) => setPickedRank(Number(e.target.value))}
-                  slotProps={{ htmlInput: { "aria-label": t("planning.containerLevel") } }}
-                  sx={{ "& .MuiInputBase-input": { fontWeight: 600 } }}
-                >
-                  {containerRanks.map((rank) => (
-                    <MenuItem key={rank} value={rank}>
-                      {levelHeading(rank)}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              ) : undefined
-            }
+            rank={level.rank}
             projectCards={projectCards}
             cardTypes={cardTypes}
             canEdit={canEdit}
@@ -530,7 +457,81 @@ export default function ProjectDetailPage() {
             onQuickAdd={setQuickAdd}
             onError={fail}
           />
-        )}
+        );
+      }
+    }
+  };
+
+  return (
+    <Box>
+      <Stack
+        direction="row"
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 2
+        }}>
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
+          <Typography variant="h4">{project.name}</Typography>
+          <Chip label={projectTypeLabel(project.type)} />
+        </Stack>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}>
+          <FormControlLabel
+            control={<Switch size="small" checked={hideCompleted} onChange={(_, v) => setHideCompleted(v)} />}
+            label={t("planning.hideCompleted")}
+            sx={{ mr: 0 }}
+          />
+          <TextField
+            select
+            size="small"
+            label={t("planning.sort.label")}
+            value={sort}
+            onChange={(e) => setSort(e.target.value as CardSort)}
+            sx={{ minWidth: 130 }}
+            helperText={sort === "default" ? undefined : t("planning.sort.paused")}
+            slotProps={{ formHelperText: { sx: { mx: 0, mt: 0.25, whiteSpace: "nowrap" } } }}
+          >
+            {CARD_SORTS.map((s) => (
+              <MenuItem key={s.value} value={s.value}>
+                {t(s.labelKey)}
+              </MenuItem>
+            ))}
+          </TextField>
+          <LayoutMenu choices={layouts} currentKey={layout.key} onChoose={chooseLayout} />
+          {primaryBoard && (
+            <Button variant="contained" startIcon={<ViewKanbanIcon />} component={RouterLink} to={projectBoardPath(primaryBoard.projectId)}>
+              {t("planning.openBoard")}
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+
+      {/* The layout's columns, each scrolling on its own. */}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: `repeat(${columns.length}, 1fr)` },
+          gap: 2,
+          alignItems: "start",
+        }}
+      >
+        {columns.map(renderColumn)}
       </Box>
 
       {cardMenu}

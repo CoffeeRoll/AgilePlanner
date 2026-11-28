@@ -25,6 +25,15 @@ public class PlanningTests(AuthenticatedApi api)
     private static Task OpenAsync(IPage page, ProjectDto project) =>
         page.GotoAsync($"/projects/{project.Id}");
 
+    /// <summary>
+    /// Switches the planning page to a layout from its menu.
+    /// </summary>
+    private static async Task ChooseLayoutAsync(IPage page, string name)
+    {
+        await page.GetByRole(AriaRole.Button, new() { Name = "Planning layout", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = name, Exact = true }).ClickAsync();
+    }
+
     private static Task ExpandAsync(ILocator bucket) =>
         bucket.GetByRole(AriaRole.Button, new() { Name = "Expand", Exact = true }).ClickAsync();
 
@@ -173,12 +182,7 @@ public class PlanningTests(AuthenticatedApi api)
         {
             await OpenAsync(page, project);
             // The page shows two of its three columns until asked for the third.
-            await page.GetByRole(AriaRole.Group, new() { Name = "Visible planning columns" })
-                .GetByRole(AriaRole.Button, new() { Name = "Epics", Exact = true }).ClickAsync();
-            // A project with no containers yet shows the lowest level that holds work; epics are a
-            // level up.
-            await page.GetByRole(AriaRole.Combobox, new() { Name = "Level of containers shown" }).ClickAsync();
-            await page.GetByRole(AriaRole.Option, new() { Name = "Epic", Exact = true }).ClickAsync();
+            await ChooseLayoutAsync(page, "Sprints and Epics");
             var field = page.GetByPlaceholder("New Epic title");
             await field.FillAsync(epic);
             await field.PressAsync("Enter");
@@ -213,9 +217,7 @@ public class PlanningTests(AuthenticatedApi api)
         await browser.RunAsync(nameof(AFeatureDraggedOntoASprintPlansTheWorkInIt), async page =>
         {
             await OpenAsync(page, project);
-            await page.GetByRole(AriaRole.Group, new() { Name = "Visible planning columns" })
-                .GetByRole(AriaRole.Button, new() { Name = "Epics", Exact = true }).ClickAsync();
-            // The project's only container is a feature, so the panel opens on features.
+            await ChooseLayoutAsync(page, "Plan Features");
             var handle = Bucket(page, feature.Title)
                 .GetByRole(AriaRole.Img, new() { Name = "Drag onto a sprint to plan the open work in it, or into a container to move it" });
             await handle.DragToAsync(Bucket(page, sprint.Name));
