@@ -26,6 +26,45 @@ export interface ProgramTimelineModel {
 export const byStartDate = <T extends { startDate?: string | null }>(a: T, b: T): number =>
   (a.startDate ?? "9999").localeCompare(b.startDate ?? "9999");
 
+/** A run of calendar days as ISO dates, both ends included. */
+export interface DaySpan {
+  start: string;
+  due: string;
+}
+
+/**
+ * The days the open cards under each container fall on, at any depth: where its work is actually
+ * scheduled, whatever its own dates say. The server works out the same for a program timeline
+ * (`ContainerSpans`), whose child projects' work is not loaded here.
+ *
+ * A card counts with its own dates, one date alone as that day; `counts` leaves out what should not
+ * stretch a span (markers and closed cards). A chain that loops is followed once round.
+ */
+export function rollUpSpans<T>(
+  items: readonly T[],
+  id: (t: T) => number,
+  parentOf: (t: T) => number | null | undefined,
+  dates: (t: T) => { start?: string | null; due?: string | null },
+  counts: (t: T) => boolean,
+): Map<number, DaySpan> {
+  const byId = new Map(items.map((t) => [id(t), t]));
+  const spans = new Map<number, DaySpan>();
+  for (const t of items) {
+    if (!counts(t)) continue;
+    const { start, due } = dates(t);
+    const s = (start ?? due)?.slice(0, 10);
+    const d = (due ?? start)?.slice(0, 10);
+    if (!s || !d) continue;
+    const seen = new Set<number>();
+    for (let parent = parentOf(t); parent != null && byId.has(parent) && !seen.has(parent); parent = parentOf(byId.get(parent)!)) {
+      seen.add(parent);
+      const span = spans.get(parent);
+      spans.set(parent, span ? { start: s < span.start ? s : span.start, due: d > span.due ? d : span.due } : { start: s, due: d });
+    }
+  }
+  return spans;
+}
+
 export const toTimelineItem = (it: ProgramTimelineItemDto): TimelineItem => ({
   id: it.cardId,
   refLabel: `${it.projectKey}-${it.number}`,
@@ -38,6 +77,7 @@ export const toTimelineItem = (it: ProgramTimelineItemDto): TimelineItem => ({
   progress: it.timelineMarker ? undefined : { done: it.doneTasks, total: it.totalTasks },
   closed: it.completed,
   level: it.levelRank,
+  rollUp: it.rollUpStartDate && it.rollUpDueDate ? { start: it.rollUpStartDate.slice(0, 10), due: it.rollUpDueDate.slice(0, 10) } : null,
 });
 
 /** A container at the top of the timeline, with everything under it in tree order and its depth. */

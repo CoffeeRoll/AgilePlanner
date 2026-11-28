@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CardType, type ProgramChildDto, type ProgramTimelineItemDto } from "../../types";
-import { buildProgramTimeline, byStartDate, depthSteps, isOverdue, nest, outline, toTimelineItem } from "./model";
+import { buildProgramTimeline, byStartDate, depthSteps, isOverdue, nest, outline, rollUpSpans, toTimelineItem } from "./model";
 
 const PROGRAM_ID = 8;
 
@@ -212,5 +212,30 @@ describe("depthSteps", () => {
 
   it("offers nothing when nothing can be collapsed", () => {
     expect(depthSteps([])).toEqual([]);
+  });
+});
+
+describe("rollUpSpans", () => {
+  interface Row { id: number; parent?: number; start?: string; due?: string; open?: boolean }
+  const spans = (rows: Row[]) =>
+    rollUpSpans(rows, (r) => r.id, (r) => r.parent, (r) => ({ start: r.start, due: r.due }), (r) => r.open !== false);
+
+  it("spans the dated work under a container at any depth, and its features' own dates", () => {
+    const result = spans([
+      { id: 1 },
+      { id: 2, parent: 1, start: "2026-11-10", due: "2026-11-20" },
+      { id: 3, parent: 2, start: "2026-11-05T00:00:00Z", due: "2026-11-08" },
+      { id: 4, parent: 2, due: "2026-11-30" },
+    ]);
+
+    expect(result.get(1)).toEqual({ start: "2026-11-05", due: "2026-11-30" });
+    expect(result.get(2)).toEqual({ start: "2026-11-05", due: "2026-11-30" });
+    expect(result.has(3)).toBe(false);
+  });
+
+  it("leaves out what does not count, and containers with nothing dated", () => {
+    const result = spans([{ id: 1 }, { id: 2, parent: 1, start: "2026-11-01", due: "2026-11-02", open: false }, { id: 3, parent: 1 }]);
+
+    expect(result.has(1)).toBe(false);
   });
 });

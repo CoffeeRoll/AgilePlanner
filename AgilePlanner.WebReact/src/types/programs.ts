@@ -46,6 +46,10 @@ export interface ProgramTimelineItemDto {
   levelRank?: number | null;
   doneTasks: number;
   totalTasks: number;
+  /** The first and last day the open cards under it fall on, at any depth and in any project of
+   * the program; null when none is dated. Where its work is actually scheduled. */
+  rollUpStartDate?: string | null;
+  rollUpDueDate?: string | null;
   /** The card's workflow state is Closed - drives check-off and overdue detection. */
   completed: boolean;
 }

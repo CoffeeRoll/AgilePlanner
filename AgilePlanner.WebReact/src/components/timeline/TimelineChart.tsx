@@ -8,7 +8,7 @@ import { levelPlural } from "../../labels";
 import { CardType } from "../../types";
 import Expandable from "../Expandable";
 import { addDays, daysBetween, fmtDay, parseDay, startOfDay, toIso } from "./dates";
-import { depthSteps, isOverdue as isItemOverdue, outline } from "./model";
+import { depthSteps, isOverdue as isItemOverdue, outline, type DaySpan } from "./model";
 import { readJsonPref, writeJsonPref } from "../../storage";
 import { formatDate } from "../../format";
 import { apiErrorMessage } from "../../apiError";
@@ -42,6 +42,9 @@ export interface TimelineItem {
   /** How deep in its group's tree the row sits: 1 under the group's container, 2 under one of its
    * containers, and so on. */
   depth?: number;
+  /** For a container: the days the open cards under it fall on, at any depth. Unset when none is
+   * dated. */
+  rollUp?: DaySpan | null;
 }
 
 export interface TimelineGroup {
@@ -199,6 +202,12 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
     let min = addDays(today, -7);
     let max = addDays(today, 49);
     for (const it of items.values()) {
+      if (it.rollUp) {
+        const s = parseDay(it.rollUp.start);
+        const d = parseDay(it.rollUp.due);
+        if (s < min) min = addDays(s, -7);
+        if (d > max) max = addDays(d, 14);
+      }
       if (it.startDate) {
         const s = parseDay(it.startDate);
         if (s < min) min = addDays(s, -7);
@@ -267,6 +276,14 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drag, items]);
+
+  // Give a container the dates its work falls on: one schedule call, the container alone.
+  const fitToWork = (it: TimelineItem) => {
+    if (!it.rollUp) return;
+    scheduleCard({ id: it.id, body: { startDate: toIso(parseDay(it.rollUp.start)), dueDate: toIso(parseDay(it.rollUp.due)) } })
+      .unwrap()
+      .catch(fail);
+  };
 
   // Put an unscheduled item on the timeline with a sensible default window.
   const scheduleDefault = (it: TimelineItem) => {
@@ -542,7 +559,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
                   onToggleCollapse={() => toggleGroup(g.item.id)}
                   onBeginDrag={beginDrag}
                   onOpen={() => onOpen(g.item)}
-                  onScheduleDefault={() => scheduleDefault(g.item)}
+                  onScheduleDefault={() => scheduleDefault(g.item)} onFitToWork={() => fitToWork(g.item)}
                 />
                 <Expandable open={!isCollapsed}>
                   {outline(g.children, collapsed)
@@ -566,7 +583,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
                         onToggleCollapse={() => toggleGroup(c.id)}
                         onBeginDrag={beginDrag}
                         onOpen={() => onOpen(c)}
-                        onScheduleDefault={() => scheduleDefault(c)}
+                        onScheduleDefault={() => scheduleDefault(c)} onFitToWork={() => fitToWork(c)}
                       />
                     ))}
                 </Expandable>
@@ -606,7 +623,7 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
                   overdue={isOverdue(it)}
                   onBeginDrag={beginDrag}
                   onOpen={() => onOpen(it)}
-                  onScheduleDefault={() => scheduleDefault(it)}
+                  onScheduleDefault={() => scheduleDefault(it)} onFitToWork={() => fitToWork(it)}
                 />
               ))}
             </>
@@ -637,9 +654,11 @@ interface TimelineRowProps {
   onBeginDrag: (e: React.PointerEvent, it: TimelineItem, mode: "move" | "start" | "due") => void;
   onOpen: () => void;
   onScheduleDefault: () => void;
+  /** Gives the container the dates its work falls on. */
+  onFitToWork: () => void;
 }
 
-function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, canEdit, dragging, overdue, collapsible, collapsed, stripe, action, onToggleCollapse, onBeginDrag, onOpen, onScheduleDefault }: TimelineRowProps) {
+function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, canEdit, dragging, overdue, collapsible, collapsed, stripe, action, onToggleCollapse, onBeginDrag, onOpen, onScheduleDefault, onFitToWork }: TimelineRowProps) {
   const { t } = useTranslation();
   const epicLike = isContainer(item);
   // Every bar in its type's color, so a bug reads as a bug here as it does on the board.
@@ -649,7 +668,18 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
   const x = bar ? daysBetween(chartStart, bar.start) * DAY_W : 0;
   const w = bar ? (daysBetween(bar.start, bar.due) + 1) * DAY_W - 4 : 0;
 
-  const dateLabel = bar ? t("timeline.chart.dates", { start: fmtDay(bar.start), end: fmtDay(bar.due) }) : t("timeline.chart.unscheduled");
+  // Where the work under a container falls. Drawn as a line under its bar, in the warning color
+  // where it runs outside the bar, or as a ghost bar when the container has no dates of its own.
+  const span = item.rollUp ? { start: parseDay(item.rollUp.start), due: parseDay(item.rollUp.due) } : null;
+  const spanX = (d: Date) => daysBetween(chartStart, d) * DAY_W;
+  const early = span && bar && span.start < bar.start ? { from: span.start, to: addDays(bar.start, -1) } : null;
+  const late = span && bar && span.due > bar.due ? { from: addDays(bar.due, 1), to: span.due } : null;
+
+  const dateLabel = bar
+    ? t("timeline.chart.dates", { start: fmtDay(bar.start), end: fmtDay(bar.due) })
+    : span
+      ? t("timeline.chart.fromWork", { start: fmtDay(span.start), end: fmtDay(span.due) })
+      : t("timeline.chart.unscheduled");
 
   return (
     <Box sx={{ display: "flex", height: ROW_H, borderTop: 1, borderColor: "divider" }}>
@@ -732,6 +762,79 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
         ))}
         <Box sx={{ position: "absolute", left: todayX, width: 0, top: 0, bottom: 0, borderLeft: (theme) => `2px solid ${theme.palette.error.main}`, opacity: 0.6 }} />
 
+        {span && bar && (
+          <>
+            <Box
+              aria-hidden
+              sx={{ position: "absolute", left: spanX(span.start) + 2, width: (daysBetween(span.start, span.due) + 1) * DAY_W - 4, bottom: 2, height: 3, borderRadius: 1, bgcolor: barColor, opacity: 0.55 }}
+            />
+            {[early, late].map(
+              (part, i) =>
+                part && (
+                  <Box
+                    key={i}
+                    aria-hidden
+                    sx={{ position: "absolute", left: spanX(part.from) + 2, width: (daysBetween(part.from, part.to) + 1) * DAY_W - 4, bottom: 2, height: 3, borderRadius: 1, bgcolor: "warning.main" }}
+                  />
+                ),
+            )}
+            {(early || late) && (
+              <Tooltip title={canEdit ? t("timeline.chart.outsideDatesFix") : t("timeline.chart.outsideDates")}>
+                <Box
+                  component={canEdit ? "button" : "span"}
+                  onClick={canEdit ? onFitToWork : undefined}
+                  aria-label={canEdit ? t("timeline.chart.fitToWork") : t("timeline.chart.outsideDates")}
+                  sx={{
+                    position: "absolute",
+                    left: spanX(late ? late.to : bar.due) + DAY_W,
+                    bottom: -1,
+                    p: 0,
+                    border: 0,
+                    background: "none",
+                    color: "warning.main",
+                    fontWeight: 700,
+                    fontSize: 13,
+                    lineHeight: 1,
+                    cursor: canEdit ? "pointer" : "default",
+                  }}
+                >
+                  !
+                </Box>
+              </Tooltip>
+            )}
+          </>
+        )}
+        {!bar && span && (
+          <>
+            <Tooltip title={t("timeline.chart.ghost")}>
+              <Box
+                onClick={onOpen}
+                sx={{
+                  position: "absolute",
+                  left: spanX(span.start) + 2,
+                  width: Math.max((daysBetween(span.start, span.due) + 1) * DAY_W - 4, DAY_W - 4),
+                  top: 7,
+                  height: ROW_H - 14,
+                  borderRadius: 1,
+                  border: "1px dashed",
+                  borderColor: barColor,
+                  backgroundImage: `repeating-linear-gradient(45deg, ${barColor}55 0 2px, transparent 2px 8px)`,
+                  cursor: "pointer",
+                }}
+              />
+            </Tooltip>
+            {canEdit && (
+              <Button
+                size="small"
+                variant="text"
+                onClick={onFitToWork}
+                sx={{ position: "absolute", left: spanX(span.due) + DAY_W + 6, top: 5, textTransform: "none", fontSize: 12, whiteSpace: "nowrap" }}
+              >
+                {t("timeline.chart.fitToWork")}
+              </Button>
+            )}
+          </>
+        )}
         {bar ? (
           <Box
             onPointerDown={(e) => (canEdit ? onBeginDrag(e, item, "move") : onOpen())}
@@ -790,7 +893,7 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
             )}
           </Box>
         ) : (
-          canEdit && (
+          canEdit && !span && (
             <Button
               size="small"
               variant="text"

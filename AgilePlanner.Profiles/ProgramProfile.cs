@@ -24,7 +24,9 @@ namespace AgilePlanner.Profiles
                 .ForMember(d => d.LevelRank, o => o.Ignore())
                 .ForMember(d => d.ProgramEpicId, o => o.Ignore())
                 .ForMember(d => d.DoneTasks, o => o.Ignore())
-                .ForMember(d => d.TotalTasks, o => o.Ignore());
+                .ForMember(d => d.TotalTasks, o => o.Ignore())
+                .ForMember(d => d.RollUpStartDate, o => o.Ignore())
+                .ForMember(d => d.RollUpDueDate, o => o.Ignore());
         }
     }
 }
