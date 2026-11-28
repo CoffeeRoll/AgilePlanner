@@ -49,7 +49,10 @@
     "alreadyThere_other": "{{count}} items are already there.",
     "nothing": "There is no open work to move.",
     "confirm": "Plan",
-    "drag": "Drag onto a sprint to plan the open work in it"
+    "drag": "Drag onto a sprint to plan the open work in it, or into a container to move it"
+  },
+  "move": {
+    "drag": "Drag into a container to move it"
   },
   "items_one": "{{count}} item",
   "items_other": "{{count}} items",

@@ -217,7 +217,7 @@ public class PlanningTests(AuthenticatedApi api)
                 .GetByRole(AriaRole.Button, new() { Name = "Epics", Exact = true }).ClickAsync();
             // The project's only container is a feature, so the panel opens on features.
             var handle = Bucket(page, feature.Title)
-                .GetByRole(AriaRole.Img, new() { Name = "Drag onto a sprint to plan the open work in it" });
+                .GetByRole(AriaRole.Img, new() { Name = "Drag onto a sprint to plan the open work in it, or into a container to move it" });
             await handle.DragToAsync(Bucket(page, sprint.Name));
 
             var preview = page.GetByRole(AriaRole.Dialog, new() { Name = $"Plan {feature.Title} into {sprint.Name}" });

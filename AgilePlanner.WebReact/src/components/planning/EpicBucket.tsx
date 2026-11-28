@@ -58,15 +58,16 @@ export default function EpicBucket({
             alignItems: "center",
             flexWrap: "wrap"
           }}>
-          {/* A plannable container is planned by dragging it onto a sprint, which moves the open
-              work under it (Specs/CardHierarchy.md, "Planning a container"). */}
-          {epic.plannable && rest.canEdit && (
-            <Tooltip title={t("planning.plan.drag")}>
+          {/* A container moves like a card: dragged into a container on a higher level it goes in
+              it, and a plannable one dragged onto a sprint plans the open work under it
+              (Specs/PlanningLayouts.md, "Containers move like cards"). */}
+          {rest.canEdit && (
+            <Tooltip title={epic.plannable ? t("planning.plan.drag") : t("planning.move.drag")}>
               <Box
                 component="span"
                 draggable
                 role="img"
-                aria-label={t("planning.plan.drag")}
+                aria-label={epic.plannable ? t("planning.plan.drag") : t("planning.move.drag")}
                 onDragStart={() => setTimeout(() => rest.setDragged(epic), 0)}
                 onDragEnd={() => rest.setDragged(null)}
                 sx={{ display: "inline-flex", cursor: "grab", color: "text.secondary" }}

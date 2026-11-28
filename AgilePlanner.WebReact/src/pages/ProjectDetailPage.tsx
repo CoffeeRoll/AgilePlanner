@@ -288,6 +288,10 @@ export default function ProjectDetailPage() {
     assignCardSprint({ id: card.id, sprintId }).unwrap().catch(fail);
   };
 
+  // A container goes into a sprint, or back to the backlog, only by planning its work, so one that
+  // cannot be planned has nowhere to land there.
+  const cannotPlan = dragged != null && dragged.canContainChildren && !dragged.plannable;
+
   // Drop into a container's bucket: put the card in it, or reorder to the end when already inside.
   const assignToEpic = (epicId: number) => {
     const card = dragged;
@@ -454,6 +458,7 @@ export default function ProjectDetailPage() {
               dragged={dragged}
               setDragged={setDragged}
               onDrop={() => assignTo(null)}
+              refusesDrop={cannotPlan}
               onCardClick={setSelected}
               onCardContextMenu={openCardMenu}
               hideCompleted={hideCompleted}
@@ -532,6 +537,7 @@ export default function ProjectDetailPage() {
                       dragged={dragged}
                       setDragged={setDragged}
                       onDrop={() => assignTo(s.id)}
+                      refusesDrop={cannotPlan}
                       onCardClick={setSelected}
                       onCardContextMenu={openCardMenu}
                       hideCompleted={hideCompleted}
