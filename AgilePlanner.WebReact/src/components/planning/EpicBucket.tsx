@@ -7,7 +7,7 @@ import type { CardDto } from "../../types";
 import { cardRef } from "../../labels";
 import { cardColor, readableText } from "../../cardColors";
 import ExportBucketMenu from "../transfer/ExportBucketMenu";
-import BucketShell, { type BucketProps } from "./BucketShell";
+import BucketShell, { type BucketProps, type BucketShellProps } from "./BucketShell";
 
 export interface EpicBucketProps extends BucketProps {
   epic: CardDto;
@@ -20,6 +20,8 @@ export interface EpicBucketProps extends BucketProps {
   onEditEpic?: () => void;
   /** Opens the quick-add dialog with this epic as the destination. */
   onQuickAdd?: () => void;
+  /** Opens a container's row to what sits in it (see BucketShell). */
+  nested?: BucketShellProps["nested"];
   /** Controlled collapse (see BucketShell); omit both for the internal-state fallback. */
   collapsed?: boolean;
   onToggleCollapse?: () => void;

@@ -183,6 +183,8 @@ export default function ProjectDetailPage() {
   };
   const epics = projectCards.filter((c) => typeOf(c)?.kind === "Container" && c.levelRank === containerRank);
   const childrenOfEpic = (epicId: number) => projectCards.filter((c) => c.parentId === epicId);
+  // A container's row inside a bucket opens to what sits in it.
+  const nested = { childrenOf: childrenOfEpic, workOf: (id: number) => workUnder(projectCards, id) };
   const typesAtLevel = containerTypes.filter((ct) => ct.level === containerRank);
   // The "No {level}" bucket: what could go in one of these containers and is in none, so it can
   // be dragged into one. Work is left out unless asked for, as the backlog already lists it.
@@ -666,6 +668,7 @@ export default function ProjectDetailPage() {
                     collapsed={!noneOpen || outside.length === 0}
                     onToggleCollapse={() => setNoneOpen((v) => !v)}
                     rowVariant="epic"
+                    nested={nested}
                     headerAction={
                       <FormControlLabel
                         sx={{ mr: 0 }}
@@ -684,6 +687,7 @@ export default function ProjectDetailPage() {
                     epic={epic}
                     cards={childrenOfEpic(epic.id)}
                     work={workUnder(projectCards, epic.id)}
+                    nested={nested}
                     dragged={dragged}
                     setDragged={setDragged}
                     refusesDrop={dragged != null && !mayJoin(dragged, epic) && (dragged.parentId ?? null) !== epic.id}
