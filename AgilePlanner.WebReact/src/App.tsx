@@ -15,8 +15,9 @@ const ArchivePage = lazy(() => import("./pages/ArchivePage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const SprintsPage = lazy(() => import("./pages/SprintsPage"));
 const SprintDetailPage = lazy(() => import("./pages/SprintDetailPage"));
-const EpicsPage = lazy(() => import("./pages/EpicsPage"));
-const EpicDetailPage = lazy(() => import("./pages/EpicDetailPage"));
+const LevelPage = lazy(() => import("./pages/LevelPage"));
+const ContainerPage = lazy(() => import("./pages/ContainerPage"));
+const LegacyEpicsRedirect = lazy(() => import("./pages/LegacyEpicsRedirect"));
 const RequirementsPage = lazy(() => import("./pages/RequirementsPage"));
 const RequirementEditorPage = lazy(() => import("./pages/RequirementEditorPage"));
 const TestPlansPage = lazy(() => import("./pages/TestPlansPage"));
@@ -53,9 +54,14 @@ export default function App() {
             <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />
             <Route path="/projects/:projectId/sprints" element={<SprintsPage />} />
             <Route path="/projects/:projectId/sprints/:sprintId" element={<SprintDetailPage />} />
-            <Route path="/projects/:projectId/epics" element={<EpicsPage />} />
-            {/* "none" is a reserved id: the work belonging to no epic. */}
-            <Route path="/projects/:projectId/epics/:epicId" element={<EpicDetailPage />} />
+            {/* A page per level of the card hierarchy, by the level's id since a level can be
+                renamed; "none" is what sits in no container on it. The Epics page's routes
+                redirect here. */}
+            <Route path="/projects/:projectId/levels/:levelId" element={<LevelPage />} />
+            <Route path="/projects/:projectId/levels/:levelId/none" element={<ContainerPage />} />
+            <Route path="/projects/:projectId/containers/:cardId" element={<ContainerPage />} />
+            <Route path="/projects/:projectId/epics" element={<LegacyEpicsRedirect />} />
+            <Route path="/projects/:projectId/epics/:epicId" element={<LegacyEpicsRedirect />} />
             <Route path="/projects/:projectId/requirements" element={<RequirementsPage />} />
             <Route path="/projects/:projectId/requirements/:requirementId" element={<RequirementEditorPage />} />
             <Route path="/projects/:projectId/testplans" element={<TestPlansPage />} />

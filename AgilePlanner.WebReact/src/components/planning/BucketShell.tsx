@@ -202,7 +202,7 @@ export default function BucketShell({
           clickable
           onClick={(e) => {
             e.stopPropagation();
-            navigate(`/projects/${c.projectId}/epics`);
+            navigate(`/projects/${c.projectId}/containers/${c.epicId}`);
           }}
         />
       )}

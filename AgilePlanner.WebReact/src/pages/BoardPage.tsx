@@ -971,7 +971,7 @@ export default function BoardPage() {
                                     clickable
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      navigate(`/projects/${card.projectId}/epics`);
+                                      navigate(`/projects/${card.projectId}/containers/${card.epicId}`);
                                     }}
                                   />
                                 )}

@@ -5,7 +5,8 @@ using static Microsoft.Playwright.Assertions;
 namespace AgilePlanner.IntegrationTests;
 
 /// <summary>
-/// The Epics page, which lists a project's epics with their progress, and an epic's own page.
+/// The Epics page, which lists a project's epics with their progress, and an epic's own page. The
+/// old /epics routes lead to the Epic level's page and the container page.
 /// </summary>
 [Collection(nameof(AuthenticatedApiCollection))]
 public class EpicsTests(AuthenticatedApi api)
@@ -53,11 +54,11 @@ public class EpicsTests(AuthenticatedApi api)
             await page.GotoAsync($"/projects/{project.Id}/epics");
             await page.GetByRole(AriaRole.Main).GetByText(epic.Title, new() { Exact = true }).ClickAsync();
 
-            await page.WaitForURLAsync($"**/projects/{project.Id}/epics/{epic.Id}");
+            await page.WaitForURLAsync($"**/projects/{project.Id}/containers/{epic.Id}");
             var main = page.GetByRole(AriaRole.Main);
             await Expect(main.GetByRole(AriaRole.Heading, new() { Name = epic.Title, Exact = true })).ToBeVisibleAsync();
             await Expect(main.GetByText("0/3 pts done")).ToBeVisibleAsync();
-            await Expect(main.GetByText("Work in this epic (1)")).ToBeVisibleAsync();
+            await Expect(main.GetByText("Work in this Epic (1)")).ToBeVisibleAsync();
             await Expect(main.GetByText(inside.Title)).ToBeVisibleAsync();
             await Expect(main.GetByText(outside.Title)).ToHaveCountAsync(0);
         });
@@ -78,11 +79,11 @@ public class EpicsTests(AuthenticatedApi api)
         await browser.RunAsync(nameof(WorkInNoEpicHasAPageOfItsOwn), async page =>
         {
             await page.GotoAsync($"/projects/{project.Id}/epics");
-            await page.GetByRole(AriaRole.Main).GetByText("No epic", new() { Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Main).GetByText("No Epic", new() { Exact = true }).ClickAsync();
 
-            await page.WaitForURLAsync($"**/projects/{project.Id}/epics/none");
+            await page.WaitForURLAsync($"**/projects/{project.Id}/levels/*/none");
             var main = page.GetByRole(AriaRole.Main);
-            await Expect(main.GetByText("Unassigned work (1)")).ToBeVisibleAsync();
+            await Expect(main.GetByText("Work in no Epic (1)")).ToBeVisibleAsync();
             await Expect(main.GetByText(outside.Title)).ToBeVisibleAsync();
             await Expect(main.GetByText(inside.Title)).ToHaveCountAsync(0);
         });

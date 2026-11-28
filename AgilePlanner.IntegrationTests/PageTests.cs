@@ -25,7 +25,7 @@ public class PageTests(AuthenticatedApi api)
     [InlineData("", "{project}")]
     [InlineData("/sprints", "Sprints")]
     [InlineData("/epics", "Epics")]
-    [InlineData("/epics/none", "No epic")]
+    [InlineData("/epics/none", "No Epic")]
     [InlineData("/requirements", "Requirements")]
     [InlineData("/testplans", "Test plans")]
     [InlineData("/archive", "Archive")]

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -27,12 +28,11 @@ import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import { useGetCardLevelsQuery, useGetProjectEpicsQuery, useGetProjectQuery } from "../store/api";
 import type { CardDto } from "../types";
-import { cardRef, seededName } from "../labels";
+import { cardRef, levelPlural, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
 import type { Measure } from "../reports";
 import MeasureToggle from "../components/MeasureToggle";
 import {
-  containerLevels,
   defaultDescending,
   epicAmounts,
   epicHealth,
@@ -46,34 +46,36 @@ import {
 } from "../epicBrowse";
 import { useListView } from "../hooks/useListView";
 import { epicDates } from "../epicDates";
-
-
+import { inContainerOn } from "../projectLevels";
 
 /**
- * Epics browse hub: search, filter and sort over the project's containers, opening one at its own
- * route, plus the "no epic" bucket.
+ * One level's browse page: search, filter and sort over the project's containers on that level
+ * ("Features", "Epics", or a level of the project's own), opening one at its own route, plus the
+ * "No {level}" bucket (Specs/PlanningLayouts.md, "A browse page for every level").
  *
- * Replaces a page that downloaded every card in the project to find the ~2% that were epics, then
- * recomputed each epic's children on every render - and that filtered on the built-in Epic enum, so
- * custom container types never appeared at all (Specs/EpicsPage.md).
+ * It grew from the Epics page (Specs/EpicsPage.md), which asks the server for every container
+ * with its contents rolled up rather than downloading every card in the project.
  */
-export default function EpicsPage() {
-  const projectId = Number(useParams().projectId);
+export default function LevelPage() {
+  const { projectId: projectIdParam, levelId: levelIdParam } = useParams();
+  const projectId = Number(projectIdParam);
+  const levelId = Number(levelIdParam);
   const navigate = useNavigate();
   const { data: project } = useGetProjectQuery(projectId);
   const { data, isLoading } = useGetProjectEpicsQuery(projectId);
   const { data: hierarchyLevels = [] } = useGetCardLevelsQuery();
   const { t } = useTranslation();
 
-  const epics = useMemo(() => data?.epics ?? [], [data]);
-  // Containers sit on levels (features, epics, ...). A filter is offered once they span more
-  // than one.
-  const levels = useMemo(() => containerLevels(epics), [epics]);
-  const levelName = (rank: number) => {
-    const level = hierarchyLevels.find((l) => l.rank === rank);
-    return level ? seededName(level.name, level.nameKey) : String(rank);
-  };
-  const [level, setLevel] = useState<number | "any">("any");
+  const level = useMemo(() => hierarchyLevels.find((l) => l.id === levelId), [hierarchyLevels, levelId]);
+  const rank = level?.rank ?? -1;
+  // Every container comes back; this page is the ones on its level.
+  const all = useMemo(() => data?.epics ?? [], [data]);
+  const epics = useMemo(() => all.filter((e) => e.levelRank === rank), [all, rank]);
+  const names = { level: level ? seededName(level.name, level.nameKey) : "", levels: level ? levelPlural(level) : "" };
+  // The "No {level}" bucket: the work in no container on this level, as the server counts it,
+  // and the containers below it that sit in none.
+  const outside = data?.outsideLevels?.find((o) => o.levelId === levelId);
+  const outsideContainers = all.filter((e) => (e.levelRank ?? 0) < rank && !inContainerOn(e, rank, all));
 
   const [measure, setMeasure] = useState<Measure>("points");
   const [search, setSearch] = useState("");
@@ -94,22 +96,22 @@ export default function EpicsPage() {
   };
 
   const options = useMemo<EpicBrowseOptions>(
-    () => ({ search, status, contents, sort, descending, overdueOnly, level }),
-    [search, status, contents, sort, descending, overdueOnly, level],
+    () => ({ search, status, contents, sort, descending, overdueOnly }),
+    [search, status, contents, sort, descending, overdueOnly],
   );
   const shown = useMemo(() => filterSortEpics(epics, options), [epics, options]);
   const health = useMemo(() => epicHealth(epics), [epics]);
 
-  const narrowed = search.trim() !== "" || status !== "open" || contents !== "any" || overdueOnly || level !== "any";
+  const narrowed = search.trim() !== "" || status !== "open" || contents !== "any" || overdueOnly;
   const clearFilters = () => {
     setSearch("");
     setStatus("open");
     setContents("any");
     setOverdueOnly(false);
-    setLevel("any");
   };
 
-  const open = (id: number) => navigate(`/projects/${projectId}/epics/${id}`);
+  const open = (id: number) => navigate(`/projects/${projectId}/containers/${id}`);
+  const openNone = () => navigate(`/projects/${projectId}/levels/${levelId}/none`);
 
   const sortHeader = (field: EpicSortKey, label: string, align: "left" | "right" = "left") => {
     const active = sort === field;
@@ -123,13 +125,16 @@ export default function EpicsPage() {
     );
   };
 
-  if (!project) return (
+  if (!project || (hierarchyLevels.length === 0 && !level)) return (
     <Typography sx={{
       color: "text.secondary"
     }}>{t("common.loading")}</Typography>
   );
+  if (!level || level.rank === 0) {
+    return <Alert severity="info">{t("epics.levelNotFound")}</Alert>;
+  }
 
-  const hasUnassigned = (data?.unassignedItemCount ?? 0) > 0;
+  const hasUnassigned = (outside?.itemCount ?? 0) > 0 || outsideContainers.length > 0;
 
   return (
     <Box sx={{ maxWidth: 1100 }}>
@@ -142,7 +147,7 @@ export default function EpicsPage() {
           flexWrap: "wrap",
           gap: 1
         }}>
-        <Typography variant="h4">{t("epics.title")}</Typography>
+        <Typography variant="h4">{names.levels}</Typography>
         <Stack direction="row" spacing={1.5} sx={{
           alignItems: "center"
         }}>
@@ -158,7 +163,7 @@ export default function EpicsPage() {
           color: "text.secondary",
           mb: 2
         }}>
-        {t("epics.intro")}
+        {t("epics.intro", names)}
       </Typography>
 
       {isLoading ? (
@@ -168,7 +173,7 @@ export default function EpicsPage() {
       ) : epics.length === 0 && !hasUnassigned ? (
         <Typography sx={{
           color: "text.secondary"
-        }}>{t("epics.none")}</Typography>
+        }}>{t("epics.none", names)}</Typography>
       ) : (
         <>
           <Stack
@@ -182,7 +187,7 @@ export default function EpicsPage() {
             }}>
             <TextField
               size="small"
-              placeholder={t("epics.search")}
+              placeholder={t("epics.search", names)}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               sx={{ minWidth: 200, flexGrow: 1 }}
@@ -210,23 +215,6 @@ export default function EpicsPage() {
               <MenuItem value="work">{t("epics.contents.work")}</MenuItem>
               <MenuItem value="empty">{t("epics.contents.empty")}</MenuItem>
             </TextField>
-            {levels.length > 1 && (
-              <TextField
-                select
-                size="small"
-                label={t("epics.level.label")}
-                value={String(level)}
-                onChange={(e) => setLevel(e.target.value === "any" ? "any" : Number(e.target.value))}
-                sx={{ minWidth: 140 }}
-              >
-                <MenuItem value="any">{t("epics.level.any")}</MenuItem>
-                {levels.map((rank) => (
-                  <MenuItem key={rank} value={String(rank)}>
-                    {levelName(rank)}
-                  </MenuItem>
-                ))}
-              </TextField>
-            )}
             <TextField
               select
               size="small"
@@ -276,7 +264,7 @@ export default function EpicsPage() {
             <Typography variant="body2" sx={{
               color: "text.secondary"
             }}>
-              {t("epics.count", { count: health.total })}
+              {t("epics.count", { count: health.total, ...names })}
             </Typography>
             <Typography
               variant="body2"
@@ -310,7 +298,7 @@ export default function EpicsPage() {
               <Typography gutterBottom sx={{
                 color: "text.secondary"
               }}>
-                {narrowed ? t("epics.noMatch") : t("epics.noneToShow")}
+                {narrowed ? t("epics.noMatch", names) : t("epics.noneToShow", names)}
               </Typography>
               {narrowed && (
                 <Button size="small" onClick={clearFilters}>
@@ -325,13 +313,14 @@ export default function EpicsPage() {
               ))}
               {/* Pinned last, and only when there is something in it: work that belongs to no theme
                   is exactly the work that goes missing, and it had nowhere to be seen before. */}
-              {hasUnassigned && data && (
+              {hasUnassigned && (
                 <NoEpicCard
-                  itemCount={data.unassignedItemCount}
-                  done={measure === "tasks" ? data.unassignedDoneItemCount : data.unassignedDonePoints}
-                  total={measure === "tasks" ? data.unassignedItemCount : data.unassignedTotalPoints}
+                  levelName={names.level}
+                  itemCount={outside?.itemCount ?? 0}
+                  done={measure === "tasks" ? outside?.doneItemCount ?? 0 : outside?.donePoints ?? 0}
+                  total={measure === "tasks" ? outside?.itemCount ?? 0 : outside?.totalPoints ?? 0}
                   measure={measure}
-                  onOpen={() => navigate(`/projects/${projectId}/epics/none`)}
+                  onOpen={openNone}
                 />
               )}
             </Box>
@@ -341,7 +330,7 @@ export default function EpicsPage() {
                 <TableHead>
                   <TableRow>
                     {sortHeader("ref", t("epics.columns.ref"))}
-                    {sortHeader("title", t("epics.columns.epic"))}
+                    {sortHeader("title", names.level)}
                     <TableCell>{t("epics.columns.status")}</TableCell>
                     {sortHeader("due", t("epics.columns.dates"))}
                     {sortHeader("items", t("epics.columns.items"), "right")}
@@ -392,19 +381,19 @@ export default function EpicsPage() {
                       </TableRow>
                     );
                   })}
-                  {hasUnassigned && data && (
-                    <TableRow hover sx={{ cursor: "pointer" }} onClick={() => navigate(`/projects/${projectId}/epics/none`)}>
+                  {hasUnassigned && (
+                    <TableRow hover sx={{ cursor: "pointer" }} onClick={openNone}>
                       <TableCell>
                         <Chip size="small" variant="outlined" label="-" />
                       </TableCell>
-                      <TableCell sx={{ fontStyle: "italic" }}>{t("epics.noEpic.title")}</TableCell>
+                      <TableCell sx={{ fontStyle: "italic" }}>{t("epics.noEpic.title", names)}</TableCell>
                       <TableCell />
                       <TableCell />
-                      <TableCell align="right">{data.unassignedItemCount}</TableCell>
+                      <TableCell align="right">{outside?.itemCount ?? 0}</TableCell>
                       <TableCell sx={{ color: "text.secondary" }}>
                         {measure === "tasks"
-                          ? t("epics.progressTasks", { done: data.unassignedDoneItemCount, total: data.unassignedItemCount })
-                          : t("epics.progressPoints", { done: data.unassignedDonePoints, total: data.unassignedTotalPoints })}
+                          ? t("epics.progressTasks", { done: outside?.doneItemCount ?? 0, total: outside?.itemCount ?? 0 })
+                          : t("epics.progressPoints", { done: outside?.donePoints ?? 0, total: outside?.totalPoints ?? 0 })}
                       </TableCell>
                     </TableRow>
                   )}
@@ -498,12 +487,14 @@ function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; 
 }
 
 function NoEpicCard({
+  levelName,
   itemCount,
   done,
   total,
   measure,
   onOpen,
 }: {
+  levelName: string;
   itemCount: number;
   done: number;
   total: number;
@@ -531,12 +522,12 @@ function NoEpicCard({
         <HelpOutlineIcon fontSize="small" color="disabled" />
         <Typography sx={{
           fontWeight: 600
-        }}>{t("epics.noEpic.title")}</Typography>
+        }}>{t("epics.noEpic.title", { level: levelName })}</Typography>
       </Stack>
       <Typography variant="caption" sx={{
         color: "text.secondary"
       }}>
-        {t("epics.noEpic.description")}
+        {t("epics.noEpic.description", { level: levelName })}
       </Typography>
 
       <Box sx={{ flexGrow: 1 }} />

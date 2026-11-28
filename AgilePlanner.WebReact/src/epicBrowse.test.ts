@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { CardType, type CardDto } from "./types";
 import {
   childContainers,
-  containerLevels,
   epicHealth,
   epicProgress,
   filterSortEpics,
@@ -172,15 +171,6 @@ describe("levels", () => {
     epic({ id: 3, number: 3, title: "Express pay", levelRank: 1, parentId: 1 }),
     epic({ id: 4, number: 4, title: "Reporting", levelRank: 2 }),
   ];
-
-  it("filters to one level, or shows every level", () => {
-    expect(titles(filterSortEpics(list, opts({ level: 1 })))).toEqual(["Saved cards", "Express pay"]);
-    expect(filterSortEpics(list, opts({ level: "any" }))).toHaveLength(4);
-  });
-
-  it("lists the levels the containers sit on, lowest first", () => {
-    expect(containerLevels(list)).toEqual([1, 2]);
-  });
 
   it("finds the containers directly inside one", () => {
     expect(titles(childContainers(list, 1))).toEqual(["Saved cards", "Express pay"]);
