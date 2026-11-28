@@ -37,7 +37,8 @@ public class SprintCompletionTests : IDisposable
         new PlannerTransaction(_db),
         // Real dispatcher with no hooks registered: RaiseAsync becomes a no-op, which is what a
         // core test wants. The hook path itself is covered by EntityLifecycleTests.
-        new EntityLifecycle([], new PluginGate(_db), NullLogger<EntityLifecycle>.Instance),
+        new EntityLifecycle([], new PluginGate(_db), TestNotices.Buffer(), NullLogger<EntityLifecycle>.Instance),
+        TestNotices.Buffer(),
         new ChangeOrigin(_db),
         TestMapper.Instance,
         NullLogger<SprintService>.Instance);

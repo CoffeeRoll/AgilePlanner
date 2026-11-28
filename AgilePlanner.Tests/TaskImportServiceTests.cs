@@ -73,6 +73,18 @@ public class TaskImportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task An_import_tells_open_pages_once_not_once_per_card()
+    {
+        var (notices, listener) = await TestNotices.ListenAsync(_fixture.Project.Id);
+        var document = File(Item("X-1", "New work"), Item("X-2", "More work"), Item("X-3", "And more"));
+
+        await TaskTransferFixture.ImportOn(_fixture.Db, notices: notices)
+            .ImportAsync(_fixture.Project.Id, document, NoDecisions, "importer");
+
+        Assert.Equal(["card::imported"], await listener.HeardAsync());
+    }
+
+    [Fact]
     public async Task A_file_that_cannot_be_imported_says_so_before_anything_is_decided()
     {
         var future = new TaskExportDocument { Schema = 99, Items = [Item("X-1", "New work")] };

@@ -1,3 +1,5 @@
+using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
@@ -40,8 +42,9 @@ public class PageTests(AuthenticatedApi api)
 
         await browser.RunAsync($"{nameof(AProjectPageOpensWithoutAnError)}{path}", async page =>
         {
+            var requests = new RequestsInFlight(page);
             await page.GotoAsync($"/projects/{project.Id}{path}");
-            await ExpectHeadingAsync(page, heading.Replace("{project}", project.Name));
+            await ExpectHeadingAsync(page, heading.Replace("{project}", project.Name), requests);
         });
     }
 
@@ -57,8 +60,9 @@ public class PageTests(AuthenticatedApi api)
 
         await browser.RunAsync($"{nameof(AnAppPageOpensWithoutAnError)}{path}", async page =>
         {
+            var requests = new RequestsInFlight(page);
             await page.GotoAsync(path);
-            await ExpectHeadingAsync(page, heading);
+            await ExpectHeadingAsync(page, heading, requests);
         });
     }
 
@@ -72,8 +76,9 @@ public class PageTests(AuthenticatedApi api)
 
         await browser.RunAsync(nameof(AnUnknownAddressGoesToTheDashboard), async page =>
         {
+            var requests = new RequestsInFlight(page);
             await page.GotoAsync("/no/such/page");
-            await ExpectHeadingAsync(page, "Your assigned tasks");
+            await ExpectHeadingAsync(page, "Your assigned tasks", requests);
             Assert.EndsWith("/", page.Url);
         });
     }
@@ -82,10 +87,58 @@ public class PageTests(AuthenticatedApi api)
     /// Waits for the page's heading, and then for its requests to settle, so that a request that
     /// fails after the heading shows is still seen.
     /// </summary>
-    private static async Task ExpectHeadingAsync(IPage page, string heading)
+    private static async Task ExpectHeadingAsync(IPage page, string heading, RequestsInFlight requests)
     {
         await Expect(page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Heading, new() { Name = heading, Exact = true }))
             .ToBeVisibleAsync();
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await requests.SettledAsync();
+    }
+
+    /// <summary>
+    /// The page's requests, counted from before it navigates, apart from its live stream.
+    /// </summary>
+    /// <remarks>
+    /// Playwright's NetworkIdle cannot be used for this on a project page. It waits for a moment
+    /// with no request open, and a project page holds its live stream open for as long as it is
+    /// shown (Specs/SSE.md), so that moment never comes.
+    /// </remarks>
+    private sealed class RequestsInFlight
+    {
+        private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(500);
+        private static readonly TimeSpan Limit = TimeSpan.FromSeconds(20);
+
+        private int _open;
+        private long _lastChange = Environment.TickCount64;
+
+        public RequestsInFlight(IPage page)
+        {
+            page.Request += (_, request) => Change(request, +1);
+            page.RequestFinished += (_, request) => Change(request, -1);
+            page.RequestFailed += (_, request) => Change(request, -1);
+        }
+
+        private void Change(IRequest request, int by)
+        {
+            if (new Uri(request.Url).AbsolutePath.EndsWith("/events", StringComparison.Ordinal))
+            {
+                return;
+            }
+            Interlocked.Add(ref _open, by);
+            Interlocked.Exchange(ref _lastChange, Environment.TickCount64);
+        }
+
+        /// <summary>
+        /// Returns once no request has been open for half a second.
+        /// </summary>
+        public async Task SettledAsync()
+        {
+            var started = Environment.TickCount64;
+            while (Volatile.Read(ref _open) > 0 ||
+                   Environment.TickCount64 - Interlocked.Read(ref _lastChange) < Quiet.TotalMilliseconds)
+            {
+                Assert.True(Environment.TickCount64 - started < Limit.TotalMilliseconds, $"Requests still open after {Limit.TotalSeconds} seconds.");
+                await Task.Delay(50);
+            }
+        }
     }
 }

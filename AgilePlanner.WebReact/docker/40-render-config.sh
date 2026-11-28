@@ -56,6 +56,26 @@ server {
 
   ${RESOLVER_DIRECTIVE}
 
+  # A project's live stream (Specs/SSE.md), passed through as it is written. Buffered, it would
+  # arrive all at once when it ends; over nginx's default HTTP/1.0 to the API, it could not be
+  # sent in chunks. A regex location, so it wins over the /api/ prefix below for this path only.
+  # The read timeout stays at the default 60 seconds: the stream's heartbeat every 20 keeps a
+  # quiet stream inside it. Otherwise the same as /api/.
+  location ~ ^/api/v1/projects/[0-9]+/events\$ {
+    set \$api_upstream "${API_URL}";
+    proxy_pass \$api_upstream\$request_uri;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_ssl_verify off;
+    proxy_ssl_server_name on;
+    proxy_set_header Host \$host;
+    proxy_set_header Cookie "";
+    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto \$scheme;
+  }
+
   location /api/ {
     # Held in a variable so nginx re-resolves it; see RESOLVER above. Because a variable
     # upstream drops the request URI, it is appended explicitly.

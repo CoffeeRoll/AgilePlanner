@@ -318,6 +318,11 @@ public class ControllerAuthorizationTests : IDisposable
 
         FileResult => StatusCodes.Status200OK,
 
+        // The same for an action that returns an IResult, as a streaming endpoint does.
+        Microsoft.AspNetCore.Http.HttpResults.ForbidHttpResult => StatusCodes.Status403Forbidden,
+        Microsoft.AspNetCore.Http.HttpResults.ChallengeHttpResult => StatusCodes.Status401Unauthorized,
+        IStatusCodeHttpResult r => r.StatusCode ?? StatusCodes.Status200OK,
+
         // Null means the action returned a bare value rather than a result, which is a 200 with
         // that value as the body.
         _ => StatusCodes.Status200OK,

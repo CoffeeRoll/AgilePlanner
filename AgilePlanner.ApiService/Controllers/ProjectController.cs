@@ -1,4 +1,5 @@
 ﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.LiveNotices;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
@@ -19,6 +20,7 @@ namespace AgilePlanner.ApiService.Controllers;
 public class ProjectController(
     IProjectService svc,
     IProjectMemberService members,
+    LiveNoticeHub liveNotices,
     IMapper mapper) : PlannerControllerBase
 {
     // Projects the caller is a member of, plus public projects (viewable read-only:
@@ -299,6 +301,14 @@ public class ProjectController(
             return Forbid();
         }
         var ok = await members.RemoveAsync(id, userId);
-        return ok ? NoContent() : Invalid(ProjectErrors.CannotRemoveMember());
+        if (!ok)
+        {
+            return Invalid(ProjectErrors.CannotRemoveMember());
+        }
+
+        // Their open streams end, on every project: each reconnects and has its access checked
+        // again, which also covers the projects this membership reached through a program.
+        liveNotices.CloseUser(userId);
+        return NoContent();
     }
 }

@@ -1,7 +1,9 @@
+using AgilePlanner.ApiService.LiveNotices;
 using AgilePlanner.PluginSdk;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -25,6 +27,7 @@ namespace AgilePlanner.ApiService.Resources;
 public sealed class EntityLifecycle(
     IEnumerable<IEntityLifecycleHook> _hooks,
     PluginGate _gate,
+    LiveNoticeBuffer _notices,
     ILogger<EntityLifecycle> _logger)
 {
     /// <summary>
@@ -32,6 +35,7 @@ public sealed class EntityLifecycle(
     /// </summary>
     public async Task RaiseAsync(EntityLifecycleContext context, CancellationToken ct = default)
     {
+        Notify(context);
         foreach (var hook in _hooks)
         {
             // An empty set means "every kind", so an uninterested hook is skipped before it costs
@@ -59,6 +63,30 @@ public sealed class EntityLifecycle(
                     context.Transition is null ? "" : ":" + context.Transition);
             }
         }
+    }
+
+    /// <summary>
+    /// Tells the pages open on the project that a card or sprint changed (Specs/SSE.md). Held
+    /// until the request succeeds, so it costs nothing if the change is rolled back.
+    /// </summary>
+    private void Notify(EntityLifecycleContext context)
+    {
+        var kind = context.EntityKind switch
+        {
+            EntityKinds.Card => LiveNoticeKinds.Card,
+            EntityKinds.Sprint => LiveNoticeKinds.Sprint,
+            _ => null,
+        };
+        if (kind is null)
+        {
+            return;
+        }
+        _notices.Add(context.ProjectId, new LiveNotice
+        {
+            Kind = kind,
+            Id = context.EntityId.ToString(CultureInfo.InvariantCulture),
+            Action = context.Transition ?? context.Event.ToString().ToLowerInvariant(),
+        });
     }
 
     /// <summary>

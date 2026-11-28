@@ -84,5 +84,11 @@
     "advisory": "Advisory: the column count turns red when over the limit. Enable “WIP limits” in project settings to block moves into full columns.",
     "clear": "Clear limit",
     "atLimit": "“{{column}}” is at its WIP limit ({{limit}}). Finish something first."
+  },
+  "live": {
+    "toggle": "Live updates",
+    "hint": "Show other people's changes on the board as they happen",
+    "changed_one": "{{count}} change · Refresh",
+    "changed_other": "{{count}} changes · Refresh"
   }
 }

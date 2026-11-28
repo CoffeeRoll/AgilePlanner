@@ -3131,6 +3131,32 @@
         }
       }
     },
+    "/api/v1/projects/{projectId}/events": {
+      "get": {
+        "tags": [
+          "ProjectEvents"
+        ],
+        "summary": "Opens the stream for a reader who can read the project.",
+        "description": "The stream ends when the reader's access token expires, and the page reconnects with a\r\nfresh one, so access removed while it is open lasts no longer than the token. Losing a\r\nmembership closes it sooner.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/requirements": {
       "get": {
         "tags": [

@@ -75,7 +75,7 @@ internal static class CardServiceHarness
         return new CardChanges(
             cards, new SprintRepository(db), scopeEvents ?? new SprintScopeEventRepository(db), types,
             hooks ?? [], gate,
-            new EntityLifecycle(entityHooks ?? [], gate, NullLogger<EntityLifecycle>.Instance),
+            new EntityLifecycle(entityHooks ?? [], gate, TestNotices.Buffer(), NullLogger<EntityLifecycle>.Instance),
             new ChangeOrigin(db),
             NullLogger<CardChanges>.Instance);
     }

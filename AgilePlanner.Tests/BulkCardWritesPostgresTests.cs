@@ -120,7 +120,8 @@ public class BulkCardWritesPostgresTests
         new SprintScopeEventRepository(db),
         CardServiceHarness.Changes(db),
         new PlannerTransaction(db),
-        new EntityLifecycle([], new PluginGate(db), NullLogger<EntityLifecycle>.Instance),
+        new EntityLifecycle([], new PluginGate(db), TestNotices.Buffer(), NullLogger<EntityLifecycle>.Instance),
+        TestNotices.Buffer(),
         new ChangeOrigin(db),
         TestMapper.Instance,
         NullLogger<SprintService>.Instance);

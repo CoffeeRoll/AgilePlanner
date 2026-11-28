@@ -63,6 +63,8 @@ interface Options {
 export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
   openMenu: (e: MouseEvent, card: CardDto) => void;
   menu: ReactNode;
+  /** Whether the menu, or the blocked-reason prompt it leads to, is showing. */
+  open: boolean;
 } {
   const [flagCard] = useFlagCardMutation();
   const { t } = useTranslation();
@@ -178,5 +180,5 @@ export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
     </>
   );
 
-  return { openMenu, menu };
+  return { openMenu, menu, open: ctx !== null || blocking !== null };
 }

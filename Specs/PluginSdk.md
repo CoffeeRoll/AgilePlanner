@@ -297,6 +297,31 @@ Card events come from the same one step in core that raises the card hook, so th
 disagree about when a card changed. The same two constraints apply: a hook must be fast, and a
 hook that throws is logged and skipped.
 
+### `ILiveNotices.cs`
+
+**Optional capability: telling open pages that something of the plugin's changed**, so they
+reload it instead of polling ([SSE](SSE.md)). Since contract 3.6.
+
+A plugin registers it with `context.Services.AddLiveNotices<MyPlugin>(context.Identity)` and
+injects `ILiveNotices<MyPlugin>`, the same shape as `IPluginData<TPlugin>`: the host binds it to
+the plugin's own identity, so the plugin's name on every notice is the host's word, not the
+plugin's.
+
+Interface member: `Changed(projectId, topic, id)`. A topic is the plugin's own word for what
+changed (`session`, `run`); an id says which one, or is null for several. Neither should carry
+anything secret, and nothing needs to: a page that hears the notice reloads through the plugin's
+own endpoint, which decides what the reader may see.
+
+- **Sent only if the request succeeds**, so a change that is rolled back tells nobody. Outside a
+  request it is sent at once.
+- **Not sent where the plugin is switched off** for the project.
+- **Refused** (`ArgumentException`) for a topic that is not 1 to 64 letters, digits, `.`, `-` or
+  `_`, or an id longer than 64 characters.
+
+The page side is in the web SDK: `useLiveNotice(plugin, topic, handler)` calls the handler for
+each of the plugin's notices on the topic, and with null whenever the stream (re)opens; and
+`useLiveStatus()` says whether the stream is live, so a page keeps polling while it is not.
+
 ---
 
 ## Implementation status in this repo
@@ -314,6 +339,7 @@ the since-removed `IMemberContactProvider`; both went when it was removed in Aug
 | `ICardFieldContributor` | Triage (`TriageFields`) |
 | `ICardLifecycleHook` | Triage (`TriageDeadlineHook`) |
 | `IEntityLifecycleHook` | *none yet* |
+| `ILiveNotices` | *none yet* |
 
 The host's side of the last two: `CardService` injects `IEnumerable<ICardLifecycleHook>` and
 `IEnumerable<ICardFieldContributor>`, `CardsController` serves the contributed fields for a

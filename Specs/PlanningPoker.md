@@ -201,7 +201,7 @@ boundary that governs backend plugins has no frontend equivalent. Only the *back
 
 ## Out of scope
 
-- Real-time transport (SignalR/WebSocket) to replace polling — worth doing, unrelated to plugin-ness.
+- Real-time transport to replace polling: unrelated to plugin-ness, and designed in [SSE](SSE.md).
 - Estimation history / velocity analytics from past rounds (rooms are deleted on end today).
 - Async ("hidden until everyone votes") or multi-round modes.
 

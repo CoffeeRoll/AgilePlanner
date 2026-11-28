@@ -54,6 +54,7 @@ import BannerStrip from "./BannerStrip";
 import PartnerAppsMenu from "./PartnerAppsMenu";
 import { prefKeys } from "../prefs";
 import { readPref, writePref } from "../storage";
+import LiveNoticesProvider from "../live/LiveNoticesProvider";
 
 const DRAWER_WIDTH = 240;
 const DRAWER_WIDTH_COLLAPSED = 60;
@@ -198,7 +199,13 @@ function ProjectRoute({ children }: { children: ReactNode }) {
   if (projectId && isError) {
     return <Alert severity="warning">{t("projects.unavailable")}</Alert>;
   }
-  return <>{children}</>;
+  // One live stream per project, opened while any of its pages is shown (Specs/SSE.md). Keyed,
+  // so moving to another project closes this one's and opens that one's.
+  return (
+    <LiveNoticesProvider key={projectId} projectId={projectId}>
+      {children}
+    </LiveNoticesProvider>
+  );
 }
 
 /** A single sidebar nav row that collapses to an icon (with a tooltip) on the icon rail. */

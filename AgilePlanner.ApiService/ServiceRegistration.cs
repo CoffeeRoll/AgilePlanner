@@ -1,3 +1,4 @@
+using AgilePlanner.ApiService.LiveNotices;
 using AgilePlanner.ApiService.Repositories;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Resources;
@@ -184,6 +185,24 @@ internal static class ServiceRegistration
         // Lets lifecycle hooks and field contributors tell a plugin's write from a person's, so they
         // can decline to react to their own (Specs/PluginDataAccess.md section E).
         services.AddScoped<IChangeOrigin, ChangeOrigin>();
+        return services;
+    }
+
+    /// <summary>
+    /// Live updates (Specs/SSE.md): the bus notices travel on, the server-sent events hub that
+    /// delivers them, and the per-request buffer that keeps a change's notices back until the
+    /// change is committed.
+    /// </summary>
+    public static IServiceCollection AddLiveNotices(this IServiceCollection services)
+    {
+        // The hub is the one sink today. Another transport registers as another ILiveNoticeSink.
+        services.AddSingleton<LiveNoticeHub>();
+        services.AddSingleton<ILiveNoticeSink>(sp => sp.GetRequiredService<LiveNoticeHub>());
+        // One replica, so notices stay in this process. Several would register a bus over a broker.
+        services.AddSingleton<ILiveNoticeBus, InProcessLiveNoticeBus>();
+        services.AddScoped<LiveNoticeBuffer>();
+        // What a plugin's AddLiveNotices<TPlugin> resolves to bind its notices to its identity.
+        services.AddScoped<ILiveNoticesFactory, LiveNoticesFactory>();
         return services;
     }
 

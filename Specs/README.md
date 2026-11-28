@@ -67,6 +67,7 @@ The contract a third party integrates against. Start with PluginSdk, then Plugin
 | [Internationalization](Internationalization.md) | Implemented | The locale mechanism, with en-US as the only locale, and what a second locale or a localized plugin would take. |
 | [AdvancedSearch](AdvancedSearch.md) | Partial | Searching work items by any field, plugin fields included: a qualifier syntax and a builder over one server-side filter. |
 | [Accessibility](Accessibility.md) | Design | Color vision, contrast, keyboard and screen-reader support: what fails today, measured, and the plan. |
+| [SSE](SSE.md) | Partial | Live updates: the board, planning poker and pipelines without polling; the bus and sinks that keep them off one transport and one replica. |
 
 ## Deployment and identity
 
@@ -87,7 +88,6 @@ Kept so the question does not get researched twice.
 
 | Spec | Status | What it covers |
 | --- | --- | --- |
-| [SSE](SSE.md) | Rejected | Server-sent events, what they would cost here, and what would flip the answer. |
 | [NextcloudDeployment](NextcloudDeployment.md) | Superseded | Nextcloud as a chat and files companion. Written while Mattermost still shipped. |
 
 ---

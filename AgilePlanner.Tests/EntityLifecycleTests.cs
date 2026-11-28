@@ -54,7 +54,7 @@ public class EntityLifecycleTests : IDisposable
     }
 
     private EntityLifecycle Dispatcher(params IEntityLifecycleHook[] hooks) =>
-        new(hooks, new PluginGate(_db), NullLogger<EntityLifecycle>.Instance);
+        new(hooks, new PluginGate(_db), TestNotices.Buffer(), NullLogger<EntityLifecycle>.Instance);
 
     private SprintService NewSprintService(params IEntityLifecycleHook[] hooks) => new(
         new SprintRepository(_db),
@@ -63,6 +63,7 @@ public class EntityLifecycleTests : IDisposable
         CardServiceHarness.Changes(_db),
         new PlannerTransaction(_db),
         Dispatcher(hooks),
+        TestNotices.Buffer(),
         new ChangeOrigin(_db),
         TestMapper.Instance,
         NullLogger<SprintService>.Instance);

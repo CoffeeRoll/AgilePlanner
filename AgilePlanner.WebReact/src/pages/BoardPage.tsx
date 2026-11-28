@@ -11,10 +11,12 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   IconButton,
   MenuItem,
   Paper,
   Stack,
+  Switch,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -28,6 +30,7 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutlined";
+import RefreshIcon from "@mui/icons-material/Refresh";
 import TuneIcon from "@mui/icons-material/Tune";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
@@ -73,6 +76,7 @@ import { formatList } from "../format";
 import { i18n } from "../i18n";
 import { useTranslation } from "react-i18next";
 import { apiErrorMessage } from "../apiError";
+import { useLiveNotices } from "../live/liveContext";
 
 const COL_WIDTH = 280;
 /** Every card on the board renders at exactly this height so columns stay visually regular.
@@ -211,6 +215,13 @@ export default function BoardPage() {
     setLaneMode(v);
     writePref(prefKeys.boardLanes(activeBoardId), v);
   };
+  // Other people's changes as they happen (Specs/SSE.md), unless this browser turned them off.
+  const [liveUpdates, setLiveUpdates] = useState(() => readPref(prefKeys.boardLive) !== "0");
+  const changeLiveUpdates = (on: boolean) => {
+    setLiveUpdates(on);
+    writePref(prefKeys.boardLive, on ? "1" : "0");
+  };
+  const liveNotices = useLiveNotices();
   const [selected, setSelected] = useState<CardDto | null>(null);
   // The cell whose "+" was pressed; null closes the dialog. Replaces the inline title-only
   // form, which could only ever create the project's default type (Specs/QuickAdd.md).
@@ -452,11 +463,21 @@ export default function BoardPage() {
     });
   };
 
-  const { openMenu: openCardMenu, menu: cardMenu } = useCardFlagMenu({
+  const { openMenu: openCardMenu, menu: cardMenu, open: cardMenuOpen } = useCardFlagMenu({
     canEdit,
     onOpen: setSelected,
     onError: (e) => setError(apiErrorMessage(e)),
   });
+
+  // Nothing moves under the reader's hand: other people's changes wait while a card is being
+  // dragged or has its menu or editor open, and for as long as live updates are off. Held through
+  // the stable hold function, not the context object, which changes with every count.
+  const holdReloads = liveNotices?.hold;
+  const holding = !liveUpdates || dragged !== null || selected !== null || cardMenuOpen;
+  useEffect(() => {
+    if (!holding || !holdReloads) return;
+    return holdReloads();
+  }, [holding, holdReloads]);
 
   /**
    * The destination for a cell's "+". The resolution here is the reason the board keeps its own
@@ -542,6 +563,27 @@ export default function BoardPage() {
               {t("board.lanes.byAssignee")}
             </ToggleButton>
           </ToggleButtonGroup>
+
+          {liveNotices && (
+            <Tooltip title={t("board.live.hint")}>
+              <FormControlLabel
+                control={<Switch size="small" checked={liveUpdates} onChange={(_e, on) => changeLiveUpdates(on)} />}
+                label={t("board.live.toggle")}
+                slotProps={{ typography: { variant: "body2" } }}
+                sx={{ ml: 0.5, mr: 0 }}
+              />
+            </Tooltip>
+          )}
+          {liveNotices && !liveUpdates && liveNotices.pending > 0 && (
+            <Chip
+              size="small"
+              color="primary"
+              variant="outlined"
+              icon={<RefreshIcon />}
+              label={t("board.live.changed", { count: liveNotices.pending })}
+              onClick={liveNotices.reloadNow}
+            />
+          )}
 
           <SlotHost<BoardSlotContext>
             slot={CoreSlots.BoardToolbar}
