@@ -54,11 +54,11 @@ describe("the en-US catalog", () => {
     // names: errors.* by a response's code, which the server's ApiErrorTests checks against its
     // codes, the search builder's labels for the fields, operators, keywords and values the
     // server lists, which its SearchFieldRegistryTests checks against its registry, and the names of
-    // the seeded card types and levels, sent as each one's nameKey, which its SeedNameKeyTests
-    // checks against the seed.
+    // the seeded card types and levels, sent as each one's nameKey and a level's pluralNameKey,
+    // which its SeedNameKeyTests checks against the seed.
     const serverNamed = [
       "errors.", "search.fields.", "search.operators.", "search.keywords.", "search.values.",
-      "cards.types.", "cards.levels.",
+      "cards.types.", "cards.levels.", "cards.levelPlurals.",
     ];
     const unused = keys.filter((key) => {
       if (serverNamed.some((prefix) => key.startsWith(prefix))) return false;

@@ -18,9 +18,25 @@ public static class BuiltInHierarchyLevels
 
     public static readonly IReadOnlyList<HierarchyLevel> All =
     [
-        new() { Id = HierarchyLevel.WorkId, Name = "Work", NameKey = "cards.levels.work", Rank = 0 },
-        new() { Id = FeatureId, Name = "Feature", NameKey = "cards.levels.feature", Rank = 1 },
-        new() { Id = EpicId, Name = "Epic", NameKey = "cards.levels.epic", Rank = 2 },
-        new() { Id = ProgramEpicId, Name = "Program Epic", NameKey = "cards.levels.programEpic", Rank = 3 },
+        new()
+        {
+            Id = HierarchyLevel.WorkId, Name = "Work", NameKey = "cards.levels.work",
+            PluralName = "Work", PluralNameKey = "cards.levelPlurals.work", Rank = 0,
+        },
+        new()
+        {
+            Id = FeatureId, Name = "Feature", NameKey = "cards.levels.feature",
+            PluralName = "Features", PluralNameKey = "cards.levelPlurals.feature", Rank = 1,
+        },
+        new()
+        {
+            Id = EpicId, Name = "Epic", NameKey = "cards.levels.epic",
+            PluralName = "Epics", PluralNameKey = "cards.levelPlurals.epic", Rank = 2,
+        },
+        new()
+        {
+            Id = ProgramEpicId, Name = "Program Epic", NameKey = "cards.levels.programEpic",
+            PluralName = "Program Epics", PluralNameKey = "cards.levelPlurals.programEpic", Rank = 3,
+        },
     ];
 }

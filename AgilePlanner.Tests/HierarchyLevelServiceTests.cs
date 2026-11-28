@@ -20,7 +20,7 @@ public class HierarchyLevelServiceTests : IDisposable
     {
         _db.HierarchyLevels.AddRange(BuiltInHierarchyLevels.All.Select(l => new HierarchyLevel
         {
-            Id = l.Id, Name = l.Name, NameKey = l.NameKey, Rank = l.Rank,
+            Id = l.Id, Name = l.Name, NameKey = l.NameKey, PluralName = l.PluralName, PluralNameKey = l.PluralNameKey, Rank = l.Rank,
         }));
         _db.SaveChanges();
     }
@@ -71,6 +71,48 @@ public class HierarchyLevelServiceTests : IDisposable
         Assert.Equal("Theme", renamed!.Name);
         Assert.Null(renamed.NameKey);
         Assert.Equal(2, renamed.Rank);
+    }
+
+    [Fact]
+    public async Task A_level_added_without_a_plural_is_called_by_its_name()
+    {
+        var plain = await Service().AddAsync(new UpsertHierarchyLevelDto { Name = "Portfolio" });
+        var named = await Service().AddAsync(new UpsertHierarchyLevelDto { Name = "Theme", PluralName = " Themes " });
+
+        Assert.Equal("Portfolio", plain.PluralName);
+        Assert.Equal("Themes", named.PluralName);
+        Assert.Null(named.PluralNameKey);
+    }
+
+    /// <summary>
+    /// A level renamed without a plural would otherwise be headed by its old one ("Epics" over a
+    /// level now called "Theme").
+    /// </summary>
+    [Fact]
+    public async Task Renaming_a_level_without_a_plural_drops_the_old_plural()
+    {
+        var renamed = await Service().RenameAsync(BuiltInHierarchyLevels.EpicId, new UpsertHierarchyLevelDto { Name = "Theme" });
+
+        Assert.Equal("Theme", renamed!.PluralName);
+        Assert.Null(renamed.PluralNameKey);
+    }
+
+    [Fact]
+    public async Task Renaming_only_the_plural_keeps_the_seeded_name()
+    {
+        var renamed = await Service().RenameAsync(
+            BuiltInHierarchyLevels.EpicId, new UpsertHierarchyLevelDto { Name = "Epic", PluralName = "Epics of note" });
+
+        Assert.Equal(("Epic", "cards.levels.epic"), (renamed!.Name, renamed.NameKey));
+        Assert.Equal(("Epics of note", (string?)null), (renamed.PluralName, renamed.PluralNameKey));
+    }
+
+    [Fact]
+    public async Task Saving_the_same_name_and_plural_changes_nothing()
+    {
+        var same = await Service().RenameAsync(BuiltInHierarchyLevels.EpicId, new UpsertHierarchyLevelDto { Name = "Epic" });
+
+        Assert.Equal(("Epics", "cards.levelPlurals.epic"), (same!.PluralName, same.PluralNameKey));
     }
 
     [Fact]

@@ -9518,6 +9518,13 @@
           "name": {
             "type": "string"
           },
+          "pluralName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What more than one card on the level is called. On create, null means the name. On a\r\nrename, null keeps the plural unless the name changes, when the plural becomes the new\r\nname, so a renamed level is never headed by its old plural."
+          },
           "rank": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [

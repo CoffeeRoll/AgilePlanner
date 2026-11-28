@@ -71,6 +71,10 @@ export interface HierarchyLevelDto {
   name: string;
   /** The translation key a seeded level is shown by until renamed; null otherwise. */
   nameKey?: string | null;
+  /** What more than one card on the level is called ("Epics"), for headings and navigation. */
+  pluralName: string;
+  /** The translation key a seeded level's plural is shown by until renamed; null otherwise. */
+  pluralNameKey?: string | null;
   rank: number;
 }
 

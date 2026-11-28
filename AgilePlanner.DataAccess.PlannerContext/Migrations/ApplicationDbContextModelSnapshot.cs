@@ -691,6 +691,13 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<string>("NameKey")
                         .HasColumnType("text");
 
+                    b.Property<string>("PluralName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PluralNameKey")
+                        .HasColumnType("text");
+
                     b.Property<int>("Rank")
                         .HasColumnType("integer");
 
