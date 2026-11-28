@@ -19,6 +19,13 @@
     "any": "Any",
     "none": "No {{level}}"
   },
+  "selection": {
+    "picked": "{{n}} selected",
+    "moveTo": "Move to…",
+    "clear": "Clear",
+    "all": "Select every row shown",
+    "one": "Select {{title}}"
+  },
   "sort": {
     "label": "Sort",
     "due": "Due date",

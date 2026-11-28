@@ -5,8 +5,10 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   LinearProgress,
+  Menu,
   MenuItem,
   Paper,
   Stack,
@@ -26,7 +28,16 @@ import HelpOutlineIcon from "@mui/icons-material/HelpOutlined";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
-import { useGetCardLevelsQuery, useGetProjectEpicsQuery, useGetProjectQuery } from "../store/api";
+import {
+  useAssignCardParentMutation,
+  useGetCardLevelsQuery,
+  useGetCardTypesQuery,
+  useGetProjectEpicsQuery,
+  useGetProjectQuery,
+} from "../store/api";
+import { canParent } from "../hierarchy";
+import { canEditProject } from "../permissions";
+import { apiErrorMessage } from "../apiError";
 import type { CardDto } from "../types";
 import { cardRef, levelPlural, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
@@ -84,6 +95,40 @@ export default function LevelPage() {
   const parents = parentLevel ? all.filter((e) => e.levelRank === parentLevel.rank) : [];
   const holderOf = (e: CardDto) => all.find((p) => p.id === e.parentId);
   const [parentFilter, setParentFilter] = useState<"any" | "none" | number>("any");
+
+  // Moving many at once: rows picked in the table go into one container, or out of theirs. Only
+  // the containers every picked row may go in are offered, by the rule the server applies.
+  const canEdit = canEditProject(project);
+  const { data: cardTypes = [] } = useGetCardTypesQuery(projectId);
+  const [assignCardParent] = useAssignCardParentMutation();
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [moveMenu, setMoveMenu] = useState<HTMLElement | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const typeOf = (c: CardDto) => cardTypes.find((ct) => ct.type === c.type);
+  const pickedCards = epics.filter((e) => picked.has(e.id));
+  const destinations = all.filter(
+    (c) =>
+      (c.levelRank ?? 0) > rank &&
+      pickedCards.every((p) => {
+        const child = typeOf(p);
+        const parent = typeOf(c);
+        return !!child && !!parent && canParent(child, parent, "SameProject");
+      }),
+  );
+  const togglePicked = (id: number) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const moveTo = (parentId: number | null) => {
+    setMoveMenu(null);
+    setMoveError(null);
+    Promise.all(pickedCards.map((c) => assignCardParent({ id: c.id, parentId }).unwrap()))
+      .then(() => setPicked(new Set()))
+      .catch((e) => setMoveError(apiErrorMessage(e)));
+  };
 
   const [measure, setMeasure] = useState<Measure>("points");
   const [search, setSearch] = useState("");
@@ -362,9 +407,46 @@ export default function LevelPage() {
             </Box>
           ) : (
             <Paper variant="outlined" sx={{ overflowX: "auto" }}>
+              {moveError && (
+                <Alert severity="error" onClose={() => setMoveError(null)} sx={{ m: 1 }}>
+                  {moveError}
+                </Alert>
+              )}
+              {picked.size > 0 && (
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center", px: 2, py: 1, bgcolor: "action.selected" }}>
+                  <Typography variant="body2">{t("epics.selection.picked", { n: picked.size })}</Typography>
+                  <Button size="small" variant="contained" onClick={(e) => setMoveMenu(e.currentTarget)}>
+                    {t("epics.selection.moveTo")}
+                  </Button>
+                  <Button size="small" onClick={() => setPicked(new Set())}>
+                    {t("epics.selection.clear")}
+                  </Button>
+                  <Menu anchorEl={moveMenu} open={moveMenu != null} onClose={() => setMoveMenu(null)} slotProps={{ paper: { sx: { maxHeight: 360 } } }}>
+                    {parentLevel && (
+                      <MenuItem onClick={() => moveTo(null)}>{t("epics.parent.none", { level: parentName })}</MenuItem>
+                    )}
+                    {destinations.map((c) => (
+                      <MenuItem key={c.id} onClick={() => moveTo(c.id)}>
+                        {cardRef(c)} · {c.title}
+                      </MenuItem>
+                    ))}
+                  </Menu>
+                </Stack>
+              )}
               <Table size="small">
                 <TableHead>
                   <TableRow>
+                    {canEdit && (
+                      <TableCell padding="checkbox">
+                        <Checkbox
+                          size="small"
+                          checked={shown.length > 0 && shown.every((e) => picked.has(e.id))}
+                          indeterminate={picked.size > 0 && !shown.every((e) => picked.has(e.id))}
+                          onChange={(e) => setPicked(e.target.checked ? new Set(shown.map((s) => s.id)) : new Set())}
+                          slotProps={{ input: { "aria-label": t("epics.selection.all") } }}
+                        />
+                      </TableCell>
+                    )}
                     {sortHeader("ref", t("epics.columns.ref"))}
                     {sortHeader("title", names.level)}
                     {parentLevel && <TableCell>{parentName}</TableCell>}
@@ -379,7 +461,17 @@ export default function LevelPage() {
                     const { done, total } = epicAmounts(e, measure);
                     const late = isEpicOverdue(e);
                     return (
-                      <TableRow key={e.id} hover sx={{ cursor: "pointer" }} onClick={() => open(e.id)}>
+                      <TableRow key={e.id} hover selected={picked.has(e.id)} sx={{ cursor: "pointer" }} onClick={() => open(e.id)}>
+                        {canEdit && (
+                          <TableCell padding="checkbox" onClick={(ev) => ev.stopPropagation()}>
+                            <Checkbox
+                              size="small"
+                              checked={picked.has(e.id)}
+                              onChange={() => togglePicked(e.id)}
+                              slotProps={{ input: { "aria-label": t("epics.selection.one", { title: e.title }) } }}
+                            />
+                          </TableCell>
+                        )}
                         <TableCell sx={{ whiteSpace: "nowrap" }}>
                           <Chip
                             size="small"
@@ -423,6 +515,7 @@ export default function LevelPage() {
                   })}
                   {hasUnassigned && (
                     <TableRow hover sx={{ cursor: "pointer" }} onClick={openNone}>
+                      {canEdit && <TableCell padding="checkbox" />}
                       <TableCell>
                         <Chip size="small" variant="outlined" label="-" />
                       </TableCell>
