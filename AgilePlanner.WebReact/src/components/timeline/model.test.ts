@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CardType, type ProgramChildDto, type ProgramTimelineItemDto } from "../../types";
-import { buildProgramTimeline, byStartDate, isOverdue, nest, outline, toTimelineItem } from "./model";
+import { buildProgramTimeline, byStartDate, depthSteps, isOverdue, nest, outline, toTimelineItem } from "./model";
 
 const PROGRAM_ID = 8;
 
@@ -192,5 +192,25 @@ describe("outline", () => {
 
     expect(visible([1, 2])).toEqual([1]);
     expect(visible([2])).toEqual([1, 2]);
+  });
+});
+
+describe("depthSteps", () => {
+  // Two epics (rank 2), one holding a feature (rank 1) that holds work.
+  const containers = [
+    { id: 1, level: 2 },
+    { id: 2, level: 2 },
+    { id: 3, level: 1 },
+  ];
+
+  it("steps from the top containers alone down to the work", () => {
+    const steps = depthSteps(containers);
+
+    expect(steps.map((s) => s.rank)).toEqual([2, 1, 0]);
+    expect(steps.map((s) => [...s.collapsed])).toEqual([[1, 2, 3], [3], []]);
+  });
+
+  it("offers nothing when nothing can be collapsed", () => {
+    expect(depthSteps([])).toEqual([]);
   });
 });

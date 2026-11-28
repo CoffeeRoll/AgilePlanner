@@ -123,6 +123,27 @@ export function outline<T extends { id: number; depth?: number }>(
   });
 }
 
+/** One setting of the timeline's depth control: containers shown down to a level. */
+export interface DepthStep {
+  /** The rank shown down to: containers on it and below are collapsed. 0 opens everything. */
+  rank: number;
+  collapsed: Set<number>;
+}
+
+/**
+ * The depth control's settings for the containers that hold rows, top level first: the top
+ * containers alone, then one level more at each step, and last everything down to the work.
+ * Empty when nothing can be collapsed.
+ */
+export function depthSteps(containers: readonly { id: number; level?: number | null }[]): DepthStep[] {
+  const ranks = [...new Set(containers.map((c) => c.level ?? 0).filter((r) => r > 0))].sort((a, b) => b - a);
+  if (ranks.length === 0) return [];
+  return [...ranks, 0].map((rank) => ({
+    rank,
+    collapsed: new Set(containers.filter((c) => (c.level ?? 0) <= rank).map((c) => c.id)),
+  }));
+}
+
 /**
  * Groups a program timeline for the chart. Each container at the top of a tree (the program's own,
  * and any child item whose parent is not on this timeline) becomes a group, with everything under

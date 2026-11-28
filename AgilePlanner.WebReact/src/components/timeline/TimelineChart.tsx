@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Box, Button, Chip, IconButton, Paper, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, IconButton, Paper, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
-import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
-import { useScheduleCardMutation } from "../../store/api";
+import { useGetCardLevelsQuery, useScheduleCardMutation } from "../../store/api";
+import { levelPlural } from "../../labels";
 import { CardType } from "../../types";
 import Expandable from "../Expandable";
 import { addDays, daysBetween, fmtDay, parseDay, startOfDay, toIso } from "./dates";
-import { isOverdue as isItemOverdue, outline } from "./model";
+import { depthSteps, isOverdue as isItemOverdue, outline } from "./model";
 import { readJsonPref, writeJsonPref } from "../../storage";
 import { formatDate } from "../../format";
 import { apiErrorMessage } from "../../apiError";
@@ -104,6 +103,7 @@ interface TimelineChartProps {
  */
 export default function TimelineChart({ groups, loose, looseLabel, milestones, milestoneSubLanes = [], emptyText, canEdit, defaultCollapsed = false, rememberAs, onOpen, groupAction }: TimelineChartProps) {
   const [scheduleCard] = useScheduleCardMutation();
+  const { data: levels = [] } = useGetCardLevelsQuery();
   const { t } = useTranslation();
   const [drag, setDrag] = useState<DragState | null>(null);
   // Which containers are collapsed: as this reader left them, when remembered. The stored value
@@ -143,7 +143,19 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
       ]),
     [groups],
   );
-  const allCollapsed = collapsibleIds.length > 0 && collapsibleIds.every((id) => collapsed.has(id));
+  // The depth control: the top containers alone, one level more at each step, then everything.
+  const steps = useMemo(
+    () => depthSteps(collapsibleIds.map((id) => ({ id, level: items.get(id)?.level }))),
+    [collapsibleIds, items],
+  );
+  const currentStep = steps.find(
+    (s) => collapsibleIds.every((id) => s.collapsed.has(id) === collapsed.has(id)),
+  );
+  const stepLabel = (rank: number, first: boolean) => {
+    const level = levels.find((l) => l.rank === rank);
+    const name = level ? levelPlural(level) : String(rank);
+    return first ? name : t("timeline.chart.depthMore", { level: name });
+  };
   const toggleGroup = (id: number) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -373,23 +385,35 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
         </Alert>
       )}
 
+      {steps.length > 0 && (
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1 }}>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            {t("timeline.chart.depth")}
+          </Typography>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={currentStep?.rank ?? null}
+            onChange={(_, rank: number | null) => {
+              const step = steps.find((s) => s.rank === rank);
+              if (step) setCollapsed(new Set(step.collapsed));
+            }}
+            aria-label={t("timeline.chart.depth")}
+          >
+            {steps.map((s, i) => (
+              <ToggleButton key={s.rank} value={s.rank} sx={{ py: 0.25, textTransform: "none" }}>
+                {stepLabel(s.rank, i === 0)}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+        </Stack>
+      )}
+
       <Paper variant="outlined" sx={{ overflow: "auto", maxHeight: "calc(100vh - 240px)" }}>
         <Box sx={{ minWidth: LABEL_W + chartW, position: "relative" }}>
           {/* Header: month bands + day numbers; sticky while scrolling down. */}
           <Box sx={{ display: "flex", position: "sticky", top: 0, zIndex: 3, bgcolor: "background.paper", borderBottom: 2, borderColor: "divider", height: HEADER_H }}>
-            <Box sx={{ width: LABEL_W, flexShrink: 0, position: "sticky", left: 0, zIndex: 4, bgcolor: "background.paper", borderRight: 1, borderColor: "divider", display: "flex", alignItems: "center", pl: 1 }}>
-              {collapsibleIds.length > 0 && (
-                <Tooltip title={allCollapsed ? t("timeline.chart.expandAll") : t("timeline.chart.collapseAll")}>
-                  <IconButton
-                    size="small"
-                    onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(collapsibleIds))}
-                    aria-label={allCollapsed ? t("timeline.chart.expandAll") : t("timeline.chart.collapseAll")}
-                  >
-                    {allCollapsed ? <UnfoldMoreIcon fontSize="small" /> : <UnfoldLessIcon fontSize="small" />}
-                  </IconButton>
-                </Tooltip>
-              )}
-            </Box>
+            <Box sx={{ width: LABEL_W, flexShrink: 0, position: "sticky", left: 0, zIndex: 4, bgcolor: "background.paper", borderRight: 1, borderColor: "divider" }} />
             <Box sx={{ width: chartW, flexShrink: 0 }}>
               <Box sx={{ display: "flex", height: 20 }}>
                 {months.map((m, i) => (
