@@ -21,12 +21,9 @@ import {
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
 import {
   useActivateSprintMutation,
-  useAssignCardParentMutation,
   useAssignCardSprintMutation,
   useCompleteSprintMutation,
-  useCreateCardMutation,
   useCreateSprintMutation,
-  useReorderCardMutation,
   useGetBoardsByProjectQuery,
   useGetCardLevelsQuery,
   useGetCardTypesQuery,
@@ -42,8 +39,7 @@ import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
 import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
 import { BACKLOG, offeredTypes, type Destination } from "../quickAdd";
-import { canParent, outsideLevel, workUnder } from "../hierarchy";
-import { levelPlural, seededName } from "../labels";
+import { levelPlural } from "../labels";
 import { i18n } from "../i18n";
 import { useTranslation } from "react-i18next";
 import AddIcon from "@mui/icons-material/Add";
@@ -53,9 +49,8 @@ import CardEditorDialog from "../components/CardEditorDialog";
 import QuickAddDialog from "../components/QuickAddDialog";
 import BacklogBucket from "../components/planning/BacklogBucket";
 import SprintBucket from "../components/planning/SprintBucket";
-import EpicBucket from "../components/planning/EpicBucket";
 import PlanContainerDialog from "../components/PlanContainerDialog";
-import BucketShell from "../components/planning/BucketShell";
+import LevelColumn from "../components/planning/LevelColumn";
 import ExportBucketMenu from "../components/transfer/ExportBucketMenu";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
@@ -154,15 +149,14 @@ export default function ProjectDetailPage() {
     writePref(prefKeys.planningSort(projectId), v);
   };
 
-  // Containers panel data: all project cards (a container's contents span backlog, sprints, and
-  // done work). The panel shows one level of containers at a time: features, epics, or whatever
-  // levels the project's types sit on.
+  // The containers column's data: all project cards (a container's contents span backlog,
+  // sprints, and done work). The column shows one level of containers: features, epics, or
+  // whatever levels the project's types sit on.
   const { data: projectCards = [] } = useGetProjectCardsQuery(projectId, {
     skip: !visible.includes("epics"),
   });
   const { data: cardTypes = [] } = useGetCardTypesQuery(projectId);
   const { data: hierarchyLevels = [] } = useGetCardLevelsQuery();
-  const typeOf = (c: CardDto) => cardTypes.find((ct) => ct.type === c.type);
   const containerTypes = offeredTypes(cardTypes, project?.type ?? ProjectType.Kanban).filter((ct) => ct.kind === "Container");
   const containerRanks = [...new Set(containerTypes.map((ct) => ct.level).filter((r): r is number => r != null))].sort((a, b) => a - b);
   const [pickedRank, setPickedRank] = useState<number | null>(null);
@@ -173,45 +167,18 @@ export default function ProjectDetailPage() {
     projectCards.reduce<number | null>((top, c) => (c.levelRank != null && c.levelRank > 0 && (top == null || c.levelRank > top) ? c.levelRank : top), null) ??
     containerRanks[0] ??
     null;
-  const levelName = (rank: number | null) => {
-    const level = hierarchyLevels.find((l) => l.rank === rank);
-    return level ? seededName(level.name, level.nameKey) : t("planning.panels.epics");
-  };
   const levelHeading = (rank: number | null) => {
     const level = hierarchyLevels.find((l) => l.rank === rank);
     return level ? levelPlural(level) : t("planning.panels.epics");
   };
-  const epics = projectCards.filter((c) => typeOf(c)?.kind === "Container" && c.levelRank === containerRank);
-  const childrenOfEpic = (epicId: number) => projectCards.filter((c) => c.parentId === epicId);
-  // A container's row inside a bucket opens to what sits in it.
-  const nested = { childrenOf: childrenOfEpic, workOf: (id: number) => workUnder(projectCards, id) };
-  const typesAtLevel = containerTypes.filter((ct) => ct.level === containerRank);
-  // The "No {level}" bucket: what could go in one of these containers and is in none, so it can
-  // be dragged into one. Work is left out unless asked for, as the backlog already lists it.
-  const [noneIncludesWork, setNoneIncludesWork] = useState(false);
-  const [noneOpen, setNoneOpen] = useState(true);
-  const outside = containerRank == null ? [] : outsideLevel(projectCards, typeOf, typesAtLevel, containerRank, noneIncludesWork);
-  const [newContainerType, setNewContainerType] = useState<number | null>(null);
-  const creatingType = typesAtLevel.find((ct) => ct.type === newContainerType) ?? typesAtLevel[0];
-  // Whether the card being dragged may go in a container: the one rule (hierarchy.ts).
-  const mayJoin = (card: CardDto, container: CardDto) => {
-    const child = typeOf(card);
-    const parent = typeOf(container);
-    return card.id !== container.id && !!child && !!parent && canParent(child, parent, "SameProject");
-  };
 
-  const [createCard] = useCreateCardMutation();
-  const [assignCardParent] = useAssignCardParentMutation();
-  const [reorderCard] = useReorderCardMutation();
   const [createSprint, { isLoading: creatingSprint }] = useCreateSprintMutation();
 
-  // Sprints and epics start collapsed so a busy project scans as a summary; the sets track
-  // explicit expansions (reset when switching projects).
+  // Sprints start collapsed so a busy project scans as a summary; the set tracks explicit
+  // expansions (reset when switching projects).
   const [expandedSprints, setExpandedSprints] = useState<Set<number>>(new Set());
-  const [expandedEpics, setExpandedEpics] = useState<Set<number>>(new Set());
   useAdjustOnChange([projectId], () => {
     setExpandedSprints(new Set());
-    setExpandedEpics(new Set());
   });
   const toggleIn = (set: Set<number>, id: number) => {
     const next = new Set(set);
@@ -222,7 +189,6 @@ export default function ProjectDetailPage() {
   // The header button toggles: "all expanded" flips to collapse-all, anything less expands all.
   const allSprintsExpanded =
     planningSprints.length > 0 && planningSprints.every((s) => expandedSprints.has(s.id));
-  const allEpicsExpanded = epics.length > 0 && epics.every((e) => expandedEpics.has(e.id));
 
   const [dragged, setDragged] = useState<CardDto | null>(null);
   const [selected, setSelected] = useState<CardDto | null>(null);
@@ -230,7 +196,6 @@ export default function ProjectDetailPage() {
   // Sprint editor: `forActivation` marks the "dates are required to activate" entry point.
   const [editingSprint, setEditingSprint] = useState<{ sprint: SprintDto; forActivation: boolean } | null>(null);
   const [sprintName, setSprintName] = useState("");
-  const [epicTitle, setEpicTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const fail = (e: unknown) => setError(apiErrorMessage(e));
@@ -266,13 +231,6 @@ export default function ProjectDetailPage() {
   // bucket so there is one dialog on the page rather than one per sprint and epic.
   const [quickAdd, setQuickAdd] = useState<Destination | null>(null);
 
-  const addEpic = () => {
-    if (!epicTitle.trim() || !creatingType) return;
-    createCard({ projectId, title: epicTitle.trim(), type: creatingType.type })
-      .unwrap()
-      .then(() => setEpicTitle(""))
-      .catch(fail);
-  };
 
   // Drop a dragged card into a bucket. Uses the dedicated sprint-assign endpoint so ONLY the
   // sprint changes - story points, assignee, etc. are preserved server-side. A plannable container
@@ -294,43 +252,6 @@ export default function ProjectDetailPage() {
   // cannot be planned has nowhere to land there.
   const cannotPlan = dragged != null && dragged.canContainChildren && !dragged.plannable;
 
-  // Drop into a container's bucket: put the card in it, or reorder to the end when already inside.
-  const assignToEpic = (epicId: number) => {
-    const card = dragged;
-    setDragged(null);
-    const container = epics.find((e) => e.id === epicId);
-    if (!card || !container || !mayJoin(card, container)) return;
-    if ((card.parentId ?? null) === epicId) {
-      // Already here: send it to the end of the manual rank - but only when that rank is
-      // what's on screen, otherwise the card would jump somewhere the sort hides.
-      if (sort !== "default") return;
-      const last = childrenOfEpic(epicId).filter((c) => c.id !== card.id).at(-1);
-      if (last) reorderCard({ id: card.id, body: { afterCardId: last.id } }).unwrap().catch(fail);
-      return;
-    }
-    assignCardParent({ id: card.id, parentId: epicId }).unwrap().catch(fail);
-  };
-
-  // Drop on a card inside a container's bucket: reorder when the drag stays in that bucket,
-  // otherwise bubble to the bucket drop (putting it in the container).
-  const dropOnCardInEpic = (epicId: number) => (target: CardDto): boolean => {
-    if (!dragged || (dragged.parentId ?? null) !== epicId) return false;
-    if (dragged.id !== target.id) {
-      reorderCard({ id: dragged.id, body: { beforeCardId: target.id } }).unwrap().catch(fail);
-    }
-    setDragged(null);
-    return true;
-  };
-
-  // Drop on the "No {level}" bucket: the card leaves its container.
-  const removeFromContainer = () => {
-    const card = dragged;
-    setDragged(null);
-    if (!card || card.parentId == null) return;
-    assignCardParent({ id: card.id, parentId: null }).unwrap().catch(fail);
-  };
-  const noneRefuses =
-    dragged != null && (dragged.parentId == null || (dragged.levelRank ?? 0) >= (containerRank ?? 0));
 
   const confirmComplete = () => {
     if (!completing) return;
@@ -572,22 +493,19 @@ export default function ProjectDetailPage() {
           </Box>
         )}
 
-        {visible.includes("epics") && (
-          <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
-            <Stack
-              direction="row"
-              spacing={0.5}
-              sx={{
-                alignItems: "center",
-                flexShrink: 0,
-                mb: 1
-              }}>
-              {containerRanks.length > 1 ? (
+        {visible.includes("epics") && containerRank != null && (
+          <LevelColumn
+            key={`${projectId}-${containerRank}`}
+            projectId={projectId}
+            projectType={project.type}
+            rank={containerRank}
+            title={
+              containerRanks.length > 1 ? (
                 <TextField
                   select
                   size="small"
                   variant="standard"
-                  value={containerRank ?? ""}
+                  value={containerRank}
                   onChange={(e) => setPickedRank(Number(e.target.value))}
                   slotProps={{ htmlInput: { "aria-label": t("planning.containerLevel") } }}
                   sx={{ "& .MuiInputBase-input": { fontWeight: 600 } }}
@@ -598,123 +516,20 @@ export default function ProjectDetailPage() {
                     </MenuItem>
                   ))}
                 </TextField>
-              ) : (
-                <Typography sx={{ fontWeight: 600 }}>{levelHeading(containerRank)}</Typography>
-              )}
-              <Tooltip title={allEpicsExpanded ? t("planning.collapseAll") : t("planning.expandAll")}>
-                <IconButton
-                  size="small"
-                  onClick={() =>
-                    setExpandedEpics(allEpicsExpanded ? new Set() : new Set(epics.map((e) => e.id)))
-                  }
-                >
-                  {allEpicsExpanded ? <UnfoldLessIcon fontSize="small" /> : <UnfoldMoreIcon fontSize="small" />}
-                </IconButton>
-              </Tooltip>
-            </Stack>
-            <Box sx={{ overflowY: "auto", minHeight: 0, pr: 0.5 }}>
-              <Stack spacing={2}>
-                {canEdit && creatingType && (
-                  <Paper variant="outlined" sx={{ p: 1.5 }}>
-                    <Stack direction="row" spacing={1}>
-                      {typesAtLevel.length > 1 && (
-                        <TextField
-                          select
-                          size="small"
-                          value={creatingType.type}
-                          onChange={(e) => setNewContainerType(Number(e.target.value))}
-                          slotProps={{ htmlInput: { "aria-label": t("planning.newContainerType") } }}
-                          sx={{ minWidth: 120 }}
-                        >
-                          {typesAtLevel.map((ct) => (
-                            <MenuItem key={ct.type} value={ct.type}>
-                              {seededName(ct.name, ct.nameKey)}
-                            </MenuItem>
-                          ))}
-                        </TextField>
-                      )}
-                      <TextField
-                        size="small"
-                        fullWidth
-                        placeholder={t("planning.newContainerTitle", { type: seededName(creatingType.name, creatingType.nameKey) })}
-                        value={epicTitle}
-                        onChange={(e) => setEpicTitle(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") addEpic();
-                        }}
-                      />
-                      <Button variant="contained" startIcon={<AddIcon />} disabled={!epicTitle.trim()} onClick={addEpic}>
-                        {t("common.add")}
-                      </Button>
-                    </Stack>
-                  </Paper>
-                )}
-
-                {containerRank != null && (
-                  <BucketShell
-                    label={t("planning.noContainer.label", { level: levelName(containerRank) })}
-                    title={t("planning.noContainer.title", { level: levelName(containerRank), n: outside.length })}
-                    cards={outside}
-                    canEdit={canEdit}
-                    dragged={dragged}
-                    setDragged={setDragged}
-                    onDrop={removeFromContainer}
-                    refusesDrop={noneRefuses}
-                    onCardClick={setSelected}
-                    onCardContextMenu={openCardMenu}
-                    hideCompleted={hideCompleted}
-                    sort={sort}
-                    collapsible
-                    collapsed={!noneOpen || outside.length === 0}
-                    onToggleCollapse={() => setNoneOpen((v) => !v)}
-                    rowVariant="epic"
-                    nested={nested}
-                    headerAction={
-                      <FormControlLabel
-                        sx={{ mr: 0 }}
-                        control={
-                          <Switch size="small" checked={noneIncludesWork} onChange={(e) => setNoneIncludesWork(e.target.checked)} />
-                        }
-                        label={<Typography variant="caption">{t("planning.noContainer.includeWork")}</Typography>}
-                      />
-                    }
-                  />
-                )}
-
-                {epics.map((epic) => (
-                  <EpicBucket
-                    key={epic.id}
-                    epic={epic}
-                    cards={childrenOfEpic(epic.id)}
-                    work={workUnder(projectCards, epic.id)}
-                    nested={nested}
-                    dragged={dragged}
-                    setDragged={setDragged}
-                    refusesDrop={dragged != null && !mayJoin(dragged, epic) && (dragged.parentId ?? null) !== epic.id}
-                    onDrop={() => assignToEpic(epic.id)}
-                    onDropOnCard={dropOnCardInEpic(epic.id)}
-                    onCardClick={setSelected}
-                    onCardContextMenu={openCardMenu}
-                    canEdit={canEdit}
-                    hideCompleted={hideCompleted}
-                    sort={sort}
-                    collapsed={!expandedEpics.has(epic.id)}
-                    onToggleCollapse={() => setExpandedEpics((prev) => toggleIn(prev, epic.id))}
-                    onEditEpic={() => setSelected(epic)}
-                    onQuickAdd={() => setQuickAdd({ kind: "epic", epicId: epic.id, label: epic.title })}
-                  />
-                ))}
-
-                {epics.length === 0 && (
-                  <Typography variant="body2" sx={{
-                    color: "text.secondary"
-                  }}>
-                    {canEdit ? t("planning.noContainersCanEdit", { level: levelHeading(containerRank) }) : t("planning.noContainers", { level: levelHeading(containerRank) })}
-                  </Typography>
-                )}
-              </Stack>
-            </Box>
-          </Box>
+              ) : undefined
+            }
+            projectCards={projectCards}
+            cardTypes={cardTypes}
+            canEdit={canEdit}
+            dragged={dragged}
+            setDragged={setDragged}
+            hideCompleted={hideCompleted}
+            sort={sort}
+            onCardClick={setSelected}
+            onCardContextMenu={openCardMenu}
+            onQuickAdd={setQuickAdd}
+            onError={fail}
+          />
         )}
       </Box>
 
