@@ -11,7 +11,8 @@
     "moveLeft": "Move left",
     "moveRight": "Move right",
     "remove": "Remove column",
-    "add": "Add column"
+    "add": "Add column",
+    "tabs": "Planning columns"
   },
   "layouts": {
     "choose": "Planning layout",

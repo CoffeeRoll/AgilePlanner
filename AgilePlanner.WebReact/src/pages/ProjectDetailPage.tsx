@@ -12,8 +12,12 @@ import {
   Paper,
   Stack,
   Switch,
+  Tab,
+  Tabs,
   TextField,
   Tooltip,
+  useMediaQuery,
+  useTheme,
   Typography,
 } from "@mui/material";
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
@@ -199,6 +203,15 @@ export default function ProjectDetailPage() {
       onRemove={() => setColumns(columns.filter((_, i) => i !== index))}
     />
   );
+
+  // On a phone the columns stack no more: one shows at a time, picked from tabs
+  // (Specs/PlanningLayouts.md, "Phones"). Dragging between columns needs two on screen, so the
+  // card editor's Parent and Sprint pickers stand in for it there.
+  const theme = useTheme();
+  const narrow = useMediaQuery(theme.breakpoints.down("md"));
+  const [phoneColumn, setPhoneColumn] = useState(0);
+  const columnLabel = (c: ColumnSpec) => columnOptions().find((o) => columnKey(o.spec) === columnKey(c))?.label ?? levelPluralById(c.kind === "level" ? c.levelId : 0);
+  const shownColumns = narrow ? [columns[Math.min(phoneColumn, columns.length - 1)]] : columns;
 
   // Saving: over the layout itself when it is the user's, or a shared one and they administer the
   // project; as a new one always.
@@ -640,6 +653,20 @@ export default function ProjectDetailPage() {
         </Alert>
       )}
 
+      {narrow && columns.length > 1 && (
+        <Tabs
+          value={Math.min(phoneColumn, columns.length - 1)}
+          onChange={(_, v: number) => setPhoneColumn(v)}
+          variant="scrollable"
+          sx={{ mb: 1 }}
+          aria-label={t("planning.columns.tabs")}
+        >
+          {columns.map((c) => (
+            <Tab key={columnKey(c)} label={columnLabel(c)} sx={{ textTransform: "none" }} />
+          ))}
+        </Tabs>
+      )}
+
       {/* The layout's columns, each scrolling on its own. */}
       <Box
         sx={{
@@ -649,8 +676,8 @@ export default function ProjectDetailPage() {
           alignItems: "start",
         }}
       >
-        {columns.map(renderColumn)}
-        {columns.length < MAX_COLUMNS && <AddColumnButton options={columnOptions()} onAdd={(spec) => setColumns([...columns, spec])} />}
+        {shownColumns.map((c) => renderColumn(c, columns.indexOf(c)))}
+        {!narrow && columns.length < MAX_COLUMNS && <AddColumnButton options={columnOptions()} onAdd={(spec) => setColumns([...columns, spec])} />}
       </Box>
 
       {cardMenu}
