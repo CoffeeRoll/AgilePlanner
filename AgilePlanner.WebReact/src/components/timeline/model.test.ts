@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CardType, type ProgramChildDto, type ProgramTimelineItemDto } from "../../types";
-import { buildProgramTimeline, byStartDate, isOverdue, nest, toTimelineItem } from "./model";
+import { buildProgramTimeline, byStartDate, isOverdue, nest, outline, toTimelineItem } from "./model";
 
 const PROGRAM_ID = 8;
 
@@ -160,5 +160,37 @@ describe("nest", () => {
 
   it("leaves work in no container on the timeline loose", () => {
     expect(nested.loose.map((r) => r.id)).toEqual([5, 6]);
+  });
+});
+
+describe("outline", () => {
+  // An epic's group: two features, the first holding two stories and the second one.
+  const rows = [
+    { id: 1, depth: 1 }, // Feature A
+    { id: 2, depth: 2 }, //   Story
+    { id: 3, depth: 2 }, //   Story
+    { id: 4, depth: 1 }, // Feature B
+    { id: 5, depth: 2 }, //   Story
+    { id: 6, depth: 1 }, // Story straight in the epic
+  ];
+  const shown = (collapsed: number[]) => outline(rows, new Set(collapsed)).filter((r) => r.visible).map((r) => r.item.id);
+
+  it("shows every row while nothing is collapsed, and knows which rows hold others", () => {
+    expect(shown([])).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(outline(rows, new Set()).filter((r) => r.hasChildren).map((r) => r.item.id)).toEqual([1, 4]);
+  });
+
+  it("hides what is under a collapsed container and nothing else", () => {
+    expect(shown([1])).toEqual([1, 4, 5, 6]);
+    expect(shown([4])).toEqual([1, 2, 3, 4, 6]);
+  });
+
+  /** A container collapsed inside a collapsed one stays collapsed when its parent opens again. */
+  it("keeps a deeper container's state while a shallower one hides it", () => {
+    const deep = [{ id: 1, depth: 1 }, { id: 2, depth: 2 }, { id: 3, depth: 3 }];
+    const visible = (collapsed: number[]) => outline(deep, new Set(collapsed)).filter((r) => r.visible).map((r) => r.item.id);
+
+    expect(visible([1, 2])).toEqual([1]);
+    expect(visible([2])).toEqual([1, 2]);
   });
 });

@@ -33,6 +33,8 @@ export const prefKeys = {
   planningSort: (projectId: number) => `agileplanner.planning.sort.${projectId}`,
   /** "default" | "startDate" - project timeline row order (programs are always start-ordered). */
   timelineOrder: (projectId: number) => `agileplanner.timeline.order.${projectId}`,
+  /** JSON array of the container ids collapsed on a project's or program's timeline. */
+  timelineCollapsed: (projectId: number) => `agileplanner.timeline.collapsed.${projectId}`,
   /** "configured" | "assignee" - board lane mode, per board. */
   boardLanes: (boardId: number) => `agileplanner.board.lanes.${boardId}`,
   /**

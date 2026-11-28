@@ -9,7 +9,8 @@ import { useScheduleCardMutation } from "../../store/api";
 import { CardType } from "../../types";
 import Expandable from "../Expandable";
 import { addDays, daysBetween, fmtDay, parseDay, startOfDay, toIso } from "./dates";
-import { isOverdue as isItemOverdue } from "./model";
+import { isOverdue as isItemOverdue, outline } from "./model";
+import { readJsonPref, writeJsonPref } from "../../storage";
 import { formatDate } from "../../format";
 import { apiErrorMessage } from "../../apiError";
 import { cardColor, readableText } from "../../cardColors";
@@ -86,6 +87,8 @@ interface TimelineChartProps {
   canEdit: boolean;
   /** Collapse every group on first load (program timelines start collapsed). */
   defaultCollapsed?: boolean;
+  /** The preference key that remembers which containers are collapsed. Unset: nothing is kept. */
+  rememberAs?: string;
   onOpen: (item: TimelineItem) => void;
   /** Extra label-cell actions on a group row (e.g. the program bulk-assign button). */
   groupAction?: (item: TimelineItem) => ReactNode;
@@ -99,12 +102,21 @@ interface TimelineChartProps {
  * highlighting (past due and not complete). Saves go through the narrow schedule endpoint
  * so nothing else on the card is touched.
  */
-export default function TimelineChart({ groups, loose, looseLabel, milestones, milestoneSubLanes = [], emptyText, canEdit, defaultCollapsed = false, onOpen, groupAction }: TimelineChartProps) {
+export default function TimelineChart({ groups, loose, looseLabel, milestones, milestoneSubLanes = [], emptyText, canEdit, defaultCollapsed = false, rememberAs, onOpen, groupAction }: TimelineChartProps) {
   const [scheduleCard] = useScheduleCardMutation();
   const { t } = useTranslation();
   const [drag, setDrag] = useState<DragState | null>(null);
-  const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
-  const [collapseInitialized, setCollapseInitialized] = useState(!defaultCollapsed);
+  // Which containers are collapsed: as this reader left them, when remembered. The stored value
+  // is whatever JSON was there, so only an array of numbers is taken.
+  const [remembered] = useState(() => {
+    const raw = rememberAs ? readJsonPref<unknown>(rememberAs, null) : null;
+    return Array.isArray(raw) ? new Set(raw.filter((id): id is number => typeof id === "number")) : null;
+  });
+  const [collapsed, setCollapsed] = useState<Set<number>>(remembered ?? new Set());
+  const [collapseInitialized, setCollapseInitialized] = useState(remembered != null || !defaultCollapsed);
+  useEffect(() => {
+    if (rememberAs && collapseInitialized) writeJsonPref(rememberAs, [...collapsed]);
+  }, [rememberAs, collapsed, collapseInitialized]);
   const [laneExpanded, setLaneExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -122,7 +134,15 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
     return all;
   }, [groups, loose, milestones, milestoneSubLanes]);
 
-  const collapsibleIds = useMemo(() => groups.filter((g) => g.children.length > 0).map((g) => g.item.id), [groups]);
+  // Every container with rows under it: the groups' own, and the ones nested in them.
+  const collapsibleIds = useMemo(
+    () =>
+      groups.flatMap((g) => [
+        ...(g.children.length > 0 ? [g.item.id] : []),
+        ...outline(g.children, new Set()).filter((r) => r.hasChildren).map((r) => r.item.id),
+      ]),
+    [groups],
+  );
   const allCollapsed = collapsibleIds.length > 0 && collapsibleIds.every((id) => collapsed.has(id));
   const toggleGroup = (id: number) =>
     setCollapsed((prev) => {
@@ -501,25 +521,30 @@ export default function TimelineChart({ groups, loose, looseLabel, milestones, m
                   onScheduleDefault={() => scheduleDefault(g.item)}
                 />
                 <Expandable open={!isCollapsed}>
-                  {g.children.map((c) => (
-                    <TimelineRow
-                      key={c.id}
-                      item={c}
-                      depth={c.depth ?? 1}
-                      bar={barOf(c)}
-                      chartStart={chartStart}
-                      chartW={chartW}
-                      weekends={weekends}
-                      todayX={todayX}
-                      canEdit={canEdit}
-                      dragging={drag?.id === c.id}
-                      overdue={isOverdue(c)}
-                      stripe={stripe}
-                      onBeginDrag={beginDrag}
-                      onOpen={() => onOpen(c)}
-                      onScheduleDefault={() => scheduleDefault(c)}
-                    />
-                  ))}
+                  {outline(g.children, collapsed)
+                    .filter((r) => r.visible)
+                    .map(({ item: c, hasChildren }) => (
+                      <TimelineRow
+                        key={c.id}
+                        item={c}
+                        depth={c.depth ?? 1}
+                        bar={barOf(c)}
+                        chartStart={chartStart}
+                        chartW={chartW}
+                        weekends={weekends}
+                        todayX={todayX}
+                        canEdit={canEdit}
+                        dragging={drag?.id === c.id}
+                        overdue={isOverdue(c)}
+                        collapsible={hasChildren}
+                        collapsed={collapsed.has(c.id)}
+                        stripe={stripe}
+                        onToggleCollapse={() => toggleGroup(c.id)}
+                        onBeginDrag={beginDrag}
+                        onOpen={() => onOpen(c)}
+                        onScheduleDefault={() => scheduleDefault(c)}
+                      />
+                    ))}
                 </Expandable>
               </Box>
             );
@@ -629,7 +654,7 @@ function TimelineRow({ item, depth, bar, chartStart, chartW, weekends, todayX, c
         {depth > 0 && stripe && (
           <Box sx={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, bgcolor: stripe }} />
         )}
-        {epicLike && depth === 0 && (
+        {epicLike && (
           <IconButton
             size="small"
             sx={{ p: 0, flexShrink: 0, visibility: collapsible ? "visible" : "hidden" }}

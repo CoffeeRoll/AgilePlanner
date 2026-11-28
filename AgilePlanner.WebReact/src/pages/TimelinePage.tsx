@@ -198,6 +198,8 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
       </Typography>
 
       <TimelineChart
+        key={project.id}
+        rememberAs={prefKeys.timelineCollapsed(project.id)}
         groups={groups}
         loose={loose}
         looseLabel={t("timeline.loose")}
@@ -320,6 +322,8 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
         }}>{t("common.loading")}</Typography>
       ) : (
         <TimelineChart
+          key={project.id}
+          rememberAs={prefKeys.timelineCollapsed(project.id)}
           groups={groups}
           loose={loose}
           looseLabel={t("timeline.program.loose")}

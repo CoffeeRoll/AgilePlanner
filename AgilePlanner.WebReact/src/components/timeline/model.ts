@@ -93,6 +93,36 @@ export function nest<T>(
   return { groups, loose: items.filter((t) => !isContainer(t) && !onTimeline(t)).sort(order) };
 }
 
+/** A row under a timeline group's container, as the chart shows it. */
+export interface OutlineRow<T> {
+  item: T;
+  /** Rows sit under it, so it can be expanded and collapsed. */
+  hasChildren: boolean;
+  /** Every container above it in the group is expanded. */
+  visible: boolean;
+}
+
+/**
+ * Which of a group's rows show while some of its containers are collapsed. The rows come in tree
+ * order with their depth, as `nest` lays them out, so a row's children are the deeper rows after
+ * it, up to the next row at its own depth or above. The group's own container is not among them.
+ */
+export function outline<T extends { id: number; depth?: number }>(
+  rows: readonly T[],
+  collapsed: ReadonlySet<number>,
+): OutlineRow<T>[] {
+  // The containers above the current row, each with whether the rows under it show.
+  const above: { depth: number; shows: boolean }[] = [];
+  return rows.map((item, i) => {
+    const depth = item.depth ?? 1;
+    while (above.length > 0 && above[above.length - 1].depth >= depth) above.pop();
+    const visible = above.length === 0 || above[above.length - 1].shows;
+    const next = rows[i + 1];
+    above.push({ depth, shows: visible && !collapsed.has(item.id) });
+    return { item, hasChildren: next != null && (next.depth ?? 1) > depth, visible };
+  });
+}
+
 /**
  * Groups a program timeline for the chart. Each container at the top of a tree (the program's own,
  * and any child item whose parent is not on this timeline) becomes a group, with everything under

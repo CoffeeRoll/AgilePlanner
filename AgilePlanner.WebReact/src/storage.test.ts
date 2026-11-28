@@ -179,6 +179,7 @@ describe("prefKeys", () => {
       prefKeys.planningHideCompleted(1),
       prefKeys.planningSort(1),
       prefKeys.timelineOrder(1),
+      prefKeys.timelineCollapsed(1),
       prefKeys.boardLanes(1),
       prefKeys.lastCardType(1),
       prefKeys.listView("sprints"),
