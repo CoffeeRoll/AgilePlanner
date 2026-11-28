@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using AgilePlanner.Dtos.Planner;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
@@ -62,6 +63,40 @@ public class EpicsTests(AuthenticatedApi api)
             await Expect(main.GetByText(inside.Title)).ToBeVisibleAsync();
             await Expect(main.GetByText(outside.Title)).ToHaveCountAsync(0);
         });
+    }
+
+    /// <summary>
+    /// Features have a page of their own in the navigation, where several are picked and moved
+    /// into an epic together.
+    /// </summary>
+    [Fact]
+    public async Task FeaturesPickedOnTheirPageMoveIntoAnEpicTogether()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var epic = await _seed.EpicAsync(project, $"Epic {Seed.Unique()}");
+        var first = await _seed.CardAsync(project, $"Feature {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Feature);
+        var second = await _seed.CardAsync(project, $"Feature {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Feature);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(FeaturesPickedOnTheirPageMoveIntoAnEpicTogether), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}");
+            await page.GetByRole(AriaRole.Navigation).GetByRole(AriaRole.Link, new() { Name = "Features", Exact = true }).ClickAsync();
+            var main = page.GetByRole(AriaRole.Main);
+            await Expect(main.GetByRole(AriaRole.Heading, new() { Name = "Features", Exact = true })).ToBeVisibleAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Table view", Exact = true }).ClickAsync();
+
+            await main.GetByRole(AriaRole.Checkbox, new() { Name = $"Select {first.Title}", Exact = true }).CheckAsync();
+            await main.GetByRole(AriaRole.Checkbox, new() { Name = $"Select {second.Title}", Exact = true }).CheckAsync();
+            await main.GetByRole(AriaRole.Button, new() { Name = "Move to\u2026", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = $"{epic.ProjectKey}-{epic.Number} \u00b7 {epic.Title}", Exact = true }).ClickAsync();
+
+            await Expect(Row(page, first.Title)).ToContainTextAsync(epic.Title);
+            await Expect(Row(page, second.Title)).ToContainTextAsync(epic.Title);
+        });
+
+        Assert.Equal(epic.Id, (await _seed.GetCardAsync(first.Id)).ParentId);
+        Assert.Equal(epic.Id, (await _seed.GetCardAsync(second.Id)).ParentId);
     }
 
     /// <summary>
