@@ -1,8 +1,9 @@
 # Planning layouts and container views
 
-> **Status:** Design - Not built; decisions P1-P8 confirmed. Builds on `CardHierarchy.md`
-> (Implemented) and `EpicsPage.md` (Implemented). Replaces the planning page's fixed
-> backlog/sprints/epics columns.
+> **Status:** Implemented - all five phases, decisions P1-P8 as confirmed. Builds on
+> `CardHierarchy.md` (Implemented) and `EpicsPage.md` (Implemented). Replaces the planning page's
+> fixed backlog/sprints/epics columns. The sections below say where the build differs from the
+> design.
 
 ## Summary
 
@@ -86,6 +87,7 @@ classDiagram
         DateTime UpdatedAt
     }
     class PlanningLayoutColumn {
+        long Id
         long LayoutId
         int Position
         string Kind
@@ -105,6 +107,8 @@ classDiagram
   (decision P1).
 - **Columns are rows, not JSON.** A level column has a foreign key to its level with
   `ON DELETE CASCADE`, so deleting a level removes the column instead of leaving a dangling id.
+  That can leave a gap in the positions, so a column has an id of its own and its position only
+  orders it.
   A layout left with no columns falls back to the default preset when opened.
 - **Limits:** 1 to 3 columns, names up to 80 characters, 25 personal layouts per user.
 
@@ -225,11 +229,13 @@ DELETE api/v1/planning-layouts/{layoutId}
 
 - `columns[]` is `{ kind, levelId? }` in order. The server checks the count, the kinds, that no
   column repeats, and that each level exists.
-- Coded errors, in the usual way: `planningLayouts.columnCount`, `planningLayouts.duplicateColumn`,
-  `planningLayouts.levelNotFound`, `planningLayouts.tooMany`, `planningLayouts.notYours`,
-  `planningLayouts.shareNeedsAdmin`.
-- New DTOs: `PlanningLayoutDto`, `PlanningLayoutColumnDto`, `SavePlanningLayoutDto`. They are not
-  part of the plugin contract, since no plugin needs them, so the contract version does not move.
+- Coded errors, in the usual way: `planningLayouts.nameRequired`, `planningLayouts.nameTooLong`,
+  `planningLayouts.columnCount`, `planningLayouts.unknownColumn`, `planningLayouts.duplicateColumn`,
+  `planningLayouts.levelNotFound` and `planningLayouts.tooMany`. A change the caller may not make
+  is a 403, and someone else's personal layout reads as not found.
+- New DTOs: `PlanningLayoutDto`, `PlanningLayoutColumnDto`, `SavePlanningLayoutDto` and
+  `SharePlanningLayoutDto`. They live in `AgilePlanner.Dtos` with every other DTO, so they are
+  additions to contract 3.7.0, which is not yet published; no version moves.
 
 ### Moving off the old columns
 
@@ -252,7 +258,7 @@ flowchart TD
     C -->|yes| S["PUT cards/{id}/parent: it is now inside that container"]
     C -->|no| R["Bucket was dimmed while dragging; nothing happens"]
     T -->|"a 'No {level}' bucket"| N["PUT cards/{id}/parent with null: it leaves its container"]
-    T -->|"the backlog"| X["Refused: containers do not sit in the backlog"]
+    T -->|"the backlog"| X["Plannable: plan its work back to the backlog. Otherwise refused."]
 ```
 
 While anything is dragged, every bucket that would refuse it is dimmed, using the same
@@ -262,8 +268,9 @@ While anything is dragged, every bucket that would refuse it is dimmed, using th
 ### The "No {level}" bucket
 
 Every level column starts with a bucket of the containers that could go in this level but are in
-none. For the Epics column, that is every feature (or other lower container) whose parent is not on
-the Epic level or above. It is the source the planning page lacks today.
+none. For the Epics column, that is every feature (or other lower container) that no container on
+the Epic level holds. A story put straight in an epic is in no feature, so it is in the Features
+column's bucket. It is the source the planning page lacks today.
 
 - It lists **containers only**. Work with no parent is already in the Backlog column, and listing
   it twice would make the column long and confusing (decision P8). A toggle on the bucket,
@@ -434,7 +441,7 @@ v Accounts     Epic      60%     [==============================]
 | Case | Drawn | Why |
 | --- | --- | --- |
 | The span is inside the container's own dates | Own bar, span underneath | Normal |
-| The container has no dates | A ghost bar `{////}` over the span, with "Set dates from work" in its menu | The container is scheduled in practice, through its work |
+| The container has no dates | A ghost bar `{////}` over the span, with a "Set dates from work" button after it | The container is scheduled in practice, through its work |
 | The span runs past the container's due date | The span's overflow is drawn in the warning color and ends in `!` | The plan and the work disagree. The warning color is the one the timeline already uses for late items |
 | Nothing under it is dated | Nothing beyond the own bar | No span to draw |
 
@@ -453,19 +460,20 @@ v Accounts     Epic      60%     [==============================]
 
 A feature in no epic is already a top row of its own (`nest()` treats any container whose parent
 is not on the timeline as a group). With the depth control set to "Epics", those rows stay visible
-under a "No Epic" heading, so turning the depth down never hides a container.
+among the epics, collapsed, so turning the depth down never hides a container.
 
 ## Phases
 
 All phases go into one PR, one or more commits per phase, as the card hierarchy did. Each phase
-leaves the product working.
+leaves the product working. Plural level names came first, ahead of phase 1, because the
+timeline's depth control names its steps by them.
 
 | # | Phase | Ships | Done when |
 | --- | --- | --- | --- |
 | 1 | Timeline depth | Expand at any depth, the depth control, remembered rows | A feature under an epic collapses on its own, and "+ Features" opens every epic one level |
 | 2 | Timeline roll-up | Roll-up spans, ghost bars, overflow, "Set dates from work" | An undated epic whose work is scheduled shows a ghost bar, and one click dates it |
 | 3 | Containers move | The general grip, "No {level}" bucket, expandable child rows in buckets | A feature in no epic is dragged into an epic on today's planning page |
-| 4 | Level pages | Plural names (migration), level and container routes, redirects, nav per level, parent column and filter, "Move to..." | Features have a page in the nav, and twenty features move to an epic in one action |
+| 4 | Level pages | Level and container routes, redirects, nav per level, outside-level counts, parent column and filter, "Move to..." | Features have a page in the nav, and twenty features move to an epic in one action |
 | 5 | Layouts | Tables, API, presets, layout menu, column menus, save, manage, share | A user builds "Epics, Features, Sprints", saves it, and opens it in another project |
 
 Phases 1 and 2 are independent of the rest and the quickest to show. Phase 3 fixes problem 1 on
