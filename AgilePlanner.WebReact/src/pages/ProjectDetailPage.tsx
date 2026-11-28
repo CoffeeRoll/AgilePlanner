@@ -42,8 +42,8 @@ import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
 import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
 import { BACKLOG, offeredTypes, type Destination } from "../quickAdd";
-import { canParent, workUnder } from "../hierarchy";
-import { seededName } from "../labels";
+import { canParent, outsideLevel, workUnder } from "../hierarchy";
+import { levelPlural, seededName } from "../labels";
 import { i18n } from "../i18n";
 import { useTranslation } from "react-i18next";
 import AddIcon from "@mui/icons-material/Add";
@@ -55,7 +55,7 @@ import BacklogBucket from "../components/planning/BacklogBucket";
 import SprintBucket from "../components/planning/SprintBucket";
 import EpicBucket from "../components/planning/EpicBucket";
 import PlanContainerDialog from "../components/PlanContainerDialog";
-import RemoveFromEpicStrip from "../components/planning/RemoveFromEpicStrip";
+import BucketShell from "../components/planning/BucketShell";
 import ExportBucketMenu from "../components/transfer/ExportBucketMenu";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
@@ -177,9 +177,18 @@ export default function ProjectDetailPage() {
     const level = hierarchyLevels.find((l) => l.rank === rank);
     return level ? seededName(level.name, level.nameKey) : t("planning.panels.epics");
   };
+  const levelHeading = (rank: number | null) => {
+    const level = hierarchyLevels.find((l) => l.rank === rank);
+    return level ? levelPlural(level) : t("planning.panels.epics");
+  };
   const epics = projectCards.filter((c) => typeOf(c)?.kind === "Container" && c.levelRank === containerRank);
   const childrenOfEpic = (epicId: number) => projectCards.filter((c) => c.parentId === epicId);
   const typesAtLevel = containerTypes.filter((ct) => ct.level === containerRank);
+  // The "No {level}" bucket: what could go in one of these containers and is in none, so it can
+  // be dragged into one. Work is left out unless asked for, as the backlog already lists it.
+  const [noneIncludesWork, setNoneIncludesWork] = useState(false);
+  const [noneOpen, setNoneOpen] = useState(true);
+  const outside = containerRank == null ? [] : outsideLevel(projectCards, typeOf, typesAtLevel, containerRank, noneIncludesWork);
   const [newContainerType, setNewContainerType] = useState<number | null>(null);
   const creatingType = typesAtLevel.find((ct) => ct.type === newContainerType) ?? typesAtLevel[0];
   // Whether the card being dragged may go in a container: the one rule (hierarchy.ts).
@@ -307,12 +316,15 @@ export default function ProjectDetailPage() {
     return true;
   };
 
-  const removeFromEpic = () => {
+  // Drop on the "No {level}" bucket: the card leaves its container.
+  const removeFromContainer = () => {
     const card = dragged;
     setDragged(null);
-    if (!card || card.epicId == null) return;
+    if (!card || card.parentId == null) return;
     assignCardParent({ id: card.id, parentId: null }).unwrap().catch(fail);
   };
+  const noneRefuses =
+    dragged != null && (dragged.parentId == null || (dragged.levelRank ?? 0) >= (containerRank ?? 0));
 
   const confirmComplete = () => {
     if (!completing) return;
@@ -574,12 +586,12 @@ export default function ProjectDetailPage() {
                 >
                   {containerRanks.map((rank) => (
                     <MenuItem key={rank} value={rank}>
-                      {levelName(rank)}
+                      {levelHeading(rank)}
                     </MenuItem>
                   ))}
                 </TextField>
               ) : (
-                <Typography sx={{ fontWeight: 600 }}>{levelName(containerRank)}</Typography>
+                <Typography sx={{ fontWeight: 600 }}>{levelHeading(containerRank)}</Typography>
               )}
               <Tooltip title={allEpicsExpanded ? t("planning.collapseAll") : t("planning.expandAll")}>
                 <IconButton
@@ -630,9 +642,34 @@ export default function ProjectDetailPage() {
                   </Paper>
                 )}
 
-                {/* Appears while dragging a card that sits in a container. */}
-                {canEdit && dragged != null && dragged.epicId != null && (
-                  <RemoveFromEpicStrip onDropHere={removeFromEpic} />
+                {containerRank != null && (
+                  <BucketShell
+                    label={t("planning.noContainer.label", { level: levelName(containerRank) })}
+                    title={t("planning.noContainer.title", { level: levelName(containerRank), n: outside.length })}
+                    cards={outside}
+                    canEdit={canEdit}
+                    dragged={dragged}
+                    setDragged={setDragged}
+                    onDrop={removeFromContainer}
+                    refusesDrop={noneRefuses}
+                    onCardClick={setSelected}
+                    onCardContextMenu={openCardMenu}
+                    hideCompleted={hideCompleted}
+                    sort={sort}
+                    collapsible
+                    collapsed={!noneOpen || outside.length === 0}
+                    onToggleCollapse={() => setNoneOpen((v) => !v)}
+                    rowVariant="epic"
+                    headerAction={
+                      <FormControlLabel
+                        sx={{ mr: 0 }}
+                        control={
+                          <Switch size="small" checked={noneIncludesWork} onChange={(e) => setNoneIncludesWork(e.target.checked)} />
+                        }
+                        label={<Typography variant="caption">{t("planning.noContainer.includeWork")}</Typography>}
+                      />
+                    }
+                  />
                 )}
 
                 {epics.map((epic) => (
@@ -662,7 +699,7 @@ export default function ProjectDetailPage() {
                   <Typography variant="body2" sx={{
                     color: "text.secondary"
                   }}>
-                    {canEdit ? t("planning.noContainersCanEdit", { level: levelName(containerRank) }) : t("planning.noContainers", { level: levelName(containerRank) })}
+                    {canEdit ? t("planning.noContainersCanEdit", { level: levelHeading(containerRank) }) : t("planning.noContainers", { level: levelHeading(containerRank) })}
                   </Typography>
                 )}
               </Stack>

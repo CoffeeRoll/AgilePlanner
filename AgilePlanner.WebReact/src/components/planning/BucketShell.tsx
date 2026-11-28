@@ -61,10 +61,6 @@ export interface BucketShellProps extends BucketProps {
   /** Row preset: "default" shows priority/epic-chip/comment-count; "epic" drops those (the
    * bucket IS the epic) and adds a Done chip on completed rows. */
   rowVariant?: "default" | "epic";
-  /** Defer marking the drag via setTimeout: setting `dragged` synchronously can insert
-   * drag-conditional UI (the "remove from epic" strip) that shifts this card out from under
-   * the cursor and cancels the native drag. Deferring lets the browser lock on first. */
-  deferDragStart?: boolean;
   /** Hide the footer while collapsed (e.g. the epic add-task field). */
   hideFooterWhenCollapsed?: boolean;
   /**
@@ -83,7 +79,7 @@ export default function BucketShell({
   title, label, subtitle, headerAction, cards, canEdit, dragged, setDragged, onDrop, onCardClick,
   footer, maxHeight, onDropOnCard, onCardContextMenu, hideCompleted, collapsible,
   collapsed: collapsedProp, onToggleCollapse, hideTitle, sort = "default",
-  rowVariant = "default", deferDragStart, hideFooterWhenCollapsed, emptyKind = "items", refusesDrop = false,
+  rowVariant = "default", hideFooterWhenCollapsed, emptyKind = "items", refusesDrop = false,
 }: BucketShellProps) {
   const [over, setOver] = useState(false);
   const { t } = useTranslation();
@@ -233,9 +229,7 @@ export default function BucketShell({
                 data-card-id={c.id}
                 draggable={canEdit}
                 onDragStart={() => {
-                  if (!canEdit) return;
-                  if (deferDragStart) setTimeout(() => setDragged(c), 0);
-                  else setDragged(c);
+                  if (canEdit) setDragged(c);
                 }}
                 onDragEnd={() => setDragged(null)}
                 onClick={() => onCardClick(c)}

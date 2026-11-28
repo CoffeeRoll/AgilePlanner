@@ -29,8 +29,13 @@
   "containerLevel": "Level of containers shown",
   "newContainerType": "Type of the new container",
   "newContainerTitle": "New {{type}} title",
-  "noContainersCanEdit": "No {{level}} items yet - create one above to start breaking down work.",
-  "noContainers": "No {{level}} items yet.",
+  "noContainersCanEdit": "No {{level}} yet - create one above to start breaking down work.",
+  "noContainers": "No {{level}} yet.",
+  "noContainer": {
+    "title": "No {{level}} ({{n}})",
+    "label": "No {{level}}",
+    "includeWork": "Include work"
+  },
   "plan": {
     "intoSprint": "Plan {{title}} into {{sprint}}",
     "toBacklog": "Plan {{title}} back to the backlog",
@@ -46,7 +51,6 @@
     "confirm": "Plan",
     "drag": "Drag onto a sprint to plan the open work in it"
   },
-  "removeFromEpic": "Drop here to remove the task from its epic",
   "items_one": "{{count}} item",
   "items_other": "{{count}} items",
   "bucket": {

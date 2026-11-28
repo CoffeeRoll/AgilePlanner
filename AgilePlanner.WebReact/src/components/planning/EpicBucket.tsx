@@ -47,9 +47,6 @@ export default function EpicBucket({
       onDropOnCard={onDropOnCard}
       rowVariant="epic"
       emptyKind="tasks"
-      // Dragging an epic member shows the "remove from epic" strip above the buckets, which
-      // shifts layout - the deferred drag start keeps the browser from cancelling the drag.
-      deferDragStart
       hideFooterWhenCollapsed
       {...rest}
       label={epic.title}
