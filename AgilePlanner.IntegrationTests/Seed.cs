@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
@@ -208,12 +209,7 @@ public sealed class Seed(HttpClient admin)
 
     public async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null)
     {
-        using var request = new HttpRequestMessage(method, path);
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body, body.GetType());
-        }
-        using var response = await admin.SendAsync(request, TestContext.Current.CancellationToken);
+        using var response = await SendOnceAllowedAsync(method, path, body);
         if (!response.IsSuccessStatusCode)
         {
             var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
@@ -227,13 +223,36 @@ public sealed class Seed(HttpClient admin)
     /// </summary>
     public async Task SendAsync(HttpMethod method, string path, object? body = null)
     {
-        using var request = new HttpRequestMessage(method, path);
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body, body.GetType());
-        }
-        using var response = await admin.SendAsync(request, TestContext.Current.CancellationToken);
+        using var response = await SendOnceAllowedAsync(method, path, body);
         var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.True(response.IsSuccessStatusCode, $"{method} {path} answered {(int)response.StatusCode}: {text}");
+    }
+
+    /// <summary>
+    /// Sends a request, waiting out the API's rate limit when it answers 429.
+    /// </summary>
+    /// <remarks>
+    /// The whole suite runs as one administrator, so its seeding and its browsers share one
+    /// per-user budget of requests a minute. A burst of tests can spend it; the limit says when to
+    /// come back, and the seed waits rather than failing a test that did nothing wrong.
+    /// </remarks>
+    private async Task<HttpResponseMessage> SendOnceAllowedAsync(HttpMethod method, string path, object? body)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            using var request = new HttpRequestMessage(method, path);
+            if (body is not null)
+            {
+                request.Content = JsonContent.Create(body, body.GetType());
+            }
+            var response = await admin.SendAsync(request, TestContext.Current.CancellationToken);
+            if (response.StatusCode != HttpStatusCode.TooManyRequests || attempt == 3)
+            {
+                return response;
+            }
+            var wait = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(10);
+            response.Dispose();
+            await Task.Delay(wait + TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        }
     }
 }

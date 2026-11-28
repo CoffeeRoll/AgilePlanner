@@ -47,7 +47,8 @@ public class TimelineTests(AuthenticatedApi api)
 
     /// <summary>
     /// An epic with no dates of its own is drawn where its work falls and takes those dates in one
-    /// click, and the depth control hides and shows the work under it.
+    /// click, and the depth control hides and shows the work under it. The feature in it has dates,
+    /// and its story falls inside them, so the epic is the only row offering its work's dates.
     /// </summary>
     [Fact]
     public async Task AnUndatedEpicIsDrawnFromItsWorkAndTakesItsDates()
@@ -59,6 +60,8 @@ public class TimelineTests(AuthenticatedApi api)
         {
             c.Type = (int)Seed.CardType.Feature;
             c.ParentId = epic.Id;
+            c.StartDate = today.AddDays(1);
+            c.DueDate = today.AddDays(8);
         });
         var story = await _seed.CardAsync(project, $"Story {Seed.Unique()}", c =>
         {
@@ -80,12 +83,12 @@ public class TimelineTests(AuthenticatedApi api)
             await main.GetByRole(AriaRole.Button, new() { Name = "+ Work", Exact = true }).ClickAsync();
             await Expect(main.GetByText(story.Title).First).ToBeVisibleAsync();
 
-            await main.GetByRole(AriaRole.Button, new() { Name = "Set dates from work", Exact = true }).First.ClickAsync();
+            await main.GetByRole(AriaRole.Button, new() { Name = "Set dates from work", Exact = true }).ClickAsync();
             await Expect(main.GetByRole(AriaRole.Button, new() { Name = "Set dates from work", Exact = true })).ToHaveCountAsync(0);
         });
 
         var dated = await _seed.GetCardAsync(epic.Id);
-        Assert.Equal((today.AddDays(2), today.AddDays(6)), (dated.StartDate?.Date, dated.DueDate?.Date));
+        Assert.Equal((today.AddDays(1), today.AddDays(8)), (dated.StartDate?.Date, dated.DueDate?.Date));
     }
 
     /// <summary>
