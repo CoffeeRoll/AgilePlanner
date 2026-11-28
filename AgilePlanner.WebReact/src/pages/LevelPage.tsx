@@ -46,7 +46,7 @@ import {
 } from "../epicBrowse";
 import { useListView } from "../hooks/useListView";
 import { epicDates } from "../epicDates";
-import { inContainerOn } from "../projectLevels";
+import { inContainerOn, isInside, useProjectLevels } from "../projectLevels";
 
 /**
  * One level's browse page: search, filter and sort over the project's containers on that level
@@ -76,6 +76,14 @@ export default function LevelPage() {
   // and the containers below it that sit in none.
   const outside = data?.outsideLevels?.find((o) => o.levelId === levelId);
   const outsideContainers = all.filter((e) => (e.levelRank ?? 0) < rank && !inContainerOn(e, rank, all));
+  // The level above, which holds these: a column and a filter named for it ("Epic" on Features).
+  const { levels: projectLevels } = useProjectLevels(projectId);
+  const parentLevel = projectLevels.find((l) => l.rank > rank);
+  const parentRank = parentLevel?.rank ?? null;
+  const parentName = parentLevel ? seededName(parentLevel.name, parentLevel.nameKey) : "";
+  const parents = parentLevel ? all.filter((e) => e.levelRank === parentLevel.rank) : [];
+  const holderOf = (e: CardDto) => all.find((p) => p.id === e.parentId);
+  const [parentFilter, setParentFilter] = useState<"any" | "none" | number>("any");
 
   const [measure, setMeasure] = useState<Measure>("points");
   const [search, setSearch] = useState("");
@@ -99,15 +107,22 @@ export default function LevelPage() {
     () => ({ search, status, contents, sort, descending, overdueOnly }),
     [search, status, contents, sort, descending, overdueOnly],
   );
-  const shown = useMemo(() => filterSortEpics(epics, options), [epics, options]);
+  // Left to the compiler to memoize: the level above comes from queries of its own.
+  const inParent = (e: CardDto) =>
+    parentFilter === "any" ||
+    (parentFilter === "none"
+      ? parentRank == null || !inContainerOn(e, parentRank, all)
+      : isInside(e, parentFilter, all));
+  const shown = filterSortEpics(epics.filter(inParent), options);
   const health = useMemo(() => epicHealth(epics), [epics]);
 
-  const narrowed = search.trim() !== "" || status !== "open" || contents !== "any" || overdueOnly;
+  const narrowed = search.trim() !== "" || status !== "open" || contents !== "any" || overdueOnly || parentFilter !== "any";
   const clearFilters = () => {
     setSearch("");
     setStatus("open");
     setContents("any");
     setOverdueOnly(false);
+    setParentFilter("any");
   };
 
   const open = (id: number) => navigate(`/projects/${projectId}/containers/${id}`);
@@ -215,6 +230,27 @@ export default function LevelPage() {
               <MenuItem value="work">{t("epics.contents.work")}</MenuItem>
               <MenuItem value="empty">{t("epics.contents.empty")}</MenuItem>
             </TextField>
+            {parentLevel && (
+              <TextField
+                select
+                size="small"
+                label={parentName}
+                value={String(parentFilter)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setParentFilter(v === "any" || v === "none" ? v : Number(v));
+                }}
+                sx={{ minWidth: 150 }}
+              >
+                <MenuItem value="any">{t("epics.parent.any")}</MenuItem>
+                <MenuItem value="none">{t("epics.parent.none", { level: parentName })}</MenuItem>
+                {parents.map((p) => (
+                  <MenuItem key={p.id} value={String(p.id)}>
+                    {cardRef(p)} · {p.title}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
             <TextField
               select
               size="small"
@@ -331,6 +367,7 @@ export default function LevelPage() {
                   <TableRow>
                     {sortHeader("ref", t("epics.columns.ref"))}
                     {sortHeader("title", names.level)}
+                    {parentLevel && <TableCell>{parentName}</TableCell>}
                     <TableCell>{t("epics.columns.status")}</TableCell>
                     {sortHeader("due", t("epics.columns.dates"))}
                     {sortHeader("items", t("epics.columns.items"), "right")}
@@ -351,6 +388,9 @@ export default function LevelPage() {
                           />
                         </TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{e.title}</TableCell>
+                        {parentLevel && (
+                          <TableCell sx={{ color: "text.secondary" }}>{holderOf(e)?.title ?? "-"}</TableCell>
+                        )}
                         <TableCell>
                           <Chip size="small" variant="outlined" label={e.state} />
                         </TableCell>
@@ -387,6 +427,7 @@ export default function LevelPage() {
                         <Chip size="small" variant="outlined" label="-" />
                       </TableCell>
                       <TableCell sx={{ fontStyle: "italic" }}>{t("epics.noEpic.title", names)}</TableCell>
+                      {parentLevel && <TableCell />}
                       <TableCell />
                       <TableCell />
                       <TableCell align="right">{outside?.itemCount ?? 0}</TableCell>

@@ -15,6 +15,10 @@
     "work": "Has open work",
     "empty": "Empty"
   },
+  "parent": {
+    "any": "Any",
+    "none": "No {{level}}"
+  },
   "sort": {
     "label": "Sort",
     "due": "Due date",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { containerLevelsOf, inContainerOn } from "./projectLevels";
+import { containerLevelsOf, inContainerOn, isInside } from "./projectLevels";
 import { ProjectType, type CardDto, type CardTypeDefinitionDto, type HierarchyLevelDto } from "./types";
 
 const level = (id: number, rank: number, name: string): HierarchyLevelDto => ({ id, rank, name, pluralName: `${name}s` });
@@ -31,5 +31,13 @@ describe("inContainerOn", () => {
     expect(inContainerOn(card(9, 0, 2), 2, containers)).toBe(true);
     expect(inContainerOn(card(9, 0, 1), 1, containers)).toBe(false);
     expect(inContainerOn(card(9, 0, 99), 2, containers)).toBe(false);
+  });
+
+  it("knows which container holds a card at any depth", () => {
+    const containers = [card(1, 2), card(2, 1, 1)];
+
+    expect(isInside(card(9, 0, 2), 1, containers)).toBe(true);
+    expect(isInside(card(9, 0, 2), 2, containers)).toBe(true);
+    expect(isInside(card(9, 0, 1), 2, containers)).toBe(false);
   });
 });

@@ -31,6 +31,17 @@ export function useProjectLevels(projectId: number): { levels: HierarchyLevelDto
   };
 }
 
+/** Whether `containerId` holds `card` at any depth, among the containers given. */
+export function isInside(card: CardDto, containerId: number, containers: readonly CardDto[]): boolean {
+  const byId = new Map(containers.map((c) => [c.id, c]));
+  const seen = new Set<number>();
+  for (let id = card.parentId; id != null && !seen.has(id); id = byId.get(id)?.parentId) {
+    if (id === containerId) return true;
+    seen.add(id);
+  }
+  return false;
+}
+
 /**
  * Whether a container on level `rank` holds `card`, among the containers given. A parent outside
  * them (in a program above) ends the walk.
