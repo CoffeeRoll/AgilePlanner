@@ -29,19 +29,30 @@ import {
   useGetProjectQuery,
   useGetSprintsQuery,
   useGetPlanningLayoutsQuery,
+  useCreatePlanningLayoutMutation,
+  useUpdatePlanningLayoutMutation,
 } from "../store/api";
 import { useProjectLevels } from "../projectLevels";
 import {
+  BACKLOG as BACKLOG_COLUMN,
+  MAX_COLUMNS,
+  SPRINTS,
+  columnDtos,
   columnKey,
   columnsOf,
+  levelColumn,
+  parseColumns,
   presetFromOldPanels,
   presetKey,
   presets,
+  sameColumns,
   savedKey,
   type ColumnSpec,
   type Preset,
 } from "../planningLayouts";
 import LayoutMenu, { type LayoutChoice } from "../components/planning/LayoutMenu";
+import { AddColumnButton, ColumnMenu, type ColumnOption } from "../components/planning/ColumnMenu";
+import SaveLayoutDialog from "../components/planning/SaveLayoutDialog";
 import { ProjectRole, ProjectType, SprintStatus, type CardDto, type PlanningLayoutDto, type SprintDto } from "../types";
 import { projectTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
@@ -65,7 +76,7 @@ import ExportBucketMenu from "../components/transfer/ExportBucketMenu";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import CompleteSprintDialog from "../components/CompleteSprintDialog";
 import EditSprintDialog from "../components/EditSprintDialog";
-import { readJsonPref, readPref, removePref, writePref } from "../storage";
+import { readJsonPref, readPref, removePref, writeJsonPref, writePref } from "../storage";
 import { apiErrorMessage } from "../apiError";
 
 export default function ProjectDetailPage() {
@@ -144,11 +155,57 @@ export default function ProjectDetailPage() {
   });
   // A saved layout still loading, or one deleted since, falls back to the first preset.
   const layout = layouts.find((l) => l.key === layoutKey) ?? layouts[0];
+
+  // Columns changed from the layout's apply at once and are kept for this project until saved or
+  // another layout is picked (Specs/PlanningLayouts.md, "Changing columns").
+  const [edited, setEdited] = useState<ColumnSpec[] | null>(null);
+  useAdjustOnChange([projectId], () => {
+    setEdited(parseColumns(readJsonPref<unknown>(prefKeys.planningColumns(projectId), null)));
+  });
+  const columns = edited ?? layout.columns;
+  const changed = edited != null && !sameColumns(edited, layout.columns);
+  const setColumns = (next: ColumnSpec[]) => {
+    setEdited(next);
+    writeJsonPref(prefKeys.planningColumns(projectId), next);
+  };
+  const discardChanges = () => {
+    setEdited(null);
+    removePref(prefKeys.planningColumns(projectId));
+  };
   const chooseLayout = (key: string) => {
     setLayoutKey(key);
     writePref(prefKeys.planningLayout(projectId), key);
+    discardChanges();
   };
-  const columns = layout.columns;
+  // What each column could show instead; one another column shows is offered but disabled.
+  const columnOptions = (except?: number): ColumnOption[] =>
+    [
+      { spec: BACKLOG_COLUMN, label: t("planning.panels.backlog") },
+      { spec: SPRINTS, label: usesSprints ? t("planning.panels.sprints") : t("planning.panels.boards") },
+      ...(features.epics ? projectLevels.map((l) => ({ spec: levelColumn(l), label: levelPlural(l) })) : []),
+    ].map((o) => ({ ...o, shown: columns.some((c, i) => i !== except && columnKey(c) === columnKey(o.spec)) }));
+  const columnMenu = (index: number, label: string) => (
+    <ColumnMenu
+      label={label}
+      options={columnOptions(index)}
+      current={columns[index]}
+      canMoveLeft={index > 0}
+      canMoveRight={index < columns.length - 1}
+      canRemove={columns.length > 1}
+      onShow={(spec) => setColumns(columns.map((c, i) => (i === index ? spec : c)))}
+      onMoveLeft={() => setColumns(columns.map((c, i) => (i === index - 1 ? columns[index] : i === index ? columns[index - 1] : c)))}
+      onMoveRight={() => setColumns(columns.map((c, i) => (i === index ? columns[index + 1] : i === index + 1 ? columns[index] : c)))}
+      onRemove={() => setColumns(columns.filter((_, i) => i !== index))}
+    />
+  );
+
+  // Saving: over the layout itself when it is the user's, or a shared one and they administer the
+  // project; as a new one always.
+  const [createLayout] = useCreatePlanningLayoutMutation();
+  const [updateLayout] = useUpdatePlanningLayoutMutation();
+  const [savingAs, setSavingAs] = useState(false);
+  const saved = layout.saved;
+  const canSave = saved != null && (saved.projectId == null ? saved.isMine : project?.myRole === ProjectRole.Admin);
 
   // Hide completed tasks from all three columns; on by default, remembered per project.
   const [hideCompleted, setHideCompletedState] = useState(true);
@@ -286,7 +343,7 @@ export default function ProjectDetailPage() {
 
   // One column of the layout. A level column the project cannot show keeps its place, so
   // switching projects does not shuffle the others.
-  const renderColumn = (column: ColumnSpec) => {
+  const renderColumn = (column: ColumnSpec, index: number) => {
     switch (column.kind) {
       case "backlog":
         return (
@@ -295,7 +352,10 @@ export default function ProjectDetailPage() {
               direction="row"
               sx={{ alignItems: "center", justifyContent: "space-between", flexShrink: 0, mb: 1 }}
             >
-              <Typography sx={{ fontWeight: 600 }}>{t("planning.panels.backlog")}</Typography>
+              <Stack direction="row" sx={{ alignItems: "center" }}>
+                <Typography sx={{ fontWeight: 600 }}>{t("planning.panels.backlog")}</Typography>
+                {columnMenu(index, t("planning.panels.backlog"))}
+              </Stack>
               {/* The backlog's header lives here rather than in the bucket (which hides its own
                   title), so its export action does too. */}
               <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
@@ -338,6 +398,7 @@ export default function ProjectDetailPage() {
               <Typography sx={{
                 fontWeight: 600
               }}>{usesSprints ? t("planning.panels.sprints") : t("planning.panels.boards")}</Typography>
+              {columnMenu(index, usesSprints ? t("planning.panels.sprints") : t("planning.panels.boards"))}
               <Tooltip title={allSprintsExpanded ? t("planning.collapseAll") : t("planning.expandAll")}>
                 <IconButton
                   size="small"
@@ -431,6 +492,9 @@ export default function ProjectDetailPage() {
         if (!features.epics || !level) {
           return (
             <Paper key={columnKey(column)} variant="outlined" sx={{ p: 2, color: "text.secondary" }}>
+              <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
+                {columnMenu(index, levelPluralById(column.levelId))}
+              </Stack>
               <Typography variant="body2">
                 {features.epics
                   ? t("planning.layouts.unavailable.level", { level: levelPluralById(column.levelId) })
@@ -445,6 +509,7 @@ export default function ProjectDetailPage() {
             projectId={projectId}
             projectType={project.type}
             rank={level.rank}
+            menu={columnMenu(index, levelPlural(level))}
             projectCards={projectCards}
             cardTypes={cardTypes}
             canEdit={canEdit}
@@ -507,7 +572,46 @@ export default function ProjectDetailPage() {
               </MenuItem>
             ))}
           </TextField>
-          <LayoutMenu choices={layouts} currentKey={layout.key} onChoose={chooseLayout} />
+          <LayoutMenu
+            choices={layouts}
+            currentKey={layout.key}
+            changed={changed}
+            onChoose={chooseLayout}
+            actions={(close) => (
+              <MenuItem
+                onClick={() => {
+                  close();
+                  setSavingAs(true);
+                }}
+              >
+                {t("planning.layouts.saveAs")}
+              </MenuItem>
+            )}
+          />
+          {changed && (
+            <>
+              {canSave && saved && (
+                <Button
+                  size="small"
+                  variant="contained"
+                  onClick={() =>
+                    updateLayout({ id: saved.id, body: { columns: columnDtos(columns) } })
+                      .unwrap()
+                      .then(discardChanges)
+                      .catch(fail)
+                  }
+                >
+                  {t("common.save")}
+                </Button>
+              )}
+              <Button size="small" onClick={() => setSavingAs(true)}>
+                {t("planning.layouts.saveAs")}
+              </Button>
+              <Button size="small" onClick={discardChanges}>
+                {t("planning.layouts.discard")}
+              </Button>
+            </>
+          )}
           {primaryBoard && (
             <Button variant="contained" startIcon={<ViewKanbanIcon />} component={RouterLink} to={projectBoardPath(primaryBoard.projectId)}>
               {t("planning.openBoard")}
@@ -526,15 +630,32 @@ export default function ProjectDetailPage() {
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: { xs: "1fr", md: `repeat(${columns.length}, 1fr)` },
+          gridTemplateColumns: { xs: "1fr", md: `repeat(${columns.length}, minmax(0, 1fr))${columns.length < MAX_COLUMNS ? " auto" : ""}` },
           gap: 2,
           alignItems: "start",
         }}
       >
         {columns.map(renderColumn)}
+        {columns.length < MAX_COLUMNS && <AddColumnButton options={columnOptions()} onAdd={(spec) => setColumns([...columns, spec])} />}
       </Box>
 
       {cardMenu}
+
+      {savingAs && (
+        <SaveLayoutDialog
+          canShare={project.myRole === ProjectRole.Admin}
+          onClose={() => setSavingAs(false)}
+          onSave={(name, shared) =>
+            createLayout({ projectId, body: { name, columns: columnDtos(columns), shared } })
+              .unwrap()
+              .then((created) => chooseLayout(savedKey(created.id)))
+              .catch((e) => {
+                fail(e);
+                throw e;
+              })
+          }
+        />
+      )}
 
       {planning && (
         <PlanContainerDialog

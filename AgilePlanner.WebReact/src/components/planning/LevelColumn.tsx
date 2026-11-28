@@ -26,6 +26,8 @@ export interface LevelColumnProps {
   rank: number;
   /** The column's header: its name, or a control that changes what it shows. */
   title?: ReactNode;
+  /** The column's own menu, after its name. */
+  menu?: ReactNode;
   /** Every card of the project: a container's contents span the backlog, sprints and done work. */
   projectCards: CardDto[];
   cardTypes: CardTypeDefinitionDto[];
@@ -50,7 +52,7 @@ export interface LevelColumnProps {
  * from the Features column into an epic in the Epics column.
  */
 export default function LevelColumn({
-  projectId, projectType, rank, title, projectCards, cardTypes, canEdit, dragged, setDragged,
+  projectId, projectType, rank, title, menu, projectCards, cardTypes, canEdit, dragged, setDragged,
   hideCompleted, sort, onCardClick, onCardContextMenu, onQuickAdd, onError,
 }: LevelColumnProps) {
   const { t } = useTranslation();
@@ -143,6 +145,7 @@ export default function LevelColumn({
     <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexShrink: 0, mb: 1 }}>
         {title ?? <Typography sx={{ fontWeight: 600 }}>{heading}</Typography>}
+        {menu}
         <Tooltip title={allExpanded ? t("planning.collapseAll") : t("planning.expandAll")}>
           <IconButton size="small" onClick={() => setExpanded(allExpanded ? new Set() : new Set(containers.map((c) => c.id)))}>
             {allExpanded ? <UnfoldLessIcon fontSize="small" /> : <UnfoldMoreIcon fontSize="small" />}

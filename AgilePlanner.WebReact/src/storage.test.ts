@@ -177,6 +177,7 @@ describe("prefKeys", () => {
       prefKeys.sidebarCollapsed,
       prefKeys.planningPanels(1),
       prefKeys.planningLayout(1),
+      prefKeys.planningColumns(1),
       prefKeys.planningHideCompleted(1),
       prefKeys.planningSort(1),
       prefKeys.timelineOrder(1),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnsOf, columnDtos, presetFromOldPanels, presets, sameColumns, type ColumnSpec } from "./planningLayouts";
+import { columnsOf, columnDtos, parseColumns, presetFromOldPanels, presets, sameColumns, type ColumnSpec } from "./planningLayouts";
 import type { HierarchyLevelDto, PlanningLayoutDto } from "./types";
 
 const level = (id: number, rank: number, name: string): HierarchyLevelDto => ({ id, rank, name, pluralName: `${name}s` });
@@ -41,6 +41,15 @@ describe("saved layouts", () => {
 
     expect(sameColumns(a, [{ kind: "backlog" }, { kind: "level", levelId: 3 }])).toBe(true);
     expect(sameColumns(a, [{ kind: "level", levelId: 3 }, { kind: "backlog" }])).toBe(false);
+  });
+});
+
+describe("parseColumns", () => {
+  it("reads columns back and refuses anything else", () => {
+    expect(parseColumns([{ kind: "sprints" }, { kind: "level", levelId: 2 }])).toEqual([{ kind: "sprints" }, { kind: "level", levelId: 2 }]);
+    expect(parseColumns([{ kind: "level" }])).toBeNull();
+    expect(parseColumns([])).toBeNull();
+    expect(parseColumns({ kind: "backlog" })).toBeNull();
   });
 });
 

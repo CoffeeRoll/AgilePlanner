@@ -32,6 +32,8 @@ export const prefKeys = {
   planningPanels: (projectId: number) => `agileplanner.planning.panels.${projectId}`,
   /** The planning layout last used in a project: "preset:{id}" or "saved:{id}". */
   planningLayout: (projectId: number) => `agileplanner.planning.layout.${projectId}`,
+  /** JSON array of the columns shown in a project when they differ from its layout's, unsaved. */
+  planningColumns: (projectId: number) => `agileplanner.planning.columns.${projectId}`,
   /** "1" | "0" - hide completed tasks on the planning page. */
   planningHideCompleted: (projectId: number) => `agileplanner.planning.hideCompleted.${projectId}`,
   /** "default" | "priority" | "dueDate" - display-only card order on the planning page. */

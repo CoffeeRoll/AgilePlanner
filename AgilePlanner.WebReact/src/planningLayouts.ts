@@ -70,5 +70,20 @@ export function presetFromOldPanels(raw: unknown): PresetId | null {
   return raw.includes("epics") ? "sprintsAndTop" : "backlogAndSprints";
 }
 
+/**
+ * Columns stored in the browser as JSON, if they are columns at all: whatever was there is read
+ * leniently, and anything else counts as nothing stored.
+ */
+export function parseColumns(raw: unknown): ColumnSpec[] | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_COLUMNS) return null;
+  const columns = raw.flatMap((c): ColumnSpec[] => {
+    if (c?.kind === "backlog") return [BACKLOG];
+    if (c?.kind === "sprints") return [SPRINTS];
+    if (c?.kind === "level" && typeof c.levelId === "number") return [{ kind: "level", levelId: c.levelId }];
+    return [];
+  });
+  return columns.length === raw.length ? columns : null;
+}
+
 export const sameColumns = (a: readonly ColumnSpec[], b: readonly ColumnSpec[]) =>
   a.length === b.length && a.every((c, i) => columnKey(c) === columnKey(b[i]));
