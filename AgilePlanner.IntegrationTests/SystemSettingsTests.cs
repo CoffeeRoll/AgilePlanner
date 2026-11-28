@@ -9,8 +9,8 @@ using static Microsoft.Playwright.Assertions;
 namespace AgilePlanner.IntegrationTests;
 
 /// <summary>
-/// System settings, tab by tab: who may create projects, link types, health, banners and the
-/// other apps menu.
+/// System settings, tab by tab: who may create projects, link types, health, banners, the
+/// other apps menu and the card hierarchy.
 /// </summary>
 /// <remarks>
 /// These change the whole instance, and the stack's data outlives a run (a stack started by hand
@@ -32,6 +32,32 @@ public class SystemSettingsTests(AuthenticatedApi api)
 
     private static ILocator Button(ILocator scope, string name) =>
         scope.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
+
+    /// <summary>
+    /// A level added on top of the hierarchy is listed, and one with no types on it can be deleted.
+    /// The level is deleted again by the test, since every project shares the hierarchy.
+    /// </summary>
+    [Fact]
+    public async Task AHierarchyLevelIsAddedAndDeleted()
+    {
+        var name = $"Portfolio {Seed.Unique()}";
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AHierarchyLevelIsAddedAndDeleted), async page =>
+        {
+            var main = await OpenTabAsync(page, "Card hierarchy");
+            await main.GetByLabel("New level").FillAsync(name);
+            await Button(main, "Add").ClickAsync();
+            var level = main.GetByRole(AriaRole.Listitem).Filter(new() { HasText = name });
+            await Expect(level).ToBeVisibleAsync();
+
+            await Button(level, "Delete level").ClickAsync();
+            await Expect(level).ToHaveCountAsync(0);
+        });
+
+        var levels = await _seed.SendAsync<HierarchyLevelDto[]>(HttpMethod.Get, "/api/v1/card-levels");
+        Assert.DoesNotContain(levels, l => l.Name == name);
+    }
 
     private Task<UserDto> BobAsync() =>
         _seed.SendAsync<UserDto[]>(HttpMethod.Get, "/api/v1/system/users")

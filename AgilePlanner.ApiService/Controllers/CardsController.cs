@@ -1,4 +1,5 @@
 ﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Services;
 using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using AgilePlanner.Dtos.Search;
@@ -10,7 +11,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CardType = AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardType;
+using CardTypeKind = AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeKind;
 
 namespace AgilePlanner.ApiService.Controllers;
 
@@ -38,13 +39,14 @@ public class CardsController(
 
     /// <summary>
     /// Program-level planning rights on someone else's card: editors of an ANCESTOR
-    /// PROGRAM may schedule epic-level items and assign Program Epic parents - nothing else.
+    /// PROGRAM may schedule containers and markers and give them parents in the program - not
+    /// touch the work itself.
     /// </summary>
     private async Task<bool> CanPlanCardViaProgram(long cardId)
     {
-        var card = await svc.GetProjectAndTypeAsync(cardId);
-        var epicLike = card is { BuiltInType: CardType.Epic or CardType.ProgramEpic or CardType.Milestone };
-        return epicLike && await members.CanPlanViaProgramAsync(card!.Value.ProjectId, User);
+        var card = await svc.GetProjectAndKindAsync(cardId);
+        var planned = card is { Kind: CardTypeKind.Container or CardTypeKind.Marker };
+        return planned && await members.CanPlanViaProgramAsync(card!.Value.ProjectId, User);
     }
 
     // Plugin-contributed card fields for this project (see ICardFieldContributor). The card
@@ -422,7 +424,7 @@ public class CardsController(
         return updated is null ? NotFound() : Ok(updated);
     }
 
-    // Epic-board drag: changes only the card's epic membership.
+    // Epic-board drag: changes only the card's parent. The older name for PUT {id}/parent.
     [HttpPut("{id:long}/epic")]
     public async Task<IActionResult> AssignEpic(long id, AssignCardEpicDto dto)
     {
@@ -431,23 +433,11 @@ public class CardsController(
             return Forbid();
         }
 
-        var updated = await svc.AssignToEpicAsync(id, dto.EpicId);
+        var updated = await svc.AssignToParentAsync(id, dto.EpicId);
         return updated is null ? NotFound() : Ok(updated);
     }
 
-    // A card's subtasks (its ParentId children).
-    [HttpGet("{id:long}/subtasks")]
-    public async Task<IActionResult> GetSubtasks(long id)
-    {
-        var projectId = await svc.GetProjectIdAsync(id);
-        if (projectId is null || !await CanAccessProject(projectId.Value))
-        {
-            return projectId is null ? NotFound() : Forbid();
-        }
-        return Ok(await svc.GetByParentAsync(id));
-    }
-
-    // Sets only a card's workflow state (e.g. checking a subtask off).
+    // Sets only a card's workflow state.
     [HttpPut("{id:long}/state")]
     public async Task<IActionResult> SetState(long id, SetCardStateDto dto)
     {
@@ -459,7 +449,7 @@ public class CardsController(
         return updated is null ? NotFound() : Ok(updated);
     }
 
-    // Sets (or clears) a card's subtask parent.
+    // Sets (or clears) a card's parent: the container it sits in.
     [HttpPut("{id:long}/parent")]
     public async Task<IActionResult> AssignParent(long id, AssignCardParentDto dto)
     {
@@ -471,7 +461,43 @@ public class CardsController(
         return updated is null ? NotFound() : Ok(updated);
     }
 
-    // Program timeline: changes only the card's Program Epic parent (bulk-assign workflow).
+    /// <summary>
+    /// What planning a plannable container into a sprint would do: the open work under it that
+    /// moves, and what stays and why. Omit <paramref name="sprintId"/> for the backlog.
+    /// </summary>
+    [HttpGet("{id:long}/plan")]
+    public async Task<IActionResult> PreviewPlan(long id, [FromQuery] long? sprintId, [FromServices] ContainerPlanning planning)
+    {
+        var projectId = await svc.GetProjectIdAsync(id);
+        if (projectId is null)
+        {
+            return NotFound();
+        }
+        if (!await CanAccessProject(projectId.Value))
+        {
+            return Forbid();
+        }
+        var preview = await planning.PreviewAsync(id, sprintId);
+        return preview is null ? NotFound() : Ok(preview);
+    }
+
+    /// <summary>
+    /// Plans a plannable container into a sprint, or back to the backlog: the open work under it
+    /// moves, as if each card were dragged. See Specs/CardHierarchy.md, "Planning a container".
+    /// </summary>
+    [HttpPut("{id:long}/plan")]
+    public async Task<IActionResult> Plan(long id, PlanContainerDto dto, [FromServices] ContainerPlanning planning)
+    {
+        if (!await CanEditCard(id))
+        {
+            return Forbid();
+        }
+        var done = await planning.CommitAsync(id, dto.SprintId);
+        return done is null ? NotFound() : Ok(done);
+    }
+
+    // Program timeline: changes only the card's parent (bulk-assign workflow). The older name for
+    // PUT {id}/parent, which program planners may also call on a card in a child project.
     [HttpPut("{id:long}/program-epic")]
     public async Task<IActionResult> AssignProgramEpic(long id, AssignCardProgramEpicDto dto)
     {
@@ -480,7 +506,7 @@ public class CardsController(
             return Forbid();
         }
 
-        var updated = await svc.AssignToProgramEpicAsync(id, dto.ProgramEpicId);
+        var updated = await svc.AssignToParentAsync(id, dto.ProgramEpicId);
         return updated is null ? NotFound() : Ok(updated);
     }
 

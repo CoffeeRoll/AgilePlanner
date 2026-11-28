@@ -1,4 +1,4 @@
-import { CardType, type ProgramChildDto, type ProgramTimelineItemDto } from "../../types";
+import type { ProgramChildDto, ProgramTimelineItemDto } from "../../types";
 import { startOfDay } from "./dates";
 import { isOverdueOn } from "../../overdue";
 import type { MilestoneSubLane, TimelineGroup, TimelineItem } from "./TimelineChart";
@@ -35,43 +35,101 @@ export const toTimelineItem = (it: ProgramTimelineItemDto): TimelineItem => ({
   typeColor: it.typeColor,
   startDate: it.startDate,
   dueDate: it.dueDate,
-  progress: it.type === CardType.Milestone ? undefined : { done: it.doneTasks, total: it.totalTasks },
+  progress: it.timelineMarker ? undefined : { done: it.doneTasks, total: it.totalTasks },
   closed: it.completed,
+  level: it.levelRank,
 });
 
+/** A container at the top of the timeline, with everything under it in tree order and its depth. */
+export interface Nested<T> {
+  root: T;
+  descendants: { item: T; depth: number }[];
+}
+
 /**
- * Groups a program timeline for the chart. Own Program Epics become groups (sorted by
- * start) with their parented child items nested beneath; every other child item - including
- * epics that predate the parenting and keep a null parent, or point at a Program Epic that
- * is no longer on this timeline - stays visible in the loose section, so nothing silently
- * disappears. Own milestones ride the main lane; each direct child's milestones fill that
- * project's sub-lane.
+ * Lays items out as trees for the timeline: each container whose parent is not on the timeline is
+ * the top of a group, with everything under it at any depth below it, each at its depth. Work that
+ * sits in no container on the timeline is loose. Markers are not passed in; they have a lane.
+ *
+ * `order` sorts the tops and each container's direct children. A loop the server never allows is
+ * followed once round and no further.
+ */
+export function nest<T>(
+  items: readonly T[],
+  id: (t: T) => number,
+  parentOf: (t: T) => number | null | undefined,
+  isContainer: (t: T) => boolean,
+  order: (a: T, b: T) => number = () => 0,
+): { groups: Nested<T>[]; loose: T[] } {
+  const ids = new Set(items.map(id));
+  const onTimeline = (t: T) => {
+    const parent = parentOf(t);
+    return parent != null && ids.has(parent);
+  };
+  const childrenOf = new Map<number, T[]>();
+  for (const t of items) {
+    const parent = parentOf(t);
+    if (parent == null || !ids.has(parent)) continue;
+    childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), t]);
+  }
+  const seen = new Set<number>();
+  const walk = (t: T, depth: number, into: { item: T; depth: number }[]) => {
+    for (const child of [...(childrenOf.get(id(t)) ?? [])].sort(order)) {
+      if (seen.has(id(child))) continue;
+      seen.add(id(child));
+      into.push({ item: child, depth });
+      walk(child, depth + 1, into);
+    }
+  };
+  const groups = items
+    .filter((t) => isContainer(t) && !onTimeline(t))
+    .sort(order)
+    .map((root) => {
+      seen.add(id(root));
+      const descendants: { item: T; depth: number }[] = [];
+      walk(root, 1, descendants);
+      return { root, descendants };
+    });
+  return { groups, loose: items.filter((t) => !isContainer(t) && !onTimeline(t)).sort(order) };
+}
+
+/**
+ * Groups a program timeline for the chart. Each container at the top of a tree (the program's own,
+ * and any child item whose parent is not on this timeline) becomes a group, with everything under
+ * it nested beneath at its depth. Work and containers that sit in nothing on this timeline stay
+ * visible in the loose section, so nothing silently disappears. Own milestones ride the main lane;
+ * each direct child's milestones fill that project's sub-lane.
  */
 export function buildProgramTimeline(
   items: ProgramTimelineItemDto[],
   children: ProgramChildDto[],
   programId: number,
 ): ProgramTimelineModel {
-  const ownEpics = items.filter((it) => it.type === CardType.ProgramEpic && it.projectId === programId).sort(byStartDate);
-  const ownEpicIds = new Set(ownEpics.map((it) => it.cardId));
-  const childItems = items.filter((it) => it.type !== CardType.Milestone && !ownEpicIds.has(it.cardId));
-  const allMilestones = items.filter((it) => it.type === CardType.Milestone);
+  const bars = items.filter((it) => !it.timelineMarker);
+  const allMilestones = items.filter((it) => it.timelineMarker);
+  // The program's own containers head the groups; a child project's container with no parent here
+  // is loose, as an unparented epic always was.
+  const own = (it: ProgramTimelineItemDto) => it.projectId === programId;
+  const { groups, loose } = nest(
+    bars,
+    (it) => it.cardId,
+    (it) => it.parentId,
+    (it) => own(it),
+    byStartDate,
+  );
   return {
-    groups: ownEpics.map((pe) => ({
-      item: toTimelineItem(pe),
-      children: childItems.filter((c) => c.programEpicId === pe.cardId).sort(byStartDate).map(toTimelineItem),
+    groups: groups.map((g) => ({
+      item: toTimelineItem(g.root),
+      children: g.descendants.map((d) => ({ ...toTimelineItem(d.item), depth: d.depth })),
     })),
-    loose: childItems
-      .filter((c) => c.programEpicId == null || !ownEpicIds.has(c.programEpicId))
-      .sort(byStartDate)
-      .map(toTimelineItem),
-    milestones: allMilestones.filter((it) => it.projectId === programId).map(toTimelineItem),
+    loose: loose.map(toTimelineItem),
+    milestones: allMilestones.filter((it) => own(it)).map(toTimelineItem),
     milestoneSubLanes: children.map((child) => ({
       key: String(child.projectId),
       label: `${child.key} · ${child.name}`,
       items: allMilestones.filter((it) => it.projectId === child.projectId).map(toTimelineItem),
     })),
-    candidates: childItems,
+    candidates: bars.filter((it) => !own(it)),
   };
 }
 

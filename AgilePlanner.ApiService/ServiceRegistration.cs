@@ -38,6 +38,7 @@ internal static class ServiceRegistration
         services.AddScoped<ISprintRepository, SprintRepository>();
         services.AddScoped<ISprintScopeEventRepository, SprintScopeEventRepository>();
         services.AddScoped<ICommentRepository, CommentRepository>();
+        services.AddScoped<IChecklistRepository, ChecklistRepository>();
         services.AddScoped<IMembershipRepository, MembershipRepository>();
         services.AddScoped<IProjectFavoriteRepository, ProjectFavoriteRepository>();
         services.AddScoped<ICardLinkRepository, CardLinkRepository>();
@@ -57,6 +58,9 @@ internal static class ServiceRegistration
         services.AddScoped<ProjectGraphCache>();
         services.AddScoped<ICardService, CardService>();
         services.AddScoped<CardChanges>();
+        services.AddScoped<CardParents>();
+        services.AddScoped<ContainerPlanning>();
+        services.AddScoped<HierarchyLevelService>();
         services.AddScoped<ICardTypeCatalog, CardTypeCatalog>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IProgramService, ProgramService>();
@@ -66,6 +70,7 @@ internal static class ServiceRegistration
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<ISprintService, SprintService>();
         services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<IChecklistService, ChecklistService>();
         services.AddScoped<IProjectMemberService, ProjectMemberService>();
         services.AddScoped<ICardLinkService, CardLinkService>();
         services.AddScoped<ILinkTypeService, LinkTypeService>();

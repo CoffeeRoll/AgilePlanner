@@ -414,9 +414,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<DateTime?>("DueDate")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<long?>("EpicId")
-                        .HasColumnType("bigint");
-
                     b.Property<bool>("IsBlocked")
                         .HasColumnType("boolean");
 
@@ -436,9 +433,6 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .HasColumnType("jsonb");
 
                     b.Property<long?>("Priority")
-                        .HasColumnType("bigint");
-
-                    b.Property<long?>("ProgramEpicId")
                         .HasColumnType("bigint");
 
                     b.Property<long>("ProjectId")
@@ -490,11 +484,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasIndex("CardTypeId");
 
-                    b.HasIndex("EpicId");
-
                     b.HasIndex("ParentId");
-
-                    b.HasIndex("ProgramEpicId");
 
                     b.HasIndex("SprintId");
 
@@ -509,6 +499,38 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.HasIndex("ProjectId", "SortOrder");
 
                     b.ToTable("Cards");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardChecklistItem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CardId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDone")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardId", "Position");
+
+                    b.ToTable("CardChecklistItems");
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardComment", b =>
@@ -578,6 +600,21 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.ToTable("CardLinks");
                 });
 
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeAllowedChild", b =>
+                {
+                    b.Property<long>("ParentTypeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ChildTypeId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("ParentTypeId", "ChildTypeId");
+
+                    b.HasIndex("ChildTypeId");
+
+                    b.ToTable("CardTypeAllowedChildren");
+                });
+
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeDefinition", b =>
                 {
                     b.Property<long>("Id")
@@ -586,7 +623,10 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<bool>("CanContainChildren")
+                    b.Property<bool>("ChecklistBlocksClose")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ChildrenWithinDates")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Color")
@@ -596,15 +636,21 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<bool>("IsBuiltIn")
                         .HasColumnType("boolean");
 
-                    b.Property<int>("Kind")
-                        .HasColumnType("integer");
+                    b.Property<bool>("IsRetired")
+                        .HasColumnType("boolean");
 
-                    b.Property<int?>("Level")
-                        .HasColumnType("integer");
+                    b.Property<long?>("LevelId")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("NameKey")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Plannable")
+                        .HasColumnType("boolean");
 
                     b.Property<long?>("ProjectId")
                         .HasColumnType("bigint");
@@ -612,8 +658,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<bool>("RollUpCompletion")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("Schedulable")
-                        .HasColumnType("boolean");
+                    b.Property<int>("Scope")
+                        .HasColumnType("integer");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
@@ -623,9 +669,37 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("LevelId");
+
                     b.HasIndex("ProjectId");
 
                     b.ToTable("CardTypeDefinitions");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.HierarchyLevel", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("NameKey")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Rank")
+                        .IsUnique();
+
+                    b.ToTable("HierarchyLevels");
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.LinkType", b =>
@@ -757,6 +831,21 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("ProjectFavorites");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectHiddenCardType", b =>
+                {
+                    b.Property<long>("ProjectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("CardTypeId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("ProjectId", "CardTypeId");
+
+                    b.HasIndex("CardTypeId");
+
+                    b.ToTable("ProjectHiddenCardTypes");
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectMember", b =>
@@ -1411,17 +1500,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
 
                     b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", null)
                         .WithMany()
-                        .HasForeignKey("EpicId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", null)
-                        .WithMany()
                         .HasForeignKey("ParentId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", null)
-                        .WithMany()
-                        .HasForeignKey("ProgramEpicId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", null)
@@ -1441,6 +1520,38 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardChecklistItem", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Card", null)
+                        .WithMany()
+                        .HasForeignKey("CardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeAllowedChild", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("ChildTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("ParentTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeDefinition", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.HierarchyLevel", null)
+                        .WithMany()
+                        .HasForeignKey("LevelId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectFavorite", b =>
                 {
                     b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", "Project")
@@ -1458,6 +1569,21 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectHiddenCardType", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.CardTypeDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("CardTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectMember", b =>

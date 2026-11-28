@@ -46,6 +46,7 @@ import type { PluginStateDto, UserDto } from "../types";
 import BannerSettings from "../components/BannerSettings";
 import PartnerAppsSettings from "../components/PartnerAppsSettings";
 import LinkTypesSettings from "../components/LinkTypesSettings";
+import CardHierarchySettings from "../components/CardHierarchySettings";
 import SystemHealthSettings from "../components/SystemHealthSettings";
 import PluginSettingsDialog from "../components/PluginSettingsDialog";
 import UserAvatar from "../components/UserAvatar";
@@ -98,6 +99,7 @@ export default function SystemSettingsPage() {
         <Tab label={t("systemSettings.tabs.health")} />
         <Tab label={t("systemSettings.tabs.banners")} />
         <Tab label={t("systemSettings.tabs.otherApps")} />
+        <Tab label={t("systemSettings.tabs.hierarchy")} />
       </Tabs>
 
       {/* Settings live behind the gear on each row rather than on a tab of their own. The tab
@@ -116,6 +118,8 @@ export default function SystemSettingsPage() {
       {tab === 4 && <BannerSettings />}
       {/* The waffle menu's links. System administrators only: every user sees the same menu. */}
       {tab === 5 && <PartnerAppsSettings />}
+      {/* The levels of the card hierarchy and the built-in types, shared by every project. */}
+      {tab === 6 && <CardHierarchySettings />}
     </Box>
   );
 }

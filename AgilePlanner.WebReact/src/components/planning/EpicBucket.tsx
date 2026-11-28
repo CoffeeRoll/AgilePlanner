@@ -1,5 +1,6 @@
-import { Chip, IconButton, LinearProgress, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Chip, IconButton, LinearProgress, Stack, Tooltip, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import EditIcon from "@mui/icons-material/Edit";
 import { useTranslation } from "react-i18next";
 import type { CardDto } from "../../types";
@@ -11,6 +12,9 @@ import BucketShell, { type BucketProps } from "./BucketShell";
 export interface EpicBucketProps extends BucketProps {
   epic: CardDto;
   cards: CardDto[];
+  /** The work under the container at any depth, which its progress bar counts. Defaults to the
+   * cards in the bucket. */
+  work?: CardDto[];
   /** Drop landed on a card. Return true when handled (reorder) to stop the bucket drop. */
   onDropOnCard?: (target: CardDto) => boolean;
   onEditEpic?: () => void;
@@ -26,12 +30,12 @@ export interface EpicBucketProps extends BucketProps {
  * variant). A thin wrapper over BucketShell - the drag/reorder machinery lives there.
  */
 export default function EpicBucket({
-  epic, cards, onDropOnCard, onEditEpic, onQuickAdd, collapsed, onToggleCollapse, ...rest
+  epic, cards, work = cards, onDropOnCard, onEditEpic, onQuickAdd, collapsed, onToggleCollapse, ...rest
 }: EpicBucketProps) {
   const { t } = useTranslation();
-  // Full list drives the progress bar; BucketShell filters what's shown.
-  const totalPoints = cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
-  const donePoints = cards.reduce((s, c) => s + (c.completedAt ? c.storyPoints ?? 0 : 0), 0);
+  // The work under it drives the progress bar; BucketShell filters what's shown.
+  const totalPoints = work.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
+  const donePoints = work.reduce((s, c) => s + (c.completedAt ? c.storyPoints ?? 0 : 0), 0);
   const pct = totalPoints > 0 ? (donePoints / totalPoints) * 100 : 0;
 
   return (
@@ -57,6 +61,23 @@ export default function EpicBucket({
             alignItems: "center",
             flexWrap: "wrap"
           }}>
+          {/* A plannable container is planned by dragging it onto a sprint, which moves the open
+              work under it (Specs/CardHierarchy.md, "Planning a container"). */}
+          {epic.plannable && rest.canEdit && (
+            <Tooltip title={t("planning.plan.drag")}>
+              <Box
+                component="span"
+                draggable
+                role="img"
+                aria-label={t("planning.plan.drag")}
+                onDragStart={() => setTimeout(() => rest.setDragged(epic), 0)}
+                onDragEnd={() => rest.setDragged(null)}
+                sx={{ display: "inline-flex", cursor: "grab", color: "text.secondary" }}
+              >
+                <DragIndicatorIcon fontSize="small" />
+              </Box>
+            </Tooltip>
+          )}
           <Chip
             size="small"
             label={cardRef(epic)}
@@ -111,7 +132,7 @@ export default function EpicBucket({
               color: "text.secondary",
               whiteSpace: "nowrap"
             }}>
-            {t("planning.epic.points", { done: donePoints, total: totalPoints })} · {t("planning.items", { count: cards.length })}
+            {t("planning.epic.points", { done: donePoints, total: totalPoints })} · {t("planning.items", { count: work.length })}
           </Typography>
         </Stack>
       }

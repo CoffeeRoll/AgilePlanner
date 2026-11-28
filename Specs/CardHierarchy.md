@@ -1,8 +1,13 @@
 # Card hierarchy: levels, containers and checklists
 
-> **Status:** Design - Not built; decisions H1-H6 confirmed. Builds on `CardTypes.md`
-> (Implemented) and replaces its containment model (D2, D5, D6) and its subtasks (Step 3).
-> Everything else in that spec stands.
+> **Status:** Implemented - all seven phases, decisions H1-H6 as confirmed. Builds on
+> `CardTypes.md` (Implemented) and replaces its containment model (D2, D5, D6) and its subtasks
+> (Step 3). Everything else in that spec stands.
+>
+> **Not built yet:** a sprint view that groups planned work by container and counts the work added
+> since ("3 items not in this sprint"); the parent path in the board chip's tooltip; the "Containers"
+> label for the project's Epics feature switch. Contract 3.7.0 is not yet published to the package
+> feed. The sections below say where the build differs from the design.
 
 ## Summary
 
@@ -144,7 +149,7 @@ fields change:
 | Field | Meaning | Replaces |
 | --- | --- | --- |
 | `LevelId` | The level the type sits on; null for a marker | `Level` (int), `Kind`, `Schedulable`, `CanContainChildren` |
-| `IsMarker` | Single date, timeline only, no children, never counted | `TimelineMarker` |
+| `TimelineMarker` | Single date, timeline only, no children, never counted | unchanged: the existing flag, now the only marker test |
 | `Scope` | Where it can be created: `Project`, `Program` or `Both` | the `ProgramEpic` and `Milestone` special cases |
 | `Plannable` | A container that can be dropped on a sprint (goal 4) | new |
 | `RollUpCompletion` | Closes when all its children close, reopens when one opens | unchanged |
@@ -155,7 +160,7 @@ fields change:
 | `NameKey` | i18n key for a seeded type, used until the name is edited | the `cardTypeLabel` switch |
 
 **Derived, not stored:** a type is *work* when its level is rank 0, a *container* when the rank
-is above 0, and a *marker* when `IsMarker` is set. `Kind`, `Schedulable` and `CanContainChildren`
+is above 0, and a *marker* when `TimelineMarker` is set. `Kind`, `Schedulable` and `CanContainChildren`
 stay on the DTOs, computed from these, so nothing that reads them breaks. Storing them as well would
 give two answers to the same question, which is how the Task bug above happened.
 
@@ -281,8 +286,8 @@ A non-plannable container, a marker or a rank-0 card gets a coded 400. Rank-0 ca
 `PUT cards/{id}/sprint`. Every moved card records its own `SprintScopeEvent` and audit entry, as
 if each had been dragged one at a time, so burnup, velocity and the card history need no changes.
 
-Work added to a container after it was planned is not pulled in. The container's row in a sprint
-view shows "3 items not in this sprint" so the gap is visible and one more plan closes it.
+Work added to a container after it was planned is not pulled in; planning it again brings it in.
+A sprint view that shows the gap ("3 items not in this sprint") is not built yet.
 
 **Estimates do not double count.** A container may carry story points as a rough size. Sprint
 totals, velocity and burnup count rank-0 cards only, as they do today.
@@ -295,8 +300,8 @@ children. Child containers show as rows with their own counts and can be expande
 onto a bucket sets its parent. While a card is dragged, buckets it cannot join are dimmed, and the
 client can tell which ones from the type data alone. Dragging a plannable bucket's header onto a
 sprint plans it. The add box creates a card of the level's first type, or offers a choice when the
-level has several. The project's "Epics" feature switch keeps its stored key and is relabeled
-"Containers".
+level has several. Until a project has containers, the panel shows the lowest level it can create
+one on. The project's "Epics" feature switch keeps its stored key and, for now, its label.
 
 **Epics page.** It already lists every container kind, correctly. It gains a level filter, and the
 detail page shows nested containers as expandable rows. Progress counts rank-0 descendants at every
@@ -308,8 +313,9 @@ default, as Program Epic groups are today. Rank-0 cards draw under their direct 
 timeline keeps its shape: the program's own containers, then child-project containers whose parent is
 in the program. It no longer asks for the Program Epic type to find them.
 
-**Board.** The chip under a card's title shows its direct parent (today: its epic), in the
-parent's color, with the full path in the tooltip. Only rank-0 cards are on the board, as today.
+**Board.** The chip under a card's title shows its direct parent when that parent is in the same
+project, through the derived `EpicTitle`. The full path in a tooltip is not built yet. Only rank-0
+cards are on the board, as today.
 
 **Card editor.** One "Parent" picker replaces the epic and program epic pickers. It offers only
 containers that `CanParent` allows, and finds them across the parent program when the card's type
@@ -328,13 +334,14 @@ grouped by level.
 
 ```
 CardChecklistItem                   (owned by a card; deleted with it)
-  Id, CardId, Title (up to 500), IsDone, Position, CompletedAt?, CompletedByUserId?
+  Id, CardId, Title (up to 500), IsDone, Position, CompletedAt?
 ```
 
 - **Any card can have one.** A checklist is a property of the card, so no type gate is needed. It
   is not a card: no ref, no workflow, no sprint, nothing to exclude from counts.
 - **API:** `GET/POST cards/{id}/checklist`, `PATCH/DELETE cards/{id}/checklist/{itemId}` and
-  `PUT cards/{id}/checklist/order`. Changes are audited on the card's history.
+  `PUT cards/{id}/checklist/order`. Changes are audited on the card's history, which is also where
+  who ticked an item is recorded; the item itself does not store it.
 - **Counts on every card.** `CardDto` gains `ChecklistDone` and `ChecklistTotal`, filled by one
   grouped query in `EnrichAsync` as comment counts are. Board cards and backlog rows show a small
   checklist badge, *2/5*. It turns green when everything is done and is hidden when there is no
@@ -376,7 +383,7 @@ carries no behavior.
 | Where | Asks today | Asks instead |
 | --- | --- | --- |
 | `ValidateEpicAsync`, the subtask parent check, the program-epic assignment | Epic / Task / ProgramEpic | `CanParent` |
-| `ValidateProgramRulesAsync`, `ValidateNoStrandedChildrenAsync` | ProgramEpic, Milestone | `Scope`, `IsMarker`, `ChildrenWithinDates` |
+| `ValidateProgramRulesAsync`, `ValidateNoStrandedChildrenAsync` | ProgramEpic, Milestone | `Scope`, `TimelineMarker`, `ChildrenWithinDates` |
 | `CardChanges.RollUpAsync` | ProgramEpic picks the child column | one column |
 | `ProgramService`, `ProgramPlanning`, `CardsController.CanPlanCardViaProgram` | Epic, ProgramEpic, Milestone | rank above 0, marker, scope |
 | `TaskImportService`, `CardTypeCatalog` fallback | Task | the project's first work type |
@@ -396,7 +403,8 @@ stored name. The DTO sends both `typeName` and `typeNameKey`, and the client nee
 
 `AgilePlanner.Dtos` and the SDKs are the plugin contract (`DtoContractPackaging.md`). No member
 changes type. This is a minor bump, and the next free minor is **3.7.0**: 3.6.0 is already published
-from the parked live-updates branch.
+from the parked live-updates branch. Both version files carry 3.7.0; publishing it to the feed is a
+separate, approved step.
 
 - **Added to `CardDto`:** `LevelRank`, `LevelName`, `Plannable`, `ChecklistDone`, `ChecklistTotal`,
   `TypeNameKey`. `Kind`, `Schedulable` and `CanContainChildren` stay, derived.
@@ -408,11 +416,15 @@ from the parked live-updates branch.
   For today's data both produce exactly the values they hold now, without naming a type. On writes
   (`CreateCardDto`, `UpdateCardDto`, `AssignCardEpicDto`, `AssignCardProgramEpicDto`,
   `PluginDataCommands`), either one sets the parent and goes through `CanParent`.
-- **`CardTypeDefinitionDto`** gains the new type fields. New DTOs: `HierarchyLevelDto`,
-  `ChecklistItemDto`, `PlanPreviewDto`.
+- **`CardTypeDefinitionDto`** gains the new type fields. New DTOs: `HierarchyLevelDto` and
+  `UpsertHierarchyLevelDto`; `ChecklistItemDto` and its create, update and reorder bodies;
+  `PlanContainerDto` (`SprintId`), and `PlanPreviewDto`, which lists the `Moving` and
+  `InRunningSprint` work as `PlanItemDto` rows and counts the `Closed` and `AlreadyThere` work;
+  `SetCardTypeHiddenDto`.
 - **The web SDK** keeps exporting `CardType` and adds `isWorkItem(card)`, `isContainer(card)` and
-  `isMarker(card)`, so plugins stop comparing types. Planning poker moves to them in the same
-  release, and its epic filter becomes a parent filter.
+  `isMarker(card)`, so plugins stop comparing types. The .NET SDK needs no helpers: `CardDto`
+  already carries `Kind`. Planning poker moves to them in the same release, and its epic filter
+  becomes a parent filter.
 
 ## Migration
 
@@ -446,7 +458,7 @@ each phase.
 
 ## Phases
 
-Each phase is its own PR off dev and leaves the product working.
+All seven phases went into one PR, a commit or more per phase, each leaving the product working.
 
 | # | Phase | Ships | Done when |
 | --- | --- | --- | --- |
@@ -454,7 +466,7 @@ Each phase is its own PR off dev and leaves the product working.
 | 2 | Levels as data | Level table, the new type fields and catalog; read-only display in settings; migration 2 | Every type resolves a level; nothing behaves differently except the new Feature type in pickers |
 | 3 | One parent, one rule | `CanParent`, migration 3, compatibility DTO fields, roll-up and progress over `ParentId`, the editor's Parent picker | A story goes in a feature in an epic in a program epic; a custom container holds children; a cycle or a disallowed pair is refused |
 | 4 | Views | Planning page container panel with levels, nested Epics detail, timeline nesting, board parent chip | Every view above works for a custom container on a custom level |
-| 5 | Planning containers | Plan preview and commit endpoints, drag to plan, the sprint view's grouping | Dropping a feature on a sprint moves its open work, by the table above, with scope events |
+| 5 | Planning containers | Plan preview and commit endpoints, drag to plan (the sprint view's grouping is not built yet) | Dropping a feature on a sprint moves its open work, by the table above, with scope events |
 | 6 | Authoring | System settings: levels and global types. Project settings: level, scope, allowed children, plannable, roll-up, dates, checklist rule, hide | An admin adds a "Portfolio" level and a type on it, and uses it, with no code change |
 | 7 | Last named types out | Remaining type checks replaced; guard tests in both repositories; Planning poker on the SDK helpers | The guard test passes with an empty allowlist outside seed, migrations and compatibility |
 

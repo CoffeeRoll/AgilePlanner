@@ -53,6 +53,8 @@ public class ProgramPlanningTests
 
     // ---- Apply (report rollup) ----
 
+    private static CardTypeKind KindOf(CardType type) => BuiltInCardTypes.For(type).Kind;
+
     private static Card Card(CardType type, DateTime? due = null, bool done = false, string title = "x")
         => new() { CardTypeId = (long)type, Title = title, DueDate = due, CompletedAt = done ? due ?? Today : null };
 
@@ -60,11 +62,11 @@ public class ProgramPlanningTests
     public void Apply_classifies_tasks_epics_and_milestones()
     {
         var row = new ProgramReportRowDto();
-        ProgramPlanning.Apply(row, Card(CardType.Task, done: true), Today);
-        ProgramPlanning.Apply(row, Card(CardType.Bug), Today);
-        ProgramPlanning.Apply(row, Card(CardType.Epic, due: Day(1)), Today); // overdue epic
-        ProgramPlanning.Apply(row, Card(CardType.ProgramEpic, done: true), Today);
-        ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(20)), Today);
+        ProgramPlanning.Apply(row, Card(CardType.Task, done: true), KindOf(CardType.Task), Today);
+        ProgramPlanning.Apply(row, Card(CardType.Bug), KindOf(CardType.Bug), Today);
+        ProgramPlanning.Apply(row, Card(CardType.Epic, due: Day(1)), KindOf(CardType.Epic), Today); // overdue epic
+        ProgramPlanning.Apply(row, Card(CardType.ProgramEpic, done: true), KindOf(CardType.ProgramEpic), Today);
+        ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(20)), KindOf(CardType.Milestone), Today);
 
         Assert.Equal((1, 2), (row.DoneTasks, row.TotalTasks));
         Assert.Equal((1, 2, 1), (row.CompletedEpics, row.TotalEpics, row.OverdueEpics));
@@ -75,9 +77,9 @@ public class ProgramPlanningTests
     public void Apply_elects_the_earliest_incomplete_milestone_as_next()
     {
         var row = new ProgramReportRowDto();
-        ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(25), title: "later"), Today);
-        ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(20), title: "sooner"), Today);
-        ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(1), title: "done early", done: true), Today);
+        ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(25), title: "later"), KindOf(CardType.Milestone), Today);
+        ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(20), title: "sooner"), KindOf(CardType.Milestone), Today);
+        ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(1), title: "done early", done: true), KindOf(CardType.Milestone), Today);
 
         Assert.Equal("sooner", row.NextMilestoneTitle);
         Assert.Equal(Day(20), row.NextMilestoneDate);
@@ -89,8 +91,8 @@ public class ProgramPlanningTests
     {
         // An overdue incomplete milestone still wins "next" - it's the one needing attention.
         var row = new ProgramReportRowDto();
-        ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(10), title: "slipped"), Today);
-        ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(25), title: "upcoming"), Today);
+        ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(10), title: "slipped"), KindOf(CardType.Milestone), Today);
+        ProgramPlanning.Apply(row, Card(CardType.Milestone, due: Day(25), title: "upcoming"), KindOf(CardType.Milestone), Today);
 
         Assert.Equal("slipped", row.NextMilestoneTitle);
         Assert.True(row.NextMilestoneOverdue);
@@ -101,7 +103,7 @@ public class ProgramPlanningTests
     public void Apply_ignores_undated_milestones_for_next()
     {
         var row = new ProgramReportRowDto();
-        ProgramPlanning.Apply(row, Card(CardType.Milestone, title: "undated"), Today);
+        ProgramPlanning.Apply(row, Card(CardType.Milestone, title: "undated"), KindOf(CardType.Milestone), Today);
 
         Assert.Null(row.NextMilestoneTitle);
         Assert.Equal(1, row.TotalMilestones);

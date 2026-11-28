@@ -40,6 +40,7 @@ internal static class CardServiceHarness
         return new CardService(
             cards,
             new CommentRepository(db),
+            new ChecklistRepository(db),
             new ColumnRepository(db),
             new UserRepository(db),
             new MembershipRepository(db),
@@ -48,6 +49,7 @@ internal static class CardServiceHarness
             graph,
             new CardLinkRepository(db),
             types,
+            new CardParents(cards, types, graph),
             new AuditReader(db),
             changes,
             new PlannerTransaction(db),
@@ -73,7 +75,8 @@ internal static class CardServiceHarness
             TestMapper.Instance);
         var gate = new PluginGate(db);
         return new CardChanges(
-            cards, new SprintRepository(db), scopeEvents ?? new SprintScopeEventRepository(db), types,
+            cards, new SprintRepository(db), scopeEvents ?? new SprintScopeEventRepository(db),
+            new ChecklistRepository(db), types,
             hooks ?? [], gate,
             new EntityLifecycle(entityHooks ?? [], gate, NullLogger<EntityLifecycle>.Instance),
             new ChangeOrigin(db),

@@ -14,6 +14,9 @@ const card = (id: number, over: Partial<CardDto> = {}): CardDto =>
     isFlagged: false,
     isBlocked: false,
     commentCount: 0,
+    checklistDone: 0,
+    checklistTotal: 0,
+    plannable: false,
     ...over
   }) as CardDto);
 

@@ -41,26 +41,16 @@ export const PROJECT_ONLY: Destination = { kind: "project" };
  * The types this project can actually create, in the order they should be offered.
  *
  * Mirrors the server's rules rather than restating them loosely, because anything offered here
- * and refused by `ValidateProgramRulesAsync` is a dead option the user has no way to understand:
- *
- * - a Program plans only Program Epics and Milestones, and a custom type in a program is
- *   rejected outright (it has no built-in type, so it is neither of the two allowed);
- * - a Program Epic outside a program is refused;
- * - a Subtask is created from inside its parent task, which is the only place a parent is known,
- *   so it is never offered here.
+ * and refused is a dead option the user has no way to understand. Each type says where it can be
+ * created (its scope: projects, programs, or both), and a retired type, or one the project has
+ * hidden, cannot be chosen for a new card.
  */
 export function offeredTypes(
   types: CardTypeDefinitionDto[],
   projectType: ProjectType,
 ): CardTypeDefinitionDto[] {
-  if (projectType === ProjectType.Program) {
-    return types.filter(
-      (t) => t.isBuiltIn && (t.type === CardType.ProgramEpic || t.type === CardType.Milestone),
-    );
-  }
-  return types.filter(
-    (t) => !(t.isBuiltIn && (t.type === CardType.ProgramEpic || t.type === CardType.Subtask)),
-  );
+  const here = projectType === ProjectType.Program ? "Program" : "Project";
+  return types.filter((t) => !t.isRetired && !t.isHidden && (t.scope === here || t.scope === "Both"));
 }
 
 /** What a destination adjustment did, so the dialog can say why the field changed under them. */
@@ -142,16 +132,10 @@ export function preselectedType(
     return stored;
   }
 
-  // The lowest-level schedulable type: ordinary work rather than a container or a marker. Derived
-  // from capabilities rather than named, so a project that has replaced the built-ins with its own
-  // types still gets a sensible answer.
-  const schedulable = offered.filter((t) => t.schedulable);
-  if (schedulable.length > 0) {
-    return schedulable.reduce((lowest, t) =>
-      (t.level ?? Number.MAX_SAFE_INTEGER) < (lowest.level ?? Number.MAX_SAFE_INTEGER) ? t : lowest,
-    ).type;
-  }
-  return offered[0].type;
+  // The first type of work, in the order the project lists its types: ordinary work rather than a
+  // container or a marker. Derived from what the type does rather than named, so a project that has
+  // replaced the built-ins with its own types still gets a sensible answer.
+  return (offered.find((t) => t.schedulable) ?? offered[0]).type;
 }
 
 /** The create payload for a title, a type and a destination. */

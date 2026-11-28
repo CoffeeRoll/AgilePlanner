@@ -18,19 +18,22 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import {
   useCreateCardMutation,
   useDeleteCardMutation,
+  useGetCardTypesQuery,
+  useGetProjectEpicsQuery,
   useGetProjectQuery,
-  useGetProjectCardsQuery,
   useUpdateCardMutation,
 } from "../store/api";
-import { CardType, type CardDto } from "../types";
+import type { CardDto, CardType } from "../types";
+import { canParent } from "../hierarchy";
+import { seededName } from "../labels";
 import { apiErrorMessage } from "../apiError";
 
 /**
- * A lightweight editor for timeline-native items: a program's Program Epics and Milestones,
- * and milestone CREATION in regular projects. (Everything else uses the full card editor -
- * this dialog saves only title/dates/parent, so cards with board placement must not round-trip
- * through it.) A Milestone is a single date; a Program Epic has a start/due range and - when
- * the program is itself under another program - an optional parent Program Epic.
+ * A lightweight editor for timeline-native items: a program's own containers and markers, and
+ * marker CREATION in regular projects. (Everything else uses the full card editor - this dialog
+ * saves only title/dates/parent, so cards with board placement must not round-trip through it.) A
+ * marker is a single date; a container has a start/due range and - when the program is itself
+ * under another program - an optional parent there that the hierarchy allows.
  */
 export default function TimelineItemDialog({
   card,
@@ -47,15 +50,20 @@ export default function TimelineItemDialog({
 }) {
   const { t } = useTranslation();
   const isCreate = card == null;
-  const type = card?.type ?? createType ?? CardType.ProgramEpic;
-  const isMilestone = type === CardType.Milestone;
+  const { data: types = [] } = useGetCardTypesQuery(projectId);
+  const type = (card?.type ?? createType ?? 0) as CardType;
+  const typeDef = types.find((ct) => ct.type === type);
+  const isMilestone = !!typeDef?.timelineMarker;
 
   const { data: project } = useGetProjectQuery(projectId);
   const parentId = project?.parentProjectId ?? 0;
-  // A program under another program: its Program Epics MAY parent to one of the PARENT
-  // program's Program Epics (optional - schedule constraints apply only when set).
-  const { data: parentCards = [] } = useGetProjectCardsQuery(parentId, { skip: !parentId || isMilestone });
-  const parentProgramEpics = parentCards.filter((c) => c.type === CardType.ProgramEpic);
+  // A program under another program: its containers MAY sit in one of the PARENT program's that
+  // the hierarchy allows (optional - its date rules apply only when set).
+  const { data: parentContainers } = useGetProjectEpicsQuery(parentId, { skip: !parentId || isMilestone });
+  const parentProgramEpics = (parentContainers?.epics ?? []).filter((c) => {
+    const parentType = types.find((ct) => ct.type === c.type);
+    return !!typeDef && !!parentType && canParent(typeDef, parentType, "ParentProgram");
+  });
   const offersParentEpic = !isMilestone && parentId > 0;
 
   const [createCard, { isLoading: creating }] = useCreateCardMutation();
@@ -73,7 +81,7 @@ export default function TimelineItemDialog({
     setTitle(card?.title ?? "");
     setStartDate(card?.startDate ? card.startDate.slice(0, 10) : "");
     setDueDate(card?.dueDate ? card.dueDate.slice(0, 10) : "");
-    setProgramEpicId(card?.programEpicId != null ? String(card.programEpicId) : "");
+    setProgramEpicId(card?.parentId != null ? String(card.parentId) : "");
     setError(null);
     setConfirmingDelete(false);
   });
@@ -94,7 +102,7 @@ export default function TimelineItemDialog({
           type,
           startDate: start ? `${start}T00:00:00Z` : null,
           dueDate: due ? `${due}T00:00:00Z` : null,
-          programEpicId: offersParentEpic && programEpicId ? Number(programEpicId) : null,
+          parentId: offersParentEpic && programEpicId ? Number(programEpicId) : null,
         }).unwrap();
       } else {
         await updateCard({
@@ -107,7 +115,7 @@ export default function TimelineItemDialog({
             color: card!.color ?? null,
             startDate: start ? `${start}T00:00:00Z` : null,
             dueDate: due ? `${due}T00:00:00Z` : null,
-            programEpicId: offersParentEpic && programEpicId ? Number(programEpicId) : null,
+            parentId: offersParentEpic && programEpicId ? Number(programEpicId) : null,
           },
         }).unwrap();
       }
@@ -126,12 +134,12 @@ export default function TimelineItemDialog({
     }
   };
 
-  const typeName = isMilestone ? t("timeline.item.milestone") : t("timeline.item.programEpic");
+  const typeName = typeDef ? seededName(typeDef.name, typeDef.nameKey) : card?.typeName ?? "";
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
-        {isCreate ? (isMilestone ? t("timeline.item.newMilestone") : t("timeline.item.newProgramEpic")) : card?.title}
+        {isCreate ? t("timeline.item.newItem", { type: typeName }) : card?.title}
         {!isCreate && (
           <Typography
             variant="caption"

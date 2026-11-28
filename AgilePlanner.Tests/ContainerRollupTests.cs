@@ -1,4 +1,6 @@
-﻿using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories;
+using AgilePlanner.ApiService.Repositories.Interfaces;
+using AgilePlanner.ApiService.Services;
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
@@ -29,30 +31,31 @@ public class ContainerRollupTests : IDisposable
     {
         // Task carries CanContainChildren exactly as the real seed does - that is the trap.
         _db.CardTypeDefinitions.AddRange(
-            Type(TaskType, "Task", CardTypeKind.WorkItem, canContain: true),
-            Type(EpicType, "Epic", CardTypeKind.Container, canContain: true),
-            Type(MilestoneType, "Milestone", CardTypeKind.Marker, canContain: false),
-            Type(SubtaskType, "Subtask", CardTypeKind.WorkItem, canContain: false),
-            Type(CustomContainerType, "Initiative", CardTypeKind.Container, canContain: true));
+            Type(TaskType, "Task", CardTypeKind.WorkItem),
+            Type(EpicType, "Epic", CardTypeKind.Container),
+            Type(MilestoneType, "Milestone", CardTypeKind.Marker),
+            Type(SubtaskType, "Subtask", CardTypeKind.WorkItem),
+            Type(CustomContainerType, "Initiative", CardTypeKind.Container));
         _db.SaveChanges();
     }
 
     public void Dispose() => _db.Dispose();
 
     /// <summary>
-    /// Mirrors the seeded built-ins, including the detail that caused a shipped bug: the built-in
-    /// <b>Task</b> sets <c>CanContainChildren</c> (tasks host subtasks) while its KIND is WorkItem.
-    /// Anything gating on that flag treats every task as a container.
+    /// Mirrors the seeded built-ins: work on the work level, a container above it, a marker on none.
     /// </summary>
-    private static CardTypeDefinition Type(long id, string name, CardTypeKind kind, bool canContain) => new()
+    private static CardTypeDefinition Type(long id, string name, CardTypeKind kind) => new()
     {
         Id = id,
         Name = name,
         Color = "#888888",
-        Kind = kind,
-        CanContainChildren = canContain,
+        LevelId = kind switch
+        {
+            CardTypeKind.WorkItem => HierarchyLevel.WorkId,
+            CardTypeKind.Container => BuiltInHierarchyLevels.EpicId,
+            _ => null,
+        },
         TimelineMarker = kind == CardTypeKind.Marker,
-        Schedulable = kind == CardTypeKind.WorkItem,
     };
 
     private Card AddCard(
@@ -69,9 +72,9 @@ public class ContainerRollupTests : IDisposable
         {
             ProjectId = projectId,
             CardTypeId = typeId,
-            EpicId = epicId,
+            ParentId = parentId ?? epicId,
             SprintId = sprintId,
-            ParentId = parentId,
+            
             StoryPoints = points,
             CompletedAt = done ? DateTime.UtcNow : null,
             IsDeleted = deleted,
@@ -127,7 +130,21 @@ public class ContainerRollupTests : IDisposable
         Assert.Equal(5, rollup.TotalPoints);
     }
 
-    // ---- Epic roll-ups ----
+    // ---- Container roll-ups ----
+
+    private async Task<Dictionary<long, ContainerCounts>> RollupsAsync()
+    {
+        var catalog = new CardTypeCatalog(
+            new CardTypeDefinitionRepository(_db), Repo(), new ProjectGraphCache(new ProjectRepository(_db)), TestMapper.Instance);
+        var kinds = new List<(Card, CardTypeKind)>();
+        foreach (var card in await Repo().GetByProjectAsync(ProjectId))
+        {
+            kinds.Add((card, (await catalog.ResolveAsync(card.CardTypeId)).Kind));
+        }
+        return ContainerProgress.Of(kinds);
+    }
+
+    private static (int, int, int, int) Counts(ContainerCounts c) => (c.ItemCount, c.DoneItemCount, c.TotalPoints, c.DonePoints);
 
     [Fact]
     public async Task An_epic_counts_the_work_assigned_to_it()
@@ -136,7 +153,7 @@ public class ContainerRollupTests : IDisposable
         AddCard(epicId: epic.Id, points: 5, done: true);
         AddCard(epicId: epic.Id, points: 8);
 
-        var rollup = (await Repo().GetEpicRollupsAsync(ProjectId))[epic.Id];
+        var rollup = (await RollupsAsync())[epic.Id];
 
         Assert.Equal(2, rollup.ItemCount);
         Assert.Equal(13, rollup.TotalPoints);
@@ -151,30 +168,46 @@ public class ContainerRollupTests : IDisposable
         AddCard(points: 4);
         AddCard(points: 6, done: true);
 
-        var rollup = (await Repo().GetEpicRollupsAsync(ProjectId))[0];
+        var rollup = (await RollupsAsync())[0];
 
         Assert.Equal(2, rollup.ItemCount);
         Assert.Equal(10, rollup.TotalPoints);
         Assert.Equal(6, rollup.DonePoints);
     }
 
+    /// <summary>
+    /// An epic counts the stories in its features as well as the ones put straight in it, and the
+    /// feature counts its own: progress is the work under a container at any depth.
+    /// </summary>
     [Fact]
-    public async Task Subtasks_are_not_counted_anywhere()
+    public async Task A_container_counts_the_work_under_it_at_any_depth()
     {
-        // The decision Specs/EpicsPage.md left open. Subtasks carry no EpicId, so counting them as
-        // work would dump every one into the "no epic" bucket and report work as homeless when it
-        // belongs to its parent - and where the parent is estimated, double-count its breakdown
-        // against it.
         var epic = AddCard(EpicType);
-        var parent = AddCard(epicId: epic.Id, points: 8);
-        AddCard(SubtaskType, parentId: parent.Id, points: 3);
-        AddCard(SubtaskType, parentId: parent.Id, points: 5, done: true);
+        var feature = AddCard(CustomContainerType, epicId: epic.Id);
+        AddCard(epicId: feature.Id, points: 3, done: true);
+        AddCard(epicId: feature.Id, points: 5);
+        AddCard(epicId: epic.Id, points: 2);
 
-        var rollups = await Repo().GetEpicRollupsAsync(ProjectId);
+        var rollups = await RollupsAsync();
 
-        Assert.Equal(1, rollups[epic.Id].ItemCount);
-        Assert.Equal(8, rollups[epic.Id].TotalPoints);
-        Assert.False(rollups.ContainsKey(0)); // the subtasks did NOT become homeless work
+        Assert.Equal((3, 1, 10, 3), Counts(rollups[epic.Id]));
+        Assert.Equal((2, 1, 8, 3), Counts(rollups[feature.Id]));
+        Assert.False(rollups.ContainsKey(0));
+    }
+
+    /// <summary>
+    /// Work whose container was archived is under none, as everywhere else that container is gone.
+    /// </summary>
+    [Fact]
+    public async Task Work_under_an_archived_container_lands_in_the_zero_bucket()
+    {
+        var epic = AddCard(EpicType, deleted: true);
+        AddCard(epicId: epic.Id, points: 4);
+
+        var rollups = await RollupsAsync();
+
+        Assert.Equal(1, rollups[0].ItemCount);
+        Assert.False(rollups.ContainsKey(epic.Id));
     }
 
     [Fact]
@@ -187,7 +220,7 @@ public class ContainerRollupTests : IDisposable
         AddCard(MilestoneType, epicId: epic.Id, points: 100);
         AddCard(CustomContainerType, points: 100);
 
-        var rollups = await Repo().GetEpicRollupsAsync(ProjectId);
+        var rollups = await RollupsAsync();
 
         Assert.Equal(1, rollups[epic.Id].ItemCount);
         Assert.Equal(5, rollups[epic.Id].TotalPoints);
@@ -195,17 +228,15 @@ public class ContainerRollupTests : IDisposable
     }
 
     [Fact]
-    public async Task Tasks_count_as_work_even_though_they_can_hold_subtasks()
+    public async Task Tasks_count_as_work()
     {
-        // The shipped bug, from both ends. The built-in Task sets CanContainChildren so it can host
-        // subtasks; gating on that flag made every task a "container", so a project with 100 tasks
-        // reported 100 epics - and the same predicate, inverted, excluded every task from the
-        // roll-ups, so epic progress counted only bugs and stories.
+        // A shipped bug: when Task could hold subtasks, gating on "may hold children" made every
+        // task a container, and excluded every task from the roll-ups.
         var epic = AddCard(EpicType);
         AddCard(TaskType, epicId: epic.Id, points: 5, done: true);
         AddCard(TaskType, epicId: epic.Id, points: 3);
 
-        var rollups = await Repo().GetEpicRollupsAsync(ProjectId);
+        var rollups = await RollupsAsync();
 
         Assert.Equal(2, rollups[epic.Id].ItemCount);
         Assert.Equal(8, rollups[epic.Id].TotalPoints);
@@ -222,7 +253,7 @@ public class ContainerRollupTests : IDisposable
         var initiative = AddCard(CustomContainerType);
         AddCard(epicId: initiative.Id, points: 7, done: true);
 
-        var rollup = (await Repo().GetEpicRollupsAsync(ProjectId))[initiative.Id];
+        var rollup = (await RollupsAsync())[initiative.Id];
 
         Assert.Equal(1, rollup.ItemCount);
         Assert.Equal(7, rollup.DonePoints);

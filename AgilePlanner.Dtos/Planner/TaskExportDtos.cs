@@ -199,6 +199,12 @@ namespace AgilePlanner.Dtos.Planner
         public string? Sprint { get; set; }
 
         public List<ExportCommentDto> Comments { get; set; } = new();
+
+        /// <summary>
+        /// The card's checklist, in order. Full mode only.
+        /// </summary>
+        public List<ExportChecklistItemDto> Checklist { get; set; } = new();
+
         public List<ExportLinkDto> Links { get; set; } = new();
         public List<ExportResourceDto> Resources { get; set; } = new();
 
@@ -214,6 +220,12 @@ namespace AgilePlanner.Dtos.Planner
         public string? Author { get; set; }
         public DateTime? CreatedAt { get; set; }
         public string Body { get; set; } = string.Empty;
+    }
+
+    public class ExportChecklistItemDto
+    {
+        public string Title { get; set; } = string.Empty;
+        public bool Done { get; set; }
     }
 
     public class ExportLinkDto

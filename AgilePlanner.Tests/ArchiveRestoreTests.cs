@@ -28,27 +28,30 @@ public class ArchiveRestoreTests : IDisposable
     public ArchiveRestoreTests()
     {
         _db.CardTypeDefinitions.AddRange(
-            Type(TaskType, "Task", CardTypeKind.WorkItem, canContain: true),
-            Type(EpicType, "Epic", CardTypeKind.Container, canContain: true),
-            Type(MilestoneType, "Milestone", CardTypeKind.Marker, canContain: false),
-            Type(SubtaskType, "Subtask", CardTypeKind.WorkItem, canContain: false));
+            Type(TaskType, "Task", CardTypeKind.WorkItem),
+            Type(EpicType, "Epic", CardTypeKind.Container),
+            Type(MilestoneType, "Milestone", CardTypeKind.Marker),
+            Type(SubtaskType, "Subtask", CardTypeKind.WorkItem));
         _db.SaveChanges();
     }
 
     public void Dispose() => _db.Dispose();
 
     /// <summary>
-    /// Mirrors the seed: Task can hold subtasks yet its KIND is WorkItem.
+    /// Mirrors the seed: work on the work level, a container above it, a marker on none.
     /// </summary>
-    private static CardTypeDefinition Type(long id, string name, CardTypeKind kind, bool canContain) => new()
+    private static CardTypeDefinition Type(long id, string name, CardTypeKind kind) => new()
     {
         Id = id,
         Name = name,
         Color = "#888888",
-        Kind = kind,
-        CanContainChildren = canContain,
+        LevelId = kind switch
+        {
+            CardTypeKind.WorkItem => HierarchyLevel.WorkId,
+            CardTypeKind.Container => BuiltInHierarchyLevels.EpicId,
+            _ => null,
+        },
         TimelineMarker = kind == CardTypeKind.Marker,
-        Schedulable = kind == CardTypeKind.WorkItem,
     };
 
     private Card AddCard(
@@ -68,8 +71,7 @@ public class ArchiveRestoreTests : IDisposable
             IsDeleted = deleted,
             CompletedAt = closed ? new DateTime(2026, 3, 3, 0, 0, 0, DateTimeKind.Utc) : null,
             State = closed ? "Closed" : "New",
-            EpicId = epicId,
-            ParentId = parentId,
+            ParentId = parentId ?? epicId,
             SprintId = sprintId,
             ColumnId = columnId,
             Title = "card",
@@ -106,16 +108,18 @@ public class ArchiveRestoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Closed_work_means_completed_non_container_non_subtask()
+    public async Task Closed_work_means_completed_work_wherever_it_sits()
     {
         var closed = AddCard(closed: true);
         AddCard(); // open
         AddCard(closed: true, deleted: true); // closed AND deleted belongs to the deleted tab
-        AddCard(EpicType, closed: true); // a container is not "work"
+        var epic = AddCard(EpicType, closed: true); // a container is not "work"
         AddCard(MilestoneType, closed: true); // nor is a marker
-        AddCard(SubtaskType, closed: true, parentId: closed.Id); // rolls up to its parent
+        var inEpic = AddCard(closed: true, parentId: epic.Id); // work in a container is still work
 
-        Assert.Equal([closed.Id], (await Repo().GetClosedByProjectAsync(ProjectId)).Select(c => c.Id));
+        Assert.Equal(
+            new[] { closed.Id, inEpic.Id }.Order(),
+            (await Repo().GetClosedByProjectAsync(ProjectId)).Select(c => c.Id).Order());
     }
 
     [Fact]

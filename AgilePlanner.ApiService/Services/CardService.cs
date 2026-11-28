@@ -20,6 +20,7 @@ namespace AgilePlanner.ApiService.Services;
 public class CardService(
     ICardRepository _cardRepository,
     ICommentRepository _commentRepository,
+    IChecklistRepository _checklistRepository,
     IColumnRepository _columnRepository,
     IUserRepository _userRepository,
     IMembershipRepository _membershipRepository,
@@ -28,6 +29,7 @@ public class CardService(
     ProjectGraphCache _projectGraph,
     ICardLinkRepository _cardLinkRepository,
     ICardTypeCatalog _cardTypes,
+    CardParents _parents,
     AuditReader _audit,
     CardChanges _changes,
     PlannerTransaction _transaction,
@@ -36,26 +38,6 @@ public class CardService(
     IMapper _mapper,
     ILogger<CardService> _logger) : ICardService
 {
-    /// <summary>
-    /// A card's epic must be an Epic-type card in the same project; otherwise dropped.
-    /// Epics themselves can't be nested inside other epics, and ProgramEpics never belong to
-    /// project epics. Milestones MAY link to an epic (a marker for that epic's work).
-    /// </summary>
-    private async Task<long?> ValidateEpicAsync(long projectId, CardType? cardType, long? epicId)
-    {
-        if (epicId is null || cardType is CardType.Epic or CardType.ProgramEpic)
-        {
-            return null;
-        }
-        var epic = await _cardRepository.GetByIdAsync(epicId.Value);
-        if (epic is null || epic.ProjectId != projectId || epic.BuiltInType != CardType.Epic)
-        {
-            _logger.LogWarning("Ignored epic {EpicId}: not an epic in project {ProjectId}", epicId, projectId);
-            return null;
-        }
-        return epicId;
-    }
-
     /// <summary>
     /// Drops whichever of a card's board, column, lane and sprint is not there, as an epic that
     /// does not fit is dropped.
@@ -83,89 +65,99 @@ public class CardService(
     }
 
     /// <summary>
-    /// Program planning rules (see Specs/Programs.md), enforced FORWARD-ONLY: they apply to
-    /// the card being created/edited, never retroactively to untouched cards. Mutates the
-    /// card (date defaulting, milestone date mirroring, clearing inapplicable ProgramEpicId)
-    /// and throws <see cref="ApiErrorException"/> on violations, which the API answers with a
-    /// coded 400.
-    /// Parenting to a Program Epic is OPTIONAL - the schedule constraints (date defaulting
-    /// and containment) apply only when a parent is set.
+    /// The rules a card's type sets wherever it is (see Specs/CardHierarchy.md): where it may be
+    /// created, and that a marker has one date. Throws <see cref="ApiErrorException"/>, which the
+    /// API answers with a coded 400.
     /// </summary>
-    private async Task ValidateProgramRulesAsync(Card card)
+    private async Task ApplyTypeRulesAsync(Card card)
     {
         var all = await _projectGraph.GetAsync();
-        if (!all.TryGetValue(card.ProjectId, out var project))
+        var info = await _cardTypes.ResolveAsync(card.CardTypeId);
+        if (all.TryGetValue(card.ProjectId, out var project))
         {
-            return;
-        }
-        var isProgram = project.Type == ProjectType.Program;
-        var parent = project.ParentProjectId is long pid && all.TryGetValue(pid, out var p) ? p : null;
-        var parentIsProgram = parent?.Type == ProjectType.Program;
-
-        // Type gating: programs plan ONLY program-level types; ProgramEpics exist only in
-        // programs. Milestones are timeline markers available everywhere. (A custom type has a
-        // null BuiltInType, so it is neither - rejected in a program, unconstrained elsewhere.)
-        if (isProgram && card.BuiltInType is not (CardType.ProgramEpic or CardType.Milestone))
-        {
-            throw new ApiErrorException(CardErrors.ProgramTypesOnly());
-        }
-        if (!isProgram && card.BuiltInType == CardType.ProgramEpic)
-        {
-            throw new ApiErrorException(CardErrors.ProgramEpicOutsideProgram());
+            var inProgram = project.Type == ProjectType.Program;
+            if (inProgram && info.Scope == CardTypeScope.Project)
+            {
+                throw new ApiErrorException(CardErrors.TypeNotInPrograms(info.Name));
+            }
+            if (!inProgram && info.Scope == CardTypeScope.Program)
+            {
+                throw new ApiErrorException(CardErrors.TypeOnlyInPrograms(info.Name));
+            }
         }
 
-        // Milestones are a single date: mirror whichever bound was provided onto both.
-        if (card.BuiltInType == CardType.Milestone)
+        // A marker is a single date: mirror whichever bound was provided onto both.
+        if (info.TimelineMarker)
         {
             var date = card.StartDate ?? card.DueDate;
             card.StartDate = date;
             card.DueDate = date;
-            card.ProgramEpicId = null;
-            return;
-        }
-
-        // Who MAY parent to a ProgramEpic in the PARENT program: Epics of a parented project,
-        // and ProgramEpics of a parented program. Parenting is optional; everything else
-        // never carries one.
-        var mayHaveProgramParent = parentIsProgram &&
-            ((card.BuiltInType == CardType.Epic && !isProgram) || (card.BuiltInType == CardType.ProgramEpic && isProgram));
-
-        if (!mayHaveProgramParent)
-        {
-            card.ProgramEpicId = null;
-            return;
-        }
-        if (card.ProgramEpicId is not long programEpicId)
-        {
-            return;
-        }
-
-        var programEpic = await _cardRepository.GetByIdAsync(programEpicId);
-        if (programEpic is null || programEpic.BuiltInType != CardType.ProgramEpic || programEpic.ProjectId != parent!.Id)
-        {
-            throw new ApiErrorException(CardErrors.ParentProgramEpicElsewhere(parent!.Name));
-        }
-
-        // Dates: default from the parent Program Epic, then containment within its range.
-        card.StartDate ??= programEpic.StartDate;
-        card.DueDate ??= programEpic.DueDate;
-        if (ProgramPlanning.OutsideRange(programEpic.StartDate, programEpic.DueDate, card.StartDate, card.DueDate))
-        {
-            throw new ApiErrorException(CardErrors.OutsideProgramEpicDates(programEpic.StartDate, programEpic.DueDate));
         }
     }
 
     /// <summary>
-    /// Blocks date changes on a ProgramEpic that would strand child items (epics of child
-    /// projects / Program Epics of child programs) outside its new range.
+    /// Puts the card under the parent asked for, or under none, by the one rule
+    /// (<see cref="CardParents"/>). An illegal pair is refused with its reason.
     /// </summary>
-    private async Task ValidateNoStrandedChildrenAsync(Card card)
+    /// <param name="card">The card, with its project and type already set.</param>
+    /// <param name="requested">The parent asked for, or null for none.</param>
+    /// <param name="refuseGone">
+    /// Whether a parent that is not there is refused. A whole-card save drops it instead, as a
+    /// missing column is dropped (<see cref="DropMissingPlacementAsync"/>): the person did not
+    /// choose for it to go while their editor was open. A request that only sets the parent is
+    /// refused, since its whole point was that parent.
+    /// </param>
+    /// <param name="enforceDates">
+    /// Whether the card's dates must fall inside a parent that holds its children to its dates.
+    /// Assigning a parent alone fills dates in but moves none, forward-only: the next reschedule
+    /// has to land inside.
+    /// </param>
+    private async Task ApplyParentAsync(Card card, long? requested, bool refuseGone, bool enforceDates)
     {
-        if (card.BuiltInType != CardType.ProgramEpic || card.Id == 0)
+        // A parent the card already has is kept as it is, forward-only: a container whose allowed
+        // children changed since keeps what it holds, and the card can still be saved.
+        var check = requested is long kept && kept == card.ParentId && card.Id != 0
+            ? await _cardRepository.GetByIdAsync(kept) is { } current
+                ? new ParentCheck(current, null, false)
+                : ParentCheck.NotThere
+            : await _parents.CheckAsync(card, requested);
+        if (check.Gone)
+        {
+            if (refuseGone)
+            {
+                throw new ApiErrorException(CardErrors.ParentNotFound());
+            }
+            _logger.LogWarning("Dropped parent {ParentId} of card {CardId}: it is no longer there", requested, card.Id);
+        }
+        if (check.Refusal is { } refusal)
+        {
+            throw new ApiErrorException(refusal);
+        }
+        card.ParentId = check.Parent?.Id;
+
+        if (check.Parent is not { } parent || !(await _cardTypes.ResolveAsync(parent.CardTypeId)).ChildrenWithinDates)
         {
             return;
         }
-        var children = await _cardRepository.GetByProgramEpicAsync(card.Id);
+        card.StartDate ??= parent.StartDate;
+        card.DueDate ??= parent.DueDate;
+        if (enforceDates && ProgramPlanning.OutsideRange(parent.StartDate, parent.DueDate, card.StartDate, card.DueDate))
+        {
+            throw new ApiErrorException(CardErrors.OutsideParentDates(parent.Title, parent.StartDate, parent.DueDate));
+        }
+    }
+
+    /// <summary>
+    /// Blocks date changes on a container that holds its children to its dates, when they would
+    /// strand a child outside the new range.
+    /// </summary>
+    private async Task ValidateNoStrandedChildrenAsync(Card card)
+    {
+        if (card.Id == 0 || !(await _cardTypes.ResolveAsync(card.CardTypeId)).ChildrenWithinDates)
+        {
+            return;
+        }
+        var children = await _cardRepository.GetByParentAsync(card.Id);
         var stranded = children
             .Where(c => ProgramPlanning.OutsideRange(card.StartDate, card.DueDate, c.StartDate, c.DueDate))
             .ToList();
@@ -252,13 +244,12 @@ public class CardService(
     public Task<long?> GetProjectIdAsync(long cardId) => _cardRepository.GetProjectIdAsync(cardId);
 
     /// <summary>
-    /// The card's project id and built-in type only - same scalar-lookup rule as above.
-    /// The type is null for a custom type (never an epic-like program item).
+    /// The card's project id and the kind of its type only - same scalar-lookup rule as above.
     /// </summary>
-    public async Task<(long ProjectId, CardType? BuiltInType)?> GetProjectAndTypeAsync(long cardId)
+    public async Task<(long ProjectId, CardTypeKind Kind)?> GetProjectAndKindAsync(long cardId)
     {
         var card = await _cardRepository.GetByIdAsync(cardId);
-        return card is null ? null : (card.ProjectId, card.BuiltInType);
+        return card is null ? null : (card.ProjectId, (await _cardTypes.ResolveAsync(card.CardTypeId)).Kind);
     }
 
     public async Task<CardDto?> GetDtoAsync(long id)
@@ -353,20 +344,11 @@ public class CardService(
         card.ColumnId = null;
         card.SwimlaneId = null;
 
-        // Its container may have been deleted while it was away. Reviving a reference to something
-        // that is gone would leave a card whose epic cannot be opened.
-        if (card.EpicId is long epicId && await _cardRepository.GetByIdAsync(epicId) is null)
-        {
-            card.EpicId = null;
-        }
-        if (card.ParentId is long parentId && await _cardRepository.GetByIdAsync(parentId) is null)
-        {
-            card.ParentId = null;
-        }
-        if (card.ProgramEpicId is long programEpicId && await _cardRepository.GetByIdAsync(programEpicId) is null)
-        {
-            card.ProgramEpicId = null;
-        }
+        // Its container may have gone while it was away, or no longer be one it may sit under (a
+        // subtask's task, now that work holds no cards). Reviving either would leave a card under
+        // something that cannot hold it, so the parent is checked as any new one is.
+        var parentCheck = await _parents.CheckAsync(card, card.ParentId);
+        card.ParentId = parentCheck.Parent?.Id;
 
         // Everything else is left exactly as it was - CompletedAt included. A restored card that was
         // closed is still closed; restore undoes the deletion, not the work.
@@ -383,25 +365,16 @@ public class CardService(
     {
         var all = await _cardRepository.GetByProjectAsync(projectId);
 
-        // Container KIND, not the CanContainChildren flag. That flag means "may hold children", and
-        // the built-in Task sets it because tasks host subtasks - so testing it made every task an
-        // epic, and a project with 100 tasks reported 100 epics. Kind is the question being asked:
-        // is this a bucket that groups work, or work itself?
-        //
-        // Still not the built-in Epic enum, which is the original bug: a project's custom container
-        // types ("Initiative", "Workstream") group work and roll up completion exactly like epics,
-        // and belong here by construction. Markers are a different kind and fall out for free.
-        var containers = new List<Card>();
+        // Every container of the project, on any level and of any type, built-in or the project's
+        // own: what makes a card one is the level its type sits on.
+        var kinds = new List<(Card Card, CardTypeKind Kind)>();
         foreach (var card in all)
         {
-            var info = await _cardTypes.ResolveAsync(card.CardTypeId);
-            if (info.Kind == CardTypeKind.Container)
-            {
-                containers.Add(card);
-            }
+            kinds.Add((card, (await _cardTypes.ResolveAsync(card.CardTypeId)).Kind));
         }
+        var containers = kinds.Where(k => k.Kind == CardTypeKind.Container).Select(k => k.Card).ToList();
 
-        var rollups = await _cardRepository.GetEpicRollupsAsync(projectId);
+        var rollups = ContainerProgress.Of(kinds);
         var epics = await EnrichAsync(containers);
         foreach (var epic in epics)
         {
@@ -412,7 +385,7 @@ public class CardService(
             epic.DonePoints = rollup.DonePoints;
         }
 
-        // Key 0 is the no-epic bucket from that same grouping.
+        // Key 0 is the work under no container, from that same count.
         var unassigned = rollups.TryGetValue(0, out var none) ? none : ContainerCounts.Empty;
 
         return new EpicsResultDto
@@ -488,8 +461,6 @@ public class CardService(
         newCard.CreatedByName = createdBy;
         await DropMissingPlacementAsync(newCard);
         newCard.AssignedUserId = await ValidateAssigneeAsync(newCard.ProjectId, newCard.AssignedUserId);
-        newCard.EpicId = await ValidateEpicAsync(newCard.ProjectId, newCard.BuiltInType, newCard.EpicId);
-        newCard.ParentId = await ValidateParentAsync(newCard.ProjectId, newCard.CardTypeId, newCard.Id, newCard.ParentId);
         newCard.Tags = CardTags.Normalize(newCard.Tags);
         newCard.StartDate = Timestamps.ToUtc(newCard.StartDate);
         newCard.DueDate = Timestamps.ToUtc(newCard.DueDate);
@@ -498,7 +469,9 @@ public class CardService(
         {
             newCard.SprintId = null;
         }
-        await ValidateProgramRulesAsync(newCard);
+        await ApplyTypeRulesAsync(newCard);
+        await ApplyParentAsync(newCard, cardDto.ParentId ?? cardDto.EpicId ?? cardDto.ProgramEpicId,
+            refuseGone: false, enforceDates: true);
 
         // A card added straight to a column starts in that column's state; otherwise "New".
         var (mappedState, boardId) = await ResolveColumnAsync(newCard.ColumnId);
@@ -546,9 +519,8 @@ public class CardService(
         card.DueDate = Timestamps.ToUtc(dto.DueDate);
         card.Color = dto.Color;
         card.Tags = CardTags.Normalize(dto.Tags);
-        card.EpicId = await ValidateEpicAsync(card.ProjectId, card.BuiltInType, dto.EpicId);
-        card.ProgramEpicId = dto.ProgramEpicId;
-        await ValidateProgramRulesAsync(card);
+        await ApplyTypeRulesAsync(card);
+        await ApplyParentAsync(card, dto.ParentId ?? dto.EpicId ?? dto.ProgramEpicId, refuseGone: false, enforceDates: true);
         await ValidateNoStrandedChildrenAsync(card);
         card.AssignedUserId = await ValidateAssigneeAsync(card.ProjectId, dto.AssignedUserId);
         // CreatedByName is deliberately absent. Who raised an item is a fact about the past, and an
@@ -719,10 +691,11 @@ public class CardService(
     {
         card.StartDate = Timestamps.ToUtc(dto.StartDate);
         card.DueDate = Timestamps.ToUtc(dto.DueDate);
-        // Timeline drags obey the program date rules: milestones stay single-date, parented
-        // epics stay inside their Program Epic, and a Program Epic can't shrink below its
+        // Timeline drags obey the date rules: a marker stays single-date, a card stays inside a
+        // parent that holds its children to its dates, and such a parent can't shrink below its
         // children.
-        await ValidateProgramRulesAsync(card);
+        await ApplyTypeRulesAsync(card);
+        await ApplyParentAsync(card, card.ParentId, refuseGone: false, enforceDates: true);
         await ValidateNoStrandedChildrenAsync(card);
         return true;
     });
@@ -773,44 +746,7 @@ public class CardService(
     });
 
     /// <summary>
-    /// Epic-board move: change ONLY the card's epic membership; every other field is preserved.
-    /// </summary>
-    public Task<CardDto?> AssignToEpicAsync(long id, long? epicId) => ChangeAsync(id, async card =>
-    {
-        // Either epic may close or reopen: the set of children changed on both sides.
-        card.EpicId = await ValidateEpicAsync(card.ProjectId, card.BuiltInType, epicId);
-        return true;
-    });
-
-    /// <summary>
-    /// Validates a subtask parent for the create path: the parent must be a same-project
-    /// schedulable container the child may sit under (see <see cref="CardHierarchy"/>). Invalid
-    /// parents are dropped (null), mirroring <see cref="ValidateEpicAsync"/>.
-    /// </summary>
-    private async Task<long?> ValidateParentAsync(long projectId, long childTypeId, long childId, long? parentId)
-    {
-        if (parentId is null || parentId == childId)
-        {
-            return null;
-        }
-        var parent = await _cardRepository.GetByIdAsync(parentId.Value);
-        if (parent is null || parent.ProjectId != projectId ||
-            !CardHierarchy.CanParent(await _cardTypes.ResolveAsync(childTypeId), await _cardTypes.ResolveAsync(parent.CardTypeId)))
-        {
-            _logger.LogWarning("Ignored parent {ParentId}: not a valid subtask parent in project {ProjectId}", parentId, projectId);
-            return null;
-        }
-        return parentId;
-    }
-
-    /// <summary>
-    /// A card's subtasks (its ParentId children).
-    /// </summary>
-    public async Task<IReadOnlyList<CardDto>> GetByParentAsync(long parentId)
-        => await EnrichAsync(await _cardRepository.GetByParentAsync(parentId));
-
-    /// <summary>
-    /// Sets ONLY a card's workflow state (used to check a subtask off) - no full-replace,
+    /// Sets ONLY a card's workflow state - no full-replace,
     /// so nothing else is touched.
     /// </summary>
     public Task<CardDto?> SetStateAsync(long id, string state) => ChangeAsync(id, card =>
@@ -819,67 +755,13 @@ public class CardService(
     });
 
     /// <summary>
-    /// Sets ONLY a card's subtask parent (or clears it). Throws (-> 400) on an illegal pairing so
-    /// the caller gets a clear reason, rather than silently dropping like the create path.
+    /// Sets ONLY a card's parent, or clears it. Refuses an illegal pairing, or a parent that is no
+    /// longer there, so the caller gets a clear reason. Dates are filled in from a parent that
+    /// holds its children to its dates, but none are moved (forward-only).
     /// </summary>
     public Task<CardDto?> AssignToParentAsync(long id, long? parentId) => ChangeAsync(id, async card =>
     {
-        if (parentId is null)
-        {
-            card.ParentId = null;
-        }
-        else
-        {
-            if (parentId == id)
-            {
-                throw new ApiErrorException(CardErrors.OwnParent());
-            }
-            var parent = await _cardRepository.GetByIdAsync(parentId.Value);
-            if (parent is null || parent.ProjectId != card.ProjectId)
-            {
-                throw new ApiErrorException(CardErrors.ParentInAnotherProject());
-            }
-            var childInfo = await _cardTypes.ResolveAsync(card.CardTypeId);
-            var parentInfo = await _cardTypes.ResolveAsync(parent.CardTypeId);
-            if (!CardHierarchy.CanParent(childInfo, parentInfo))
-            {
-                throw new ApiErrorException(CardErrors.CannotParent(childInfo.Name, parentInfo.Name));
-            }
-            card.ParentId = parentId;
-        }
-        return true;
-    });
-
-    /// <summary>
-    /// Program-timeline assignment: change ONLY the card's Program Epic parent (bulk-assign
-    /// workflow). The target must be a Program Epic of the card's project's parent program.
-    /// Undated epics inherit the parent's window; existing dates are left alone even when
-    /// outside it (forward-only - the next reschedule must land inside the range, and the
-    /// outlier is obvious on the timeline).
-    /// </summary>
-    public Task<CardDto?> AssignToProgramEpicAsync(long id, long? programEpicId) => ChangeAsync(id, async card =>
-    {
-        if (card.BuiltInType is not (CardType.Epic or CardType.ProgramEpic))
-        {
-            throw new ApiErrorException(CardErrors.OnlyEpicsJoinProgramEpics());
-        }
-
-        if (programEpicId is long peId)
-        {
-            var all = await _projectGraph.GetAsync();
-            var parent = all.TryGetValue(card.ProjectId, out var project) &&
-                project.ParentProjectId is long pid && all.TryGetValue(pid, out var p) &&
-                p.Type == ProjectType.Program ? p : null;
-            var programEpic = parent is null ? null : await _cardRepository.GetByIdAsync(peId);
-            if (programEpic is null || programEpic.BuiltInType != CardType.ProgramEpic || programEpic.ProjectId != parent!.Id)
-            {
-                throw new ApiErrorException(CardErrors.ProgramEpicOutsideParentProgram());
-            }
-            card.StartDate ??= programEpic.StartDate;
-            card.DueDate ??= programEpic.DueDate;
-        }
-
-        card.ProgramEpicId = programEpicId;
+        await ApplyParentAsync(card, parentId, refuseGone: true, enforceDates: false);
         return true;
     });
 
@@ -897,13 +779,9 @@ public class CardService(
             return false;
         }
 
-        // Subtasks can't outlive their parent (they'd be invisible orphans - non-schedulable
-        // with a dangling ParentId), so remove them first, honoring the project's archive setting.
-        foreach (var child in await _cardRepository.GetByParentAsync(id))
-        {
-            await RemoveAsync(child.Id);
-        }
-
+        // What belongs to the card goes with it: its checklist, through the database when the card
+        // is removed outright, and kept for a restore when it is archived. Cards under it are
+        // not its belongings, so they stay.
         var before = CardFacts.Of(card);
         var all = await _projectGraph.GetAsync();
         if (ProjectHierarchy.ResolveArchiveDeletedCards(card.ProjectId, all))
@@ -938,17 +816,15 @@ public class CardService(
             return dtos;
         }
 
-        var counts = await _commentRepository.CountByCardsAsync(dtos.Select(d => d.Id).ToList());
+        var cardIds = dtos.Select(d => d.Id).ToList();
+        var counts = await _commentRepository.CountByCardsAsync(cardIds);
+        var checklists = await _checklistRepository.CountByCardsAsync(cardIds);
 
-        // Project keys (for "AGP-42"-style refs) and epic titles.
+        // Project keys (for "AGP-42"-style refs) and parent titles.
         var projectIds = cards.Select(c => c.ProjectId).Distinct().ToList();
         var keyByProject = (await _projectRepository.GetByIdsAsync(projectIds)).ToDictionary(p => p.Id, p => p.Key);
-        // Related cards to enrich from: epic, program-epic, and subtask parents.
-        var epicIds = cards.Where(c => c.EpicId.HasValue).Select(c => c.EpicId!.Value)
-            .Concat(cards.Where(c => c.ProgramEpicId.HasValue).Select(c => c.ProgramEpicId!.Value))
-            .Concat(cards.Where(c => c.ParentId.HasValue).Select(c => c.ParentId!.Value))
-            .Distinct().ToList();
-        var epicsById = (await _cardRepository.GetByIdsAsync(epicIds)).ToDictionary(e => e.Id);
+        var parentIds = cards.Where(c => c.ParentId.HasValue).Select(c => c.ParentId!.Value).Distinct().ToList();
+        var parentsById = (await _cardRepository.GetByIdsAsync(parentIds)).ToDictionary(e => e.Id);
 
         var assigneeIds = cards.Where(c => c.AssignedUserId.HasValue)
                                .Select(c => c.AssignedUserId!.Value)
@@ -965,28 +841,40 @@ public class CardService(
         foreach (var dto in dtos)
         {
             dto.CommentCount = counts.TryGetValue(dto.Id, out var n) ? n : 0;
+            var checklist = checklists.GetValueOrDefault(dto.Id);
+            dto.ChecklistDone = checklist.Done;
+            dto.ChecklistTotal = checklist.Total;
             dto.ProjectKey = keyByProject.GetValueOrDefault(dto.ProjectId, "");
             // Resolved type: display (name/color) plus the capabilities the client gates behavior
             // on, so a custom type renders and behaves correctly without the client knowing its id.
             var info = await _cardTypes.ResolveAsync(dto.Type);
             dto.TypeName = info.Name;
+            dto.TypeNameKey = info.NameKey;
             dto.TypeColor = info.Color;
             dto.Schedulable = info.Schedulable;
             dto.TimelineMarker = info.TimelineMarker;
             dto.CanContainChildren = info.CanContainChildren;
-            if (dto.ParentId.HasValue && epicsById.TryGetValue(dto.ParentId.Value, out var parent))
+            dto.LevelRank = info.Level;
+            dto.LevelName = info.LevelName;
+            dto.Plannable = info.Plannable;
+            // The parent, and the two older names for it, which say nothing about its type: EpicId is
+            // a parent in the same project, ProgramEpicId one in the parent program. A parent that
+            // is archived is no parent, as it is everywhere else.
+            if (dto.ParentId.HasValue && parentsById.TryGetValue(dto.ParentId.Value, out var parent))
             {
                 dto.ParentTitle = parent.Title;
-            }
-            if (dto.EpicId.HasValue && epicsById.TryGetValue(dto.EpicId.Value, out var epic))
-            {
-                dto.EpicTitle = epic.Title;
-                // The epic's own color, else its type's, so the tag never needs a default of its own.
-                dto.EpicColor = epic.Color ?? (await _cardTypes.ResolveAsync(epic.CardTypeId)).Color;
-            }
-            if (dto.ProgramEpicId.HasValue && epicsById.TryGetValue(dto.ProgramEpicId.Value, out var programEpic))
-            {
-                dto.ProgramEpicTitle = programEpic.Title;
+                if (parent.ProjectId == dto.ProjectId)
+                {
+                    dto.EpicId = parent.Id;
+                    dto.EpicTitle = parent.Title;
+                    // The parent's own color, else its type's, so the tag never needs a default of its own.
+                    dto.EpicColor = parent.Color ?? (await _cardTypes.ResolveAsync(parent.CardTypeId)).Color;
+                }
+                else
+                {
+                    dto.ProgramEpicId = parent.Id;
+                    dto.ProgramEpicTitle = parent.Title;
+                }
             }
             if (dto.AssignedUserId.HasValue && names.TryGetValue(dto.AssignedUserId.Value, out var name))
             {

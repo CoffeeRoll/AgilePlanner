@@ -20,14 +20,16 @@ export enum CardType {
 }
 
 /**
- * A card type and its capabilities (from GET projects/{id}/card-types). Built-ins today; custom
- * types arrive later. Behavior should be gated by these flags rather than by checking a specific
- * `CardType` - that's the whole point of the card-types refactor (see Specs/CardTypes.md).
+ * A card type and what it does (from GET projects/{id}/card-types): the built-ins and the project's
+ * custom types. Behavior should be gated by these rather than by checking a specific `CardType`
+ * (see Specs/CardHierarchy.md).
  */
 export interface CardTypeDefinitionDto {
   /** Matches CardDto.type. */
   type: CardType;
   name: string;
+  /** The translation key a seeded type is shown by until renamed; null otherwise. */
+  nameKey?: string | null;
   /** Chip color (hex). */
   color: string;
   /** "WorkItem" | "Container" | "Marker". */
@@ -37,7 +39,39 @@ export interface CardTypeDefinitionDto {
   timelineMarker: boolean;
   canContainChildren: boolean;
   rollUpCompletion: boolean;
+  /** The rank of the level it sits on: 0 for work, higher for containers. Null for a marker. */
   level: number | null;
+  /** A card of this type cannot close while any line of its checklist is open. */
+  checklistBlocksClose: boolean;
+  /** The level it sits on, and its name. Null for a marker. */
+  levelId?: number | null;
+  levelName?: string | null;
+  levelNameKey?: string | null;
+  /** Where a card of the type can be created. */
+  scope: "Project" | "Program" | "Both";
+  /** A container that can be planned into a sprint, committing the work under it. */
+  plannable: boolean;
+  /** Its children's dates default from its own and must fall inside them. */
+  childrenWithinDates: boolean;
+  /** The types it may hold; empty for any type on a lower level. */
+  allowedChildTypeIds: number[];
+  /** Cannot be chosen for a new card; cards that have it keep it. */
+  isRetired: boolean;
+  /** Hidden from this project's pickers, by it or a project above it. */
+  isHidden?: boolean;
+  /** Hidden by this project itself, so it can show it again here. */
+  hiddenHere?: boolean;
+  /** The project that defined a custom type; null for a built-in. */
+  projectId?: number | null;
+}
+
+/** One level of the card hierarchy (GET card-levels). Rank 0 is work. */
+export interface HierarchyLevelDto {
+  id: number;
+  name: string;
+  /** The translation key a seeded level is shown by until renamed; null otherwise. */
+  nameKey?: string | null;
+  rank: number;
 }
 
 /** Create/edit payload for a project's custom card type (project admins). On create the base
@@ -48,6 +82,17 @@ export interface UpsertCardTypeDto {
   color?: string | null;
   /** "WorkItem" | "Container" | "Marker" - used on create to preset capabilities. */
   kind?: "WorkItem" | "Container" | "Marker" | null;
+  /** The level it sits on; on create, null for the one its kind implies. */
+  levelId?: number | null;
+  /** Whether a card of the type must have its checklist done before it closes. */
+  checklistBlocksClose?: boolean | null;
+  scope?: "Project" | "Program" | "Both" | null;
+  plannable?: boolean | null;
+  rollUpCompletion?: boolean | null;
+  childrenWithinDates?: boolean | null;
+  /** The types a container may hold; empty for any lower level. */
+  allowedChildTypeIds?: number[] | null;
+  isRetired?: boolean | null;
 }
 
 export interface CardDto {
@@ -59,12 +104,14 @@ export interface CardDto {
   sprintId?: number | null;
   number: number;
   projectKey: string;
+  /** The parent when it is in the same project (an older name for parentId; says nothing of its type). */
   epicId?: number | null;
   epicTitle?: string | null;
   epicColor?: string | null;
-  /** Subtask parent (a Task in the same project), if this card is a subtask. */
+  /** The container the card sits in, in its project or the program above. */
   parentId?: number | null;
   parentTitle?: string | null;
+  /** The parent when it is in the program above (an older name for parentId). */
   programEpicId?: number | null;
   programEpicTitle?: string | null;
   color?: string | null;
@@ -77,6 +124,8 @@ export interface CardDto {
   type: CardType;
   /** The type's display name (enriched) - "Task", "Spike", ... */
   typeName: string;
+  /** The translation key a seeded type is shown by until renamed (enriched); show `typeName` when null. */
+  typeNameKey?: string | null;
   /** The type's chip color as a hex string (enriched). */
   typeColor: string;
   /** Type capabilities (enriched server-side). Gate behavior on these, not on `type`, so custom
@@ -84,6 +133,11 @@ export interface CardDto {
   schedulable: boolean;
   timelineMarker: boolean;
   canContainChildren: boolean;
+  /** The rank of the level the card's type sits on: 0 for work, higher for a container. Null for a marker. */
+  levelRank?: number | null;
+  levelName?: string | null;
+  /** A container that can be planned into a sprint. */
+  plannable: boolean;
   /** Workflow state name. Cards start in "New"; "Closed" means complete. */
   state: string;
   priority?: number | null;
@@ -107,6 +161,9 @@ export interface CardDto {
   assignedUserName?: string | null;
   assignedUserImageUrl?: string | null;
   commentCount: number;
+  /** How much of the card's checklist is done, out of how many items. Both 0 with no checklist. */
+  checklistDone: number;
+  checklistTotal: number;
   /** For a CONTAINER card (epic or custom container): how much work sits inside it. Enriched by
    * the epics endpoint only - 0 everywhere else. Direct members only, so a subtask counts toward
    * its parent rather than its parent's epic. See Specs/EpicsPage.md. */
@@ -163,6 +220,45 @@ export interface EpicsResultDto {
   unassignedDonePoints: number;
 }
 
+/** One piece of work in a container's plan. */
+export interface PlanItemDto {
+  id: number;
+  number: number;
+  /** "AGP-42". */
+  ref: string;
+  title: string;
+  storyPoints?: number | null;
+  sprintId?: number | null;
+  /** The sprint it is in now; null in the backlog. */
+  sprintName?: string | null;
+}
+
+/** What planning a container into a sprint (or the backlog) would do, or did. */
+export interface PlanPreviewDto {
+  containerId: number;
+  sprintId?: number | null;
+  /** Open work from the backlog or a sprint not started, which moves. */
+  moving: PlanItemDto[];
+  /** Open work in the running sprint, which stays. */
+  inRunningSprint: PlanItemDto[];
+  /** Closed work, which stays where it was done. */
+  closed: number;
+  /** Open work already there. */
+  alreadyThere: number;
+}
+
+/** One line of a card's checklist. */
+export interface ChecklistItemDto {
+  id: number;
+  cardId: number;
+  title: string;
+  isDone: boolean;
+  /** Order within the checklist, 0-based. */
+  position: number;
+  /** When it was ticked off; null while open. */
+  completedAt?: string | null;
+}
+
 export interface CardCommentDto {
   id: number;
   cardId: number;
@@ -178,7 +274,7 @@ export interface CreateCardDto {
   swimlaneId?: number | null;
   sprintId?: number | null;
   epicId?: number | null;
-  /** Subtask parent (a Task in the same project), when creating a subtask. */
+  /** The container the card sits in, in its project or the program above. */
   parentId?: number | null;
   /** Parent Program Epic (required for epics in a project under a program). */
   programEpicId?: number | null;
@@ -201,8 +297,11 @@ export interface UpdateCardDto {
   columnId?: number | null;
   swimlaneId?: number | null;
   sprintId?: number | null;
+  /** The card's parent: the container it sits in, in its project or the program above. */
+  parentId?: number | null;
+  /** Older name for the parent, read by the server only when parentId is absent. */
   epicId?: number | null;
-  /** Parent Program Epic (required for epics in a project under a program). */
+  /** Older name for a parent in the program above, read only when parentId and epicId are absent. */
   programEpicId?: number | null;
   color?: string | null;
   /** Free-form labels. Full-replace; null or omitted clears them. */

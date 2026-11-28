@@ -15,6 +15,10 @@
     "work": "Has open work",
     "empty": "Empty"
   },
+  "level": {
+    "label": "Level",
+    "any": "Any level"
+  },
   "sort": {
     "label": "Sort",
     "due": "Due date",
@@ -61,6 +65,9 @@
   "detail": {
     "notFound": "That epic couldn't be found.",
     "openCard": "Open card",
+    "partOf": "Part of",
+    "containers_one": "Inside it ({{count}})",
+    "containers_other": "Inside it ({{count}})",
     "percent": "{{value}}%",
     "doneOfPoints": "{{done}}/{{total}} pts done",
     "doneOfTasks": "{{done}}/{{total}} tasks done",

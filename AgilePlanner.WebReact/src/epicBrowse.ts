@@ -22,6 +22,8 @@ export interface EpicBrowseOptions {
   descending: boolean;
   /** The "overdue" quick filter from the health strip. */
   overdueOnly?: boolean;
+  /** One level of the hierarchy, by rank, or every level. */
+  level?: number | "any";
 }
 
 /** An epic is closed when it has a completion timestamp - the same signal the board and timeline
@@ -71,6 +73,7 @@ export function filterSortEpics(epics: CardDto[], o: EpicBrowseOptions): CardDto
     if (!matchesStatus(e, o.status)) return false;
     if (!matchesContents(e, o.contents)) return false;
     if (o.overdueOnly && !isEpicOverdue(e)) return false;
+    if (o.level != null && o.level !== "any" && e.levelRank !== o.level) return false;
     return true;
   };
 
@@ -105,6 +108,19 @@ function compareDates(a: number | null, b: number | null, willBeNegated: boolean
   if (a === null) return lastward;
   if (b === null) return -lastward;
   return a - b;
+}
+
+/**
+ * The levels the containers sit on, lowest first: what a level filter offers. One level, or
+ * none, needs no filter.
+ */
+export function containerLevels(epics: CardDto[]): number[] {
+  return [...new Set(epics.map((e) => e.levelRank).filter((r): r is number => r != null))].sort((a, b) => a - b);
+}
+
+/** The containers directly inside one, in the order the browse page lists them by default. */
+export function childContainers(epics: CardDto[], parentId: number): CardDto[] {
+  return epics.filter((e) => e.parentId === parentId).sort((a, b) => a.number - b.number);
 }
 
 /** Counts for the health strip. Computed from the full set, not the filtered one - the strip is how

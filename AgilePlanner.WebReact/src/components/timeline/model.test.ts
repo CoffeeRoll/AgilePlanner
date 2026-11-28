@@ -1,23 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { CardType, type ProgramChildDto, type ProgramTimelineItemDto } from "../../types";
-import { buildProgramTimeline, byStartDate, isOverdue, toTimelineItem } from "./model";
+import { buildProgramTimeline, byStartDate, isOverdue, nest, toTimelineItem } from "./model";
 
 const PROGRAM_ID = 8;
 
 let nextId = 1;
+/** An item as the server sends it: a milestone is a marker, an epic and a program epic are bars on
+ * their levels, and the older programEpicId names the parent when a test gives only that. */
 function item(overrides: Partial<ProgramTimelineItemDto>): ProgramTimelineItemDto {
+  const type = overrides.type ?? CardType.ProgramEpic;
   return {
     cardId: nextId++,
     projectId: PROGRAM_ID,
     projectKey: "APOL",
     number: nextId,
     title: "item",
-    type: CardType.ProgramEpic,
+    type,
     typeColor: "#5E35B1",
     doneTasks: 0,
     totalTasks: 0,
     completed: false,
+    timelineMarker: type === CardType.Milestone,
+    levelRank: type === CardType.Milestone ? null : type === CardType.Epic ? 2 : 3,
     ...overrides,
+    parentId: overrides.parentId ?? overrides.programEpicId ?? null,
   };
 }
 
@@ -132,5 +138,27 @@ describe("isOverdue", () => {
 
   it("undated items are never overdue", () => {
     expect(isOverdue(toTimelineItem(item({ type: CardType.Epic })), today)).toBe(false);
+  });
+});
+
+describe("nest", () => {
+  type Row = { id: number; parent?: number | null; container: boolean };
+  const rows: Row[] = [
+    { id: 1, container: true }, // epic
+    { id: 2, parent: 1, container: true }, // feature in it
+    { id: 3, parent: 2, container: false }, // story in the feature
+    { id: 4, parent: 1, container: false }, // story straight in the epic
+    { id: 5, container: false }, // in nothing
+    { id: 6, parent: 99, container: false }, // its container is not on the timeline
+  ];
+  const nested = nest(rows, (r) => r.id, (r) => r.parent, (r) => r.container);
+
+  it("puts each top container's tree under it, each row at its depth", () => {
+    expect(nested.groups.map((g) => g.root.id)).toEqual([1]);
+    expect(nested.groups[0].descendants.map((d) => [d.item.id, d.depth])).toEqual([[2, 1], [3, 2], [4, 1]]);
+  });
+
+  it("leaves work in no container on the timeline loose", () => {
+    expect(nested.loose.map((r) => r.id)).toEqual([5, 6]);
   });
 });

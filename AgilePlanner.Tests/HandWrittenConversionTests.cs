@@ -67,6 +67,7 @@ public class HandWrittenConversionTests
         ["CardService: EpicsResultDto"] = Assembled,
         ["CardService: QueryCardsResultDto"] = Assembled,
         ["CardSearchService: CardSearchResultDto"] = Assembled,
+        ["ContainerPlanning: PlanPreviewDto"] = Assembled,
         ["PartnerAppsController: PartnerAppsAdminDto"] = Assembled,
         ["PluginAssetsController: PluginTranslationsDto"] = Assembled,
         ["PluginInstallController: AvailablePluginsDto"] = Assembled,
@@ -106,6 +107,7 @@ public class HandWrittenConversionTests
         ["TaskExportService: ExportOriginDto"] = ExportDocument,
         ["TaskExportService: ExportWorkflowStateDto"] = ExportDocument,
         ["TaskImportService: ExportDefinitionsDto"] = ExportDocument,
+        ["TaskImportService: ExportChecklistItemDto"] = ExportDocument,
 
         ["SearchValueSuggester: SearchValueDto"] = Suggestion,
 

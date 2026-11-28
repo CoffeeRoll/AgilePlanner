@@ -93,6 +93,12 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<CardTypeDefinition> CardTypeDefinitions { get; set; }
 
+        public DbSet<HierarchyLevel> HierarchyLevels { get; set; }
+
+        public DbSet<CardTypeAllowedChild> CardTypeAllowedChildren { get; set; }
+
+        public DbSet<ProjectHiddenCardType> ProjectHiddenCardTypes { get; set; }
+
         public DbSet<Project> Projects { get; set; }
 
         public DbSet<Board> Boards { get; set; }
@@ -106,6 +112,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         public DbSet<SprintScopeEvent> SprintScopeEvents { get; set; }
 
         public DbSet<CardComment> CardComments { get; set; }
+
+        public DbSet<CardChecklistItem> CardChecklistItems { get; set; }
 
         public DbSet<CardLink> CardLinks { get; set; }
 
@@ -293,6 +301,33 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             modelBuilder.Entity<CardTypeDefinition>()
                 .HasIndex(t => t.ProjectId);
 
+            // A type sits on a level, which cannot be removed while one does. A rank names one
+            // place in the ladder, so two levels cannot share it.
+            modelBuilder.Entity<CardTypeDefinition>()
+                .HasOne<HierarchyLevel>()
+                .WithMany()
+                .HasForeignKey(t => t.LevelId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<HierarchyLevel>()
+                .HasIndex(l => l.Rank)
+                .IsUnique();
+
+            // A project's hidden types go with the project or the type.
+            modelBuilder.Entity<ProjectHiddenCardType>(b =>
+            {
+                b.HasKey(h => new { h.ProjectId, h.CardTypeId });
+                b.HasOne<Project>().WithMany().HasForeignKey(h => h.ProjectId).OnDelete(DeleteBehavior.Cascade);
+                b.HasOne<CardTypeDefinition>().WithMany().HasForeignKey(h => h.CardTypeId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // What a container may hold goes with either type.
+            modelBuilder.Entity<CardTypeAllowedChild>(b =>
+            {
+                b.HasKey(a => new { a.ParentTypeId, a.ChildTypeId });
+                b.HasOne<CardTypeDefinition>().WithMany().HasForeignKey(a => a.ParentTypeId).OnDelete(DeleteBehavior.Cascade);
+                b.HasOne<CardTypeDefinition>().WithMany().HasForeignKey(a => a.ChildTypeId).OnDelete(DeleteBehavior.Cascade);
+            });
+
             ConfigureLookupIndexes(modelBuilder);
             ConfigureReferences(modelBuilder);
 
@@ -326,7 +361,7 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
         /// <item>
         /// Columns and lanes are removed outright, and a card can be (when its project does not
         /// archive). Whatever named the removed row stops naming anything, which every reader
-        /// already handles as a card with no column, no lane, no epic or no parent.
+        /// already handles as a card with no column, no lane or no parent.
         /// </item>
         /// </list>
         /// </remarks>
@@ -341,10 +376,16 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 b.HasOne<BoardColumn>().WithMany().HasForeignKey(c => c.ColumnId).OnDelete(DeleteBehavior.SetNull);
                 b.HasOne<Swimlane>().WithMany().HasForeignKey(c => c.SwimlaneId).OnDelete(DeleteBehavior.SetNull);
 
-                // Each of these names another card.
-                b.HasOne<Card>().WithMany().HasForeignKey(c => c.EpicId).OnDelete(DeleteBehavior.SetNull);
+                // The card's container.
                 b.HasOne<Card>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.SetNull);
-                b.HasOne<Card>().WithMany().HasForeignKey(c => c.ProgramEpicId).OnDelete(DeleteBehavior.SetNull);
+            });
+
+            // A checklist item belongs to its card, so it goes when the card is removed outright.
+            // Archiving a card is not removing it: the checklist stays for a restore.
+            modelBuilder.Entity<CardChecklistItem>(b =>
+            {
+                b.HasOne<Card>().WithMany().HasForeignKey(i => i.CardId).OnDelete(DeleteBehavior.Cascade);
+                b.Property(i => i.Title).HasMaxLength(CardChecklistItem.TitleMaxLength);
             });
 
             modelBuilder.Entity<Sprint>()
@@ -373,10 +414,8 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
                 // anything else.
                 b.HasIndex(c => new { c.ProjectId, c.Number }).IsUnique().HasDatabaseName(CardNumberIndex);
 
-                // The cards of one sprint, epic, program epic or parent.
+                // The cards of one sprint, and the cards in one container.
                 b.HasIndex(c => c.SprintId);
-                b.HasIndex(c => c.EpicId);
-                b.HasIndex(c => c.ProgramEpicId);
                 b.HasIndex(c => c.ParentId);
 
                 // A board's cards, and one cell of it (a column, or a column and a lane).
@@ -393,6 +432,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
             // A card's comments, and the comment counts for a page of cards.
             modelBuilder.Entity<CardComment>().HasIndex(c => c.CardId);
+
+            // A card's checklist in order, and the done/total counts for a page of cards.
+            modelBuilder.Entity<CardChecklistItem>().HasIndex(i => new { i.CardId, i.Position });
 
             // A card's links, whichever end it is on.
             modelBuilder.Entity<CardLink>().HasIndex(l => l.SourceCardId);

@@ -15,15 +15,21 @@ namespace AgilePlanner.Dtos.Planner
 
         public long? SprintId { get; set; }
 
+        /// <summary>
+        /// The older name for <see cref="ParentId"/>, from when only an epic could be a parent.
+        /// </summary>
         public long? EpicId { get; set; }
 
         /// <summary>
-        /// Parent card for a subtask (a Task in the same project); validated server-side.
+        /// The card's parent: the container it sits in, in this project or the program it sits
+        /// under; validated server-side. Null for none, in which case <see cref="EpicId"/> and then
+        /// <see cref="ProgramEpicId"/> are read instead.
         /// </summary>
         public long? ParentId { get; set; }
 
         /// <summary>
-        /// Parent Program Epic (a ProgramEpic card in the project's parent program).
+        /// The older name for <see cref="ParentId"/> when the parent was a Program Epic in the
+        /// parent program.
         /// </summary>
         public long? ProgramEpicId { get; set; }
 

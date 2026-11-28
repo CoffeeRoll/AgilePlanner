@@ -75,22 +75,19 @@ public class CardTransactionPostgresTests
     }
 
     /// <summary>
-    /// Deleting a card deletes its subtasks first, each through the same method. The subtask is in
-    /// the sprint and the parent is not, so the failure comes after the subtask is already gone,
-    /// and the transaction is what brings it back.
+    /// Deleting a card archives it, and then tells the sprint it was in that it lost scope. The
+    /// card is in the sprint, so the failure comes after the card is already archived, and the
+    /// transaction is what brings it back.
     /// </summary>
     [Fact]
-    public async Task A_delete_that_fails_part_way_leaves_the_card_and_its_subtasks()
+    public async Task A_delete_that_fails_part_way_leaves_the_card()
     {
         await using var database = await SeededAsync();
         await using (var setup = database.NewContext())
         {
-            setup.Cards.Add(Card(id: 1, "Parent"));
-            await setup.SaveChangesAsync(Cancel);
-            var subtask = Card(id: 2, "Subtask");
-            subtask.ParentId = 1;
-            subtask.SprintId = SprintId;
-            setup.Cards.Add(subtask);
+            var card = Card(id: 1, "In the sprint");
+            card.SprintId = SprintId;
+            setup.Cards.Add(card);
             await setup.SaveChangesAsync(Cancel);
         }
 
@@ -101,7 +98,7 @@ public class CardTransactionPostgresTests
         }
 
         await using var check = database.NewContext();
-        Assert.Equal([false, false], await check.Cards.OrderBy(c => c.Id).Select(c => c.IsDeleted).ToListAsync(Cancel));
+        Assert.False(await check.Cards.Where(c => c.Id == 1).Select(c => c.IsDeleted).SingleAsync(Cancel));
     }
 
     /// <summary>

@@ -1,4 +1,4 @@
-﻿using AgilePlanner.ApiService.Errors;
+using AgilePlanner.ApiService.Errors;
 using AgilePlanner.ApiService.Repositories.Interfaces;
 using AgilePlanner.ApiService.Repositories.Search;
 using AgilePlanner.DataAccess.PlannerContext.Data;
@@ -74,16 +74,12 @@ namespace AgilePlanner.ApiService.Repositories
         }
 
         /// <summary>
-        /// What counts as WORK inside an epic: types whose <b>kind</b> is WorkItem, excluding
-        /// SUBTASKS (ParentId set) - those carry no EpicId and would otherwise all land in the
-        /// no-epic bucket, reporting work as homeless when it belongs to its parent.
+        /// What counts as WORK inside a container: types on the work level, and not markers.
         /// </summary>
         /// <remarks>
         /// <para>
-        /// Gated on <see cref="CardTypeKind"/>, NOT on <c>CanContainChildren</c>. That flag means
-        /// "may hold children", and the built-in <b>Task</b> sets it because tasks host subtasks -
-        /// so a <c>!CanContainChildren</c> test silently excluded every Task from every roll-up.
-        /// Kind is the question actually being asked: is this a piece of work, a bucket, or a marker?
+        /// The work level has a fixed id (<see cref="HierarchyLevel.WorkId"/>), so this asks the
+        /// type row alone, with no join to the levels.
         /// </para>
         /// <para>
         /// Shared by the roll-up and by the item listing on purpose: a count and a list built from
@@ -91,9 +87,9 @@ namespace AgilePlanner.ApiService.Repositories
         /// </para>
         /// </remarks>
         private IQueryable<Card> EpicWorkItems(long projectId) =>
-            Live.Where(c => c.ProjectId == projectId && c.ParentId == null
+            Live.Where(c => c.ProjectId == projectId
                 && _context.Set<CardTypeDefinition>().Any(t =>
-                    t.Id == c.CardTypeId && t.Kind == CardTypeKind.WorkItem));
+                    t.Id == c.CardTypeId && t.LevelId == HierarchyLevel.WorkId && !t.TimelineMarker));
 
         public async Task<IReadOnlyList<Card>> GetDeletedByProjectAsync(long projectId)
         {
@@ -121,29 +117,8 @@ namespace AgilePlanner.ApiService.Repositories
         public async Task<IReadOnlyList<Card>> GetEpicItemsAsync(long projectId, long? epicId)
         {
             return await InOrder(EpicWorkItems(projectId)
-                .Where(c => epicId == null ? c.EpicId == null : c.EpicId == epicId))
+                .Where(c => epicId == null ? c.ParentId == null : c.ParentId == epicId))
                 .ToListAsync();
-        }
-
-        public async Task<IReadOnlyDictionary<long, ContainerCounts>> GetEpicRollupsAsync(long projectId)
-        {
-            // The 0 key is the no-epic bucket, produced by the same grouping as the epic rows so the
-            // two can never disagree about the project's totals.
-            var rows = await EpicWorkItems(projectId)
-                .GroupBy(c => c.EpicId ?? 0)
-                .Select(g => new
-                {
-                    EpicId = g.Key,
-                    ItemCount = g.Count(),
-                    DoneItemCount = g.Count(c => c.CompletedAt != null),
-                    TotalPoints = g.Sum(c => c.StoryPoints ?? 0),
-                    DonePoints = g.Sum(c => c.CompletedAt != null ? (c.StoryPoints ?? 0) : 0),
-                })
-                .ToListAsync();
-
-            return rows.ToDictionary(
-                r => r.EpicId,
-                r => new ContainerCounts(r.ItemCount, r.DoneItemCount, r.TotalPoints, r.DonePoints));
         }
 
         public async Task<IReadOnlyList<Card>> GetBySprintAsync(long sprintId) =>
@@ -193,20 +168,6 @@ namespace AgilePlanner.ApiService.Repositories
             return await InOrder(Live.Where(c => projectIds.Contains(c.ProjectId))).ToListAsync();
         }
 
-        public async Task<IReadOnlyList<Card>> GetByProgramEpicAsync(long programEpicId)
-        {
-            return await Live
-                .Where(c => c.ProgramEpicId == programEpicId)
-                .ToListAsync();
-        }
-
-        public async Task<IReadOnlyList<Card>> GetByEpicAsync(long epicId)
-        {
-            return await Live
-                .Where(c => c.EpicId == epicId)
-                .ToListAsync();
-        }
-
         public async Task<IReadOnlyList<Card>> GetByParentAsync(long parentId) =>
             await InOrder(Live.Where(c => c.ParentId == parentId)).ToListAsync();
 
@@ -241,10 +202,11 @@ namespace AgilePlanner.ApiService.Repositories
         /// </summary>
         public async Task<IReadOnlyList<Card>> GetBacklogByProjectAsync(long projectId)
         {
-            // Only schedulable types are plannable rows - this excludes epics/milestones and
-            // subtasks (managed under their parent), and includes custom work-item types.
+            // Only work is a backlog row: types on the work level that are not markers. Containers
+            // and markers are left out, and a project's own work types are in.
             return await InOrder(Live.Where(c => c.ProjectId == projectId && c.SprintId == null
-                && _context.Set<CardTypeDefinition>().Any(t => t.Id == c.CardTypeId && t.Schedulable)))
+                && _context.Set<CardTypeDefinition>().Any(t =>
+                    t.Id == c.CardTypeId && t.LevelId == HierarchyLevel.WorkId && !t.TimelineMarker)))
                 .ToListAsync();
         }
 
@@ -363,6 +325,14 @@ namespace AgilePlanner.ApiService.Repositories
 
         public async Task<bool> AnyOfTypeAsync(long cardTypeId)
             => await _dbSet.AnyAsync(c => c.CardTypeId == cardTypeId);
+
+        public async Task<IReadOnlyList<Card>> GetOfTypeAsync(long cardTypeId)
+            => await Live.Where(c => c.CardTypeId == cardTypeId).ToListAsync();
+
+        public async Task<IReadOnlyList<Card>> GetByParentIdsAsync(IReadOnlyCollection<long> parentIds)
+            => parentIds.Count == 0
+                ? []
+                : await Live.Where(c => c.ParentId != null && parentIds.Contains(c.ParentId.Value)).ToListAsync();
 
         public async Task SaveChangesAsync() => await _context.SaveChangesAsync();
 

@@ -101,6 +101,11 @@ public static class ImportErrors
         $"{count} parent reference(s) point outside this file and were dropped.",
         ("count", count));
 
+    public static ApiError SubtasksBecameChecklistItems(int count) => new(
+        "import.subtasksBecameChecklistItems",
+        $"{count} subtask(s) became checklist items on their parent.",
+        ("count", count));
+
     public static ApiError EpicsDropped(int count) => new(
         "import.epicsDropped",
         $"{count} epic reference(s) point outside this file and were dropped.",

@@ -19,6 +19,7 @@ import type { CardDto } from "../types";
 import { cardRef } from "../labels";
 import CardTypeChip from "./CardTypeChip";
 import CardMarkers from "./CardMarkers";
+import ChecklistBadge from "./ChecklistBadge";
 import UserAvatar from "./UserAvatar";
 import { cardMenuData } from "./useCardFlagMenu";
 import {
@@ -304,6 +305,7 @@ function WorkItemRow({
             ml: 1
           }}>
           <CardMarkers card={c} />
+          <ChecklistBadge card={c} />
         </Stack>
         <Chip size="small" variant="outlined" label={c.state} sx={{ ml: 1 }} />
         {c.storyPoints != null && (

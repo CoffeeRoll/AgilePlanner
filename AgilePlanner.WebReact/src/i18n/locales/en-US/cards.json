@@ -5,9 +5,16 @@
     "story": "Story",
     "epic": "Epic",
     "feature": "Feature",
+    "featureWorkItem": "Feature (work item)",
     "programEpic": "Program Epic",
     "milestone": "Milestone",
     "subtask": "Subtask"
+  },
+  "levels": {
+    "work": "Work",
+    "feature": "Feature",
+    "epic": "Epic",
+    "programEpic": "Program Epic"
   },
   "priority": {
     "veryHigh": "Very high",
@@ -63,6 +70,8 @@
   },
   "editor": {
     "type": "Type",
+    "parent": "Parent",
+    "parentSearch": "Search containers by title or ref…",
     "typeLocked": "This {{type, lowercase}} groups other items, so its type can't be changed.",
     "color": "Color",
     "customColor": "Custom color",
@@ -98,10 +107,6 @@
     "spentHelp": "Use hours/minutes, e.g. 45m",
     "timeUsage": "{{used}} / {{allocated}} ({{pct}}%)",
     "overBy": "Over allocation by {{amount}}.",
-    "epic": "Epic",
-    "epicSearch": "Search epics by title or ref…",
-    "programEpic": "Program Epic",
-    "programEpicHelp": "Optional - when set, this epic rolls up to the program and its dates must fall within the Program Epic's range.",
     "tags": "Tags",
     "tagsPlaceholder": "Type a tag and press Enter",
     "priority": "Priority",
@@ -159,11 +164,16 @@
     "done": "\"{{title}}\" cloned to the {{project}} backlog.",
     "failed": "Clone failed."
   },
-  "subtasks": {
-    "title": "Subtasks",
+  "checklist": {
+    "title": "Checklist",
     "done": "{{done}}/{{total}} done",
-    "delete": "Delete subtask",
-    "placeholder": "Add a subtask"
+    "badge": "Checklist: {{done}} of {{total}} done",
+    "placeholder": "Add an item",
+    "delete": "Delete \"{{title}}\"",
+    "rename": "Rename \"{{title}}\"",
+    "move": "Move \"{{title}}\". Drag it, or press Alt+Up or Alt+Down.",
+    "closeBlocked_one": "Finish the checklist to close this card: {{count}} item is open.",
+    "closeBlocked_other": "Finish the checklist to close this card: {{count}} items are open."
   },
   "detail": {
     "notFound": "This item couldn't be loaded - it may not exist, or you may not have access."

@@ -38,9 +38,11 @@ namespace AgilePlanner.ApiService.Repositories.Search
         public static CardSearchField Estimate { get; } = new NumberField(nameof(Estimate), c => c.AllocatedMinutes);
         public static CardSearchField Spent { get; } = new NumberField(nameof(Spent), c => c.SpentMinutes);
         public static CardSearchField Sprint { get; } = new OptionalIdField(nameof(Sprint), c => c.SprintId);
-        public static CardSearchField Epic { get; } = new OptionalIdField(nameof(Epic), c => c.EpicId);
+        // A card has one parent. Epic and ProgramEpic are the older names for it, kept so a saved
+        // search still means what it meant: the card's container.
+        public static CardSearchField Epic { get; } = new OptionalIdField(nameof(Epic), c => c.ParentId);
         public static CardSearchField Parent { get; } = new OptionalIdField(nameof(Parent), c => c.ParentId);
-        public static CardSearchField ProgramEpic { get; } = new OptionalIdField(nameof(ProgramEpic), c => c.ProgramEpicId);
+        public static CardSearchField ProgramEpic { get; } = new OptionalIdField(nameof(ProgramEpic), c => c.ParentId);
         public static CardSearchField Tag { get; } = new TagField();
         public static CardSearchField Start { get; } = new DateField(nameof(Start), c => c.StartDate);
         public static CardSearchField Due { get; } = new DateField(nameof(Due), c => c.DueDate);

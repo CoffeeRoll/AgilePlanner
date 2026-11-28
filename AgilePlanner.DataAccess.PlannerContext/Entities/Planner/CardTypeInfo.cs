@@ -4,51 +4,58 @@ using System.Linq;
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
 /// <summary>
-/// The broad role a card type plays, used to seed sensible capability defaults and to group
-/// types in the UI. The individual capability flags on <see cref="CardTypeInfo"/> are the
-/// source of truth for behavior; the kind is a convenience.
+/// The broad role a card type plays: work, a container of other cards, or a marker. Derived from
+/// the type's level (<see cref="CardTypeInfo.Kind"/>), never stored, and used to group types in the
+/// UI and to answer "is this work".
 /// </summary>
 public enum CardTypeKind
 {
     /// <summary>
-    /// Real work: schedulable onto sprints/boards (Task, Bug, Story, Feature).
+    /// Real work, on the work level: it goes on boards and into sprints.
     /// </summary>
     WorkItem = 0,
 
     /// <summary>
-    /// A bucket that groups other cards and isn't itself scheduled (Epic, ProgramEpic).
+    /// On a level above work: it holds cards of lower levels and is not itself scheduled.
     /// </summary>
     Container = 1,
 
     /// <summary>
-    /// A single-date marker that lives on the timeline only (Milestone).
+    /// On no level: a single date on the timeline only.
     /// </summary>
     Marker = 2,
 }
 
 /// <summary>
-/// The behavior of a card type, as data. Today these describe the built-in <see cref="CardType"/>
-/// values (see <see cref="BuiltInCardTypes"/>); when custom types land they'll be rows carrying
-/// the same fields. Behavior across the app is meant to be gated by these capabilities rather
-/// than by checking specific types (e.g. "schedulable" instead of "not Epic and not Milestone").
+/// What a card type does, as data: the record every part of the app asks instead of asking which
+/// type a card is. Built from a <see cref="CardTypeDefinition"/> row and the level it sits on.
 /// </summary>
 public sealed class CardTypeInfo
 {
     /// <summary>
     /// Stable identity, matching <see cref="CardTypeDefinition.Id"/> and
-    /// <see cref="Card.CardTypeId"/>. Built-ins use their <see cref="CardType"/> enum value
-    /// (0..7); custom types use their row id.
+    /// <see cref="Card.CardTypeId"/>.
     /// </summary>
     public long Id { get; init; }
 
     /// <summary>
-    /// The built-in enum value this describes, or null for a custom type. Used by the
-    /// program/epic logic that is specific to a particular built-in (e.g. "is this a Milestone").
-    /// A custom type is never one of those, so its <c>null</c> falls through those checks.
+    /// The enum value of one of the original eight built-ins, or null for any other type. Only the
+    /// remaining code that asks for a particular built-in reads it; a custom type falls through
+    /// those checks.
     /// </summary>
     public CardType? Type { get; init; }
 
+    /// <summary>
+    /// The project that defined a custom type, or null for a built-in.
+    /// </summary>
+    public long? ProjectId { get; init; }
+
     public string Name { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The translation key a seeded type is shown by until renamed; null otherwise.
+    /// </summary>
+    public string? NameKey { get; init; }
 
     /// <summary>
     /// The type's color as a hex string, and the one source of it. Sent with every card
@@ -58,22 +65,31 @@ public sealed class CardTypeInfo
     /// </summary>
     public string Color { get; init; } = "#757575";
 
-    public CardTypeKind Kind { get; init; }
+    /// <summary>
+    /// The level the type sits on, or null for a marker.
+    /// </summary>
+    public long? LevelId { get; init; }
 
     /// <summary>
-    /// Eligible for the backlog, sprints and the board. False for containers/markers.
+    /// That level's rank: 0 is work, and higher holds lower. Null for a marker.
     /// </summary>
-    public bool Schedulable { get; init; }
+    public int? LevelRank { get; init; }
+
+    public string? LevelName { get; init; }
+
+    public string? LevelNameKey { get; init; }
 
     /// <summary>
     /// Single-date, timeline-only; never appears on the backlog or board.
     /// </summary>
     public bool TimelineMarker { get; init; }
 
+    public CardTypeScope Scope { get; init; }
+
     /// <summary>
-    /// May hold child cards (epic membership, or a task's subtasks).
+    /// A container that can be planned into a sprint, committing the work under it.
     /// </summary>
-    public bool CanContainChildren { get; init; }
+    public bool Plannable { get; init; }
 
     /// <summary>
     /// Completion is derived from its children (all children closed -> closed).
@@ -81,100 +97,170 @@ public sealed class CardTypeInfo
     public bool RollUpCompletion { get; init; }
 
     /// <summary>
-    /// Nesting rank: a type may parent types of a strictly lower level. Null for markers,
-    /// which never participate in the parent/child hierarchy.
+    /// Its children's dates default from its own and must fall inside them.
     /// </summary>
-    public int? Level { get; init; }
+    public bool ChildrenWithinDates { get; init; }
 
     /// <summary>
-    /// True for the code-defined built-ins; false for project-defined custom types.
+    /// A card of this type cannot be closed while any line of its checklist is open.
+    /// </summary>
+    public bool ChecklistBlocksClose { get; init; }
+
+    /// <summary>
+    /// Cannot be chosen for a new card; cards that have it keep it.
+    /// </summary>
+    public bool IsRetired { get; init; }
+
+    /// <summary>
+    /// True for the seeded types; false for project-defined custom types.
     /// </summary>
     public bool IsBuiltIn { get; init; } = true;
+
+    /// <summary>
+    /// Position among the types in a picker.
+    /// </summary>
+    public int SortOrder { get; init; }
+
+    /// <summary>
+    /// The types this one may hold. Empty means any type on a lower level.
+    /// </summary>
+    public IReadOnlyList<long> AllowedChildTypeIds { get; init; } = [];
+
+    // ---- derived from the level, never stored ----
+
+    /// <summary>
+    /// Work on the work level, a container above it, a marker on none.
+    /// </summary>
+    public CardTypeKind Kind =>
+        TimelineMarker || LevelRank is null ? CardTypeKind.Marker
+        : LevelRank == 0 ? CardTypeKind.WorkItem
+        : CardTypeKind.Container;
+
+    /// <summary>
+    /// Eligible for the backlog, sprints and the board: work.
+    /// </summary>
+    public bool Schedulable => Kind == CardTypeKind.WorkItem;
+
+    /// <summary>
+    /// May hold child cards: a container. Work holds a checklist, not cards.
+    /// </summary>
+    public bool CanContainChildren => Kind == CardTypeKind.Container;
+
+    /// <summary>
+    /// The level's rank, under the name the wire has always used for "a type may parent types of
+    /// a strictly lower level". Null for a marker.
+    /// </summary>
+    public int? Level => Kind == CardTypeKind.Marker ? null : LevelRank;
 }
 
 /// <summary>
-/// The built-in card types, in code, as the single source of truth for their capabilities.
-/// Built-ins are immutable, so they don't need a table yet - the custom-type step introduces
-/// persistence and folds these in as seeded rows. Keep this in sync with Specs/CardTypes.md.
+/// The types a new database is seeded with, in code: what the migrations insert, and what a
+/// database without the seed rows (a test's in-memory one) reads instead.
 /// </summary>
+/// <remarks>
+/// Once seeded these are ordinary rows. What each does comes from its level and settings, and a
+/// system admin may change those; nothing here is consulted for a type whose row exists.
+/// </remarks>
 public static class BuiltInCardTypes
 {
-    public static readonly IReadOnlyList<CardTypeInfo> All = new[]
-    {
-        new CardTypeInfo
-        {
-            Id = (long)CardType.Task, Type = CardType.Task, Name = "Task", Color = "#5C6BC0", Kind = CardTypeKind.WorkItem,
-            Schedulable = true, CanContainChildren = true, Level = 10,
-        },
-        new CardTypeInfo
-        {
-            Id = (long)CardType.Bug, Type = CardType.Bug, Name = "Bug", Color = "#C62828", Kind = CardTypeKind.WorkItem,
-            Schedulable = true, Level = 10,
-        },
-        new CardTypeInfo
-        {
-            Id = (long)CardType.Story, Type = CardType.Story, Name = "Story", Color = "#2E7D32", Kind = CardTypeKind.WorkItem,
-            Schedulable = true, Level = 10,
-        },
-        new CardTypeInfo
-        {
-            Id = (long)CardType.Feature, Type = CardType.Feature, Name = "Feature", Color = "#0288D1", Kind = CardTypeKind.WorkItem,
-            Schedulable = true, Level = 10,
-        },
-        new CardTypeInfo
-        {
-            Id = (long)CardType.Epic, Type = CardType.Epic, Name = "Epic", Color = "#7E57C2", Kind = CardTypeKind.Container,
-            CanContainChildren = true, RollUpCompletion = true, Level = 20,
-        },
-        new CardTypeInfo
-        {
-            Id = (long)CardType.ProgramEpic, Type = CardType.ProgramEpic, Name = "Program Epic", Color = "#5E35B1", Kind = CardTypeKind.Container,
-            CanContainChildren = true, RollUpCompletion = true, Level = 30,
-        },
-        new CardTypeInfo
-        {
-            Id = (long)CardType.Milestone, Type = CardType.Milestone, Name = "Milestone", Color = "#00897B", Kind = CardTypeKind.Marker,
-            TimelineMarker = true, Level = null,
-        },
-        new CardTypeInfo
-        {
-            // Managed under its parent task, so not schedulable (off the backlog/board) and
-            // can't nest further. Sits below Task in the hierarchy.
-            Id = (long)CardType.Subtask, Type = CardType.Subtask, Name = "Subtask", Color = "#78909C", Kind = CardTypeKind.WorkItem,
-            Schedulable = false, CanContainChildren = false, Level = 5,
-        },
-    };
-
-    private static readonly Dictionary<CardType, CardTypeInfo> ByType = All.ToDictionary(t => t.Type!.Value);
+    /// <summary>
+    /// The Feature container: the level above work. Not one of the original eight, so it has no
+    /// enum value; the work-item Feature it replaces (id 4) is retired.
+    /// </summary>
+    public const long FeatureContainerId = 8;
 
     /// <summary>
-    /// Built-ins keyed by their stable <see cref="CardTypeInfo.Id"/> (== the enum value),
-    /// for resolving a card's <see cref="Card.CardTypeId"/> without a DB hit.
+    /// The built-ins as the rows the migrations seed.
+    /// </summary>
+    public static readonly IReadOnlyList<CardTypeDefinition> Rows =
+    [
+        Row(CardType.Task, "Task", "cards.types.task", "#5C6BC0", HierarchyLevel.WorkId, sortOrder: 0),
+        Row(CardType.Bug, "Bug", "cards.types.bug", "#C62828", HierarchyLevel.WorkId, sortOrder: 1),
+        Row(CardType.Story, "Story", "cards.types.story", "#2E7D32", HierarchyLevel.WorkId, sortOrder: 2),
+        new()
+        {
+            Id = FeatureContainerId, Name = "Feature", NameKey = "cards.types.feature", Color = "#F57C00",
+            IsBuiltIn = true, LevelId = BuiltInHierarchyLevels.FeatureId, Scope = CardTypeScope.Project,
+            Plannable = true, RollUpCompletion = true, SortOrder = 3,
+        },
+        Row(CardType.Epic, "Epic", "cards.types.epic", "#7E57C2", BuiltInHierarchyLevels.EpicId, sortOrder: 4,
+            rollUp: true),
+        Row(CardType.ProgramEpic, "Program Epic", "cards.types.programEpic", "#5E35B1",
+            BuiltInHierarchyLevels.ProgramEpicId, sortOrder: 5, rollUp: true, scope: CardTypeScope.Program,
+            childrenWithinDates: true),
+        Row(CardType.Milestone, "Milestone", "cards.types.milestone", "#00897B", levelId: null, sortOrder: 6,
+            marker: true, scope: CardTypeScope.Both),
+        // Retired: a work item named like a container, replaced by the Feature container above.
+        // Its cards keep it, with their sprints, boards and history.
+        Row(CardType.Feature, "Feature (work item)", "cards.types.featureWorkItem", "#0288D1", HierarchyLevel.WorkId,
+            sortOrder: 7, retired: true),
+        // Retired: subtasks became checklist lines. Archived subtask cards keep the type.
+        Row(CardType.Subtask, "Subtask", "cards.types.subtask", "#78909C", HierarchyLevel.WorkId, sortOrder: 8,
+            retired: true),
+    ];
+
+    /// <summary>
+    /// What each built-in container may hold, as seeded. A container not listed may hold any
+    /// lower level.
+    /// </summary>
+    public static readonly IReadOnlyList<CardTypeAllowedChild> AllowedChildren =
+    [
+        new() { ParentTypeId = (long)CardType.ProgramEpic, ChildTypeId = (long)CardType.Epic },
+        new() { ParentTypeId = (long)CardType.ProgramEpic, ChildTypeId = (long)CardType.ProgramEpic },
+    ];
+
+    /// <summary>
+    /// The built-ins as capability records, built from <see cref="Rows"/> and
+    /// <see cref="BuiltInHierarchyLevels"/>.
+    /// </summary>
+    public static readonly IReadOnlyList<CardTypeInfo> All = Rows
+        .Select(r => r.ToInfo(
+            BuiltInHierarchyLevels.All.FirstOrDefault(l => l.Id == r.LevelId),
+            AllowedChildren.Where(a => a.ParentTypeId == r.Id).Select(a => a.ChildTypeId).ToList()))
+        .ToList();
+
+    private static readonly Dictionary<CardType, CardTypeInfo> ByType = All
+        .Where(t => t.Type is not null)
+        .ToDictionary(t => t.Type!.Value);
+
+    /// <summary>
+    /// Built-ins keyed by their stable <see cref="CardTypeInfo.Id"/>.
     /// </summary>
     public static readonly IReadOnlyDictionary<long, CardTypeInfo> ById = All.ToDictionary(t => t.Id);
 
     /// <summary>
-    /// The definition for a built-in type. Falls back to Task for any unexpected value
+    /// The definition for one of the original eight. Falls back to Task for any unexpected value
     /// so callers never have to null-check a known enum.
     /// </summary>
     public static CardTypeInfo For(CardType type) =>
         ByType.TryGetValue(type, out var info) ? info : ByType[CardType.Task];
 
     /// <summary>
-    /// The built-in definition for an id, or null when the id isn't a built-in (i.e. it's
-    /// a custom type that must be resolved from the database).
+    /// The seeded definition for an id, or null when the id is not a built-in.
     /// </summary>
     public static CardTypeInfo? For(long id) => ById.GetValueOrDefault(id);
 
     /// <summary>
-    /// True when the id belongs to a code-defined built-in (0..7).
+    /// True when the id belongs to a seeded built-in.
     /// </summary>
     public static bool IsBuiltInId(long id) => ById.ContainsKey(id);
 
-    /// <summary>
-    /// The schedulable types (backlog/sprint/board eligible), as an array so it
-    /// translates to a SQL <c>IN</c> in EF queries.
-    /// </summary>
-    public static readonly CardType[] SchedulableTypes =
-        All.Where(t => t.Schedulable).Select(t => t.Type!.Value).ToArray();
+    private static CardTypeDefinition Row(
+        CardType type, string name, string nameKey, string color, long? levelId, int sortOrder,
+        bool rollUp = false, bool marker = false, bool retired = false, bool childrenWithinDates = false,
+        CardTypeScope scope = CardTypeScope.Project) => new()
+        {
+            Id = (long)type,
+            Name = name,
+            NameKey = nameKey,
+            Color = color,
+            IsBuiltIn = true,
+            LevelId = levelId,
+            TimelineMarker = marker,
+            Scope = scope,
+            RollUpCompletion = rollUp,
+            ChildrenWithinDates = childrenWithinDates,
+            IsRetired = retired,
+            SortOrder = sortOrder,
+        };
 }

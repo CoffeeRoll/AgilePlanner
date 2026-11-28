@@ -107,26 +107,42 @@
     "deleteHint": "Deleting a state never touches its tasks - they appear in the board's “Off-board tasks” list until they're dragged into a column."
   },
   "cardTypes": {
-    "intro": "The card types available in this project. Custom types are inherited by every project under this one in the program hierarchy.",
-    "builtIn": "Built-in types",
-    "custom": "Custom types",
-    "noCustom": "No custom types yet.",
-    "color": "Type color",
-    "saveType": "Save type",
+    "intro": "The card types this project can use, by level. Its own types are inherited by every project under it; a type from above can be hidden here instead.",
     "edit": "Edit",
     "editType": "Edit type",
     "deleteType": "Delete type",
     "add": "Add a type",
-    "name": "Name",
-    "namePlaceholder": "e.g. Spike",
-    "kind": "Base kind",
-    "kinds": {
-      "workItem": "Work item",
-      "workItemHint": "Real work - schedulable onto sprints and the board (like Task or Bug).",
-      "container": "Container",
-      "containerHint": "Groups other cards and rolls up their completion (like Epic). Not scheduled.",
-      "marker": "Marker",
-      "markerHint": "A single-date marker on the timeline (like Milestone). Never on the board."
-    }
+    "shown": "Shown",
+    "hiddenAbove": "Hidden by a project above this one",
+    "flags": {
+      "plannable": "Plannable",
+      "checklist": "Checklist first",
+      "retired": "Retired",
+      "inherited": "Inherited"
+    },
+    "editor": {
+      "createTitle": "New card type",
+      "editTitle": "Edit {{name}}",
+      "name": "Name",
+      "color": "Type color",
+      "level": "Level",
+      "marker": "None (a single-date marker)",
+      "scope": "Can be created in",
+      "scopes": {
+        "project": "Projects",
+        "program": "Programs",
+        "both": "Projects and programs"
+      },
+      "workHint": "Work: goes on boards and into sprints, and can carry a checklist.",
+      "containerHint": "A container: holds cards of the levels below it.",
+      "markerHint": "A marker: a single date on the timeline, holding nothing.",
+      "plannable": "Plannable: dropping it on a sprint plans its open work",
+      "rollUp": "Closes when everything in it is closed",
+      "withinDates": "Holds what is in it to its own dates",
+      "allowed": "May hold only",
+      "allowedHint": "Leave empty to hold any type on a lower level.",
+      "retired": "Retired: can no longer be chosen for a new card"
+    },
+    "checklistBlocksClose": "Close only when the checklist is done"
   }
 }

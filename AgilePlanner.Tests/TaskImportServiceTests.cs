@@ -119,7 +119,7 @@ public class TaskImportServiceTests : IDisposable
 
         var epic = _fixture.Db.Cards.Single(c => c.Title == "Checkout rewrite");
         var inside = _fixture.Db.Cards.Single(c => c.Title == "Inside the epic");
-        Assert.Equal(epic.Id, inside.EpicId);
+        Assert.Equal(epic.Id, inside.ParentId);
         var link = _fixture.Db.CardLinks.Single();
         Assert.Equal(inside.Id, link.SourceCardId);
         Assert.Equal(epic.Id, link.TargetCardId);
@@ -368,7 +368,7 @@ public class TaskImportServiceTests : IDisposable
         Assert.Equal(1, result.Joined);
         Assert.Equal(1, _fixture.Db.Cards.Count(c => c.Title == "Checkout rewrite"));
         // And its imported children point at the epic that was already here.
-        Assert.Equal(existing.Id, _fixture.Db.Cards.Single(c => c.Title == "Inside the epic").EpicId);
+        Assert.Equal(existing.Id, _fixture.Db.Cards.Single(c => c.Title == "Inside the epic").ParentId);
     }
 
     [Fact]
@@ -502,7 +502,7 @@ public class TaskImportServiceTests : IDisposable
         Assert.NotNull(moved.SprintId);
         Assert.Equal(
             _fixture.Db.Cards.Single(c => c.ProjectId == target.Id && c.Title == "Checkout rewrite").Id,
-            moved.EpicId);
+            moved.ParentId);
         Assert.Equal(2, _fixture.Db.CardComments.Count());
     }
 }

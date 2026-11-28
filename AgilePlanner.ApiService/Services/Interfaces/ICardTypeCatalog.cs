@@ -13,9 +13,8 @@ namespace AgilePlanner.ApiService.Services.Interfaces
     /// <summary>
     /// The single source for "what can this card type do". Behavior across the app asks the
     /// catalog (e.g. <see cref="IsSchedulableAsync"/>) instead of checking specific types, so a
-    /// custom type resolves correctly everywhere. Built-ins resolve from code
-    /// (<see cref="BuiltInCardTypes"/>) with no DB hit; custom types resolve from a per-request
-    /// cache of the definition rows. Also owns custom-type CRUD (project admins).
+    /// custom type resolves correctly everywhere. Every type resolves from a per-request cache of
+    /// the definition rows and the levels they sit on. Also owns custom-type CRUD (project admins).
     /// </summary>
     public interface ICardTypeCatalog
     {
@@ -24,6 +23,27 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// owned by the project or any ancestor program (for the picker and search filter).
         /// </summary>
         Task<IReadOnlyList<CardTypeDefinitionDto>> GetForProjectAsync(long projectId);
+
+        /// <summary>
+        /// The hierarchy's levels, lowest rank first. Application-wide.
+        /// </summary>
+        Task<IReadOnlyList<HierarchyLevelDto>> GetLevelsAsync();
+
+        /// <summary>
+        /// The built-in types, for a system admin to edit.
+        /// </summary>
+        Task<IReadOnlyList<CardTypeDefinitionDto>> GetBuiltInsAsync();
+
+        /// <summary>
+        /// Edits a built-in type (system admins). Null when it is not one.
+        /// </summary>
+        Task<CardTypeDefinitionDto?> UpdateBuiltInAsync(long typeId, UpsertCardTypeDto dto);
+
+        /// <summary>
+        /// Hides a type the project can see from its pickers, or shows it again. False when the
+        /// project cannot see the type.
+        /// </summary>
+        Task<bool> SetHiddenAsync(long projectId, long typeId, bool hidden);
 
         /// <summary>
         /// The capabilities of a card type by id (built-in enum value or custom row id),

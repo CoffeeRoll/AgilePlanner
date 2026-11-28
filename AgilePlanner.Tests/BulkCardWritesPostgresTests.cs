@@ -63,7 +63,7 @@ public class BulkCardWritesPostgresTests
         await using var check = database.NewContext();
         var epic = await check.Cards.SingleAsync(c => c.Title == "An epic", Cancel);
         var inside = await check.Cards.SingleAsync(c => c.Title == "Inside it", Cancel);
-        Assert.Equal((epic.Id, SprintId), (inside.EpicId, inside.SprintId));
+        Assert.Equal((epic.Id, SprintId), (inside.ParentId, inside.SprintId));
         // Arriving in an active sprint is a change to its scope, as it is for a card made by hand.
         Assert.True((await check.SprintScopeEvents.SingleAsync(Cancel)).Added);
     }

@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
+
 using System.Text.Json;
 namespace AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 
@@ -22,24 +22,16 @@ public class Card : AuditableEntity, INumberedInProject
     public int Number { get; set; }
 
     /// <summary>
-    /// Parent epic (a card of type Epic in the same project).
+    /// The container this card sits in: a card of a type on a higher level, in the same project,
+    /// or in the project's parent program. The one parent a card has; what may hold what is decided
+    /// in one place, <c>CardHierarchy.CanParent</c>. See Specs/CardHierarchy.md, "One parent".
     /// </summary>
-    public long? EpicId { get; set; }
-
-    /// <summary>
-    /// Parent card for a subtask - a same-project schedulable container (a Task). Distinct from
-    /// <see cref="EpicId"/> (epic membership) and <see cref="ProgramEpicId"/> (cross-project
-    /// program planning); this is the work-item decomposition hierarchy. See Specs/CardTypes.md.
-    /// </summary>
+    /// <remarks>
+    /// An archived subtask card from before checklists still names the task it was under, so the
+    /// archive can say where it came from. A work item is not a parent now, so restoring one
+    /// clears it.
+    /// </remarks>
     public long? ParentId { get; set; }
-
-    /// <summary>
-    /// For Epic cards in a project under a Program (and ProgramEpic cards in a program under
-    /// another Program): the parent ProgramEpic card, which lives in the PARENT program's
-    /// project. Cross-project by design - validated up the program chain, never rendered by
-    /// the same-project epic queries.
-    /// </summary>
-    public long? ProgramEpicId { get; set; }
 
     /// <summary>
     /// Display color (hex, e.g. "#7E57C2"). Used by Epic cards to tint their chip.
@@ -57,22 +49,10 @@ public class Card : AuditableEntity, INumberedInProject
     public string? Description { get; set; }
 
     /// <summary>
-    /// The card's type, as a FK to <see cref="CardTypeDefinition"/>. Built-in types keep
-    /// their <see cref="CardType"/> enum value as the id (0..7); custom types use their row id.
-    /// Behavior is resolved through <c>ICardTypeCatalog</c> / <see cref="BuiltInType"/>, never by
-    /// casting this back to the enum.
+    /// The card's type, as a FK to <see cref="CardTypeDefinition"/>. What the type does is
+    /// resolved through <c>ICardTypeCatalog</c>: its level and settings, never which type it is.
     /// </summary>
-    public long CardTypeId { get; set; } = (long)CardType.Task;
-
-    /// <summary>
-    /// The built-in enum this card is, or null when it is a custom type. Not mapped -
-    /// a convenience for the epic/program/milestone logic that is specific to a particular
-    /// built-in. A custom-typed card returns null, so it correctly fails every "is this a
-    /// Milestone/Epic/ProgramEpic" check.
-    /// </summary>
-    [NotMapped]
-    public CardType? BuiltInType =>
-        BuiltInCardTypes.IsBuiltInId(CardTypeId) ? (CardType)CardTypeId : null;
+    public long CardTypeId { get; set; }
 
     /// <summary>
     /// Workflow state name. Every card starts in "New" and is complete exactly when
@@ -174,8 +154,8 @@ public enum CardType
     Feature = 4,
 
     /// <summary>
-    /// Program-level epic; creatable only inside Program-type projects. Parents
-    /// child-project Epics (and child-program ProgramEpics) via <see cref="Card.ProgramEpicId"/>.
+    /// Program-level epic, scoped to programs, holding epics of child projects and program epics
+    /// of child programs.
     /// </summary>
     ProgramEpic = 5,
 
@@ -184,8 +164,7 @@ public enum CardType
     Milestone = 6,
 
     /// <summary>
-    /// A child item decomposing a Task (via <see cref="Card.ParentId"/>). Not
-    /// schedulable on its own - managed under its parent, not on the backlog/board.
+    /// Retired: subtasks became checklist lines. Archived subtask cards keep the type.
     /// </summary>
     Subtask = 7,
 }

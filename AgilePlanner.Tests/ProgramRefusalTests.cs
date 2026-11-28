@@ -27,6 +27,7 @@ public class ProgramRefusalTests : IDisposable
             projects,
             new CardRepository(_db),
             new ProjectGraphCache(projects),
+            new CardTypeCatalog(new CardTypeDefinitionRepository(_db), new CardRepository(_db), new ProjectGraphCache(projects), TestMapper.Instance),
             TestMapper.Instance,
             NullLogger<ProgramService>.Instance);
     }

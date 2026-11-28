@@ -32,6 +32,7 @@ public class TaskExportService(
     IProjectRepository _projects,
     ISprintRepository _sprints,
     ICommentRepository _comments,
+    IChecklistRepository _checklists,
     ICardLinkRepository _cardLinks,
     ILinkTypeRepository _linkTypes,
     IUserRepository _users,
@@ -94,6 +95,9 @@ public class TaskExportService(
         IReadOnlyDictionary<long, IReadOnlyList<CardComment>> comments = !minimal && options.Comments
             ? await _comments.GetByCardsAsync(cardIds)
             : new Dictionary<long, IReadOnlyList<CardComment>>();
+        IReadOnlyDictionary<long, IReadOnlyList<CardChecklistItem>> checklists = minimal
+            ? new Dictionary<long, IReadOnlyList<CardChecklistItem>>()
+            : await _checklists.GetByCardsAsync(cardIds);
         Dictionary<long, List<ExportResourceDto>> resources =
             !minimal && options.Resources ? await CollectResourcesAsync(project.Id, cardIds) : [];
         Dictionary<Guid, string> assignees = minimal ? [] : await EmailsAsync(cards);
@@ -102,7 +106,7 @@ public class TaskExportService(
         document.Items = cards
             .Select(card => BuildItem(
                 card, refById, typesById, minimal, options,
-                links, comments, resources, assignees, sprints))
+                links, comments, checklists, resources, assignees, sprints))
             .ToList();
 
         document.Definitions = new ExportDefinitionsDto
@@ -159,7 +163,7 @@ public class TaskExportService(
     }
 
     /// <summary>
-    /// An epic's work, plus the epic itself. Without the container the items' <c>epic</c>
+    /// A container's work, plus the container itself. Without the container the items' parent
     /// refs would all point outside the file and be dropped on the way in, which turns "export this
     /// epic" into "export a pile of tasks that used to belong to something".
     /// </summary>
@@ -327,6 +331,7 @@ public class TaskExportService(
         TaskExportOptionsDto options,
         IReadOnlyCollection<(long SourceCardId, ExportLinkDto Link)> links,
         IReadOnlyDictionary<long, IReadOnlyList<CardComment>> comments,
+        IReadOnlyDictionary<long, IReadOnlyList<CardChecklistItem>> checklists,
         IReadOnlyDictionary<long, List<ExportResourceDto>> resources,
         IReadOnlyDictionary<Guid, string> assignees,
         IReadOnlyDictionary<long, string> sprints)
@@ -365,19 +370,23 @@ public class TaskExportService(
         {
             item.Sprint = sprintName;
         }
-        // Parents and epics only when the other end is IN the file. A ref pointing outside it
-        // would be an id in disguise, and would resolve to nothing on the way in.
+        // The parent only when it is IN the file. A ref pointing outside it would be an id in
+        // disguise, and would resolve to nothing on the way in. It is written under both names:
+        // an older deployment reads a container from "epic" and only a subtask's task from
+        // "parent".
         if (card.ParentId is long parentId && refById.TryGetValue(parentId, out var parentRef))
         {
             item.Parent = parentRef;
-        }
-        if (card.EpicId is long epicId && refById.TryGetValue(epicId, out var epicRef))
-        {
-            item.Epic = epicRef;
+            item.Epic = parentRef;
         }
         if (options.Comments && comments.TryGetValue(card.Id, out var written))
         {
             item.Comments = written.Select(_mapper.Map<ExportCommentDto>).ToList();
+        }
+        // The checklist is part of the card, like its description, so full mode always carries it.
+        if (checklists.TryGetValue(card.Id, out var checklist))
+        {
+            item.Checklist = checklist.Select(_mapper.Map<ExportChecklistItemDto>).ToList();
         }
         if (options.Resources && resources.TryGetValue(card.Id, out var referenced))
         {

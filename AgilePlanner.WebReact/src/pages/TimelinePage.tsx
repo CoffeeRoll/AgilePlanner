@@ -20,13 +20,15 @@ import ListAltIcon from "@mui/icons-material/ListAlt";
 import PlaylistAddCheckIcon from "@mui/icons-material/PlaylistAddCheck";
 import SpaceDashboardIcon from "@mui/icons-material/SpaceDashboard";
 import {
+  useGetCardTypesQuery,
   useGetProgramTimelineQuery,
   useGetProjectCardsQuery,
   useGetProjectQuery,
   useLazyGetCardQuery,
 } from "../store/api";
 import { CardType, ProjectRole, ProjectType, type CardDto, type ProjectDto, type ProgramTimelineItemDto } from "../types";
-import { cardRef } from "../labels";
+import { cardRef, seededName } from "../labels";
+import { offeredTypes } from "../quickAdd";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
@@ -34,7 +36,8 @@ import CardEditorDialog from "../components/CardEditorDialog";
 import TimelineItemDialog from "../components/TimelineItemDialog";
 import AssignEpicsDialog from "../components/AssignEpicsDialog";
 import TimelineChart, { type TimelineGroup, type TimelineItem } from "../components/timeline/TimelineChart";
-import { buildProgramTimeline, byStartDate } from "../components/timeline/model";
+import { buildProgramTimeline, byStartDate, nest } from "../components/timeline/model";
+import { workUnder } from "../hierarchy";
 import { readPref, writePref } from "../storage";
 
 /** Project timeline row order. Programs are always start-ordered, so they have no toggle. */
@@ -66,6 +69,9 @@ export default function TimelinePage() {
 
 function ProjectTimeline({ project }: { project: ProjectDto }) {
   const { data: cards = [] } = useGetProjectCardsQuery(project.id);
+  const { data: types = [] } = useGetCardTypesQuery(project.id);
+  // The marker this project creates from the timeline: the first single-date type it offers.
+  const markerType = offeredTypes(types, project.type).find((ct) => ct.timelineMarker);
   const { t } = useTranslation();
   const canEdit = canEditProject(project);
   const features = projectFeatures(project);
@@ -96,31 +102,34 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
     dueDate: c.dueDate,
     progress,
     closed: c.state === "Closed",
+    level: c.levelRank,
   });
 
   const { groups, loose, milestones } = useMemo(() => {
-    const epics = cards.filter((c) => c.type === CardType.Epic);
-    const tasks = cards.filter((c) => c.type !== CardType.Epic && c.type !== CardType.Milestone);
-    // Sorting the built items (not the cards) keeps the comparator identical to the program
-    // timeline's, which orders TimelineItems the same way.
-    const byOrder = (items: TimelineItem[]) =>
-      order === "startDate" ? [...items].sort(byStartDate) : items;
-
-    const built: TimelineGroup[] = epics.map((epic) => {
-      const children = tasks.filter((t) => t.epicId === epic.id);
-      const done = children.filter((t) => t.completedAt != null).length;
-      return {
-        item: toItem(epic, { done, total: children.length }),
-        children: byOrder(children.map((t) => toItem(t))),
-      };
-    });
-    // Groups order by their epic's own start date; their tasks are already sorted above.
-    const groups = order === "startDate" ? [...built].sort((a, b) => byStartDate(a.item, b.item)) : built;
+    // Containers of every level head their trees, with what is under them nested at its depth;
+    // markers ride their own lane. Progress is the work under a container at any depth.
+    const bars = cards.filter((c) => !c.timelineMarker);
+    const progressOf = (c: CardDto) => {
+      if (!c.canContainChildren) return undefined;
+      const work = workUnder(cards, c.id);
+      return { done: work.filter((w) => w.completedAt != null).length, total: work.length };
+    };
+    const nested = nest(
+      bars,
+      (c) => c.id,
+      (c) => c.parentId,
+      (c) => c.canContainChildren,
+      order === "startDate" ? byStartDate : undefined,
+    );
+    const groups: TimelineGroup[] = nested.groups.map((g) => ({
+      item: toItem(g.root, progressOf(g.root)),
+      children: g.descendants.map((d) => ({ ...toItem(d.item, progressOf(d.item)), depth: d.depth })),
+    }));
 
     return {
       groups,
-      loose: byOrder(tasks.filter((t) => t.epicId == null).map((t) => toItem(t))),
-      milestones: cards.filter((c) => c.type === CardType.Milestone).map((c) => toItem(c)),
+      loose: nested.loose.map((c) => toItem(c)),
+      milestones: cards.filter((c) => c.timelineMarker).map((c) => toItem(c)),
     };
   }, [cards, order]);
 
@@ -169,9 +178,9 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
             <MenuItem value="default">{t("timeline.order.default")}</MenuItem>
             <MenuItem value="startDate">{t("timeline.order.startDate")}</MenuItem>
           </TextField>
-          {canEdit && (
+          {canEdit && markerType && (
             <Button size="small" variant="outlined" startIcon={<FlagIcon />} onClick={() => setCreatingMilestone(true)}>
-              {t("timeline.add.milestone")}
+              {seededName(markerType.name, markerType.nameKey)}
             </Button>
           )}
           <Button size="small" startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${project.id}`}>
@@ -200,10 +209,10 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
 
       <CardEditorDialog card={selected} readOnly={!canEdit} onClose={() => setSelected(null)} />
 
-      {creatingMilestone && (
+      {creatingMilestone && markerType && (
         <TimelineItemDialog
           card={null}
-          createType={CardType.Milestone}
+          createType={markerType.type}
           projectId={project.id}
           canEdit={canEdit}
           onClose={() => setCreatingMilestone(false)}
@@ -224,6 +233,11 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
   const canEdit = canEditProject(project);
   const [selected, setSelected] = useState<CardDto | null>(null);
   const [creating, setCreating] = useState<CardType | null>(null);
+  // What a program creates from its timeline: the first container and the first marker it offers.
+  const { data: types = [] } = useGetCardTypesQuery(programId);
+  const programTypes = offeredTypes(types, project.type);
+  const containerType = programTypes.find((ct) => ct.kind === "Container");
+  const markerType = programTypes.find((ct) => ct.timelineMarker);
   const [assignFor, setAssignFor] = useState<ProgramTimelineItemDto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -265,12 +279,16 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
           </Button>
           {canEdit && (
             <>
-              <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setCreating(CardType.ProgramEpic)}>
-                {t("timeline.add.programEpic")}
-              </Button>
-              <Button size="small" variant="outlined" startIcon={<FlagIcon />} onClick={() => setCreating(CardType.Milestone)}>
-                {t("timeline.add.milestone")}
-              </Button>
+              {containerType && (
+                <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setCreating(containerType.type)}>
+                  {seededName(containerType.name, containerType.nameKey)}
+                </Button>
+              )}
+              {markerType && (
+                <Button size="small" variant="outlined" startIcon={<FlagIcon />} onClick={() => setCreating(markerType.type)}>
+                  {seededName(markerType.name, markerType.nameKey)}
+                </Button>
+              )}
             </>
           )}
         </Stack>
@@ -329,10 +347,11 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
         />
       )}
 
-      {/* Program Epics edit through the light dialog; epics AND milestones use the full card
-          editor (color, description, links, references, status), which turns read-only by
-          itself when the user can't edit the item's project. */}
-      {selected && selected.type === CardType.ProgramEpic ? (
+      {/* The program's own containers edit through the light dialog; a child project's
+          containers and every marker use the full card editor (color, description, links,
+          references, status), which turns read-only by itself when the user can't edit the
+          item's project. */}
+      {selected && selected.projectId === programId && !selected.timelineMarker ? (
         <TimelineItemDialog
           card={selected}
           projectId={selected.projectId}
@@ -340,7 +359,7 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
           onClose={() => setSelected(null)}
         />
       ) : (
-        <CardEditorDialog card={selected?.type !== CardType.ProgramEpic ? selected : null} onClose={() => setSelected(null)} />
+        <CardEditorDialog card={selected} onClose={() => setSelected(null)} />
       )}
 
       {creating != null && (

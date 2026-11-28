@@ -44,8 +44,12 @@ export { SDK_MAJOR } from "./contract";
 export type * from "../types";
 
 // The four enums in that module are runtime values, so `export type *` above does not carry
-// them and a plugin comparing `card.type === CardType.Epic` would fail to compile.
+// them. CardType names the seeded types' ids; ask what a card is with the helpers below instead
+// of comparing it, so a project's own types answer too.
 export { CardType, ProjectRole, ProjectType, SprintStatus } from "../types";
+
+// What a card is, by its type's level: work, a container, or a marker (Specs/CardHierarchy.md).
+export { isContainer, isMarker, isWorkItem } from "../cardKinds";
 
 // ---- Data ----------------------------------------------------------------------------
 // The RTK Query slice itself, so a plugin can call api.injectEndpoints() and own its

@@ -54,6 +54,20 @@ public class CardTypesController(
             : Ok(updated);
     }
 
+    /// <summary>
+    /// Hides a type this project can see from its pickers, and those of the projects under it, or
+    /// shows it again. Cards that have the type keep it.
+    /// </summary>
+    [HttpPut("{typeId:long}/hidden")]
+    public async Task<IActionResult> SetHidden(long projectId, long typeId, SetCardTypeHiddenDto dto)
+    {
+        if (!await members.IsAdminAsync(projectId, User))
+        {
+            return Forbid();
+        }
+        return await catalog.SetHiddenAsync(projectId, typeId, dto.Hidden) ? NoContent() : NotFound();
+    }
+
     [HttpDelete("{typeId:long}")]
     public async Task<IActionResult> Delete(long projectId, long typeId)
     {

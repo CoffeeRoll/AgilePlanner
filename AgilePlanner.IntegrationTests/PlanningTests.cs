@@ -175,7 +175,11 @@ public class PlanningTests(AuthenticatedApi api)
             // The page shows two of its three columns until asked for the third.
             await page.GetByRole(AriaRole.Group, new() { Name = "Visible planning columns" })
                 .GetByRole(AriaRole.Button, new() { Name = "Epics", Exact = true }).ClickAsync();
-            var field = page.GetByPlaceholder("New epic title");
+            // A project with no containers yet shows the lowest level that holds work; epics are a
+            // level up.
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "Level of containers shown" }).ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = "Epic", Exact = true }).ClickAsync();
+            var field = page.GetByPlaceholder("New Epic title");
             await field.FillAsync(epic);
             await field.PressAsync("Enter");
             await Expect(Bucket(page, epic)).ToBeVisibleAsync();
@@ -187,6 +191,46 @@ public class PlanningTests(AuthenticatedApi api)
         });
 
         Assert.Equal(epic, (await _seed.GetCardAsync(card.Id)).EpicTitle);
+    }
+
+    /// <summary>
+    /// A plannable container dragged onto a sprint plans the open work in it, after a preview of
+    /// what moves. The container itself stays out of the sprint.
+    /// </summary>
+    [Fact]
+    public async Task AFeatureDraggedOntoASprintPlansTheWorkInIt()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var sprint = await _seed.SprintAsync(project, $"Sprint {Seed.Unique()}");
+        var feature = await _seed.CardAsync(project, $"Feature {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Feature);
+        var story = await _seed.CardAsync(project, $"Story {Seed.Unique()}", c =>
+        {
+            c.Type = (int)Seed.CardType.Story;
+            c.ParentId = feature.Id;
+        });
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AFeatureDraggedOntoASprintPlansTheWorkInIt), async page =>
+        {
+            await OpenAsync(page, project);
+            await page.GetByRole(AriaRole.Group, new() { Name = "Visible planning columns" })
+                .GetByRole(AriaRole.Button, new() { Name = "Epics", Exact = true }).ClickAsync();
+            // The project's only container is a feature, so the panel opens on features.
+            var handle = Bucket(page, feature.Title)
+                .GetByRole(AriaRole.Img, new() { Name = "Drag onto a sprint to plan the open work in it" });
+            await handle.DragToAsync(Bucket(page, sprint.Name));
+
+            var preview = page.GetByRole(AriaRole.Dialog, new() { Name = $"Plan {feature.Title} into {sprint.Name}" });
+            await Expect(preview.GetByText(story.Title)).ToBeVisibleAsync();
+            await preview.GetByRole(AriaRole.Button, new() { Name = "Plan", Exact = true }).ClickAsync();
+            await Expect(preview).ToBeHiddenAsync();
+
+            await ExpandAsync(Bucket(page, sprint.Name));
+            await Expect(Bucket(page, sprint.Name).GetByText(story.Title)).ToBeVisibleAsync();
+        });
+
+        Assert.Equal(sprint.Id, (await _seed.GetCardAsync(story.Id)).SprintId);
+        Assert.Null((await _seed.GetCardAsync(feature.Id)).SprintId);
     }
 
     /// <summary>

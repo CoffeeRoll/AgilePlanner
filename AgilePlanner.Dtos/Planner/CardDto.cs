@@ -23,38 +23,42 @@ namespace AgilePlanner.Dtos.Planner
         public string ProjectKey { get; set; } = string.Empty;
 
         /// <summary>
-        /// Parent epic card id, if any.
+        /// The parent (enriched) when it is in the same project: an older name for
+        /// <see cref="ParentId"/>, from when only an epic could be a parent. Says nothing about
+        /// the parent's type.
         /// </summary>
         public long? EpicId { get; set; }
 
         /// <summary>
-        /// Parent epic title (enriched).
+        /// That parent's title (enriched).
         /// </summary>
         public string? EpicTitle { get; set; }
 
         /// <summary>
-        /// Parent epic color (enriched): the epic's own, else its type's. Null only when there is
-        /// no epic.
+        /// That parent's color (enriched): its own, else its type's. Null only when there is no
+        /// parent in the same project.
         /// </summary>
         public string? EpicColor { get; set; }
 
         /// <summary>
-        /// Parent card id for a subtask (a Task in the same project), if any.
+        /// The card's parent: the container it sits in, in this project or the program it sits
+        /// under. See Specs/CardHierarchy.md, "One parent".
         /// </summary>
         public long? ParentId { get; set; }
 
         /// <summary>
-        /// Parent card title (enriched), for a subtask.
+        /// The parent's title (enriched).
         /// </summary>
         public string? ParentTitle { get; set; }
 
         /// <summary>
-        /// Parent Program Epic card id (lives in the parent program), if any.
+        /// The parent (enriched) when it is in the parent program: an older name for
+        /// <see cref="ParentId"/>, from when only a Program Epic could be one there.
         /// </summary>
         public long? ProgramEpicId { get; set; }
 
         /// <summary>
-        /// Parent Program Epic title (enriched).
+        /// That parent's title (enriched).
         /// </summary>
         public string? ProgramEpicTitle { get; set; }
 
@@ -86,6 +90,12 @@ namespace AgilePlanner.Dtos.Planner
         public string TypeName { get; set; } = string.Empty;
 
         /// <summary>
+        /// The translation key a seeded type is shown by until it is renamed (enriched); null
+        /// otherwise, when TypeName is what to show.
+        /// </summary>
+        public string? TypeNameKey { get; set; }
+
+        /// <summary>
         /// The type's color as a hex string (enriched): what the card shows when it has no Color
         /// of its own. The one source of a type's color; clients keep no palette of their own.
         /// </summary>
@@ -105,9 +115,21 @@ namespace AgilePlanner.Dtos.Planner
         public bool TimelineMarker { get; set; }
 
         /// <summary>
-        /// May hold child cards (epic membership, subtasks).
+        /// May hold child cards: a container.
         /// </summary>
         public bool CanContainChildren { get; set; }
+
+        /// <summary>
+        /// The rank of the level the card's type sits on (enriched): 0 for work, higher for a
+        /// container. Null for a marker.
+        /// </summary>
+        public int? LevelRank { get; set; }
+        public string? LevelName { get; set; }
+
+        /// <summary>
+        /// A container that can be planned into a sprint (enriched).
+        /// </summary>
+        public bool Plannable { get; set; }
 
         /// <summary>
         /// Workflow state name. Cards start in "New"; "Closed" means complete.
@@ -152,6 +174,13 @@ namespace AgilePlanner.Dtos.Planner
         public string? AssignedUserImageUrl { get; set; }
 
         public int CommentCount { get; set; }
+
+        /// <summary>
+        /// How much of the card's checklist is done, out of how many items (enriched). Both 0
+        /// when the card has no checklist.
+        /// </summary>
+        public int ChecklistDone { get; set; }
+        public int ChecklistTotal { get; set; }
 
         /// <summary>
         /// For a CONTAINER card (an epic or custom container): how much work sits inside it.

@@ -44,18 +44,21 @@ internal sealed class TaskTransferFixture : IDisposable
         // The built-ins as ROWS, mirroring the migration seed. Several repository queries filter on
         // the definition table rather than on the enum ("is this type schedulable / work"), so
         // without these the backlog and epic scopes come back empty and nothing says why.
-        Db.CardTypeDefinitions.AddRange(BuiltInCardTypes.All.Select(t => new CardTypeDefinition
+        Db.CardTypeDefinitions.AddRange(BuiltInCardTypes.Rows.Select(t => new CardTypeDefinition
         {
             Id = t.Id,
             Name = t.Name,
+            NameKey = t.NameKey,
             Color = t.Color,
-            Kind = t.Kind,
             IsBuiltIn = true,
-            Schedulable = t.Schedulable,
+            LevelId = t.LevelId,
             TimelineMarker = t.TimelineMarker,
-            CanContainChildren = t.CanContainChildren,
+            Scope = t.Scope,
+            Plannable = t.Plannable,
             RollUpCompletion = t.RollUpCompletion,
-            Level = t.Level,
+            ChildrenWithinDates = t.ChildrenWithinDates,
+            IsRetired = t.IsRetired,
+            SortOrder = t.SortOrder,
         }));
         Db.SaveChanges();
     }
@@ -136,8 +139,7 @@ internal sealed class TaskTransferFixture : IDisposable
             CardTypeId = typeId,
             State = state,
             SprintId = sprintId,
-            EpicId = epicId,
-            ParentId = parentId,
+            ParentId = parentId ?? epicId,
             AssignedUserId = assignedUserId,
             StoryPoints = storyPoints,
             CreatedByName = "Original Author",
@@ -234,6 +236,7 @@ internal sealed class TaskTransferFixture : IDisposable
         new ProjectRepository(Db),
         new SprintRepository(Db),
         new CommentRepository(Db),
+        new ChecklistRepository(Db),
         new CardLinkRepository(Db),
         new LinkTypeRepository(Db),
         new UserRepository(Db),
@@ -260,6 +263,7 @@ internal sealed class TaskTransferFixture : IDisposable
         CardServiceHarness.Changes(db, scopeEvents: scopeEvents),
         new PlannerTransaction(db),
         new CommentRepository(db),
+        new ChecklistRepository(db),
         new CardLinkRepository(db),
         new LinkTypeRepository(db),
         new WorkflowStateRepository(db),

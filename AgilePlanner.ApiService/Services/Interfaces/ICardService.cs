@@ -9,15 +9,12 @@ namespace AgilePlanner.ApiService.Services.Interfaces
     public interface ICardService
     {
         Task<CardDto> AddAsync(CreateCardDto cardDto, string createdBy);
-        Task<CardDto?> AssignToEpicAsync(long id, long? epicId);
         Task<CardDto?> AssignToParentAsync(long id, long? parentId);
-        Task<CardDto?> AssignToProgramEpicAsync(long id, long? programEpicId);
         Task<CardDto?> AssignToSprintAsync(long id, long? sprintId);
         Task<CardDto?> AssignToUserAsync(long id, Guid? userId);
         Task<bool> DeleteAsync(long id);
         Task<IReadOnlyList<CardDto>> GetAssignedToAsync(Guid userId, IReadOnlyCollection<long> projectIds);
         Task<IReadOnlyList<CardDto>> GetBacklogAsync(long projectId);
-        Task<IReadOnlyList<CardDto>> GetByParentAsync(long parentId);
         Task<CardDto?> SetStateAsync(long id, string state);
         Task<IReadOnlyList<CardDto>> GetByBoardAsync(long boardId);
         Task<IReadOnlyList<CardDto>> GetByProjectAsync(long projectId);
@@ -66,7 +63,7 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         /// The card's project id and built-in type only - for permission gates, which
         /// don't need the enriched DTO. The type is null for a custom type.
         /// </summary>
-        Task<(long ProjectId, CardType? BuiltInType)?> GetProjectAndTypeAsync(long cardId);
+        Task<(long ProjectId, CardTypeKind Kind)?> GetProjectAndKindAsync(long cardId);
         Task<CardDto?> GetDtoAsync(long id);
         /// <summary>
         /// Ref lookup ("LAND-1"): project key (case-insensitive) + number.

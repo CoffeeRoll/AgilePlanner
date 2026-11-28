@@ -21,6 +21,7 @@ public class ProgramService(
     IProjectRepository _projectRepository,
     ICardRepository _cardRepository,
     ProjectGraphCache _projectGraph,
+    ICardTypeCatalog _cardTypes,
     IMapper _mapper,
     ILogger<ProgramService> _logger) : IProgramService
 {
@@ -71,8 +72,8 @@ public class ProgramService(
         {
             return false;
         }
-        // Forward-only: existing ProgramEpicId links on the child's epics are left in place;
-        // the next edit of each epic clears them (they no longer apply once unparented).
+        // Forward-only: the child's cards keep parents in the program; a parent there is no longer
+        // in the place a parent may be, so each is dropped by the next save of its card.
         child.ParentProjectId = null;
         child.UpdatedAt = DateTime.UtcNow;
         await _projectRepository.UpdateAsync(child);
@@ -93,66 +94,73 @@ public class ProgramService(
             .OrderBy(p => p.Name)
             .ToList();
 
-        // Every descendant project (for the recursive task rollup), then all their cards.
+        // Every descendant project, then all their cards, and what each card's type does.
         var cards = await _cardRepository.GetByProjectsAsync(ProjectHierarchy.SubtreeIds(programId, all));
-
-        // Task counts per project-level epic: tasks are everything that isn't an epic-like type.
-        var taskCounts = new Dictionary<long, (int Done, int Total)>();
-        foreach (var c in cards)
+        var types = new Dictionary<long, CardTypeInfo>();
+        foreach (var typeId in cards.Select(c => c.CardTypeId).Distinct())
         {
-            if (c.EpicId is not long epicId ||
-                c.BuiltInType is CardType.Epic or CardType.ProgramEpic or CardType.Milestone)
-            {
-                continue;
-            }
-            var (done, total) = taskCounts.GetValueOrDefault(epicId);
-            taskCounts[epicId] = (done + (c.CompletedAt != null ? 1 : 0), total + 1);
+            types[typeId] = await _cardTypes.ResolveAsync(typeId);
         }
+        var byId = cards.ToDictionary(c => c.Id);
+        var byParent = cards.Where(c => c.ParentId.HasValue).ToLookup(c => c.ParentId!.Value);
 
-        // Program-epic tree: roll leaf-epic task counts up through ProgramEpicId links.
-        var byProgramEpic = cards
-            .Where(c => c.ProgramEpicId.HasValue && c.BuiltInType is CardType.Epic or CardType.ProgramEpic)
-            .ToLookup(c => c.ProgramEpicId!.Value);
-        var rollup = new Dictionary<long, (int Done, int Total)>();
+        // Task progress: the work under a card at any depth, in any project of the program. A
+        // marker under a container counts as nothing.
+        var progress = new Dictionary<long, (int Done, int Total)>();
         (int Done, int Total) Progress(Card card)
         {
-            if (card.BuiltInType == CardType.Epic)
-            {
-                return taskCounts.GetValueOrDefault(card.Id);
-            }
-            if (rollup.TryGetValue(card.Id, out var cached))
+            if (progress.TryGetValue(card.Id, out var cached))
             {
                 return cached;
             }
-            rollup[card.Id] = (0, 0); // cycle guard
+            progress[card.Id] = (0, 0); // guards a loop the rules forbid, should one ever be stored
             var done = 0;
             var total = 0;
-            foreach (var child in byProgramEpic[card.Id])
+            foreach (var child in byParent[card.Id])
             {
-                var (d, t) = Progress(child);
-                done += d;
-                total += t;
+                switch (types[child.CardTypeId].Kind)
+                {
+                    case CardTypeKind.WorkItem:
+                        total++;
+                        done += child.CompletedAt != null ? 1 : 0;
+                        break;
+                    case CardTypeKind.Container:
+                        var (d, t) = Progress(child);
+                        done += d;
+                        total += t;
+                        break;
+                }
             }
-            rollup[card.Id] = (done, total);
-            return (done, total);
+            return progress[card.Id] = (done, total);
         }
 
-        // Items: this program's ProgramEpics + Milestones, plus each DIRECT child's epics
-        // and milestones (child milestones feed the expandable per-project milestone rows).
+        // The top of a project's own tree: a container with no parent in its own project, either
+        // no parent at all or one in the program above.
+        bool TopOfItsProject(Card c) =>
+            c.ParentId is not long parentId || !byId.TryGetValue(parentId, out var parent) || parent.ProjectId != c.ProjectId;
+
+        // Items: this program's own containers and markers, plus each DIRECT child's markers (they
+        // feed the expandable per-project milestone rows) and the containers at the top of it.
         var directChildIds = directChildren.Select(p => p.Id).ToHashSet();
         var items = cards
             .Where(c =>
-                (c.ProjectId == programId && c.BuiltInType is CardType.ProgramEpic or CardType.Milestone) ||
-                (directChildIds.Contains(c.ProjectId) && c.BuiltInType == CardType.Milestone) ||
-                (directChildIds.Contains(c.ProjectId) && all[c.ProjectId].Type == ProjectType.Program && c.BuiltInType == CardType.ProgramEpic) ||
-                (directChildIds.Contains(c.ProjectId) && all[c.ProjectId].Type != ProjectType.Program && c.BuiltInType == CardType.Epic))
+            {
+                var kind = types[c.CardTypeId].Kind;
+                return (c.ProjectId == programId && kind != CardTypeKind.WorkItem)
+                    || (directChildIds.Contains(c.ProjectId) && kind == CardTypeKind.Marker)
+                    || (directChildIds.Contains(c.ProjectId) && kind == CardTypeKind.Container && TopOfItsProject(c));
+            })
             .Select(c =>
             {
-                var (done, total) = c.BuiltInType == CardType.Milestone ? (0, 0) : Progress(c);
+                var type = types[c.CardTypeId];
+                var (done, total) = type.Kind == CardTypeKind.Marker ? (0, 0) : Progress(c);
                 var item = _mapper.Map<ProgramTimelineItemDto>(c);
                 item.ProjectKey = all[c.ProjectId].Key;
-                // Every item here is a built-in type, by the filter above.
-                item.TypeColor = BuiltInCardTypes.For(c.BuiltInType!.Value).Color;
+                item.TypeColor = type.Color;
+                item.TimelineMarker = type.TimelineMarker;
+                item.LevelRank = type.Level;
+                item.ProgramEpicId = c.ParentId is long parentId && byId.TryGetValue(parentId, out var parent)
+                    && parent.ProjectId != c.ProjectId ? parentId : null;
                 item.DoneTasks = done;
                 item.TotalTasks = total;
                 return item;
@@ -215,7 +223,7 @@ public class ProgramService(
             var row = c.ProjectId == programId
                 ? own
                 : rowByTop[topOf[c.ProjectId]];
-            ProgramPlanning.Apply(row, c, today);
+            ProgramPlanning.Apply(row, c, (await _cardTypes.ResolveAsync(c.CardTypeId)).Kind, today);
         }
 
         return new ProgramReportDto

@@ -50,7 +50,7 @@ import {
   useMoveCardMutation,
   useUpdateColumnMutation,
 } from "../store/api";
-import { CardType, ProjectRole, ProjectType, type BoardColumnDto, type CardDto, type SprintDto } from "../types";
+import { ProjectRole, ProjectType, type BoardColumnDto, type CardDto, type SprintDto } from "../types";
 import { cardRef } from "../labels";
 import CardTypeChip from "../components/CardTypeChip";
 import { projectFeatures } from "../features";
@@ -64,6 +64,7 @@ import WipLimitDialog from "../components/board/WipLimitDialog";
 import { projectBoard } from "../boards";
 import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
 import CardMarkers from "../components/CardMarkers";
+import ChecklistBadge from "../components/ChecklistBadge";
 import DropSlot from "../components/DropSlot";
 import UserAvatar from "../components/UserAvatar";
 import { readPref, writePref } from "../storage";
@@ -170,7 +171,8 @@ export default function BoardPage() {
   const cards = useMemo(
     () =>
       allCards.filter((c) => {
-        if (c.type === CardType.Epic) return false;
+        // Only work goes on a board: containers and markers have pages of their own.
+        if (!c.schedulable) return false;
         if (scopeSprintId != null) return c.sprintId === scopeSprintId;
         return activeSprints.length > 0 ? c.sprintId != null && activeSprintIds.has(c.sprintId) : c.sprintId == null;
       }),
@@ -926,6 +928,7 @@ export default function BoardPage() {
                                   {cardRef(card)}
                                 </Typography>
                                 <CardMarkers card={card} />
+                                <ChecklistBadge card={card} />
                                 <Box sx={{ flexGrow: 1 }} />
                                 {card.assignedUserName && (
                                   <UserAvatar name={card.assignedUserName} imageUrl={card.assignedUserImageUrl} size={22} />
