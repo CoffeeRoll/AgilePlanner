@@ -24,6 +24,20 @@
     "name": "Name",
     "shareWithProject": "Share with everyone in this project",
     "discard": "Discard changes",
+    "manage": {
+      "open": "Manage layouts…",
+      "title": "Manage layouts",
+      "none": "No saved layouts yet. Change the columns and save them as a layout.",
+      "rename": "Rename layout",
+      "up": "Move {{name}} up",
+      "down": "Move {{name}} down",
+      "share": "Share with this project",
+      "unshare": "Stop sharing",
+      "delete": "Delete {{name}}",
+      "confirmDelete": "Delete",
+      "sharedBySomeoneElse": "Shared by another admin",
+      "done": "Done"
+    },
     "preset": {
       "backlogAndSprints": "Backlog and sprints",
       "backlogAndBoards": "Backlog and boards",

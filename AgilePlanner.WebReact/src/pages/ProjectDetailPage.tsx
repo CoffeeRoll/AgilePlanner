@@ -53,6 +53,7 @@ import {
 import LayoutMenu, { type LayoutChoice } from "../components/planning/LayoutMenu";
 import { AddColumnButton, ColumnMenu, type ColumnOption } from "../components/planning/ColumnMenu";
 import SaveLayoutDialog from "../components/planning/SaveLayoutDialog";
+import ManageLayoutsDialog from "../components/planning/ManageLayoutsDialog";
 import { ProjectRole, ProjectType, SprintStatus, type CardDto, type PlanningLayoutDto, type SprintDto } from "../types";
 import { projectTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
@@ -204,6 +205,7 @@ export default function ProjectDetailPage() {
   const [createLayout] = useCreatePlanningLayoutMutation();
   const [updateLayout] = useUpdatePlanningLayoutMutation();
   const [savingAs, setSavingAs] = useState(false);
+  const [managing, setManaging] = useState(false);
   const saved = layout.saved;
   const canSave = saved != null && (saved.projectId == null ? saved.isMine : project?.myRole === ProjectRole.Admin);
 
@@ -577,16 +579,28 @@ export default function ProjectDetailPage() {
             currentKey={layout.key}
             changed={changed}
             onChoose={chooseLayout}
-            actions={(close) => (
+            actions={(close) => [
               <MenuItem
+                key="saveAs"
                 onClick={() => {
                   close();
                   setSavingAs(true);
                 }}
               >
                 {t("planning.layouts.saveAs")}
-              </MenuItem>
-            )}
+              </MenuItem>,
+              savedLayouts.length > 0 && (
+                <MenuItem
+                  key="manage"
+                  onClick={() => {
+                    close();
+                    setManaging(true);
+                  }}
+                >
+                  {t("planning.layouts.manage.open")}
+                </MenuItem>
+              ),
+            ]}
           />
           {changed && (
             <>
@@ -640,6 +654,16 @@ export default function ProjectDetailPage() {
       </Box>
 
       {cardMenu}
+
+      {managing && (
+        <ManageLayoutsDialog
+          projectId={projectId}
+          layouts={savedLayouts}
+          isAdmin={project.myRole === ProjectRole.Admin}
+          onError={fail}
+          onClose={() => setManaging(false)}
+        />
+      )}
 
       {savingAs && (
         <SaveLayoutDialog
