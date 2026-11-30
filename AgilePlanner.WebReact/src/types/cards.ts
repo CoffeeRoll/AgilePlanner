@@ -204,11 +204,18 @@ export interface LinkTypeDto {
   forwardLabel: string;
   reverseLabel: string;
   isBuiltIn: boolean;
+  /** Whether a link of this type means its source finishes before its target can start. */
+  setsOrder: boolean;
 }
 
 export interface CreateLinkTypeDto {
   forwardLabel: string;
   reverseLabel: string;
+  setsOrder?: boolean;
+}
+
+export interface UpdateLinkTypeDto {
+  setsOrder: boolean;
 }
 
 /** The Epics browse response: container cards plus the work belonging to none of them. */
