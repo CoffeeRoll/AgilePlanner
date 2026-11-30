@@ -1,4 +1,6 @@
 {
+  "title": "Dependencies",
+  "intro": "Which work waits on which, and whether the plan agrees.",
   "show": "Show",
   "scope": {
     "search": "Search sprints, containers and cards…",
@@ -11,13 +13,52 @@
       "active": "active",
       "planned": "planned",
       "completed": "completed"
-    }
+    },
+    "depth": "Reach",
+    "depthValue_one": "{{count}} link",
+    "depthValue_other": "{{count}} links"
   },
+  "layout": {
+    "label": "Layout",
+    "flow": "Flow",
+    "lanes": "Sprint lanes"
+  },
+  "newLinks": "New links",
+  "hideDone": "Hide done",
+  "onlyProblems": "Only problems",
+  "linkTypes": {
+    "label": "Links",
+    "all": "All"
+  },
+  "fit": "Fit",
+  "tidy": "Tidy",
   "view": {
+    "label": "View",
+    "graph": "Graph",
     "table": "Table"
+  },
+  "summary": {
+    "onGraph_one": "{{count}} card on the graph",
+    "onGraph_other": "{{count}} cards on the graph",
+    "outOfOrder_one": "{{count}} out of order",
+    "outOfOrder_other": "{{count}} out of order",
+    "notPlanned_one": "{{count}} not planned",
+    "notPlanned_other": "{{count}} not planned",
+    "loop_one": "{{count}} loop",
+    "loop_other": "{{count}} loops",
+    "sameSprint_one": "{{count}} pair in the same sprint",
+    "sameSprint_other": "{{count}} pairs in the same sprint",
+    "overlaps_one": "{{count}} overlapping pair",
+    "overlaps_other": "{{count}} overlapping pairs",
+    "noProblems": "no problems",
+    "longestChain_one": "Longest chain in {{sprint}}: {{count}} card",
+    "longestChain_other": "Longest chain in {{sprint}}: {{count}} cards",
+    "truncated": "Showing {{shown}} of {{total}} linked cards. Pick a sprint or a container to see all of them.",
+    "truncatedList": "The list shows {{shown}} of {{total}} cards without links. Search to find the rest."
   },
   "notLinked": {
     "title": "Not linked",
+    "count": "Not linked ({{count}})",
     "search": "Search…",
     "wholeProject": "Whole project",
     "allProjects": "All projects",
@@ -25,12 +66,17 @@
     "noMatch": "No card matches.",
     "add": "Add {{ref}} to the graph",
     "linkTo": "Link {{ref}} to…",
-    "hint": "Drag a card onto the graph to link it, or onto a card to link the two."
+    "hint": "Drag a card onto the graph to link it, or onto a card to link the two.",
+    "collapse": "Hide the list",
+    "expand": "Show the list"
   },
   "problems": {
     "title": "Problems",
+    "count": "Problems ({{count}})",
     "none": "Nothing in this plan waits on work planned after it.",
     "show": "Show",
+    "collapse": "Hide problems",
+    "expand": "Show problems",
     "kind": {
       "outOfOrder": "Out of order",
       "notPlanned": "Not planned",
@@ -52,6 +98,12 @@
     "dates": "{{start}} – {{end}}",
     "otherProject": "{{sprint}} in {{project}}"
   },
+  "lane": {
+    "earlier": "Earlier",
+    "backlog": "Backlog",
+    "elsewhere": "Elsewhere",
+    "active": "{{name}} (active)"
+  },
   "node": {
     "outside": "outside",
     "done": "Done",
@@ -61,14 +113,25 @@
     "moreHint": "Links past the edge. Open this card's own graph to see them.",
     "problems_one": "{{count}} problem",
     "problems_other": "{{count}} problems",
-    "menu": "Actions for {{ref}}"
+    "menu": "Actions for {{ref}}",
+    "open": "Open",
+    "linkTo": "Link to…",
+    "focus": "Focus on its chain",
+    "openGraph": "Show its own graph",
+    "backToList": "Back to list",
+    "label": "{{ref}} {{title}}, {{slot}}"
   },
   "link": {
     "reads": "{{source}} {{relation}} {{target}}",
     "type": "Type",
     "reverse": "Reverse",
     "remove": "Remove",
-    "whichWay": "How are they linked?"
+    "removed": "Link removed.",
+    "undo": "Undo",
+    "linked": "Linked: {{text}}.",
+    "already": "Already linked: {{text}}.",
+    "whichWay": "How are they linked?",
+    "moved": "{{ref}} moved to {{slot}}."
   },
   "loop": {
     "title": "This makes a loop",
@@ -96,5 +159,9 @@
     "fine": "Fine",
     "noOrder": "–",
     "done": "Done"
-  }
+  },
+  "empty": "No links here yet. Drag a card from the list onto the graph, then drag from its dot to another card.",
+  "readOnly": "You can look at this graph. Linking needs edit access to the project.",
+  "focusing": "Showing the chain of {{ref}}.",
+  "showAll": "Show everything"
 }

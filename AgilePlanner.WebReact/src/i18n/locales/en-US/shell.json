@@ -24,6 +24,7 @@
     "planning": "Planning",
     "sprints": "Sprints",
     "epics": "Epics",
+    "dependencies": "Dependencies",
     "requirements": "Requirements",
     "testPlans": "Test plans",
     "archive": "Archive"
