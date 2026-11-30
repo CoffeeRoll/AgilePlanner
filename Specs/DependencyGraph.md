@@ -1,7 +1,9 @@
 # Dependency graph
 
-> **Status:** Design - Not built; decisions G1-G9 confirmed. Builds on card links (`CardLinksController`)
-> and link types (Settings, Link types), `CardHierarchy.md` (Implemented) and `PlanningLayouts.md`.
+> **Status:** Implemented - all six phases, decisions G1-G9 as confirmed. Builds on card links
+> (`CardLinksController`) and link types (Settings, Link types), `CardHierarchy.md` (Implemented)
+> and `PlanningLayouts.md`. "Where the build differs", below the summary, lists what changed on the
+> way.
 
 ## Summary
 
@@ -30,6 +32,23 @@ between them, edited in place.
 - **Two layouts:** Flow (left to right, in dependency order) and Sprint lanes (one column per
   sprint, in sprint order). In Sprint lanes, an arrow that points backwards is out of order, which
   can be seen at a glance.
+
+## Where the build differs
+
+- **Done cards.** A link to a done card is fine as well as one from it: once the waiting card is
+  done, nothing waits.
+- **Inside a lane,** cards run left to right by their chains rather than top to bottom, so a chain
+  inside one sprint reads the same way as the Flow layout. A lane grows wider for a long chain.
+- **Dropping a link on a card.** React Flow connects only when a drag ends on a dot; the page also
+  links when it ends anywhere on a card, which is what "drop on a card" in the spec means.
+- **Level names in the scope picker** are the level's name as the card carries it ("Epic"), since
+  plural names arrive with `PlanningLayouts.md`.
+- **Entry points.** A sprint's and a container's bucket on the planning page get a graph icon in
+  their header; the sprint and epic pages get a "Show dependencies" button. The card editor's
+  "Show in graph" is beside "Linked work", which only the full editor shows.
+- **Problem counts** list only the sprints that have problems.
+- **Libraries.** `@xyflow/react` 12.12 (the 12 line; 13 had been out a week) and `@dagrejs/dagre`
+  3.1.3. An incremental `npm install` added them without re-resolving the workspace.
 
 ## What the code does today
 
@@ -204,7 +223,7 @@ Show: [ Sprint 15 - Checkout          v ]
 
 - Sprints come first: active, then planned, then the last three completed. Older ones appear when
   searched.
-- Each container level the project uses gets its own group, under its plural name, highest level
+- Each container level the project uses gets its own group, under its level's name, highest level
   first. Picking a container opens its contents.
 - "A card" searches every card in the project with the existing typeahead (`GET cards?search=`).
   Picking one opens its card scope, with a depth control (1, 2, 3) beside the picker.
@@ -281,9 +300,9 @@ flowchart LR
 **Sprint lanes** fixes each card's column by when it is planned: completed sprints (one "Earlier"
 lane), the active sprint, each planned sprint in order, and the backlog. A card from another
 project, or one planned by its own dates, goes in the lane whose dates hold its start; one that
-cannot be placed goes in a last lane, "Elsewhere". Inside a lane, cards keep their Flow order from
-top to bottom. An arrow that runs right to left is out of order, and one that stays inside a lane
-is a same-sprint pair. This is the default for sprint and backlog scopes.
+cannot be placed goes in a last lane, "Elsewhere". Inside a lane, cards run left to right by their
+chains. An arrow that runs right to left between lanes is out of order, and one that stays inside
+a lane is a same-sprint pair. This is the default for sprint and backlog scopes.
 
 ```
     Earlier               Sprint 15 (active)                 Sprint 16              Backlog
@@ -387,7 +406,7 @@ Selecting an arrow, by click or by keyboard, opens a small bar at its middle:
 
 **When a card is planned.** Each card has a slot: its sprint if it is in one; otherwise its own
 start and due dates if it has them; otherwise it is not planned. A done card needs no slot: a link
-from a done card is always fine.
+to or from a done card is always fine.
 
 **Which slot is later.** Two sprints of the same project are compared by sprint order: completed,
 then active, then planned, each by start date (undated last), then by creation. Anything else (two
@@ -399,7 +418,7 @@ For each link that sets an order, from a prerequisite P to the card D that waits
 
 ```mermaid
 flowchart TD
-    A{"Is P done?"} -->|yes| OK1["Fine"]
+    A{"Is P or D done?"} -->|yes| OK1["Fine"]
     A -->|no| B{"Is D planned?"}
     B -->|no| OK2["Fine: nothing is planned yet"]
     B -->|yes| C{"Is P planned?"}
@@ -574,7 +593,7 @@ DependencyProblemDto
 ### Problem counts for the planning page
 
 `GET api/v1/projects/{projectId}/dependencies/problems` returns, for each active and planned sprint
-of the project, `{ SprintId, Errors, Warnings }`. It runs the same checks over each sprint's links
+of the project that has problems, `{ SprintId, Errors, Warnings }`. It runs the same checks over each sprint's links
 in one pass, so the planning page makes one call, not one per sprint. The page refetches it when
 links, cards or sprints change (the existing `Links`, `Cards` and `Sprints` tags).
 
