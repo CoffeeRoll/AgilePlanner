@@ -9,6 +9,16 @@ namespace AgilePlanner.ApiService.Services.Interfaces
     {
         Task<CardLinkDto?> AddAsync(CreateCardLinkDto dto);
         Task<bool> DeleteAsync(long id);
+
+        /// <summary>
+        /// A link's two ends, or null when there is no such link.
+        /// </summary>
+        Task<(long SourceCardId, long TargetCardId)?> GetEndsAsync(long id);
+
+        /// <summary>
+        /// Changes a link's type, swaps its ends, or both. Null when the link or the type is gone.
+        /// </summary>
+        Task<CardLinkDto?> UpdateAsync(long id, UpdateCardLinkDto dto);
         /// <summary>
         /// Lists a card's links, hiding any whose other end the caller can't see;
         /// the visibility check comes in as a delegate (null = no filtering).

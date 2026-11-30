@@ -457,6 +457,49 @@
       }
     },
     "/api/v1/cardlinks/{id}": {
+      "put": {
+        "tags": [
+          "CardLinks"
+        ],
+        "summary": "Changes a link's type or direction in place. The result has to pass the rule a new link\r\ndoes: the caller edits the source's project and sees the target's.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCardLinkDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCardLinkDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCardLinkDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
       "delete": {
         "tags": [
           "CardLinks"
@@ -9154,6 +9197,24 @@
               }
             },
             "description": "Plugin-contributed field values, keyed by contributor key then field key\r\n(see ICardFieldContributor). Null leaves plugin state unchanged; only keys of\r\ncontributors enabled for the project are accepted. A null value clears the field."
+          }
+        }
+      },
+      "UpdateCardLinkDto": {
+        "type": "object",
+        "properties": {
+          "linkTypeId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The relation kind; must be a built-in or a type visible to the cards' project.",
+            "format": "int64"
+          },
+          "reverse": {
+            "type": "boolean",
+            "description": "True swaps the source and the target."
           }
         }
       },

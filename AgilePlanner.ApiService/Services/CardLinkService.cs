@@ -97,6 +97,30 @@ public class CardLinkService(
 
     public Task<bool> DeleteAsync(long id) => _links.DeleteAsync(id);
 
+    public async Task<(long SourceCardId, long TargetCardId)?> GetEndsAsync(long id)
+        => await _links.GetByIdAsync(id) is { } link ? (link.SourceCardId, link.TargetCardId) : null;
+
+    /// <summary>
+    /// Changes a link's type, swaps its ends, or both, in one save. A pair is linked at most once
+    /// in either direction, so swapping the ends cannot make a duplicate.
+    /// </summary>
+    public async Task<CardLinkDto?> UpdateAsync(long id, UpdateCardLinkDto dto)
+    {
+        var link = await _links.GetByIdAsync(id);
+        if (link is null || !await _linkTypes.ExistsAsync(dto.LinkTypeId))
+        {
+            return null;
+        }
+        if (dto.Reverse)
+        {
+            (link.SourceCardId, link.TargetCardId) = (link.TargetCardId, link.SourceCardId);
+        }
+        link.LinkTypeId = dto.LinkTypeId;
+        await _links.UpdateAsync(link);
+        _logger.LogInformation("Changed link {Id} to {Source} -> {Target} (type {Type})", link.Id, link.SourceCardId, link.TargetCardId, link.LinkTypeId);
+        return (await ToDtosAsync([link], canAccessProject: null)).FirstOrDefault();
+    }
+
     private async Task<IReadOnlyList<CardLinkDto>> ToDtosAsync(IReadOnlyList<CardLink> links, Func<long, Task<bool>>? canAccessProject)
     {
         if (links.Count == 0)
