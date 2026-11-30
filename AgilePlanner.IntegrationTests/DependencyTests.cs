@@ -1,0 +1,256 @@
+using System;
+using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
+using AgilePlanner.Dtos.Planner;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace AgilePlanner.IntegrationTests;
+
+/// <summary>
+/// The dependency graph: the links among a scope's cards, checked against the plan, and edited in
+/// place (Specs/DependencyGraph.md).
+/// </summary>
+[Collection(nameof(AuthenticatedApiCollection))]
+public class DependencyTests(AuthenticatedApi api)
+{
+    private const long Blocks = 1;
+
+    private readonly Seed _seed = new(api.Admin);
+
+    private Task<CardLinkDto> LinkAsync(CardDto from, CardDto to, long type = Blocks) =>
+        _seed.SendAsync<CardLinkDto>(HttpMethod.Post, "/api/v1/cardlinks",
+            new CreateCardLinkDto { SourceCardId = from.Id, TargetCardId = to.Id, LinkTypeId = type });
+
+    private Task<CardLinkDto[]> LinksOfAsync(CardDto card) =>
+        _seed.SendAsync<CardLinkDto[]>(HttpMethod.Get, $"/api/v1/cardlinks?cardId={card.Id}");
+
+    private static ILocator Node(IPage page, long cardId) =>
+        page.Locator($".react-flow__node[data-id='{cardId}']");
+
+    /// <summary>
+    /// A project with a running sprint and the one planned after it, two cards in the first and
+    /// one in the second.
+    /// </summary>
+    private async Task<(ProjectDto Project, SprintDto Now, SprintDto Next, CardDto A, CardDto B, CardDto Later)> PlannedAsync()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var now = await _seed.ActiveSprintAsync(project, $"Now {Seed.Unique()}");
+        var today = DateTime.UtcNow.Date;
+        var next = await _seed.SprintAsync(project, $"Next {Seed.Unique()}", today.AddDays(14), today.AddDays(28));
+        var a = await _seed.CardAsync(project, $"Cart totals {Seed.Unique()}", c => c.SprintId = now.Id);
+        var b = await _seed.CardAsync(project, $"Checkout page {Seed.Unique()}", c => c.SprintId = now.Id);
+        var later = await _seed.CardAsync(project, $"Fraud check {Seed.Unique()}", c => c.SprintId = next.Id);
+        return (project, now, next, a, b, later);
+    }
+
+    /// <summary>
+    /// Work that waits on a card planned in the next sprint is out of order, and two linked cards
+    /// in one sprint are a pair the team has to sequence.
+    /// </summary>
+    [Fact]
+    public async Task ASprintShowsWhatWaitsOnWorkPlannedAfterIt()
+    {
+        var (project, now, _, a, b, later) = await PlannedAsync();
+        await LinkAsync(a, b);
+        await LinkAsync(later, b);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ASprintShowsWhatWaitsOnWorkPlannedAfterIt), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/dependencies?sprint={now.Id}");
+            var main = page.GetByRole(AriaRole.Main);
+
+            await Expect(Node(page, a.Id)).ToBeVisibleAsync();
+            await Expect(Node(page, later.Id)).ToContainTextAsync("outside");
+            await Expect(main.GetByTestId("dependency-summary")).ToContainTextAsync("1 out of order");
+            await Expect(main.GetByTestId("dependency-summary")).ToContainTextAsync("1 pair in the same sprint");
+
+            var problem = main.Locator("[data-problem-kind='outOfOrder']");
+            await Expect(problem).ToContainTextAsync($"{b.ProjectKey}-{b.Number} waits on {later.ProjectKey}-{later.Number}");
+            await Expect(main.Locator("[data-problem-kind='sameSprint']")).ToBeVisibleAsync();
+        });
+    }
+
+    /// <summary>
+    /// A card from the side list is linked without dragging, through "Link to...", and the link
+    /// is the one the relation names.
+    /// </summary>
+    [Fact]
+    public async Task ACardInTheListIsLinkedToACardOnTheGraph()
+    {
+        var (project, now, _, a, b, _) = await PlannedAsync();
+        await LinkAsync(a, b);
+        var loose = await _seed.CardAsync(project, $"Promo codes {Seed.Unique()}", c => c.SprintId = now.Id);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ACardInTheListIsLinkedToACardOnTheGraph), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/dependencies?sprint={now.Id}");
+            var main = page.GetByRole(AriaRole.Main);
+            var looseRef = $"{loose.ProjectKey}-{loose.Number}";
+
+            await main.GetByRole(AriaRole.Button, new() { Name = $"Link {looseRef} to\u2026" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog);
+            await dialog.GetByRole(AriaRole.Combobox, new() { Name = "Card" }).FillAsync(a.Title);
+            await page.GetByRole(AriaRole.Option, new() { Name = a.Title, Exact = false }).First.ClickAsync();
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Link", Exact = true }).ClickAsync();
+
+            await Expect(page.GetByText($"Linked: {looseRef} blocks {a.ProjectKey}-{a.Number}.")).ToBeVisibleAsync();
+            await Expect(Node(page, loose.Id)).ToBeVisibleAsync();
+        });
+
+        var link = Assert.Single(await LinksOfAsync(loose));
+        Assert.Equal((loose.Id, a.Id, Blocks), (link.SourceCardId, link.TargetCardId, link.LinkTypeId));
+    }
+
+    /// <summary>
+    /// Dragging from one card's dot to another card links them, the way it was drawn.
+    /// </summary>
+    [Fact]
+    public async Task ALinkIsDrawnFromOneCardToAnother()
+    {
+        var (project, now, _, a, b, later) = await PlannedAsync();
+        await LinkAsync(a, b);
+        await LinkAsync(later, a, type: 3);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ALinkIsDrawnFromOneCardToAnother), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/dependencies?sprint={now.Id}");
+            await Expect(Node(page, later.Id)).ToBeVisibleAsync();
+
+            var from = await Node(page, b.Id).Locator(".react-flow__handle-right").BoundingBoxAsync();
+            var to = await Node(page, later.Id).BoundingBoxAsync();
+            await page.Mouse.MoveAsync(from!.X + from.Width / 2, from.Y + from.Height / 2);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(to!.X + to.Width / 2, to.Y + to.Height / 2, new() { Steps = 12 });
+            await page.Mouse.UpAsync();
+
+            await Expect(page.GetByText($"Linked: {b.ProjectKey}-{b.Number} blocks {later.ProjectKey}-{later.Number}.")).ToBeVisibleAsync();
+        });
+
+        Assert.Contains(await LinksOfAsync(b), l => l.SourceCardId == b.Id && l.TargetCardId == later.Id && l.LinkTypeId == Blocks);
+    }
+
+    /// <summary>
+    /// The table reverses a link in place, and removing one can be undone.
+    /// </summary>
+    [Fact]
+    public async Task TheTableReversesALinkAndUndoesARemoval()
+    {
+        var (project, now, _, a, b, _) = await PlannedAsync();
+        var link = await LinkAsync(a, b);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(TheTableReversesALinkAndUndoesARemoval), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/dependencies?sprint={now.Id}");
+            var main = page.GetByRole(AriaRole.Main);
+            await main.GetByRole(AriaRole.Button, new() { Name = "Table", Exact = true }).ClickAsync();
+
+            var row = main.Locator($"tr[data-link-id='{link.Id}']");
+            await row.GetByRole(AriaRole.Combobox, new() { Name = "Type" }).ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = "Is blocked by", Exact = true }).ClickAsync();
+            await Expect(row).ToContainTextAsync($"{b.ProjectKey}-{b.Number}");
+            await Expect(row.Locator("td").Nth(1)).ToContainTextAsync($"{b.ProjectKey}-{b.Number}");
+
+            await row.GetByRole(AriaRole.Button, new() { Name = "Remove the link", Exact = false }).ClickAsync();
+            await Expect(page.GetByText("Link removed.")).ToBeVisibleAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Undo", Exact = true }).ClickAsync();
+            await Expect(main.Locator("tr[data-link-id]")).ToHaveCountAsync(1);
+        });
+
+        var restored = Assert.Single(await LinksOfAsync(a));
+        Assert.Equal((b.Id, a.Id), (restored.SourceCardId, restored.TargetCardId));
+    }
+
+    /// <summary>
+    /// In Sprint lanes, dragging a card into another sprint's lane plans it there, which settles
+    /// the problem it was part of.
+    /// </summary>
+    [Fact]
+    public async Task ACardDraggedIntoAnotherLaneIsPlannedThere()
+    {
+        var (project, now, _, _, b, later) = await PlannedAsync();
+        await LinkAsync(later, b);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ACardDraggedIntoAnotherLaneIsPlannedThere), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/dependencies?sprint={now.Id}");
+            var main = page.GetByRole(AriaRole.Main);
+            await main.GetByRole(AriaRole.Button, new() { Name = "Sprint lanes", Exact = true }).ClickAsync();
+            await Expect(main.GetByTestId("dependency-summary")).ToContainTextAsync("1 out of order");
+
+            var card = await Node(page, later.Id).BoundingBoxAsync();
+            var lane = await page.Locator($".react-flow__node[data-id='lane:sprint:{now.Id}']").BoundingBoxAsync();
+            await page.Mouse.MoveAsync(card!.X + 40, card.Y + 50);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(lane!.X + 60, lane.Y + lane.Height - 60, new() { Steps = 15 });
+            await page.Mouse.UpAsync();
+
+            await Expect(page.GetByText($"{later.ProjectKey}-{later.Number} moved to", new() { Exact = false })).ToBeVisibleAsync();
+            await Expect(main.GetByTestId("dependency-summary")).ToContainTextAsync("1 pair in the same sprint");
+        });
+
+        Assert.Equal(now.Id, (await _seed.GetCardAsync(later.Id)).SprintId);
+    }
+
+    /// <summary>
+    /// A link that would make cards wait on each other is asked about before it is made.
+    /// </summary>
+    [Fact]
+    public async Task ALinkThatClosesALoopIsAskedAboutFirst()
+    {
+        var (project, now, _, a, b, later) = await PlannedAsync();
+        await LinkAsync(a, b);
+        await LinkAsync(b, later);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ALinkThatClosesALoopIsAskedAboutFirst), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/dependencies?sprint={now.Id}");
+            var main = page.GetByRole(AriaRole.Main);
+            await main.GetByRole(AriaRole.Button, new() { Name = "Table", Exact = true }).ClickAsync();
+            await main.GetByRole(AriaRole.Combobox, new() { Name = "From", Exact = true }).FillAsync(later.Title);
+            await page.GetByRole(AriaRole.Option, new() { Name = later.Title, Exact = false }).First.ClickAsync();
+            await main.GetByRole(AriaRole.Combobox, new() { Name = "To", Exact = true }).FillAsync(a.Title);
+            await page.GetByRole(AriaRole.Option, new() { Name = a.Title, Exact = false }).First.ClickAsync();
+            await main.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog);
+            await Expect(dialog).ToContainTextAsync("This makes a loop");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Link anyway" }).ClickAsync();
+            await Expect(main.GetByTestId("dependency-summary")).ToContainTextAsync("1 loop");
+        });
+
+        Assert.Equal(2, (await LinksOfAsync(a)).Length);
+    }
+
+    /// <summary>
+    /// A sprint's header on the planning page counts its dependency problems, and the count opens
+    /// the sprint's graph with only its problems shown.
+    /// </summary>
+    [Fact]
+    public async Task ASprintHeaderCountsItsDependencyProblems()
+    {
+        var (project, now, _, _, b, later) = await PlannedAsync();
+        await LinkAsync(later, b);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ASprintHeaderCountsItsDependencyProblems), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}");
+            var main = page.GetByRole(AriaRole.Main);
+
+            var badge = main.GetByRole(AriaRole.Link, new() { Name = "1 dependency problem in this sprint" }).First;
+            await badge.ClickAsync();
+
+            await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex($@"/projects/{project.Id}/dependencies\?sprint=\d+&problems"));
+            await Expect(page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Checkbox, new() { Name = "Only problems" })).ToBeCheckedAsync();
+            await Expect(page.GetByRole(AriaRole.Main).Locator("[data-problem-kind='outOfOrder']")).ToBeVisibleAsync();
+        });
+    }
+}
