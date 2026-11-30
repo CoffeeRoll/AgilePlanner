@@ -199,6 +199,13 @@ export interface CreateCardLinkDto {
   linkTypeId: number;
 }
 
+/** A change to a link in place: its type, its direction, or both. */
+export interface UpdateCardLinkDto {
+  linkTypeId: number;
+  /** True swaps the source and the target. */
+  reverse: boolean;
+}
+
 export interface LinkTypeDto {
   id: number;
   forwardLabel: string;
