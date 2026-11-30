@@ -3,7 +3,9 @@ using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.Extensions.Logging;
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using AutoMapper;
 
@@ -40,6 +42,7 @@ public class LinkTypeService(ILinkTypeRepository _linkTypes,
             ForwardLabel = forward,
             ReverseLabel = reverse,
             IsBuiltIn = false,
+            SetsOrder = dto.SetsOrder,
         });
         _logger.LogInformation("Created link type {Id} ({Forward}/{Reverse})", created.Id, forward, reverse);
         return _mapper.Map<LinkTypeDto>(created);
@@ -49,5 +52,31 @@ public class LinkTypeService(ILinkTypeRepository _linkTypes,
     /// Deletes a custom link type. Built-ins are refused by the repository.
     /// </summary>
     public Task<bool> DeleteAsync(long id) => _linkTypes.DeleteAsync(id);
+
+    /// <summary>
+    /// Changes whether a type sets an order. Null when there is no such type. The caller checks
+    /// <see cref="IsSymmetric"/> first; a symmetric type is not given an order here either way.
+    /// </summary>
+    public async Task<LinkTypeDto?> UpdateAsync(long id, UpdateLinkTypeDto dto)
+    {
+        var type = await _linkTypes.GetByIdAsync(id);
+        if (type is null)
+        {
+            return null;
+        }
+        type.SetsOrder = dto.SetsOrder && !IsSymmetric(type.ForwardLabel, type.ReverseLabel);
+        await _linkTypes.UpdateAsync(type);
+        _logger.LogInformation("Link type {Id} sets an order: {SetsOrder}", id, type.SetsOrder);
+        return _mapper.Map<LinkTypeDto>(type);
+    }
+
+    public async Task<IReadOnlySet<long>> GetOrderTypeIdsAsync()
+        => (await _linkTypes.GetAllAsync()).Where(t => t.SetsOrder).Select(t => t.Id).ToHashSet();
+
+    /// <summary>
+    /// A type that reads the same both ways ("Relates to") has no direction.
+    /// </summary>
+    public static bool IsSymmetric(string forward, string reverse)
+        => string.IsNullOrWhiteSpace(reverse) || string.Equals(forward.Trim(), reverse.Trim(), StringComparison.Ordinal);
 
 }

@@ -85,7 +85,8 @@
   },
   "linkTypes": {
     "builtIn": "Built-in link types cannot be deleted.",
-    "forwardLabelRequired": "A forward label is required."
+    "forwardLabelRequired": "A forward label is required.",
+    "symmetricCannotOrder": "A link type that reads the same both ways has no direction, so it cannot set an order."
   },
   "partnerApps": {
     "bothTargets": "\"{{label}}\" has both an address and a deployment app. It can follow one or the other.",

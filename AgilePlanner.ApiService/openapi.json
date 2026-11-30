@@ -2310,6 +2310,49 @@
       }
     },
     "/api/v1/linktypes/{id}": {
+      "put": {
+        "tags": [
+          "LinkTypes"
+        ],
+        "summary": "Turns \"Sets an order\" on or off. Labels are fixed once a type exists.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLinkTypeDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLinkTypeDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLinkTypeDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
       "delete": {
         "tags": [
           "LinkTypes"
@@ -7445,6 +7488,10 @@
           "reverseLabel": {
             "type": "string",
             "description": "Leave equal to ForwardLabel for symmetric relations."
+          },
+          "setsOrder": {
+            "type": "boolean",
+            "description": "Whether the source has to finish before the target can start. Refused for a symmetric\r\ntype, which has no direction."
           }
         }
       },
@@ -9046,6 +9093,15 @@
           }
         },
         "description": "A change to one checklist line. A member left null is left as it is, so ticking an item\r\noff sends only bool? UpdateChecklistItemDto.IsDone."
+      },
+      "UpdateLinkTypeDto": {
+        "type": "object",
+        "properties": {
+          "setsOrder": {
+            "type": "boolean",
+            "description": "Whether the source has to finish before the target can start. Refused for a symmetric\r\ntype, which has no direction. The labels are not changed here."
+          }
+        }
       },
       "UpdateMemberRoleDto": {
         "type": "object",

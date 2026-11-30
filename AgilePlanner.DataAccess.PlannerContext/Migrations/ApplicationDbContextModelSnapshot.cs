@@ -721,6 +721,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("SetsOrder")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.ToTable("LinkTypes");
