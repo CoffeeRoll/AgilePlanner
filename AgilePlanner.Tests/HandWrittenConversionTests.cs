@@ -68,6 +68,7 @@ public class HandWrittenConversionTests
         ["CardService: QueryCardsResultDto"] = Assembled,
         ["CardSearchService: CardSearchResultDto"] = Assembled,
         ["ContainerPlanning: PlanPreviewDto"] = Assembled,
+        ["DependencyChecks: DependencyProblemDto"] = Assembled,
         ["PartnerAppsController: PartnerAppsAdminDto"] = Assembled,
         ["PluginAssetsController: PluginTranslationsDto"] = Assembled,
         ["PluginInstallController: AvailablePluginsDto"] = Assembled,
