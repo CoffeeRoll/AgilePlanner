@@ -7,7 +7,6 @@ import {
   IconButton,
   List,
   ListItem,
-  ListItemText,
   Stack,
   TextField,
   Tooltip,
@@ -105,40 +104,54 @@ export default function UnlinkedList({ projectId, cards, onGraph, canLink, slotO
                 sx={{
                   borderLeft: `4px solid ${card.typeColor}`,
                   pl: 1,
+                  pr: 0.5,
+                  py: 0.5,
                   mb: 0.5,
                   bgcolor: "background.paper",
                   borderRadius: 1,
                   cursor: canLink ? "grab" : "default",
                 }}
-                secondaryAction={
-                  canLink && (
-                    <Stack direction="row">
-                      <Tooltip title={t("dependencies.notLinked.add", { ref: card.ref })}>
-                        <IconButton size="small" aria-label={t("dependencies.notLinked.add", { ref: card.ref })} onClick={() => onAdd(card)}>
-                          <AddCircleOutlineIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title={t("dependencies.notLinked.linkTo", { ref: card.ref })}>
-                        <IconButton size="small" aria-label={t("dependencies.notLinked.linkTo", { ref: card.ref })} onClick={() => onLinkTo(card)}>
-                          <LinkIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    </Stack>
-                  )
-                }
               >
-                <ListItemText
-                  sx={{ pr: canLink ? 7 : 0 }}
-                  primary={
-                    <Typography variant="body2" noWrap>
-                      <Box component="span" sx={{ fontWeight: 600, mr: 0.75 }}>
-                        {card.ref}
-                      </Box>
-                      {card.title}
+                {/* The ref, the sprint and the buttons share the first line, so the title below gets
+                    the full width of the panel and up to two lines. Hovering shows all of it. */}
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", minWidth: 0 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
+                      {card.ref}
                     </Typography>
-                  }
-                  secondary={slotOf(card)}
-                />
+                    <Typography variant="caption" noWrap sx={{ color: "text.secondary", flex: 1, minWidth: 0 }}>
+                      {slotOf(card)}
+                    </Typography>
+                    {canLink && (
+                      <>
+                        <Tooltip title={t("dependencies.notLinked.add", { ref: card.ref })}>
+                          <IconButton size="small" aria-label={t("dependencies.notLinked.add", { ref: card.ref })} onClick={() => onAdd(card)}>
+                            <AddCircleOutlineIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title={t("dependencies.notLinked.linkTo", { ref: card.ref })}>
+                          <IconButton size="small" aria-label={t("dependencies.notLinked.linkTo", { ref: card.ref })} onClick={() => onLinkTo(card)}>
+                            <LinkIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </>
+                    )}
+                  </Stack>
+                  <Typography
+                    variant="body2"
+                    title={card.title}
+                    sx={{
+                      lineHeight: 1.3,
+                      display: "-webkit-box",
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {card.title}
+                  </Typography>
+                </Box>
               </ListItem>
             ))}
           </List>
