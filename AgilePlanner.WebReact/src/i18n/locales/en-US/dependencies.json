@@ -163,5 +163,13 @@
   "empty": "No links here yet. Drag a card from the list onto the graph, then drag from its dot to another card.",
   "readOnly": "You can look at this graph. Linking needs edit access to the project.",
   "focusing": "Showing the chain of {{ref}}.",
-  "showAll": "Show everything"
+  "showAll": "Show everything",
+  "openPage": "Show dependencies",
+  "showInGraph": "Show in graph",
+  "badge": {
+    "errors_one": "{{count}} dependency problem in this sprint",
+    "errors_other": "{{count}} dependency problems in this sprint",
+    "warnings_one": "{{count}} dependency warning in this sprint",
+    "warnings_other": "{{count}} dependency warnings in this sprint"
+  }
 }

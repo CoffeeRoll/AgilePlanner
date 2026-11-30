@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
+import HubIcon from "@mui/icons-material/Hub";
+import { dependenciesPath } from "../dependencies/scope";
 import {
   Alert,
   Box,
@@ -222,6 +224,14 @@ export default function SprintDetailPage() {
               {t("sprints.detail.complete")}
             </Button>
           )}
+          <Button
+            size="small"
+            startIcon={<HubIcon />}
+            component={RouterLink}
+            to={dependenciesPath(projectId, { kind: "sprint", id: sprint.id })}
+          >
+            {t("dependencies.openPage")}
+          </Button>
           {isDone && (
             <Button
               size="small"

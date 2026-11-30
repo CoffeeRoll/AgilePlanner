@@ -9,6 +9,8 @@ import {
 } from "../cardForm";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useNavigate } from "react-router-dom";
+import HubIcon from "@mui/icons-material/Hub";
+import { DEFAULT_DEPTH, dependenciesPath } from "../dependencies/scope";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -1054,7 +1056,19 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           {full && (
           <>
           <Divider />
-          <Typography variant="subtitle1">{t("cards.editor.linkedWork")}</Typography>
+          <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+            <Typography variant="subtitle1">{t("cards.editor.linkedWork")}</Typography>
+            <Button
+              size="small"
+              startIcon={<HubIcon fontSize="small" />}
+              onClick={() => {
+                navigate(dependenciesPath(active.projectId, { kind: "card", id: active.id, depth: DEFAULT_DEPTH }));
+                onClose();
+              }}
+            >
+              {t("dependencies.showInGraph")}
+            </Button>
+          </Stack>
           {links.length === 0 ? (
             <Typography variant="body2" sx={{
               color: "text.secondary"
