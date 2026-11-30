@@ -58,6 +58,10 @@
     "titleRequired": "A checklist item needs a title.",
     "titleTooLong": "A checklist item's title can be at most {{max}} characters."
   },
+  "dependencies": {
+    "badScope": "Pick a card, a sprint, a container or the backlog to show.",
+    "scopeNotFound": "That card or sprint is not in this project."
+  },
   "import": {
     "duplicateRef": "Two or more items share the ref \"{{ref}}\".",
     "epicsDropped_one": "{{count}} epic reference points outside this file and was dropped.",
