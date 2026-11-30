@@ -60,7 +60,7 @@ public class LinkTypeOrderTests : IDisposable
 
         var on = await NewService().UpdateAsync(type.Id, new UpdateLinkTypeDto { SetsOrder = true });
         Assert.True(on!.SetsOrder);
-        Assert.True((await _db.Set<LinkType>().AsNoTracking().SingleAsync(t => t.Id == 7)).SetsOrder);
+        Assert.True((await _db.Set<LinkType>().AsNoTracking().SingleAsync(t => t.Id == 7, TestContext.Current.CancellationToken)).SetsOrder);
 
         var off = await NewService().UpdateAsync(type.Id, new UpdateLinkTypeDto { SetsOrder = false });
         Assert.False(off!.SetsOrder);
