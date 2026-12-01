@@ -241,6 +241,87 @@ public class DependencyTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// "Everything" shows the backlog with every sprint, so a backlog card dragged into a sprint
+    /// stays on the graph, and the problem it fixed is seen to go.
+    /// </summary>
+    [Fact]
+    public async Task EverythingKeepsACardMovedFromTheBacklogIntoASprint()
+    {
+        var (project, now, _, _, b, _) = await PlannedAsync();
+        var loose = await _seed.CardAsync(project, $"Mail templates {Seed.Unique()}");
+        await LinkAsync(loose, b);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(EverythingKeepsACardMovedFromTheBacklogIntoASprint), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/dependencies");
+            var main = page.GetByRole(AriaRole.Main);
+            await main.GetByRole(AriaRole.Combobox, new() { Name = "Show" }).ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = "Everything", Exact = false }).ClickAsync();
+            await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex(@"dependencies\?all$"));
+            await Expect(main.GetByTestId("dependency-summary")).ToContainTextAsync("1 not planned");
+
+            var card = await Node(page, loose.Id).BoundingBoxAsync();
+            var lane = await page.Locator($".react-flow__node[data-id='lane:sprint:{now.Id}']").BoundingBoxAsync();
+            await page.Mouse.MoveAsync(card!.X + 40, card.Y + 50);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(lane!.X + 60, lane.Y + lane.Height - 60, new() { Steps = 15 });
+            await page.Mouse.UpAsync();
+
+            await Expect(page.GetByText($"{loose.ProjectKey}-{loose.Number} moved to", new() { Exact = false })).ToBeVisibleAsync();
+            await Expect(main.GetByTestId("dependency-summary")).ToContainTextAsync("1 pair in the same sprint");
+            await Expect(Node(page, loose.Id)).ToBeVisibleAsync();
+        });
+
+        Assert.Equal(now.Id, (await _seed.GetCardAsync(loose.Id)).SprintId);
+    }
+
+    /// <summary>
+    /// A container opens in Sprint lanes with a lane for every open sprint, even an empty one, so
+    /// its cards can be planned from there; and an admin can add a sprint without leaving.
+    /// </summary>
+    [Fact]
+    public async Task AContainerShowsEverySprintAndCanAddOne()
+    {
+        var (project, _, next, _, b, _) = await PlannedAsync();
+        var loose = await _seed.CardAsync(project, $"Mail templates {Seed.Unique()}");
+        var epic = await _seed.EpicAsync(project, $"Checkout {Seed.Unique()}", b, loose);
+        await LinkAsync(loose, b);
+        var name = $"Hardening {Seed.Unique()}";
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AContainerShowsEverySprintAndCanAddOne), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/dependencies?container={epic.Id}");
+            var main = page.GetByRole(AriaRole.Main);
+            await Expect(main.GetByRole(AriaRole.Button, new() { Name = "Sprint lanes", Exact = true })).ToHaveAttributeAsync("aria-pressed", "true");
+            await Expect(main.GetByRole(AriaRole.Checkbox, new() { Name = "Every sprint" })).ToBeCheckedAsync();
+            await Expect(main.GetByTestId("dependency-summary")).ToContainTextAsync("1 not planned");
+
+            // The next sprint holds none of the epic's cards, and still has a lane to drop one in.
+            var card = await Node(page, loose.Id).BoundingBoxAsync();
+            var lane = await page.Locator($".react-flow__node[data-id='lane:sprint:{next.Id}']").BoundingBoxAsync();
+            await page.Mouse.MoveAsync(card!.X + 40, card.Y + 50);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(lane!.X + 60, lane.Y + lane.Height - 60, new() { Steps = 15 });
+            await page.Mouse.UpAsync();
+            await Expect(main.GetByTestId("dependency-summary")).ToContainTextAsync("1 out of order");
+
+            await main.GetByRole(AriaRole.Button, new() { Name = "New sprint" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog);
+            await dialog.GetByRole(AriaRole.Textbox, new() { Name = "Name" }).FillAsync(name);
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Create", Exact = true }).ClickAsync();
+            await Expect(page.GetByText($"{name} added.")).ToBeVisibleAsync();
+
+            var sprints = await _seed.SendAsync<SprintDto[]>(HttpMethod.Get, $"/api/v1/sprints?projectId={project.Id}");
+            var made = Assert.Single(sprints, s => s.Name == name);
+            await Expect(page.Locator($".react-flow__node[data-id='lane:sprint:{made.Id}']")).ToContainTextAsync(name);
+        });
+
+        Assert.Equal(next.Id, (await _seed.GetCardAsync(loose.Id)).SprintId);
+    }
+
+    /// <summary>
     /// A link that would make cards wait on each other is asked about before it is made.
     /// </summary>
     [Fact]
