@@ -23,7 +23,8 @@ namespace AgilePlanner.Dtos.Planner
         public List<CardLinkDto> Links { get; set; } = [];
 
         /// <summary>
-        /// Every sprint a returned card is planned in.
+        /// Every sprint a returned card is planned in, and every active or planned sprint of the
+        /// graph's project, even an empty one.
         /// </summary>
         public List<DependencySprintDto> Sprints { get; set; } = [];
 
@@ -56,17 +57,17 @@ namespace AgilePlanner.Dtos.Planner
     public class DependencyScopeDto
     {
         /// <summary>
-        /// "card", "sprint", "container" or "backlog".
+        /// "card", "sprint", "container", "backlog" or "all" (the backlog and every open sprint).
         /// </summary>
         public string Kind { get; set; } = string.Empty;
 
         /// <summary>
-        /// The card, sprint or container id; null for the backlog.
+        /// The card, sprint or container id; null for the backlog and for all.
         /// </summary>
         public long? Id { get; set; }
 
         /// <summary>
-        /// The sprint's name or the card's title; empty for the backlog.
+        /// The sprint's name or the card's title; empty for the backlog and for all.
         /// </summary>
         public string Title { get; set; } = string.Empty;
 

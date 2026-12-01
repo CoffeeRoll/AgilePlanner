@@ -14,7 +14,8 @@ namespace AgilePlanner.ApiService.Services.Dependencies;
 
 /// <summary>
 /// The dependency graph of a scope: its cards, the links touching them, the cards at the other
-/// end of those links, the sprints they are planned in, and the problems (Specs/DependencyGraph.md).
+/// end of those links, the sprints they are planned in with the project's other open sprints, and
+/// the problems (Specs/DependencyGraph.md).
 /// </summary>
 /// <remarks>
 /// Links cross projects. A card in a project the caller cannot see is left out with its links,
@@ -35,6 +36,7 @@ public sealed class DependencyGraphService(
     public const string SprintScope = "sprint";
     public const string ContainerScope = "container";
     public const string BacklogScope = "backlog";
+    public const string AllScope = "all";
 
     /// <summary>
     /// The most cards in scope with links that one graph draws; past it, the most linked stay.
@@ -89,8 +91,12 @@ public sealed class DependencyGraphService(
             }
             case BacklogScope:
                 scopeDto.Id = null;
+                gathered = await GatherAsync(await OpenBacklogAsync(projectId), visible, closed: false);
+                break;
+            case AllScope:
+                scopeDto.Id = null;
                 gathered = await GatherAsync(
-                    (await _cards.GetBacklogByProjectAsync(projectId)).Where(c => c.CompletedAt == null).ToList(),
+                    [.. await OpenBacklogAsync(projectId), .. (await OpenSprintsAsync(projectId)).Cards],
                     visible, closed: false);
                 break;
             case CardScope:
@@ -106,7 +112,7 @@ public sealed class DependencyGraphService(
                 throw new ApiErrorException(DependencyErrors.BadScope());
         }
 
-        var graph = await ToDtoAsync(gathered);
+        var graph = await ToDtoAsync(gathered, projectId);
         graph.Scope = scopeDto;
         var orderTypes = await _linkTypes.GetOrderTypeIdsAsync();
         graph.Problems = DependencyChecks.Find(graph.Cards, graph.Links, graph.Sprints, orderTypes);
@@ -120,16 +126,9 @@ public sealed class DependencyGraphService(
     public async Task<IReadOnlyList<DependencyProblemCountDto>> GetProblemCountsAsync(
         long projectId, Func<long, Task<bool>> canAccessProject)
     {
-        var open = (await _sprints.GetByProjectAsync(projectId))
-            .Where(s => s.Status != SprintStatus.Completed)
-            .ToList();
-        var inSprints = new List<Card>();
-        foreach (var sprint in open)
-        {
-            inSprints.AddRange(await _cards.GetBySprintAsync(sprint.Id));
-        }
-
-        var graph = await ToDtoAsync(await GatherAsync(inSprints, Visibility(projectId, canAccessProject), closed: false, limit: false));
+        var (open, inSprints) = await OpenSprintsAsync(projectId);
+        var graph = await ToDtoAsync(
+            await GatherAsync(inSprints, Visibility(projectId, canAccessProject), closed: false, limit: false), projectId);
         var problems = DependencyChecks.Find(graph.Cards, graph.Links, graph.Sprints, await _linkTypes.GetOrderTypeIdsAsync());
         var sprintOf = graph.Cards.ToDictionary(c => c.Id, c => c.SprintId);
         var counts = open.ToDictionary(s => s.Id, s => new DependencyProblemCountDto { SprintId = s.Id });
@@ -183,6 +182,28 @@ public sealed class DependencyGraphService(
             }
             return allowed;
         };
+    }
+
+    /// <summary>
+    /// The project's open work in no sprint.
+    /// </summary>
+    private async Task<List<Card>> OpenBacklogAsync(long projectId)
+        => (await _cards.GetBacklogByProjectAsync(projectId)).Where(c => c.CompletedAt == null).ToList();
+
+    /// <summary>
+    /// The project's active and planned sprints, and every card planned in them, done or not.
+    /// </summary>
+    private async Task<(List<Sprint> Sprints, List<Card> Cards)> OpenSprintsAsync(long projectId)
+    {
+        var open = (await _sprints.GetByProjectAsync(projectId))
+            .Where(s => s.Status != SprintStatus.Completed)
+            .ToList();
+        var cards = new List<Card>();
+        foreach (var sprint in open)
+        {
+            cards.AddRange(await _cards.GetBySprintAsync(sprint.Id));
+        }
+        return (open, cards);
     }
 
     /// <summary>
@@ -329,11 +350,15 @@ public sealed class DependencyGraphService(
             truncated);
     }
 
-    private async Task<DependencyGraphDto> ToDtoAsync(Gathered gathered)
+    /// <summary>
+    /// The graph's DTOs. Its sprints are every sprint a card is planned in, and each of the
+    /// project's own sprints that is not completed, so a card can be planned into an empty one.
+    /// </summary>
+    private async Task<DependencyGraphDto> ToDtoAsync(Gathered gathered, long projectId)
     {
         var all = gathered.InScope.Concat(gathered.Others).ToList();
         var byId = all.ToDictionary(c => c.Id);
-        var projectIds = all.Select(c => c.ProjectId).Distinct().ToList();
+        var projectIds = all.Select(c => c.ProjectId).Append(projectId).Distinct().ToList();
         var keys = (await _projects.GetByIdsAsync(projectIds)).ToDictionary(p => p.Id, p => p.Key);
         var parentIds = all.Where(c => c.ParentId.HasValue).Select(c => c.ParentId!.Value).Distinct().ToList();
         var parents = (await _cards.GetByIdsAsync(parentIds)).ToDictionary(c => c.Id);
@@ -378,7 +403,7 @@ public sealed class DependencyGraphService(
             var ordinal = 0;
             foreach (var sprint in InSprintOrder(project))
             {
-                if (sprintIds.Contains(sprint.Id))
+                if (sprintIds.Contains(sprint.Id) || (sprint.ProjectId == projectId && sprint.Status != SprintStatus.Completed))
                 {
                     var dto = _mapper.Map<DependencySprintDto>(sprint);
                     dto.ProjectKey = keys.GetValueOrDefault(sprint.ProjectId, string.Empty);

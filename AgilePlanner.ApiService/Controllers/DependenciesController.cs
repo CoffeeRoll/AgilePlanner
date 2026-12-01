@@ -17,8 +17,8 @@ public class DependenciesController(IDependencyGraphService svc, IProjectMemberS
 {
     /// <summary>
     /// The graph of a scope: <c>scope=card&amp;id={cardId}&amp;depth={1-3}</c>,
-    /// <c>scope=sprint&amp;id={sprintId}</c>, <c>scope=container&amp;id={cardId}</c> or
-    /// <c>scope=backlog</c>.
+    /// <c>scope=sprint&amp;id={sprintId}</c>, <c>scope=container&amp;id={cardId}</c>,
+    /// <c>scope=backlog</c> or <c>scope=all</c> (the backlog and every open sprint).
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> Get(long projectId, [FromQuery] string? scope, [FromQuery] long? id, [FromQuery] int? depth)

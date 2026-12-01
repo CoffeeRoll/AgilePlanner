@@ -6967,7 +6967,7 @@
         "tags": [
           "Dependencies"
         ],
-        "summary": "The graph of a scope: `scope=card&amp;id={cardId}&amp;depth={1-3}`,\r\n`scope=sprint&amp;id={sprintId}`, `scope=container&amp;id={cardId}` or\r\n`scope=backlog`.",
+        "summary": "The graph of a scope: `scope=card&amp;id={cardId}&amp;depth={1-3}`,\r\n`scope=sprint&amp;id={sprintId}`, `scope=container&amp;id={cardId}`,\r\n`scope=backlog` or `scope=all` (the backlog and every open sprint).",
         "parameters": [
           {
             "name": "projectId",

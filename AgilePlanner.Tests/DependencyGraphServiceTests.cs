@@ -173,6 +173,46 @@ public class DependencyGraphServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task All_is_the_backlog_and_every_sprint_not_completed()
+    {
+        var old = Sprint("Sprint 14", week: -1, status: SprintStatus.Completed);
+        var now = Sprint("Sprint 15", week: 0, status: SprintStatus.Active);
+        var next = Sprint("Sprint 16", week: 1);
+        var shipped = Card("Shipped", sprint: old, done: true);
+        var cart = Card("Cart totals", sprint: now);
+        Card("Receipt", sprint: next, done: true);
+        Card("Open");
+        Card("Done", done: true);
+        Card("An epic", type: Epic);
+        Link(shipped, cart);
+
+        var graph = await NewService().GetAsync(Mine, "all", null, null, NotHidden);
+
+        Assert.Equal(("all", (long?)null), (graph.Scope.Kind, graph.Scope.Id));
+        // A completed sprint's card comes in only as the other end of a link.
+        Assert.Equal(["Cart totals", "Open", "Receipt", "Shipped"], graph.Cards.Select(c => c.Title).Order());
+        Assert.False(graph.Cards.Single(c => c.Title == "Shipped").InScope);
+        Assert.Null(graph.LongestChain);
+    }
+
+    [Fact]
+    public async Task Every_open_sprint_of_the_project_comes_back_even_an_empty_one()
+    {
+        Sprint("Sprint 14", week: -1, status: SprintStatus.Completed);
+        var now = Sprint("Sprint 15", week: 0, status: SprintStatus.Active);
+        Sprint("Sprint 16", week: 1);
+        Sprint("Sprint 17", week: 2);
+        Sprint("Theirs", week: 1, projectId: Theirs);
+        Card("Cart totals", sprint: now);
+
+        var graph = await NewService().GetAsync(Mine, "backlog", null, null, NotHidden);
+
+        Assert.Equal(
+            [("Sprint 15", 1), ("Sprint 16", 2), ("Sprint 17", 3)],
+            graph.Sprints.OrderBy(s => s.Ordinal).Select(s => (s.Name, s.Ordinal)).ToList());
+    }
+
+    [Fact]
     public async Task A_card_reaches_as_far_as_its_depth_and_counts_what_lies_past_it()
     {
         var a = Card("A");
@@ -232,7 +272,7 @@ public class DependencyGraphServiceTests : IDisposable
 
     [Theory]
     [InlineData(null, 400)]
-    [InlineData("everything", 400)]
+    [InlineData("program", 400)]
     [InlineData("sprint", 404)]
     [InlineData("card", 404)]
     public async Task An_unknown_scope_or_one_outside_the_project_is_refused(string? scope, int status)
