@@ -17,7 +17,8 @@ This spec proposes a **Dependencies page**: a directed graph of the cards in a s
 between them, edited in place.
 
 - **A scope** picks what to show: one card and the cards linked to it, a sprint, a container (a
-  feature, an epic, or any other level) with everything inside it, or the whole backlog.
+  feature, an epic, or any other level) with everything inside it, the whole backlog, or
+  everything: the backlog with every sprint that is not completed.
 - **The graph** draws each linked card as a node and each link as an arrow, from the card that
   finishes first to the card that waits on it. Cards outside the scope that are linked into it show
   as muted nodes, so a link to another sprint is never hidden.
@@ -47,6 +48,10 @@ between them, edited in place.
   their header; the sprint and epic pages get a "Show dependencies" button. The card editor's
   "Show in graph" is beside "Linked work", which only the full editor shows.
 - **Problem counts** list only the sprints that have problems.
+- **Planning from any scope.** Added once the first build was tried (2026-12-01): an Everything
+  scope, Sprint lanes as the default wherever the project uses sprints, a lane for every open
+  sprint, and a New sprint button. A backlog card dragged into a sprint left the backlog scope's
+  graph, and a container's graph opened with no sprint lanes to drag into.
 - **Libraries.** `@xyflow/react` 12.12 (the 12 line; 13 had been out a week) and `@dagrejs/dagre`
   3.1.3. An incremental `npm install` added them without re-resolving the workspace.
 
@@ -136,6 +141,7 @@ settings text says so, and such a type should be added as "Is needed by / Depend
   - `?container={cardId}`
   - `?card={cardId}&depth={1-3}`
   - `?backlog`
+  - `?all`, for Everything
   - none: the active sprint, or the backlog when no sprint is active or sprints are off.
 - **Navigation:** a "Dependencies" entry in every regular project, after the level entries and
   before Timeline (decision G7).
@@ -152,6 +158,7 @@ settings text says so, and such a type should be added as "Is needed by / Depend
 | A sprint | Every card planned in the sprint, done or not | A plannable container in the sprint is a card like any other |
 | A container | Every card under it, at any depth | The container itself is not a node; its own links show in its parent's scope |
 | The backlog | Every open card in no sprint | Allowed at first, with limits ("Size and the backlog scope", below) |
+| Everything | The backlog, and every card in an active or planned sprint | A card moved between the backlog and a sprint stays in scope. Completed sprints come in only as the other ends of links |
 
 Then:
 
@@ -169,6 +176,7 @@ on that card.
 ```
 +----------------------------------------------------------------------------------------------------+
 | Dependencies   Show: [ Sprint 15 - Checkout         v ]    Layout: ( Flow ) (*Sprint lanes )       |
+|                Backlog: [ On the left v ]  [x] Every sprint  [ + New sprint ]                      |
 |                New links: [ Blocks v ]  [ ] Hide done  [ ] Only problems  [ Links: All v ]         |
 |                                                          [ Fit ] [ Tidy ]  [ Graph | Table ]       |
 +----------------------------------------------------------------------------------------------------+
@@ -191,8 +199,9 @@ on that card.
 +-------------------------+----------------------------------------------------+---------------------+
 ```
 
-- **Show** is the scope picker. **Layout** switches between Flow and Sprint lanes. **New links** is
-  the type a drawn link gets. **Links** filters which link types are drawn.
+- **Show** is the scope picker. **Layout** switches between Flow and Sprint lanes. **Backlog**,
+  **Every sprint** and **New sprint** belong to Sprint lanes and show only there (see "Layouts").
+  **New links** is the type a drawn link gets. **Links** filters which link types are drawn.
 - The strip under the toolbar sums up the scope. The longest chain is shown for a sprint scope: the
   most cards in one line of order links inside the sprint, counting open cards only.
 - The side list and the problems panel collapse to a thin bar, to give the graph the width.
@@ -204,6 +213,9 @@ on that card.
 Show: [ Sprint 15 - Checkout          v ]
       +---------------------------------------------+
       | [ Search sprints, containers and cards... ] |
+      | EVERYTHING                                  |
+      |     The backlog and every sprint that is    |
+      |     not completed                           |
       | SPRINTS                                     |
       |   * Sprint 15 - Checkout        (active)    |
       |     Sprint 16 - Payments        (planned)   |
@@ -221,8 +233,8 @@ Show: [ Sprint 15 - Checkout          v ]
       +---------------------------------------------+
 ```
 
-- Sprints come first: active, then planned, then the last three completed. Older ones appear when
-  searched.
+- Everything comes first, then the sprints: active, then planned, then the last three completed.
+  Older ones appear when searched.
 - Each container level the project uses gets its own group, under its level's name, highest level
   first. Picking a container opens its contents.
 - "A card" searches every card in the project with the existing typeahead (`GET cards?search=`).
@@ -271,8 +283,8 @@ problem, the reason. With `prefers-reduced-motion`, nothing animates.
 ### Layouts
 
 **Flow** lays the graph out left to right in layers: a card is to the right of everything it waits
-on. Links with no order are drawn but do not push cards apart. This is the default for card and
-container scopes.
+on. Links with no order are drawn but do not push cards apart. This is the default where the
+project does not use sprints.
 
 ```mermaid
 flowchart LR
@@ -303,7 +315,8 @@ project, or one planned by its own dates, goes in the lane whose dates hold its 
 cannot be placed goes in a last lane, "Elsewhere". Inside a lane, cards run left to right by their
 chains. An arrow that runs right to left between lanes is out of order, one that leaves the backlog
 for a sprint is not planned, and one that stays inside a lane is a same-sprint pair. This is the
-default for sprint and backlog scopes.
+default for every scope where the project uses sprints, containers and cards included, so a
+planning problem can be fixed by dragging a card wherever it is found.
 
 ```
    Backlog              Earlier             Sprint 15 (active)                     Sprint 16
@@ -329,8 +342,18 @@ card sits under the cards it links to, so its arrows stay short. Arrows into tha
 down; a not-planned link is still marked by its color and "!" badge. A card dragged into the row is
 moved to the backlog, as with the column.
 
+**Every sprint.** A setting beside Backlog, on by default, gives each active and planned sprint of
+the project a lane even when no card on the graph is in it, so a card can be dragged into any of
+them. Off, a lane is drawn only for a sprint a card lands in, and for the scope's own sprint.
+
+**New sprint.** A project admin (the only role the server lets make sprints) gets a New sprint
+button beside the lane settings. It asks for a name, offering the newest sprint's name counted up
+("Sprint 15" to "Sprint 16"), and makes the sprint as the planning page does: without dates, after
+the other planned sprints. The graph zooms out to show the new lane, which stays while the page is
+open even with Every sprint off, so a card can be dragged into it at once.
+
 The layout picked is remembered per user and per scope kind, in `localStorage`, as a convenience.
-The backlog placement is remembered per user the same way, once for every scope.
+The backlog placement and Every sprint are remembered per user the same way, once for every scope.
 **Tidy** lays the graph out again, dropping any nodes the user has dragged.
 
 ### The side list
@@ -557,7 +580,7 @@ reshuffle the graph.
 
 ### The graph
 
-`GET api/v1/projects/{projectId}/dependencies?scope={card|sprint|container|backlog}&id={id}&depth={1-3}`
+`GET api/v1/projects/{projectId}/dependencies?scope={card|sprint|container|backlog|all}&id={id}&depth={1-3}`
 
 - The caller must be able to see the project. The sprint, container or card must belong to it;
   otherwise `dependencies.scopeNotFound` (404). A missing or unknown scope is
@@ -575,7 +598,8 @@ DependencyGraphDto
   Scope          DependencyScopeDto       { Kind, Id, Title }
   Cards          DependencyCardDto[]      the graph's cards and the list's cards
   Links          CardLinkDto[]            every visible link touching a card in scope (existing DTO)
-  Sprints        DependencySprintDto[]    every sprint a returned card is planned in
+  Sprints        DependencySprintDto[]    every sprint a returned card is planned in, and every
+                                          active or planned sprint of the project, even an empty one
   Problems       DependencyProblemDto[]
   LinkedTotal    int                      cards that belong on the graph, before the limit
   ListedTotal    int                      cards that belong in the list, before the limit
@@ -665,6 +689,8 @@ cluttered, so it is built to be measured and easy to turn off:
 - **Measured in phase 3** against a seeded project with 1,000 open backlog cards and 400 links.
   Targets: the API answers in under 500 ms, and the graph is laid out and drawn in under one
   second on a laptop.
+- **Everything** is the backlog and the open sprints together, so it has the same limits, and the
+  same switch turns it off.
 - **If it misses,** the limits come down first. If that is not enough, the Backlog group leaves the
   scope picker and the server refuses `scope=backlog`: one switch on each side.
 - **If it is cluttered,** the tools are already there: Only problems, Hide done, the link type
