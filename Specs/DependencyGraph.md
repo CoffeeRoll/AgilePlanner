@@ -321,7 +321,15 @@ a lane is a same-sprint pair. This is the default for sprint and backlog scopes.
      "="  same sprint: inside Sprint 15, CHK-15 comes before CHK-12, and CHK-12 before CHK-13
 ```
 
+**Backlog placement.** By default the backlog is the last column, as drawn above. A **Backlog**
+setting beside the layout picker, shown only in Sprint lanes, can put it in a row below the sprint
+columns instead. There each backlog card sits under the cards it links to, so its arrows stay short
+rather than crossing every sprint between. Arrows into that row run up and down, so "right to left"
+no longer marks a not-planned link; its color and "!" badge still do. A card dragged into the row is
+moved to the backlog, as with the column.
+
 The layout picked is remembered per user and per scope kind, in `localStorage`, as a convenience.
+The backlog placement is remembered per user the same way, once for every scope.
 **Tidy** lays the graph out again, dropping any nodes the user has dragged.
 
 ### The side list
