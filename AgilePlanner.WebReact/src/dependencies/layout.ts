@@ -7,7 +7,9 @@
  * - **Sprint lanes** fixes each card's column by when it is planned: completed sprints in one
  *   "Earlier" lane, the active sprint, each planned sprint in order, the backlog, and a last lane
  *   for cards that cannot be placed. Inside a lane, cards run left to right by their chains, so an
- *   arrow that runs right to left across lanes is out of order.
+ *   arrow that runs right to left across lanes is out of order. The backlog can instead be a row
+ *   under the sprints, where each card sits below the cards it links to, so its arrows stay short
+ *   instead of crossing every sprint.
  *
  * Positions are a card's top-left corner, as React Flow wants them.
  */
@@ -58,6 +60,12 @@ export function flowLayout(ids: readonly string[], edges: readonly LayoutEdge[])
 
 export type LaneKind = "earlier" | "sprint" | "backlog" | "elsewhere";
 
+/** Where Sprint lanes puts the backlog: a last column, or a row under the sprints. */
+export type BacklogPlace = "right" | "below";
+
+/** The row under the sprints is never narrower than this many cards. */
+const MIN_BACKLOG_ROW_CARDS = 4;
+
 export interface Lane {
   key: string;
   kind: LaneKind;
@@ -98,12 +106,13 @@ export function laneOf(
   return "elsewhere";
 }
 
-/** Columns per sprint, in sprint order. */
+/** Columns per sprint, in sprint order, with the backlog as the last column or a row below. */
 export function laneLayout(
   cards: readonly DependencyCardDto[],
   sprints: readonly DependencySprintDto[],
   projectId: number,
   edges: readonly LayoutEdge[],
+  backlogAt: BacklogPlace = "right",
 ): LaneLayout {
   const sprintById = new Map(sprints.map((s) => [s.id, s]));
   const open = sprints
@@ -139,6 +148,7 @@ export function laneLayout(
   let x = 0;
   let tallest = 0;
   for (const key of order) {
+    if (key === "backlog" && backlogAt === "below") continue;
     const ids = members.get(key)!;
     if (ids.length === 0 && key !== "backlog" && !key.startsWith("sprint:")) continue;
     const columns = new Map<number, string[]>();
@@ -164,5 +174,63 @@ export function laneLayout(
   }
   const height = LANE_HEADER + Math.max(1, tallest) * (NODE_HEIGHT + NODE_GAP) + LANE_PADDING;
   for (const lane of lanes) lane.height = height;
+  if (backlogAt === "below") {
+    lanes.push(backlogRow(members.get("backlog")!, positions, edges, rankInLane, x - LANE_GAP, height + LANE_GAP));
+  }
   return { positions, lanes };
+}
+
+/**
+ * The backlog as a row under the sprint columns, as wide as they are. A card sits under the middle
+ * of the cards it links to; cards that would overlap move right, and a full row wraps to another.
+ * Cards with no link out of the backlog follow, in their own chain order.
+ */
+function backlogRow(
+  ids: readonly string[],
+  positions: Map<string, Point>,
+  edges: readonly LayoutEdge[],
+  rankInLane: ReadonlyMap<string, number>,
+  columnsWidth: number,
+  top: number,
+): Lane {
+  const step = NODE_WIDTH + NODE_GAP;
+  const width = Math.max(columnsWidth, MIN_BACKLOG_ROW_CARDS * step - NODE_GAP + 2 * LANE_PADDING);
+  const left = LANE_PADDING;
+  const right = width - LANE_PADDING - NODE_WIDTH;
+  const inRow = new Set(ids);
+  const wanted = new Map<string, number>();
+  for (const id of ids) {
+    const others = edges
+      .flatMap((e) => (e.source === id ? [e.target] : e.target === id ? [e.source] : []))
+      .filter((other) => !inRow.has(other) && positions.has(other))
+      .map((other) => positions.get(other)!.x);
+    if (others.length > 0) {
+      const middle = others.reduce((sum, value) => sum + value, 0) / others.length;
+      wanted.set(id, Math.min(Math.max(middle, left), right));
+    }
+  }
+  const ordered = ids
+    .map((id, index) => ({ id, index }))
+    .sort((a, b) => {
+      const wa = wanted.get(a.id);
+      const wb = wanted.get(b.id);
+      if (wa != null && wb != null) return wa - wb || a.index - b.index;
+      if (wa != null || wb != null) return wa != null ? -1 : 1;
+      return (rankInLane.get(a.id) ?? 0) - (rankInLane.get(b.id) ?? 0) || a.index - b.index;
+    });
+
+  let row = 0;
+  let next = left;
+  for (const { id } of ordered) {
+    let at = Math.max(wanted.get(id) ?? next, next);
+    if (at > right) {
+      row += 1;
+      next = left;
+      at = Math.max(wanted.get(id) ?? next, next);
+    }
+    positions.set(id, { x: at, y: top + LANE_HEADER + row * (NODE_HEIGHT + NODE_GAP) });
+    next = at + step;
+  }
+  const height = LANE_HEADER + (row + 1) * (NODE_HEIGHT + NODE_GAP) + LANE_PADDING;
+  return { key: "backlog", kind: "backlog", x: 0, y: top, width, height };
 }

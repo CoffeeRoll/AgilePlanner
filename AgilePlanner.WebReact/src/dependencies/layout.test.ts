@@ -123,5 +123,58 @@ describe("the sprint lanes layout", () => {
   it("keeps empty sprint and backlog lanes so there is somewhere to look", () => {
     const { lanes } = laneLayout([card(12, { sprintId: 15 })], sprints, 1, []);
     expect(lanes.map((l) => l.key)).toEqual(["sprint:15", "sprint:16", "backlog"]);
+    const below = laneLayout([card(12, { sprintId: 15 })], sprints, 1, [], "below");
+    expect(below.lanes.map((l) => l.key)).toEqual(["sprint:15", "sprint:16", "backlog"]);
+  });
+
+  it("can put the backlog in a row under the sprints, each card below what it links to", () => {
+    const cards = [card(12, { sprintId: 15 }), card(21, { sprintId: 16 }), card(30), card(31), card(32)];
+    const { positions, lanes } = laneLayout(
+      cards,
+      sprints,
+      1,
+      [
+        { source: "30", target: "21", order: true },
+        { source: "12", target: "31", order: false },
+      ],
+      "below",
+    );
+    const at = (id: number) => positions.get(String(id))!;
+    const backlog = lanes.find((l) => l.key === "backlog")!;
+    const columns = lanes.filter((l) => l.key !== "backlog");
+
+    expect(backlog.x).toBe(0);
+    expect(backlog.y).toBeGreaterThan(columns[0].height);
+    const last = columns[columns.length - 1];
+    // As wide as the sprints, and never narrower than a few cards.
+    expect(backlog.width).toBeGreaterThanOrEqual(last.x + last.width);
+    expect(backlog.width).toBeGreaterThanOrEqual(4 * NODE_WIDTH);
+    expect(at(30).x).toBe(at(21).x);
+    expect(at(31).x).toBe(at(12).x);
+    // A card with no link out of the backlog follows the others.
+    expect(at(32).x).toBeGreaterThan(at(31).x);
+    for (const id of [30, 31, 32]) {
+      expect(at(id).y).toBeGreaterThan(backlog.y);
+      expect(at(id).y).toBeLessThan(backlog.y + backlog.height);
+    }
+  });
+
+  it("moves backlog cards right instead of overlapping, and wraps a full row", () => {
+    const backlogCards = [40, 41, 42, 43, 44, 45, 46, 47, 48, 49];
+    const cards = [card(12, { sprintId: 15 }), ...backlogCards.map((id) => card(id))];
+    const edges = backlogCards.map((id) => ({ source: String(id), target: "12", order: true }));
+    const { positions, lanes } = laneLayout(cards, sprints, 1, edges, "below");
+    const backlog = lanes.find((l) => l.key === "backlog")!;
+    const placed = backlogCards.map((id) => positions.get(String(id))!);
+
+    for (const [i, a] of placed.entries()) {
+      expect(a.x + NODE_WIDTH).toBeLessThanOrEqual(backlog.width);
+      for (const b of placed.slice(i + 1)) {
+        const apart = Math.abs(a.x - b.x) >= NODE_WIDTH || a.y !== b.y;
+        expect(apart).toBe(true);
+      }
+    }
+    expect(new Set(placed.map((p) => p.y)).size).toBeGreaterThan(1);
+    expect(Math.max(...placed.map((p) => p.y))).toBeLessThan(backlog.y + backlog.height);
   });
 });
