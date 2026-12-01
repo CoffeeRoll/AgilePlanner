@@ -30,6 +30,14 @@
     "everySprint": "Every sprint",
     "everySprintHint": "A lane for every sprint that is not completed, even an empty one, so any card can be planned into it"
   },
+  "newSprint": {
+    "button": "New sprint",
+    "title": "New sprint",
+    "name": "Name",
+    "hint": "It goes after the other planned sprints, with no dates yet. Give it dates before it starts.",
+    "create": "Create",
+    "created": "{{name}} added."
+  },
   "newLinks": "New links",
   "hideDone": "Hide done",
   "onlyProblems": "Only problems",

@@ -26,6 +26,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import {
@@ -48,6 +49,7 @@ import "@xyflow/react/dist/style.css";
 import {
   useAddCardLinkMutation,
   useAssignCardSprintMutation,
+  useCreateSprintMutation,
   useDeleteCardLinkMutation,
   useGetCardQuery,
   useGetDependencyGraphQuery,
@@ -59,6 +61,7 @@ import {
   useUpdateCardLinkMutation,
 } from "../store/api";
 import {
+  ProjectRole,
   SprintStatus,
   type CardDto,
   type CardLinkDto,
@@ -87,6 +90,8 @@ import ProblemsPanel from "../components/dependencies/ProblemsPanel";
 import LinkTable from "../components/dependencies/LinkTable";
 import ScopePicker from "../components/dependencies/ScopePicker";
 import { LinkToDialog, LoopDialog, RelationMenu } from "../components/dependencies/LinkDialogs";
+import NewSprintDialog from "../components/dependencies/NewSprintDialog";
+import { nextSprintName } from "../dependencies/sprints";
 import { CARD_DRAG_TYPE } from "../components/dependencies/cardRows";
 import type { CardFlowNode, FlowNode, LaneFlowNode, LinkFlowEdge } from "../components/dependencies/flowTypes";
 import { DEFAULT_DEPTH, MAX_DEPTH, dependenciesPath, scopeArgs, scopeFromSearch, scopeSearch, type DependencyScope } from "../dependencies/scope";
@@ -220,6 +225,7 @@ function DependenciesView() {
   const [updateLink] = useUpdateCardLinkMutation();
   const [deleteLink] = useDeleteCardLinkMutation();
   const [assignSprint] = useAssignCardSprintMutation();
+  const [createSprint, { isLoading: creatingSprint }] = useCreateSprintMutation();
 
   // ---- What the user has chosen ----
   const [layouts, setLayouts] = useState(readLayouts);
@@ -255,7 +261,12 @@ function DependenciesView() {
   const [openCardId, setOpenCardId] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ text: string; undo?: () => void; error?: boolean } | null>(null);
   const [layoutVersion, setLayoutVersion] = useState(0);
+  const [newSprintOpen, setNewSprintOpen] = useState(false);
+  // Sprints made on this page keep their lane while it is open, even with "Every sprint" off.
+  const [madeSprints, setMadeSprints] = useState<ReadonlySet<number>>(new Set());
   const connectFrom = useRef<string | null>(null);
+  // A sprint just made, whose lane the graph zooms out to show once it is drawn.
+  const revealSprint = useRef<number | null>(null);
 
   // A new scope starts clean: nothing staged, nothing focused or selected.
   useAdjustOnChange([scopeKey], () => {
@@ -269,6 +280,8 @@ function DependenciesView() {
 
   // ---- What the graph holds ----
   const canEditHere = canEditProject(project);
+  // Only a project admin can make a sprint; the server refuses anyone else.
+  const canMakeSprints = project?.myRole === ProjectRole.Admin;
   const editable = useMemo(() => new Set(projects.filter((p) => canEditProject(p)).map((p) => p.id)), [projects]);
   const typeById = useMemo(() => new Map(linkTypes.map((lt) => [lt.id, lt])), [linkTypes]);
   const orderTypes = useMemo(() => orderTypeIds(linkTypes), [linkTypes]);
@@ -328,12 +341,12 @@ function DependenciesView() {
   const currentSprintId = scope.kind === "sprint" ? scope.id : null;
   const computed = useMemo(() => {
     if (layoutKind === "lanes") {
-      const keep = new Set(currentSprintId != null ? [currentSprintId] : []);
+      const keep = new Set([...madeSprints, ...(currentSprintId != null ? [currentSprintId] : [])]);
       const sprintLanes = laneSprints(graph?.sprints ?? NO_DEPENDENCY_SPRINTS, shownCards, projectId, everySprint, keep);
       return laneLayout(shownCards, sprintLanes, projectId, layoutEdges, backlogAt);
     }
     return { positions: flowLayout(shownCards.map((c) => String(c.id)), layoutEdges), lanes: [] as Lane[] };
-  }, [layoutKind, shownCards, graph, projectId, layoutEdges, backlogAt, everySprint, currentSprintId]);
+  }, [layoutKind, shownCards, graph, projectId, layoutEdges, backlogAt, everySprint, currentSprintId, madeSprints]);
 
   const onMenu = useCallback((cardId: number, anchor: HTMLElement) => setNodeMenu({ cardId, anchor }), []);
   const onOpenGraph = useCallback(
@@ -456,6 +469,27 @@ function DependenciesView() {
     const frame = requestAnimationFrame(() => void fitView({ padding: 0.08, maxZoom: 1.2 }));
     return () => cancelAnimationFrame(frame);
   }, [graph, scopeKey, layoutKind, backlogAt, everySprint, layoutVersion, fitView]);
+
+  // A new sprint's lane is drawn once the graph has been fetched again; then zoom out to it.
+  useEffect(() => {
+    const id = revealSprint.current;
+    if (id == null || !nodes.some((n) => n.id === `lane:sprint:${id}`)) return;
+    revealSprint.current = null;
+    const frame = requestAnimationFrame(() => void fitView({ padding: 0.08, duration: 300, maxZoom: 1.2 }));
+    return () => cancelAnimationFrame(frame);
+  }, [nodes, fitView]);
+
+  const makeSprint = async (name: string) => {
+    try {
+      const created = await createSprint({ projectId, name, goal: null, startDate: null, endDate: null }).unwrap();
+      revealSprint.current = created.id;
+      setMadeSprints((previous) => new Set(previous).add(created.id));
+      setNewSprintOpen(false);
+      setNotice({ text: t("dependencies.newSprint.created", { name: created.name }) });
+    } catch (e) {
+      setNotice({ text: apiErrorMessage(e), error: true });
+    }
+  };
 
   // ---- Making links ----
   const createLink = async (source: number, target: number, typeId: number, confirmed = false) => {
@@ -707,6 +741,11 @@ function DependenciesView() {
               label={t("dependencies.layout.everySprint")}
             />
           </Tooltip>
+        )}
+        {layoutKind === "lanes" && canMakeSprints && (
+          <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setNewSprintOpen(true)}>
+            {t("dependencies.newSprint.button")}
+          </Button>
         )}
         {canLinkAnything && newType && (
           <FormControl size="small" sx={{ minWidth: 170 }}>
@@ -1029,6 +1068,14 @@ function DependenciesView() {
           setPendingLoop(null);
         }}
       />
+      {newSprintOpen && (
+        <NewSprintDialog
+          suggested={nextSprintName(sprints)}
+          busy={creatingSprint}
+          onCreate={(name) => void makeSprint(name)}
+          onClose={() => setNewSprintOpen(false)}
+        />
+      )}
       <CardEditorDialog card={openCardId != null ? (openCard ?? null) : null} readOnly={!canEditHere} onClose={() => setOpenCardId(null)} />
       <Snackbar
         open={!!notice}
