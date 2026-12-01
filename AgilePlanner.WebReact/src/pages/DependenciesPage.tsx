@@ -92,7 +92,16 @@ import type { CardFlowNode, FlowNode, LaneFlowNode, LinkFlowEdge } from "../comp
 import { DEFAULT_DEPTH, MAX_DEPTH, dependenciesPath, scopeArgs, scopeFromSearch, scopeSearch, type DependencyScope } from "../dependencies/scope";
 import { chainOf, linkLooks, orderTypeIds, problemCounts, sortedProblems, wouldLoop, type LinkLook } from "../dependencies/plan";
 import { linkText, problemText, relationOptions, slotLabel, type RelationOption } from "../dependencies/describe";
-import { flowLayout, laneLayout, laneOf, NODE_HEIGHT, NODE_WIDTH, type Lane, type Point } from "../dependencies/layout";
+import {
+  flowLayout,
+  laneLayout,
+  laneOf,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  type BacklogPlace,
+  type Lane,
+  type Point,
+} from "../dependencies/layout";
 
 type LayoutKind = "flow" | "lanes";
 type ScopeKind = DependencyScope["kind"];
@@ -209,6 +218,9 @@ function DependenciesView() {
   // ---- What the user has chosen ----
   const [layouts, setLayouts] = useState(readLayouts);
   const layoutKind = layouts[scope.kind];
+  const [backlogAt, setBacklogAt] = useState<BacklogPlace>(() =>
+    readPref(prefKeys.dependencyBacklogAt) === "below" ? "below" : "right",
+  );
   const [newTypeId, setNewTypeId] = useState<number | null>(() => {
     const stored = Number(readPref(prefKeys.dependencyLinkType));
     return Number.isFinite(stored) && stored > 0 ? stored : null;
@@ -307,9 +319,11 @@ function DependenciesView() {
     [shownLinks, orderTypes],
   );
   const computed = useMemo(() => {
-    if (layoutKind === "lanes") return laneLayout(shownCards, graph?.sprints ?? NO_DEPENDENCY_SPRINTS, projectId, layoutEdges);
+    if (layoutKind === "lanes") {
+      return laneLayout(shownCards, graph?.sprints ?? NO_DEPENDENCY_SPRINTS, projectId, layoutEdges, backlogAt);
+    }
     return { positions: flowLayout(shownCards.map((c) => String(c.id)), layoutEdges), lanes: [] as Lane[] };
-  }, [layoutKind, shownCards, graph, projectId, layoutEdges]);
+  }, [layoutKind, shownCards, graph, projectId, layoutEdges, backlogAt]);
 
   const onMenu = useCallback((cardId: number, anchor: HTMLElement) => setNodeMenu({ cardId, anchor }), []);
   const onOpenGraph = useCallback(
@@ -427,12 +441,12 @@ function DependenciesView() {
   // Fit the graph once a scope's or a layout's cards are first drawn.
   const fitted = useRef("");
   useEffect(() => {
-    const key = `${scopeKey}|${layoutKind}|${layoutVersion}`;
+    const key = `${scopeKey}|${layoutKind}|${backlogAt}|${layoutVersion}`;
     if (!graph || fitted.current === key) return;
     fitted.current = key;
     const frame = requestAnimationFrame(() => void fitView({ padding: 0.08, maxZoom: 1.2 }));
     return () => cancelAnimationFrame(frame);
-  }, [graph, scopeKey, layoutKind, layoutVersion, fitView]);
+  }, [graph, scopeKey, layoutKind, backlogAt, layoutVersion, fitView]);
 
   // ---- Making links ----
   const createLink = async (source: number, target: number, typeId: number, confirmed = false) => {
@@ -520,8 +534,14 @@ function DependenciesView() {
   const onNodeDragStop = async (node: FlowNode) => {
     if (layoutKind !== "lanes" || node.type !== "card") return;
     const card = cardsById.get(Number(node.id));
-    const middle = node.position.x + NODE_WIDTH / 2;
-    const lane = computed.lanes.find((l) => middle >= l.x && middle < l.x + l.width);
+    // A card dropped past the top of a backlog row below the sprints goes to the backlog; anywhere
+    // else, to the column it is over.
+    const middle = { x: node.position.x + NODE_WIDTH / 2, y: node.position.y + NODE_HEIGHT / 2 };
+    const row = computed.lanes.find((l) => l.y > 0);
+    const lane =
+      row && middle.y >= row.y
+        ? row
+        : computed.lanes.find((l) => l !== row && middle.x >= l.x && middle.x < l.x + l.width);
     const openLanes = computed.lanes.flatMap((l) => (l.sprint ? [l.sprint] : []));
     const current = card ? laneOf(card, projectId, sprintsById, openLanes) : null;
     const target = lane ? (lane.kind === "sprint" ? `sprint:${lane.sprint?.id}` : lane.kind) : null;
@@ -644,6 +664,24 @@ function DependenciesView() {
           <ToggleButton value="flow">{t("dependencies.layout.flow")}</ToggleButton>
           <ToggleButton value="lanes">{t("dependencies.layout.lanes")}</ToggleButton>
         </ToggleButtonGroup>
+        {layoutKind === "lanes" && (
+          <FormControl size="small" sx={{ minWidth: 160 }}>
+            <InputLabel id="dependency-backlog-at">{t("dependencies.layout.backlogAt")}</InputLabel>
+            <Select
+              labelId="dependency-backlog-at"
+              label={t("dependencies.layout.backlogAt")}
+              value={backlogAt}
+              onChange={(e) => {
+                const value: BacklogPlace = e.target.value === "below" ? "below" : "right";
+                setBacklogAt(value);
+                writePref(prefKeys.dependencyBacklogAt, value);
+              }}
+            >
+              <MenuItem value="right">{t("dependencies.layout.backlogRight")}</MenuItem>
+              <MenuItem value="below">{t("dependencies.layout.backlogBelow")}</MenuItem>
+            </Select>
+          </FormControl>
+        )}
         {canLinkAnything && newType && (
           <FormControl size="small" sx={{ minWidth: 170 }}>
             <InputLabel id="dependency-new-type">{t("dependencies.newLinks")}</InputLabel>

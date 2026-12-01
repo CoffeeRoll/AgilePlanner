@@ -56,6 +56,8 @@ export const prefKeys = {
    * "Layouts"): a sprint reads best in lanes and a container in flow, so each remembers its own.
    */
   dependencyLayout: (scopeKind: string) => `agileplanner.dependencies.layout.${scopeKind}`,
+  /** "right" | "below" - where the dependency graph's Sprint lanes puts the backlog. */
+  dependencyBacklogAt: "agileplanner.dependencies.backlogAt",
   /** The link type id a link drawn on the dependency graph gets. */
   dependencyLinkType: "agileplanner.dependencies.linkType",
   /** "chips" | "text" - how the search page shows the search. */

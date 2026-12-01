@@ -198,6 +198,49 @@ public class DependencyTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// Sprint lanes can put the backlog in a row below the sprints instead of a last column. The
+    /// choice is remembered, and a card dragged into that row goes back to the backlog.
+    /// </summary>
+    [Fact]
+    public async Task TheBacklogCanSitBelowTheSprints()
+    {
+        var (project, now, _, _, b, _) = await PlannedAsync();
+        var loose = await _seed.CardAsync(project, $"Mail templates {Seed.Unique()}");
+        await LinkAsync(loose, b);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(TheBacklogCanSitBelowTheSprints), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/dependencies?sprint={now.Id}");
+            var main = page.GetByRole(AriaRole.Main);
+            await main.GetByRole(AriaRole.Button, new() { Name = "Sprint lanes", Exact = true }).ClickAsync();
+            await Expect(main.GetByTestId("dependency-summary")).ToContainTextAsync("1 not planned");
+            await main.GetByRole(AriaRole.Combobox, new() { Name = "Backlog" }).ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = "Below the sprints", Exact = true }).ClickAsync();
+
+            await page.ReloadAsync();
+            await Expect(main.GetByRole(AriaRole.Combobox, new() { Name = "Backlog" })).ToHaveTextAsync("Below the sprints");
+            await page.WaitForFunctionAsync(
+                "id => { const row = document.querySelector(\".react-flow__node[data-id='lane:backlog']\");"
+                + " const lane = document.querySelector(\".react-flow__node[data-id='lane:sprint:\" + id + \"']\");"
+                + " return !!row && !!lane && row.getBoundingClientRect().top >= lane.getBoundingClientRect().bottom; }",
+                now.Id);
+
+            var card = await Node(page, b.Id).BoundingBoxAsync();
+            var row = await page.Locator(".react-flow__node[data-id='lane:backlog']").BoundingBoxAsync();
+            await page.Mouse.MoveAsync(card!.X + 40, card.Y + 50);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(row!.X + row.Width - 80, row.Y + row.Height / 2, new() { Steps = 15 });
+            await page.Mouse.UpAsync();
+
+            await Expect(page.GetByText($"{b.ProjectKey}-{b.Number} moved to Backlog", new() { Exact = false })).ToBeVisibleAsync();
+            await Expect(main.GetByTestId("dependency-summary")).Not.ToContainTextAsync("not planned");
+        });
+
+        Assert.Null((await _seed.GetCardAsync(b.Id)).SprintId);
+    }
+
+    /// <summary>
     /// A link that would make cards wait on each other is asked about before it is made.
     /// </summary>
     [Fact]

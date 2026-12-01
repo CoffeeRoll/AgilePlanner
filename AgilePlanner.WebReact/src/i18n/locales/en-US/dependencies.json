@@ -21,7 +21,10 @@
   "layout": {
     "label": "Layout",
     "flow": "Flow",
-    "lanes": "Sprint lanes"
+    "lanes": "Sprint lanes",
+    "backlogAt": "Backlog",
+    "backlogRight": "On the right",
+    "backlogBelow": "Below the sprints"
   },
   "newLinks": "New links",
   "hideDone": "Hide done",
