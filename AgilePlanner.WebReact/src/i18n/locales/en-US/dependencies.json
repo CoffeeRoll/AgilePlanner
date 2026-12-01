@@ -26,7 +26,9 @@
     "lanes": "Sprint lanes",
     "backlogAt": "Backlog",
     "backlogLeft": "On the left",
-    "backlogBelow": "Below the sprints"
+    "backlogBelow": "Below the sprints",
+    "everySprint": "Every sprint",
+    "everySprintHint": "A lane for every sprint that is not completed, even an empty one, so any card can be planned into it"
   },
   "newLinks": "New links",
   "hideDone": "Hide done",

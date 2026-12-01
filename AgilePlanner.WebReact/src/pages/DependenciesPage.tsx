@@ -96,6 +96,7 @@ import {
   flowLayout,
   laneLayout,
   laneOf,
+  laneSprints,
   NODE_HEIGHT,
   NODE_WIDTH,
   type BacklogPlace,
@@ -126,14 +127,19 @@ const SUMMARY_KEYS = {
   overlaps: "dependencies.summary.overlaps",
 } as const;
 
-const defaultLayout = (kind: ScopeKind): LayoutKind => (kind === "sprint" || kind === "backlog" || kind === "all" ? "lanes" : "flow");
+const SCOPE_KINDS: readonly ScopeKind[] = ["card", "sprint", "container", "backlog", "all"];
 
-function readLayouts(): Record<ScopeKind, LayoutKind> {
-  const read = (kind: ScopeKind): LayoutKind => {
+/**
+ * The layout each scope kind was last switched to. A kind with none uses Sprint lanes where the
+ * project uses sprints, so planning problems can be fixed from any scope, and Flow where it does not.
+ */
+function readLayouts(): Partial<Record<ScopeKind, LayoutKind>> {
+  const layouts: Partial<Record<ScopeKind, LayoutKind>> = {};
+  for (const kind of SCOPE_KINDS) {
     const stored = readPref(prefKeys.dependencyLayout(kind));
-    return stored === "flow" || stored === "lanes" ? stored : defaultLayout(kind);
-  };
-  return { card: read("card"), sprint: read("sprint"), container: read("container"), backlog: read("backlog"), all: read("all") };
+    if (stored === "flow" || stored === "lanes") layouts[kind] = stored;
+  }
+  return layouts;
 }
 
 /** Keeps what React Flow measured and, in Flow, where the user put each card. */
@@ -217,10 +223,11 @@ function DependenciesView() {
 
   // ---- What the user has chosen ----
   const [layouts, setLayouts] = useState(readLayouts);
-  const layoutKind = layouts[scope.kind];
+  const layoutKind = layouts[scope.kind] ?? (features.sprints ? "lanes" : "flow");
   const [backlogAt, setBacklogAt] = useState<BacklogPlace>(() =>
     readPref(prefKeys.dependencyBacklogAt) === "below" ? "below" : "left",
   );
+  const [everySprint, setEverySprint] = useState(() => readPref(prefKeys.dependencyEverySprint) !== "0");
   const [newTypeId, setNewTypeId] = useState<number | null>(() => {
     const stored = Number(readPref(prefKeys.dependencyLinkType));
     return Number.isFinite(stored) && stored > 0 ? stored : null;
@@ -318,19 +325,21 @@ function DependenciesView() {
       })),
     [shownLinks, orderTypes],
   );
+  const currentSprintId = scope.kind === "sprint" ? scope.id : null;
   const computed = useMemo(() => {
     if (layoutKind === "lanes") {
-      return laneLayout(shownCards, graph?.sprints ?? NO_DEPENDENCY_SPRINTS, projectId, layoutEdges, backlogAt);
+      const keep = new Set(currentSprintId != null ? [currentSprintId] : []);
+      const sprintLanes = laneSprints(graph?.sprints ?? NO_DEPENDENCY_SPRINTS, shownCards, projectId, everySprint, keep);
+      return laneLayout(shownCards, sprintLanes, projectId, layoutEdges, backlogAt);
     }
     return { positions: flowLayout(shownCards.map((c) => String(c.id)), layoutEdges), lanes: [] as Lane[] };
-  }, [layoutKind, shownCards, graph, projectId, layoutEdges, backlogAt]);
+  }, [layoutKind, shownCards, graph, projectId, layoutEdges, backlogAt, everySprint, currentSprintId]);
 
   const onMenu = useCallback((cardId: number, anchor: HTMLElement) => setNodeMenu({ cardId, anchor }), []);
   const onOpenGraph = useCallback(
     (cardId: number) => navigate(dependenciesPath(projectId, { kind: "card", id: cardId, depth: DEFAULT_DEPTH })),
     [navigate, projectId],
   );
-  const currentSprintId = scope.kind === "sprint" ? scope.id : null;
 
   const desired = useMemo<FlowNode[]>(() => {
     const lanes: LaneFlowNode[] = computed.lanes.map((lane) => ({
@@ -441,12 +450,12 @@ function DependenciesView() {
   // Fit the graph once a scope's or a layout's cards are first drawn.
   const fitted = useRef("");
   useEffect(() => {
-    const key = `${scopeKey}|${layoutKind}|${backlogAt}|${layoutVersion}`;
+    const key = `${scopeKey}|${layoutKind}|${backlogAt}|${everySprint}|${layoutVersion}`;
     if (!graph || fitted.current === key) return;
     fitted.current = key;
     const frame = requestAnimationFrame(() => void fitView({ padding: 0.08, maxZoom: 1.2 }));
     return () => cancelAnimationFrame(frame);
-  }, [graph, scopeKey, layoutKind, backlogAt, layoutVersion, fitView]);
+  }, [graph, scopeKey, layoutKind, backlogAt, everySprint, layoutVersion, fitView]);
 
   // ---- Making links ----
   const createLink = async (source: number, target: number, typeId: number, confirmed = false) => {
@@ -681,6 +690,23 @@ function DependenciesView() {
               <MenuItem value="below">{t("dependencies.layout.backlogBelow")}</MenuItem>
             </Select>
           </FormControl>
+        )}
+        {layoutKind === "lanes" && (
+          <Tooltip title={t("dependencies.layout.everySprintHint")}>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={everySprint}
+                  onChange={(e) => {
+                    setEverySprint(e.target.checked);
+                    writePref(prefKeys.dependencyEverySprint, e.target.checked ? "1" : "0");
+                  }}
+                />
+              }
+              label={t("dependencies.layout.everySprint")}
+            />
+          </Tooltip>
         )}
         {canLinkAnything && newType && (
           <FormControl size="small" sx={{ minWidth: 170 }}>

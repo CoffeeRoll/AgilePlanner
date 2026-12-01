@@ -58,6 +58,11 @@ export const prefKeys = {
   dependencyLayout: (scopeKind: string) => `agileplanner.dependencies.layout.${scopeKind}`,
   /** "left" | "below" - where the dependency graph's Sprint lanes puts the backlog. */
   dependencyBacklogAt: "agileplanner.dependencies.backlogAt",
+  /**
+   * "1" | "0" - whether Sprint lanes gives every sprint that is not completed a lane, empty or not
+   * ("1", the default), or only the sprints holding a card.
+   */
+  dependencyEverySprint: "agileplanner.dependencies.everySprint",
   /** The link type id a link drawn on the dependency graph gets. */
   dependencyLinkType: "agileplanner.dependencies.linkType",
   /** "chips" | "text" - how the search page shows the search. */

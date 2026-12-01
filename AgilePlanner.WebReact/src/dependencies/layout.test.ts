@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flowLayout, laneLayout, NODE_WIDTH } from "./layout";
+import { flowLayout, laneLayout, laneSprints, NODE_WIDTH } from "./layout";
 import type { DependencyCardDto, DependencySprintDto } from "../types";
 
 const card = (id: number, over: Partial<DependencyCardDto> = {}): DependencyCardDto => ({
@@ -157,6 +157,18 @@ describe("the sprint lanes layout", () => {
       expect(at(id).y).toBeGreaterThan(backlog.y);
       expect(at(id).y).toBeLessThan(backlog.y + backlog.height);
     }
+  });
+
+  it("gives every open sprint a lane, or only the ones in use and the ones kept", () => {
+    const withEmpty = [...sprints, sprint(17, 3, { startDate: "2027-01-04", endDate: "2027-01-17" })];
+    const cards = [card(12, { sprintId: 15 }), card(40, { projectId: 2, sprintId: 90, inScope: false })];
+    const ids = (list: readonly { id: number }[]) => list.map((s) => s.id);
+
+    expect(ids(laneSprints(withEmpty, cards, 1, true))).toEqual([14, 15, 16, 90, 17]);
+    // Sprint 16 holds no card of its own, but another project's card lands in it by its dates.
+    expect(ids(laneSprints(withEmpty, cards, 1, false))).toEqual([14, 15, 16, 90]);
+    expect(ids(laneSprints(withEmpty, [card(12, { sprintId: 15 })], 1, false))).toEqual([14, 15, 90]);
+    expect(ids(laneSprints(withEmpty, [card(12, { sprintId: 15 })], 1, false, new Set([17])))).toEqual([14, 15, 90, 17]);
   });
 
   it("moves backlog cards right instead of overlapping, and wraps a full row", () => {

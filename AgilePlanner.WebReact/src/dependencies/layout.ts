@@ -106,6 +106,29 @@ export function laneOf(
   return "elsewhere";
 }
 
+/**
+ * The sprints Sprint lanes gives a column. With `every`, each of this project's active and planned
+ * sprints, empty or not, so any card can be dragged into any of them. Without it, only the ones a
+ * card lands in, and those in `keep` (the scope's own sprint, and sprints made on the page).
+ * Completed sprints and other projects' sprints always stay: they place cards rather than make
+ * columns.
+ */
+export function laneSprints(
+  sprints: readonly DependencySprintDto[],
+  cards: readonly DependencyCardDto[],
+  projectId: number,
+  every: boolean,
+  keep: ReadonlySet<number> = new Set(),
+): readonly DependencySprintDto[] {
+  if (every) return sprints;
+  const byId = new Map(sprints.map((s) => [s.id, s]));
+  const open = sprints.filter((s) => s.projectId === projectId && s.status !== 2).sort((a, b) => a.ordinal - b.ordinal);
+  const used = new Set(cards.map((card) => laneOf(card, projectId, byId, open)));
+  return sprints.filter(
+    (s) => s.projectId !== projectId || s.status === 2 || used.has(`sprint:${s.id}`) || keep.has(s.id),
+  );
+}
+
 /** Columns per sprint, in sprint order, with the backlog as the first column or a row below. */
 export function laneLayout(
   cards: readonly DependencyCardDto[],
