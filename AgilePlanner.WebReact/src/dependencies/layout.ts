@@ -4,9 +4,9 @@
  * - **Flow** lays cards out left to right in layers: a card is to the right of everything it waits
  *   on. A link that sets no order moves nothing, except a card with no order links at all, which
  *   goes beside the card it relates to instead of wherever there is room.
- * - **Sprint lanes** fixes each card's column by when it is planned: completed sprints in one
- *   "Earlier" lane, the active sprint, each planned sprint in order, the backlog, and a last lane
- *   for cards that cannot be placed. Inside a lane, cards run left to right by their chains, so an
+ * - **Sprint lanes** fixes each card's column by when it is planned: the backlog, completed sprints
+ *   in one "Earlier" lane, the active sprint, each planned sprint in order, and a last lane for
+ *   cards that cannot be placed. Inside a lane, cards run left to right by their chains, so an
  *   arrow that runs right to left across lanes is out of order. The backlog can instead be a row
  *   under the sprints, where each card sits below the cards it links to, so its arrows stay short
  *   instead of crossing every sprint.
@@ -60,8 +60,8 @@ export function flowLayout(ids: readonly string[], edges: readonly LayoutEdge[])
 
 export type LaneKind = "earlier" | "sprint" | "backlog" | "elsewhere";
 
-/** Where Sprint lanes puts the backlog: a last column, or a row under the sprints. */
-export type BacklogPlace = "right" | "below";
+/** Where Sprint lanes puts the backlog: a first column, or a row under the sprints. */
+export type BacklogPlace = "left" | "below";
 
 /** The row under the sprints is never narrower than this many cards. */
 const MIN_BACKLOG_ROW_CARDS = 4;
@@ -106,20 +106,26 @@ export function laneOf(
   return "elsewhere";
 }
 
-/** Columns per sprint, in sprint order, with the backlog as the last column or a row below. */
+/** Columns per sprint, in sprint order, with the backlog as the first column or a row below. */
 export function laneLayout(
   cards: readonly DependencyCardDto[],
   sprints: readonly DependencySprintDto[],
   projectId: number,
   edges: readonly LayoutEdge[],
-  backlogAt: BacklogPlace = "right",
+  backlogAt: BacklogPlace = "left",
 ): LaneLayout {
   const sprintById = new Map(sprints.map((s) => [s.id, s]));
   const open = sprints
     .filter((s) => s.projectId === projectId && s.status !== 2)
     .sort((a, b) => a.ordinal - b.ordinal);
-  const order: string[] = ["earlier", ...open.map((s) => `sprint:${s.id}`), "backlog", "elsewhere"];
-  const members = new Map<string, string[]>(order.map((key) => [key, []]));
+  // The columns, left to right. The backlog is always a member; it is a column only on the left.
+  const order: string[] = [
+    ...(backlogAt === "left" ? ["backlog"] : []),
+    "earlier",
+    ...open.map((s) => `sprint:${s.id}`),
+    "elsewhere",
+  ];
+  const members = new Map<string, string[]>([...order, "backlog"].map((key) => [key, []]));
   const laneByCard = new Map<string, string>();
   for (const card of cards) {
     const key = laneOf(card, projectId, sprintById, open);
@@ -148,7 +154,6 @@ export function laneLayout(
   let x = 0;
   let tallest = 0;
   for (const key of order) {
-    if (key === "backlog" && backlogAt === "below") continue;
     const ids = members.get(key)!;
     if (ids.length === 0 && key !== "backlog" && !key.startsWith("sprint:")) continue;
     const columns = new Map<number, string[]>();

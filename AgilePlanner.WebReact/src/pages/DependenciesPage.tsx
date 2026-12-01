@@ -219,7 +219,7 @@ function DependenciesView() {
   const [layouts, setLayouts] = useState(readLayouts);
   const layoutKind = layouts[scope.kind];
   const [backlogAt, setBacklogAt] = useState<BacklogPlace>(() =>
-    readPref(prefKeys.dependencyBacklogAt) === "below" ? "below" : "right",
+    readPref(prefKeys.dependencyBacklogAt) === "below" ? "below" : "left",
   );
   const [newTypeId, setNewTypeId] = useState<number | null>(() => {
     const stored = Number(readPref(prefKeys.dependencyLinkType));
@@ -672,12 +672,12 @@ function DependenciesView() {
               label={t("dependencies.layout.backlogAt")}
               value={backlogAt}
               onChange={(e) => {
-                const value: BacklogPlace = e.target.value === "below" ? "below" : "right";
+                const value: BacklogPlace = e.target.value === "below" ? "below" : "left";
                 setBacklogAt(value);
                 writePref(prefKeys.dependencyBacklogAt, value);
               }}
             >
-              <MenuItem value="right">{t("dependencies.layout.backlogRight")}</MenuItem>
+              <MenuItem value="left">{t("dependencies.layout.backlogLeft")}</MenuItem>
               <MenuItem value="below">{t("dependencies.layout.backlogBelow")}</MenuItem>
             </Select>
           </FormControl>

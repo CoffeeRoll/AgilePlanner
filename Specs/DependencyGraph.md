@@ -297,35 +297,36 @@ flowchart LR
     linkStyle 4 stroke:#c62828,stroke-width:3px
 ```
 
-**Sprint lanes** fixes each card's column by when it is planned: completed sprints (one "Earlier"
-lane), the active sprint, each planned sprint in order, and the backlog. A card from another
+**Sprint lanes** fixes each card's column by when it is planned: the backlog, completed sprints
+(one "Earlier" lane), the active sprint, and each planned sprint in order. A card from another
 project, or one planned by its own dates, goes in the lane whose dates hold its start; one that
 cannot be placed goes in a last lane, "Elsewhere". Inside a lane, cards run left to right by their
-chains. An arrow that runs right to left between lanes is out of order, and one that stays inside
-a lane is a same-sprint pair. This is the default for sprint and backlog scopes.
+chains. An arrow that runs right to left between lanes is out of order, one that leaves the backlog
+for a sprint is not planned, and one that stays inside a lane is a same-sprint pair. This is the
+default for sprint and backlog scopes.
 
 ```
-    Earlier               Sprint 15 (active)                 Sprint 16              Backlog
- +---------------+   +----------------------------------+   +----------------+   +----------------+
- |               |   |                                  |   |                |   |                |
- | CHK-9   done -+---+--> CHK-12 --=---> CHK-13 <-------+-!-+- PAY-4         |   |                |
- | Payment API   |   |      ^            Checkout page  |   |  Fraud check   |   |                |
- |               |   |      =                           |   |  (PAY)         |   |                |
- |               |   |    CHK-15                        |   |                |   |                |
- |               |   |    Tax rules                     |   |                |   |                |
- |               |   |                                  |   |                |   |                |
- |               |   |    CHK-16 <----------------------+---+----------------+-!-+- CHK-30        |
- |               |   |    Order email                   |   |                |   |  Mail templates|
- +---------------+   +----------------------------------+   +----------------+   +----------------+
-     "!"  out of order or not planned: the arrow runs right to left
+   Backlog              Earlier             Sprint 15 (active)                     Sprint 16
+ +----------------+   +---------------+   +----------------------------------+   +----------------+
+ |                |   |               |   |                                  |   |                |
+ |                |   | CHK-9   done -+---+--> CHK-12 --=---> CHK-13 <-------+-!-+- PAY-4         |
+ |                |   | Payment API   |   |      ^            Checkout page  |   |  Fraud check   |
+ |                |   |               |   |      =                           |   |  (PAY)         |
+ |                |   |               |   |    CHK-15                        |   |                |
+ |                |   |               |   |    Tax rules                     |   |                |
+ |                |   |               |   |                                  |   |                |
+ | CHK-30 --------+-!-+---------------+---+--> CHK-16                        |   |                |
+ | Mail templates |   |               |   |    Order email                   |   |                |
+ +----------------+   +---------------+   +----------------------------------+   +----------------+
+     "!"  out of order: the arrow runs right to left. Not planned: it leaves the backlog.
      "="  same sprint: inside Sprint 15, CHK-15 comes before CHK-12, and CHK-12 before CHK-13
 ```
 
-**Backlog placement.** By default the backlog is the last column, as drawn above. A **Backlog**
-setting beside the layout picker, shown only in Sprint lanes, can put it in a row below the sprint
-columns instead. There each backlog card sits under the cards it links to, so its arrows stay short
-rather than crossing every sprint between. Arrows into that row run up and down, so "right to left"
-no longer marks a not-planned link; its color and "!" badge still do. A card dragged into the row is
+**Backlog placement.** By default the backlog is the first column, as drawn above, so every arrow
+out of it runs the same way as the rest of the plan. A **Backlog** setting beside the layout picker,
+shown only in Sprint lanes, can put it in a row below the sprint columns instead. There each backlog
+card sits under the cards it links to, so its arrows stay short. Arrows into that row run up and
+down; a not-planned link is still marked by its color and "!" badge. A card dragged into the row is
 moved to the backlog, as with the column.
 
 The layout picked is remembered per user and per scope kind, in `localStorage`, as a convenience.

@@ -23,7 +23,7 @@
     "flow": "Flow",
     "lanes": "Sprint lanes",
     "backlogAt": "Backlog",
-    "backlogRight": "On the right",
+    "backlogLeft": "On the left",
     "backlogBelow": "Below the sprints"
   },
   "newLinks": "New links",

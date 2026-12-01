@@ -97,7 +97,7 @@ describe("the sprint lanes layout", () => {
     ];
     const { positions, lanes } = laneLayout(cards, sprints, 1, []);
 
-    expect(lanes.map((l) => l.key)).toEqual(["earlier", "sprint:15", "sprint:16", "backlog", "elsewhere"]);
+    expect(lanes.map((l) => l.key)).toEqual(["backlog", "earlier", "sprint:15", "sprint:16", "elsewhere"]);
     const laneAt = (id: number) => lanes.find((l) => positions.get(String(id))!.x >= l.x && positions.get(String(id))!.x < l.x + l.width)!.key;
     expect(laneAt(9)).toBe("earlier");
     expect(laneAt(12)).toBe("sprint:15");
@@ -122,7 +122,7 @@ describe("the sprint lanes layout", () => {
 
   it("keeps empty sprint and backlog lanes so there is somewhere to look", () => {
     const { lanes } = laneLayout([card(12, { sprintId: 15 })], sprints, 1, []);
-    expect(lanes.map((l) => l.key)).toEqual(["sprint:15", "sprint:16", "backlog"]);
+    expect(lanes.map((l) => l.key)).toEqual(["backlog", "sprint:15", "sprint:16"]);
     const below = laneLayout([card(12, { sprintId: 15 })], sprints, 1, [], "below");
     expect(below.lanes.map((l) => l.key)).toEqual(["sprint:15", "sprint:16", "backlog"]);
   });
