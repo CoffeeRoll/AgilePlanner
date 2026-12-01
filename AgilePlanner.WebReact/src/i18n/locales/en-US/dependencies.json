@@ -7,6 +7,8 @@
     "sprints": "Sprints",
     "backlog": "Backlog",
     "backlogHint": "Every open card in no sprint",
+    "all": "Everything",
+    "allHint": "The backlog and every sprint that is not completed",
     "card": "A card",
     "cardHint": "Type to search for a story, a task or any other card",
     "status": {

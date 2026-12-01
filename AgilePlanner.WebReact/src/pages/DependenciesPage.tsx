@@ -126,14 +126,14 @@ const SUMMARY_KEYS = {
   overlaps: "dependencies.summary.overlaps",
 } as const;
 
-const defaultLayout = (kind: ScopeKind): LayoutKind => (kind === "sprint" || kind === "backlog" ? "lanes" : "flow");
+const defaultLayout = (kind: ScopeKind): LayoutKind => (kind === "sprint" || kind === "backlog" || kind === "all" ? "lanes" : "flow");
 
 function readLayouts(): Record<ScopeKind, LayoutKind> {
   const read = (kind: ScopeKind): LayoutKind => {
     const stored = readPref(prefKeys.dependencyLayout(kind));
     return stored === "flow" || stored === "lanes" ? stored : defaultLayout(kind);
   };
-  return { card: read("card"), sprint: read("sprint"), container: read("container"), backlog: read("backlog") };
+  return { card: read("card"), sprint: read("sprint"), container: read("container"), backlog: read("backlog"), all: read("all") };
 }
 
 /** Keeps what React Flow measured and, in Flow, where the user put each card. */

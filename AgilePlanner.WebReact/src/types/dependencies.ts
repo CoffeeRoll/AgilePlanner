@@ -4,13 +4,13 @@
  */
 import type { CardLinkDto } from "./cards";
 
-export type DependencyScopeKind = "card" | "sprint" | "container" | "backlog";
+export type DependencyScopeKind = "card" | "sprint" | "container" | "backlog" | "all";
 
 export type DependencyProblemKind = "outOfOrder" | "notPlanned" | "loop" | "sameSprint" | "overlaps";
 
 export interface DependencyScopeDto {
   kind: DependencyScopeKind;
-  /** The card, sprint or container id; null for the backlog. */
+  /** The card, sprint or container id; null for the backlog and for all. */
   id: number | null;
   title: string;
   /** For a card scope, how many links out it reaches. */

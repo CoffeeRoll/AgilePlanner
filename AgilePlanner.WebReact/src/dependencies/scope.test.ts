@@ -9,6 +9,7 @@ describe("a dependency graph's scope in its URL", () => {
     ["?container=55", { kind: "container", id: 55 }],
     ["?card=123&depth=2", { kind: "card", id: 123, depth: 2 }],
     ["?backlog", { kind: "backlog" }],
+    ["?all", { kind: "all" }],
   ])("reads %s and writes it back", (query, scope) => {
     expect(read(query)).toEqual(scope);
     expect(scopeSearch(scope)).toBe(query);
@@ -32,6 +33,7 @@ describe("a dependency graph's scope in its URL", () => {
     expect(dependenciesPath(7, { kind: "sprint", id: 3 }, true)).toBe("/projects/7/dependencies?sprint=3&problems");
     expect(dependenciesPath(7, undefined, true)).toBe("/projects/7/dependencies?problems");
     expect(scopeArgs({ kind: "backlog" })).toEqual({ scope: "backlog", id: null, depth: null });
+    expect(scopeArgs({ kind: "all" })).toEqual({ scope: "all", id: null, depth: null });
     expect(scopeArgs({ kind: "card", id: 4, depth: 1 })).toEqual({ scope: "card", id: 4, depth: 1 });
   });
 });

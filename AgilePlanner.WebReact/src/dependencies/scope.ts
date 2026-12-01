@@ -1,6 +1,7 @@
 /**
  * What the dependency graph shows, and how that is written in its URL, so every view can be linked
- * and bookmarked: `?sprint=14`, `?container=55`, `?card=123&depth=2`, `?backlog`.
+ * and bookmarked: `?sprint=14`, `?container=55`, `?card=123&depth=2`, `?backlog`, and `?all` for
+ * the backlog with every sprint that is not completed.
  */
 import type { DependencyScopeKind } from "../types";
 
@@ -11,7 +12,8 @@ export type DependencyScope =
   | { kind: "card"; id: number; depth: number }
   | { kind: "sprint"; id: number }
   | { kind: "container"; id: number }
-  | { kind: "backlog" };
+  | { kind: "backlog" }
+  | { kind: "all" };
 
 const positiveId = (value: string | null): number | null => {
   const n = Number(value);
@@ -34,6 +36,7 @@ export function scopeFromSearch(params: URLSearchParams): DependencyScope | null
     };
   }
   if (params.has("backlog")) return { kind: "backlog" };
+  if (params.has("all")) return { kind: "all" };
   return null;
 }
 
@@ -48,6 +51,8 @@ export function scopeSearch(scope: DependencyScope): string {
       return `?card=${scope.id}&depth=${scope.depth}`;
     case "backlog":
       return "?backlog";
+    case "all":
+      return "?all";
   }
 }
 
@@ -65,7 +70,7 @@ export function dependenciesPath(projectId: number, scope?: DependencyScope, onl
 export function scopeArgs(scope: DependencyScope): { scope: DependencyScopeKind; id: number | null; depth: number | null } {
   return {
     scope: scope.kind,
-    id: scope.kind === "backlog" ? null : scope.id,
+    id: scope.kind === "backlog" || scope.kind === "all" ? null : scope.id,
     depth: scope.kind === "card" ? scope.depth : null,
   };
 }

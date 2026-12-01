@@ -34,8 +34,8 @@ const STATUS_KEYS = {
 } as const;
 
 /**
- * What the graph shows (Specs/DependencyGraph.md, "Picking a scope"): sprints first, then each
- * container level, the backlog, and any card by search.
+ * What the graph shows (Specs/DependencyGraph.md, "Picking a scope"): everything at once, then
+ * sprints, each container level, the backlog, and any card by search.
  */
 export default function ScopePicker({ projectId, value, title, sprints, containers, showSprints, showContainers, onChange }: Props) {
   const { t } = useTranslation();
@@ -44,7 +44,15 @@ export default function ScopePicker({ projectId, value, title, sprints, containe
   const { data: found = [] } = useSearchCardsQuery({ projectId, search: term, limit: 15 }, { skip: term.length < 2 });
 
   const options = useMemo(() => {
-    const list: Option[] = [];
+    const list: Option[] = [
+      {
+        key: "all",
+        group: t("dependencies.scope.all"),
+        label: t("dependencies.scope.all"),
+        hint: t("dependencies.scope.allHint"),
+        scope: { kind: "all" },
+      },
+    ];
     if (showSprints) {
       const rank = (s: SprintDto) => (s.status === SprintStatus.Active ? 0 : s.status === SprintStatus.Planned ? 1 : 2);
       const ordered = [...sprints].sort(
