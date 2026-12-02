@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Trans, useTranslation } from "react-i18next";
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -12,6 +12,7 @@ import {
   IconButton,
   InputLabel,
   LinearProgress,
+  Link,
   ListItemText,
   Menu,
   MenuItem,
@@ -188,6 +189,24 @@ const FINE: LinkLook = { status: "fine", symmetric: false };
  * that can be dragged in and linked.
  */
 export default function DependenciesPage() {
+  const { t } = useTranslation();
+  const projectId = Number(useParams().projectId);
+  const { data: project } = useGetProjectQuery(projectId);
+  // Turned off in the project's settings: say so, as the timeline does, and load nothing.
+  if (project && !projectFeatures(project).dependencies) {
+    return (
+      <Alert severity="info">
+        {project.myRole === ProjectRole.Admin ? (
+          <Trans
+            i18nKey="dependencies.disabledAdmin"
+            components={{ a: <Link component={RouterLink} to={`/projects/${project.id}/settings`} /> }}
+          />
+        ) : (
+          t("dependencies.disabled")
+        )}
+      </Alert>
+    );
+  }
   return (
     <ReactFlowProvider>
       <DependenciesView />

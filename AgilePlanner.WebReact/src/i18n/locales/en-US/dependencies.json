@@ -1,6 +1,8 @@
 {
   "title": "Dependencies",
   "intro": "Which work waits on which, and whether the plan agrees.",
+  "disabled": "The dependency graph is turned off for this project. A project admin can turn it on in the project settings.",
+  "disabledAdmin": "The dependency graph is turned off for this project. Turn it on under <a>Settings → Features</a>.",
   "show": "Show",
   "scope": {
     "search": "Search sprints, containers and cards…",

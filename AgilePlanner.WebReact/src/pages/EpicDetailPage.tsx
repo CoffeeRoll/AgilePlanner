@@ -6,6 +6,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import HubIcon from "@mui/icons-material/Hub";
 import { dependenciesPath } from "../dependencies/scope";
+import { projectFeatures } from "../features";
 import {
   useGetEpicItemsQuery,
   useGetProjectEpicsQuery,
@@ -180,14 +181,16 @@ export default function EpicDetailPage() {
         </Box>
         {epic && (
           <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
-            <Button
-              size="small"
-              startIcon={<HubIcon fontSize="small" />}
-              component={RouterLink}
-              to={dependenciesPath(projectId, { kind: "container", id: epic.id })}
-            >
-              {t("dependencies.openPage")}
-            </Button>
+            {projectFeatures(project).dependencies && (
+              <Button
+                size="small"
+                startIcon={<HubIcon fontSize="small" />}
+                component={RouterLink}
+                to={dependenciesPath(projectId, { kind: "container", id: epic.id })}
+              >
+                {t("dependencies.openPage")}
+              </Button>
+            )}
             <Button size="small" startIcon={<OpenInNewIcon fontSize="small" />} onClick={() => setSelected(epic)}>
               {t("epics.detail.openCard")}
             </Button>

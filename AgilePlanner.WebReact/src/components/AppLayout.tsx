@@ -499,9 +499,9 @@ function ProjectNav({
     ...(features.epics
       ? [{ order: 40, label: t("shell.nav.epics"), icon: <AccountTreeIcon fontSize="small" />, to: `${base}/epics`, selected: pathname === `${base}/epics` }]
       : []),
-    // Links exist in every project, so the dependency graph is not behind a feature switch
-    // (Specs/DependencyGraph.md, decision G7).
-    { order: 45, label: t("shell.nav.dependencies"), icon: <HubIcon fontSize="small" />, to: `${base}/dependencies`, selected: pathname === `${base}/dependencies` },
+    ...(features.dependencies
+      ? [{ order: 45, label: t("shell.nav.dependencies"), icon: <HubIcon fontSize="small" />, to: `${base}/dependencies`, selected: pathname === `${base}/dependencies` }]
+      : []),
     ...(features.gantt
       ? [{ order: 50, label: t("shell.nav.timeline"), icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/gantt`, selected: pathname === `${base}/gantt` }]
       : []),
