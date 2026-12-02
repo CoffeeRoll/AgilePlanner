@@ -99,6 +99,7 @@ import { DEFAULT_DEPTH, MAX_DEPTH, dependenciesPath, scopeArgs, scopeFromSearch,
 import { chainOf, linkLooks, orderTypeIds, problemCounts, sortedProblems, wouldLoop, type LinkLook } from "../dependencies/plan";
 import { linkText, problemText, relationOptions, slotLabel, type RelationOption } from "../dependencies/describe";
 import {
+  backlogPlace,
   flowLayout,
   laneLayout,
   laneOf,
@@ -249,9 +250,7 @@ function DependenciesView() {
   // ---- What the user has chosen ----
   const [layouts, setLayouts] = useState(readLayouts);
   const layoutKind = layouts[scope.kind] ?? (features.sprints ? "lanes" : "flow");
-  const [backlogAt, setBacklogAt] = useState<BacklogPlace>(() =>
-    readPref(prefKeys.dependencyBacklogAt) === "below" ? "below" : "left",
-  );
+  const [backlogAt, setBacklogAt] = useState<BacklogPlace>(() => backlogPlace(readPref(prefKeys.dependencyBacklogAt)));
   const [everySprint, setEverySprint] = useState(() => readPref(prefKeys.dependencyEverySprint) !== "0");
   const [newTypeId, setNewTypeId] = useState<number | null>(() => {
     const stored = Number(readPref(prefKeys.dependencyLinkType));
@@ -734,11 +733,12 @@ function DependenciesView() {
               label={t("dependencies.layout.backlogAt")}
               value={backlogAt}
               onChange={(e) => {
-                const value: BacklogPlace = e.target.value === "below" ? "below" : "left";
+                const value = backlogPlace(e.target.value);
                 setBacklogAt(value);
                 writePref(prefKeys.dependencyBacklogAt, value);
               }}
             >
+              <MenuItem value="right">{t("dependencies.layout.backlogRight")}</MenuItem>
               <MenuItem value="left">{t("dependencies.layout.backlogLeft")}</MenuItem>
               <MenuItem value="below">{t("dependencies.layout.backlogBelow")}</MenuItem>
             </Select>

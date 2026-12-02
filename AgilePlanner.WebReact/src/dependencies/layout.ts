@@ -4,12 +4,13 @@
  * - **Flow** lays cards out left to right in layers: a card is to the right of everything it waits
  *   on. A link that sets no order moves nothing, except a card with no order links at all, which
  *   goes beside the card it relates to instead of wherever there is room.
- * - **Sprint lanes** fixes each card's column by when it is planned: the backlog, completed sprints
- *   in one "Earlier" lane, the active sprint, each planned sprint in order, and a last lane for
- *   cards that cannot be placed. Inside a lane, cards run left to right by their chains, so an
- *   arrow that runs right to left across lanes is out of order. The backlog can instead be a row
- *   under the sprints, where each card sits below the cards it links to, so its arrows stay short
- *   instead of crossing every sprint.
+ * - **Sprint lanes** fixes each card's column by when it is planned: completed sprints in one
+ *   "Earlier" lane, the active sprint, each planned sprint in order, the backlog, and a last lane
+ *   for cards that cannot be placed. Inside a lane, cards run left to right by their chains, so an
+ *   arrow that runs right to left across lanes is out of order, and so is one from the backlog to
+ *   a sprint: unplanned work comes after everything planned. The backlog can instead be the first
+ *   column, or a row under the sprints, where each card sits below the cards it links to, so its
+ *   arrows stay short instead of crossing every sprint.
  *
  * Positions are a card's top-left corner, as React Flow wants them.
  */
@@ -60,8 +61,13 @@ export function flowLayout(ids: readonly string[], edges: readonly LayoutEdge[])
 
 export type LaneKind = "earlier" | "sprint" | "backlog" | "elsewhere";
 
-/** Where Sprint lanes puts the backlog: a first column, or a row under the sprints. */
-export type BacklogPlace = "left" | "below";
+/** Where Sprint lanes puts the backlog: a column after the sprints, one before them, or a row under them. */
+export type BacklogPlace = "right" | "left" | "below";
+
+/** A stored backlog place, or the default (after the sprints) for anything else. */
+export function backlogPlace(value: unknown): BacklogPlace {
+  return value === "left" || value === "below" ? value : "right";
+}
 
 /** The row under the sprints is never narrower than this many cards. */
 const MIN_BACKLOG_ROW_CARDS = 4;
@@ -129,23 +135,24 @@ export function laneSprints(
   );
 }
 
-/** Columns per sprint, in sprint order, with the backlog as the first column or a row below. */
+/** Columns per sprint, in sprint order, with the backlog as the last or first column, or a row below. */
 export function laneLayout(
   cards: readonly DependencyCardDto[],
   sprints: readonly DependencySprintDto[],
   projectId: number,
   edges: readonly LayoutEdge[],
-  backlogAt: BacklogPlace = "left",
+  backlogAt: BacklogPlace = "right",
 ): LaneLayout {
   const sprintById = new Map(sprints.map((s) => [s.id, s]));
   const open = sprints
     .filter((s) => s.projectId === projectId && s.status !== 2)
     .sort((a, b) => a.ordinal - b.ordinal);
-  // The columns, left to right. The backlog is always a member; it is a column only on the left.
+  // The columns, left to right. The backlog is always a member; it is a column unless it is below.
   const order: string[] = [
     ...(backlogAt === "left" ? ["backlog"] : []),
     "earlier",
     ...open.map((s) => `sprint:${s.id}`),
+    ...(backlogAt === "right" ? ["backlog"] : []),
     "elsewhere",
   ];
   const members = new Map<string, string[]>([...order, "backlog"].map((key) => [key, []]));

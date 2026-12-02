@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flowLayout, laneLayout, laneSprints, NODE_WIDTH } from "./layout";
+import { backlogPlace, flowLayout, laneLayout, laneSprints, NODE_WIDTH } from "./layout";
 import type { DependencyCardDto, DependencySprintDto } from "../types";
 
 const card = (id: number, over: Partial<DependencyCardDto> = {}): DependencyCardDto => ({
@@ -97,7 +97,7 @@ describe("the sprint lanes layout", () => {
     ];
     const { positions, lanes } = laneLayout(cards, sprints, 1, []);
 
-    expect(lanes.map((l) => l.key)).toEqual(["backlog", "earlier", "sprint:15", "sprint:16", "elsewhere"]);
+    expect(lanes.map((l) => l.key)).toEqual(["earlier", "sprint:15", "sprint:16", "backlog", "elsewhere"]);
     const laneAt = (id: number) => lanes.find((l) => positions.get(String(id))!.x >= l.x && positions.get(String(id))!.x < l.x + l.width)!.key;
     expect(laneAt(9)).toBe("earlier");
     expect(laneAt(12)).toBe("sprint:15");
@@ -122,9 +122,27 @@ describe("the sprint lanes layout", () => {
 
   it("keeps empty sprint and backlog lanes so there is somewhere to look", () => {
     const { lanes } = laneLayout([card(12, { sprintId: 15 })], sprints, 1, []);
-    expect(lanes.map((l) => l.key)).toEqual(["backlog", "sprint:15", "sprint:16"]);
+    expect(lanes.map((l) => l.key)).toEqual(["sprint:15", "sprint:16", "backlog"]);
     const below = laneLayout([card(12, { sprintId: 15 })], sprints, 1, [], "below");
     expect(below.lanes.map((l) => l.key)).toEqual(["sprint:15", "sprint:16", "backlog"]);
+  });
+
+  it("puts the backlog after the sprints by default, or before them", () => {
+    const cards = [card(12, { sprintId: 15 }), card(30), card(41, { projectId: 2, inScope: false })];
+    const keys = (place?: "right" | "left") => laneLayout(cards, sprints, 1, [], place).lanes.map((l) => l.key);
+
+    // A card waiting on backlog work points right to left, like any other out-of-order pair.
+    expect(keys()).toEqual(["sprint:15", "sprint:16", "backlog", "elsewhere"]);
+    expect(keys("right")).toEqual(keys());
+    expect(keys("left")).toEqual(["backlog", "sprint:15", "sprint:16", "elsewhere"]);
+  });
+
+  it("reads a stored backlog place, after the sprints for anything else", () => {
+    expect(backlogPlace("left")).toBe("left");
+    expect(backlogPlace("below")).toBe("below");
+    expect(backlogPlace("right")).toBe("right");
+    expect(backlogPlace(null)).toBe("right");
+    expect(backlogPlace("sideways")).toBe("right");
   });
 
   it("can put the backlog in a row under the sprints, each card below what it links to", () => {

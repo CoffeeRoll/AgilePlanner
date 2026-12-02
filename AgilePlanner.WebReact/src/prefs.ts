@@ -56,7 +56,7 @@ export const prefKeys = {
    * "Layouts"): a sprint reads best in lanes and a container in flow, so each remembers its own.
    */
   dependencyLayout: (scopeKind: string) => `agileplanner.dependencies.layout.${scopeKind}`,
-  /** "left" | "below" - where the dependency graph's Sprint lanes puts the backlog. */
+  /** "right" | "left" | "below" - where the dependency graph's Sprint lanes puts the backlog. */
   dependencyBacklogAt: "agileplanner.dependencies.backlogAt",
   /**
    * "1" | "0" - whether Sprint lanes gives every sprint that is not completed a lane, empty or not
