@@ -198,8 +198,45 @@ public class DependencyTests(AuthenticatedApi api)
     }
 
     /// <summary>
-    /// Sprint lanes can put the backlog in a row below the sprints instead of a last column. The
-    /// choice is remembered, and a card dragged into that row goes back to the backlog.
+    /// Sprint lanes puts the backlog after the sprints until the user moves it before them, and
+    /// remembers that choice.
+    /// </summary>
+    [Fact]
+    public async Task TheBacklogIsAfterTheSprintsUnlessMovedFirst()
+    {
+        var (project, now, _, _, b, _) = await PlannedAsync();
+        var loose = await _seed.CardAsync(project, $"Mail templates {Seed.Unique()}");
+        await LinkAsync(loose, b);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(TheBacklogIsAfterTheSprintsUnlessMovedFirst), async page =>
+        {
+            const string backlogAfter =
+                "id => { const backlog = document.querySelector(\".react-flow__node[data-id='lane:backlog']\");"
+                + " const lane = document.querySelector(\".react-flow__node[data-id='lane:sprint:\" + id + \"']\");"
+                + " return !!backlog && !!lane && backlog.getBoundingClientRect().left >= lane.getBoundingClientRect().right; }";
+            const string backlogBefore =
+                "id => { const backlog = document.querySelector(\".react-flow__node[data-id='lane:backlog']\");"
+                + " const lane = document.querySelector(\".react-flow__node[data-id='lane:sprint:\" + id + \"']\");"
+                + " return !!backlog && !!lane && backlog.getBoundingClientRect().right <= lane.getBoundingClientRect().left; }";
+
+            await page.GotoAsync($"/projects/{project.Id}/dependencies?sprint={now.Id}");
+            var main = page.GetByRole(AriaRole.Main);
+            await Expect(main.GetByRole(AriaRole.Button, new() { Name = "Sprint lanes", Exact = true })).ToHaveAttributeAsync("aria-pressed", "true");
+            await Expect(main.GetByRole(AriaRole.Combobox, new() { Name = "Backlog" })).ToHaveTextAsync("On the right");
+            await page.WaitForFunctionAsync(backlogAfter, now.Id);
+
+            await main.GetByRole(AriaRole.Combobox, new() { Name = "Backlog" }).ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = "On the left", Exact = true }).ClickAsync();
+            await page.ReloadAsync();
+            await Expect(main.GetByRole(AriaRole.Combobox, new() { Name = "Backlog" })).ToHaveTextAsync("On the left");
+            await page.WaitForFunctionAsync(backlogBefore, now.Id);
+        });
+    }
+
+    /// <summary>
+    /// Sprint lanes can put the backlog in a row below the sprints instead of a column. The choice
+    /// is remembered, and a card dragged into that row goes back to the backlog.
     /// </summary>
     [Fact]
     public async Task TheBacklogCanSitBelowTheSprints()
