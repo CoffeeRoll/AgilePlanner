@@ -52,6 +52,8 @@ between them, edited in place.
   scope, Sprint lanes as the default wherever the project uses sprints, a lane for every open
   sprint, and a New sprint button. A backlog card dragged into a sprint left the backlog scope's
   graph, and a container's graph opened with no sprint lanes to drag into.
+- **A feature switch** (decision G7, revisited on 2026-12-01). Projects can turn the page off in
+  their settings, as with the timeline. See "Where it lives" and "Projects", below.
 - **Libraries.** `@xyflow/react` 12.12 (the 12 line; 13 had been out a week) and `@dagrejs/dagre`
   3.1.3. An incremental `npm install` added them without re-resolving the workspace.
 
@@ -143,8 +145,14 @@ settings text says so, and such a type should be added as "Is needed by / Depend
   - `?backlog`
   - `?all`, for Everything
   - none: the active sprint, or the backlog when no sprint is active or sprints are off.
-- **Navigation:** a "Dependencies" entry in every regular project, after the level entries and
-  before Timeline (decision G7).
+- **Navigation:** a "Dependencies" entry after the level entries and before Timeline, in every
+  regular project that has the page on (decision G7).
+- **Feature switch:** project settings, Features, "Dependencies". On for every regular project,
+  including each one that existed before the switch did; off for programs, which never showed the
+  page. Off, the navigation entry and every shortcut below are gone, the planning page stops asking
+  for problem counts, and the page itself says the graph is off, with a link to the settings for a
+  project admin, as the timeline does. Like the other switches, it hides the page; the API stays
+  open.
 - **Shortcuts in:**
   - a sprint's menu, on the planning page and the Sprints page: "Show dependencies";
   - a container's menu, in its planning bucket and on its container page: "Show dependencies";
@@ -647,12 +655,20 @@ links, cards or sprints change (the existing `Links`, `Cards` and `Sprints` tags
   like create and delete. A symmetric type is refused with `linkTypes.symmetricCannotOrder`. Labels
   are not editable here; that stays as it is.
 
+### Projects
+
+- `Project.EnableDependencies`: a new boolean column. The migration `ProjectEnableDependencies`
+  adds it true, then sets it false for programs (`Type` 5); a new program starts with it off.
+- `ProjectDto.EnableDependencies` and `UpdateProjectDto.EnableDependencies` (optional; null leaves
+  it as it is), set through the existing `PUT api/v1/projects/{id}`.
+
 No other table changes. Positions are not stored (decision G4). `CardLinks` is already indexed on
 both ends.
 
 ### Plugin contract
 
-Every DTO change is an addition: new DTOs and two new members on the link type DTOs. No member
+Every DTO change is an addition: new DTOs, two new members on the link type DTOs, and one each on
+`ProjectDto` and `UpdateProjectDto`. No member
 changes type. The additions bump the contract minor in both version files, or join a minor that is
 still unpublished when this is built (3.7.0 is unpublished today).
 
@@ -717,7 +733,7 @@ to resolve the workspace, so phase 3 needs either a newer npm or decision G2's o
 
 ## Decisions
 
-All nine were confirmed as recommended, on 2026-11-29.
+All nine were confirmed as recommended, on 2026-11-29. G7 was revisited on 2026-12-01.
 
 | # | Decision | Options | Confirmed |
 | --- | --- | --- | --- |
@@ -727,7 +743,7 @@ All nine were confirmed as recommended, on 2026-11-29.
 | G4 | Node positions | (a) Laid out on each load; a drag lasts until the page is left. (b) Saved per user and scope. (c) Saved per scope for the whole team | **(a)** for now. Positions go stale as soon as work moves between sprints, and Tidy is always one click. Saving can be added later without changing the graph API |
 | G5 | Loops | (a) Warn before making one, list existing ones as problems; the server stays as it is. (b) The server refuses a link that closes a loop of order links | **(a)**. A loop can run through a project the user cannot see, and a refusal would hint at it. Imported links can bring loops in anyway, so the graph has to show them whatever the server does |
 | G6 | How far does a card scope reach? | (a) 1 to 3 links, default 2. (b) Direct links only | **(a)**. One step shows what a card waits on, but not what those wait on, which is the part that surprises teams |
-| G7 | Navigation | (a) A "Dependencies" entry in every project. (b) An entry behind a new project feature switch. (c) No entry; reached from sprint, container and card menus | **(a)**. Links exist in every project, and the page explains itself when there are none. A switch can come later if the navigation grows too long |
+| G7 | Navigation | (a) A "Dependencies" entry in every project. (b) An entry behind a new project feature switch. (c) No entry; reached from sprint, container and card menus | **(a)** at first: links exist in every project, and the page explains itself when there are none. **Revisited on 2026-12-01: (b)**, asked for once the page was in use. The switch is on by default, so every regular project keeps the page |
 | G8 | Changing a link's type or direction | (a) A new `PUT cardlinks/{id}`. (b) The page removes and remakes the link | **(a)**. One request that either happens or does not; with (b), a failure halfway loses the link |
 | G9 | Moving cards from the graph | (a) In Sprint lanes, dragging a node to another lane plans it there, as phase 6. (b) The graph only edits links | **(a)**, in its own last phase so it can be dropped. Fixing a red arrow is usually moving one card, and the lane it belongs in is right there |
 
