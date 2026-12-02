@@ -322,6 +322,46 @@ public class DependencyTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// A project can turn the graph off in its settings. Its navigation entry and the planning
+    /// page's shortcuts go, and the page itself says where to turn it back on.
+    /// </summary>
+    [Fact]
+    public async Task AProjectCanTurnTheGraphOff()
+    {
+        var (project, now, _, _, b, later) = await PlannedAsync();
+        await LinkAsync(later, b);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AProjectCanTurnTheGraphOff), async page =>
+        {
+            var main = page.GetByRole(AriaRole.Main);
+            var navigation = page.GetByRole(AriaRole.Navigation);
+            var badge = main.GetByRole(AriaRole.Link, new() { Name = "1 dependency problem in this sprint" });
+            await page.GotoAsync($"/projects/{project.Id}");
+            await Expect(badge.First).ToBeVisibleAsync();
+            await Expect(navigation.GetByRole(AriaRole.Link, new() { Name = "Dependencies", Exact = true })).ToBeVisibleAsync();
+
+            await page.GotoAsync($"/projects/{project.Id}/settings");
+            await main.GetByRole(AriaRole.Tab, new() { Name = "Features", Exact = true }).ClickAsync();
+            await main.GetByRole(AriaRole.Switch, new() { Name = "Dependencies", Exact = true }).ClickAsync();
+            await main.GetByRole(AriaRole.Button, new() { Name = "Save features", Exact = true }).ClickAsync();
+            await Expect(navigation.GetByRole(AriaRole.Link, new() { Name = "Dependencies", Exact = true })).ToHaveCountAsync(0);
+
+            await page.GotoAsync($"/projects/{project.Id}");
+            await Expect(main.GetByText(now.Name).First).ToBeVisibleAsync();
+            await Expect(badge).ToHaveCountAsync(0);
+            await Expect(main.GetByRole(AriaRole.Link, new() { Name = "Show dependencies" })).ToHaveCountAsync(0);
+
+            await page.GotoAsync($"/projects/{project.Id}/dependencies");
+            await Expect(main.GetByText("The dependency graph is turned off for this project.", new() { Exact = false })).ToBeVisibleAsync();
+            await main.GetByRole(AriaRole.Link, new() { Name = "Settings → Features" }).ClickAsync();
+            await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex($"/projects/{project.Id}/settings"));
+        });
+
+        Assert.False((await _seed.GetProjectAsync(project.Id)).EnableDependencies);
+    }
+
+    /// <summary>
     /// A link that would make cards wait on each other is asked about before it is made.
     /// </summary>
     [Fact]
