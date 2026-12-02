@@ -114,10 +114,10 @@ public class DocumentNumberingPostgresTests
         db.Projects.AddRange(Project(1), Project(2));
         // Plan 1 exists already for the runs to belong to, and is itself one of the duplicates.
         db.AddRange(Shared(Plan));
-        await db.SaveChangesAsync(Cancel);
+        await PostgresTestDatabase.SaveIntoOlderTablesAsync(db, Cancel);
         db.AddRange(Shared(Run));
         db.AddRange(Shared(StepSet));
-        await db.SaveChangesAsync(Cancel);
+        await PostgresTestDatabase.SaveIntoOlderTablesAsync(db, Cancel);
 
         await migrator.MigrateAsync(cancellationToken: Cancel);
 

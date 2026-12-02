@@ -37,7 +37,7 @@ public class OneParentColumnPostgresTests
             Card(4, projectId: 2, CardType.Milestone),
             Card(5, projectId: 2, CardType.Task),
             Card(6, projectId: 2, CardType.Subtask, parentId: 3, deleted: true));
-        await db.SaveChangesAsync(Cancel);
+        await PostgresTestDatabase.SaveIntoOlderTablesAsync(db, Cancel);
         // The columns of the time, which the model no longer has.
         await db.Database.ExecuteSqlAsync($"UPDATE \"Cards\" SET \"ProgramEpicId\" = 1 WHERE \"Id\" = 2", Cancel);
         await db.Database.ExecuteSqlAsync($"UPDATE \"Cards\" SET \"EpicId\" = 2 WHERE \"Id\" IN (3, 4)", Cancel);

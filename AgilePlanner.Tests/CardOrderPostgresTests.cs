@@ -46,7 +46,7 @@ public class CardOrderPostgresTests
             Card(id: 4, projectId: 1, order: null),
             Card(id: 5, projectId: 1, order: 1, deleted: true),
             Card(id: 6, projectId: 2, order: 7));
-        await db.SaveChangesAsync(Cancel);
+        await PostgresTestDatabase.SaveIntoOlderTablesAsync(db, Cancel);
 
         await migrator.MigrateAsync(cancellationToken: Cancel);
 
