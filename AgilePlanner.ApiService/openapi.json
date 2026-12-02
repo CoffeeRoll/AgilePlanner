@@ -9401,6 +9401,12 @@
               "boolean"
             ]
           },
+          "enableDependencies": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "disabledPlugins": {
             "type": [
               "null",

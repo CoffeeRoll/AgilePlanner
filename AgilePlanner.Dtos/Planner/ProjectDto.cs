@@ -41,6 +41,11 @@ namespace AgilePlanner.Dtos.Planner
         public bool EnableTestPlans { get; set; }
 
         /// <summary>
+        /// The dependency graph and its shortcuts.
+        /// </summary>
+        public bool EnableDependencies { get; set; }
+
+        /// <summary>
         /// Type for newly created cards: 0=Task, 1=Bug, 2=Story, 3=Epic, 4=Feature.
         /// </summary>
 

@@ -763,6 +763,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("EnableDependencies")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("EnableEpics")
                         .HasColumnType("boolean");
 

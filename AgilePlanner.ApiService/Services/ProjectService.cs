@@ -126,6 +126,7 @@ public class ProjectService(
                 project.EnableStoryPoints = false;
                 project.EnableReports = false;
                 project.EnableTestPlans = false;
+                project.EnableDependencies = false;
                 project.EnableGantt = true;
                 break;
                 // Generic keeps everything enabled (the entity defaults).
@@ -287,6 +288,11 @@ public class ProjectService(
         if (dto.EnableTestPlans is bool testPlans)
         {
             project.EnableTestPlans = testPlans;
+        }
+
+        if (dto.EnableDependencies is bool dependencies)
+        {
+            project.EnableDependencies = dependencies;
         }
 
         if (dto.DisabledPlugins is not null)
