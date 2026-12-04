@@ -137,7 +137,7 @@ public class CardNumberingPostgresTests
             Existing(projectId: 1, number: 3, id: 5),
             Existing(projectId: 2, number: 1, id: 6),
             Existing(projectId: 2, number: 1, id: 7));
-        await db.SaveChangesAsync(Cancel);
+        await PostgresTestDatabase.SaveIntoOlderTablesAsync(db, Cancel);
 
         await migrator.MigrateAsync(cancellationToken: Cancel);
 

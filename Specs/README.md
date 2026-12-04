@@ -52,6 +52,7 @@ The contract a third party integrates against. Start with PluginSdk, then Plugin
 | [CardTypes](CardTypes.md) | Implemented | Card types as data: capabilities, custom types, subtasks, containment. |
 | [CardHierarchy](CardHierarchy.md) | Implemented | Levels of container types, plannable and nestable containers, one parent column, and checklists in place of subtasks. |
 | [PlanningLayouts](PlanningLayouts.md) | Design | Saved planning-page layouts, containers that move by drag, a browse page per level, and timeline roll-ups. |
+| [DependencyGraph](DependencyGraph.md) | Implemented | A graph of the links among a card's, a sprint's, a container's or the backlog's work, edited in place, with checks against the sprint plan. |
 | [Programs](Programs.md) | Implemented | Programs as a planning layer over projects. |
 | [ProjectIdentity](ProjectIdentity.md) | Implemented | Project keys, card refs, and renaming. |
 | [SprintsPage](SprintsPage.md) | Implemented | The sprint browse page. |

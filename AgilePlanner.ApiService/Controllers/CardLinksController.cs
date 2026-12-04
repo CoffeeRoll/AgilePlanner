@@ -47,6 +47,35 @@ public class CardLinksController(
             : Ok(created);
     }
 
+    /// <summary>
+    /// Changes a link's type or direction in place. The result has to pass the rule a new link
+    /// does: the caller edits the source's project and sees the target's.
+    /// </summary>
+    [HttpPut("{id:long}")]
+    public async Task<IActionResult> Update(long id, UpdateCardLinkDto dto)
+    {
+        if (await svc.GetEndsAsync(id) is not { } ends)
+        {
+            return NotFound();
+        }
+        var (source, target) = dto.Reverse ? (ends.TargetCardId, ends.SourceCardId) : (ends.SourceCardId, ends.TargetCardId);
+        var sourceProjectId = await svc.GetProjectIdForCardAsync(source);
+        var targetProjectId = await svc.GetProjectIdForCardAsync(target);
+        if (sourceProjectId is null || targetProjectId is null)
+        {
+            return NotFound();
+        }
+        if (!await members.CanEditAsync(sourceProjectId.Value, User)
+            || !await members.CanAccessAsync(targetProjectId.Value, User))
+        {
+            return Forbid();
+        }
+        var updated = await svc.UpdateAsync(id, dto);
+        return updated is null
+            ? Invalid(CardLinkErrors.CannotLink())
+            : Ok(updated);
+    }
+
     [HttpDelete("{id:long}")]
     public async Task<IActionResult> Delete(long id)
     {

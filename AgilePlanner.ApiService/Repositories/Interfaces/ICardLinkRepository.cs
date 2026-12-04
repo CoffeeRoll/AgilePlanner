@@ -17,6 +17,7 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task DeleteForCardAsync(long cardId);
         Task<bool> ExistsBetweenAsync(long a, long b);
         Task<CardLink?> GetByIdAsync(long id);
+        Task<CardLink> UpdateAsync(CardLink link);
         Task<IReadOnlyList<CardLink>> GetForCardAsync(long cardId);
 
         /// <summary>

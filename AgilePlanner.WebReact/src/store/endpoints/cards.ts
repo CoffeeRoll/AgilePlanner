@@ -7,7 +7,7 @@
  */
 import { api } from "../apiBase";
 import { CardType } from "../../types";
-import type { CardCommentDto, CardDto, CardFieldContributorDto, CardLinkDto, ChecklistItemDto, PlanPreviewDto, CreateCardDto, CreateCardLinkDto, CreateCommentDto, EpicsResultDto, FlagCardDto, MoveCardDto, QueryCardsResultDto, ReorderCardDto, ScheduleCardDto, SprintScopeEventDto, UpdateCardDto } from "../../types";
+import type { CardCommentDto, CardDto, CardFieldContributorDto, CardLinkDto, ChecklistItemDto, PlanPreviewDto, CreateCardDto, CreateCardLinkDto, CreateCommentDto, EpicsResultDto, FlagCardDto, MoveCardDto, QueryCardsResultDto, ReorderCardDto, ScheduleCardDto, SprintScopeEventDto, UpdateCardDto, UpdateCardLinkDto } from "../../types";
 
 export const cardsApi = api.injectEndpoints({
   endpoints: (build) => ({
@@ -177,6 +177,11 @@ export const cardsApi = api.injectEndpoints({
       query: (body) => ({ url: "cardlinks", method: "POST", body }),
       invalidatesTags: ["Links"],
     }),
+    // Retype a link, swap its ends, or both, in one request (the dependency graph's arrow bar).
+    updateCardLink: build.mutation<CardLinkDto, { id: number } & UpdateCardLinkDto>({
+      query: ({ id, ...body }) => ({ url: `cardlinks/${id}`, method: "PUT", body }),
+      invalidatesTags: ["Links"],
+    }),
     deleteCardLink: build.mutation<void, number>({
       query: (id) => ({ url: `cardlinks/${id}`, method: "DELETE" }),
       invalidatesTags: ["Links"],
@@ -264,6 +269,7 @@ export const {
   useGetCardLinksQuery,
   useAddCardLinkMutation,
   useDeleteCardLinkMutation,
+  useUpdateCardLinkMutation,
   useGetCommentsQuery,
   useAddCommentMutation,
   useGetCardByRefQuery,

@@ -29,7 +29,7 @@ public class CardTypeLevelsPostgresTests
         await migrator.MigrateAsync(BeforeLevels, Cancel);
 
         db.Projects.Add(new Project { Id = 1, Name = "P1", Key = "P1", CreatedByName = "admin" });
-        await db.SaveChangesAsync(Cancel);
+        await PostgresTestDatabase.SaveIntoOlderTablesAsync(db, Cancel);
 
         // The old columns, which the model no longer has, so written as SQL. Kind was 0 work item,
         // 1 container, 2 marker.

@@ -199,16 +199,30 @@ export interface CreateCardLinkDto {
   linkTypeId: number;
 }
 
+/** A change to a link in place: its type, its direction, or both. */
+export interface UpdateCardLinkDto {
+  linkTypeId: number;
+  /** True swaps the source and the target. */
+  reverse: boolean;
+}
+
 export interface LinkTypeDto {
   id: number;
   forwardLabel: string;
   reverseLabel: string;
   isBuiltIn: boolean;
+  /** Whether a link of this type means its source finishes before its target can start. */
+  setsOrder: boolean;
 }
 
 export interface CreateLinkTypeDto {
   forwardLabel: string;
   reverseLabel: string;
+  setsOrder?: boolean;
+}
+
+export interface UpdateLinkTypeDto {
+  setsOrder: boolean;
 }
 
 /** The Epics browse response: container cards plus the work belonging to none of them. */

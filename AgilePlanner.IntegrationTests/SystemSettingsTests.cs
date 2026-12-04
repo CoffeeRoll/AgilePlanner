@@ -127,6 +127,39 @@ public class SystemSettingsTests(AuthenticatedApi api)
         }
     }
 
+    /// <summary>
+    /// A link type with a direction can be told to set an order, which is what the dependency
+    /// graph checks against the plan.
+    /// </summary>
+    [Fact]
+    public async Task ALinkTypeCanBeMadeToSetAnOrder()
+    {
+        var forward = $"Feeds {Seed.Unique()}";
+        var added = await _seed.SendAsync<LinkTypeDto>(HttpMethod.Post, "/api/v1/linktypes",
+            new CreateLinkTypeDto { ForwardLabel = forward, ReverseLabel = $"Is fed by {forward}" });
+        var browser = await api.BrowserAsync();
+        try
+        {
+            await browser.RunAsync(nameof(ALinkTypeCanBeMadeToSetAnOrder), async page =>
+            {
+                var main = await OpenTabAsync(page, "Link types");
+                var setsOrder = main.GetByRole(AriaRole.Checkbox, new() { Name = $"{forward} sets an order" });
+                await Expect(setsOrder).Not.ToBeCheckedAsync();
+                await setsOrder.ClickAsync();
+                await Expect(setsOrder).ToBeCheckedAsync();
+                // Relates to reads the same both ways, so it has no switch to turn on.
+                await Expect(main.GetByRole(AriaRole.Checkbox, new() { Name = "Relates to sets an order" })).ToHaveCountAsync(0);
+            });
+
+            var types = await _seed.SendAsync<LinkTypeDto[]>(HttpMethod.Get, "/api/v1/linktypes");
+            Assert.True(types.Single(t => t.Id == added.Id).SetsOrder);
+        }
+        finally
+        {
+            await _seed.SendAsync(HttpMethod.Delete, $"/api/v1/linktypes/{added.Id}");
+        }
+    }
+
     [Fact]
     public async Task SystemHealthShowsTheServiceAndItsChecks()
     {

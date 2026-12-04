@@ -7,7 +7,7 @@
  */
 import { api } from "../apiBase";
 import { CardType } from "../../types";
-import type { CreateLinkTypeDto, CreateWorkflowStateDto, LinkTypeDto, WorkflowStateDto } from "../../types";
+import type { CreateLinkTypeDto, CreateWorkflowStateDto, LinkTypeDto, UpdateLinkTypeDto, WorkflowStateDto } from "../../types";
 
 export const workflowApi = api.injectEndpoints({
   endpoints: (build) => ({
@@ -34,6 +34,12 @@ export const workflowApi = api.injectEndpoints({
       query: (body) => ({ url: "linktypes", method: "POST", body }),
       invalidatesTags: ["LinkTypes"],
     }),
+    // Whether a type sets an order changes which links the dependency graph checks, so the graph's
+    // problems are refetched with it.
+    updateLinkType: build.mutation<LinkTypeDto, { id: number } & UpdateLinkTypeDto>({
+      query: ({ id, ...body }) => ({ url: `linktypes/${id}`, method: "PUT", body }),
+      invalidatesTags: ["LinkTypes", "Links"],
+    }),
     deleteLinkType: build.mutation<void, number>({
       query: (id) => ({ url: `linktypes/${id}`, method: "DELETE" }),
       invalidatesTags: ["LinkTypes", "Links"],
@@ -47,5 +53,6 @@ export const {
   useDeleteWorkflowStateMutation,
   useGetLinkTypesQuery,
   useAddLinkTypeMutation,
+  useUpdateLinkTypeMutation,
   useDeleteLinkTypeMutation,
 } = workflowApi;

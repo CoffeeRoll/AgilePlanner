@@ -7,6 +7,7 @@ import type { CardDto } from "../../types";
 import { cardRef } from "../../labels";
 import { cardColor, readableText } from "../../cardColors";
 import ExportBucketMenu from "../transfer/ExportBucketMenu";
+import { ShowDependenciesButton } from "../dependencies/DependencyShortcuts";
 import BucketShell, { type BucketProps } from "./BucketShell";
 
 export interface EpicBucketProps extends BucketProps {
@@ -96,6 +97,7 @@ export default function EpicBucket({
       // competing with the title.
       headerAction={
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+          <ShowDependenciesButton projectId={epic.projectId} scope={{ kind: "container", id: epic.id }} />
           <ExportBucketMenu
             projectId={epic.projectId}
             label={epic.title}

@@ -152,7 +152,7 @@ public class CardReferencePostgresTests
         await using var db = database.NewContext();
         var migrator = db.GetInfrastructure().GetRequiredService<IMigrator>();
         await migrator.MigrateAsync(BeforeForeignKeys, Cancel);
-        CardPlacementWorld.Seed(db, ProjectId, BoardId, ColumnId, LaneId, SprintId);
+        await CardPlacementWorld.SeedIntoOlderTablesAsync(db, ProjectId, BoardId, ColumnId, LaneId, SprintId, Cancel);
         var epic = Card(c => c.CardTypeId = (long)CardType.Epic);
         epic.Id = 1;
         var sound = Card(c =>
@@ -173,7 +173,7 @@ public class CardReferencePostgresTests
         });
         dangling.Id = 3;
         db.Cards.AddRange(epic, sound, dangling);
-        await db.SaveChangesAsync(Cancel);
+        await PostgresTestDatabase.SaveIntoOlderTablesAsync(db, Cancel);
         // The epic and program epic columns of the time, which the model no longer has.
         await db.Database.ExecuteSqlAsync($"UPDATE \"Cards\" SET \"EpicId\" = 1 WHERE \"Id\" = 2", Cancel);
         await db.Database.ExecuteSqlAsync(

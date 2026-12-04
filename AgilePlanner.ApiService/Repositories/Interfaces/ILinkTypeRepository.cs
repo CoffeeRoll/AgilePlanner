@@ -10,5 +10,6 @@ namespace AgilePlanner.ApiService.Repositories.Interfaces
         Task<bool> DeleteAsync(long id);
         Task<IReadOnlyList<LinkType>> GetAllAsync();
         Task<LinkType?> GetByIdAsync(long id);
+        Task<LinkType> UpdateAsync(LinkType type);
     }
 }

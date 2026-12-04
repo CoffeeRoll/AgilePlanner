@@ -1,0 +1,193 @@
+{
+  "title": "Dependencies",
+  "intro": "Which work waits on which, and whether the plan agrees.",
+  "disabled": "The dependency graph is turned off for this project. A project admin can turn it on in the project settings.",
+  "disabledAdmin": "The dependency graph is turned off for this project. Turn it on under <a>Settings → Features</a>.",
+  "show": "Show",
+  "scope": {
+    "search": "Search sprints, containers and cards…",
+    "sprints": "Sprints",
+    "backlog": "Backlog",
+    "backlogHint": "Every open card in no sprint",
+    "all": "Everything",
+    "allHint": "The backlog and every sprint that is not completed",
+    "card": "A card",
+    "cardHint": "Type to search for a story, a task or any other card",
+    "status": {
+      "active": "active",
+      "planned": "planned",
+      "completed": "completed"
+    },
+    "depth": "Reach",
+    "depthValue_one": "{{count}} link",
+    "depthValue_other": "{{count}} links"
+  },
+  "layout": {
+    "label": "Layout",
+    "flow": "Flow",
+    "lanes": "Sprint lanes",
+    "backlogAt": "Backlog",
+    "backlogRight": "On the right",
+    "backlogLeft": "On the left",
+    "backlogBelow": "Below the sprints",
+    "everySprint": "Every sprint",
+    "everySprintHint": "A lane for every sprint that is not completed, even an empty one, so any card can be planned into it"
+  },
+  "newSprint": {
+    "button": "New sprint",
+    "title": "New sprint",
+    "name": "Name",
+    "hint": "It goes after the other planned sprints, with no dates yet. Give it dates before it starts.",
+    "create": "Create",
+    "created": "{{name}} added."
+  },
+  "newLinks": "New links",
+  "hideDone": "Hide done",
+  "onlyProblems": "Only problems",
+  "linkTypes": {
+    "label": "Links",
+    "all": "All"
+  },
+  "fit": "Fit",
+  "tidy": "Tidy",
+  "view": {
+    "label": "View",
+    "graph": "Graph",
+    "table": "Table"
+  },
+  "summary": {
+    "onGraph_one": "{{count}} card on the graph",
+    "onGraph_other": "{{count}} cards on the graph",
+    "outOfOrder_one": "{{count}} out of order",
+    "outOfOrder_other": "{{count}} out of order",
+    "notPlanned_one": "{{count}} not planned",
+    "notPlanned_other": "{{count}} not planned",
+    "loop_one": "{{count}} loop",
+    "loop_other": "{{count}} loops",
+    "sameSprint_one": "{{count}} pair in the same sprint",
+    "sameSprint_other": "{{count}} pairs in the same sprint",
+    "overlaps_one": "{{count}} overlapping pair",
+    "overlaps_other": "{{count}} overlapping pairs",
+    "noProblems": "no problems",
+    "longestChain_one": "Longest chain in {{sprint}}: {{count}} card",
+    "longestChain_other": "Longest chain in {{sprint}}: {{count}} cards",
+    "truncated": "Showing {{shown}} of {{total}} linked cards. Pick a sprint or a container to see all of them.",
+    "truncatedList": "The list shows {{shown}} of {{total}} cards without links. Search to find the rest."
+  },
+  "notLinked": {
+    "title": "Not linked",
+    "count": "Not linked ({{count}})",
+    "search": "Search…",
+    "wholeProject": "Whole project",
+    "allProjects": "All projects",
+    "empty": "Every card here is linked.",
+    "noMatch": "No card matches.",
+    "add": "Add {{ref}} to the graph",
+    "linkTo": "Link {{ref}} to…",
+    "hint": "Drag a card onto the graph to link it, or onto a card to link the two.",
+    "collapse": "Hide the list",
+    "expand": "Show the list"
+  },
+  "problems": {
+    "title": "Problems",
+    "count": "Problems ({{count}})",
+    "none": "Nothing in this plan waits on work planned after it.",
+    "show": "Show",
+    "collapse": "Hide problems",
+    "expand": "Show problems",
+    "kind": {
+      "outOfOrder": "Out of order",
+      "notPlanned": "Not planned",
+      "loop": "Loop",
+      "sameSprint": "Same sprint",
+      "overlaps": "Overlaps"
+    },
+    "text": {
+      "outOfOrder": "{{dependent}} waits on {{prerequisite}}, which is planned later ({{slot}}).",
+      "notPlanned": "{{dependent}} is planned for {{slot}}, but {{prerequisite}}, which it waits on, is not planned.",
+      "loop": "These cards wait on each other: {{cards}}. None of them can start.",
+      "sameSprint": "{{prerequisite}} and {{dependent}} are both in {{slot}}. Do {{prerequisite}} first.",
+      "overlaps": "{{prerequisite}} ({{prerequisiteSlot}}) runs at the same time as {{dependent}} ({{slot}})."
+    }
+  },
+  "slot": {
+    "backlog": "Backlog",
+    "notPlanned": "Not planned",
+    "dates": "{{start}} – {{end}}",
+    "otherProject": "{{sprint}} in {{project}}"
+  },
+  "lane": {
+    "earlier": "Earlier",
+    "backlog": "Backlog",
+    "elsewhere": "Elsewhere",
+    "active": "{{name}} (active)"
+  },
+  "node": {
+    "outside": "outside",
+    "done": "Done",
+    "staged": "Drag from a dot to link",
+    "more_one": "+{{count}} link",
+    "more_other": "+{{count}} links",
+    "moreHint": "Links past the edge. Open this card's own graph to see them.",
+    "problems_one": "{{count}} problem",
+    "problems_other": "{{count}} problems",
+    "menu": "Actions for {{ref}}",
+    "open": "Open",
+    "linkTo": "Link to…",
+    "focus": "Focus on its chain",
+    "openGraph": "Show its own graph",
+    "backToList": "Back to list",
+    "label": "{{ref}} {{title}}, {{slot}}"
+  },
+  "link": {
+    "reads": "{{source}} {{relation}} {{target}}",
+    "type": "Type",
+    "reverse": "Reverse",
+    "remove": "Remove",
+    "removed": "Link removed.",
+    "undo": "Undo",
+    "linked": "Linked: {{text}}.",
+    "already": "Already linked: {{text}}.",
+    "whichWay": "How are they linked?",
+    "moved": "{{ref}} moved to {{slot}}."
+  },
+  "loop": {
+    "title": "This makes a loop",
+    "body": "Cards in a loop wait on each other, so none of them can start. It will show as a problem until one link is removed.",
+    "confirm": "Link anyway"
+  },
+  "linkTo": {
+    "title": "Link {{ref}} to…",
+    "card": "Card",
+    "relation": "Relation",
+    "submit": "Link"
+  },
+  "table": {
+    "check": "Check",
+    "from": "From",
+    "relation": "Relation",
+    "to": "To",
+    "fromSlot": "From's slot",
+    "toSlot": "To's slot",
+    "remove": "Remove the link from {{source}} to {{target}}",
+    "add": "Add",
+    "addFrom": "From",
+    "addTo": "To",
+    "empty": "No links in this scope yet.",
+    "fine": "Fine",
+    "noOrder": "–",
+    "done": "Done"
+  },
+  "empty": "No links here yet. Drag a card from the list onto the graph, then drag from its dot to another card.",
+  "readOnly": "You can look at this graph. Linking needs edit access to the project.",
+  "focusing": "Showing the chain of {{ref}}.",
+  "showAll": "Show everything",
+  "openPage": "Show dependencies",
+  "showInGraph": "Show in graph",
+  "badge": {
+    "errors_one": "{{count}} dependency problem in this sprint",
+    "errors_other": "{{count}} dependency problems in this sprint",
+    "warnings_one": "{{count}} dependency warning in this sprint",
+    "warnings_other": "{{count}} dependency warnings in this sprint"
+  }
+}

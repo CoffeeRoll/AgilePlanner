@@ -20,6 +20,8 @@ export interface ProjectFeatures {
   gantt: boolean;
   /** Test plan documents (test procedures). */
   testPlans: boolean;
+  /** The dependency graph, and its shortcuts on the planning, sprint and epic pages and in the card editor. */
+  dependencies: boolean;
 }
 
 /** Used before the project loads: everything available, nothing enforced. */
@@ -31,6 +33,7 @@ const ALL_ENABLED: ProjectFeatures = {
   hardWip: false,
   gantt: true,
   testPlans: true,
+  dependencies: true,
 };
 
 export function projectFeatures(project?: ProjectDto | null): ProjectFeatures {
@@ -43,6 +46,7 @@ export function projectFeatures(project?: ProjectDto | null): ProjectFeatures {
     hardWip: project.enforceWipLimits,
     gantt: project.enableGantt,
     testPlans: project.enableTestPlans,
+    dependencies: project.enableDependencies,
   };
 }
 

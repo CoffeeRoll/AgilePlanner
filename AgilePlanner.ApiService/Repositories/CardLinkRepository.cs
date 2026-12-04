@@ -50,6 +50,13 @@ namespace AgilePlanner.ApiService.Repositories
             return added.Entity;
         }
 
+        public async Task<CardLink> UpdateAsync(CardLink link)
+        {
+            _dbSet.Update(link);
+            await _context.SaveChangesAsync();
+            return link;
+        }
+
         public async Task AddRangeAsync(IReadOnlyCollection<CardLink> links)
         {
             if (links.Count == 0)

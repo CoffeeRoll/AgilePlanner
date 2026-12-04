@@ -297,4 +297,30 @@ public class CardLinkTests : IDisposable
         Assert.True(await svc.DeleteAsync(link!.Id));
         Assert.False(await svc.DeleteAsync(link.Id));
     }
+
+    [Fact]
+    public async Task A_link_is_reversed_and_retyped_in_place()
+    {
+        _db.Set<LinkType>().Add(new LinkType { Id = 2, ForwardLabel = "Enables", ReverseLabel = "Is enabled by", IsBuiltIn = true });
+        _db.SaveChanges();
+        var first = AddCard(Mine, 1, "First");
+        var second = AddCard(Mine, 2, "Second");
+        var link = await Link(first, second);
+
+        var changed = await NewService().UpdateAsync(link!.Id, new UpdateCardLinkDto { LinkTypeId = 2, Reverse = true });
+
+        Assert.Equal((link.Id, second.Id, first.Id, 2L), (changed!.Id, changed.SourceCardId, changed.TargetCardId, changed.LinkTypeId));
+        Assert.Equal(("MINE-2", "MINE-1"), (changed.SourceRef, changed.TargetRef));
+        Assert.Equal((second.Id, first.Id), await NewService().GetEndsAsync(link.Id));
+    }
+
+    [Fact]
+    public async Task A_link_is_not_changed_to_a_type_that_does_not_exist()
+    {
+        var link = await Link(AddCard(Mine, 1), AddCard(Mine, 2));
+
+        Assert.Null(await NewService().UpdateAsync(link!.Id, new UpdateCardLinkDto { LinkTypeId = 404 }));
+        Assert.Null(await NewService().UpdateAsync(9999, new UpdateCardLinkDto { LinkTypeId = 1 }));
+        Assert.Null(await NewService().GetEndsAsync(9999));
+    }
 }

@@ -6,6 +6,8 @@ import {
   Card,
   CardContent,
   CardHeader,
+  Checkbox,
+  FormControlLabel,
   IconButton,
   List,
   ListItem,
@@ -16,18 +18,25 @@ import {
 } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import LockIcon from "@mui/icons-material/Lock";
-import { useAddLinkTypeMutation, useDeleteLinkTypeMutation, useGetLinkTypesQuery } from "../store/api";
+import { useAddLinkTypeMutation, useDeleteLinkTypeMutation, useGetLinkTypesQuery, useUpdateLinkTypeMutation } from "../store/api";
 import { apiErrorMessage } from "../apiError";
+
+/** A type that reads the same both ways ("Relates to") has no direction, so it cannot set an order. */
+function isSymmetric(forward: string, reverse: string): boolean {
+  return !reverse.trim() || forward.trim() === reverse.trim();
+}
 
 /** Application-level card-link relations: undeletable built-ins plus custom types. */
 export default function LinkTypesSettings() {
   const { data: linkTypes = [] } = useGetLinkTypesQuery();
   const [addLinkType] = useAddLinkTypeMutation();
   const [deleteLinkType] = useDeleteLinkTypeMutation();
+  const [updateLinkType] = useUpdateLinkTypeMutation();
   const { t } = useTranslation();
 
   const [forward, setForward] = useState("");
   const [reverse, setReverse] = useState("");
+  const [setsOrder, setSetsOrder] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -42,9 +51,15 @@ export default function LinkTypesSettings() {
   const add = () =>
     run(async () => {
       if (!forward.trim()) return;
-      await addLinkType({ forwardLabel: forward.trim(), reverseLabel: reverse.trim() || forward.trim() }).unwrap();
+      const reverseLabel = reverse.trim() || forward.trim();
+      await addLinkType({
+        forwardLabel: forward.trim(),
+        reverseLabel,
+        setsOrder: setsOrder && !isSymmetric(forward, reverseLabel),
+      }).unwrap();
       setForward("");
       setReverse("");
+      setSetsOrder(false);
     });
 
   return (
@@ -65,14 +80,35 @@ export default function LinkTypesSettings() {
             <ListItem
               key={lt.id}
               disableGutters
+              sx={{ pr: 30 }}
               secondaryAction={
-                lt.isBuiltIn ? (
-                  <LockIcon fontSize="small" color="disabled" titleAccess={t("systemSettings.linkTypes.builtInLocked")} />
-                ) : (
-                  <IconButton edge="end" onClick={() => run(() => deleteLinkType(lt.id).unwrap())} aria-label={t("systemSettings.linkTypes.delete")}>
-                    <DeleteOutlineIcon />
-                  </IconButton>
-                )
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  {isSymmetric(lt.forwardLabel, lt.reverseLabel) ? (
+                    <Typography variant="caption" sx={{ color: "text.secondary", minWidth: 120 }}>
+                      {t("systemSettings.linkTypes.noDirection")}
+                    </Typography>
+                  ) : (
+                    <FormControlLabel
+                      sx={{ minWidth: 120, mr: 0 }}
+                      control={
+                        <Checkbox
+                          size="small"
+                          checked={lt.setsOrder}
+                          onChange={(e) => run(() => updateLinkType({ id: lt.id, setsOrder: e.target.checked }).unwrap())}
+                          slotProps={{ input: { "aria-label": t("systemSettings.linkTypes.setsOrderNamed", { label: lt.forwardLabel }) } }}
+                        />
+                      }
+                      label={<Typography variant="caption">{t("systemSettings.linkTypes.setsOrder")}</Typography>}
+                    />
+                  )}
+                  {lt.isBuiltIn ? (
+                    <LockIcon fontSize="small" color="disabled" titleAccess={t("systemSettings.linkTypes.builtInLocked")} />
+                  ) : (
+                    <IconButton edge="end" onClick={() => run(() => deleteLinkType(lt.id).unwrap())} aria-label={t("systemSettings.linkTypes.delete")}>
+                      <DeleteOutlineIcon />
+                    </IconButton>
+                  )}
+                </Stack>
               }
             >
               <ListItemText
@@ -105,6 +141,17 @@ export default function LinkTypesSettings() {
             onChange={(e) => setReverse(e.target.value)}
             sx={{ flex: 1 }}
           />
+          <FormControlLabel
+            control={
+              <Checkbox
+                size="small"
+                checked={setsOrder}
+                disabled={isSymmetric(forward, reverse.trim() || forward)}
+                onChange={(e) => setSetsOrder(e.target.checked)}
+              />
+            }
+            label={t("systemSettings.linkTypes.setsOrder")}
+          />
           <Button variant="contained" disabled={!forward.trim()} onClick={add}>
             {t("common.add")}
           </Button>
@@ -116,7 +163,7 @@ export default function LinkTypesSettings() {
             display: "block",
             mt: 1
           }}>
-          {t("systemSettings.linkTypes.hint")}
+          {t("systemSettings.linkTypes.hint")} {t("systemSettings.linkTypes.setsOrderHint")}
         </Typography>
       </CardContent>
     </Card>

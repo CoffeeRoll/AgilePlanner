@@ -52,6 +52,12 @@ public class Project : AuditableEntity
     public bool EnableTestPlans { get; set; } = true;
 
     /// <summary>
+    /// The dependency graph under /projects/{id}/dependencies, and its shortcuts on the planning,
+    /// sprint and epic pages and in the card editor.
+    /// </summary>
+    public bool EnableDependencies { get; set; } = true;
+
+    /// <summary>
     /// Type given to newly created cards (e.g. Bug for issue trackers).
     /// </summary>
     public CardType DefaultCardType { get; set; } = CardType.Task;

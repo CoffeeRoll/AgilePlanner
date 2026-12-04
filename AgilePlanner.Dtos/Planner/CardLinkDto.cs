@@ -29,4 +29,17 @@ namespace AgilePlanner.Dtos.Planner
         /// </summary>
         public long LinkTypeId { get; set; }
     }
+
+    public class UpdateCardLinkDto
+    {
+        /// <summary>
+        /// The relation kind; must be a built-in or a type visible to the cards' project.
+        /// </summary>
+        public long LinkTypeId { get; set; }
+
+        /// <summary>
+        /// True swaps the source and the target.
+        /// </summary>
+        public bool Reverse { get; set; }
+    }
 }
