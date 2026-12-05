@@ -141,9 +141,9 @@ export default defineConfig({
     port,
     strictPort: false,
     fs: {
-      // Plugin sources live in a sibling REPOSITORY, which the dev-only glob in plugin-loader.ts
-      // compiles when it is checked out. The dev server refuses to serve files from outside its
-      // root unless told, and the failure looks like a module that will not load.
+      // Plugin sources live in a sibling REPOSITORY, which the dev-only globs in
+      // workspace-plugins.ts compile when it is checked out. The dev server refuses to serve files
+      // from outside its root unless told, and the failure looks like a module that will not load.
       allow: ["../.."],
     },
   },
