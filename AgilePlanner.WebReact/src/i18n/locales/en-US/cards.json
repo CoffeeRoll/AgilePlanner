@@ -47,6 +47,13 @@
     "reasonPlaceholder": "What is it waiting on?",
     "confirmBlock": "Mark blocked"
   },
+  "move": {
+    "menu": "Move to…",
+    "title": "Move {{ref}} to",
+    "here": "Here now",
+    "full": "At its WIP limit",
+    "nowhere": "There is nowhere to move this card from here."
+  },
   "quickAdd": {
     "title": "Add an item",
     "captureTitle": "Add to the backlog",
