@@ -52,6 +52,12 @@ export function makeTheme(mode: ThemeMode): Theme {
           "*::-webkit-scrollbar-thumb:hover": {
             backgroundColor: mode === "dark" ? "rgba(255,255,255,0.42)" : "rgba(0,0,0,0.42)",
           },
+          // Dragging by pointer (pointerDrag.ts). What can be dragged does not select its text,
+          // as a `draggable` element did not, nor open the callout under a resting finger on iOS.
+          // While something is dragged, nothing selects and the pointer says so everywhere.
+          "[data-drag-source]": { userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" },
+          "html[data-dragging]": { userSelect: "none", WebkitUserSelect: "none" },
+          "html[data-dragging], html[data-dragging] *": { cursor: "grabbing !important" },
         },
       },
       // A finger needs about 44px (Specs/MobileLayout.md D7); a small icon button is about 30. Set
