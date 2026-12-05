@@ -12,6 +12,11 @@ export function seededName(name: string, nameKey?: string | null): string {
   return nameKey && i18n.exists(nameKey) ? String(i18n.t(nameKey as never)) : name;
 }
 
+/** What more than one card on a level is called, as shown: "Epics". Its name when it has none. */
+export function levelPlural(level: { name: string; nameKey?: string | null; pluralName?: string | null; pluralNameKey?: string | null }): string {
+  return level.pluralName ? seededName(level.pluralName, level.pluralNameKey) : seededName(level.name, level.nameKey);
+}
+
 export function projectTypeLabel(type: ProjectType): string {
   switch (type) {
     case ProjectType.Scrum:

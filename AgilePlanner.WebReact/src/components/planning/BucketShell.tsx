@@ -61,10 +61,6 @@ export interface BucketShellProps extends BucketProps {
   /** Row preset: "default" shows priority/epic-chip/comment-count; "epic" drops those (the
    * bucket IS the epic) and adds a Done chip on completed rows. */
   rowVariant?: "default" | "epic";
-  /** Defer marking the drag via setTimeout: setting `dragged` synchronously can insert
-   * drag-conditional UI (the "remove from epic" strip) that shifts this card out from under
-   * the cursor and cancels the native drag. Deferring lets the browser lock on first. */
-  deferDragStart?: boolean;
   /** Hide the footer while collapsed (e.g. the epic add-task field). */
   hideFooterWhenCollapsed?: boolean;
   /**
@@ -72,6 +68,12 @@ export interface BucketShellProps extends BucketProps {
    * rather than a noun, so each phrase is whole in the catalog instead of English spliced in.
    */
   emptyKind?: "items" | "tasks";
+  /** How to open a container's row to what sits in it: its direct children, and the work under
+   * it at any depth for its count. Unset: container rows are plain rows. */
+  nested?: {
+    childrenOf: (id: number) => CardDto[];
+    workOf: (id: number) => CardDto[];
+  };
 }
 
 /**
@@ -83,7 +85,7 @@ export default function BucketShell({
   title, label, subtitle, headerAction, cards, canEdit, dragged, setDragged, onDrop, onCardClick,
   footer, maxHeight, onDropOnCard, onCardContextMenu, hideCompleted, collapsible,
   collapsed: collapsedProp, onToggleCollapse, hideTitle, sort = "default",
-  rowVariant = "default", deferDragStart, hideFooterWhenCollapsed, emptyKind = "items", refusesDrop = false,
+  rowVariant = "default", hideFooterWhenCollapsed, emptyKind = "items", refusesDrop = false, nested,
 }: BucketShellProps) {
   const [over, setOver] = useState(false);
   const { t } = useTranslation();
@@ -102,6 +104,134 @@ export default function BucketShell({
     shown.some((c) => c.id === dragged.id);
   const navigate = useNavigate();
   const epicRow = rowVariant === "epic";
+  // A container's row opens to what sits in it, each row at its depth, when `nested` says how.
+  // Rows inside are dragged like any other, but take no part in reordering this bucket.
+  const [openRows, setOpenRows] = useState<Set<number>>(new Set());
+  const toggleRow = (id: number) =>
+    setOpenRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const inside = (c: CardDto, depth: number): ReactNode => {
+    if (!nested || !c.canContainChildren || !openRows.has(c.id)) return null;
+    const children = sortCards(nested.childrenOf(c.id).filter((k) => !hideCompleted || !k.completedAt), sort);
+    return children.map((k) => (
+      <Fragment key={k.id}>
+        {row(k, depth)}
+        {inside(k, depth + 1)}
+      </Fragment>
+    ));
+  };
+  const row = (c: CardDto, depth: number) => (
+    <Paper
+      {...(depth === 0 ? { "data-card-id": c.id } : { "data-nested-card-id": c.id })}
+      draggable={canEdit}
+      onDragStart={() => {
+        if (canEdit) setDragged(c);
+      }}
+      onDragEnd={() => setDragged(null)}
+      onClick={() => onCardClick(c)}
+      onContextMenu={(e) => onCardContextMenu?.(e, c)}
+      {...cardMenuData(c)}
+      sx={{
+        p: 1,
+        ml: depth * 2.5,
+        display: "flex",
+        alignItems: "center",
+        gap: 1,
+        flexWrap: "wrap",
+        cursor: "pointer",
+        opacity: dragged?.id === c.id ? 0.4 : 1,
+        // Match the board's marker styling: flagged -> amber, blocked -> red left stripe.
+        bgcolor: c.isFlagged ? "board.flagged" : undefined,
+        borderLeft: (theme) => (c.isBlocked ? `3px solid ${theme.palette.error.main}` : undefined),
+        "&:hover": { boxShadow: 2 },
+      }}
+    >
+      {nested && c.canContainChildren && (
+        <IconButton
+          size="small"
+          sx={{ p: 0, visibility: nested.childrenOf(c.id).length > 0 ? "visible" : "hidden" }}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleRow(c.id);
+          }}
+          aria-label={openRows.has(c.id) ? t("planning.bucket.hideInside", { title: c.title }) : t("planning.bucket.showInside", { title: c.title })}
+        >
+          {openRows.has(c.id) ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
+        </IconButton>
+      )}
+      {!epicRow && <PriorityIcon value={c.priority} />}
+      <CardTypeChip card={c} />
+      <Typography variant="caption" sx={{
+        color: "text.secondary"
+      }}>
+        {cardRef(c)}
+      </Typography>
+      <CardMarkers card={c} />
+      <ChecklistBadge card={c} />
+      <Typography
+        variant="body2"
+        sx={{
+          fontWeight: 500,
+          flexGrow: 1,
+          minWidth: epicRow ? 120 : 200,
+          overflowWrap: "anywhere",
+          ...(c.completedAt ? { textDecoration: "line-through", color: "text.secondary" } : {})
+        }}>
+        {c.title}
+      </Typography>
+      {(c.tags ?? []).slice(0, 3).map((tag) => (
+        <Chip key={tag} size="small" variant="outlined" label={tag} sx={{ height: 18, fontSize: 11 }} />
+      ))}
+      {(c.tags ?? []).length > 3 && (
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
+          +{(c.tags ?? []).length - 3}
+        </Typography>
+      )}
+      {!epicRow && c.epicTitle && (
+        <Chip
+          size="small"
+          variant="outlined"
+          label={c.epicTitle}
+          sx={{ maxWidth: 180, borderColor: c.epicColor ?? undefined, color: c.epicColor ?? undefined }}
+          clickable
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/projects/${c.projectId}/containers/${c.epicId}`);
+          }}
+        />
+      )}
+      {epicRow && c.completedAt && <Chip size="small" color="success" variant="outlined" label={t("planning.bucket.done")} />}
+      {!epicRow && c.commentCount > 0 && (
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
+          <ChatBubbleOutlinedIcon sx={{ fontSize: "inherit", verticalAlign: "-0.15em", mr: 0.25 }} />
+            {c.commentCount}
+        </Typography>
+      )}
+      {nested && c.canContainChildren && (() => {
+        const work = nested.workOf(c.id);
+        return (
+          <Chip
+            size="small"
+            variant="outlined"
+            label={t("planning.bucket.workDone", { done: work.filter((w) => w.completedAt != null).length, total: work.length })}
+          />
+        );
+      })()}
+      {c.storyPoints != null && <Chip size="small" variant="outlined" label={t("planning.bucket.points", { count: c.storyPoints })} />}
+      {c.assignedUserName && (
+        <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
+      )}
+    </Paper>
+  );
+
   return (
     <Paper
       variant="outlined"
@@ -229,89 +359,8 @@ export default function BucketShell({
                   }}
                 />
               )}
-              <Paper
-                data-card-id={c.id}
-                draggable={canEdit}
-                onDragStart={() => {
-                  if (!canEdit) return;
-                  if (deferDragStart) setTimeout(() => setDragged(c), 0);
-                  else setDragged(c);
-                }}
-                onDragEnd={() => setDragged(null)}
-                onClick={() => onCardClick(c)}
-                onContextMenu={(e) => onCardContextMenu?.(e, c)}
-                {...cardMenuData(c)}
-                sx={{
-                  p: 1,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 1,
-                  flexWrap: "wrap",
-                  cursor: "pointer",
-                  opacity: dragged?.id === c.id ? 0.4 : 1,
-                  // Match the board's marker styling: flagged -> amber, blocked -> red left stripe.
-                  bgcolor: c.isFlagged ? "board.flagged" : undefined,
-                  borderLeft: (theme) => (c.isBlocked ? `3px solid ${theme.palette.error.main}` : undefined),
-                  "&:hover": { boxShadow: 2 },
-                }}
-              >
-                {!epicRow && <PriorityIcon value={c.priority} />}
-                <CardTypeChip card={c} />
-                <Typography variant="caption" sx={{
-                  color: "text.secondary"
-                }}>
-                  {cardRef(c)}
-                </Typography>
-                <CardMarkers card={c} />
-                <ChecklistBadge card={c} />
-                <Typography
-                  variant="body2"
-                  sx={{
-                    fontWeight: 500,
-                    flexGrow: 1,
-                    minWidth: epicRow ? 120 : 200,
-                    overflowWrap: "anywhere",
-                    ...(c.completedAt ? { textDecoration: "line-through", color: "text.secondary" } : {})
-                  }}>
-                  {c.title}
-                </Typography>
-                {(c.tags ?? []).slice(0, 3).map((tag) => (
-                  <Chip key={tag} size="small" variant="outlined" label={tag} sx={{ height: 18, fontSize: 11 }} />
-                ))}
-                {(c.tags ?? []).length > 3 && (
-                  <Typography variant="caption" sx={{
-                    color: "text.secondary"
-                  }}>
-                    +{(c.tags ?? []).length - 3}
-                  </Typography>
-                )}
-                {!epicRow && c.epicTitle && (
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    label={c.epicTitle}
-                    sx={{ maxWidth: 180, borderColor: c.epicColor ?? undefined, color: c.epicColor ?? undefined }}
-                    clickable
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate(`/projects/${c.projectId}/epics`);
-                    }}
-                  />
-                )}
-                {epicRow && c.completedAt && <Chip size="small" color="success" variant="outlined" label={t("planning.bucket.done")} />}
-                {!epicRow && c.commentCount > 0 && (
-                  <Typography variant="caption" sx={{
-                    color: "text.secondary"
-                  }}>
-                    <ChatBubbleOutlinedIcon sx={{ fontSize: "inherit", verticalAlign: "-0.15em", mr: 0.25 }} />
-                      {c.commentCount}
-                  </Typography>
-                )}
-                {c.storyPoints != null && <Chip size="small" variant="outlined" label={t("planning.bucket.points", { count: c.storyPoints })} />}
-                {c.assignedUserName && (
-                  <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
-                )}
-              </Paper>
+              {row(c, 0)}
+              {inside(c, 1)}
               </Fragment>
             ))}
             {isReorder && slot === "end" && (

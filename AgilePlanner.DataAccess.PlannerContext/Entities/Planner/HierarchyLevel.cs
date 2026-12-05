@@ -35,6 +35,17 @@ public class HierarchyLevel
     public string? NameKey { get; set; }
 
     /// <summary>
+    /// What more than one card on the level is called ("Epics"), for headings and navigation.
+    /// </summary>
+    public string PluralName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The translation key a seeded level's plural is shown by, until someone renames it. Null once
+    /// renamed, and for a level added later.
+    /// </summary>
+    public string? PluralNameKey { get; set; }
+
+    /// <summary>
     /// The level's place in the ladder: 0 is work, and higher holds lower. Unique.
     /// </summary>
     public int Rank { get; set; }

@@ -37,6 +37,12 @@ namespace AgilePlanner.ApiService.Services.Interfaces
         Task<IReadOnlyList<CardDto>> GetEpicItemsAsync(long projectId, long? epicId);
 
         /// <summary>
+        /// The work in no container on a level, in the project's order: a level's
+        /// "No {level}" page. Empty when there is no such level.
+        /// </summary>
+        Task<IReadOnlyList<CardDto>> GetOutsideLevelAsync(long projectId, long levelId);
+
+        /// <summary>
         /// The project's archive: soft-deleted cards, or closed work.
         /// </summary>
         Task<IReadOnlyList<CardDto>> GetArchivedAsync(long projectId, bool deleted);

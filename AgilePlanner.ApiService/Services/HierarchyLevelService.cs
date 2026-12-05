@@ -45,14 +45,15 @@ public sealed class HierarchyLevelService(
         }
         await _definitions.SaveLevelsAsync(moving);
 
-        var added = await _definitions.AddLevelAsync(new HierarchyLevel { Name = name, Rank = rank });
+        var plural = string.IsNullOrWhiteSpace(dto.PluralName) ? name : dto.PluralName.Trim();
+        var added = await _definitions.AddLevelAsync(new HierarchyLevel { Name = name, PluralName = plural, Rank = rank });
         _logger.LogInformation("Added hierarchy level {LevelId} '{Name}' at rank {Rank}", added.Id, name, rank);
         return _mapper.Map<HierarchyLevelDto>(added);
     });
 
     /// <summary>
-    /// Renames a level. A seeded level renamed stops being shown by its translation key. Null when
-    /// there is no such level.
+    /// Renames a level, and its plural. A seeded name or plural, once renamed, stops being shown by
+    /// its translation key. Null when there is no such level.
     /// </summary>
     public async Task<HierarchyLevelDto?> RenameAsync(long id, UpsertHierarchyLevelDto dto)
     {
@@ -62,10 +63,23 @@ public sealed class HierarchyLevelService(
         {
             return null;
         }
-        if (level.Name != name)
+        var nameChanged = level.Name != name;
+        var plural = string.IsNullOrWhiteSpace(dto.PluralName)
+            ? (nameChanged ? name : level.PluralName)
+            : dto.PluralName.Trim();
+        var pluralChanged = level.PluralName != plural;
+        if (nameChanged)
         {
             level.Name = name;
             level.NameKey = null;
+        }
+        if (pluralChanged)
+        {
+            level.PluralName = plural;
+            level.PluralNameKey = null;
+        }
+        if (nameChanged || pluralChanged)
+        {
             await _definitions.SaveLevelsAsync([level]);
         }
         return _mapper.Map<HierarchyLevelDto>(level);

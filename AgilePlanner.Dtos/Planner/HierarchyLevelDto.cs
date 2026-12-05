@@ -14,6 +14,17 @@ namespace AgilePlanner.Dtos.Planner
         /// </summary>
         public string? NameKey { get; set; }
 
+        /// <summary>
+        /// What more than one card on the level is called ("Epics"), for headings and navigation.
+        /// </summary>
+        public string PluralName { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The translation key a seeded level's plural is shown by until it is renamed; null
+        /// otherwise.
+        /// </summary>
+        public string? PluralNameKey { get; set; }
+
         public int Rank { get; set; }
     }
 }

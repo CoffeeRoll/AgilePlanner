@@ -1,9 +1,9 @@
 {
-  "title": "Epics",
-  "intro": "Themes of work. Create epics and assign work to them on the planning page.",
+  "intro": "Create {{levels}} and put work in them on the planning page.",
   "planWork": "Plan work",
-  "none": "No epics yet - create one on the planning page.",
-  "search": "Search epics…",
+  "none": "No {{levels}} yet - create one on the planning page.",
+  "levelNotFound": "That level couldn't be found. It may have been removed from the card hierarchy.",
+  "search": "Search {{levels}}…",
   "status": {
     "label": "Status",
     "open": "Open",
@@ -15,9 +15,16 @@
     "work": "Has open work",
     "empty": "Empty"
   },
-  "level": {
-    "label": "Level",
-    "any": "Any level"
+  "parent": {
+    "any": "Any",
+    "none": "No {{level}}"
+  },
+  "selection": {
+    "picked": "{{n}} selected",
+    "moveTo": "Move to…",
+    "clear": "Clear",
+    "all": "Select every row shown",
+    "one": "Select {{title}}"
   },
   "sort": {
     "label": "Sort",
@@ -33,19 +40,18 @@
     "table": "Table view",
     "cards": "Card view"
   },
-  "count_one": "{{count}} epic",
-  "count_other": "{{count}} epics",
+  "count_one": "{{count}} {{level}}",
+  "count_other": "{{count}} {{levels}}",
   "health": {
     "open": "{{count}} open",
     "overdue": "{{count}} overdue",
     "empty": "{{count}} empty"
   },
-  "noMatch": "No epics match these filters.",
-  "noneToShow": "No epics to show.",
+  "noMatch": "No {{levels}} match these filters.",
+  "noneToShow": "No {{levels}} to show.",
   "clearFilters": "Clear filters",
   "columns": {
     "ref": "Ref",
-    "epic": "Epic",
     "status": "Status",
     "dates": "Dates",
     "items": "Items",
@@ -59,22 +65,24 @@
   "items_one": "{{count}} item",
   "items_other": "{{count}} items",
   "noEpic": {
-    "title": "No epic",
-    "description": "Work not assigned to any epic"
+    "title": "No {{level}}",
+    "description": "What is in no {{level}}"
   },
   "detail": {
-    "notFound": "That epic couldn't be found.",
+    "notFound": "That container couldn't be found.",
+    "toPlanning": "Planning",
     "openCard": "Open card",
-    "partOf": "Part of",
+    "path": "What holds it",
     "containers_one": "Inside it ({{count}})",
     "containers_other": "Inside it ({{count}})",
     "percent": "{{value}}%",
     "doneOfPoints": "{{done}}/{{total}} pts done",
     "doneOfTasks": "{{done}}/{{total}} tasks done",
     "stateCount": "{{count}} {{state}}",
-    "work": "Work in this epic ({{count}})",
-    "unassignedWork": "Unassigned work ({{count}})",
-    "empty": "Nothing assigned to this epic yet - assign work on the planning page.",
-    "emptyUnassigned": "Every work item belongs to an epic."
+    "outsideContainers": "In no {{level}} ({{count}})",
+    "work": "Work in this {{level}} ({{count}})",
+    "unassignedWork": "Work in no {{level}} ({{count}})",
+    "empty": "Nothing in this {{level}} yet - put work in it on the planning page.",
+    "emptyUnassigned": "All work is in a {{level}}."
   }
 }

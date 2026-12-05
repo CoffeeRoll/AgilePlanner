@@ -691,6 +691,13 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<string>("NameKey")
                         .HasColumnType("text");
 
+                    b.Property<string>("PluralName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PluralNameKey")
+                        .HasColumnType("text");
+
                     b.Property<int>("Rank")
                         .HasColumnType("integer");
 
@@ -727,6 +734,74 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("LinkTypes");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PlanningLayout", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("ProjectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("PlanningLayouts");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PlanningLayoutColumn", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<long>("LayoutId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("LevelId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LayoutId");
+
+                    b.HasIndex("LevelId");
+
+                    b.ToTable("PlanningLayoutColumns");
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", b =>
@@ -1558,6 +1633,34 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PlanningLayout", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Account.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PlanningLayoutColumn", b =>
+                {
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PlanningLayout", null)
+                        .WithMany("Columns")
+                        .HasForeignKey("LayoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.HierarchyLevel", null)
+                        .WithMany()
+                        .HasForeignKey("LevelId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.ProjectFavorite", b =>
                 {
                     b.HasOne("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", "Project")
@@ -1693,6 +1796,11 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .IsRequired();
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.PlanningLayout", b =>
+                {
+                    b.Navigation("Columns");
                 });
 
             modelBuilder.Entity("AgilePlanner.DataAccess.PlannerContext.Entities.Planner.Project", b =>

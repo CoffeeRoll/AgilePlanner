@@ -71,6 +71,10 @@ export interface HierarchyLevelDto {
   name: string;
   /** The translation key a seeded level is shown by until renamed; null otherwise. */
   nameKey?: string | null;
+  /** What more than one card on the level is called ("Epics"), for headings and navigation. */
+  pluralName: string;
+  /** The translation key a seeded level's plural is shown by until renamed; null otherwise. */
+  pluralNameKey?: string | null;
   rank: number;
 }
 
@@ -232,6 +236,17 @@ export interface EpicsResultDto {
   unassignedDoneItemCount: number;
   unassignedTotalPoints: number;
   unassignedDonePoints: number;
+  /** For each container level, the work in no container on it: its "No {level}" bucket. */
+  outsideLevels?: OutsideLevelDto[];
+}
+
+/** The work in no container on one level. A story straight in an epic is in no feature. */
+export interface OutsideLevelDto {
+  levelId: number;
+  itemCount: number;
+  doneItemCount: number;
+  totalPoints: number;
+  donePoints: number;
 }
 
 /** One piece of work in a container's plan. */

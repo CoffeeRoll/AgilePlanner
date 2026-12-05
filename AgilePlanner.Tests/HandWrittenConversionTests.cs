@@ -65,6 +65,7 @@ public class HandWrittenConversionTests
     private static readonly Dictionary<string, string> BuiltNotConverted = new()
     {
         ["CardService: EpicsResultDto"] = Assembled,
+        ["CardService: OutsideLevelDto"] = Assembled,
         ["CardService: QueryCardsResultDto"] = Assembled,
         ["CardSearchService: CardSearchResultDto"] = Assembled,
         ["ContainerPlanning: PlanPreviewDto"] = Assembled,

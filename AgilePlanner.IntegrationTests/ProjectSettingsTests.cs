@@ -67,7 +67,7 @@ public class ProjectSettingsTests(AuthenticatedApi api)
             var navigation = page.GetByRole(AriaRole.Navigation);
             await Expect(navigation.GetByRole(AriaRole.Link, new() { Name = "Epics", Exact = true })).ToBeVisibleAsync();
 
-            await main.GetByRole(AriaRole.Switch, new() { Name = "Epics" }).ClickAsync();
+            await main.GetByRole(AriaRole.Switch, new() { Name = "Containers" }).ClickAsync();
             await Button(main, "Save features").ClickAsync();
 
             await Expect(navigation.GetByRole(AriaRole.Link, new() { Name = "Epics", Exact = true })).ToHaveCountAsync(0);

@@ -19,6 +19,7 @@ export * from "./types/health";
 export * from "./types/messages";
 export * from "./types/partnerApps";
 export * from "./types/plugins";
+export * from "./types/planningLayouts";
 export * from "./types/programs";
 export * from "./types/projects";
 export * from "./types/requirements";

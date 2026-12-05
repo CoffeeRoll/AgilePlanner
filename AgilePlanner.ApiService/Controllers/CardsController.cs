@@ -86,14 +86,19 @@ public class CardsController(
 
     /// <summary>
     /// The work inside one epic. Omit <paramref name="epicId"/> for the "no epic" bucket - work
-    /// belonging to no container, which is where things go missing.
+    /// belonging to no container, which is where things go missing - or give
+    /// <paramref name="levelId"/> instead for the work in no container on that level.
     /// </summary>
     [HttpGet("epics/items")]
-    public async Task<IActionResult> GetEpicItems([FromQuery] long projectId, [FromQuery] long? epicId)
+    public async Task<IActionResult> GetEpicItems([FromQuery] long projectId, [FromQuery] long? epicId, [FromQuery] long? levelId)
     {
         if (!await CanAccessProject(projectId))
         {
             return Forbid();
+        }
+        if (epicId is null && levelId is long level)
+        {
+            return Ok(await svc.GetOutsideLevelAsync(projectId, level));
         }
         return Ok(await svc.GetEpicItemsAsync(projectId, epicId));
     }

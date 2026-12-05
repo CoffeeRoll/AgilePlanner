@@ -2,11 +2,56 @@
   "panels": {
     "backlog": "Backlog",
     "sprints": "Sprints",
-    "boards": "Boards",
-    "epics": "Epics",
-    "visible": "Visible planning columns"
+    "boards": "Boards"
   },
   "hideCompleted": "Hide completed",
+  "columns": {
+    "menu": "{{column}} column",
+    "show": "Show in this column",
+    "moveLeft": "Move left",
+    "moveRight": "Move right",
+    "remove": "Remove column",
+    "add": "Add column",
+    "tabs": "Planning columns"
+  },
+  "layouts": {
+    "choose": "Planning layout",
+    "presets": "Presets",
+    "mine": "My layouts",
+    "shared": "Shared in this project",
+    "changedMark": "(changed)",
+    "saveAs": "Save as new layout…",
+    "saveAsTitle": "Save these columns as a layout",
+    "name": "Name",
+    "shareWithProject": "Share with everyone in this project",
+    "discard": "Discard changes",
+    "manage": {
+      "open": "Manage layouts…",
+      "title": "Manage layouts",
+      "none": "No saved layouts yet. Change the columns and save them as a layout.",
+      "rename": "Rename layout",
+      "up": "Move {{name}} up",
+      "down": "Move {{name}} down",
+      "share": "Share with this project",
+      "unshare": "Stop sharing",
+      "delete": "Delete {{name}}",
+      "confirmDelete": "Delete",
+      "sharedBySomeoneElse": "Shared by another admin",
+      "done": "Done"
+    },
+    "preset": {
+      "backlogAndSprints": "Backlog and sprints",
+      "backlogAndBoards": "Backlog and boards",
+      "sprintsAnd": "Sprints and {{level}}",
+      "boardsAnd": "Boards and {{level}}",
+      "breakdown": "Breakdown",
+      "plan": "Plan {{level}}"
+    },
+    "unavailable": {
+      "level": "This project has no {{level}}.",
+      "containersOff": "Containers are switched off in this project."
+    }
+  },
   "sort": {
     "label": "Sort",
     "paused": "Drag to reorder is paused",
@@ -26,11 +71,15 @@
   "noBoards": "No boards yet.",
   "createAbove": "Create one above.",
   "askAdmin": "Ask a project admin to create one.",
-  "containerLevel": "Level of containers shown",
   "newContainerType": "Type of the new container",
   "newContainerTitle": "New {{type}} title",
-  "noContainersCanEdit": "No {{level}} items yet - create one above to start breaking down work.",
-  "noContainers": "No {{level}} items yet.",
+  "noContainersCanEdit": "No {{level}} yet - create one above to start breaking down work.",
+  "noContainers": "No {{level}} yet.",
+  "noContainer": {
+    "title": "No {{level}} ({{n}})",
+    "label": "No {{level}}",
+    "includeWork": "Include work"
+  },
   "plan": {
     "intoSprint": "Plan {{title}} into {{sprint}}",
     "toBacklog": "Plan {{title}} back to the backlog",
@@ -44,15 +93,20 @@
     "alreadyThere_other": "{{count}} items are already there.",
     "nothing": "There is no open work to move.",
     "confirm": "Plan",
-    "drag": "Drag onto a sprint to plan the open work in it"
+    "drag": "Drag onto a sprint to plan the open work in it, or into a container to move it"
   },
-  "removeFromEpic": "Drop here to remove the task from its epic",
+  "move": {
+    "drag": "Drag into a container to move it"
+  },
   "items_one": "{{count}} item",
   "items_other": "{{count}} items",
   "bucket": {
     "expand": "Expand",
     "collapse": "Collapse",
     "done": "Done",
+    "showInside": "Show what is in {{title}}",
+    "hideInside": "Hide what is in {{title}}",
+    "workDone": "{{done}}/{{total}}",
     "points": "{{count}} pt",
     "allDoneItems": "All items here are complete.",
     "allDoneTasks": "All tasks here are complete.",

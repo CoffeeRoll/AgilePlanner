@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canParent, workUnder } from "./hierarchy";
+import { canParent, outsideLevel, workUnder } from "./hierarchy";
 import { CardType, type CardDto, type CardTypeDefinitionDto } from "./types";
 
 /**
@@ -85,5 +85,29 @@ describe("workUnder", () => {
 
     expect(workUnder(cards, 1).map((c) => c.id).sort()).toEqual([3, 4]);
     expect(workUnder(cards, 2).map((c) => c.id)).toEqual([3]);
+  });
+});
+
+describe("outsideLevel", () => {
+  const types = new Map<number, CardTypeDefinitionDto>([[STORY.type, STORY], [8, FEATURE], [EPIC.type, EPIC]]);
+  const card = (id: number, t: CardTypeDefinitionDto, parentId: number | null = null) =>
+    ({ id, type: t.type, parentId, levelRank: t.level }) as CardDto;
+  const epic = card(1, EPIC);
+  const inEpic = card(2, FEATURE, 1);
+  const loose = card(3, FEATURE);
+  const inLooseFeature = card(4, STORY, 3);
+  const looseStory = card(5, STORY);
+  const programParent = card(6, FEATURE, 99);
+  const cards = [epic, inEpic, loose, inLooseFeature, looseStory, programParent];
+  const outside = (includeWork: boolean) =>
+    outsideLevel(cards, (c) => types.get(c.type), [EPIC], 2, includeWork).map((c) => c.id);
+
+  it("lists the containers below a level that sit in none of its containers", () => {
+    expect(outside(false)).toEqual([3, 6]);
+  });
+
+  /** A story in a feature that is in no epic is in no epic either. */
+  it("adds work when asked, judged by what holds its container", () => {
+    expect(outside(true)).toEqual([3, 4, 5, 6]);
   });
 });

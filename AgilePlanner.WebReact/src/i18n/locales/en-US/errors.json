@@ -58,6 +58,15 @@
     "titleRequired": "A checklist item needs a title.",
     "titleTooLong": "A checklist item's title can be at most {{max}} characters."
   },
+  "planningLayouts": {
+    "columnCount": "A layout has one to {{max}} columns.",
+    "duplicateColumn": "A layout shows each column once.",
+    "levelNotFound": "A level column needs a level of the card hierarchy above work.",
+    "nameRequired": "A layout needs a name.",
+    "nameTooLong": "A layout's name can be at most {{max}} characters.",
+    "tooMany": "There can be at most {{max}} layouts here. Delete one to make room.",
+    "unknownColumn": "\"{{kind}}\" is not a kind of column."
+  },
   "dependencies": {
     "badScope": "Pick a card, a sprint, a container or the backlog to show.",
     "scopeNotFound": "That card or sprint is not in this project."

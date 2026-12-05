@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using AgilePlanner.Dtos.Planner;
@@ -24,6 +25,15 @@ public class PlanningTests(AuthenticatedApi api)
 
     private static Task OpenAsync(IPage page, ProjectDto project) =>
         page.GotoAsync($"/projects/{project.Id}");
+
+    /// <summary>
+    /// Switches the planning page to a layout from its menu.
+    /// </summary>
+    private static async Task ChooseLayoutAsync(IPage page, string name)
+    {
+        await page.GetByRole(AriaRole.Button, new() { Name = "Planning layout", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = name, Exact = true }).ClickAsync();
+    }
 
     private static Task ExpandAsync(ILocator bucket) =>
         bucket.GetByRole(AriaRole.Button, new() { Name = "Expand", Exact = true }).ClickAsync();
@@ -173,12 +183,7 @@ public class PlanningTests(AuthenticatedApi api)
         {
             await OpenAsync(page, project);
             // The page shows two of its three columns until asked for the third.
-            await page.GetByRole(AriaRole.Group, new() { Name = "Visible planning columns" })
-                .GetByRole(AriaRole.Button, new() { Name = "Epics", Exact = true }).ClickAsync();
-            // A project with no containers yet shows the lowest level that holds work; epics are a
-            // level up.
-            await page.GetByRole(AriaRole.Combobox, new() { Name = "Level of containers shown" }).ClickAsync();
-            await page.GetByRole(AriaRole.Option, new() { Name = "Epic", Exact = true }).ClickAsync();
+            await ChooseLayoutAsync(page, "Sprints and Epics");
             var field = page.GetByPlaceholder("New Epic title");
             await field.FillAsync(epic);
             await field.PressAsync("Enter");
@@ -213,11 +218,9 @@ public class PlanningTests(AuthenticatedApi api)
         await browser.RunAsync(nameof(AFeatureDraggedOntoASprintPlansTheWorkInIt), async page =>
         {
             await OpenAsync(page, project);
-            await page.GetByRole(AriaRole.Group, new() { Name = "Visible planning columns" })
-                .GetByRole(AriaRole.Button, new() { Name = "Epics", Exact = true }).ClickAsync();
-            // The project's only container is a feature, so the panel opens on features.
+            await ChooseLayoutAsync(page, "Plan Features");
             var handle = Bucket(page, feature.Title)
-                .GetByRole(AriaRole.Img, new() { Name = "Drag onto a sprint to plan the open work in it" });
+                .GetByRole(AriaRole.Img, new() { Name = "Drag onto a sprint to plan the open work in it, or into a container to move it" });
             await handle.DragToAsync(Bucket(page, sprint.Name));
 
             var preview = page.GetByRole(AriaRole.Dialog, new() { Name = $"Plan {feature.Title} into {sprint.Name}" });
@@ -231,6 +234,65 @@ public class PlanningTests(AuthenticatedApi api)
 
         Assert.Equal(sprint.Id, (await _seed.GetCardAsync(story.Id)).SprintId);
         Assert.Null((await _seed.GetCardAsync(feature.Id)).SprintId);
+    }
+
+    /// <summary>
+    /// The Breakdown layout puts epics beside features, and a feature in no epic is dragged from
+    /// the "No Epic" bucket into one.
+    /// </summary>
+    [Fact]
+    public async Task AFeatureInNoEpicIsDraggedIntoAnEpic()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var epic = await _seed.EpicAsync(project, $"Epic {Seed.Unique()}");
+        var feature = await _seed.CardAsync(project, $"Feature {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Feature);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AFeatureInNoEpicIsDraggedIntoAnEpic), async page =>
+        {
+            await OpenAsync(page, project);
+            await ChooseLayoutAsync(page, "Breakdown");
+
+            await Bucket(page, "No Epic").GetByText(feature.Title).DragToAsync(Bucket(page, epic.Title));
+
+            await ExpandAsync(Bucket(page, epic.Title));
+            await Expect(Bucket(page, epic.Title).GetByText(feature.Title)).ToBeVisibleAsync();
+        });
+
+        Assert.Equal(epic.Id, (await _seed.GetCardAsync(feature.Id)).ParentId);
+    }
+
+    /// <summary>
+    /// A column taken out on the page applies at once, and the columns left are saved as a layout
+    /// of the user's own.
+    /// </summary>
+    [Fact]
+    public async Task ColumnsChangedOnThePageAreSavedAsALayout()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var name = $"Mine {Seed.Unique()}";
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ColumnsChangedOnThePageAreSavedAsALayout), async page =>
+        {
+            await OpenAsync(page, project);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Backlog column", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Remove column", Exact = true }).ClickAsync();
+            await Expect(Bucket(page, "Backlog")).ToHaveCountAsync(0);
+
+            await page.GetByRole(AriaRole.Button, new() { Name = "Save as new layout\u2026", Exact = true }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Save these columns as a layout" });
+            await dialog.GetByLabel("Name").FillAsync(name);
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+            await Expect(dialog).ToBeHiddenAsync();
+            await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Planning layout", Exact = true })).ToContainTextAsync(name);
+        });
+
+        var layouts = await _seed.SendAsync<PlanningLayoutDto[]>(HttpMethod.Get, $"/api/v1/projects/{project.Id}/planning-layouts");
+        var saved = Assert.Single(layouts, l => l.Name == name);
+        Assert.Equal(["sprints"], saved.Columns.Select(c => c.Kind));
+        // Personal layouts follow the user everywhere, so this one is not left for the next run.
+        await _seed.SendAsync(HttpMethod.Delete, $"/api/v1/planning-layouts/{saved.Id}");
     }
 
     /// <summary>

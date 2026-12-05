@@ -65,12 +65,12 @@ export const projectsApi = api.injectEndpoints({
       query: () => "card-levels",
       providesTags: ["CardTypes"],
     }),
-    addCardLevel: build.mutation<HierarchyLevelDto, { name: string; rank?: number | null }>({
+    addCardLevel: build.mutation<HierarchyLevelDto, { name: string; pluralName?: string | null; rank?: number | null }>({
       query: (body) => ({ url: "card-levels", method: "POST", body }),
       invalidatesTags: ["CardTypes", "Cards"],
     }),
-    renameCardLevel: build.mutation<HierarchyLevelDto, { id: number; name: string }>({
-      query: ({ id, name }) => ({ url: `card-levels/${id}`, method: "PUT", body: { name } }),
+    renameCardLevel: build.mutation<HierarchyLevelDto, { id: number; name: string; pluralName: string }>({
+      query: ({ id, name, pluralName }) => ({ url: `card-levels/${id}`, method: "PUT", body: { name, pluralName } }),
       invalidatesTags: ["CardTypes", "Cards"],
     }),
     deleteCardLevel: build.mutation<void, number>({

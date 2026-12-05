@@ -95,6 +95,13 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
 
         public DbSet<HierarchyLevel> HierarchyLevels { get; set; }
 
+        /// <summary>
+        /// Saved arrangements of the planning page. See PlanningLayout.
+        /// </summary>
+        public DbSet<PlanningLayout> PlanningLayouts { get; set; }
+
+        public DbSet<PlanningLayoutColumn> PlanningLayoutColumns { get; set; }
+
         public DbSet<CardTypeAllowedChild> CardTypeAllowedChildren { get; set; }
 
         public DbSet<ProjectHiddenCardType> ProjectHiddenCardTypes { get; set; }
@@ -311,6 +318,23 @@ namespace AgilePlanner.DataAccess.PlannerContext.Data
             modelBuilder.Entity<HierarchyLevel>()
                 .HasIndex(l => l.Rank)
                 .IsUnique();
+
+            // A layout belongs to its owner, and a shared one to its project too; either going takes
+            // it. A level column goes with its level.
+            modelBuilder.Entity<PlanningLayout>(b =>
+            {
+                b.Property(l => l.Name).HasMaxLength(PlanningLayout.NameMaxLength);
+                b.HasOne<User>().WithMany().HasForeignKey(l => l.OwnerUserId).OnDelete(DeleteBehavior.Cascade);
+                b.HasOne<Project>().WithMany().HasForeignKey(l => l.ProjectId).OnDelete(DeleteBehavior.Cascade);
+                b.HasMany(l => l.Columns).WithOne().HasForeignKey(c => c.LayoutId).OnDelete(DeleteBehavior.Cascade);
+                b.HasIndex(l => l.OwnerUserId);
+                b.HasIndex(l => l.ProjectId);
+            });
+            modelBuilder.Entity<PlanningLayoutColumn>(b =>
+            {
+                b.Property(c => c.Kind).HasMaxLength(16);
+                b.HasOne<HierarchyLevel>().WithMany().HasForeignKey(c => c.LevelId).OnDelete(DeleteBehavior.Cascade);
+            });
 
             // A project's hidden types go with the project or the type.
             modelBuilder.Entity<ProjectHiddenCardType>(b =>

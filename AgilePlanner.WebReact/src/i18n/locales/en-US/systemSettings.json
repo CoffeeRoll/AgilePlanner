@@ -46,6 +46,8 @@
     "levels": "Levels",
     "workLevel": "Work - on boards and in sprints",
     "rank": "Level {{rank}}",
+    "plural": "Plural",
+    "rankAndPlural": "{{rank}} - more than one: {{plural}}",
     "rename": "Rename level",
     "delete": "Delete level",
     "newLevel": "New level",

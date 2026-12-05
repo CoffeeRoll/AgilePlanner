@@ -96,6 +96,18 @@ namespace AgilePlanner.Dtos.Planner
         public int TotalTasks { get; set; }
 
         /// <summary>
+        /// The first day the open cards under this one fall on, at any depth and in any project of
+        /// the program; null when none is dated. With <see cref="RollUpDueDate"/>, where its work is
+        /// actually scheduled, whatever its own dates say.
+        /// </summary>
+        public DateTime? RollUpStartDate { get; set; }
+
+        /// <summary>
+        /// The last day the open cards under this one fall on; null when none is dated.
+        /// </summary>
+        public DateTime? RollUpDueDate { get; set; }
+
+        /// <summary>
         /// The card itself is completed (its workflow state is Closed) - drives
         /// milestone check-off and overdue detection on the timeline.
         /// </summary>

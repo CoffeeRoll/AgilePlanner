@@ -44,6 +44,8 @@ import LogoutIcon from "@mui/icons-material/Logout";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";import { logout } from "../auth";
 import { useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectQuery, useGetProjectsQuery } from "../store/api";
+import { useProjectLevels } from "../projectLevels";
+import { levelPlural } from "../labels";
 import { projectBoard, projectBoardPath } from "../boards";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
@@ -461,6 +463,9 @@ function ProjectNav({
   // The project-level board (sprint boards also appear in this list).
   const primaryBoard = projectBoard(boards);
   const features = projectFeatures(project);
+  // One entry per container level the project's types use, lowest first (Specs/PlanningLayouts.md,
+  // "A browse page for every level").
+  const { levels } = useProjectLevels(project.id);
   const base = `/projects/${project.id}`;
   const onBoardOfProject = pathname === projectBoardPath(project.id);
   const isAdmin = project.myRole === ProjectRole.Admin;
@@ -497,7 +502,13 @@ function ProjectNav({
       ? [{ order: 30, label: t("shell.nav.sprints"), icon: <DirectionsRunIcon fontSize="small" />, to: `${base}/sprints`, selected: pathname === `${base}/sprints` }]
       : []),
     ...(features.epics
-      ? [{ order: 40, label: t("shell.nav.epics"), icon: <AccountTreeIcon fontSize="small" />, to: `${base}/epics`, selected: pathname === `${base}/epics` }]
+      ? levels.map((level, i) => ({
+          order: 40 + i / 10,
+          label: levelPlural(level),
+          icon: <AccountTreeIcon fontSize="small" />,
+          to: `${base}/levels/${level.id}`,
+          selected: pathname.startsWith(`${base}/levels/${level.id}`),
+        }))
       : []),
     ...(features.dependencies
       ? [{ order: 45, label: t("shell.nav.dependencies"), icon: <HubIcon fontSize="small" />, to: `${base}/dependencies`, selected: pathname === `${base}/dependencies` }]

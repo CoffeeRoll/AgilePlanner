@@ -36,7 +36,7 @@ import CardEditorDialog from "../components/CardEditorDialog";
 import TimelineItemDialog from "../components/TimelineItemDialog";
 import AssignEpicsDialog from "../components/AssignEpicsDialog";
 import TimelineChart, { type TimelineGroup, type TimelineItem } from "../components/timeline/TimelineChart";
-import { buildProgramTimeline, byStartDate, nest } from "../components/timeline/model";
+import { buildProgramTimeline, byStartDate, nest, rollUpSpans, type DaySpan } from "../components/timeline/model";
 import { workUnder } from "../hierarchy";
 import { readPref, writePref } from "../storage";
 
@@ -91,7 +91,7 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
     writePref(prefKeys.timelineOrder(project.id), v);
   };
 
-  const toItem = (c: CardDto, progress?: { done: number; total: number }): TimelineItem => ({
+  const toItem = (c: CardDto, progress?: { done: number; total: number }, rollUp?: DaySpan): TimelineItem => ({
     id: c.id,
     refLabel: cardRef(c),
     title: c.title,
@@ -103,6 +103,7 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
     progress,
     closed: c.state === "Closed",
     level: c.levelRank,
+    rollUp: rollUp ?? null,
   });
 
   const { groups, loose, milestones } = useMemo(() => {
@@ -114,6 +115,15 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
       const work = workUnder(cards, c.id);
       return { done: work.filter((w) => w.completedAt != null).length, total: work.length };
     };
+    // Where the open work under each container falls, whatever its own dates say. Markers and
+    // closed cards do not stretch it.
+    const spans = rollUpSpans(
+      cards,
+      (c) => c.id,
+      (c) => c.parentId,
+      (c) => ({ start: c.startDate, due: c.dueDate }),
+      (c) => !c.timelineMarker && c.completedAt == null,
+    );
     const nested = nest(
       bars,
       (c) => c.id,
@@ -122,8 +132,8 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
       order === "startDate" ? byStartDate : undefined,
     );
     const groups: TimelineGroup[] = nested.groups.map((g) => ({
-      item: toItem(g.root, progressOf(g.root)),
-      children: g.descendants.map((d) => ({ ...toItem(d.item, progressOf(d.item)), depth: d.depth })),
+      item: toItem(g.root, progressOf(g.root), spans.get(g.root.id)),
+      children: g.descendants.map((d) => ({ ...toItem(d.item, progressOf(d.item), spans.get(d.item.id)), depth: d.depth })),
     }));
 
     return {
@@ -198,6 +208,8 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
       </Typography>
 
       <TimelineChart
+        key={project.id}
+        rememberAs={prefKeys.timelineCollapsed(project.id)}
         groups={groups}
         loose={loose}
         looseLabel={t("timeline.loose")}
@@ -320,6 +332,8 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
         }}>{t("common.loading")}</Typography>
       ) : (
         <TimelineChart
+          key={project.id}
+          rememberAs={prefKeys.timelineCollapsed(project.id)}
           groups={groups}
           loose={loose}
           looseLabel={t("timeline.program.loose")}

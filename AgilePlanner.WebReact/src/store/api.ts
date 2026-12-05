@@ -21,6 +21,7 @@ export * from "./endpoints/boards";
 export * from "./endpoints/cards";
 export * from "./endpoints/dependencies";
 export * from "./endpoints/partnerApps";
+export * from "./endpoints/planningLayouts";
 export * from "./endpoints/plugins";
 export * from "./endpoints/programs";
 export * from "./endpoints/projects";

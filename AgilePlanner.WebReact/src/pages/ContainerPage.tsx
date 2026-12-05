@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink, Navigate, useNavigate, useParams } from "react-router-dom";
-import { Alert, Box, Button, Chip, Divider, LinearProgress, Stack, Typography } from "@mui/material";
+import { Alert, Box, Breadcrumbs, Button, Chip, Divider, LinearProgress, Link, Stack, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import HubIcon from "@mui/icons-material/Hub";
 import { dependenciesPath } from "../dependencies/scope";
 import { projectFeatures } from "../features";
 import {
+  useGetCardLevelsQuery,
   useGetEpicItemsQuery,
   useGetProjectEpicsQuery,
   useGetProjectQuery,
@@ -15,7 +16,8 @@ import {
 } from "../store/api";
 import type { CardDto } from "../types";
 import { canEditProject } from "../permissions";
-import { cardRef } from "../labels";
+import { cardRef, levelPlural, seededName } from "../labels";
+import { inContainerOn } from "../projectLevels";
 import { cardColor, readableText } from "../cardColors";
 import { apiErrorMessage } from "../apiError";
 import { completedAmount, type Measure } from "../reports";
@@ -29,21 +31,25 @@ import { childContainers, epicAmounts, isEpicOverdue } from "../epicBrowse";
 import { epicDates } from "../epicDates";
 
 /**
- * One epic, at its own URL - or, at `/epics/none`, the work belonging to no epic at all.
+ * One container at its own URL: an epic, a feature, or a container of the project's own. Or, at
+ * `/levels/{levelId}/none`, what sits in no container on that level (Specs/PlanningLayouts.md,
+ * "The container page").
  *
- * Deliberately NOT an editor: an epic is a card, and cards already have one. This page is for
- * reviewing what is inside an epic; "Open card" hands off to the editor that already exists rather
+ * Deliberately NOT an editor: a container is a card, and cards already have one. This page is for
+ * reviewing what is inside it; "Open card" hands off to the editor that already exists rather
  * than creating a second place to change a title.
  */
-export default function EpicDetailPage() {
-  const { projectId: projectIdParam, epicId: epicIdParam } = useParams();
+export default function ContainerPage() {
+  const { projectId: projectIdParam, cardId: cardIdParam, levelId: levelIdParam } = useParams();
   const projectId = Number(projectIdParam);
-  const isUnassigned = epicIdParam === "none";
-  const epicId = isUnassigned ? undefined : Number(epicIdParam);
+  const isUnassigned = cardIdParam == null;
+  const epicId = isUnassigned ? undefined : Number(cardIdParam);
+  const noneLevelId = isUnassigned ? Number(levelIdParam) : undefined;
 
   const { data: project } = useGetProjectQuery(projectId);
   const { data: epicsResult, isLoading: epicsLoading } = useGetProjectEpicsQuery(projectId);
-  const { data: cards = [], isLoading: cardsLoading } = useGetEpicItemsQuery({ projectId, epicId });
+  const { data: hierarchyLevels = [] } = useGetCardLevelsQuery();
+  const { data: cards = [], isLoading: cardsLoading } = useGetEpicItemsQuery({ projectId, epicId, levelId: noneLevelId });
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -64,8 +70,19 @@ export default function EpicDetailPage() {
     return (id: number) => byId.get(id) ?? t("cards.browser.groups.sprintFallback", { id });
   }, [sprints, t]);
 
-  const backToBrowse = `/projects/${projectId}/epics`;
-  const epic = epicsResult?.epics.find((e) => e.id === epicId);
+  const all = epicsResult?.epics ?? [];
+  const epic = all.find((e) => e.id === epicId);
+  // The level this page is about: the container's, or the one the "none" page is for.
+  const level = isUnassigned
+    ? hierarchyLevels.find((l) => l.id === noneLevelId)
+    : hierarchyLevels.find((l) => l.rank === epic?.levelRank);
+  const names = { level: level ? seededName(level.name, level.nameKey) : "", levels: level ? levelPlural(level) : "" };
+  const nameOfRank = (rank?: number | null) => {
+    const l = hierarchyLevels.find((x) => x.rank === rank);
+    return l ? seededName(l.name, l.nameKey) : "";
+  };
+  const backToBrowse = level ? `/projects/${projectId}/levels/${level.id}` : `/projects/${projectId}`;
+  const backLabel = level ? names.levels : t("epics.detail.toPlanning");
 
   if (epicsLoading || cardsLoading) return (
     <Typography sx={{
@@ -81,7 +98,7 @@ export default function EpicDetailPage() {
     ) : (
       <Box>
         <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse} sx={{ mb: 2 }}>
-          {t("epics.title")}
+          {backLabel}
         </Button>
         <Alert severity="error">{t("epics.detail.notFound")}</Alert>
       </Box>
@@ -97,8 +114,23 @@ export default function EpicDetailPage() {
         total: measure === "tasks" ? cards.length : cards.reduce((s, c) => s + (c.storyPoints ?? 0), 0),
       };
   const pct = total > 0 ? (done / total) * 100 : 0;
-  const inside = epic ? childContainers(epicsResult?.epics ?? [], epic.id) : [];
-  const partOf = epic?.epicId != null ? epicsResult?.epics.find((e) => e.id === epic.epicId) : undefined;
+  // What sits in it: its child containers; on the "none" page, the containers below the level
+  // that sit in none on it.
+  const inside = epic
+    ? childContainers(all, epic.id)
+    : level
+      ? all.filter((e) => (e.levelRank ?? 0) < level.rank && !inContainerOn(e, level.rank, all))
+      : [];
+  // What holds it, top first, as far as this project's containers go.
+  const holders: CardDto[] = [];
+  const seen = new Set<number>();
+  for (let id = epic?.parentId; id != null && !seen.has(id); ) {
+    seen.add(id);
+    const parent = all.find((e) => e.id === id);
+    if (!parent) break;
+    holders.unshift(parent);
+    id = parent.parentId;
+  }
 
   const byState = new Map<string, number>();
   for (const c of cards) byState.set(c.state, (byState.get(c.state) ?? 0) + 1);
@@ -121,7 +153,7 @@ export default function EpicDetailPage() {
           mb: 1
         }}>
         <Button startIcon={<ArrowBackIcon />} component={RouterLink} to={backToBrowse}>
-          {t("epics.title")}
+          {backLabel}
         </Button>
         <MeasureToggle value={measure} onChange={setMeasure} />
       </Stack>
@@ -162,7 +194,7 @@ export default function EpicDetailPage() {
                 <Chip size="small" variant="outlined" label={epic.state} />
               </>
             ) : (
-              <Typography variant="h4">{t("epics.noEpic.title")}</Typography>
+              <Typography variant="h4">{t("epics.noEpic.title", names)}</Typography>
             )}
           </Stack>
           <Typography
@@ -173,7 +205,7 @@ export default function EpicDetailPage() {
               mt: 0.5
             }}>
             {isUnassigned
-              ? t("epics.noEpic.description")
+              ? t("epics.noEpic.description", names)
               : [dates, late ? t("epics.overdue") : null, t("epics.items", { count: cards.length })]
                   .filter(Boolean)
                   .join(" · ")}
@@ -198,13 +230,23 @@ export default function EpicDetailPage() {
         )}
       </Stack>
 
-      {partOf && (
-        <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
-          {t("epics.detail.partOf")}{" "}
-          <RouterLink to={`/projects/${projectId}/epics/${partOf.id}`}>
-            {cardRef(partOf)} · {partOf.title}
-          </RouterLink>
-        </Typography>
+      {epic && holders.length > 0 && (
+        <Breadcrumbs aria-label={t("epics.detail.path")} sx={{ mt: 0.5 }}>
+          {holders.map((holder) => (
+            <Link
+              key={holder.id}
+              component={RouterLink}
+              to={`/projects/${projectId}/containers/${holder.id}`}
+              underline="hover"
+              variant="body2"
+            >
+              {nameOfRank(holder.levelRank)}: {cardRef(holder)} · {holder.title}
+            </Link>
+          ))}
+          <Typography variant="body2" sx={{ color: "text.primary" }}>
+            {names.level}: {cardRef(epic)}
+          </Typography>
+        </Breadcrumbs>
       )}
 
       {epic?.description && (
@@ -271,7 +313,9 @@ export default function EpicDetailPage() {
       {inside.length > 0 && (
         <Box sx={{ mb: 2 }}>
           <Typography variant="subtitle2" sx={{ color: "text.secondary", mb: 1 }}>
-            {t("epics.detail.containers", { count: inside.length })}
+            {isUnassigned
+              ? t("epics.detail.outsideContainers", { count: inside.length, level: names.level })
+              : t("epics.detail.containers", { count: inside.length })}
           </Typography>
           <Stack spacing={0.75}>
             {inside.map((child) => {
@@ -284,9 +328,9 @@ export default function EpicDetailPage() {
                   spacing={1}
                   role="link"
                   tabIndex={0}
-                  onClick={() => navigate(`/projects/${projectId}/epics/${child.id}`)}
+                  onClick={() => navigate(`/projects/${projectId}/containers/${child.id}`)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") navigate(`/projects/${projectId}/epics/${child.id}`);
+                    if (e.key === "Enter") navigate(`/projects/${projectId}/containers/${child.id}`);
                   }}
                   sx={{ alignItems: "center", cursor: "pointer", "&:hover": { bgcolor: "action.hover" }, px: 1, py: 0.5, borderRadius: 1 }}
                 >
@@ -314,7 +358,7 @@ export default function EpicDetailPage() {
           color: "text.secondary",
           mb: 1
         }}>
-        {t(isUnassigned ? "epics.detail.unassignedWork" : "epics.detail.work", { count: cards.length })}
+        {t(isUnassigned ? "epics.detail.unassignedWork" : "epics.detail.work", { count: cards.length, level: names.level })}
       </Typography>
       <WorkItemBrowser
         cards={cards}
@@ -326,7 +370,7 @@ export default function EpicDetailPage() {
           { value: "assignee", label: t("cards.browser.groupBy.assignee") },
         ]}
         sprintName={sprintName}
-        emptyMessage={isUnassigned ? t("epics.detail.emptyUnassigned") : t("epics.detail.empty")}
+        emptyMessage={isUnassigned ? t("epics.detail.emptyUnassigned", names) : t("epics.detail.empty", names)}
         onOpenCard={setSelected}
         onCardContextMenu={openMenu}
       />

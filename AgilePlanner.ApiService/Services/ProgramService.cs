@@ -134,6 +134,9 @@ public class ProgramService(
             return progress[card.Id] = (done, total);
         }
 
+        // Where the open work under each container falls, across every project of the program.
+        var spans = ContainerSpans.Of(cards.Select(c => (c, types[c.CardTypeId].Kind)).ToList());
+
         // The top of a project's own tree: a container with no parent in its own project, either
         // no parent at all or one in the program above.
         bool TopOfItsProject(Card c) =>
@@ -163,6 +166,11 @@ public class ProgramService(
                     && parent.ProjectId != c.ProjectId ? parentId : null;
                 item.DoneTasks = done;
                 item.TotalTasks = total;
+                if (spans.TryGetValue(c.Id, out var span))
+                {
+                    item.RollUpStartDate = span.Start;
+                    item.RollUpDueDate = span.Due;
+                }
                 return item;
             })
             .ToList();

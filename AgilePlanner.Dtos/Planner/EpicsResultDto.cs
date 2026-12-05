@@ -27,5 +27,11 @@ namespace AgilePlanner.Dtos.Planner
         public int UnassignedDoneItemCount { get; set; }
         public int UnassignedTotalPoints { get; set; }
         public int UnassignedDonePoints { get; set; }
+
+        /// <summary>
+        /// For each container level, the work in no container on it. Counts only; the level's
+        /// "No {level}" page fetches the items themselves.
+        /// </summary>
+        public List<OutsideLevelDto> OutsideLevels { get; set; } = new();
     }
 }

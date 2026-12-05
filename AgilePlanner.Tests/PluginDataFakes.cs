@@ -169,6 +169,7 @@ internal sealed class FakeCardService : ICardService
     public Task<IReadOnlyList<CardDto>> GetByProjectAsync(long projectId) => throw new NotSupportedException();
     public Task<EpicsResultDto> GetEpicsAsync(long projectId) => throw new NotSupportedException();
     public Task<IReadOnlyList<CardDto>> GetEpicItemsAsync(long projectId, long? epicId) => throw new NotSupportedException();
+    public Task<IReadOnlyList<CardDto>> GetOutsideLevelAsync(long projectId, long levelId) => throw new NotSupportedException();
     public Task<IReadOnlyList<CardDto>> GetArchivedAsync(long projectId, bool deleted) => throw new NotSupportedException();
     public Task<long?> GetDeletedProjectIdAsync(long id) => throw new NotSupportedException();
     public Task<CardDto?> RestoreAsync(long id) => throw new NotSupportedException();

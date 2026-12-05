@@ -25,14 +25,23 @@ export const prefKeys = {
    * VERSION rather than a flag is what makes an edited banner reappear on its own.
    */
   bannerDismissals: "agileplanner.banners.dismissed",
-  /** JSON array of visible planning panels for a project. */
+  /**
+   * JSON array of visible planning panels for a project, from before layouts. Read once, to open
+   * the preset that matches it, then removed.
+   */
   planningPanels: (projectId: number) => `agileplanner.planning.panels.${projectId}`,
+  /** The planning layout last used in a project: "preset:{id}" or "saved:{id}". */
+  planningLayout: (projectId: number) => `agileplanner.planning.layout.${projectId}`,
+  /** JSON array of the columns shown in a project when they differ from its layout's, unsaved. */
+  planningColumns: (projectId: number) => `agileplanner.planning.columns.${projectId}`,
   /** "1" | "0" - hide completed tasks on the planning page. */
   planningHideCompleted: (projectId: number) => `agileplanner.planning.hideCompleted.${projectId}`,
   /** "default" | "priority" | "dueDate" - display-only card order on the planning page. */
   planningSort: (projectId: number) => `agileplanner.planning.sort.${projectId}`,
   /** "default" | "startDate" - project timeline row order (programs are always start-ordered). */
   timelineOrder: (projectId: number) => `agileplanner.timeline.order.${projectId}`,
+  /** JSON array of the container ids collapsed on a project's or program's timeline. */
+  timelineCollapsed: (projectId: number) => `agileplanner.timeline.collapsed.${projectId}`,
   /** "configured" | "assignee" - board lane mode, per board. */
   boardLanes: (boardId: number) => `agileplanner.board.lanes.${boardId}`,
   /**

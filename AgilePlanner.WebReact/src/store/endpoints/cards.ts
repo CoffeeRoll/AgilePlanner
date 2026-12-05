@@ -45,9 +45,11 @@ export const cardsApi = api.injectEndpoints({
       providesTags: ["Cards"],
     }),
     // One epic's work. Omit epicId for the "no epic" bucket.
-    getEpicItems: build.query<CardDto[], { projectId: number; epicId?: number }>({
-      query: ({ projectId, epicId }) =>
-        `cards/epics/items?projectId=${projectId}${epicId != null ? `&epicId=${epicId}` : ""}`,
+    // One container's work; with no epicId the work in no container at all, or, given levelId,
+    // the work in no container on that level.
+    getEpicItems: build.query<CardDto[], { projectId: number; epicId?: number; levelId?: number }>({
+      query: ({ projectId, epicId, levelId }) =>
+        `cards/epics/items?projectId=${projectId}${epicId != null ? `&epicId=${epicId}` : levelId != null ? `&levelId=${levelId}` : ""}`,
       providesTags: ["Cards"],
     }),
     // The Archive: closed work, or soft-deleted cards.

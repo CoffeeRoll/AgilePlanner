@@ -32,7 +32,7 @@ import type { CardTypeDefinitionDto, UpsertCardTypeDto } from "../types";
 import CardTypeChip from "./CardTypeChip";
 import CardTypeEditorDialog from "./CardTypeEditorDialog";
 import { apiErrorMessage } from "../apiError";
-import { seededName } from "../labels";
+import { levelPlural, seededName } from "../labels";
 
 /** Where a new level goes: on top, or at a rank, pushing that level and the ones above it up. */
 const ON_TOP = "top";
@@ -52,8 +52,9 @@ export default function CardHierarchySettings() {
   const [updateBuiltIn] = useUpdateBuiltInCardTypeMutation();
   const [error, setError] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
+  const [newPlural, setNewPlural] = useState("");
   const [newAt, setNewAt] = useState<string>(ON_TOP);
-  const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(null);
+  const [renaming, setRenaming] = useState<{ id: number; name: string; plural: string } | null>(null);
   const [editing, setEditing] = useState<CardTypeDefinitionDto | null>(null);
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -70,8 +71,9 @@ export default function CardHierarchySettings() {
   const add = () =>
     run(async () => {
       if (!newName.trim()) return;
-      await addLevel({ name: newName.trim(), rank: newAt === ON_TOP ? null : Number(newAt) }).unwrap();
+      await addLevel({ name: newName.trim(), pluralName: newPlural.trim() || null, rank: newAt === ON_TOP ? null : Number(newAt) }).unwrap();
       setNewName("");
+      setNewPlural("");
       setNewAt(ON_TOP);
     }).catch(() => {});
 
@@ -101,7 +103,7 @@ export default function CardHierarchySettings() {
                     size="small"
                     aria-label={t("common.save")}
                     onClick={() =>
-                      run(() => renameLevel({ id: level.id, name: renaming.name }).unwrap())
+                      run(() => renameLevel({ id: level.id, name: renaming.name, pluralName: renaming.plural }).unwrap())
                         .then(() => setRenaming(null))
                         .catch(() => {})
                     }
@@ -118,7 +120,7 @@ export default function CardHierarchySettings() {
                     <IconButton
                       size="small"
                       aria-label={t("systemSettings.hierarchy.rename")}
-                      onClick={() => setRenaming({ id: level.id, name: seededName(level.name, level.nameKey) })}
+                      onClick={() => setRenaming({ id: level.id, name: seededName(level.name, level.nameKey), plural: levelPlural(level) })}
                     >
                       <EditIcon fontSize="small" />
                     </IconButton>
@@ -139,18 +141,29 @@ export default function CardHierarchySettings() {
             }
           >
             {renaming?.id === level.id ? (
-              <TextField
-                size="small"
-                autoFocus
-                value={renaming.name}
-                onChange={(e) => setRenaming({ id: level.id, name: e.target.value })}
-                slotProps={{ htmlInput: { "aria-label": t("systemSettings.hierarchy.rename") } }}
-                sx={{ mr: 10 }}
-              />
+              <Stack direction="row" spacing={1} sx={{ mr: 10 }}>
+                <TextField
+                  size="small"
+                  autoFocus
+                  value={renaming.name}
+                  onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
+                  slotProps={{ htmlInput: { "aria-label": t("systemSettings.hierarchy.rename") } }}
+                />
+                <TextField
+                  size="small"
+                  value={renaming.plural}
+                  onChange={(e) => setRenaming({ ...renaming, plural: e.target.value })}
+                  slotProps={{ htmlInput: { "aria-label": t("systemSettings.hierarchy.plural") } }}
+                />
+              </Stack>
             ) : (
               <ListItemText
                 primary={seededName(level.name, level.nameKey)}
-                secondary={level.rank === 0 ? t("systemSettings.hierarchy.workLevel") : t("systemSettings.hierarchy.rank", { rank: level.rank })}
+                secondary={
+                  level.rank === 0
+                    ? t("systemSettings.hierarchy.workLevel")
+                    : t("systemSettings.hierarchy.rankAndPlural", { rank: t("systemSettings.hierarchy.rank", { rank: level.rank }), plural: levelPlural(level) })
+                }
               />
             )}
           </ListItem>
@@ -158,6 +171,7 @@ export default function CardHierarchySettings() {
       </List>
       <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 1, flexWrap: "wrap", alignItems: "center" }}>
         <TextField size="small" label={t("systemSettings.hierarchy.newLevel")} value={newName} onChange={(e) => setNewName(e.target.value)} />
+        <TextField size="small" label={t("systemSettings.hierarchy.plural")} value={newPlural} onChange={(e) => setNewPlural(e.target.value)} placeholder={newName.trim()} />
         <TextField select size="small" label={t("systemSettings.hierarchy.where")} value={newAt} onChange={(e) => setNewAt(e.target.value)} sx={{ minWidth: 180 }}>
           <MenuItem value={ON_TOP}>{t("systemSettings.hierarchy.onTop")}</MenuItem>
           {topFirst.filter((l) => l.rank > 0).map((l) => (

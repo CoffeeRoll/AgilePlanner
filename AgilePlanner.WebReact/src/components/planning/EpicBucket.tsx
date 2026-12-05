@@ -8,7 +8,7 @@ import { cardRef } from "../../labels";
 import { cardColor, readableText } from "../../cardColors";
 import ExportBucketMenu from "../transfer/ExportBucketMenu";
 import { ShowDependenciesButton } from "../dependencies/DependencyShortcuts";
-import BucketShell, { type BucketProps } from "./BucketShell";
+import BucketShell, { type BucketProps, type BucketShellProps } from "./BucketShell";
 
 export interface EpicBucketProps extends BucketProps {
   epic: CardDto;
@@ -21,6 +21,8 @@ export interface EpicBucketProps extends BucketProps {
   onEditEpic?: () => void;
   /** Opens the quick-add dialog with this epic as the destination. */
   onQuickAdd?: () => void;
+  /** Opens a container's row to what sits in it (see BucketShell). */
+  nested?: BucketShellProps["nested"];
   /** Controlled collapse (see BucketShell); omit both for the internal-state fallback. */
   collapsed?: boolean;
   onToggleCollapse?: () => void;
@@ -48,9 +50,6 @@ export default function EpicBucket({
       onDropOnCard={onDropOnCard}
       rowVariant="epic"
       emptyKind="tasks"
-      // Dragging an epic member shows the "remove from epic" strip above the buckets, which
-      // shifts layout - the deferred drag start keeps the browser from cancelling the drag.
-      deferDragStart
       hideFooterWhenCollapsed
       {...rest}
       label={epic.title}
@@ -62,15 +61,16 @@ export default function EpicBucket({
             alignItems: "center",
             flexWrap: "wrap"
           }}>
-          {/* A plannable container is planned by dragging it onto a sprint, which moves the open
-              work under it (Specs/CardHierarchy.md, "Planning a container"). */}
-          {epic.plannable && rest.canEdit && (
-            <Tooltip title={t("planning.plan.drag")}>
+          {/* A container moves like a card: dragged into a container on a higher level it goes in
+              it, and a plannable one dragged onto a sprint plans the open work under it
+              (Specs/PlanningLayouts.md, "Containers move like cards"). */}
+          {rest.canEdit && (
+            <Tooltip title={epic.plannable ? t("planning.plan.drag") : t("planning.move.drag")}>
               <Box
                 component="span"
                 draggable
                 role="img"
-                aria-label={t("planning.plan.drag")}
+                aria-label={epic.plannable ? t("planning.plan.drag") : t("planning.move.drag")}
                 onDragStart={() => setTimeout(() => rest.setDragged(epic), 0)}
                 onDragEnd={() => rest.setDragged(null)}
                 sx={{ display: "inline-flex", cursor: "grab", color: "text.secondary" }}

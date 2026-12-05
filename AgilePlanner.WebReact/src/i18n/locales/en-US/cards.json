@@ -16,6 +16,12 @@
     "epic": "Epic",
     "programEpic": "Program Epic"
   },
+  "levelPlurals": {
+    "work": "Work",
+    "feature": "Features",
+    "epic": "Epics",
+    "programEpic": "Program Epics"
+  },
   "priority": {
     "veryHigh": "Very high",
     "high": "High",

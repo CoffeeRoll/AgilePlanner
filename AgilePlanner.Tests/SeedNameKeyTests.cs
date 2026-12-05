@@ -17,6 +17,7 @@ public class SeedNameKeyTests
     {
         var keys = BuiltInCardTypes.Rows.Select(t => t.NameKey)
             .Concat(BuiltInHierarchyLevels.All.Select(l => l.NameKey))
+            .Concat(BuiltInHierarchyLevels.All.Select(l => l.PluralNameKey))
             .ToList();
 
         Assert.All(keys, key => Assert.NotNull(key));
@@ -32,6 +33,7 @@ public class SeedNameKeyTests
     {
         Assert.All(BuiltInCardTypes.Rows, t => Assert.Equal(t.Name, Catalog[t.NameKey!]));
         Assert.All(BuiltInHierarchyLevels.All, l => Assert.Equal(l.Name, Catalog[l.NameKey!]));
+        Assert.All(BuiltInHierarchyLevels.All, l => Assert.Equal(l.PluralName, Catalog[l.PluralNameKey!]));
     }
 
     [Fact]
@@ -39,11 +41,12 @@ public class SeedNameKeyTests
     {
         var seeded = BuiltInCardTypes.Rows.Select(t => t.NameKey!)
             .Concat(BuiltInHierarchyLevels.All.Select(l => l.NameKey!))
+            .Concat(BuiltInHierarchyLevels.All.Select(l => l.PluralNameKey!))
             .ToHashSet();
+        string[] prefixes = ["cards.types.", "cards.levels.", "cards.levelPlurals."];
 
         Assert.DoesNotContain(Catalog.Keys, k =>
-            (k.StartsWith("cards.types.", StringComparison.Ordinal) || k.StartsWith("cards.levels.", StringComparison.Ordinal))
-            && !seeded.Contains(k));
+            prefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal)) && !seeded.Contains(k));
     }
 
     private static Dictionary<string, string> Load()
