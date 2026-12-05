@@ -55,6 +55,7 @@ import UserAvatar from "./UserAvatar";
 import QuickSearch from "./QuickSearch";
 import BannerStrip from "./BannerStrip";
 import PartnerAppsMenu from "./PartnerAppsMenu";
+import CaptureButton from "./CaptureButton";
 import { prefKeys } from "../prefs";
 import { readPref, writePref } from "../storage";
 
@@ -181,6 +182,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <Toolbar />
         <Box sx={{ height: bannerHeight }} />
         <ProjectRoute>{children}</ProjectRoute>
+        {/* Phones only; renders nothing on a desktop. */}
+        <CaptureButton />
       </Box>
     </Box>
   );
