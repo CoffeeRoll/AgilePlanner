@@ -90,7 +90,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
       {/* Persistent top bar: navigation trigger (mobile), brand, quick search, account menu. */}
-      <AppBar position="fixed" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
+      {/* The safe-area insets are zero everywhere but an installed app on a phone with a notch or
+          a home indicator (viewport-fit=cover in index.html), so a desktop renders as before. */}
+      <AppBar
+        position="fixed"
+        sx={{
+          zIndex: (t) => t.zIndex.drawer + 1,
+          pt: "env(safe-area-inset-top)",
+          pl: "env(safe-area-inset-left)",
+          pr: "env(safe-area-inset-right)",
+        }}
+      >
         <Toolbar sx={{ gap: 1 }}>
           {isPhone && phoneSearch ? (
             <PhoneSearchBar onClose={() => setPhoneSearch(false)} />
@@ -164,7 +174,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
           ModalProps={{ keepMounted: true }}
-          sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: DRAWER_WIDTH } }}
+          sx={{
+            display: { xs: "block", md: "none" },
+            "& .MuiDrawer-paper": { width: DRAWER_WIDTH, pt: "env(safe-area-inset-top)", pl: "env(safe-area-inset-left)" },
+          }}
         >
           {/* Mobile drawer is never the icon rail - full labels always. */}
           <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
@@ -186,7 +199,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         >
           {/* Spacer so the sidebar starts below the fixed top bar and its banners. */}
           <Toolbar />
-          <Box sx={{ height: bannerHeight }} />
+          <Box sx={{ height: `calc(${bannerHeight}px + env(safe-area-inset-top))` }} />
           <SidebarContent collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onNavigate={() => {}} />
         </Drawer>
       </Box>
@@ -195,14 +208,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         component="main"
         sx={{
           flexGrow: 1,
-          p: 3,
+          // Tighter on a phone (Specs/MobileLayout.md D7), where 24px a side is 13% of the width.
+          p: { xs: 1.5, sm: 3 },
+          pl: { xs: "calc(12px + env(safe-area-inset-left))", sm: "calc(24px + env(safe-area-inset-left))" },
+          pr: { xs: "calc(12px + env(safe-area-inset-right))", sm: "calc(24px + env(safe-area-inset-right))" },
           width: { md: `calc(100% - ${drawerWidth}px)` },
           transition: (t) => t.transitions.create("width", { duration: t.transitions.duration.shorter }),
         }}
       >
         {/* Spacer so content clears the fixed top bar and its banners. */}
         <Toolbar />
-        <Box sx={{ height: bannerHeight }} />
+        <Box sx={{ height: `calc(${bannerHeight}px + env(safe-area-inset-top))` }} />
         <ProjectRoute>{children}</ProjectRoute>
         {/* Phones only; renders nothing on a desktop. */}
         <CaptureButton />
