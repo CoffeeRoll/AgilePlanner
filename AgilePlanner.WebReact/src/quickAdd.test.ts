@@ -2,13 +2,19 @@ import { describe, expect, it } from "vitest";
 import {
   BACKLOG,
   PROJECT_ONLY,
+  TRIAGE_TAG,
   adjustDestination,
+  buildCapture,
   buildCreate,
+  captureProject,
+  captureProjects,
+  needsTriage,
   offeredTypes,
   preselectedType,
+  withoutTriage,
   type Destination,
 } from "./quickAdd";
-import { CardType, ProjectType, type CardTypeDefinitionDto } from "./types";
+import { CardType, ProjectRole, ProjectType, type CardTypeDefinitionDto, type ProjectDto } from "./types";
 
 /**
  * The quick-add rules (Specs/QuickAdd.md).
@@ -259,5 +265,81 @@ describe("buildCreate", () => {
   it("places nothing for a marker", () => {
     const body = buildCreate(1, "v2 ship", CardType.Milestone, PROJECT_ONLY);
     expect(body).toEqual({ projectId: 1, title: "v2 ship", type: CardType.Milestone });
+  });
+});
+
+describe("capture", () => {
+  it("lands in the backlog with the triage tag and nothing else", () => {
+    expect(buildCapture(4, "  Login times out on 4G  ", CardType.Bug)).toEqual({
+      projectId: 4, title: "Login times out on 4G", type: CardType.Bug, tags: [TRIAGE_TAG],
+    });
+  });
+
+  it("keeps a description, trimmed", () => {
+    expect(buildCapture(4, "x", CardType.Task, "  seen twice  ").description).toBe("seen twice");
+  });
+
+  /** D9's "nothing else" rule, pinned against the field that drifts in later. */
+  it("sends no placement, estimate, assignee or date", () => {
+    const body = buildCapture(4, "x", CardType.Task, "why");
+    expect(Object.keys(body).sort()).toEqual(["description", "projectId", "tags", "title", "type"]);
+  });
+
+  it("places nothing for a marker either", () => {
+    expect(buildCapture(4, "v2", CardType.Milestone)).toEqual({
+      projectId: 4, title: "v2", type: CardType.Milestone, tags: [TRIAGE_TAG],
+    });
+  });
+});
+
+describe("needsTriage and withoutTriage", () => {
+  it("finds the tag in any case", () => {
+    expect(needsTriage(["ui", "Needs-Triage"])).toBe(true);
+  });
+
+  it("is false without it, or without tags at all", () => {
+    expect(needsTriage(["ui"])).toBe(false);
+    expect(needsTriage([])).toBe(false);
+    expect(needsTriage(null)).toBe(false);
+    expect(needsTriage(undefined)).toBe(false);
+  });
+
+  it("does not match a tag that only contains the word", () => {
+    expect(needsTriage(["needs-triage-later"])).toBe(false);
+  });
+
+  it("removes every spelling and keeps the rest in order", () => {
+    expect(withoutTriage(["b", "NEEDS-TRIAGE", "a", "needs-triage"])).toEqual(["b", "a"]);
+  });
+});
+
+describe("captureProject", () => {
+  const project = (id: number, myRole: ProjectRole | null): ProjectDto =>
+    ({ id, name: `P${id}`, myRole }) as ProjectDto;
+  const projects = [
+    project(1, ProjectRole.Observer),
+    project(2, ProjectRole.Member),
+    project(3, ProjectRole.Admin),
+    project(4, null),
+  ];
+
+  it("offers only the projects the user can edit", () => {
+    expect(captureProjects(projects).map((p) => p.id)).toEqual([2, 3]);
+  });
+
+  it("prefers the page's project", () => {
+    expect(captureProject(projects, 3, 2)).toBe(3);
+  });
+
+  it("falls back to the sidebar's last project when the page has none", () => {
+    expect(captureProject(projects, 0, 3)).toBe(3);
+  });
+
+  it("skips a project the user can only read", () => {
+    expect(captureProject(projects, 1, 4)).toBe(2);
+  });
+
+  it("is null when there is nowhere to create", () => {
+    expect(captureProject([project(1, ProjectRole.Observer)], 1, 1)).toBeNull();
   });
 });
