@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+import { SHARED_MODULES } from "./src/plugin-sdk/build";
 import { precacheStaticShell, shareModulesWithPlugins } from "./src/plugin-sdk/host-build";
 
 // Aspire injects PORT; fall back to 5173 for standalone `npm run dev`.
@@ -17,6 +18,15 @@ export default defineConfig({
   // Mirrors the tsconfig path. Vitest reads this config too, so tests resolve it as well.
   resolve: {
     alias: { "@agileplanner/plugin-sdk": fileURLToPath(new URL("./src/plugin-sdk/index.ts", import.meta.url)) },
+    // One copy of each module the app shares with plugins, wherever the importer sits. `npm run
+    // dev` compiles plugin sources from the sibling AgilePlanner.Plugins checkout (plugin-loader.ts),
+    // and that repository has node_modules of its own, so without this a plugin's `react` is a
+    // second React: "Invalid hook call", then a blank page once signed in. Production needs no
+    // such rule, since plugins leave these modules external and get the app's through the import
+    // map; this makes development resolve the same list the same way. Vite matches by package
+    // name, so `react` also covers `react/jsx-runtime`, and `@mui/material` its subpaths, which
+    // is how the plugins' own @mui/icons-material ends up on the app's MUI and React.
+    dedupe: SHARED_MODULES,
   },
   plugins: [
     react(),
