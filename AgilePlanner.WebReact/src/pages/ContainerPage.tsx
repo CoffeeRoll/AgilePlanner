@@ -372,7 +372,7 @@ export default function ContainerPage() {
         sprintName={sprintName}
         emptyMessage={isUnassigned ? t("epics.detail.emptyUnassigned", names) : t("epics.detail.empty", names)}
         onOpenCard={setSelected}
-        onCardContextMenu={openMenu}
+        onCardContextMenu={canEdit ? openMenu : undefined}
       />
 
       {menu}

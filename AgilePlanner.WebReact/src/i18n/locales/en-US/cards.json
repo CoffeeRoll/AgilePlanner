@@ -37,6 +37,7 @@
   },
   "flagMenu": {
     "open": "Open",
+    "button": "Actions for {{title}}",
     "addFlag": "Add flag",
     "removeFlag": "Remove flag",
     "block": "Mark as blocked…",

@@ -51,6 +51,7 @@ import {
 } from "../store/api";
 import { ProjectRole, ProjectType, type BoardColumnDto, type CardDto, type SprintDto } from "../types";
 import { cardRef } from "../labels";
+import CardMenuButton from "../components/CardMenuButton";
 import CardTypeChip from "../components/CardTypeChip";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
@@ -933,6 +934,13 @@ export default function BoardPage() {
                                 {card.assignedUserName && (
                                   <UserAvatar name={card.assignedUserName} imageUrl={card.assignedUserImageUrl} size={22} />
                                 )}
+                                {/* Phone only. The negative margin keeps its 44px target from
+                                    growing the card's fixed top row. */}
+                                <CardMenuButton
+                                  card={card}
+                                  onOpen={canEdit ? openCardMenu : undefined}
+                                  sx={{ my: -1.25, mr: -0.75 }}
+                                />
                               </Stack>
                               <Typography
                                 variant="body2"
@@ -1073,6 +1081,7 @@ export default function BoardPage() {
                     }}>
                     <CardTypeChip card={card} />
                     <Chip size="small" variant="outlined" color="warning" label={card.state} />
+                    <CardMenuButton card={card} onOpen={canEdit ? openCardMenu : undefined} sx={{ ml: "auto", my: -1 }} />
                   </Stack>
                   <Typography
                     variant="body2"

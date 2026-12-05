@@ -8,6 +8,7 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import type { CardDto } from "../../types";
 import { sortCards, type CardSort } from "../../cardSort";
 import { cardRef } from "../../labels";
+import CardMenuButton from "../CardMenuButton";
 import CardTypeChip from "../CardTypeChip";
 import { cardMenuData } from "../useCardFlagMenu";
 import CardMarkers from "../CardMarkers";
@@ -229,6 +230,9 @@ export default function BucketShell({
       {c.assignedUserName && (
         <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
       )}
+      {/* Phone only. The negative margin lets its 44px target overlap the row's padding rather
+          than make the row taller. */}
+      <CardMenuButton card={c} onOpen={canEdit ? onCardContextMenu : undefined} sx={{ ml: "auto", my: -1 }} />
     </Paper>
   );
 

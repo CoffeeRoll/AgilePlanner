@@ -327,7 +327,7 @@ export default function SprintDetailPage() {
         ]}
         emptyMessage={t("sprints.detail.empty")}
         onOpenCard={setSelected}
-        onCardContextMenu={openMenu}
+        onCardContextMenu={canAct ? openMenu : undefined}
       />
 
       {menu}
