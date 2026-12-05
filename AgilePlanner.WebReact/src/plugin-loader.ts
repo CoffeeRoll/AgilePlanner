@@ -104,41 +104,47 @@ const workspaceDirectory = (path: string) => /AgilePlanner\.Plugins\/([^/]+)\//.
 /**
  * Development: plugin sources in the workspace, compiled by Vite.
  *
- * `import.meta.env.DEV` is statically true or false, so this whole branch - and with it every
- * plugin's source - is eliminated from a production build. That elimination is what keeps a
- * development convenience from becoming a build dependency on a sibling checkout.
+ * Plugins live in a SIBLING REPOSITORY, so finding them reaches outside core - deliberately, and
+ * only in workspace-plugins.ts. It is development convenience: `npm run dev` compiles plugin
+ * sources with hot reload if that checkout is present, and finds nothing if it is not, which is a
+ * working app with no plugins rather than a broken one.
+ *
+ * Production never takes this path, and never carries it either. `import.meta.env.DEV` is
+ * statically false in a production build, so the branch calling this function is eliminated, and
+ * the dynamic import below with it. That is what keeps a development convenience from becoming a
+ * build dependency on a sibling checkout. Eliminating a function does not drop the static imports
+ * an eager glob in it compiles to, which is why the import is dynamic: see workspace-plugins.ts.
  */
 async function loadFromWorkspace(): Promise<RegisteredPlugin[]> {
-  // Plugins live in a SIBLING REPOSITORY now, so this reaches outside core - deliberately, and
-  // only here. It is development convenience: `npm run dev` compiles plugin sources with hot
-  // reload if that checkout is present, and finds nothing if it is not, which is a working app
-  // with no plugins rather than a broken one. Production never takes this path.
-  const modules = import.meta.glob<{ default: FrontendPluginFactory }>(
-    "../../../AgilePlanner.Plugins/*/web/src/index.tsx",
-    { eager: true },
-  );
-  // A plugin's package id is its project file's name (AgilePlanner.Plugins.Gitea.csproj). Only the
-  // names are read: the projects themselves are never imported.
-  const projects = Object.keys(import.meta.glob("../../../AgilePlanner.Plugins/*/*.csproj", { query: "?raw" }));
+  const workspace = await import("./workspace-plugins").catch((error: unknown) => {
+    // Every plugin entry is imported with that module, so one that throws at its top level fails
+    // them all. main.tsx relies on the loader never rejecting, so the app starts without plugins.
+    console.error("Could not import the workspace plugins; continuing without them.", error);
+    return null;
+  });
+  if (workspace === null) {
+    return [];
+  }
+  const { entries, projectFiles, localeFiles } = workspace;
+
   const packageOf = new Map(
-    projects.map((path) => [workspaceDirectory(path), /([^/]+)\.csproj$/.exec(path)?.[1] ?? path]),
+    projectFiles.map((path) => [workspaceDirectory(path), /([^/]+)\.csproj$/.exec(path)?.[1] ?? path]),
   );
 
-  const files = import.meta.glob<unknown>("../../../AgilePlanner.Plugins/*/locales/*.json", { import: "default" });
   const catalogs = new Map<string, Record<string, () => Promise<unknown>>>();
-  for (const [path, read] of Object.entries(files)) {
+  for (const [path, read] of Object.entries(localeFiles)) {
     const namespace = packageOf.get(workspaceDirectory(path));
     const locale = /([^/]+)\.json$/.exec(path)?.[1];
     if (namespace && locale) catalogs.set(namespace, { ...catalogs.get(namespace), [locale]: read });
   }
   await loadTranslations(catalogs);
 
-  return Object.keys(modules)
+  return Object.keys(entries)
     .sort() // deterministic plugin (and therefore hook) order
     .map((path) => {
       const directory = workspaceDirectory(path);
       const id = directory.toLowerCase();
-      return construct(id, packageOf.get(directory) ?? id, modules[path], path);
+      return construct(id, packageOf.get(directory) ?? id, entries[path], path);
     })
     .filter((p): p is RegisteredPlugin => p !== null);
 }
