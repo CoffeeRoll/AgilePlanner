@@ -8,7 +8,9 @@ import HubIcon from "@mui/icons-material/Hub";
 import { dependenciesPath } from "../dependencies/scope";
 import { projectFeatures } from "../features";
 import {
+  useAssignCardParentMutation,
   useGetCardLevelsQuery,
+  useGetCardTypesQuery,
   useGetEpicItemsQuery,
   useGetProjectEpicsQuery,
   useGetProjectQuery,
@@ -28,6 +30,7 @@ import CardTypeChip from "../components/CardTypeChip";
 import WorkItemBrowser from "../components/WorkItemBrowser";
 import { useCardFlagMenu } from "../components/useCardFlagMenu";
 import { childContainers, epicAmounts, isEpicOverdue } from "../epicBrowse";
+import { parentTargets } from "../moveTargets";
 import { epicDates } from "../epicDates";
 
 /**
@@ -51,6 +54,8 @@ export default function ContainerPage() {
   const { data: hierarchyLevels = [] } = useGetCardLevelsQuery();
   const { data: cards = [], isLoading: cardsLoading } = useGetEpicItemsQuery({ projectId, epicId, levelId: noneLevelId });
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
+  const { data: cardTypes = [] } = useGetCardTypesQuery(projectId);
+  const [assignCardParent] = useAssignCardParentMutation();
   const { t } = useTranslation();
   const navigate = useNavigate();
 
@@ -63,6 +68,33 @@ export default function ContainerPage() {
     canEdit,
     onOpen: setSelected,
     onError: (e) => setError(apiErrorMessage(e)),
+    // "Move to..." on a phone: any container of the project the card may go in, or out of the one
+    // holding it, the move LevelPage's "Move to" makes.
+    move: {
+      targets: (card) => {
+        const levelAt = (rank: number) => hierarchyLevels.find((l) => l.rank === rank);
+        return parentTargets(
+          card,
+          epicsResult?.epics ?? [],
+          (c) => cardTypes.find((ct) => ct.type === c.type),
+          (rank) => {
+            const l = levelAt(rank);
+            return l ? levelPlural(l) : "";
+          },
+          (rank) => {
+            const l = levelAt(rank);
+            return t("epics.parent.none", { level: l ? seededName(l.name, l.nameKey) : "" });
+          },
+        );
+      },
+      onMove: (card, destination) => {
+        if (destination.kind === "parent") {
+          assignCardParent({ id: card.id, parentId: destination.parentId })
+            .unwrap()
+            .catch((e) => setError(apiErrorMessage(e)));
+        }
+      },
+    },
   });
 
   const sprintName = useMemo(() => {
