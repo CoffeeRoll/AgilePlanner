@@ -275,17 +275,18 @@ it does now.
 
 Three changes, in this order, because they carry very different risk:
 
-**First, a card menu a finger can open.** Below `sm`, or wherever the primary pointer is coarse
-(`pointer: coarse`), every card and row shows its menu button all the time, rather than on hover
-and focus as [Accessibility](Accessibility.md) D8 plans for desktops. Touch has no hover, and a
-long press is not discoverable and does not fire on iOS.
+**First, a card menu a finger can open.** Below `sm`, every card and row shows its menu button
+all the time. Touch has no hover, and a long press is not discoverable and does not fire on iOS.
+Desktops keep the right-click menu as it is (D11); the button on hover and focus that
+[Accessibility](Accessibility.md) D8 plans for them is that spec's to add.
 
 **Then, an explicit move action.** Every card gets "Move to..." in that menu, opening a list of
 columns, sprints or parents depending on the surface. This works on every input device, is
 reachable by keyboard and screen reader, and the decision of "what can this card move to from
 here" is a pure function that can be unit tested in the existing style. It is the one-step
-version of what the editor's fields already do. Accessibility D8 specifies the same item; build
-it once.
+version of what the editor's fields already do. It shows on phones only (D11). Accessibility D8
+specifies the same item for desktops; when that is built it reuses this one rather than adding a
+second.
 
 Containers already have a non-drag move: `LevelPage`'s selection menu has "Move to" a new parent.
 The card menu's version should call the same move, not a second one.
@@ -301,8 +302,8 @@ The other drag surfaces do not join that migration:
 
 | Surface | On a phone |
 | --- | --- |
-| Checklist items (`CardChecklist`) | Ticking works by tap, which is what a phone does with a checklist. Reordering gets move up and move down in the item's menu, with the banner and partner-app lists in Accessibility D8. |
-| Banners, partner apps | Admin lists. Move up and move down (Accessibility D8), no pointer drag. |
+| Checklist items (`CardChecklist`) | Ticking works by tap, which is what a phone does with a checklist. Reordering gets move up and move down buttons on each item, on phones only. |
+| Banners, partner apps | Admin lists, which D8 leaves as they are on a phone. Their move up and move down buttons are Accessibility D8's. |
 | Unlinked list onto the graph | Already replaced on phones by "Link to..." (DependencyGraph). |
 
 A library remains the alternative (`dnd-kit` and similar have touch sensors and solve autoscroll,
@@ -381,8 +382,7 @@ and is normalized on create. No backend change is needed.
 
 The floating button goes on the home dashboard, the project dashboard, the planning page and the
 board. It is the one thing a phone user is most likely to have opened the app to do, so it
-should never be more than one tap away. It shows at every width (open question 3): on a desktop
-it is the fast path that does not need a bucket.
+should never be more than one tap away. It shows on phones only (D11, open question 3).
 
 **The planning page itself** is already reduced on a phone (one column at a time, no dragging),
 by [PlanningLayouts](PlanningLayouts.md). Moving cards there goes through the editor until
@@ -446,6 +446,21 @@ Four things to be honest about with a tag-based approach:
    core reads plugin data without changing it. Its tooltip says so: "Removes the needs-triage
    tag".
 
+### D11. Desktop stays as it is
+
+Decided on 2026-12-05, when the work started: nothing in this spec changes what a desktop shows,
+with one exception.
+
+| Piece | Desktop |
+| --- | --- |
+| The capture button, "Move to...", the always-visible card menu button | Not shown |
+| Full-screen dialogs, the card page instead of the editor, cards instead of tables, scroll-snap, the compact top bar, the one-line banners, page padding, touch target sizes | Below `sm` only |
+| The **Triaged** button | **Shown**, but only on cards carrying `needs-triage`. The desk is where captured cards get sorted, so the button has to be there. Every other card looks as it does now. |
+| Pointer dragging (phase 7) | Replaces the HTML5 drag on every device, so a desktop drags with the same gestures, the same highlights and the same results as before. The existing browser tests that drag are the check. |
+
+Each phone-only piece reads `useIsPhone()`, so the desktop branch of every change is the code that
+was there before.
+
 ## Approach: centralize, do not sprinkle
 
 The failure mode for this kind of work is 400 inline `{ xs: ..., md: ... }` edits that nobody
@@ -483,7 +498,7 @@ once.
 phone moves work today, and because it improves every edit, not only moves.
 
 **Phase 4 - Moving without dragging (D6, first two parts).** The always-visible card menu button
-on touch, and "Move to..." in it. Built with Accessibility D8, which needs the same two things.
+on phones, and "Move to..." in it. Accessibility D8 reuses both for desktops later.
 
 **Phase 5 - Tables to cards (D3).** The phone rule in `useListView`, then cards for
 `SearchResults`, `TestRunPage` and `LinkTable`. Extract `<DataView>` here if the shapes agree.
@@ -559,10 +574,10 @@ A check that matches nothing passes.
    "most part" means the board, then tablets have the same drag problem as phones and the
    priority order does not change - but the D1 decision to leave tablets on the desktop layout
    would need revisiting. The planning page already gives portrait tablets one column at a time.
-3. **Should capture be phone-only?** Answered by QuickAdd D7: capture is the same component at
-   every width, and the floating button shows everywhere. The tag belongs to the capture entry
-   point, not to the width, so `needs-triage` means "captured quickly", which is the better
-   concept anyway. A bucket's `+` adds no tag.
+3. **Should capture be phone-only?** The component is shared at every width (QuickAdd D7), but
+   the floating button shows on phones only, to leave desktops as they are (D11). The tag
+   belongs to the capture entry point, not to the width: a bucket's `+` adds no tag. Showing the
+   button on desktops later is a one-line change.
 4. **Is `needs-triage` the right name, and should it be configurable?** A constant is the right
    call for v1. A project setting is the obvious follow-up if teams want their own word for the
    inbox, and the tag is free-form already, so nothing blocks it later. The Triage plugin's use
