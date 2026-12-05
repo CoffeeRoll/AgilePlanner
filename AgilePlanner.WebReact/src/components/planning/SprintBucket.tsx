@@ -5,8 +5,9 @@ import EditIcon from "@mui/icons-material/Edit";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { useTranslation } from "react-i18next";
 import { useGetCardsBySprintQuery } from "../../store/api";
-import type { SprintDto } from "../../types";
+import { SprintStatus, type SprintDto } from "../../types";
 import ExportBucketMenu from "../transfer/ExportBucketMenu";
+import { ShowDependenciesButton, SprintProblemBadges } from "../dependencies/DependencyShortcuts";
 import BucketShell, { type BucketProps } from "./BucketShell";
 import { formatDate } from "../../format";
 import { parseDay } from "../timeline/dates";
@@ -98,6 +99,10 @@ export default function SprintBucket({
         <Stack direction="row" spacing={0.5} sx={{
           alignItems: "center"
         }}>
+          {usesSprints && sprint.status !== SprintStatus.Completed && (
+            <SprintProblemBadges projectId={sprint.projectId} sprintId={sprint.id} />
+          )}
+          <ShowDependenciesButton projectId={sprint.projectId} scope={{ kind: "sprint", id: sprint.id }} />
           {/* Export needs read only, so it is offered whether or not this person can plan. */}
           <ExportBucketMenu
             projectId={sprint.projectId}

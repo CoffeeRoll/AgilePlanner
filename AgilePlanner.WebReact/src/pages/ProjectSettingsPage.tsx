@@ -79,6 +79,7 @@ const FEATURES = [
   { key: "reports", labelKey: "projectSettings.features.reports", hintKey: "projectSettings.features.reportsHint" },
   { key: "gantt", labelKey: "projectSettings.features.gantt", hintKey: "projectSettings.features.ganttHint" },
   { key: "testPlans", labelKey: "projectSettings.features.testPlans", hintKey: "projectSettings.features.testPlansHint" },
+  { key: "dependencies", labelKey: "projectSettings.features.dependencies", hintKey: "projectSettings.features.dependenciesHint" },
   { key: "hardWip", labelKey: "projectSettings.features.hardWip", hintKey: "projectSettings.features.hardWipHint" },
 ] as const;
 
@@ -121,6 +122,7 @@ export default function ProjectSettingsPage() {
     hardWip: false,
     gantt: true,
     testPlans: true,
+    dependencies: true,
   });
   // Identity: the name, the key, and the description. Seeded from the project below.
   const [name, setName] = useState("");
@@ -162,6 +164,7 @@ export default function ProjectSettingsPage() {
         hardWip: project.enforceWipLimits,
         gantt: project.enableGantt,
         testPlans: project.enableTestPlans,
+        dependencies: project.enableDependencies,
       });
       setPluginsOff(project.disabledPlugins ?? []);
       setName(project.name);
@@ -193,6 +196,7 @@ export default function ProjectSettingsPage() {
       feat.hardWip !== project.enforceWipLimits ||
       feat.gantt !== project.enableGantt ||
       feat.testPlans !== project.enableTestPlans ||
+      feat.dependencies !== project.enableDependencies ||
       pluginsOff.length !== (project.disabledPlugins ?? []).length ||
       pluginsOff.some((n) => !(project.disabledPlugins ?? []).includes(n)));
 
@@ -226,6 +230,7 @@ export default function ProjectSettingsPage() {
           enforceWipLimits: feat.hardWip,
           enableGantt: feat.gantt,
           enableTestPlans: feat.testPlans,
+          enableDependencies: feat.dependencies,
           disabledPlugins: pluginsOff,
         },
       }).unwrap();

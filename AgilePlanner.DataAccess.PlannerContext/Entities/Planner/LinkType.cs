@@ -20,4 +20,11 @@ public class LinkType
     public string ReverseLabel { get; set; } = string.Empty;
 
     public bool IsBuiltIn { get; set; }
+
+    /// <summary>
+    /// Whether "source {ForwardLabel} target" means the source has to finish before the target
+    /// can start. Links of such a type are checked against the plan on the dependency graph. A
+    /// symmetric type (ForwardLabel equal to ReverseLabel) has no direction and never sets one.
+    /// </summary>
+    public bool SetsOrder { get; set; }
 }

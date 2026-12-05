@@ -60,6 +60,20 @@ export const prefKeys = {
    */
   listView: (page: "sprints" | "epics" | "requirements" | "testplans") =>
     `agileplanner.${page}.view`,
+  /**
+   * "flow" | "lanes" - the dependency graph's layout, per scope kind (Specs/DependencyGraph.md,
+   * "Layouts"): a sprint reads best in lanes and a container in flow, so each remembers its own.
+   */
+  dependencyLayout: (scopeKind: string) => `agileplanner.dependencies.layout.${scopeKind}`,
+  /** "right" | "left" | "below" - where the dependency graph's Sprint lanes puts the backlog. */
+  dependencyBacklogAt: "agileplanner.dependencies.backlogAt",
+  /**
+   * "1" | "0" - whether Sprint lanes gives every sprint that is not completed a lane, empty or not
+   * ("1", the default), or only the sprints holding a card.
+   */
+  dependencyEverySprint: "agileplanner.dependencies.everySprint",
+  /** The link type id a link drawn on the dependency graph gets. */
+  dependencyLinkType: "agileplanner.dependencies.linkType",
   /** "chips" | "text" - how the search page shows the search. */
   searchMode: "agileplanner.search.mode",
   /** JSON array of the column keys shown in the search results, in any order. */

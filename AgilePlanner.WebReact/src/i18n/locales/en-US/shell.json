@@ -23,6 +23,7 @@
     "board": "Board",
     "planning": "Planning",
     "sprints": "Sprints",
+    "dependencies": "Dependencies",
     "requirements": "Requirements",
     "testPlans": "Test plans",
     "archive": "Archive"

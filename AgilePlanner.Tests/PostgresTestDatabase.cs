@@ -1,5 +1,6 @@
 using AgilePlanner.DataAccess.PlannerContext.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Npgsql;
 
 namespace AgilePlanner.Tests;
@@ -80,6 +81,53 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
             }
         }
         return false;
+    }
+
+    /// <summary>
+    /// Saves what <paramref name="db"/> tracks into a database migrated to an older point, as a
+    /// test of a migration does before running the rest.
+    /// </summary>
+    /// <remarks>
+    /// EF writes every column today's model maps, and an older table refuses the ones added since.
+    /// Those are added for the save, nullable, and dropped again, so the migrations still to run
+    /// find each table as it was. A test seeding an old table this way keeps working when a later
+    /// change adds a column to it.
+    /// </remarks>
+    public static async Task SaveIntoOlderTablesAsync(DbContext db, CancellationToken cancel)
+    {
+        // Every PostgreSQL table has these; information_schema does not list them. Cards map xmin.
+        string[] system = ["xmin", "xmax", "cmin", "cmax", "ctid", "tableoid"];
+        var added = new List<(string Table, string Column)>();
+        var saving = db.ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified);
+        foreach (var entityType in saving.Select(e => e.Metadata).Distinct())
+        {
+            if (entityType.GetTableName() is not string table)
+            {
+                continue;
+            }
+            var store = StoreObjectIdentifier.Table(table, entityType.GetSchema());
+            var existing = (await db.Database
+                .SqlQuery<string>($"SELECT column_name AS \"Value\" FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = {table}")
+                .ToListAsync(cancel)).Concat(system).ToHashSet();
+            foreach (var property in entityType.GetProperties())
+            {
+                if (property.GetColumnName(store) is not string column || existing.Contains(column) || added.Contains((table, column)))
+                {
+                    continue;
+                }
+                var addColumn = $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {property.GetColumnType(store)} NULL";
+                await db.Database.ExecuteSqlRawAsync(addColumn, cancel);
+                added.Add((table, column));
+            }
+        }
+
+        await db.SaveChangesAsync(cancel);
+
+        foreach (var (table, column) in added)
+        {
+            var dropColumn = $"ALTER TABLE \"{table}\" DROP COLUMN \"{column}\"";
+            await db.Database.ExecuteSqlRawAsync(dropColumn, cancel);
+        }
     }
 
     public async ValueTask DisposeAsync()

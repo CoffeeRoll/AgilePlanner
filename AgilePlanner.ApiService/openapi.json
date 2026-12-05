@@ -457,6 +457,49 @@
       }
     },
     "/api/v1/cardlinks/{id}": {
+      "put": {
+        "tags": [
+          "CardLinks"
+        ],
+        "summary": "Changes a link's type or direction in place. The result has to pass the rule a new link\r\ndoes: the caller edits the source's project and sees the target's.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCardLinkDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCardLinkDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCardLinkDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
       "delete": {
         "tags": [
           "CardLinks"
@@ -2322,6 +2365,49 @@
       }
     },
     "/api/v1/linktypes/{id}": {
+      "put": {
+        "tags": [
+          "LinkTypes"
+        ],
+        "summary": "Turns \"Sets an order\" on or off. Labels are fixed once a type exists.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLinkTypeDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLinkTypeDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLinkTypeDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
       "delete": {
         "tags": [
           "LinkTypes"
@@ -7064,6 +7150,87 @@
           }
         }
       }
+    },
+    "/api/v1/projects/{projectId}/dependencies": {
+      "get": {
+        "tags": [
+          "Dependencies"
+        ],
+        "summary": "The graph of a scope: `scope=card&amp;id={cardId}&amp;depth={1-3}`,\r\n`scope=sprint&amp;id={sprintId}`, `scope=container&amp;id={cardId}`,\r\n`scope=backlog` or `scope=all` (the backlog and every open sprint).",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "depth",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/dependencies/problems": {
+      "get": {
+        "tags": [
+          "Dependencies"
+        ],
+        "summary": "Problem counts for each active and planned sprint, for the planning page's sprint headers.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7634,6 +7801,10 @@
           "reverseLabel": {
             "type": "string",
             "description": "Leave equal to ForwardLabel for symmetric relations."
+          },
+          "setsOrder": {
+            "type": "boolean",
+            "description": "Whether the source has to finish before the target can start. Refused for a symmetric\r\ntype, which has no direction."
           }
         }
       },
@@ -9288,6 +9459,24 @@
           }
         }
       },
+      "UpdateCardLinkDto": {
+        "type": "object",
+        "properties": {
+          "linkTypeId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The relation kind; must be a built-in or a type visible to the cards' project.",
+            "format": "int64"
+          },
+          "reverse": {
+            "type": "boolean",
+            "description": "True swaps the source and the target."
+          }
+        }
+      },
       "UpdateChecklistItemDto": {
         "type": "object",
         "properties": {
@@ -9305,6 +9494,15 @@
           }
         },
         "description": "A change to one checklist line. A member left null is left as it is, so ticking an item\r\noff sends only bool? UpdateChecklistItemDto.IsDone."
+      },
+      "UpdateLinkTypeDto": {
+        "type": "object",
+        "properties": {
+          "setsOrder": {
+            "type": "boolean",
+            "description": "Whether the source has to finish before the target can start. Refused for a symmetric\r\ntype, which has no direction. The labels are not changed here."
+          }
+        }
       },
       "UpdateMemberRoleDto": {
         "type": "object",
@@ -9457,6 +9655,12 @@
             ]
           },
           "enableTestPlans": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "enableDependencies": {
             "type": [
               "null",
               "boolean"

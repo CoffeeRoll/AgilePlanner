@@ -4,6 +4,7 @@ import board from "./board.json";
 import cards from "./cards.json";
 import common from "./common.json";
 import dashboard from "./dashboard.json";
+import dependencies from "./dependencies.json";
 import epics from "./epics.json";
 import errors from "./errors.json";
 import planning from "./planning.json";
@@ -32,7 +33,7 @@ import welcome from "./welcome.json";
  * own file instead of one that every other open branch is editing too. A translator gets the same
  * unit of work.
  */
-export const enUS = { archive, banners, board, cards, common, dashboard, epics, errors, planning, plugins, programs, projectSettings, projects, references, reports, requirements, search, settings, shell, sprints, systemSettings, testPlans, timeline, transfer, welcome };
+export const enUS = { archive, banners, board, cards, common, dashboard, dependencies, epics, errors, planning, plugins, programs, projectSettings, projects, references, reports, requirements, search, settings, shell, sprints, systemSettings, testPlans, timeline, transfer, welcome };
 
 /** The shape every locale's catalog has to match. `t` keys are typed against it. */
 export type Catalog = typeof enUS;

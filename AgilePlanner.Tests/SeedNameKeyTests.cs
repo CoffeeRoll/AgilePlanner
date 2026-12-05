@@ -21,7 +21,7 @@ public class SeedNameKeyTests
             .ToList();
 
         Assert.All(keys, key => Assert.NotNull(key));
-        Assert.Empty(keys.Where(key => !Catalog.ContainsKey(key!)));
+        Assert.DoesNotContain(keys, key => !Catalog.ContainsKey(key!));
     }
 
     /// <summary>
@@ -45,8 +45,8 @@ public class SeedNameKeyTests
             .ToHashSet();
         string[] prefixes = ["cards.types.", "cards.levels.", "cards.levelPlurals."];
 
-        Assert.Empty(Catalog.Keys.Where(k =>
-            prefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal)) && !seeded.Contains(k)));
+        Assert.DoesNotContain(Catalog.Keys, k =>
+            prefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal)) && !seeded.Contains(k));
     }
 
     private static Dictionary<string, string> Load()

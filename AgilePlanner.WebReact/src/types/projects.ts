@@ -55,6 +55,7 @@ export interface ProjectDto {
   enableGantt: boolean;
   /** Test plan documents (test procedures). */
   enableTestPlans: boolean;
+  enableDependencies: boolean;
   /** Names of plugins turned off for this project (system-disabled ones aren't listed). */
   disabledPlugins: string[];
 }
@@ -89,6 +90,7 @@ export interface UpdateProjectDto {
   enforceWipLimits?: boolean | null;
   enableGantt?: boolean | null;
   enableTestPlans?: boolean | null;
+  enableDependencies?: boolean | null;
   /** Plugin names to turn off for this project; omitted = unchanged. */
   disabledPlugins?: string[] | null;
 }

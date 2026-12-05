@@ -728,6 +728,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("SetsOrder")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.ToTable("LinkTypes");
@@ -834,6 +837,9 @@ namespace AgilePlanner.DataAccess.PlannerContext.Migrations
                     b.Property<string>("DisabledPlugins")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<bool>("EnableDependencies")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("EnableEpics")
                         .HasColumnType("boolean");

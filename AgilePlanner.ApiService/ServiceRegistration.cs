@@ -75,6 +75,7 @@ internal static class ServiceRegistration
         services.AddScoped<IChecklistService, ChecklistService>();
         services.AddScoped<IProjectMemberService, ProjectMemberService>();
         services.AddScoped<ICardLinkService, CardLinkService>();
+        services.AddScoped<IDependencyGraphService, Services.Dependencies.DependencyGraphService>();
         services.AddScoped<ILinkTypeService, LinkTypeService>();
         services.AddScoped<IBannerService, BannerService>();
         services.AddScoped<IUserPreferencesService, UserPreferencesService>();

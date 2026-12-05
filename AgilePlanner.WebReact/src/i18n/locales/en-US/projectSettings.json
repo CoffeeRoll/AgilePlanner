@@ -58,6 +58,8 @@
     "ganttHint": "Plan epics and tasks on a drag-and-drop timeline with start and due dates.",
     "testPlans": "Test plans",
     "testPlansHint": "Record test procedures and link them to the requirements and work they verify.",
+    "dependencies": "Dependencies",
+    "dependenciesHint": "See which work waits on which as a graph, checked against the plan, and fix it by linking cards or moving them between sprints.",
     "hardWip": "Enforce WIP limits",
     "hardWipHint": "Block dropping tasks into board columns that are at their limit.",
     "save": "Save features",

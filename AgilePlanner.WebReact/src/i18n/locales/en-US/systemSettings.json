@@ -35,7 +35,11 @@
     "forwardPlaceholder": "e.g. Duplicates",
     "reverse": "Reverse label",
     "reversePlaceholder": "e.g. Is duplicated by",
-    "hint": "Leave the reverse label empty for symmetric relations (like “Relates to”)."
+    "hint": "Leave the reverse label empty for symmetric relations (like “Relates to”).",
+    "setsOrder": "Sets an order",
+    "setsOrderNamed": "{{label}} sets an order",
+    "setsOrderHint": "A type that sets an order means the first card has to finish before the second can start. The dependency graph checks those links against the plan. Name such a type so it reads in that order, as “Blocks” or “Must be done before” do.",
+    "noDirection": "No direction"
   },
   "hierarchy": {
     "intro": "The levels every card type sits on, from work up, and the built-in types. A type on a level holds cards of types on the levels below it. Levels are shared by every project.",

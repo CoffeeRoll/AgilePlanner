@@ -38,7 +38,7 @@ public class SubtasksToChecklistsPostgresTests
             Card(4, CardType.Subtask, parentId: 1, order: 5, deleted: true),
             Card(5, CardType.Subtask, parentId: null, order: 1),
             Card(6, CardType.Task));
-        await db.SaveChangesAsync(Cancel);
+        await PostgresTestDatabase.SaveIntoOlderTablesAsync(db, Cancel);
 
         await migrator.MigrateAsync(cancellationToken: Cancel);
 

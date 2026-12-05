@@ -31,7 +31,33 @@ public class LinkTypesController(ILinkTypeService svc) : PlannerControllerBase
         {
             return Invalid(LinkTypeErrors.ForwardLabelRequired());
         }
+        if (dto.SetsOrder && Services.LinkTypeService.IsSymmetric(dto.ForwardLabel, dto.ReverseLabel))
+        {
+            return Invalid(LinkTypeErrors.SymmetricCannotOrder());
+        }
         return Ok(await svc.AddAsync(dto));
+    }
+
+    /// <summary>
+    /// Turns "Sets an order" on or off. Labels are fixed once a type exists.
+    /// </summary>
+    [HttpPut("{id:long}")]
+    public async Task<IActionResult> Update(long id, UpdateLinkTypeDto dto)
+    {
+        if (!Services.SystemAdmin.IsSystemAdmin(User))
+        {
+            return Forbid();
+        }
+        var type = await svc.GetDtoAsync(id);
+        if (type is null)
+        {
+            return NotFound();
+        }
+        if (dto.SetsOrder && Services.LinkTypeService.IsSymmetric(type.ForwardLabel, type.ReverseLabel))
+        {
+            return Invalid(LinkTypeErrors.SymmetricCannotOrder());
+        }
+        return Ok(await svc.UpdateAsync(id, dto));
     }
 
     [HttpDelete("{id:long}")]
