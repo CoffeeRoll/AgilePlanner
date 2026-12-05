@@ -10,7 +10,6 @@ import {
   CardActions,
   CardContent,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -55,6 +54,7 @@ import { snippet, timeAgo } from "../format";
 import { useListView } from "../hooks/useListView";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "../components/ResponsiveDialog";
 
 type SortKey = PlanSortKey;
 
@@ -639,7 +639,7 @@ function CreatePlanDialog({
   });
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+    <ResponsiveDialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>{t("testPlans.new")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{
@@ -673,6 +673,6 @@ function CreatePlanDialog({
           {t("testPlans.create.submit")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

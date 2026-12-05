@@ -10,7 +10,6 @@ import {
   CardActions,
   CardContent,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -55,6 +54,7 @@ import { snippet, timeAgo } from "../format";
 import { useListView } from "../hooks/useListView";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "../components/ResponsiveDialog";
 
 type SortKey = RequirementSortKey;
 
@@ -404,7 +404,7 @@ function CreateRequirementDialog({
   });
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+    <ResponsiveDialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>{t("requirements.new")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{
@@ -438,7 +438,7 @@ function CreateRequirementDialog({
           {t("requirements.create.submit")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 

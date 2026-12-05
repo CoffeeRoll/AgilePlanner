@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -38,6 +37,7 @@ import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import { formatDate } from "../format";
 import { i18n } from "../i18n";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 const usedBy = (n: number) => (n > 0 ? i18n.t("testPlans.sets.usedBy", { count: n }) : i18n.t("testPlans.sets.unused"));
 
@@ -290,7 +290,7 @@ function SetEditorDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+    <ResponsiveDialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>{set ? t("testPlans.sets.editTitle", { ref: set.refCode }) : t("testPlans.sets.newTitle")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{
@@ -325,6 +325,6 @@ function SetEditorDialog({
           </Button>
         )}
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
