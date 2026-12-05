@@ -42,6 +42,7 @@
     "notEverywhere": "Not on every board in this combined view - only defined on: {{boards}}",
     "onlyOn": "Only on: {{boards}}",
     "state": "State: {{state}}",
+    "position": "{{index}} of {{count}}",
     "wipEnforced": "{{count}} of {{limit}} WIP limit (enforced)",
     "wipAdvisory": "{{count}} of {{limit}} WIP limit (advisory)",
     "moveLeft": "Move left",

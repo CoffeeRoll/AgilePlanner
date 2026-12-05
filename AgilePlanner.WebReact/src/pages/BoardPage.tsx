@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
+import { useIsPhone } from "../hooks/useIsPhone";
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
@@ -78,6 +79,18 @@ import { apiErrorMessage } from "../apiError";
 import ResponsiveDialog from "../components/ResponsiveDialog";
 
 const COL_WIDTH = 280;
+/**
+ * A column's width: fixed on a desktop, and on a phone the width of the board's scroll box (`cqw`,
+ * that box being a size container there), so one column fills the screen and a swipe moves to the
+ * next (Specs/MobileLayout.md D2).
+ */
+const COLUMN_WIDTH = { xs: "100cqw", sm: COL_WIDTH };
+/**
+ * A phone's board is as tall as the screen under the top bar. Capped, it is a scroll box both
+ * ways, so the column headers stick to its top as they do on a desktop; once the page has
+ * scrolled it into view, the board fills the screen.
+ */
+const PHONE_BOARD_HEIGHT = "calc(100dvh - 56px - env(safe-area-inset-top))";
 /** Every card on the board renders at exactly this height so columns stay visually regular.
  * Sized to fit the header row, two full title lines, and the meta row without clipping. */
 const CARD_HEIGHT = 104;
@@ -135,6 +148,7 @@ export default function BoardPage() {
   const projectId = Number(useParams().projectId);
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const isPhone = useIsPhone();
   // The project's own board; a sprint's board is reached through ?sprint= below.
   const { data: boards = [] } = useGetBoardsByProjectQuery(projectId, { skip: !projectId });
   const board = projectBoard(boards);
@@ -623,12 +637,25 @@ export default function BoardPage() {
           {t("board.empty")} {isAdmin ? t("board.emptyAdmin") : t("board.emptyMember")}
         </Typography>
       ) : (
-        <Stack direction="row" spacing={2} sx={{
-          alignItems: "flex-start"
+        // On a phone the off-board cards go under the board rather than beside it, and the board
+        // stretches to the page's width, which its columns take theirs from.
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{
+          alignItems: { xs: "stretch", sm: "flex-start" }
         }}>
         {/* The board is its own scroll container (capped to the viewport) so the column
-            headers can stick to its top while scrolling down. */}
-        <Box sx={{ overflow: "auto", pb: 2, flexGrow: 1, minWidth: 0, maxHeight: { md: "calc(100vh - 180px)" } }}>
+            headers can stick to its top while scrolling down. On a phone it also snaps, one
+            column per screen (Specs/MobileLayout.md D2). */}
+        <Box
+          sx={{
+            overflow: "auto",
+            pb: 2,
+            flexGrow: 1,
+            minWidth: 0,
+            maxHeight: { xs: PHONE_BOARD_HEIGHT, sm: "none", md: "calc(100vh - 180px)" },
+            containerType: { xs: "inline-size", sm: "normal" },
+            scrollSnapType: { xs: "x mandatory", sm: "none" },
+          }}
+        >
           <Box sx={{ display: "inline-block", minWidth: "100%" }}>
             {/* Column headers: sticky vertically, but scroll horizontally with the columns. */}
             <Stack
@@ -636,7 +663,7 @@ export default function BoardPage() {
               spacing={2}
               sx={{ mb: 1, position: "sticky", top: 0, zIndex: 2, bgcolor: "background.default" }}
             >
-              {orderedColumns.map((col) => {
+              {orderedColumns.map((col, index) => {
                 const count = cards.filter((c) => cardColumn(c) === col.id).length;
                 const over = col.wipLimit != null && count > col.wipLimit;
                 // `from` marks any column not defined on every board of the combined view
@@ -651,8 +678,12 @@ export default function BoardPage() {
                     sx={{
                       justifyContent: "space-between",
                       alignItems: "center",
-                      width: COL_WIDTH,
+                      width: COLUMN_WIDTH,
                       flexShrink: 0,
+                      // Only a phone's board snaps, so these do nothing on a desktop. A swipe
+                      // stops at the next column rather than flying past several.
+                      scrollSnapAlign: "start",
+                      scrollSnapStop: "always",
                       px: 1,
                       py: 0.5,
                       borderBottom: 2,
@@ -677,6 +708,12 @@ export default function BoardPage() {
                         }}>
                           {col.name}
                         </Typography>
+                        {/* With one column on screen, where it sits in the flow. */}
+                        {isPhone && (
+                          <Typography variant="caption" sx={{ color: "text.secondary", whiteSpace: "nowrap", flexShrink: 0 }}>
+                            {t("board.column.position", { index: index + 1, count: orderedColumns.length })}
+                          </Typography>
+                        )}
                       </Stack>
                       {from ? (
                         <Tooltip title={formatList(from)}>
@@ -789,7 +826,12 @@ export default function BoardPage() {
                         borderTop: 1,
                         borderColor: "divider",
                         cursor: "pointer",
-                        "&:hover": { bgcolor: "action.hover" }
+                        "&:hover": { bgcolor: "action.hover" },
+                        // On a phone the lane's name stays at the left edge, one screen wide, as
+                        // the columns swipe past under it.
+                        position: { xs: "sticky", sm: "static" },
+                        left: 0,
+                        width: { xs: "100cqw", sm: "auto" },
                       }}>
                       <IconButton size="small" sx={{ p: 0 }} aria-label={laneCollapsed ? t("board.lanes.expand", { lane: lane.name }) : t("board.lanes.collapse", { lane: lane.name })}>
                         {laneCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
@@ -899,7 +941,7 @@ export default function BoardPage() {
                             }
                           }}
                           sx={{
-                            width: COL_WIDTH,
+                            width: COLUMN_WIDTH,
                             flexShrink: 0,
                             p: 1,
                             mb: 1.5,
@@ -1067,7 +1109,7 @@ export default function BoardPage() {
           <Paper
             variant="outlined"
             sx={{
-              width: 260,
+              width: { xs: "auto", sm: 260 },
               flexShrink: 0,
               p: 1.5,
               bgcolor: "board.bucket",
