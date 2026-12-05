@@ -14,6 +14,7 @@ import {
   type BannerDismissals,
 } from "../banners";
 import { prefKeys } from "../prefs";
+import { useIsPhone } from "../hooks/useIsPhone";
 import { readJsonPref, writeJsonPref } from "../storage";
 import { useGetVisibleBannersQuery } from "../store/api";
 import type { BannerDto, BannerSegmentDto } from "../types";
@@ -85,6 +86,12 @@ export default function BannerStrip({
 function BannerRow({ banner, onHide }: { banner: BannerDto; onHide: () => void }) {
   const theme = useTheme();
   const { t } = useTranslation();
+  // On a phone each notice shows one line until it is tapped (Specs/MobileLayout.md D5), so a
+  // long one does not push the page down by a third of the screen. Clamped visually only: the
+  // whole text stays in the page for a screen reader. A desktop shows every line, as before.
+  const isPhone = useIsPhone();
+  const [expanded, setExpanded] = useState(false);
+  const clamped = isPhone && !expanded;
   const background = bannerBackground(banner.backgroundColor, theme.palette.background.paper);
   // An administrator picks the background; nobody picks a foreground for the segments that did
   // not set one. Deriving it means a dark background does not produce dark-on-dark text, which is
@@ -106,7 +113,16 @@ function BannerRow({ banner, onHide }: { banner: BannerDto; onHide: () => void }
         borderColor: "divider",
       }}
     >
-      <Typography variant="body2" sx={{ textAlign: "center" }}>
+      <Typography
+        variant="body2"
+        // A tap on a link in the notice follows the link rather than toggling.
+        onClick={isPhone ? (e) => !(e.target as HTMLElement).closest("a") && setExpanded((x) => !x) : undefined}
+        sx={{
+          textAlign: "center",
+          ...(clamped ? { display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", overflow: "hidden" } : {}),
+          ...(isPhone ? { cursor: "pointer" } : {}),
+        }}
+      >
         {banner.projectKey && (
           // Says plainly that this notice is one project's, not the deployment's. Inline rather
           // than pinned to an edge so it travels with the centred text instead of sitting alone
