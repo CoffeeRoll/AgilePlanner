@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import {
   Alert,
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -14,6 +13,7 @@ import { useUpdateSprintMutation } from "../store/api";
 import type { SprintDto } from "../types";
 import { addDays, toIso } from "./timeline/dates";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 // The reader's calendar day, not UTC's: toISOString() alone is already tomorrow by evening in the US.
 const todayIso = () => toIso(new Date()).slice(0, 10);
@@ -77,7 +77,7 @@ export default function EditSprintDialog({ sprint, activationNote, requireDates 
   };
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>{requireDates ? t("planning.edit.titleSprint") : t("planning.edit.titleBoard")}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2} sx={{
@@ -124,6 +124,6 @@ export default function EditSprintDialog({ sprint, activationNote, requireDates 
           {saving ? t("planning.edit.saving") : t("common.save")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

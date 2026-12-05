@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography } from "@mui/material";
+import { Button, DialogActions, DialogContent, DialogTitle, TextField, Typography } from "@mui/material";
+import ResponsiveDialog from "../ResponsiveDialog";
 
 /**
  * Names a new sprint from the dependency graph. Like one added on the planning page, it starts
@@ -24,7 +25,7 @@ export default function NewSprintDialog({
     if (name.trim() && !busy) onCreate(name.trim());
   };
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle>{t("dependencies.newSprint.title")}</DialogTitle>
       <DialogContent>
         <TextField
@@ -49,6 +50,6 @@ export default function NewSprintDialog({
           {t("dependencies.newSprint.create")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

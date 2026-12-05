@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from "@mui/material";
+import { Button, DialogActions, DialogContent, DialogTitle, TextField } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { useUpdateColumnMutation } from "../../store/api";
 import type { BoardColumnDto } from "../../types";
+import ResponsiveDialog from "../ResponsiveDialog";
 
 /**
  * View/set/clear a board column's WIP limit. Self-contained: owns the input state and the
@@ -36,7 +37,7 @@ export default function WipLimitDialog({
   };
 
   return (
-    <Dialog open={column != null} onClose={onClose} fullWidth maxWidth="xs">
+    <ResponsiveDialog open={column != null} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle>{t("board.wip.title", { column: column?.name })}</DialogTitle>
       <DialogContent>
         <TextField
@@ -70,6 +71,6 @@ export default function WipLimitDialog({
           {t("common.save")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

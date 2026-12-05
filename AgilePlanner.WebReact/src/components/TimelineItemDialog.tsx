@@ -5,7 +5,6 @@ import {
   Alert,
   Box,
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -27,6 +26,7 @@ import type { CardDto, CardType } from "../types";
 import { canParent } from "../hierarchy";
 import { seededName } from "../labels";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 /**
  * A lightweight editor for timeline-native items: a program's own containers and markers, and
@@ -137,7 +137,7 @@ export default function TimelineItemDialog({
   const typeName = typeDef ? seededName(typeDef.name, typeDef.nameKey) : card?.typeName ?? "";
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
         {isCreate ? t("timeline.item.newItem", { type: typeName }) : card?.title}
         {!isCreate && (
@@ -248,6 +248,6 @@ export default function TimelineItemDialog({
           </Button>
         )}
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

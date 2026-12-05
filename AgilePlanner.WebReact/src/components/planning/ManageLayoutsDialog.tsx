@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -30,6 +29,7 @@ import {
   useUpdatePlanningLayoutMutation,
 } from "../../store/api";
 import type { PlanningLayoutDto } from "../../types";
+import ResponsiveDialog from "../ResponsiveDialog";
 
 /**
  * Renames, reorders, deletes and shares the layouts a user can change (Specs/PlanningLayouts.md,
@@ -154,7 +154,7 @@ export default function ManageLayoutsDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>{t("planning.layouts.manage.title")}</DialogTitle>
       <DialogContent dividers>
         {layouts.length === 0 && (
@@ -176,6 +176,6 @@ export default function ManageLayoutsDialog({
       <DialogActions>
         <Button onClick={onClose}>{t("planning.layouts.manage.done")}</Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

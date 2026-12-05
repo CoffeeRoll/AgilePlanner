@@ -7,7 +7,6 @@ import {
 
   Button,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -74,6 +73,7 @@ import { formatList } from "../format";
 import { i18n } from "../i18n";
 import { useTranslation } from "react-i18next";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "../components/ResponsiveDialog";
 
 const COL_WIDTH = 280;
 /** Every card on the board renders at exactly this height so columns stay visually regular.
@@ -1119,7 +1119,7 @@ export default function BoardPage() {
       {cardMenu}
 
       {/* Add column dialog */}
-      <Dialog open={colDialog} onClose={() => setColDialog(false)} fullWidth maxWidth="xs">
+      <ResponsiveDialog open={colDialog} onClose={() => setColDialog(false)} fullWidth maxWidth="xs">
         <DialogTitle>{t("board.addColumn.title")}</DialogTitle>
         <DialogContent>
           <TextField
@@ -1175,7 +1175,7 @@ export default function BoardPage() {
             {t("common.add")}
           </Button>
         </DialogActions>
-      </Dialog>
+      </ResponsiveDialog>
 
       {/* WIP-limit dialog: view/set/clear a column's limit. */}
       {wipCol && (
@@ -1183,7 +1183,7 @@ export default function BoardPage() {
       )}
 
       {/* Add swimlane dialog */}
-      <Dialog open={laneDialog} onClose={() => setLaneDialog(false)} fullWidth maxWidth="xs">
+      <ResponsiveDialog open={laneDialog} onClose={() => setLaneDialog(false)} fullWidth maxWidth="xs">
         <DialogTitle>{t("board.addSwimlane.title")}</DialogTitle>
         <DialogContent>
           <TextField
@@ -1215,7 +1215,7 @@ export default function BoardPage() {
             {t("common.add")}
           </Button>
         </DialogActions>
-      </Dialog>
+      </ResponsiveDialog>
     </Box>
   );
 }
