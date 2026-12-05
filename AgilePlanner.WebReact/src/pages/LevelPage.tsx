@@ -137,7 +137,7 @@ export default function LevelPage() {
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [sort, setSort] = useState<EpicSortKey>("due");
   const [descending, setDescending] = useState(false);
-  const { view, setViewMode } = useListView("epics");
+  const { view, setViewMode, choosable } = useListView("epics");
 
   const chooseSort = (key: EpicSortKey) => {
     setSort(key);
@@ -312,24 +312,26 @@ export default function LevelPage() {
               <MenuItem value="updated">{t("epics.sort.updated")}</MenuItem>
             </TextField>
             <Box sx={{ flexGrow: 1 }} />
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              value={view}
-              onChange={(_, v) => v && setViewMode(v)}
-              aria-label={t("epics.view.label")}
-            >
-              <ToggleButton value="table" aria-label={t("epics.view.table")}>
-                <Tooltip title={t("epics.view.table")}>
-                  <ViewListIcon fontSize="small" />
-                </Tooltip>
-              </ToggleButton>
-              <ToggleButton value="cards" aria-label={t("epics.view.cards")}>
-                <Tooltip title={t("epics.view.cards")}>
-                  <ViewModuleIcon fontSize="small" />
-                </Tooltip>
-              </ToggleButton>
-            </ToggleButtonGroup>
+            {choosable && (
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={view}
+                onChange={(_, v) => v && setViewMode(v)}
+                aria-label={t("epics.view.label")}
+              >
+                <ToggleButton value="table" aria-label={t("epics.view.table")}>
+                  <Tooltip title={t("epics.view.table")}>
+                    <ViewListIcon fontSize="small" />
+                  </Tooltip>
+                </ToggleButton>
+                <ToggleButton value="cards" aria-label={t("epics.view.cards")}>
+                  <Tooltip title={t("epics.view.cards")}>
+                    <ViewModuleIcon fontSize="small" />
+                  </Tooltip>
+                </ToggleButton>
+              </ToggleButtonGroup>
+            )}
           </Stack>
 
           {/* Health strip - clickable quick-filters. */}

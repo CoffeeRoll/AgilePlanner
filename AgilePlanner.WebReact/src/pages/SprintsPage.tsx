@@ -74,7 +74,7 @@ export default function SprintsPage() {
   const [endingThisMonth, setEndingThisMonth] = useState(false);
   const [sort, setSort] = useState<SprintSortKey>("start");
   const [descending, setDescending] = useState(true);
-  const { view, setViewMode } = useListView("sprints");
+  const { view, setViewMode, choosable } = useListView("sprints");
 
   const chooseSort = (key: SprintSortKey) => {
     setSort(key);
@@ -215,24 +215,26 @@ export default function SprintsPage() {
               <MenuItem value="items">{t("sprints.sort.items")}</MenuItem>
             </TextField>
             <Box sx={{ flexGrow: 1 }} />
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              value={view}
-              onChange={(_, v) => v && setViewMode(v)}
-              aria-label={t("sprints.view.label")}
-            >
-              <ToggleButton value="table" aria-label={t("sprints.view.table")}>
-                <Tooltip title={t("sprints.view.table")}>
-                  <ViewListIcon fontSize="small" />
-                </Tooltip>
-              </ToggleButton>
-              <ToggleButton value="cards" aria-label={t("sprints.view.cards")}>
-                <Tooltip title={t("sprints.view.cards")}>
-                  <ViewModuleIcon fontSize="small" />
-                </Tooltip>
-              </ToggleButton>
-            </ToggleButtonGroup>
+            {choosable && (
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={view}
+                onChange={(_, v) => v && setViewMode(v)}
+                aria-label={t("sprints.view.label")}
+              >
+                <ToggleButton value="table" aria-label={t("sprints.view.table")}>
+                  <Tooltip title={t("sprints.view.table")}>
+                    <ViewListIcon fontSize="small" />
+                  </Tooltip>
+                </ToggleButton>
+                <ToggleButton value="cards" aria-label={t("sprints.view.cards")}>
+                  <Tooltip title={t("sprints.view.cards")}>
+                    <ViewModuleIcon fontSize="small" />
+                  </Tooltip>
+                </ToggleButton>
+              </ToggleButtonGroup>
+            )}
           </Stack>
 
           {/* Health strip - clickable quick-filters. */}
