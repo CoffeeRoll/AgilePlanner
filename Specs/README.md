@@ -64,7 +64,7 @@ The contract a third party integrates against. Start with PluginSdk, then Plugin
 | [PlanningPoker](PlanningPoker.md) | Implemented | Estimation sessions. Ships as a plugin. |
 | [PipelineEditor](PipelineEditor.md) | Implemented | The visual pipeline editor. Ships with the Jenkins plugin. |
 | [QuickAdd](QuickAdd.md) | Partial | One dialog that creates any type into any bucket, replacing the per-project default type. |
-| [MobileLayout](MobileLayout.md) | Design | Making the installed PWA usable on a phone. |
+| [MobileLayout](MobileLayout.md) | Partial | Making the installed PWA usable on a phone: capture, a shell that fits, moving work without dragging, and what phones deliberately do not get. |
 | [DataView](DataView.md) | Design | One component for the four browse pages: filter bar, sort, table and cards. |
 | [Internationalization](Internationalization.md) | Implemented | The locale mechanism, with en-US as the only locale, and what a second locale or a localized plugin would take. |
 | [AdvancedSearch](AdvancedSearch.md) | Partial | Searching work items by any field, plugin fields included: a qualifier syntax and a builder over one server-side filter. |
