@@ -32,6 +32,8 @@
   "search": {
     "placeholder": "Search cards… (title or AGP-42)",
     "noMatches": "No matches.",
+    "open": "Search",
+    "close": "Close search",
     "allResults": "All results…"
   },
   "banner": {

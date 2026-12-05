@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
+import { useIsPhone } from "../hooks/useIsPhone";
 import {
   Alert,
   AppBar,
@@ -24,6 +25,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ManageSearchIcon from "@mui/icons-material/ManageSearch";
+import SearchIcon from "@mui/icons-material/Search";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
@@ -53,6 +55,7 @@ import { labelOf, pluginNavItems } from "../plugin-registry";
 import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
 import QuickSearch from "./QuickSearch";
+import PhoneSearchBar from "./PhoneSearchBar";
 import BannerStrip from "./BannerStrip";
 import PartnerAppsMenu from "./PartnerAppsMenu";
 import CaptureButton from "./CaptureButton";
@@ -80,56 +83,75 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       return next;
     });
   const drawerWidth = collapsed ? DRAWER_WIDTH_COLLAPSED : DRAWER_WIDTH;
+  // On a phone the search is an icon that opens across the whole bar (Specs/MobileLayout.md D5).
+  const isPhone = useIsPhone();
+  const [phoneSearch, setPhoneSearch] = useState(false);
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
       {/* Persistent top bar: navigation trigger (mobile), brand, quick search, account menu. */}
       <AppBar position="fixed" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
         <Toolbar sx={{ gap: 1 }}>
-          <IconButton
-            color="inherit"
-            edge="start"
-            onClick={() => setMobileOpen(true)}
-            aria-label={t("shell.openNavigation")}
-            sx={{ display: { md: "none" } }}
-          >
-            <MenuIcon />
-          </IconButton>
-          {/* Other apps this deployment is wired to. Renders nothing until a system
-              administrator has configured some. */}
-          <PartnerAppsMenu />
-          <Stack
-            direction="row"
-            spacing={1}
-            component={RouterLink}
-            to="/"
-            sx={{
-              alignItems: "center",
-              color: "inherit",
-              textDecoration: "none",
-              flexShrink: 0,
-              mr: 1
-            }}>
-            <ViewKanbanIcon />
-            <Typography
-              variant="h6"
-              sx={{
-                fontWeight: 600,
-                display: { xs: "none", sm: "block" }
-              }}>
-              {t("common.productName")}
-            </Typography>
-          </Stack>
-          <Box sx={{ flexGrow: 1 }} />
-          <QuickSearch />
-          <Tooltip title={t("shell.advancedSearch")}>
-            <IconButton color="inherit" component={RouterLink} to="/search" aria-label={t("shell.advancedSearch")}>
-              <ManageSearchIcon />
-            </IconButton>
-          </Tooltip>
-          <Box sx={{ flexGrow: 1 }} />
-          <SystemSettingsButton />
-          <UserMenu />
+          {isPhone && phoneSearch ? (
+            <PhoneSearchBar onClose={() => setPhoneSearch(false)} />
+          ) : (
+            <>
+              <IconButton
+                color="inherit"
+                edge="start"
+                onClick={() => setMobileOpen(true)}
+                aria-label={t("shell.openNavigation")}
+                sx={{ display: { md: "none" } }}
+              >
+                <MenuIcon />
+              </IconButton>
+              {/* Other apps this deployment is wired to. Renders nothing until a system
+                  administrator has configured some. */}
+              <PartnerAppsMenu />
+              <Stack
+                direction="row"
+                spacing={1}
+                component={RouterLink}
+                to="/"
+                sx={{
+                  alignItems: "center",
+                  color: "inherit",
+                  textDecoration: "none",
+                  flexShrink: 0,
+                  mr: 1
+                }}>
+                <ViewKanbanIcon />
+                <Typography
+                  variant="h6"
+                  sx={{
+                    fontWeight: 600,
+                    display: { xs: "none", sm: "block" }
+                  }}>
+                  {t("common.productName")}
+                </Typography>
+              </Stack>
+              <Box sx={{ flexGrow: 1 }} />
+              {isPhone ? (
+                <IconButton color="inherit" aria-label={t("shell.search.open")} onClick={() => setPhoneSearch(true)}>
+                  <SearchIcon />
+                </IconButton>
+              ) : (
+                <>
+                  <QuickSearch />
+                  <Tooltip title={t("shell.advancedSearch")}>
+                    <IconButton color="inherit" component={RouterLink} to="/search" aria-label={t("shell.advancedSearch")}>
+                      <ManageSearchIcon />
+                    </IconButton>
+                  </Tooltip>
+                </>
+              )}
+              {/* On a phone the search icon joins the buttons on the right rather than sitting
+                  centred between two spacers. */}
+              {!isPhone && <Box sx={{ flexGrow: 1 }} />}
+              <SystemSettingsButton />
+              <UserMenu />
+            </>
+          )}
         </Toolbar>
         {/* Directly below the navigation bar and spanning the full width, because it is
             inside the bar rather than beside the content. */}
