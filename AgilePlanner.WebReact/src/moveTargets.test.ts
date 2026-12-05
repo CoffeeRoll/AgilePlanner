@@ -137,7 +137,7 @@ describe("parentTargets", () => {
   const storySet = card(12, STORY_SET);
   const containers = [epic, feature, otherFeature, storySet];
   const levelTitle = (rank: number) => ({ 1: "Features", 2: "Epics" })[rank] ?? String(rank);
-  const out = (level: string) => `No ${level}`;
+  const out = (rank: number) => `No ${({ 1: "Feature", 2: "Epic" })[rank]}`;
 
   it("groups the containers a card may join by level, highest first", () => {
     const groups = parentTargets(card(1, TASK), containers, typeOf, levelTitle, out);
@@ -161,7 +161,7 @@ describe("parentTargets", () => {
   it("marks the card's container and leads its level with the way out", () => {
     const groups = parentTargets(card(1, TASK, { parentId: 11 }), containers, typeOf, levelTitle, out);
     const features = groups.find((g) => g.title === "Features")!;
-    expect(features.targets[0]).toMatchObject({ label: "No Features", destination: { kind: "parent", parentId: null } });
+    expect(features.targets[0]).toMatchObject({ label: "No Feature", destination: { kind: "parent", parentId: null } });
     expect(current(features.targets)).toEqual(["Feature 11"]);
   });
 

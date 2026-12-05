@@ -81,15 +81,15 @@ export function sprintTargets(
 /**
  * The containers a card may go in, by the rule the server applies (`canParent`), one group per
  * level from the highest down, each in the order given. When the card is in one of the containers
- * given, "out of it" leads that container's level. A parent that is not among them, in a program
- * above, is left to where it is managed.
+ * given, "out of it" leads that container's level, labelled by `outLabel` for that level's rank. A
+ * parent that is not among them, in a program above, is left to where it is managed.
  */
 export function parentTargets(
   card: CardDto,
   containers: readonly CardDto[],
   typeOf: (c: CardDto) => CardTypeDefinitionDto | undefined,
   levelTitle: (rank: number) => string,
-  outLabel: (levelTitle: string) => string,
+  outLabel: (rank: number) => string,
 ): MoveGroup[] {
   const child = typeOf(card);
   if (!child) return [];
@@ -118,7 +118,7 @@ export function parentTargets(
     const rank = holder.levelRank ?? 0;
     const out: MoveTarget = {
       destination: { kind: "parent", parentId: null },
-      label: outLabel(levelTitle(rank)),
+      label: outLabel(rank),
       current: false,
       full: false,
     };

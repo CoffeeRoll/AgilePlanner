@@ -23,6 +23,7 @@ import {
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
 import {
   useActivateSprintMutation,
+  useAssignCardParentMutation,
   useAssignCardSprintMutation,
   useCompleteSprintMutation,
   useCreateSprintMutation,
@@ -66,7 +67,8 @@ import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
 import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
 import { BACKLOG, offeredTypes, type Destination } from "../quickAdd";
-import { levelPlural } from "../labels";
+import { levelPlural, seededName } from "../labels";
+import { parentTargets, sprintTargets, type MoveGroup } from "../moveTargets";
 import { useTranslation } from "react-i18next";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
@@ -92,6 +94,7 @@ export default function ProjectDetailPage() {
   const { data: boards = [] } = useGetBoardsByProjectQuery(projectId);
 
   const [assignCardSprint] = useAssignCardSprintMutation();
+  const [assignCardParent] = useAssignCardParentMutation();
   const [activateSprint] = useActivateSprintMutation();
   const [completeSprint, { isLoading: completingBusy }] = useCompleteSprintMutation();
 
@@ -279,10 +282,55 @@ export default function ProjectDetailPage() {
 
   const fail = (e: unknown) => setError(apiErrorMessage(e));
 
+  // "Move to..." on a phone: wherever a drop on the layout's columns could send the card, made the
+  // way that drop makes it.
+  const shows = (kind: "backlog" | "sprints") => columns.some((c) => c.kind === kind);
+  const shownLevels = features.epics
+    ? projectLevels.filter((l) => columns.some((c) => c.kind === "level" && c.levelId === l.id))
+    : [];
+  const typeOf = (c: CardDto) => cardTypes.find((ct) => ct.type === c.type);
+  const moveTargets = (card: CardDto): MoveGroup[] => {
+    // The backlog, then the sprints.
+    const [backlog, ...inSprints] = sprintTargets(card, planningSprints, t("planning.panels.backlog"));
+    const levelAt = (rank: number) => shownLevels.find((l) => l.rank === rank);
+    const containers = projectCards.filter(
+      (c) => typeOf(c)?.kind === "Container" && shownLevels.some((l) => l.rank === c.levelRank),
+    );
+    return [
+      { title: "", targets: shows("backlog") && backlog ? [backlog] : [] },
+      {
+        title: usesSprints ? t("planning.panels.sprints") : t("planning.panels.boards"),
+        targets: shows("sprints") ? inSprints : [],
+      },
+      ...parentTargets(
+        card,
+        containers,
+        typeOf,
+        (rank) => {
+          const level = levelAt(rank);
+          return level ? levelPlural(level) : "";
+        },
+        (rank) => {
+          const level = levelAt(rank);
+          return t("planning.noContainer.label", { level: level ? seededName(level.name, level.nameKey) : "" });
+        },
+      ),
+    ];
+  };
+
   const { openMenu: openCardMenu, menu: cardMenu } = useCardFlagMenu({
     canEdit,
     onOpen: setSelected,
     onError: fail,
+    move: {
+      targets: moveTargets,
+      onMove: (card, destination) => {
+        if (destination.kind === "sprint") assignCardTo(card, destination.sprintId);
+        else if (destination.kind === "parent") {
+          assignCardParent({ id: card.id, parentId: destination.parentId }).unwrap().catch(fail);
+        }
+      },
+    },
   });
 
   const addSprint = () => {
@@ -318,7 +366,10 @@ export default function ProjectDetailPage() {
   const assignTo = (sprintId: number | null) => {
     const card = dragged;
     setDragged(null);
-    if (!card) return;
+    if (card) assignCardTo(card, sprintId);
+  };
+  // What a drop on the backlog or a sprint does, and what "Move to..." there does on a phone.
+  const assignCardTo = (card: CardDto, sprintId: number | null) => {
     if (card.canContainChildren) {
       if (card.plannable) setPlanning({ container: card, sprintId });
       return;
