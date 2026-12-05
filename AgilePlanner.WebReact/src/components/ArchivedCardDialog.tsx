@@ -1,7 +1,6 @@
 import {
   Box,
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -20,6 +19,7 @@ import CardTypeChip from "./CardTypeChip";
 import MarkdownView from "./MarkdownView";
 import UserAvatar from "./UserAvatar";
 import { formatDate } from "../format";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 interface Props {
   card: CardDto;
@@ -39,7 +39,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
   const { t } = useTranslation();
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
         <Stack direction="row" spacing={1} sx={{
           alignItems: "center"
@@ -140,7 +140,7 @@ export default function ArchivedCardDialog({ card, cloning, onClone, onClose }: 
           </Button>
         )}
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 

@@ -1,7 +1,6 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -16,6 +15,7 @@ import LaunchIcon from "@mui/icons-material/Launch";
 import { useTranslation } from "react-i18next";
 import { useFlagCardMutation, useLazyGetCardQuery } from "../store/api";
 import type { CardDto } from "../types";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 /** Just the fields the flag/blocked menu needs - so it can also be rebuilt from a row's
  * data attributes when the card object isn't in hand (repositioning while the menu is open). */
@@ -153,7 +153,7 @@ export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
       </Menu>
 
       {blocking && (
-        <Dialog open onClose={() => setBlocking(null)} fullWidth maxWidth="xs">
+        <ResponsiveDialog open onClose={() => setBlocking(null)} fullWidth maxWidth="xs">
           <DialogTitle>{t("cards.flagMenu.blockTitle", { title: blocking.card.title })}</DialogTitle>
           <DialogContent>
             <TextField
@@ -173,7 +173,7 @@ export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
               {t("cards.flagMenu.confirmBlock")}
             </Button>
           </DialogActions>
-        </Dialog>
+        </ResponsiveDialog>
       )}
     </>
   );

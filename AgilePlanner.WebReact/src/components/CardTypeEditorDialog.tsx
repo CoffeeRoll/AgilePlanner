@@ -3,7 +3,6 @@ import {
   Autocomplete,
   Box,
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -17,6 +16,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { CardTypeDefinitionDto, HierarchyLevelDto, UpsertCardTypeDto } from "../types";
 import { seededName } from "../labels";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 type Scope = "Project" | "Program" | "Both";
 
@@ -97,7 +97,7 @@ export default function CardTypeEditorDialog({ type, types, levels, onSave, onCl
   };
 
   return (
-    <Dialog open onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
       <DialogTitle>{editing ? t("projectSettings.cardTypes.editor.editTitle", { name }) : t("projectSettings.cardTypes.editor.createTitle")}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
@@ -182,6 +182,6 @@ export default function CardTypeEditorDialog({ type, types, levels, onSave, onCl
           {t("common.save")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

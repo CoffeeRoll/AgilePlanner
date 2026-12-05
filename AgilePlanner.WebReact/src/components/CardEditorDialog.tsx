@@ -19,7 +19,6 @@ import {
   Button,
   Checkbox,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -88,6 +87,7 @@ import { formatMinutes, parseDuration } from "../time";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import { formatDate } from "../format";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 
 /** The workflow state that means complete - stamping CompletedAt and driving reports. */
@@ -317,9 +317,9 @@ function Shell({ embedded, onClose, children }: { embedded: boolean; onClose: ()
       {children}
     </Paper>
   ) : (
-    <Dialog open onClose={onClose} fullWidth maxWidth="md">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="md">
       {children}
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 
@@ -1342,7 +1342,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       </ConfirmDeleteDialog>
 
       {/* Discard-unsaved-changes confirmation */}
-      <Dialog open={pendingNav != null} onClose={() => setPendingNav(null)} maxWidth="xs" fullWidth>
+      <ResponsiveDialog open={pendingNav != null} onClose={() => setPendingNav(null)} maxWidth="xs" fullWidth>
         <DialogTitle>{t("cards.editor.discardTitle")}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{
@@ -1365,7 +1365,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             {t("cards.editor.discard")}
           </Button>
         </DialogActions>
-      </Dialog>
+      </ResponsiveDialog>
 
     </Shell>
   );

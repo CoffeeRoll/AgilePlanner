@@ -5,7 +5,6 @@ import {
   Button,
   Checkbox,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -40,7 +39,7 @@ import {
 import { readPref, writePref } from "../storage";
 import { useTranslation } from "react-i18next";
 import { apiErrorMessage } from "../apiError";
-import { useIsPhone } from "../hooks/useIsPhone";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 function readLastType(projectId: number): number | null {
   try {
@@ -89,11 +88,11 @@ export interface QuickAddProps {
 export default function QuickAddDialog(props: QuickAddProps) {
   const { open, onClose, destination } = props;
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open={open} onClose={onClose} fullWidth maxWidth="sm">
       {/* Keyed remount rather than an effect that resets state on open: each "+" gets a form whose
           initial state is already correct, so there is no render showing the previous one. */}
       {open && <QuickAddForm key={destinationKey(destination)} {...props} />}
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 
@@ -129,7 +128,6 @@ export interface CaptureProps {
  * opened from.
  */
 export function CaptureDialog({ projectId: initialProjectId, open, onClose, onOpenCard }: CaptureProps) {
-  const isPhone = useIsPhone();
   const { data: projects = [] } = useGetProjectsQuery(undefined, { skip: !open });
   const editable = useMemo(() => captureProjects(projects), [projects]);
   // Another project picked in the form, until it closes; each opening starts from the caller's.
@@ -140,7 +138,7 @@ export function CaptureDialog({ projectId: initialProjectId, open, onClose, onOp
     onClose();
   };
   return (
-    <Dialog open={open} onClose={close} fullWidth maxWidth="sm" fullScreen={isPhone}>
+    <ResponsiveDialog open={open} onClose={close} fullWidth maxWidth="sm">
       {open && project && (
         <QuickAddForm
           projectId={project.id}
@@ -152,7 +150,7 @@ export function CaptureDialog({ projectId: initialProjectId, open, onClose, onOp
           capture={{ projects: editable, onProject: setChosen }}
         />
       )}
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 
