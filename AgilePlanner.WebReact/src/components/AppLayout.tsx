@@ -213,6 +213,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           pl: { xs: "calc(12px + env(safe-area-inset-left))", sm: "calc(24px + env(safe-area-inset-left))" },
           pr: { xs: "calc(12px + env(safe-area-inset-right))", sm: "calc(24px + env(safe-area-inset-right))" },
           width: { md: `calc(100% - ${drawerWidth}px)` },
+          // A flex item grows to its widest content unless something caps it. The width above caps
+          // it on a desktop, so a board scrolls inside its own box there. A phone has no width
+          // here, so without this the board widened the page, and the browser's layout viewport
+          // with it, and a full-screen dialog came out as wide as the board.
+          minWidth: { xs: 0, sm: "auto" },
           transition: (t) => t.transitions.create("width", { duration: t.transitions.duration.shorter }),
         }}
       >
