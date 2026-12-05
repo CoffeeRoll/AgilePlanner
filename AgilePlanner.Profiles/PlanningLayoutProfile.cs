@@ -1,7 +1,6 @@
 using AgilePlanner.DataAccess.PlannerContext.Entities.Planner;
 using AgilePlanner.Dtos.Planner;
 using AutoMapper;
-using System.Linq;
 
 namespace AgilePlanner.Profiles
 {

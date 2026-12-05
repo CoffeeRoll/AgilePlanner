@@ -1,5 +1,4 @@
 using System.Threading.Tasks;
-using AgilePlanner.Dtos.Planner;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
