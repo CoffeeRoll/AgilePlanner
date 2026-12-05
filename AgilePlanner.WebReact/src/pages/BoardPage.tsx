@@ -56,7 +56,7 @@ import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { BACKLOG, type Destination } from "../quickAdd";
 import { prefKeys } from "../prefs";
-import CardEditorDialog from "../components/CardEditorDialog";
+import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import QuickAddDialog from "../components/QuickAddDialog";
 import Expandable from "../components/Expandable";
 import WipLimitDialog from "../components/board/WipLimitDialog";
@@ -1109,7 +1109,7 @@ export default function BoardPage() {
         }}
       />
 
-      <CardEditorDialog
+      <ResponsiveCardEditor
         card={selected}
         onClose={() => setSelected(null)}
         readOnly={!canEdit}

@@ -71,7 +71,7 @@ import { useTranslation } from "react-i18next";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
-import CardEditorDialog from "../components/CardEditorDialog";
+import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import QuickAddDialog from "../components/QuickAddDialog";
 import BacklogBucket from "../components/planning/BacklogBucket";
 import SprintBucket from "../components/planning/SprintBucket";
@@ -717,7 +717,7 @@ export default function ProjectDetailPage() {
         />
       )}
 
-      <CardEditorDialog
+      <ResponsiveCardEditor
         card={selected}
         readOnly={!canEdit}
         onClose={() => setSelected(null)}

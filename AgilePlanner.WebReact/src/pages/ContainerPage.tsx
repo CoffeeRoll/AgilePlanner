@@ -21,7 +21,7 @@ import { inContainerOn } from "../projectLevels";
 import { cardColor, readableText } from "../cardColors";
 import { apiErrorMessage } from "../apiError";
 import { completedAmount, type Measure } from "../reports";
-import CardEditorDialog from "../components/CardEditorDialog";
+import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import MeasureToggle from "../components/MeasureToggle";
 import UserAvatar from "../components/UserAvatar";
 import CardTypeChip from "../components/CardTypeChip";
@@ -377,7 +377,7 @@ export default function ContainerPage() {
 
       {menu}
 
-      <CardEditorDialog card={selected} readOnly={!canEdit} onClose={() => setSelected(null)} />
+      <ResponsiveCardEditor card={selected} readOnly={!canEdit} onClose={() => setSelected(null)} />
     </Box>
   );
 }

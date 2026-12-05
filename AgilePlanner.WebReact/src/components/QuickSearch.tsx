@@ -19,7 +19,7 @@ import type { CardDto } from "../types";
 import { cardRef } from "../labels";
 import CardTypeChip from "./CardTypeChip";
 import { useDebounced } from "../hooks/useDebounced";
-import CardEditorDialog from "./CardEditorDialog";
+import ResponsiveCardEditor from "./ResponsiveCardEditor";
 
 /**
  * The top-bar quick search: a cross-project typeahead over title and card ref ("AGILE-123").
@@ -156,7 +156,7 @@ export default function QuickSearch({
         </Popper>
 
         {/* The card opens over the search, so the search waits for it to close before it is done. */}
-        <CardEditorDialog
+        <ResponsiveCardEditor
           card={selected}
           onClose={() => {
             setSelected(null);

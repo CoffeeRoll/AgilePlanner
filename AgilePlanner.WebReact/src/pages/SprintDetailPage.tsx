@@ -30,7 +30,7 @@ import { ProjectRole, SprintStatus, type CardDto, type SprintDto } from "../type
 import { canEditProject } from "../permissions";
 import { apiErrorMessage } from "../apiError";
 import { completedAmount, sprintTotal, type Measure } from "../reports";
-import CardEditorDialog from "../components/CardEditorDialog";
+import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import MeasureToggle from "../components/MeasureToggle";
 import UserAvatar from "../components/UserAvatar";
 import WorkItemBrowser from "../components/WorkItemBrowser";
@@ -358,7 +358,7 @@ export default function SprintDetailPage() {
         context={{ projectId, sprintId, canEdit: canAct }}
       />
 
-      <CardEditorDialog card={selected} onClose={() => setSelected(null)} readOnly={!canAct} />
+      <ResponsiveCardEditor card={selected} onClose={() => setSelected(null)} readOnly={!canAct} />
     </Box>
   );
 }

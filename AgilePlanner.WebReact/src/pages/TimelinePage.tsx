@@ -32,7 +32,7 @@ import { offeredTypes } from "../quickAdd";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
-import CardEditorDialog from "../components/CardEditorDialog";
+import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import TimelineItemDialog from "../components/TimelineItemDialog";
 import AssignEpicsDialog from "../components/AssignEpicsDialog";
 import TimelineChart, { type TimelineGroup, type TimelineItem } from "../components/timeline/TimelineChart";
@@ -219,7 +219,7 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
         onOpen={(it) => setSelected(cards.find((c) => c.id === it.id) ?? null)}
       />
 
-      <CardEditorDialog card={selected} readOnly={!canEdit} onClose={() => setSelected(null)} />
+      <ResponsiveCardEditor card={selected} readOnly={!canEdit} onClose={() => setSelected(null)} />
 
       {creatingMilestone && markerType && (
         <TimelineItemDialog
@@ -373,7 +373,7 @@ function ProgramTimeline({ project }: { project: ProjectDto }) {
           onClose={() => setSelected(null)}
         />
       ) : (
-        <CardEditorDialog card={selected} onClose={() => setSelected(null)} />
+        <ResponsiveCardEditor card={selected} onClose={() => setSelected(null)} />
       )}
 
       {creating != null && (

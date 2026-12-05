@@ -81,7 +81,7 @@ import { readPref, writePref } from "../storage";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useIsPhone } from "../hooks/useIsPhone";
 import { i18n } from "../i18n";
-import CardEditorDialog from "../components/CardEditorDialog";
+import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import CardNode from "../components/dependencies/CardNode";
 import LaneNode from "../components/dependencies/LaneNode";
 import LinkEdge from "../components/dependencies/LinkEdge";
@@ -1095,7 +1095,7 @@ function DependenciesView() {
           onClose={() => setNewSprintOpen(false)}
         />
       )}
-      <CardEditorDialog card={openCardId != null ? (openCard ?? null) : null} readOnly={!canEditHere} onClose={() => setOpenCardId(null)} />
+      <ResponsiveCardEditor card={openCardId != null ? (openCard ?? null) : null} readOnly={!canEditHere} onClose={() => setOpenCardId(null)} />
       <Snackbar
         open={!!notice}
         autoHideDuration={notice?.undo ? 8000 : 4000}
