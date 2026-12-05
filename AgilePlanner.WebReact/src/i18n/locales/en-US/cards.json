@@ -48,6 +48,9 @@
   },
   "quickAdd": {
     "title": "Add an item",
+    "captureTitle": "Add to the backlog",
+    "project": "Project",
+    "captureNote": "It goes to the backlog tagged {{tag}}, to be sorted later.",
     "type": "Type",
     "noTypes": "This project has no card types to create.",
     "titleLabel": "Title",
