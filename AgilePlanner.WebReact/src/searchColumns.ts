@@ -119,6 +119,34 @@ export function columnsFor(stored: unknown, fields: readonly SearchFieldDto[] = 
   return availableColumns(fields).filter((c) => c.fixed || keys.includes(c.key));
 }
 
+/** The columns a result card on a phone shows in its first lines, rather than among its details. */
+const CARD_HEAD = new Set(["ref", "type", "title"]);
+
+/**
+ * The shown columns a result card on a phone lists under its title (Specs/MobileLayout.md D3).
+ * The card opens with the ref, the type and the title, so every other column the reader chose
+ * follows, in the menu's order.
+ */
+export const cardDetailColumns = (shown: readonly SearchColumn[]): SearchColumn[] =>
+  shown.filter((c) => !CARD_HEAD.has(c.key));
+
+/**
+ * What a phone's sort picker offers in place of the table's headers (Specs/MobileLayout.md D3):
+ * the shown columns this search can sort by. The column the results are sorted by comes too when
+ * it is not shown, so the picker always names the order on screen.
+ */
+export function sortChoices(
+  shown: readonly SearchColumn[],
+  available: readonly SearchColumn[],
+  activeField: string,
+  canSort: (column: SearchColumn) => boolean,
+): SearchColumn[] {
+  const choices = shown.filter(canSort);
+  if (choices.some((c) => c.sort === activeField)) return choices;
+  const active = available.find((c) => c.sort === activeField && canSort(c));
+  return active ? [...choices, active] : choices;
+}
+
 export const readSearchColumnKeys = (): string[] => columnKeys(readJsonPref<unknown>(prefKeys.searchColumns, null));
 
 export function writeSearchColumns(keys: string[]): void {
