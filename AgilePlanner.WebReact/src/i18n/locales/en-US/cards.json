@@ -118,6 +118,8 @@
     "overBy": "Over allocation by {{amount}}.",
     "tags": "Tags",
     "tagsPlaceholder": "Type a tag and press Enter",
+    "triaged": "Triaged",
+    "triagedHelp": "Takes the {{tag}} tag off. Save to keep the change.",
     "priority": "Priority",
     "createdBy": "Created by",
     "unknown": "Unknown",

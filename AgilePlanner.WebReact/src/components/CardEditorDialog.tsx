@@ -40,6 +40,7 @@ import {
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CloseIcon from "@mui/icons-material/Close";
+import DoneIcon from "@mui/icons-material/Done";
 import EditIcon from "@mui/icons-material/Edit";
 import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloneCardButton from "./CloneCardButton";
@@ -69,7 +70,7 @@ import {
   useUpdateCardMutation,
 } from "../store/api";
 import { CardType, ProjectType, SprintStatus, type CardDto, type CardLinkDto } from "../types";
-import { offeredTypes } from "../quickAdd";
+import { TRIAGE_TAG, needsTriage, offeredTypes, withoutTriage } from "../quickAdd";
 import { canParent, type ParentPlace } from "../hierarchy";
 import { cardPath, cardRef, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
@@ -888,6 +889,20 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               <TextField {...params} label={t("cards.editor.tags")} placeholder={readOnly ? undefined : t("cards.editor.tagsPlaceholder")} />
             )}
           />
+
+          {/* Capture tags a card for triage (Specs/MobileLayout.md D10); this is how it leaves the
+              queue. Explicit rather than on any save, because fixing a typo is not triage. It only
+              changes the form, like every other field here, and the tag goes with Save. Shown only
+              on a card that carries the tag, so every other card looks as it did. */}
+          {!readOnly && needsTriage(tags) && (
+            <Box>
+              <Tooltip title={t("cards.editor.triagedHelp", { tag: TRIAGE_TAG })}>
+                <Button size="small" variant="outlined" startIcon={<DoneIcon />} onClick={() => setTags(withoutTriage(tags))}>
+                  {t("cards.editor.triaged")}
+                </Button>
+              </Tooltip>
+            </Box>
+          )}
 
           {/* The checklist, on any saved card. */}
           {active && active.id > 0 && <CardChecklist cardId={active.id} canEdit={!readOnly} />}
