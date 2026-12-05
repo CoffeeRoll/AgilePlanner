@@ -1,0 +1,227 @@
+using System;
+using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
+using AgilePlanner.Dtos.Planner;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace AgilePlanner.IntegrationTests;
+
+/// <summary>
+/// The app on a phone (Specs/MobileLayout.md, Testing): every page fits the screen, the top bar
+/// fits, a dialog fills the screen and a card opens as its page, and the two things a phone is for,
+/// capture and "Move to...", work by taps.
+/// </summary>
+/// <remarks>
+/// These are checks on the layout rather than pictures of it, so each one fails on its own when a
+/// page stops fitting. Emulated touch is not a finger, though: what a real phone does with a long
+/// press, a lifted card and the safe areas is checked on a real device.
+/// </remarks>
+[Collection(nameof(AuthenticatedApiCollection))]
+public class PhoneTests(AuthenticatedApi api)
+{
+    private readonly Seed _seed = new(api.Admin);
+
+    private static string Ref(CardDto card) => $"{card.ProjectKey}-{card.Number}";
+
+    private static ILocator Cell(IPage page, string column) =>
+        page.GetByRole(AriaRole.Group, new() { Name = column, Exact = true });
+
+    private async Task RunOnPhoneAsync(string testName, Func<IPage, Task> steps)
+    {
+        var browser = await api.BrowserAsync();
+        await browser.RunAsync(testName, steps, screen: WebBrowser.Screen.Phone);
+    }
+
+    /// <summary>
+    /// No page is wider than the phone, so none scrolls sideways. A board, a timeline or a table
+    /// may scroll sideways inside its own box; the page around it may not. The project is Generic,
+    /// which has every feature turned on, and holds a card, a sprint, an epic, a requirement and a
+    /// test run, so that each page has something to lay out. The placeholders in a path stand for
+    /// those.
+    /// </summary>
+    /// <remarks>
+    /// Left out are the surfaces Specs/MobileLayout.md D8 leaves as they are on a desktop, to be
+    /// scrolled: project and system settings, the plugins, and the reports.
+    /// </remarks>
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/search?q={word}")]
+    [InlineData("/cards/{card}")]
+    [InlineData("/profile")]
+    [InlineData("/projects/{project}")]
+    [InlineData("/projects/{project}/board")]
+    [InlineData("/projects/{project}/sprints")]
+    [InlineData("/projects/{project}/sprints/{sprint}")]
+    [InlineData("/projects/{project}/epics")]
+    [InlineData("/projects/{project}/epics/{epic}")]
+    [InlineData("/projects/{project}/requirements")]
+    [InlineData("/projects/{project}/testplans")]
+    [InlineData("/projects/{project}/testruns/{run}")]
+    [InlineData("/projects/{project}/dependencies")]
+    [InlineData("/projects/{project}/timeline")]
+    [InlineData("/projects/{project}/archive")]
+    [InlineData("/projects/{project}/team")]
+    public async Task APageFitsAPhone(string path)
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Generic);
+        var word = Seed.Unique();
+        var card = await _seed.CardAsync(project, $"Fits {word} with a title long enough to wrap on a phone");
+        var epic = await _seed.EpicAsync(project, $"Epic {word}", card);
+        var sprint = await _seed.SprintAsync(project, $"Sprint {word}");
+        await _seed.RequirementAsync(project, $"Requirement {word}");
+        var plan = await _seed.TestPlanAsync(project, $"Plan {word}", ("Open the page", "It opens"), ("Tap the button", "It answers"));
+        var run = await _seed.SendAsync<TestRunDto>(HttpMethod.Post, "/api/v1/testruns", new CreateTestRunDto { TestPlanId = plan.Id });
+        var address = path
+            .Replace("{project}", project.Id.ToString())
+            .Replace("{card}", Ref(card))
+            .Replace("{epic}", epic.Id.ToString())
+            .Replace("{sprint}", sprint.Id.ToString())
+            .Replace("{run}", run.Id.ToString())
+            .Replace("{word}", word);
+
+        await RunOnPhoneAsync($"{nameof(APageFitsAPhone)}{path}", async page =>
+        {
+            await page.GotoAsync(address);
+            // A page's heading, or the board's columns, which it has in place of one; then its
+            // requests settle, so that what they fill in is laid out before the page is measured.
+            var main = page.GetByRole(AriaRole.Main);
+            await Expect(main.GetByRole(AriaRole.Heading).Or(main.GetByRole(AriaRole.Group)).First).ToBeVisibleAsync();
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+            // Against the phone's own width rather than the window's: a phone's browser widens its
+            // layout to fit a page that overflows, and the window's width grows with it.
+            var width = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth");
+            Assert.True(width <= WebBrowser.PhoneViewport.Width,
+                $"{address} is {width}px wide on a {WebBrowser.PhoneViewport.Width}px phone, so it scrolls sideways.");
+        });
+    }
+
+    /// <summary>
+    /// Every button and link in the top bar sits on the screen.
+    /// </summary>
+    [Fact]
+    public async Task TheTopBarFitsAPhone()
+    {
+        var project = await _seed.ProjectAsync();
+
+        await RunOnPhoneAsync(nameof(TheTopBarFitsAPhone), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}");
+            var bar = page.GetByRole(AriaRole.Banner);
+            await Expect(bar.GetByRole(AriaRole.Button, new() { Name = "Account menu", Exact = true })).ToBeVisibleAsync();
+
+            var outside = await bar.EvaluateAsync<string[]>(
+                """
+                (bar, width) => [...bar.querySelectorAll("a, button")]
+                  .filter((el) => {
+                    const box = el.getBoundingClientRect();
+                    return box.width > 0 && (box.left < 0 || box.right > width);
+                  })
+                  .map((el) => el.getAttribute("aria-label") ?? el.textContent)
+                """,
+                WebBrowser.PhoneViewport.Width);
+            Assert.Empty(outside);
+        });
+    }
+
+    /// <summary>
+    /// A dialog with a form in it takes the whole screen, so its fields get the full width and its
+    /// buttons stay in reach.
+    /// </summary>
+    [Fact]
+    public async Task ADialogFillsAPhone()
+    {
+        var project = await _seed.ProjectAsync();
+
+        await RunOnPhoneAsync(nameof(ADialogFillsAPhone), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/board");
+            await Cell(page, "Backlog").GetByRole(AriaRole.Button, new() { Name = "Add a card" }).TapAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Add an item" });
+            await Expect(dialog).ToBeVisibleAsync();
+            var box = await dialog.BoundingBoxAsync();
+            Assert.NotNull(box);
+            Assert.Equal(
+                (0f, 0f, (float)WebBrowser.PhoneViewport.Width, (float)WebBrowser.PhoneViewport.Height),
+                (box.X, box.Y, box.Width, box.Height));
+        });
+    }
+
+    /// <summary>
+    /// A card tapped on the board opens as its own page rather than in a dialog over the board, and
+    /// Back returns to the board.
+    /// </summary>
+    [Fact]
+    public async Task ACardOpensAsItsPageOnAPhone()
+    {
+        var project = await _seed.ProjectAsync();
+        var card = await _seed.CardAsync(project, $"Opened {Seed.Unique()}");
+
+        await RunOnPhoneAsync(nameof(ACardOpensAsItsPageOnAPhone), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/board");
+            await Cell(page, "Backlog").GetByText(card.Title).TapAsync();
+
+            await page.WaitForURLAsync($"**/cards/{Ref(card)}");
+            await Expect(page.GetByRole(AriaRole.Main).GetByLabel("Title", new() { Exact = true })).ToHaveValueAsync(card.Title);
+            await Expect(page.GetByRole(AriaRole.Dialog)).ToHaveCountAsync(0);
+
+            await page.GoBackAsync();
+            await page.WaitForURLAsync($"**/projects/{project.Id}/board");
+            await Expect(page.GetByRole(AriaRole.Dialog)).ToHaveCountAsync(0);
+        });
+    }
+
+    /// <summary>
+    /// Capture end to end: the "+" button, a title, and the card in the project's backlog, tagged to
+    /// be sorted later (Specs/MobileLayout.md D9, D10).
+    /// </summary>
+    [Fact]
+    public async Task ACapturedCardLandsInTheBacklogToBeTriaged()
+    {
+        var project = await _seed.ProjectAsync();
+        var title = $"Captured {Seed.Unique()}";
+
+        await RunOnPhoneAsync(nameof(ACapturedCardLandsInTheBacklogToBeTriaged), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add to the backlog", Exact = true }).TapAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Add to the backlog" });
+            await dialog.GetByLabel("Title").FillAsync(title);
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).TapAsync();
+            await Expect(dialog).ToBeHiddenAsync();
+        });
+
+        var captured = (await _seed.BacklogAsync(project)).Single(c => c.Title == title);
+        Assert.Contains("needs-triage", captured.Tags);
+    }
+
+    /// <summary>
+    /// "Move to..." moves a card to another column by taps alone: the card's menu button, the menu
+    /// item, and the column (Specs/MobileLayout.md D6).
+    /// </summary>
+    [Fact]
+    public async Task MoveToMovesACardToAnotherColumn()
+    {
+        var project = await _seed.ProjectAsync();
+        var card = await _seed.CardAsync(project, $"Moved {Seed.Unique()}");
+
+        await RunOnPhoneAsync(nameof(MoveToMovesACardToAnotherColumn), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/board");
+            await Cell(page, "Backlog").GetByRole(AriaRole.Button, new() { Name = $"Actions for {card.Title}", Exact = true }).TapAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Move to\u2026" }).TapAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = $"Move {Ref(card)} to" });
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "In Progress" }).TapAsync();
+            await Expect(dialog).ToBeHiddenAsync();
+            await Expect(Cell(page, "In Progress").GetByText(card.Title)).ToBeVisibleAsync();
+        });
+
+        Assert.Equal("In Progress", (await _seed.GetCardAsync(card.Id)).State);
+    }
+}
