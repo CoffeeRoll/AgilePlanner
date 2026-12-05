@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useIsPhone } from "../hooks/useIsPhone";
+import { dragSource } from "../pointerDrag";
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
@@ -653,7 +654,9 @@ export default function BoardPage() {
             minWidth: 0,
             maxHeight: { xs: PHONE_BOARD_HEIGHT, sm: "none", md: "calc(100vh - 180px)" },
             containerType: { xs: "inline-size", sm: "normal" },
-            scrollSnapType: { xs: "x mandatory", sm: "none" },
+            // Not while a card is dragged: a snapping box springs back from each small step the
+            // edge scrolling takes. It settles on a column again once the card is down.
+            scrollSnapType: { xs: dragged == null ? "x mandatory" : "none", sm: "none" },
           }}
         >
           <Box sx={{ display: "inline-block", minWidth: "100%" }}>
@@ -960,13 +963,14 @@ export default function BoardPage() {
                             )}
                             <Paper
                               data-card-id={card.id}
-                              draggable={canEdit}
-                              onDragStart={() => setDragged(card.id)}
-                              onDragEnd={() => {
-                                setDragged(null);
-                                setDropHint(null);
-                                setHoverCell(null);
-                              }}
+                              {...dragSource(canEdit, {
+                                onStart: () => setDragged(card.id),
+                                onEnd: () => {
+                                  setDragged(null);
+                                  setDropHint(null);
+                                  setHoverCell(null);
+                                },
+                              })}
                               onClick={() => setSelected(card)}
                               onContextMenu={(e) => openCardMenu(e, card)}
                               {...cardMenuData(card)}
@@ -1133,9 +1137,7 @@ export default function BoardPage() {
               {orphans.map((card) => (
                 <Paper
                   key={card.id}
-                  draggable={canEdit}
-                  onDragStart={() => setDragged(card.id)}
-                  onDragEnd={() => setDragged(null)}
+                  {...dragSource(canEdit, { onStart: () => setDragged(card.id), onEnd: () => setDragged(null) })}
                   onClick={() => setSelected(card)}
                   onContextMenu={(e) => openCardMenu(e, card)}
                   {...cardMenuData(card)}
