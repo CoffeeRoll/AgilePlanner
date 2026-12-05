@@ -56,6 +56,7 @@ import CardTypeChip from "../components/CardTypeChip";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { BACKLOG, type Destination } from "../quickAdd";
+import { columnTargets } from "../moveTargets";
 import { prefKeys } from "../prefs";
 import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import QuickAddDialog from "../components/QuickAddDialog";
@@ -354,10 +355,21 @@ export default function BoardPage() {
 
   // Positional reordering is only allowed within the card's current cell; cross-cell drops
   // keep the card's rank, so this decides whether a drop position is meaningful.
-  const isSameCell = (columnId: number, lane: Lane): boolean => {
-    const d = cards.find((c) => c.id === dragged);
+  const isInCell = (id: number | null, columnId: number, lane: Lane): boolean => {
+    const d = cards.find((c) => c.id === id);
     return d != null && cardColumn(d) === columnId && inLane(d, lane);
   };
+  const isSameCell = (columnId: number, lane: Lane): boolean => isInCell(dragged, columnId, lane);
+
+  // The lane a card sits in, for a move that changes only its column. Every card has one; the
+  // fallback keeps its own placement should that ever not hold.
+  const laneOf = (card: CardDto): Lane =>
+    lanes.find((l) => inLane(card, l)) ?? {
+      key: "",
+      name: null,
+      laneId: card.swimlaneId ?? null,
+      userId: card.assignedUserId ?? null,
+    };
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -413,7 +425,14 @@ export default function BoardPage() {
     setDropHint(null);
     setHoverCell(null);
     if (dragged == null) return;
-    const draggedCard = cards.find((c) => c.id === dragged);
+    const id = dragged;
+    setDragged(null);
+    moveIntoCell(id, columnId, lane, beforeCardId);
+  };
+
+  // Moves a card into a cell: what a drop does, and what "Move to..." does on a phone.
+  const moveIntoCell = (id: number, columnId: number, lane: Lane, beforeCardId?: number) => {
+    const draggedCard = cards.find((c) => c.id === id);
     // Kanban projects treat WIP limits as hard: block moves into a full column
     // (moving within the same column is always fine).
     if (features.hardWip) {
@@ -422,7 +441,6 @@ export default function BoardPage() {
       if (target?.wipLimit != null && !alreadyThere) {
         const count = cards.filter((c) => cardColumn(c) === columnId).length;
         if (count >= target.wipLimit) {
-          setDragged(null);
           setError(t("board.wip.atLimit", { column: target.name, limit: target.wipLimit }));
           return;
         }
@@ -431,13 +449,11 @@ export default function BoardPage() {
     // Only same-cell drags reposition; cross-cell drops send a null index so the server
     // slots the card in by its existing sort order.
     let targetIndex: number | null = null;
-    if (isSameCell(columnId, lane)) {
-      const ordered = cardsInCell(columnId, lane).filter((c) => c.id !== dragged);
+    if (isInCell(id, columnId, lane)) {
+      const ordered = cardsInCell(columnId, lane).filter((c) => c.id !== id);
       const before = beforeCardId != null ? ordered.findIndex((c) => c.id === beforeCardId) : -1;
       targetIndex = before >= 0 ? before : ordered.length;
     }
-    const id = dragged;
-    setDragged(null);
     void run(async () => {
       // In assignee mode, changing lanes reassigns the card (narrow endpoint); the card's
       // configured swimlane placement is left untouched.
@@ -459,6 +475,23 @@ export default function BoardPage() {
     canEdit,
     onOpen: setSelected,
     onError: (e) => setError(apiErrorMessage(e)),
+    // The columns on screen, the card keeping its lane, as when it is dropped in another column.
+    move: {
+      targets: (card) => [
+        {
+          title: "",
+          targets: columnTargets(
+            orderedColumns,
+            cardColumn(card),
+            (columnId) => cards.filter((c) => cardColumn(c) === columnId).length,
+            features.hardWip,
+          ),
+        },
+      ],
+      onMove: (card, destination) => {
+        if (destination.kind === "column") moveIntoCell(card.id, destination.columnId, laneOf(card));
+      },
+    },
   });
 
   /**
