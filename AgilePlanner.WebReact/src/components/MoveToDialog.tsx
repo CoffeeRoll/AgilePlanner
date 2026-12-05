@@ -27,7 +27,8 @@ const keyOf = (d: MoveDestination) =>
  * caller's, made the way a drop on that surface makes it.
  *
  * The card's own place is listed, ticked, so the reader sees where it sits, but cannot be picked;
- * nor can a column a hard WIP limit has closed, which says why.
+ * nor can a column a hard WIP limit has closed, which says why. When nothing can be picked, the
+ * dialog says so under what it lists.
  */
 export default function MoveToDialog({
   card,
@@ -42,13 +43,12 @@ export default function MoveToDialog({
 }) {
   const { t } = useTranslation();
   const shown = groups.filter((g) => g.targets.length > 0);
+  const pickable = shown.some((g) => g.targets.some((target) => !target.current && !target.full));
   return (
     <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>{t("cards.move.title", { ref: cardRef(card) })}</DialogTitle>
       <DialogContent dividers sx={{ p: 0 }}>
-        {shown.length === 0 ? (
-          <Typography sx={{ p: 2, color: "text.secondary" }}>{t("cards.move.nowhere")}</Typography>
-        ) : (
+        {shown.length > 0 && (
           <List disablePadding>
             {shown.map((group, i) => (
               <Fragment key={`${i}:${group.title}`}>
@@ -70,6 +70,7 @@ export default function MoveToDialog({
             ))}
           </List>
         )}
+        {!pickable && <Typography sx={{ p: 2, color: "text.secondary" }}>{t("cards.move.nowhere")}</Typography>}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{t("common.cancel")}</Button>
