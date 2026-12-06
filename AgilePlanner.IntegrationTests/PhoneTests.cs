@@ -42,8 +42,9 @@ public class PhoneTests(AuthenticatedApi api)
     /// those.
     /// </summary>
     /// <remarks>
-    /// Left out are the surfaces Specs/MobileLayout.md D8 leaves as they are on a desktop, to be
-    /// scrolled: project and system settings, the plugins, and the reports.
+    /// Left out are the reports, which Specs/MobileLayout.md D8 leaves to be scrolled, and the
+    /// pages phones do not get (D12), which <see cref="ADeskPageTellsAPhoneItNeedsABiggerScreen"/>
+    /// covers.
     /// </remarks>
     [Theory]
     [InlineData("/")]
@@ -59,9 +60,6 @@ public class PhoneTests(AuthenticatedApi api)
     [InlineData("/projects/{project}/requirements")]
     [InlineData("/projects/{project}/testplans")]
     [InlineData("/projects/{project}/testruns/{run}")]
-    [InlineData("/projects/{project}/dependencies")]
-    [InlineData("/projects/{project}/timeline")]
-    [InlineData("/projects/{project}/archive")]
     [InlineData("/projects/{project}/team")]
     public async Task APageFitsAPhone(string path)
     {
@@ -95,6 +93,55 @@ public class PhoneTests(AuthenticatedApi api)
             var width = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth");
             Assert.True(width <= WebBrowser.PhoneViewport.Width,
                 $"{address} is {width}px wide on a {WebBrowser.PhoneViewport.Width}px phone, so it scrolls sideways.");
+        });
+    }
+
+    /// <summary>
+    /// A page phones do not get (Specs/MobileLayout.md D12) says so on a phone, with the way back,
+    /// in place of the page.
+    /// </summary>
+    [Theory]
+    [InlineData("/projects/{project}/gantt", "Go to the project")]
+    [InlineData("/projects/{project}/timeline", "Go to the project")]
+    [InlineData("/projects/{project}/dependencies", "Go to the project")]
+    [InlineData("/projects/{project}/archive", "Go to the project")]
+    [InlineData("/projects/{project}/settings", "Go to the project")]
+    [InlineData("/system", "Go to the dashboard")]
+    [InlineData("/system/plugins", "Go to the dashboard")]
+    public async Task ADeskPageTellsAPhoneItNeedsABiggerScreen(string path, string back)
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Generic);
+        var address = path.Replace("{project}", project.Id.ToString());
+
+        await RunOnPhoneAsync($"{nameof(ADeskPageTellsAPhoneItNeedsABiggerScreen)}{path}", async page =>
+        {
+            await page.GotoAsync(address);
+            var main = page.GetByRole(AriaRole.Main);
+            await Expect(main.GetByRole(AriaRole.Heading, new() { Name = "This page needs a bigger screen" })).ToBeVisibleAsync();
+            await Expect(main.GetByRole(AriaRole.Link, new() { Name = back, Exact = true })).ToBeVisibleAsync();
+        });
+    }
+
+    /// <summary>
+    /// A phone's menu leaves out the pages phones do not get, and its top bar the system settings,
+    /// for a project with every feature on and an administrator who could open them all on a
+    /// desktop.
+    /// </summary>
+    [Fact]
+    public async Task APhonesMenuLeavesOutTheDeskPages()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Generic);
+
+        await RunOnPhoneAsync(nameof(APhonesMenuLeavesOutTheDeskPages), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Open navigation", Exact = true }).TapAsync();
+            await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Board", Exact = true })).ToBeVisibleAsync();
+            await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Team", Exact = true })).ToBeVisibleAsync();
+            foreach (var name in new[] { "Timeline", "Dependencies", "Archive", "Settings", "System settings" })
+            {
+                await Expect(page.GetByRole(AriaRole.Link, new() { Name = name, Exact = true })).ToHaveCountAsync(0);
+            }
         });
     }
 

@@ -52,6 +52,7 @@ import { projectBoard, projectBoardPath } from "../boards";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
 import { labelOf, pluginNavItems } from "../plugin-registry";
+import { shownOn, type PhoneHideable } from "../phonePages";
 import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
 import QuickSearch from "./QuickSearch";
@@ -310,11 +311,12 @@ function NavRow({
 }
 
 /** Instance administration, to the right of the account menu - realm admins only (the
- * server enforces it too). */
+ * server enforces it too). Phones do not get system settings (Specs/MobileLayout.md D12). */
 function SystemSettingsButton() {
   const { t } = useTranslation();  const { data: me } = useGetMeQuery();
   const location = useLocation();
-  if (!me?.isSystemAdmin) return null;
+  const isPhone = useIsPhone();
+  if (!me?.isSystemAdmin || isPhone) return null;
   return (
     <Tooltip title={t("shell.systemSettings")}>
       <IconButton
@@ -493,6 +495,9 @@ function SidebarContent({
 }
 
 /** Navigation for the sidebar's current project, filtered by the project type's feature set. */
+/** A row of the project menu, which a phone leaves off when it is desk work. */
+type NavEntry = { order: number; label: string; icon: ReactNode; to: string; selected: boolean } & PhoneHideable;
+
 function ProjectNav({
   project,
   pathname,
@@ -515,25 +520,28 @@ function ProjectNav({
   const base = `/projects/${project.id}`;
   const onBoardOfProject = pathname === projectBoardPath(project.id);
   const isAdmin = project.myRole === ProjectRole.Admin;
+  // The timelines, dependencies, the archive and settings are desk work, left off a phone's menu
+  // (Specs/MobileLayout.md D12); their routes show a phone a note instead.
+  const isPhone = useIsPhone();
   // Settings is its own admin-only nav row.
   const settingsItem = isAdmin
-    ? [{ order: 130, label: t("shell.nav.settings"), icon: <SettingsIcon fontSize="small" />, to: `${base}/settings`, selected: pathname === `${base}/settings` }]
+    ? [{ order: 130, label: t("shell.nav.settings"), icon: <SettingsIcon fontSize="small" />, to: `${base}/settings`, selected: pathname === `${base}/settings`, hideOnPhone: true }]
     : [];
 
-  const render = (item: { label: string; icon: ReactNode; to: string; selected: boolean }) => (
+  const render = (item: NavEntry) => (
     <NavRow key={item.to} {...item} indent collapsed={collapsed} onNavigate={onNavigate} />
   );
 
   // Programs are planning/visibility only: Timeline, Dashboard, Reports, Team.
   if (isProgram) {
-    const programItems = [
-      { order: 10, label: t("shell.nav.timeline"), icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/timeline`, selected: pathname === `${base}/timeline` },
+    const programItems: NavEntry[] = [
+      { order: 10, label: t("shell.nav.timeline"), icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/timeline`, selected: pathname === `${base}/timeline`, hideOnPhone: true },
       { order: 20, label: t("shell.nav.dashboard"), icon: <SpaceDashboardIcon fontSize="small" />, to: `${base}/dashboard`, selected: pathname === `${base}/dashboard` },
       { order: 30, label: t("shell.nav.reports"), icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` },
       { order: 40, label: t("shell.nav.team"), icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
       ...settingsItem,
     ];
-    return <>{programItems.map(render)}</>;
+    return <>{shownOn(programItems, isPhone).map(render)}</>;
   }
 
   // Ordered most-used first (orders 10..120 leave room for plugin items to slot between).
@@ -557,10 +565,10 @@ function ProjectNav({
         }))
       : []),
     ...(features.dependencies
-      ? [{ order: 45, label: t("shell.nav.dependencies"), icon: <HubIcon fontSize="small" />, to: `${base}/dependencies`, selected: pathname === `${base}/dependencies` }]
+      ? [{ order: 45, label: t("shell.nav.dependencies"), icon: <HubIcon fontSize="small" />, to: `${base}/dependencies`, selected: pathname === `${base}/dependencies`, hideOnPhone: true }]
       : []),
     ...(features.gantt
-      ? [{ order: 50, label: t("shell.nav.timeline"), icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/gantt`, selected: pathname === `${base}/gantt` }]
+      ? [{ order: 50, label: t("shell.nav.timeline"), icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/gantt`, selected: pathname === `${base}/gantt`, hideOnPhone: true }]
       : []),
     { order: 60, label: t("shell.nav.requirements"), icon: <FactCheckIcon fontSize="small" />, to: `${base}/requirements`, selected: pathname === `${base}/requirements` },
     ...(features.reports
@@ -571,11 +579,11 @@ function ProjectNav({
       : []),
     // Archive is NOT gated on sprints: deleted work exists in every project, and the settings
     // page promises it is recoverable from here.
-    { order: 110, label: t("shell.nav.archive"), icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive` },
+    { order: 110, label: t("shell.nav.archive"), icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive`, hideOnPhone: true },
     { order: 120, label: t("shell.nav.team"), icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
     ...settingsItem,
   ];
-  const subItems = [
+  const subItems: NavEntry[] = [
     ...coreItems,
     ...pluginNavItems
       .filter((item) => item.isVisible?.(project) ?? true)
@@ -588,5 +596,5 @@ function ProjectNav({
       })),
   ].sort((a, b) => a.order - b.order);
 
-  return <>{subItems.map(render)}</>;
+  return <>{shownOn(subItems, isPhone).map(render)}</>;
 }
