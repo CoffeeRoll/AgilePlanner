@@ -300,6 +300,33 @@ public class PlanningTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// In an epic, a feature with nothing in it lines up with the story beside it: with nothing to
+    /// open it has no arrow, and no space is kept for one.
+    /// </summary>
+    [Fact]
+    public async Task AFeatureWithNothingInItLinesUpWithTheWorkBesideIt()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var feature = await _seed.CardAsync(project, $"Feature {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Feature);
+        var story = await _seed.CardAsync(project, $"Story {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Story);
+        var epic = await _seed.EpicAsync(project, $"Epic {Seed.Unique()}", feature, story);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AFeatureWithNothingInItLinesUpWithTheWorkBesideIt), async page =>
+        {
+            await OpenAsync(page, project);
+            await ChooseLayoutAsync(page, "Breakdown");
+            var bucket = Bucket(page, epic.Title);
+            await ExpandAsync(bucket);
+
+            // The type chips, which start each row.
+            var featureChip = await bucket.GetByText("Feature", new() { Exact = true }).BoundingBoxAsync();
+            var storyChip = await bucket.GetByText("Story", new() { Exact = true }).BoundingBoxAsync();
+            Assert.Equal(storyChip!.X, featureChip!.X);
+        });
+    }
+
+    /// <summary>
     /// A column taken out on the page applies at once, and the columns left are saved as a layout
     /// of the user's own.
     /// </summary>
