@@ -610,12 +610,25 @@ export default function ProjectDetailPage() {
           <Typography variant="h4">{project.name}</Typography>
           <Chip label={projectTypeLabel(project.type)} />
         </Stack>
+        {/* On a phone the controls wrap below the title, and a wrapped Stack spaces them with left
+            margins: the rows touched and the second row started indented. There they are a
+            two-column grid instead, level with the title, 40px tall like the sort field, with gaps
+            between the rows (Specs/MobileLayout.md D7). The switch steps back over its own 7px
+            padding so its track lines up too, and sits in 40px of its own, so the sort field's
+            "paused" line below it does not pull it off the field's middle. From sm up it is the
+            row it was (D11). */}
         <Stack
           direction="row"
-          spacing={1}
+          spacing={{ xs: 0, sm: 1 }}
           sx={{
-            alignItems: "center",
-            flexWrap: "wrap"
+            alignItems: { xs: "start", sm: "center" },
+            flexWrap: "wrap",
+            display: { xs: "grid", sm: "flex" },
+            gridTemplateColumns: "1fr 1fr",
+            gap: { xs: 1, sm: 0 },
+            width: { xs: "100%", sm: "auto" },
+            "& > .MuiButton-root": { minHeight: { xs: 40, sm: "auto" } },
+            "& > .MuiFormControlLabel-root": { ml: { xs: "-7px", sm: 0 }, minHeight: { xs: 40, sm: "auto" } },
           }}>
           <FormControlLabel
             control={<Switch size="small" checked={hideCompleted} onChange={(_, v) => setHideCompleted(v)} />}
