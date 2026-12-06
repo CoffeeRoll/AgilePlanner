@@ -245,4 +245,32 @@ public class PhoneTests(AuthenticatedApi api)
 
         Assert.Equal("In Progress", (await _seed.GetCardAsync(card.Id)).State);
     }
+
+    /// <summary>
+    /// "Move to..." on the planning page puts a story in a feature from a layout with no Features
+    /// column. A phone shows one column at a time, so the list offers every level whatever the
+    /// layout's columns are.
+    /// </summary>
+    [Fact]
+    public async Task MoveToPutsAStoryInAFeatureFromAnyLayout()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var feature = await _seed.CardAsync(project, $"Feature {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Feature);
+        var story = await _seed.CardAsync(project, $"Story {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Story);
+
+        await RunOnPhoneAsync(nameof(MoveToPutsAStoryInAFeatureFromAnyLayout), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}");
+            await page.GetByRole(AriaRole.Button, new() { Name = $"Actions for {story.Title}", Exact = true }).TapAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Move to…" }).TapAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = $"Move {Ref(story)} to" });
+            await page.RunAndWaitForResponseAsync(
+                () => dialog.GetByRole(AriaRole.Button, new() { Name = feature.Title }).TapAsync(),
+                response => response.Url.EndsWith($"/cards/{story.Id}/parent", StringComparison.Ordinal) && response.Ok);
+            await Expect(dialog).ToBeHiddenAsync();
+        });
+
+        Assert.Equal(feature.Id, (await _seed.GetCardAsync(story.Id)).ParentId);
+    }
 }

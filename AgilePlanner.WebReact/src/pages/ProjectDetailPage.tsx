@@ -69,6 +69,7 @@ import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
 import { BACKLOG, offeredTypes, type Destination } from "../quickAdd";
 import { levelPlural, seededName } from "../labels";
 import { parentTargets, sprintTargets, type MoveGroup } from "../moveTargets";
+import { useIsPhone } from "../hooks/useIsPhone";
 import { useTranslation } from "react-i18next";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
@@ -249,9 +250,10 @@ export default function ProjectDetailPage() {
   };
 
   // The containers columns' data: all project cards (a container's contents span backlog,
-  // sprints, and done work).
+  // sprints, and done work). A phone loads them whatever the layout, for "Move to...".
+  const isPhone = useIsPhone();
   const { data: projectCards = [] } = useGetProjectCardsQuery(projectId, {
-    skip: !columns.some((c) => c.kind === "level"),
+    skip: !columns.some((c) => c.kind === "level") && !(isPhone && features.epics),
   });
 
   const [createSprint, { isLoading: creatingSprint }] = useCreateSprintMutation();
@@ -282,25 +284,21 @@ export default function ProjectDetailPage() {
 
   const fail = (e: unknown) => setError(apiErrorMessage(e));
 
-  // "Move to..." on a phone: wherever a drop on the layout's columns could send the card, made the
-  // way that drop makes it.
-  const shows = (kind: "backlog" | "sprints") => columns.some((c) => c.kind === kind);
-  const shownLevels = features.epics
-    ? projectLevels.filter((l) => columns.some((c) => c.kind === "level" && c.levelId === l.id))
-    : [];
+  // "Move to..." on a phone: the backlog, every open sprint and every level's containers, whatever
+  // the layout's columns are, each move made the way a drop there makes it. A phone shows one
+  // column at a time, so a list bounded by the layout hid what the card's own Sprint and Parent
+  // fields offer: a story could not reach a feature from a layout without a Features column.
   const typeOf = (c: CardDto) => cardTypes.find((ct) => ct.type === c.type);
   const moveTargets = (card: CardDto): MoveGroup[] => {
     // The backlog, then the sprints.
     const [backlog, ...inSprints] = sprintTargets(card, planningSprints, t("planning.panels.backlog"));
-    const levelAt = (rank: number) => shownLevels.find((l) => l.rank === rank);
-    const containers = projectCards.filter(
-      (c) => typeOf(c)?.kind === "Container" && shownLevels.some((l) => l.rank === c.levelRank),
-    );
+    const levelAt = (rank: number) => projectLevels.find((l) => l.rank === rank);
+    const containers = features.epics ? projectCards.filter((c) => typeOf(c)?.kind === "Container") : [];
     return [
-      { title: "", targets: shows("backlog") && backlog ? [backlog] : [] },
+      { title: "", targets: backlog ? [backlog] : [] },
       {
         title: usesSprints ? t("planning.panels.sprints") : t("planning.panels.boards"),
-        targets: shows("sprints") ? inSprints : [],
+        targets: inSprints,
       },
       ...parentTargets(
         card,
