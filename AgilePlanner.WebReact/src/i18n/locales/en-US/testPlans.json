@@ -217,6 +217,7 @@
       "result": "Result",
       "notes": "Notes / actual result"
     },
+    "step": "Step {{number}}",
     "stepResult": "Step {{number}} result",
     "overall": "Overall result",
     "status": "Status",

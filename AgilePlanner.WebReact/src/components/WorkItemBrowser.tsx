@@ -17,11 +17,13 @@ import {
 } from "@mui/material";
 import type { CardDto } from "../types";
 import { cardRef } from "../labels";
+import CardMenuButton from "./CardMenuButton";
 import CardTypeChip from "./CardTypeChip";
 import CardMarkers from "./CardMarkers";
 import ChecklistBadge from "./ChecklistBadge";
 import UserAvatar from "./UserAvatar";
 import { cardMenuData } from "./useCardFlagMenu";
+import { useIsPhone } from "../hooks/useIsPhone";
 import {
   UNASSIGNED,
   filterSortWorkItems,
@@ -58,7 +60,9 @@ export default function WorkItemBrowser({
   epicName?: (id: number) => string;
   emptyMessage: string;
   onOpenCard: (card: CardDto) => void;
-  onCardContextMenu: (e: React.MouseEvent, card: CardDto) => void;
+  /** The card menu's opener. Passed only where the reader can edit, since on a phone it also puts
+   * the menu's button on every row. */
+  onCardContextMenu?: (e: React.MouseEvent, card: CardDto) => void;
 }) {
   const [params, setParams] = useSearchParams();
   const { t } = useTranslation();
@@ -268,15 +272,21 @@ function WorkItemRow({
 }: {
   card: CardDto;
   onOpen: (c: CardDto) => void;
-  onContextMenu: (e: React.MouseEvent, c: CardDto) => void;
+  onContextMenu?: (e: React.MouseEvent, c: CardDto) => void;
 }) {
   const { t } = useTranslation();
+  const isPhone = useIsPhone();
   const done = c.completedAt != null;
   return (
-    <ListItem disablePadding disableGutters>
+    <ListItem
+      disablePadding
+      disableGutters
+      // Set on a phone only: a secondary action pads the row for itself even when it renders nothing.
+      secondaryAction={isPhone && onContextMenu ? <CardMenuButton card={c} onOpen={onContextMenu} /> : undefined}
+    >
       <ListItemButton
         onClick={() => onOpen(c)}
-        onContextMenu={(e) => onContextMenu(e, c)}
+        onContextMenu={(e) => onContextMenu?.(e, c)}
         {...cardMenuData(c)}
         sx={{
           borderRadius: 1,

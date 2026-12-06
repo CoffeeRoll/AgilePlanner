@@ -1,7 +1,6 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -11,11 +10,16 @@ import {
   TextField,
 } from "@mui/material";
 import BlockIcon from "@mui/icons-material/Block";
+import DriveFileMoveOutlinedIcon from "@mui/icons-material/DriveFileMoveOutlined";
 import FlagIcon from "@mui/icons-material/Flag";
 import LaunchIcon from "@mui/icons-material/Launch";
 import { useTranslation } from "react-i18next";
 import { useFlagCardMutation, useLazyGetCardQuery } from "../store/api";
 import type { CardDto } from "../types";
+import type { MoveDestination, MoveGroup } from "../moveTargets";
+import { useIsPhone } from "../hooks/useIsPhone";
+import MoveToDialog from "./MoveToDialog";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 /** Just the fields the flag/blocked menu needs - so it can also be rebuilt from a row's
  * data attributes when the card object isn't in hand (repositioning while the menu is open). */
@@ -53,14 +57,24 @@ interface Options {
   /** "Open" menu item; omit to hide it (e.g. when there's nothing to open to). */
   onOpen?: (card: CardDto) => void;
   onError?: (e: unknown) => void;
+  /**
+   * "Move to...", on a phone only (Specs/MobileLayout.md D6; a desktop drags, D11): where this
+   * surface can send a card, and how it sends it, which is the way a drop there does. Omit it where
+   * a surface has nowhere to move a card.
+   */
+  move?: {
+    targets: (card: CardDto) => MoveGroup[];
+    onMove: (card: CardDto, destination: MoveDestination) => void;
+  };
 }
 
 /**
- * Shared right-click menu for a card row: add/remove flag and set/clear blocked status
- * (with an optional reason). Attach `openMenu` to a row's `onContextMenu` and spread
- * {@link cardMenuData} onto that row; render the returned `menu` once in the page.
+ * Shared menu for a card row: add/remove flag and set/clear blocked status (with an optional
+ * reason), and on a phone "Move to..." where the page passes `move`. Attach `openMenu` to a row's
+ * `onContextMenu`, and on a phone to its CardMenuButton, and spread {@link cardMenuData} onto that
+ * row; render the returned `menu` once in the page.
  */
-export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
+export function useCardFlagMenu({ canEdit, onOpen, onError, move }: Options): {
   openMenu: (e: MouseEvent, card: CardDto) => void;
   menu: ReactNode;
 } {
@@ -69,6 +83,8 @@ export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
   const [fetchCard] = useLazyGetCardQuery();
   const [ctx, setCtx] = useState<{ x: number; y: number; card: FlagMenuCard } | null>(null);
   const [blocking, setBlocking] = useState<{ card: FlagMenuCard; reason: string } | null>(null);
+  const isPhone = useIsPhone();
+  const [moving, setMoving] = useState<CardDto | null>(null);
 
   const run = (p: Promise<unknown>) => p.catch((e) => onError?.(e));
 
@@ -138,6 +154,21 @@ export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
             {t("cards.flagMenu.open")}
           </MenuItem>
         )}
+        {move && isPhone && (
+          <MenuItem
+            onClick={() => {
+              const c = ctx?.card;
+              setCtx(null);
+              // The whole card, as for Open: where it may go depends on more than the menu holds.
+              if (c) void fetchCard(c.id).unwrap().then(setMoving).catch((e) => onError?.(e));
+            }}
+          >
+            <ListItemIcon>
+              <DriveFileMoveOutlinedIcon fontSize="small" />
+            </ListItemIcon>
+            {t("cards.move.menu")}
+          </MenuItem>
+        )}
         <MenuItem onClick={toggleFlag}>
           <ListItemIcon>
             <FlagIcon fontSize="small" color="warning" />
@@ -152,8 +183,20 @@ export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
         </MenuItem>
       </Menu>
 
+      {moving && move && (
+        <MoveToDialog
+          card={moving}
+          groups={move.targets(moving)}
+          onPick={(destination) => {
+            setMoving(null);
+            move.onMove(moving, destination);
+          }}
+          onClose={() => setMoving(null)}
+        />
+      )}
+
       {blocking && (
-        <Dialog open onClose={() => setBlocking(null)} fullWidth maxWidth="xs">
+        <ResponsiveDialog open onClose={() => setBlocking(null)} fullWidth maxWidth="xs">
           <DialogTitle>{t("cards.flagMenu.blockTitle", { title: blocking.card.title })}</DialogTitle>
           <DialogContent>
             <TextField
@@ -173,7 +216,7 @@ export function useCardFlagMenu({ canEdit, onOpen, onError }: Options): {
               {t("cards.flagMenu.confirmBlock")}
             </Button>
           </DialogActions>
-        </Dialog>
+        </ResponsiveDialog>
       )}
     </>
   );

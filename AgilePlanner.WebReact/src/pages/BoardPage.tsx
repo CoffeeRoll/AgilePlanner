@@ -1,5 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
+import { useIsPhone } from "../hooks/useIsPhone";
+import { dragSource } from "../pointerDrag";
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
@@ -7,7 +9,6 @@ import {
 
   Button,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -52,12 +53,14 @@ import {
 } from "../store/api";
 import { ProjectRole, ProjectType, type BoardColumnDto, type CardDto, type SprintDto } from "../types";
 import { cardRef } from "../labels";
+import CardMenuButton from "../components/CardMenuButton";
 import CardTypeChip from "../components/CardTypeChip";
 import { projectFeatures } from "../features";
 import { canEditProject } from "../permissions";
 import { BACKLOG, type Destination } from "../quickAdd";
+import { columnTargets } from "../moveTargets";
 import { prefKeys } from "../prefs";
-import CardEditorDialog from "../components/CardEditorDialog";
+import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import QuickAddDialog from "../components/QuickAddDialog";
 import Expandable from "../components/Expandable";
 import WipLimitDialog from "../components/board/WipLimitDialog";
@@ -74,8 +77,21 @@ import { formatList } from "../format";
 import { i18n } from "../i18n";
 import { useTranslation } from "react-i18next";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "../components/ResponsiveDialog";
 
 const COL_WIDTH = 280;
+/**
+ * A column's width: fixed on a desktop, and on a phone the width of the board's scroll box (`cqw`,
+ * that box being a size container there), so one column fills the screen and a swipe moves to the
+ * next (Specs/MobileLayout.md D2).
+ */
+const COLUMN_WIDTH = { xs: "100cqw", sm: COL_WIDTH };
+/**
+ * A phone's board is as tall as the screen under the top bar. Capped, it is a scroll box both
+ * ways, so the column headers stick to its top as they do on a desktop; once the page has
+ * scrolled it into view, the board fills the screen.
+ */
+const PHONE_BOARD_HEIGHT = "calc(100dvh - 56px - env(safe-area-inset-top))";
 /** Every card on the board renders at exactly this height so columns stay visually regular.
  * Sized to fit the header row, two full title lines, and the meta row without clipping. */
 const CARD_HEIGHT = 104;
@@ -133,6 +149,7 @@ export default function BoardPage() {
   const projectId = Number(useParams().projectId);
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const isPhone = useIsPhone();
   // The project's own board; a sprint's board is reached through ?sprint= below.
   const { data: boards = [] } = useGetBoardsByProjectQuery(projectId, { skip: !projectId });
   const board = projectBoard(boards);
@@ -353,10 +370,21 @@ export default function BoardPage() {
 
   // Positional reordering is only allowed within the card's current cell; cross-cell drops
   // keep the card's rank, so this decides whether a drop position is meaningful.
-  const isSameCell = (columnId: number, lane: Lane): boolean => {
-    const d = cards.find((c) => c.id === dragged);
+  const isInCell = (id: number | null, columnId: number, lane: Lane): boolean => {
+    const d = cards.find((c) => c.id === id);
     return d != null && cardColumn(d) === columnId && inLane(d, lane);
   };
+  const isSameCell = (columnId: number, lane: Lane): boolean => isInCell(dragged, columnId, lane);
+
+  // The lane a card sits in, for a move that changes only its column. Every card has one; the
+  // fallback keeps its own placement should that ever not hold.
+  const laneOf = (card: CardDto): Lane =>
+    lanes.find((l) => inLane(card, l)) ?? {
+      key: "",
+      name: null,
+      laneId: card.swimlaneId ?? null,
+      userId: card.assignedUserId ?? null,
+    };
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -412,7 +440,14 @@ export default function BoardPage() {
     setDropHint(null);
     setHoverCell(null);
     if (dragged == null) return;
-    const draggedCard = cards.find((c) => c.id === dragged);
+    const id = dragged;
+    setDragged(null);
+    moveIntoCell(id, columnId, lane, beforeCardId);
+  };
+
+  // Moves a card into a cell: what a drop does, and what "Move to..." does on a phone.
+  const moveIntoCell = (id: number, columnId: number, lane: Lane, beforeCardId?: number) => {
+    const draggedCard = cards.find((c) => c.id === id);
     // Kanban projects treat WIP limits as hard: block moves into a full column
     // (moving within the same column is always fine).
     if (features.hardWip) {
@@ -421,7 +456,6 @@ export default function BoardPage() {
       if (target?.wipLimit != null && !alreadyThere) {
         const count = cards.filter((c) => cardColumn(c) === columnId).length;
         if (count >= target.wipLimit) {
-          setDragged(null);
           setError(t("board.wip.atLimit", { column: target.name, limit: target.wipLimit }));
           return;
         }
@@ -430,13 +464,11 @@ export default function BoardPage() {
     // Only same-cell drags reposition; cross-cell drops send a null index so the server
     // slots the card in by its existing sort order.
     let targetIndex: number | null = null;
-    if (isSameCell(columnId, lane)) {
-      const ordered = cardsInCell(columnId, lane).filter((c) => c.id !== dragged);
+    if (isInCell(id, columnId, lane)) {
+      const ordered = cardsInCell(columnId, lane).filter((c) => c.id !== id);
       const before = beforeCardId != null ? ordered.findIndex((c) => c.id === beforeCardId) : -1;
       targetIndex = before >= 0 ? before : ordered.length;
     }
-    const id = dragged;
-    setDragged(null);
     void run(async () => {
       // In assignee mode, changing lanes reassigns the card (narrow endpoint); the card's
       // configured swimlane placement is left untouched.
@@ -458,6 +490,23 @@ export default function BoardPage() {
     canEdit,
     onOpen: setSelected,
     onError: (e) => setError(apiErrorMessage(e)),
+    // The columns on screen, the card keeping its lane, as when it is dropped in another column.
+    move: {
+      targets: (card) => [
+        {
+          title: "",
+          targets: columnTargets(
+            orderedColumns,
+            cardColumn(card),
+            (columnId) => cards.filter((c) => cardColumn(c) === columnId).length,
+            features.hardWip,
+          ),
+        },
+      ],
+      onMove: (card, destination) => {
+        if (destination.kind === "column") moveIntoCell(card.id, destination.columnId, laneOf(card));
+      },
+    },
   });
 
   /**
@@ -589,12 +638,27 @@ export default function BoardPage() {
           {t("board.empty")} {isAdmin ? t("board.emptyAdmin") : t("board.emptyMember")}
         </Typography>
       ) : (
-        <Stack direction="row" spacing={2} sx={{
-          alignItems: "flex-start"
+        // On a phone the off-board cards go under the board rather than beside it, and the board
+        // stretches to the page's width, which its columns take theirs from.
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{
+          alignItems: { xs: "stretch", sm: "flex-start" }
         }}>
         {/* The board is its own scroll container (capped to the viewport) so the column
-            headers can stick to its top while scrolling down. */}
-        <Box sx={{ overflow: "auto", pb: 2, flexGrow: 1, minWidth: 0, maxHeight: { md: "calc(100vh - 180px)" } }}>
+            headers can stick to its top while scrolling down. On a phone it also snaps, one
+            column per screen (Specs/MobileLayout.md D2). */}
+        <Box
+          sx={{
+            overflow: "auto",
+            pb: 2,
+            flexGrow: 1,
+            minWidth: 0,
+            maxHeight: { xs: PHONE_BOARD_HEIGHT, sm: "none", md: "calc(100vh - 180px)" },
+            containerType: { xs: "inline-size", sm: "normal" },
+            // Not while a card is dragged: a snapping box springs back from each small step the
+            // edge scrolling takes. It settles on a column again once the card is down.
+            scrollSnapType: { xs: dragged == null ? "x mandatory" : "none", sm: "none" },
+          }}
+        >
           <Box sx={{ display: "inline-block", minWidth: "100%" }}>
             {/* Column headers: sticky vertically, but scroll horizontally with the columns. */}
             <Stack
@@ -602,7 +666,7 @@ export default function BoardPage() {
               spacing={2}
               sx={{ mb: 1, position: "sticky", top: 0, zIndex: 2, bgcolor: "background.default" }}
             >
-              {orderedColumns.map((col) => {
+              {orderedColumns.map((col, index) => {
                 const count = cards.filter((c) => cardColumn(c) === col.id).length;
                 const over = col.wipLimit != null && count > col.wipLimit;
                 // `from` marks any column not defined on every board of the combined view
@@ -617,8 +681,12 @@ export default function BoardPage() {
                     sx={{
                       justifyContent: "space-between",
                       alignItems: "center",
-                      width: COL_WIDTH,
+                      width: COLUMN_WIDTH,
                       flexShrink: 0,
+                      // Only a phone's board snaps, so these do nothing on a desktop. A swipe
+                      // stops at the next column rather than flying past several.
+                      scrollSnapAlign: "start",
+                      scrollSnapStop: "always",
                       px: 1,
                       py: 0.5,
                       borderBottom: 2,
@@ -643,6 +711,12 @@ export default function BoardPage() {
                         }}>
                           {col.name}
                         </Typography>
+                        {/* With one column on screen, where it sits in the flow. */}
+                        {isPhone && (
+                          <Typography variant="caption" sx={{ color: "text.secondary", whiteSpace: "nowrap", flexShrink: 0 }}>
+                            {t("board.column.position", { index: index + 1, count: orderedColumns.length })}
+                          </Typography>
+                        )}
                       </Stack>
                       {from ? (
                         <Tooltip title={formatList(from)}>
@@ -755,7 +829,12 @@ export default function BoardPage() {
                         borderTop: 1,
                         borderColor: "divider",
                         cursor: "pointer",
-                        "&:hover": { bgcolor: "action.hover" }
+                        "&:hover": { bgcolor: "action.hover" },
+                        // On a phone the lane's name stays at the left edge, one screen wide, as
+                        // the columns swipe past under it.
+                        position: { xs: "sticky", sm: "static" },
+                        left: 0,
+                        width: { xs: "100cqw", sm: "auto" },
                       }}>
                       <IconButton size="small" sx={{ p: 0 }} aria-label={laneCollapsed ? t("board.lanes.expand", { lane: lane.name }) : t("board.lanes.collapse", { lane: lane.name })}>
                         {laneCollapsed ? <ChevronRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
@@ -865,7 +944,7 @@ export default function BoardPage() {
                             }
                           }}
                           sx={{
-                            width: COL_WIDTH,
+                            width: COLUMN_WIDTH,
                             flexShrink: 0,
                             p: 1,
                             mb: 1.5,
@@ -884,13 +963,14 @@ export default function BoardPage() {
                             )}
                             <Paper
                               data-card-id={card.id}
-                              draggable={canEdit}
-                              onDragStart={() => setDragged(card.id)}
-                              onDragEnd={() => {
-                                setDragged(null);
-                                setDropHint(null);
-                                setHoverCell(null);
-                              }}
+                              {...dragSource(canEdit, {
+                                onStart: () => setDragged(card.id),
+                                onEnd: () => {
+                                  setDragged(null);
+                                  setDropHint(null);
+                                  setHoverCell(null);
+                                },
+                              })}
                               onClick={() => setSelected(card)}
                               onContextMenu={(e) => openCardMenu(e, card)}
                               {...cardMenuData(card)}
@@ -933,6 +1013,13 @@ export default function BoardPage() {
                                 {card.assignedUserName && (
                                   <UserAvatar name={card.assignedUserName} imageUrl={card.assignedUserImageUrl} size={22} />
                                 )}
+                                {/* Phone only. The negative margin keeps its 44px target from
+                                    growing the card's fixed top row. */}
+                                <CardMenuButton
+                                  card={card}
+                                  onOpen={canEdit ? openCardMenu : undefined}
+                                  sx={{ my: -1.25, mr: -0.75 }}
+                                />
                               </Stack>
                               <Typography
                                 variant="body2"
@@ -1026,7 +1113,7 @@ export default function BoardPage() {
           <Paper
             variant="outlined"
             sx={{
-              width: 260,
+              width: { xs: "auto", sm: 260 },
               flexShrink: 0,
               p: 1.5,
               bgcolor: "board.bucket",
@@ -1050,9 +1137,7 @@ export default function BoardPage() {
               {orphans.map((card) => (
                 <Paper
                   key={card.id}
-                  draggable={canEdit}
-                  onDragStart={() => setDragged(card.id)}
-                  onDragEnd={() => setDragged(null)}
+                  {...dragSource(canEdit, { onStart: () => setDragged(card.id), onEnd: () => setDragged(null) })}
                   onClick={() => setSelected(card)}
                   onContextMenu={(e) => openCardMenu(e, card)}
                   {...cardMenuData(card)}
@@ -1073,6 +1158,7 @@ export default function BoardPage() {
                     }}>
                     <CardTypeChip card={card} />
                     <Chip size="small" variant="outlined" color="warning" label={card.state} />
+                    <CardMenuButton card={card} onOpen={canEdit ? openCardMenu : undefined} sx={{ ml: "auto", my: -1 }} />
                   </Stack>
                   <Typography
                     variant="body2"
@@ -1109,7 +1195,7 @@ export default function BoardPage() {
         }}
       />
 
-      <CardEditorDialog
+      <ResponsiveCardEditor
         card={selected}
         onClose={() => setSelected(null)}
         readOnly={!canEdit}
@@ -1119,7 +1205,7 @@ export default function BoardPage() {
       {cardMenu}
 
       {/* Add column dialog */}
-      <Dialog open={colDialog} onClose={() => setColDialog(false)} fullWidth maxWidth="xs">
+      <ResponsiveDialog open={colDialog} onClose={() => setColDialog(false)} fullWidth maxWidth="xs">
         <DialogTitle>{t("board.addColumn.title")}</DialogTitle>
         <DialogContent>
           <TextField
@@ -1175,7 +1261,7 @@ export default function BoardPage() {
             {t("common.add")}
           </Button>
         </DialogActions>
-      </Dialog>
+      </ResponsiveDialog>
 
       {/* WIP-limit dialog: view/set/clear a column's limit. */}
       {wipCol && (
@@ -1183,7 +1269,7 @@ export default function BoardPage() {
       )}
 
       {/* Add swimlane dialog */}
-      <Dialog open={laneDialog} onClose={() => setLaneDialog(false)} fullWidth maxWidth="xs">
+      <ResponsiveDialog open={laneDialog} onClose={() => setLaneDialog(false)} fullWidth maxWidth="xs">
         <DialogTitle>{t("board.addSwimlane.title")}</DialogTitle>
         <DialogContent>
           <TextField
@@ -1215,7 +1301,7 @@ export default function BoardPage() {
             {t("common.add")}
           </Button>
         </DialogActions>
-      </Dialog>
+      </ResponsiveDialog>
     </Box>
   );
 }

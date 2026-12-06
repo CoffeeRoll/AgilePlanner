@@ -1,5 +1,6 @@
 import { i18n } from "./i18n";
-import { CardType, ProjectType, type CardTypeDefinitionDto, type CreateCardDto } from "./types";
+import { canEditProject } from "./permissions";
+import { CardType, ProjectType, type CardTypeDefinitionDto, type CreateCardDto, type ProjectDto } from "./types";
 
 /**
  * The three decisions the quick-add dialog makes, kept here as pure functions (Specs/QuickAdd.md).
@@ -169,4 +170,56 @@ export function buildCreate(
       break;
   }
   return body;
+}
+
+/**
+ * The tag capture puts on a card (Specs/MobileLayout.md D10).
+ *
+ * Named for a state rather than for the device: "captured on a phone" would be true forever, so a
+ * filter on it would only grow. This one is a queue. Capture adds it, and the card editor's
+ * Triaged button takes it off once someone has filled in what capture deliberately left out.
+ */
+export const TRIAGE_TAG = "needs-triage";
+
+/** Whether a card is still in the triage queue. Case is ignored, as the server's tag search ignores it. */
+export function needsTriage(tags: readonly string[] | null | undefined): boolean {
+  return (tags ?? []).some((t) => t.toLowerCase() === TRIAGE_TAG);
+}
+
+/** A card's tags with the triage tag taken off, in any spelling: what the Triaged button leaves. */
+export function withoutTriage(tags: readonly string[]): string[] {
+  return tags.filter((t) => t.toLowerCase() !== TRIAGE_TAG);
+}
+
+/**
+ * The create payload for capture: a title, a type, perhaps a description, the backlog and the
+ * triage tag. Nothing else, on purpose: an estimate, an assignee, a sprint, a parent or a date is
+ * a triage decision, and asking for one at capture time is what makes people not capture at all.
+ */
+export function buildCapture(
+  projectId: number,
+  title: string,
+  type: CardType,
+  description?: string,
+): CreateCardDto {
+  return { ...buildCreate(projectId, title, type, BACKLOG, description), tags: [TRIAGE_TAG] };
+}
+
+/** The projects capture can create in: the ones this user may edit, in the order they arrived. */
+export function captureProjects(projects: readonly ProjectDto[]): ProjectDto[] {
+  return projects.filter((p) => canEditProject(p));
+}
+
+/**
+ * The project capture opens on: the page's own, else the one the sidebar showed last, else the
+ * first the user can edit. Null when there is none, so the button has nothing to offer.
+ */
+export function captureProject(
+  projects: readonly ProjectDto[],
+  routeProjectId: number,
+  lastProjectId: number,
+): number | null {
+  const editable = captureProjects(projects);
+  const pick = (id: number) => (id && editable.some((p) => p.id === id) ? id : 0);
+  return pick(routeProjectId) || pick(lastProjectId) || editable[0]?.id || null;
 }

@@ -8,11 +8,13 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import type { CardDto } from "../../types";
 import { sortCards, type CardSort } from "../../cardSort";
 import { cardRef } from "../../labels";
+import CardMenuButton from "../CardMenuButton";
 import CardTypeChip from "../CardTypeChip";
 import { cardMenuData } from "../useCardFlagMenu";
 import CardMarkers from "../CardMarkers";
 import ChecklistBadge from "../ChecklistBadge";
 import DropSlot from "../DropSlot";
+import { dragSource } from "../../pointerDrag";
 import Expandable from "../Expandable";
 import PriorityIcon from "../PriorityIcon";
 import UserAvatar from "../UserAvatar";
@@ -127,11 +129,7 @@ export default function BucketShell({
   const row = (c: CardDto, depth: number) => (
     <Paper
       {...(depth === 0 ? { "data-card-id": c.id } : { "data-nested-card-id": c.id })}
-      draggable={canEdit}
-      onDragStart={() => {
-        if (canEdit) setDragged(c);
-      }}
-      onDragEnd={() => setDragged(null)}
+      {...dragSource(canEdit, { onStart: () => setDragged(c), onEnd: () => setDragged(null) })}
       onClick={() => onCardClick(c)}
       onContextMenu={(e) => onCardContextMenu?.(e, c)}
       {...cardMenuData(c)}
@@ -229,6 +227,9 @@ export default function BucketShell({
       {c.assignedUserName && (
         <UserAvatar name={c.assignedUserName} imageUrl={c.assignedUserImageUrl} size={24} />
       )}
+      {/* Phone only. The negative margin lets its 44px target overlap the row's padding rather
+          than make the row taller. */}
+      <CardMenuButton card={c} onOpen={canEdit ? onCardContextMenu : undefined} sx={{ ml: "auto", my: -1 }} />
     </Paper>
   );
 

@@ -1,33 +1,46 @@
 import { useState } from "react";
 import { prefKeys } from "../prefs";
 import { readPref, writePref } from "../storage";
+import { useIsPhone } from "./useIsPhone";
 
 /** Cards or a table, the two ways every browse page can show its list. */
 export type ViewMode = "cards" | "table";
 
 /**
+ * The view a browse page shows. A phone always gets cards, whatever is stored
+ * (Specs/MobileLayout.md D3): a table several hundred pixels wide never fits a phone, and a
+ * stored choice is only a desktop's. Anything else shows what was chosen.
+ */
+export const shownView = (isPhone: boolean, chosen: ViewMode): ViewMode => (isPhone ? "cards" : chosen);
+
+/**
  * The list/grid toggle, remembered per page.
  *
- * Shared by `SprintsPage`, `EpicsPage`, `RequirementsPage` and `TestPlansPage`
+ * Shared by `SprintsPage`, `LevelPage`, `RequirementsPage` and `TestPlansPage`
  * (Specs/CodeQualityReview.md C3, D1). Four copies of six lines is not expensive to maintain, but
  * it is four separate places for a storage bug to live, and the copy that gets fixed need not be
  * the copy that broke.
  *
+ * On a phone `view` is always "cards" and `choosable` is false, so the page hides its toggle
+ * (Specs/MobileLayout.md D3: forced, not defaulted). The stored choice is left alone, so a desktop
+ * still opens the way it was left.
+ *
  * This is deliberately only the state. The visual toggle is still each page's own, because the
- * pages do not yet agree on what sits beside it; `<DataView>` in Specs/QuickAdd.md is where that
+ * pages do not yet agree on what sits beside it; `<DataView>` in Specs/DataView.md is where that
  * gets settled.
  */
 export function useListView(page: Parameters<typeof prefKeys.listView>[0]) {
   const key = prefKeys.listView(page);
+  const isPhone = useIsPhone();
 
   // Anything other than "table" reads as "cards", so an absent key, a blocked store and a value
   // left over from an older build all land on the default rather than on undefined.
-  const [view, setView] = useState<ViewMode>(() => (readPref(key) === "table" ? "table" : "cards"));
+  const [chosen, setChosen] = useState<ViewMode>(() => (readPref(key) === "table" ? "table" : "cards"));
 
   const setViewMode = (next: ViewMode) => {
-    setView(next);
+    setChosen(next);
     writePref(key, next);
   };
 
-  return { view, setViewMode };
+  return { view: shownView(isPhone, chosen), setViewMode, choosable: !isPhone };
 }

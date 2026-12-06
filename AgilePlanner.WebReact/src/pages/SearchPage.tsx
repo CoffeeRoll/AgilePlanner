@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { Box, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import type { CardDto } from "../types";
-import CardEditorDialog from "../components/CardEditorDialog";
+import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import BasicSearch from "../components/search/BasicSearch";
 import AdvancedSearch from "../components/search/AdvancedSearch";
 
@@ -53,7 +53,7 @@ export default function SearchPage() {
         <BasicSearch initialTerm={params.get("q") ?? ""} onOpen={setSelected} />
       )}
 
-      <CardEditorDialog card={selected} onClose={() => setSelected(null)} />
+      <ResponsiveCardEditor card={selected} onClose={() => setSelected(null)} />
     </Box>
   );
 }

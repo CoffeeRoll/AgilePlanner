@@ -1,7 +1,6 @@
 import {
   Alert,
   Button,
-  Dialog,
   DialogContent,
   DialogTitle,
   Typography,
@@ -13,6 +12,7 @@ import {
   useSetSystemPluginSettingValuesMutation,
 } from "../store/api";
 import PluginSettingsForm from "./PluginSettingsForm";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 /**
  * One plugin's settings, opened from the gear on its row in the plugin list.
@@ -37,7 +37,7 @@ export default function PluginSettingsDialog({
 }) {
   const { t } = useTranslation();
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open={open} onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle sx={{ pb: 0.5 }}>
         {t("plugins.settings.title", { name })}
         <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
@@ -47,7 +47,7 @@ export default function PluginSettingsDialog({
       <DialogContent>
         {name && <Settings name={name} enabled={enabled} onClose={onClose} />}
       </DialogContent>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 

@@ -19,7 +19,6 @@ import {
   Button,
   Checkbox,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -40,6 +39,7 @@ import {
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CloseIcon from "@mui/icons-material/Close";
+import DoneIcon from "@mui/icons-material/Done";
 import EditIcon from "@mui/icons-material/Edit";
 import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import CloneCardButton from "./CloneCardButton";
@@ -69,7 +69,7 @@ import {
   useUpdateCardMutation,
 } from "../store/api";
 import { CardType, ProjectType, SprintStatus, type CardDto, type CardLinkDto } from "../types";
-import { offeredTypes } from "../quickAdd";
+import { TRIAGE_TAG, needsTriage, offeredTypes, withoutTriage } from "../quickAdd";
 import { canParent, type ParentPlace } from "../hierarchy";
 import { cardPath, cardRef, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
@@ -87,6 +87,7 @@ import { formatMinutes, parseDuration } from "../time";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import { formatDate } from "../format";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 
 /** The workflow state that means complete - stamping CompletedAt and driving reports. */
@@ -316,9 +317,9 @@ function Shell({ embedded, onClose, children }: { embedded: boolean; onClose: ()
       {children}
     </Paper>
   ) : (
-    <Dialog open onClose={onClose} fullWidth maxWidth="md">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="md">
       {children}
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 
@@ -889,6 +890,20 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             )}
           />
 
+          {/* Capture tags a card for triage (Specs/MobileLayout.md D10); this is how it leaves the
+              queue. Explicit rather than on any save, because fixing a typo is not triage. It only
+              changes the form, like every other field here, and the tag goes with Save. Shown only
+              on a card that carries the tag, so every other card looks as it did. */}
+          {!readOnly && needsTriage(tags) && (
+            <Box>
+              <Tooltip title={t("cards.editor.triagedHelp", { tag: TRIAGE_TAG })}>
+                <Button size="small" variant="outlined" startIcon={<DoneIcon />} onClick={() => setTags(withoutTriage(tags))}>
+                  {t("cards.editor.triaged")}
+                </Button>
+              </Tooltip>
+            </Box>
+          )}
+
           {/* The checklist, on any saved card. */}
           {active && active.id > 0 && <CardChecklist cardId={active.id} canEdit={!readOnly} />}
 
@@ -1327,7 +1342,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
       </ConfirmDeleteDialog>
 
       {/* Discard-unsaved-changes confirmation */}
-      <Dialog open={pendingNav != null} onClose={() => setPendingNav(null)} maxWidth="xs" fullWidth>
+      <ResponsiveDialog open={pendingNav != null} onClose={() => setPendingNav(null)} maxWidth="xs" fullWidth>
         <DialogTitle>{t("cards.editor.discardTitle")}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{
@@ -1350,7 +1365,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
             {t("cards.editor.discard")}
           </Button>
         </DialogActions>
-      </Dialog>
+      </ResponsiveDialog>
 
     </Shell>
   );

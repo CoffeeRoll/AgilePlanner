@@ -10,7 +10,6 @@ import {
   CardActions,
   CardContent,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -55,6 +54,7 @@ import { snippet, timeAgo } from "../format";
 import { useListView } from "../hooks/useListView";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "../components/ResponsiveDialog";
 
 type SortKey = RequirementSortKey;
 
@@ -94,7 +94,7 @@ export default function RequirementsPage() {
     if (sort === key) setDescending((d) => !d);
     else chooseSort(key);
   };
-  const { view, setViewMode } = useListView("requirements");
+  const { view, setViewMode, choosable } = useListView("requirements");
 
   const sortHeader = (field: SortKey, label: string, align: "left" | "right" = "left") => {
     const active = sort === field;
@@ -255,24 +255,26 @@ export default function RequirementsPage() {
               <MenuItem value="links">{t("requirements.sort.links")}</MenuItem>
             </TextField>
             <Box sx={{ flexGrow: 1 }} />
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              value={view}
-              onChange={(_, v) => v && setViewMode(v)}
-              aria-label={t("requirements.view.label")}
-            >
-              <ToggleButton value="table" aria-label={t("requirements.view.table")}>
-                <Tooltip title={t("requirements.view.table")}>
-                  <ViewListIcon fontSize="small" />
-                </Tooltip>
-              </ToggleButton>
-              <ToggleButton value="cards" aria-label={t("requirements.view.cards")}>
-                <Tooltip title={t("requirements.view.cards")}>
-                  <ViewModuleIcon fontSize="small" />
-                </Tooltip>
-              </ToggleButton>
-            </ToggleButtonGroup>
+            {choosable && (
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={view}
+                onChange={(_, v) => v && setViewMode(v)}
+                aria-label={t("requirements.view.label")}
+              >
+                <ToggleButton value="table" aria-label={t("requirements.view.table")}>
+                  <Tooltip title={t("requirements.view.table")}>
+                    <ViewListIcon fontSize="small" />
+                  </Tooltip>
+                </ToggleButton>
+                <ToggleButton value="cards" aria-label={t("requirements.view.cards")}>
+                  <Tooltip title={t("requirements.view.cards")}>
+                    <ViewModuleIcon fontSize="small" />
+                  </Tooltip>
+                </ToggleButton>
+              </ToggleButtonGroup>
+            )}
           </Stack>
 
           {/* Health strip - clickable quick-filters. */}
@@ -404,7 +406,7 @@ function CreateRequirementDialog({
   });
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+    <ResponsiveDialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>{t("requirements.new")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{
@@ -438,7 +440,7 @@ function CreateRequirementDialog({
           {t("requirements.create.submit")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 

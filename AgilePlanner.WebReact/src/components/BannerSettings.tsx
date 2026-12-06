@@ -9,7 +9,6 @@ import {
   CardHeader,
   Checkbox,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -42,6 +41,7 @@ import {
 } from "../store/api";
 import type { BannerDto, BannerSegmentDto, SaveBannerDto } from "../types";
 import { BannerSegments } from "./BannerStrip";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 const BLANK: SaveBannerDto = {
   segments: [{ text: "", color: null, href: null, bold: false }],
@@ -317,7 +317,7 @@ function Editor({
     onChange({ ...draft, segments: draft.segments.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
 
   return (
-    <Dialog open fullWidth maxWidth="md" onClose={onCancel}>
+    <ResponsiveDialog open fullWidth maxWidth="md" onClose={onCancel}>
       <DialogTitle>{isNew ? t("banners.new") : t("banners.editTitle")}</DialogTitle>
       <DialogContent>
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
@@ -449,6 +449,6 @@ function Editor({
           {t("common.save")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

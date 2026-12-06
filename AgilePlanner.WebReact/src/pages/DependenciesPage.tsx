@@ -24,7 +24,6 @@ import {
   ToggleButtonGroup,
   Tooltip,
   Typography,
-  useMediaQuery,
   useTheme,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -80,8 +79,9 @@ import { apiErrorMessage } from "../apiError";
 import { prefKeys } from "../prefs";
 import { readPref, writePref } from "../storage";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
+import { useIsPhone } from "../hooks/useIsPhone";
 import { i18n } from "../i18n";
-import CardEditorDialog from "../components/CardEditorDialog";
+import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import CardNode from "../components/dependencies/CardNode";
 import LaneNode from "../components/dependencies/LaneNode";
 import LinkEdge from "../components/dependencies/LinkEdge";
@@ -218,7 +218,7 @@ export default function DependenciesPage() {
 function DependenciesView() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
+  const isPhone = useIsPhone();
   const navigate = useNavigate();
   const { fitView, screenToFlowPosition } = useReactFlow<FlowNode, LinkFlowEdge>();
   const { projectId: projectIdParam } = useParams();
@@ -1095,7 +1095,7 @@ function DependenciesView() {
           onClose={() => setNewSprintOpen(false)}
         />
       )}
-      <CardEditorDialog card={openCardId != null ? (openCard ?? null) : null} readOnly={!canEditHere} onClose={() => setOpenCardId(null)} />
+      <ResponsiveCardEditor card={openCardId != null ? (openCard ?? null) : null} readOnly={!canEditHere} onClose={() => setOpenCardId(null)} />
       <Snackbar
         open={!!notice}
         autoHideDuration={notice?.undo ? 8000 : 4000}

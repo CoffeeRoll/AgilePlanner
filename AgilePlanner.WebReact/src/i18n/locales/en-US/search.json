@@ -187,6 +187,11 @@
     "button": "Columns",
     "reset": "Default columns"
   },
+  "sort": {
+    "label": "Sort by",
+    "ascending": "Sorted ascending",
+    "descending": "Sorted descending"
+  },
   "none": "No matching items.",
   "showMore": "Show more ({{shown}} of {{total}})",
   "exportScope": "these search results"

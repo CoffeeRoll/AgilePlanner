@@ -8,6 +8,7 @@ import { cardRef } from "../../labels";
 import { cardColor, readableText } from "../../cardColors";
 import ExportBucketMenu from "../transfer/ExportBucketMenu";
 import { ShowDependenciesButton } from "../dependencies/DependencyShortcuts";
+import { dragSource } from "../../pointerDrag";
 import BucketShell, { type BucketProps, type BucketShellProps } from "./BucketShell";
 
 export interface EpicBucketProps extends BucketProps {
@@ -68,11 +69,9 @@ export default function EpicBucket({
             <Tooltip title={epic.plannable ? t("planning.plan.drag") : t("planning.move.drag")}>
               <Box
                 component="span"
-                draggable
                 role="img"
                 aria-label={epic.plannable ? t("planning.plan.drag") : t("planning.move.drag")}
-                onDragStart={() => setTimeout(() => rest.setDragged(epic), 0)}
-                onDragEnd={() => rest.setDragged(null)}
+                {...dragSource(true, { onStart: () => rest.setDragged(epic), onEnd: () => rest.setDragged(null) })}
                 sx={{ display: "inline-flex", cursor: "grab", color: "text.secondary" }}
               >
                 <DragIndicatorIcon fontSize="small" />

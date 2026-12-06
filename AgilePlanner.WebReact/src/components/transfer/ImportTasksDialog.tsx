@@ -5,7 +5,6 @@ import {
   Button,
   Checkbox,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -20,6 +19,7 @@ import { apiErrorMessage, apiMessageText } from "../../apiError";
 import { formatList } from "../../format";
 import { importResultText } from "../../taskTransfer";
 import type { ImportDecisionsDto, ImportPreviewDto } from "../../types";
+import ResponsiveDialog from "../ResponsiveDialog";
 
 interface Props {
   projectId: number;
@@ -103,7 +103,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
   const blocked = (preview?.blockers.length ?? 0) > 0;
 
   return (
-    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
       <DialogTitle>{t("transfer.import.title", { project: projectLabel })}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
@@ -343,7 +343,7 @@ export default function ImportTasksDialog({ projectId, projectLabel, onClose, on
           </Button>
         )}
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 

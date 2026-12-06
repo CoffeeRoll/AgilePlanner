@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
+import { useIsPhone } from "../hooks/useIsPhone";
 import {
   Alert,
   AppBar,
@@ -24,6 +25,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ManageSearchIcon from "@mui/icons-material/ManageSearch";
+import SearchIcon from "@mui/icons-material/Search";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
@@ -53,8 +55,10 @@ import { labelOf, pluginNavItems } from "../plugin-registry";
 import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
 import QuickSearch from "./QuickSearch";
+import PhoneSearchBar from "./PhoneSearchBar";
 import BannerStrip from "./BannerStrip";
 import PartnerAppsMenu from "./PartnerAppsMenu";
+import CaptureButton from "./CaptureButton";
 import { prefKeys } from "../prefs";
 import { readPref, writePref } from "../storage";
 
@@ -79,56 +83,85 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       return next;
     });
   const drawerWidth = collapsed ? DRAWER_WIDTH_COLLAPSED : DRAWER_WIDTH;
+  // On a phone the search is an icon that opens across the whole bar (Specs/MobileLayout.md D5).
+  const isPhone = useIsPhone();
+  const [phoneSearch, setPhoneSearch] = useState(false);
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
       {/* Persistent top bar: navigation trigger (mobile), brand, quick search, account menu. */}
-      <AppBar position="fixed" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
+      {/* The safe-area insets are zero everywhere but an installed app on a phone with a notch or
+          a home indicator (viewport-fit=cover in index.html), so a desktop renders as before. */}
+      <AppBar
+        position="fixed"
+        sx={{
+          zIndex: (t) => t.zIndex.drawer + 1,
+          pt: "env(safe-area-inset-top)",
+          pl: "env(safe-area-inset-left)",
+          pr: "env(safe-area-inset-right)",
+        }}
+      >
         <Toolbar sx={{ gap: 1 }}>
-          <IconButton
-            color="inherit"
-            edge="start"
-            onClick={() => setMobileOpen(true)}
-            aria-label={t("shell.openNavigation")}
-            sx={{ display: { md: "none" } }}
-          >
-            <MenuIcon />
-          </IconButton>
-          {/* Other apps this deployment is wired to. Renders nothing until a system
-              administrator has configured some. */}
-          <PartnerAppsMenu />
-          <Stack
-            direction="row"
-            spacing={1}
-            component={RouterLink}
-            to="/"
-            sx={{
-              alignItems: "center",
-              color: "inherit",
-              textDecoration: "none",
-              flexShrink: 0,
-              mr: 1
-            }}>
-            <ViewKanbanIcon />
-            <Typography
-              variant="h6"
-              sx={{
-                fontWeight: 600,
-                display: { xs: "none", sm: "block" }
-              }}>
-              {t("common.productName")}
-            </Typography>
-          </Stack>
-          <Box sx={{ flexGrow: 1 }} />
-          <QuickSearch />
-          <Tooltip title={t("shell.advancedSearch")}>
-            <IconButton color="inherit" component={RouterLink} to="/search" aria-label={t("shell.advancedSearch")}>
-              <ManageSearchIcon />
-            </IconButton>
-          </Tooltip>
-          <Box sx={{ flexGrow: 1 }} />
-          <SystemSettingsButton />
-          <UserMenu />
+          {isPhone && phoneSearch ? (
+            <PhoneSearchBar onClose={() => setPhoneSearch(false)} />
+          ) : (
+            <>
+              <IconButton
+                color="inherit"
+                edge="start"
+                onClick={() => setMobileOpen(true)}
+                aria-label={t("shell.openNavigation")}
+                sx={{ display: { md: "none" } }}
+              >
+                <MenuIcon />
+              </IconButton>
+              {/* Other apps this deployment is wired to. Renders nothing until a system
+                  administrator has configured some. */}
+              <PartnerAppsMenu />
+              <Stack
+                direction="row"
+                spacing={1}
+                component={RouterLink}
+                to="/"
+                sx={{
+                  alignItems: "center",
+                  color: "inherit",
+                  textDecoration: "none",
+                  flexShrink: 0,
+                  mr: 1
+                }}>
+                <ViewKanbanIcon />
+                <Typography
+                  variant="h6"
+                  sx={{
+                    fontWeight: 600,
+                    display: { xs: "none", sm: "block" }
+                  }}>
+                  {t("common.productName")}
+                </Typography>
+              </Stack>
+              <Box sx={{ flexGrow: 1 }} />
+              {isPhone ? (
+                <IconButton color="inherit" aria-label={t("shell.search.open")} onClick={() => setPhoneSearch(true)}>
+                  <SearchIcon />
+                </IconButton>
+              ) : (
+                <>
+                  <QuickSearch />
+                  <Tooltip title={t("shell.advancedSearch")}>
+                    <IconButton color="inherit" component={RouterLink} to="/search" aria-label={t("shell.advancedSearch")}>
+                      <ManageSearchIcon />
+                    </IconButton>
+                  </Tooltip>
+                </>
+              )}
+              {/* On a phone the search icon joins the buttons on the right rather than sitting
+                  centred between two spacers. */}
+              {!isPhone && <Box sx={{ flexGrow: 1 }} />}
+              <SystemSettingsButton />
+              <UserMenu />
+            </>
+          )}
         </Toolbar>
         {/* Directly below the navigation bar and spanning the full width, because it is
             inside the bar rather than beside the content. */}
@@ -141,7 +174,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
           ModalProps={{ keepMounted: true }}
-          sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: DRAWER_WIDTH } }}
+          sx={{
+            display: { xs: "block", md: "none" },
+            "& .MuiDrawer-paper": { width: DRAWER_WIDTH, pt: "env(safe-area-inset-top)", pl: "env(safe-area-inset-left)" },
+          }}
         >
           {/* Mobile drawer is never the icon rail - full labels always. */}
           <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
@@ -163,7 +199,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         >
           {/* Spacer so the sidebar starts below the fixed top bar and its banners. */}
           <Toolbar />
-          <Box sx={{ height: bannerHeight }} />
+          <Box sx={{ height: `calc(${bannerHeight}px + env(safe-area-inset-top))` }} />
           <SidebarContent collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onNavigate={() => {}} />
         </Drawer>
       </Box>
@@ -172,15 +208,25 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         component="main"
         sx={{
           flexGrow: 1,
-          p: 3,
+          // Tighter on a phone (Specs/MobileLayout.md D7), where 24px a side is 13% of the width.
+          p: { xs: 1.5, sm: 3 },
+          pl: { xs: "calc(12px + env(safe-area-inset-left))", sm: "calc(24px + env(safe-area-inset-left))" },
+          pr: { xs: "calc(12px + env(safe-area-inset-right))", sm: "calc(24px + env(safe-area-inset-right))" },
           width: { md: `calc(100% - ${drawerWidth}px)` },
+          // A flex item grows to its widest content unless something caps it. The width above caps
+          // it on a desktop, so a board scrolls inside its own box there. A phone has no width
+          // here, so without this the board widened the page, and the browser's layout viewport
+          // with it, and a full-screen dialog came out as wide as the board.
+          minWidth: { xs: 0, sm: "auto" },
           transition: (t) => t.transitions.create("width", { duration: t.transitions.duration.shorter }),
         }}
       >
         {/* Spacer so content clears the fixed top bar and its banners. */}
         <Toolbar />
-        <Box sx={{ height: bannerHeight }} />
+        <Box sx={{ height: `calc(${bannerHeight}px + env(safe-area-inset-top))` }} />
         <ProjectRoute>{children}</ProjectRoute>
+        {/* Phones only; renders nothing on a desktop. */}
+        <CaptureButton />
       </Box>
     </Box>
   );

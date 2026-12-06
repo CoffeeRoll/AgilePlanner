@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, TextField } from "@mui/material";
+import { Button, Checkbox, DialogActions, DialogContent, DialogTitle, FormControlLabel, TextField } from "@mui/material";
+import ResponsiveDialog from "../ResponsiveDialog";
 
 /**
  * Names a new layout made from the columns on screen, and, for a project admin, shares it with the
@@ -30,7 +31,7 @@ export default function SaveLayoutDialog({
       .finally(() => setSaving(false));
   };
   return (
-    <Dialog open onClose={saving ? undefined : onClose} fullWidth maxWidth="xs">
+    <ResponsiveDialog open onClose={saving ? undefined : onClose} fullWidth maxWidth="xs">
       <DialogTitle>{t("planning.layouts.saveAsTitle")}</DialogTitle>
       <DialogContent>
         <TextField
@@ -60,6 +61,6 @@ export default function SaveLayoutDialog({
           {t("common.save")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

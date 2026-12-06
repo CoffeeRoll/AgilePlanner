@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -30,6 +29,7 @@ import {
 import type { AvailablePluginDto, PluginCatalogSourceDto, PluginVersionDto } from "../types";
 import { formatList } from "../format";
 import { apiErrorMessage, apiMessageText } from "../apiError";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 /**
  * The plugin sources, and the list of what they offer.
@@ -489,7 +489,7 @@ function RemoveButton({ plugin }: { plugin: AvailablePluginDto }) {
       <Button size="small" color="error" disabled={isLoading} onClick={() => setAsking(true)}>
         {isLoading ? t("plugins.install.removing") : t("plugins.install.remove")}
       </Button>
-      <Dialog open={asking} onClose={() => setAsking(false)} maxWidth="xs" fullWidth>
+      <ResponsiveDialog open={asking} onClose={() => setAsking(false)} maxWidth="xs" fullWidth>
         <DialogTitle>{t("plugins.install.removeTitle", { name: plugin.name })}</DialogTitle>
         <DialogContent dividers>
           <Typography variant="body2" gutterBottom>
@@ -514,7 +514,7 @@ function RemoveButton({ plugin }: { plugin: AvailablePluginDto }) {
             {t("plugins.install.remove")}
           </Button>
         </DialogActions>
-      </Dialog>
+      </ResponsiveDialog>
     </>
   );
 }
@@ -548,7 +548,7 @@ function ConfirmInstall({
   const capabilities = [...version.requiredCapabilities, ...version.optionalCapabilities];
 
   return (
-    <Dialog open onClose={close} maxWidth="sm" fullWidth>
+    <ResponsiveDialog open onClose={close} maxWidth="sm" fullWidth>
       <DialogTitle>
         {t("plugins.install.confirmTitle", { name: plugin.name, version: version.version })}
       </DialogTitle>
@@ -664,6 +664,6 @@ function ConfirmInstall({
           </Button>
         )}
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

@@ -82,6 +82,26 @@ public sealed class WebBrowser : IAsyncDisposable
     }
 
     /// <summary>
+    /// The screen a session is shown on.
+    /// </summary>
+    public enum Screen
+    {
+        /// <summary>A desktop browser window, 1600x1000.</summary>
+        Desktop,
+
+        /// <summary>
+        /// A phone held upright: 375x812, with touch, and the page laid out as a phone's browser
+        /// lays it out, by its viewport meta tag (Specs/MobileLayout.md, Testing).
+        /// </summary>
+        Phone,
+    }
+
+    /// <summary>
+    /// The phone's screen in CSS pixels, an iPhone's, as Specs/MobileLayout.md tests it.
+    /// </summary>
+    public static ViewportSize PhoneViewport { get; } = new() { Width = 375, Height = 812 };
+
+    /// <summary>
     /// Runs one test's steps in a fresh browser session, signed in. A failure keeps a screenshot
     /// and a trace of the session, named for the test, and is thrown again.
     /// </summary>
@@ -90,14 +110,17 @@ public sealed class WebBrowser : IAsyncDisposable
     /// caught, or if the API answers any request with a server error. Either can leave a page
     /// looking right while something behind it broke.
     /// </remarks>
-    public async Task RunAsync(string testName, Func<IPage, Task> steps, Account? account = null)
+    public async Task RunAsync(string testName, Func<IPage, Task> steps, Account? account = null, Screen screen = Screen.Desktop)
     {
+        var phone = screen == Screen.Phone;
         await using var context = await _browser.NewContextAsync(new BrowserNewContextOptions
         {
             BaseURL = Web.ToString(),
             // The AppHost serves the app and Keycloak with the machine's development certificate.
             IgnoreHTTPSErrors = true,
-            ViewportSize = new ViewportSize { Width = 1600, Height = 1000 },
+            ViewportSize = phone ? PhoneViewport : new ViewportSize { Width = 1600, Height = 1000 },
+            IsMobile = phone,
+            HasTouch = phone,
             Locale = "en-US",
         });
         context.SetDefaultTimeout(20_000);
