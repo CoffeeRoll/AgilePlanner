@@ -1,6 +1,6 @@
 # Mobile layouts
 
-> **Status:** Implemented - All seven phases, and the SDK exports that let plugin pages follow the same rules (open question 6). What emulated touch cannot prove is still to be checked on real phones.
+> **Status:** Implemented - All seven phases, and the SDK exports that let plugin pages follow the same rules (open question 6). On 2026-12-06, after use on a phone, D12 took the desk pages off phones and the board gained column tabs (D2). What emulated touch cannot prove is still to be checked on real phones.
 
 What it takes for the installed PWA to be worth using on a phone.
 
@@ -44,7 +44,7 @@ What the features shipped between 2026-09-20 and 2026-12-05 changed here:
 | [QuickAdd](QuickAdd.md) | `QuickAddDialog` exists. The capture screen (D9) becomes a mode of it, not a new component, as QuickAdd D7 already decided. The per-project default type is retired, so the type comes from the last-used memory instead. Open question 3 is answered. |
 | [CardHierarchy](CardHierarchy.md) | Container levels replace the Epics page with one browse page per level (`LevelPage`), checklists replace subtasks, and the editor gained a Parent picker. The nav is longer (D5), and checklists add a drag surface (D6). |
 | [PlanningLayouts](PlanningLayouts.md) | The planning page shows **one column at a time** below `md`, picked from tabs, with no dragging. That part of D9 is done. Columns of containers add another drag surface. |
-| [DependencyGraph](DependencyGraph.md) | A new page with its own phone layout, already built: Table view by default, a pan-and-zoom graph, "Link to..." in place of dragging, and a bottom sheet for unlinked work. |
+| [DependencyGraph](DependencyGraph.md) | A new page with its own phone layout, already built: Table view by default, a pan-and-zoom graph, "Link to..." in place of dragging, and a bottom sheet for unlinked work. Removed on 2026-12-06, when phones stopped getting the page (D12). |
 | [AdvancedSearch](AdvancedSearch.md) | `tag:needs-triage` is now a query, and `/search?query=...` opens it, so the triage queue (D10) is a link. The results table sizes itself from the chosen columns (D3). |
 | Banners, partner apps | The top bar gained a partner-apps menu, an advanced-search button and a banner strip. The overflow in D5 is worse. Both admin lists are ordered by drag (D6). |
 | [Internationalization](Internationalization.md) | Every new string goes into the catalogs, through `t()`. |
@@ -203,6 +203,17 @@ below `sm`, add `scroll-snap-type: x mandatory` to the existing scroll container
 `BoardPage.tsx` line 597) and `scroll-snap-align: start` to each column. Add a small "3 of 5"
 indicator beside the column name so the position is legible.
 
+**Revised on 2026-12-06, after use on a phone.** One column per screen with "3 of 5" said where
+the reader was, but not what else there was or how much of it. The board now has a row of
+**tabs** above the columns, one per column with its card count, so the whole flow is in view and
+any column is one tap away, and each column is **85% of the screen** wide, so the next one peeks
+in at the edge. A tap on a tab scrolls the board to its column; swiping the board moves the
+marked tab (`columnAtScroll` in `boards.ts`). The tabs and the column headers stick to the top of
+the board's box. Held sideways a phone is wider than `sm` and gets the desktop board, several
+columns side by side. Two other ideas were weighed and not taken: one list with a collapsible
+section per column (scrolling through Done to reach In Progress, as above), and two narrow
+columns with title-only cards (too little of each card to act on).
+
 This is deliberately not what the planning page does. Planning columns are different kinds of
 list (backlog, sprints, a level), so picking one is natural; board columns are steps of one
 flow, and swiping along a flow keeps it readable as a flow.
@@ -291,6 +302,12 @@ second.
 Containers already have a non-drag move: `LevelPage`'s selection menu has "Move to" a new parent.
 The card menu's version should call the same move, not a second one.
 
+On the planning page "Move to..." first offered only what the layout's columns showed, as a drop
+would. A phone shows one column at a time, so that hid most of what the card's own Sprint and
+Parent fields allow: a story could not reach a feature from a layout with no Features column.
+Since 2026-12-06 it offers the backlog, every open sprint and every level's containers, whatever
+the layout is.
+
 **Then, pointer-based dragging**, migrating `BucketShell`, `LevelColumn`, `EpicBucket`,
 `BacklogBucket`, `BoardPage`, `DropSlot` and the planning page's drop handling from the HTML5
 API to Pointer Events, following what `TimelineChart` already does. Long-press to lift, drag to
@@ -332,13 +349,13 @@ Saying this explicitly, because an unmade decision here becomes an endless backl
 
 | Surface | On a phone |
 | --- | --- |
-| Timeline / gantt | Read and pan, roll-ups included. No editing. Drag already works via pointer events, but the handles are far too small to hit, and shrinking a gantt to 375px is not a solved problem worth solving here. |
-| Dependency graph | Already decided by DependencyGraph: table first, graph read, pan, zoom and tap, links made with "Link to...". |
+| Timeline / gantt | **Not on phones since 2026-12-06 (D12).** First decided: read and pan, roll-ups included. No editing. Drag already works via pointer events, but the handles are far too small to hit, and shrinking a gantt to 375px is not a solved problem worth solving here. |
+| Dependency graph | **Not on phones since 2026-12-06 (D12).** First decided by DependencyGraph: table first, graph read, pan, zoom and tap, links made with "Link to...". |
 | Planning layouts | Choosing a saved layout and its column, yes. Adding columns and saving or sharing layouts is desk work, and "Add column" is already hidden below `md`. |
 | Test plan step editing (`StepsGrid`, `StepSetsLibrary`, `TestPlanEditor`) | Horizontally scrollable table, unchanged. Authoring a test procedure is a desk activity. |
 | Reports and program reports | Charts reflow (MUI X charts are width-responsive already); the comparison tables stay scrollable. |
 | The advanced search builder | Usable as it reflows; typing a query works. No phone-specific builder. The results get cards (D3). |
-| System settings, plugin install/browse, card types, hierarchy and link-type settings | Scrollable, unchanged. Administering an instance from a phone is not a use case worth designing for. |
+| System settings, plugin install/browse, card types, hierarchy and link-type settings | **Not on phones since 2026-12-06 (D12)**, with project settings and the archive. First decided: scrollable, unchanged. Administering an instance from a phone is not a use case worth designing for. |
 | Planning (`ProjectDetailPage`) | One column at a time, already built, plus capture. See D9. |
 | **Running** a test (`TestRunPage`) | **This one does get a phone layout.** Executing a test while away from a desk is the single most plausible phone task in the product. |
 
@@ -461,6 +478,49 @@ with one exception.
 Each phone-only piece reads `useIsPhone()`, so the desktop branch of every change is the code that
 was there before.
 
+### D12. What phones do not get at all
+
+Decided on 2026-12-06, after using the phone layouts. D8 left the desk pages as they were, to be
+scrolled. In use that was the worst of both: each one was too cramped to work in, and each still
+cost a test and a fix with every change. A phone is for capture, checking and moving work; the
+pages below are planning and admin, which happen at a desk, so phones do not get them.
+
+| Page or feature | Why it is desk work |
+| --- | --- |
+| The timelines: a project's Gantt and a program's timeline | Too little room either way: not enough height to edit a bar, and bars too narrow to read. |
+| Dependencies | The graph needs room, and on a phone the problems sat under a canvas that took the scroll. A card's own links are on its page. |
+| Project settings, system settings, the plugin browser | Administering a project or an instance. |
+| The archive | Restoring deleted work is rare and deliberate. |
+| Changing the board: adding, moving, limiting and deleting columns, adding and deleting lanes | Changes the board's shape for everyone. A phone moves and opens cards. |
+
+How they leave:
+
+- **The menus.** Below `sm` their entries are left out of the project menu (`shownOn` in
+  `phonePages.ts`), and the top bar leaves out the system settings icon.
+- **The addresses stay.** A link or a bookmark opened on a phone shows `NotOnPhone`'s note, that
+  the page needs a bigger screen, with a link to the project or the dashboard. The page is not
+  rendered, so its chunk is not loaded.
+- **Programs** have no planning page, so opening one went to its timeline. On a phone it goes to
+  the program's dashboard (`programHome`), and the dashboard and reports drop their Timeline
+  button.
+- **The way back is the browser's.** "Desktop site" in Chrome or "Request Desktop Website" in
+  Safari lays the page out wider than `sm`, which brings everything back. Nothing in the app needs
+  a switch of its own.
+- **Plugins** can do the same: `hideOnPhone` on a plugin leaves all of it off phones, and on one
+  nav item and its route leaves out one page ([FrontendPlugins.md](FrontendPlugins.md#phones)).
+- **What these pages had for phones is removed**, not kept out of reach: the dependency page's
+  Table default, its bottom sheet and its link cards.
+
+Two smaller cuts in the same pass:
+
+- **The sign-in page** on a phone is the product's name, the tagline and the form, centred in the
+  visible screen (`100dvh`), with nothing to scroll. The feature list and the "new here" note stay
+  on desktops; the form's hint already says where an account comes from.
+- **The board's header** drops its link to planning, which the menu has, so that without the
+  editing buttons it is the board picker and the lane toggle.
+
+D11 holds: every one of these is below `sm` only.
+
 ## Approach: centralize, do not sprinkle
 
 The failure mode for this kind of work is 400 inline `{ xs: ..., md: ... }` edits that nobody
@@ -513,6 +573,10 @@ riskiest and because phases 3 and 4 already removed the urgency.
 Phases 1 through 6 are each a day or two. Phase 7 is the one that could take a week and regress
 desktop, which is the argument for it being last rather than first.
 
+**Phase 8 - Scope (D12), added 2026-12-06.** The desk pages and the board's editing leave phones,
+plugins get `hideOnPhone`, the sign-in page fits one screen, the board gets column tabs (D2), and
+the planning page's "Move to..." offers every level and sprint (D6).
+
 Phases 1 to 3 are the minimum that makes a phone worth installing: work goes in, the screen fits,
 and any card can be opened and changed. Phase 4 makes moving work quick. Everything after that is
 comfort.
@@ -550,7 +614,10 @@ that are real assertions rather than screenshots:
 - A dialog opened on a phone fills the screen, and a card opens as its page.
 - Capture end to end: the floating button, a title, and a card in the backlog carrying
   `needs-triage`.
-- "Move to..." moves a card, using taps.
+- "Move to..." moves a card, using taps, and on the planning page reaches a feature from any layout.
+- The sign-in page fits a small phone's visible screen without scrolling.
+- The pages of D12 show their note, and the menu and the board leave out what D12 takes away.
+- The board's tabs bring a column on screen, and follow a swipe.
 
 Emulated touch does not prove what a real finger does to HTML5 drag, long press or the safe
 areas. Those are checked on a real device, on the Meshnet dev cluster.
@@ -589,4 +656,5 @@ A check that matches nothing passes.
    The SDK exports `useIsPhone` and `ResponsiveDialog`, as additions to contract 3.7.0, which is
    not yet published, and [FrontendPlugins.md](FrontendPlugins.md#phones) says what a plugin page
    does with them. The first-party plugins adopt them in AgilePlanner.Plugins once 3.7.0 is on
-   the feed.
+   the feed. Since 2026-12-06 3.7.0 also has `hideOnPhone`, for a plugin or a page of one that
+   needs a desk (D12). No first-party plugin sets it: their pages already follow the phone rules.

@@ -515,7 +515,7 @@ sentences from its catalog.
 ### Table view
 
 **Graph | Table** switches the canvas for a table of the same links. It is the keyboard and screen
-reader path to everything the graph does, and the default on a phone.
+reader path to everything the graph does.
 
 ```
 +----------------------------------------------------------------------------------------------------+
@@ -550,10 +550,10 @@ reader path to everything the graph does, and the default on a phone.
 
 ### Phones
 
-- The page opens in Table view. Graph is one tap away.
-- In Graph view the canvas pans and pinch-zooms. Tapping a node selects it and shows a bar with
-  Open, Link to... and Focus. There are no dots and no dragging.
-- The side list is a bottom sheet, "Not linked (6)", and each row has "Link to...".
+Phones do not get this page ([MobileLayout.md](MobileLayout.md) D12, 2026-12-06). It leaves the
+menu below `sm`, and its address shows a note that it needs a bigger screen. A card's own links
+are on its page. The phone layout this section first described (Table view by default, a
+read-only graph, a bottom sheet for the unlinked list) was built and then removed with D12.
 
 ## 3. A card in the editor
 

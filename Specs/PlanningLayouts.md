@@ -215,7 +215,9 @@ The layout keeps its shape, so switching projects does not shuffle columns.
 
 On narrow screens (`Specs/MobileLayout.md`) the columns stack today. With layouts, a phone shows
 one column at a time, with the layout's columns as tabs at the top. A phone gets no dragging
-between columns; the card editor's Parent and Sprint pickers do the same job there.
+between columns; the card editor's Parent and Sprint pickers do the same job there. So does
+"Move to..." in a card's menu, which offers every level and sprint whatever the layout's columns
+are ([MobileLayout.md](MobileLayout.md) D6).
 
 ### API
 
