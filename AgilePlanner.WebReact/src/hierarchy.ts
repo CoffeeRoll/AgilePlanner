@@ -54,6 +54,17 @@ export function outsideLevel(
 }
 
 /**
+ * Whether a card dropped on level `rank`'s "No {level}" bucket leaves its container by it: only when
+ * that container is on the level. A story in a feature leaves the feature by the Features column's
+ * bucket. The Epics column's refuses it: clearing its parent there would take it out of its
+ * feature, not out of the epic.
+ */
+export function leavesByLevel(card: CardDto, cards: readonly CardDto[], rank: number): boolean {
+  if (card.parentId == null) return false;
+  return cards.find((c) => c.id === card.parentId)?.levelRank === rank;
+}
+
+/**
  * The work under a container at any depth, among the cards given: what its progress counts, as the
  * server's does. Containers and markers inside it are walked through, not counted.
  */

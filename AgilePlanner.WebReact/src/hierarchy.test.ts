@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canParent, outsideLevel, workUnder } from "./hierarchy";
+import { canParent, leavesByLevel, outsideLevel, workUnder } from "./hierarchy";
 import { CardType, type CardDto, type CardTypeDefinitionDto } from "./types";
 
 /**
@@ -109,5 +109,33 @@ describe("outsideLevel", () => {
   it("leaves work out, even work in no container at all", () => {
     expect(outside).not.toContain(4);
     expect(outside).not.toContain(5);
+  });
+});
+
+describe("leavesByLevel", () => {
+  const card = (id: number, levelRank: number, parentId: number | null = null) => ({ id, levelRank, parentId }) as CardDto;
+  const epic = card(1, 2);
+  const feature = card(2, 1, 1);
+  const storyInFeature = card(3, 0, 2);
+  const storyInEpic = card(4, 0, 1);
+  const looseFeature = card(5, 1);
+  const inProgramEpic = card(6, 1, 99);
+  const cards = [epic, feature, storyInFeature, storyInEpic, looseFeature, inProgramEpic];
+
+  it("takes a card out of a container on the level", () => {
+    expect(leavesByLevel(feature, cards, 2)).toBe(true);
+    expect(leavesByLevel(storyInEpic, cards, 2)).toBe(true);
+    expect(leavesByLevel(storyInFeature, cards, 1)).toBe(true);
+  });
+
+  /** Clearing the story's parent there would take it out of its feature, not out of the epic. */
+  it("refuses a card whose container is on another level", () => {
+    expect(leavesByLevel(storyInFeature, cards, 2)).toBe(false);
+    expect(leavesByLevel(storyInEpic, cards, 1)).toBe(false);
+  });
+
+  it("refuses a card in no container, or in one outside the cards given", () => {
+    expect(leavesByLevel(looseFeature, cards, 2)).toBe(false);
+    expect(leavesByLevel(inProgramEpic, cards, 2)).toBe(false);
   });
 });

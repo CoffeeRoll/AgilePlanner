@@ -14,7 +14,7 @@ import type { CardDto, CardTypeDefinitionDto, ProjectType } from "../../types";
 import type { CardSort } from "../../cardSort";
 import type { Destination } from "../../quickAdd";
 import { offeredTypes } from "../../quickAdd";
-import { canParent, outsideLevel, workUnder } from "../../hierarchy";
+import { canParent, leavesByLevel, outsideLevel, workUnder } from "../../hierarchy";
 import { levelPlural, seededName } from "../../labels";
 import BucketShell from "./BucketShell";
 import EpicBucket from "./EpicBucket";
@@ -46,7 +46,7 @@ export interface LevelColumnProps {
  * One planning column of containers on a level: a bucket per container, and first a "No {level}"
  * bucket of the containers that could go in one and are in none (Specs/PlanningLayouts.md, The
  * "No {level}" bucket). Dropping a card on a bucket puts it in that container, by the rule the
- * server applies; dropping it on "No {level}" takes it out of its container.
+ * server applies; dropping it on "No {level}" takes it out of its container on this level.
  *
  * A layout can show several of these side by side, one per level, so a feature can be dragged
  * from the Features column into an epic in the Epics column.
@@ -131,14 +131,14 @@ export default function LevelColumn({
     return true;
   };
 
-  // Drop on the "No {level}" bucket: the card leaves its container.
+  // Drop on the "No {level}" bucket: the card leaves its container on this level.
   const takeOut = () => {
     const card = dragged;
     setDragged(null);
-    if (!card || card.parentId == null) return;
+    if (!card || !leavesByLevel(card, projectCards, rank)) return;
     assignCardParent({ id: card.id, parentId: null }).unwrap().catch(onError);
   };
-  const noneRefuses = dragged != null && (dragged.parentId == null || (dragged.levelRank ?? 0) >= rank);
+  const dragLeaves = dragged != null && leavesByLevel(dragged, projectCards, rank);
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
@@ -197,7 +197,7 @@ export default function LevelColumn({
             dragged={dragged}
             setDragged={setDragged}
             onDrop={takeOut}
-            refusesDrop={noneRefuses}
+            refusesDrop={dragged != null && !dragLeaves}
             onCardClick={onCardClick}
             onCardContextMenu={onCardContextMenu}
             hideCompleted={hideCompleted}

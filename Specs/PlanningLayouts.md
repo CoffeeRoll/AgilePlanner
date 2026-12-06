@@ -275,8 +275,10 @@ the Epic level holds. It is the source the planning page lacks today.
   it twice would make the column long and confusing (decision P8). An "Include work" toggle that
   added it was removed on 2026-12-05: turned on, it repeated most of the backlog.
 - It is collapsed when empty, and reads `No Epic (0)`.
-- Dragging a container out of an epic bucket and onto it clears the parent. The
-  "Remove from epic" strip that appears today while dragging is replaced by it.
+- Dropping a card on it clears the card's parent when that parent is on the column's level. A story
+  in a feature leaves the feature by the Features column's bucket; the Epics column's refuses it,
+  since clearing the parent there would take the story out of its feature. The
+  "Remove from epic" strip that appeared while dragging is replaced by it.
 
 ### Child containers expand inside a bucket
 
