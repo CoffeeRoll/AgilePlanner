@@ -274,7 +274,9 @@ the Epic level holds. It is the source the planning page lacks today.
 - It lists **containers only**. Work with no parent is already in the Backlog column, and listing
   it twice would make the column long and confusing (decision P8). An "Include work" toggle that
   added it was removed on 2026-12-05: turned on, it repeated most of the backlog.
-- It is collapsed when empty, and reads `No Epic (0)`.
+- It shows only when it holds something, or while a card it can take out is dragged, so that there
+  is somewhere to drop it. An empty `No Epic (0)` above every column was noise. It appears a moment
+  after the drag starts, so that it does not shift the dragged row out from under the pointer.
 - Dropping a card on it clears the card's parent when that parent is on the column's level. A story
   in a feature leaves the feature by the Features column's bucket; the Epics column's refuses it,
   since clearing the parent there would take the story out of its feature. The

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Box, Button, IconButton, MenuItem, Paper, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -131,14 +131,34 @@ export default function LevelColumn({
     return true;
   };
 
-  // Drop on the "No {level}" bucket: the card leaves its container on this level.
+  // Drop on the "No {level}" bucket: the card leaves its container on this level. The bucket stays
+  // until the cards show it gone, rather than vanishing with the drag and coming back with the card.
+  const [leaving, setLeaving] = useState<number | null>(null);
+  if (leaving != null && projectCards.find((c) => c.id === leaving)?.parentId == null) setLeaving(null);
   const takeOut = () => {
     const card = dragged;
     setDragged(null);
     if (!card || !leavesByLevel(card, projectCards, rank)) return;
-    assignCardParent({ id: card.id, parentId: null }).unwrap().catch(onError);
+    setLeaving(card.id);
+    assignCardParent({ id: card.id, parentId: null })
+      .unwrap()
+      .catch((e: unknown) => {
+        setLeaving(null);
+        onError(e);
+      });
   };
   const dragLeaves = dragged != null && leavesByLevel(dragged, projectCards, rank);
+
+  // The bucket shows when it holds something, or while a card it can take out is dragged, so that
+  // there is somewhere to drop it. An empty one otherwise is only noise above the containers. It
+  // comes and goes a moment after the drag does: put in at once, it would shift the dragged row out
+  // from under the pointer, and the browser would cancel the drag.
+  const [offerTakeOut, setOfferTakeOut] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setOfferTakeOut(dragLeaves), 0);
+    return () => clearTimeout(timer);
+  }, [dragLeaves]);
+  const noneShown = outside.length > 0 || offerTakeOut || leaving != null;
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
@@ -189,25 +209,27 @@ export default function LevelColumn({
             </Paper>
           )}
 
-          <BucketShell
-            label={t("planning.noContainer.label", { level: levelName })}
-            title={t("planning.noContainer.title", { level: levelName, n: outside.length })}
-            cards={outside}
-            canEdit={canEdit}
-            dragged={dragged}
-            setDragged={setDragged}
-            onDrop={takeOut}
-            refusesDrop={dragged != null && !dragLeaves}
-            onCardClick={onCardClick}
-            onCardContextMenu={onCardContextMenu}
-            hideCompleted={hideCompleted}
-            sort={sort}
-            collapsible
-            collapsed={!noneOpen || outside.length === 0}
-            onToggleCollapse={() => setNoneOpen((v) => !v)}
-            rowVariant="epic"
-            nested={nested}
-          />
+          {noneShown && (
+            <BucketShell
+              label={t("planning.noContainer.label", { level: levelName })}
+              title={t("planning.noContainer.title", { level: levelName, n: outside.length })}
+              cards={outside}
+              canEdit={canEdit}
+              dragged={dragged}
+              setDragged={setDragged}
+              onDrop={takeOut}
+              refusesDrop={dragged != null && !dragLeaves}
+              onCardClick={onCardClick}
+              onCardContextMenu={onCardContextMenu}
+              hideCompleted={hideCompleted}
+              sort={sort}
+              collapsible
+              collapsed={!noneOpen || outside.length === 0}
+              onToggleCollapse={() => setNoneOpen((v) => !v)}
+              rowVariant="epic"
+              nested={nested}
+            />
+          )}
 
           {containers.map((container) => (
             <EpicBucket

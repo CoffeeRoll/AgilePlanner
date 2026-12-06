@@ -263,6 +263,43 @@ public class PlanningTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// With every feature in an epic there is no "No Epic" bucket. It appears while a feature is
+    /// dragged out of its epic, and the feature dropped on it is in no epic.
+    /// </summary>
+    [Fact]
+    public async Task AFeatureDraggedOutOfItsEpicIsInNoEpic()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var feature = await _seed.CardAsync(project, $"Feature {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Feature);
+        var epic = await _seed.EpicAsync(project, $"Epic {Seed.Unique()}", feature);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AFeatureDraggedOutOfItsEpicIsInNoEpic), async page =>
+        {
+            await OpenAsync(page, project);
+            await ChooseLayoutAsync(page, "Breakdown");
+            await ExpandAsync(Bucket(page, epic.Title));
+            var noEpic = Bucket(page, "No Epic");
+            await Expect(noEpic).ToHaveCountAsync(0);
+
+            // By hand rather than with DragToAsync, which waits for its target before the drag
+            // starts, and this target appears only once it has.
+            var row = await Bucket(page, epic.Title).GetByText(feature.Title).BoundingBoxAsync();
+            await page.Mouse.MoveAsync(row!.X + 10, row.Y + row.Height / 2);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(row.X + 10, row.Y + row.Height / 2 + 20, new() { Steps = 4 });
+            await Expect(noEpic).ToBeVisibleAsync();
+            var target = await noEpic.BoundingBoxAsync();
+            await page.Mouse.MoveAsync(target!.X + target.Width / 2, target.Y + target.Height / 2, new() { Steps = 8 });
+            await page.Mouse.UpAsync();
+
+            await Expect(noEpic.GetByText(feature.Title)).ToBeVisibleAsync();
+        });
+
+        Assert.Null((await _seed.GetCardAsync(feature.Id)).ParentId);
+    }
+
+    /// <summary>
     /// A column taken out on the page applies at once, and the columns left are saved as a layout
     /// of the user's own.
     /// </summary>
