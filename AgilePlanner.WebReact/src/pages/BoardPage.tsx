@@ -210,6 +210,9 @@ export default function BoardPage() {
   const [assignCardUser] = useAssignCardUserMutation();
 
   const isAdmin = project?.myRole === ProjectRole.Admin;
+  // Changing the board itself, its columns, lanes and WIP limits, is desk work: a phone moves and
+  // opens cards, and leaves the board as it is (Specs/MobileLayout.md D12).
+  const editsBoard = isAdmin && !isPhone;
   const canEdit = canEditProject(project);
 
   const [dragged, setDragged] = useState<number | null>(null);
@@ -609,10 +612,13 @@ export default function BoardPage() {
               </IconButton>
             </Tooltip>
           )}
-          <Button size="small" component={RouterLink} to={`/projects/${projectId}`}>
-            {usesSprints ? t("board.backlogSprints") : t("board.backlogBoards")}
-          </Button>
-          {isAdmin && (
+          {/* A phone reaches planning from the menu, and keeps the header to one row. */}
+          {!isPhone && (
+            <Button size="small" component={RouterLink} to={`/projects/${projectId}`}>
+              {usesSprints ? t("board.backlogSprints") : t("board.backlogBoards")}
+            </Button>
+          )}
+          {editsBoard && (
             <>
               <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setColDialog(true)}>
                 {t("board.addColumnButton")}
@@ -635,7 +641,7 @@ export default function BoardPage() {
         <Typography sx={{
           color: "text.secondary"
         }}>
-          {t("board.empty")} {isAdmin ? t("board.emptyAdmin") : t("board.emptyMember")}
+          {t("board.empty")} {editsBoard ? t("board.emptyAdmin") : t("board.emptyMember")}
         </Typography>
       ) : (
         // On a phone the off-board cards go under the board rather than beside it, and the board
@@ -758,7 +764,7 @@ export default function BoardPage() {
                           label={col.wipLimit != null ? `${count} / ${col.wipLimit}` : count}
                         />
                       </Tooltip>
-                      {isAdmin && !borrowed && (() => {
+                      {editsBoard && !borrowed && (() => {
                         const baseIndex = baseOrder.findIndex((c) => c.id === col.id);
                         const atMinimum = baseOrder.length <= 2;
                         return (
@@ -860,7 +866,7 @@ export default function BoardPage() {
                       )}
                       {/* Always deletable - the implicit General lane keeps the board from
                           ever going laneless. */}
-                      {laneMode === "configured" && isAdmin && lane.laneId != null && (
+                      {laneMode === "configured" && editsBoard && lane.laneId != null && (
                         <IconButton
                           size="small"
                           title={t("board.lanes.delete")}

@@ -286,6 +286,30 @@ public class PhoneTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// A phone's board moves and opens cards and leaves the board itself alone: an administrator
+    /// gets no buttons there to add, move, limit or delete its columns and lanes
+    /// (Specs/MobileLayout.md D12).
+    /// </summary>
+    [Fact]
+    public async Task APhonesBoardOffersNoBoardEditing()
+    {
+        var project = await _seed.ProjectAsync();
+        await _seed.CardAsync(project, $"Card {Seed.Unique()}");
+
+        await RunOnPhoneAsync(nameof(APhonesBoardOffersNoBoardEditing), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/board");
+            await Expect(Cell(page, "Backlog")).ToBeVisibleAsync();
+
+            var main = page.GetByRole(AriaRole.Main);
+            foreach (var name in new[] { "Column", "Swimlane", "Move Backlog right", "Set the WIP limit of Backlog", "Delete the Backlog column" })
+            {
+                await Expect(main.GetByRole(AriaRole.Button, new() { Name = name, Exact = true })).ToHaveCountAsync(0);
+            }
+        });
+    }
+
+    /// <summary>
     /// "Move to..." moves a card to another column by taps alone: the card's menu button, the menu
     /// item, and the column (Specs/MobileLayout.md D6).
     /// </summary>
