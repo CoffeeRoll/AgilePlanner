@@ -150,10 +150,13 @@ export default function BucketShell({
         "&:hover": { boxShadow: 2 },
       }}
     >
-      {nested && c.canContainChildren && (
+      {/* Only a row with something inside it has the arrow. One with nothing inside has none,
+          rather than a hidden arrow keeping its place, which pushed its type chip out of line
+          with the work rows beside it. */}
+      {nested && c.canContainChildren && nested.childrenOf(c.id).length > 0 && (
         <IconButton
           size="small"
-          sx={{ p: 0, visibility: nested.childrenOf(c.id).length > 0 ? "visible" : "hidden" }}
+          sx={{ p: 0 }}
           onClick={(e) => {
             e.stopPropagation();
             toggleRow(c.id);

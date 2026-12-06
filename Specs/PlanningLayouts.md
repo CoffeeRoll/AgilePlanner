@@ -269,15 +269,18 @@ While anything is dragged, every bucket that would refuse it is dimmed, using th
 
 Every level column starts with a bucket of the containers that could go in this level but are in
 none. For the Epics column, that is every feature (or other lower container) that no container on
-the Epic level holds. A story put straight in an epic is in no feature, so it is in the Features
-column's bucket. It is the source the planning page lacks today.
+the Epic level holds. It is the source the planning page lacks today.
 
 - It lists **containers only**. Work with no parent is already in the Backlog column, and listing
-  it twice would make the column long and confusing (decision P8). A toggle on the bucket,
-  "Include work", adds it for teams that put stories straight into epics.
-- It is collapsed when empty, and reads `No Epic (0)`.
-- Dragging a container out of an epic bucket and onto it clears the parent. The
-  "Remove from epic" strip that appears today while dragging is replaced by it.
+  it twice would make the column long and confusing (decision P8). An "Include work" toggle that
+  added it was removed on 2026-12-05: turned on, it repeated most of the backlog.
+- It shows only when it holds something, or while a card it can take out is dragged, so that there
+  is somewhere to drop it. An empty `No Epic (0)` above every column was noise. It appears a moment
+  after the drag starts, so that it does not shift the dragged row out from under the pointer.
+- Dropping a card on it clears the card's parent when that parent is on the column's level. A story
+  in a feature leaves the feature by the Features column's bucket; the Epics column's refuses it,
+  since clearing the parent there would take the story out of its feature. The
+  "Remove from epic" strip that appeared while dragging is replaced by it.
 
 ### Child containers expand inside a bucket
 
@@ -494,7 +497,7 @@ choice.
 | P5 | URLs | (a) New `/levels/{levelId}` and `/containers/{cardId}`, old routes redirect. (b) Keep `/epics` and add `?level=` | **(a)**. A feature at `/epics/42` would read wrong in every shared link |
 | P6 | Plural level names | (a) Add `PluralName`, editable. (b) Use the singular everywhere ("Feature", "Epic") | **(a)**. Headings and nav read "Features" and "Epics", as the app does today for epics |
 | P7 | Dragging a container's bar on the timeline | (a) Moves the container only, as today. (b) Moves its children by the same number of days | **(a)** for now. Moving children rewrites many cards' dates in one drag; it can come later as an explicit "Move with work" action |
-| P8 | What the "No {level}" bucket lists | (a) Containers only, with an "Include work" toggle. (b) Containers and work | **(a)**. Unparented work is already the backlog column |
+| P8 | What the "No {level}" bucket lists | (a) Containers only, with an "Include work" toggle. (b) Containers and work | **(a)**. Unparented work is already the backlog column. The toggle was removed on 2026-12-05: turned on, it repeated most of the backlog |
 
 ## Considered and rejected
 

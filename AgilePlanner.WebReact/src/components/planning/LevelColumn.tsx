@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Button, FormControlLabel, IconButton, MenuItem, Paper, Stack, Switch, TextField, Tooltip, Typography } from "@mui/material";
+import { Box, Button, IconButton, MenuItem, Paper, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
@@ -14,7 +14,7 @@ import type { CardDto, CardTypeDefinitionDto, ProjectType } from "../../types";
 import type { CardSort } from "../../cardSort";
 import type { Destination } from "../../quickAdd";
 import { offeredTypes } from "../../quickAdd";
-import { canParent, outsideLevel, workUnder } from "../../hierarchy";
+import { canParent, leavesByLevel, outsideLevel, workUnder } from "../../hierarchy";
 import { levelPlural, seededName } from "../../labels";
 import BucketShell from "./BucketShell";
 import EpicBucket from "./EpicBucket";
@@ -44,9 +44,9 @@ export interface LevelColumnProps {
 
 /**
  * One planning column of containers on a level: a bucket per container, and first a "No {level}"
- * bucket of what could go in one and is in none (Specs/PlanningLayouts.md, "Putting features in
- * epics"). Dropping a card on a bucket puts it in that container, by the rule the server applies;
- * dropping it on "No {level}" takes it out of its container.
+ * bucket of the containers that could go in one and are in none (Specs/PlanningLayouts.md, The
+ * "No {level}" bucket). Dropping a card on a bucket puts it in that container, by the rule the
+ * server applies; dropping it on "No {level}" takes it out of its container on this level.
  *
  * A layout can show several of these side by side, one per level, so a feature can be dragged
  * from the Features column into an epic in the Epics column.
@@ -71,10 +71,9 @@ export default function LevelColumn({
   // A container's row inside a bucket opens to what sits in it.
   const nested = { childrenOf, workOf: (id: number) => workUnder(projectCards, id) };
 
-  // The "No {level}" bucket. Work is left out unless asked for, as the backlog already lists it.
-  const [noneIncludesWork, setNoneIncludesWork] = useState(false);
+  // The "No {level}" bucket: containers only, as the backlog column already lists work.
   const [noneOpen, setNoneOpen] = useState(true);
-  const outside = outsideLevel(projectCards, typeOf, typesAtLevel, rank, noneIncludesWork);
+  const outside = outsideLevel(projectCards, typeOf, typesAtLevel, rank);
 
   // Containers start collapsed so a busy project scans as a summary.
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
@@ -132,14 +131,34 @@ export default function LevelColumn({
     return true;
   };
 
-  // Drop on the "No {level}" bucket: the card leaves its container.
+  // Drop on the "No {level}" bucket: the card leaves its container on this level. The bucket stays
+  // until the cards show it gone, rather than vanishing with the drag and coming back with the card.
+  const [leaving, setLeaving] = useState<number | null>(null);
+  if (leaving != null && projectCards.find((c) => c.id === leaving)?.parentId == null) setLeaving(null);
   const takeOut = () => {
     const card = dragged;
     setDragged(null);
-    if (!card || card.parentId == null) return;
-    assignCardParent({ id: card.id, parentId: null }).unwrap().catch(onError);
+    if (!card || !leavesByLevel(card, projectCards, rank)) return;
+    setLeaving(card.id);
+    assignCardParent({ id: card.id, parentId: null })
+      .unwrap()
+      .catch((e: unknown) => {
+        setLeaving(null);
+        onError(e);
+      });
   };
-  const noneRefuses = dragged != null && (dragged.parentId == null || (dragged.levelRank ?? 0) >= rank);
+  const dragLeaves = dragged != null && leavesByLevel(dragged, projectCards, rank);
+
+  // The bucket shows when it holds something, or while a card it can take out is dragged, so that
+  // there is somewhere to drop it. An empty one otherwise is only noise above the containers. It
+  // comes and goes a moment after the drag does: put in at once, it would shift the dragged row out
+  // from under the pointer, and the browser would cancel the drag.
+  const [offerTakeOut, setOfferTakeOut] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setOfferTakeOut(dragLeaves), 0);
+    return () => clearTimeout(timer);
+  }, [dragLeaves]);
+  const noneShown = outside.length > 0 || offerTakeOut || leaving != null;
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", maxHeight: { md: "calc(100vh - 200px)" } }}>
@@ -190,32 +209,27 @@ export default function LevelColumn({
             </Paper>
           )}
 
-          <BucketShell
-            label={t("planning.noContainer.label", { level: levelName })}
-            title={t("planning.noContainer.title", { level: levelName, n: outside.length })}
-            cards={outside}
-            canEdit={canEdit}
-            dragged={dragged}
-            setDragged={setDragged}
-            onDrop={takeOut}
-            refusesDrop={noneRefuses}
-            onCardClick={onCardClick}
-            onCardContextMenu={onCardContextMenu}
-            hideCompleted={hideCompleted}
-            sort={sort}
-            collapsible
-            collapsed={!noneOpen || outside.length === 0}
-            onToggleCollapse={() => setNoneOpen((v) => !v)}
-            rowVariant="epic"
-            nested={nested}
-            headerAction={
-              <FormControlLabel
-                sx={{ mr: 0 }}
-                control={<Switch size="small" checked={noneIncludesWork} onChange={(e) => setNoneIncludesWork(e.target.checked)} />}
-                label={<Typography variant="caption">{t("planning.noContainer.includeWork")}</Typography>}
-              />
-            }
-          />
+          {noneShown && (
+            <BucketShell
+              label={t("planning.noContainer.label", { level: levelName })}
+              title={t("planning.noContainer.title", { level: levelName, n: outside.length })}
+              cards={outside}
+              canEdit={canEdit}
+              dragged={dragged}
+              setDragged={setDragged}
+              onDrop={takeOut}
+              refusesDrop={dragged != null && !dragLeaves}
+              onCardClick={onCardClick}
+              onCardContextMenu={onCardContextMenu}
+              hideCompleted={hideCompleted}
+              sort={sort}
+              collapsible
+              collapsed={!noneOpen || outside.length === 0}
+              onToggleCollapse={() => setNoneOpen((v) => !v)}
+              rowVariant="epic"
+              nested={nested}
+            />
+          )}
 
           {containers.map((container) => (
             <EpicBucket
