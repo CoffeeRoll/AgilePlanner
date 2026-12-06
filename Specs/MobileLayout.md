@@ -1,6 +1,6 @@
 # Mobile layouts
 
-> **Status:** Partial - The one-column planning page and the dependency page's phone layout shipped with their own features. The seven phases here are not started.
+> **Status:** Implemented - All seven phases, and the SDK exports that let plugin pages follow the same rules (open question 6). What emulated touch cannot prove is still to be checked on real phones.
 
 What it takes for the installed PWA to be worth using on a phone.
 
@@ -585,8 +585,8 @@ A check that matches nothing passes.
 5. **Should `orientation` stay `"any"`?** A phone in landscape gets a board that works better
    and a form layout that works worse. Leaving it free is the right default; worth confirming
    nobody wants it locked.
-6. **Plugin surfaces.** Plugins render their own pages through the SDK and this spec does not
-   reach them. If mobile support is meant to be a property of the whole product rather than of
-   core, the SDK needs to export `useIsPhone` and `ResponsiveDialog` so plugins can follow the
-   same rules, and [PluginSdk.md](PluginSdk.md) needs a section saying so. Adding exports is a
-   minor contract change, made the way every SDK addition is.
+6. **Plugin surfaces.** Decided 2026-12-05: mobile support is a property of the whole product.
+   The SDK exports `useIsPhone` and `ResponsiveDialog`, as additions to contract 3.7.0, which is
+   not yet published, and [FrontendPlugins.md](FrontendPlugins.md#phones) says what a plugin page
+   does with them. The first-party plugins adopt them in AgilePlanner.Plugins once 3.7.0 is on
+   the feed.
