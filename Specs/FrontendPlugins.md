@@ -107,7 +107,7 @@ The SDK's surface, derived from what plugins actually use today:
 - **Store** — `useAppDispatch` / `useAppSelector`.
 - **Utilities** — `cardRef` and friends from `labels`, `permissions`, `features`, `apiError`.
 - **Components** — `UserAvatar`, `MarkdownView`, `CardTypeChip`, `CardEditorDialog`.
-- **Phones**: `useIsPhone` and `ResponsiveDialog`; see [Phones](#phones).
+- **Phones**: `useIsPhone`, `ResponsiveDialog` and `hideOnPhone`; see [Phones](#phones).
 
 Versioned independently of the app, semver, and stated in each plugin's manifest. The host
 refuses to load a plugin whose required major does not match — better a missing plugin with a
@@ -137,6 +137,19 @@ What a plugin page is expected to do with them:
 
 Touch targets need nothing from a plugin: the host's theme gives every icon button 44px on a
 phone (D7), and a plugin renders with the host's MUI.
+
+**A plugin, or one of its pages, can stay off phones** (contract 3.7.0), as core's timelines,
+dependency page, settings and archive do (MobileLayout D12). Planning and admin work that needs
+a desk's screen is better left out than offered cramped.
+
+- **`hideOnPhone: true` on the `FrontendPlugin`** leaves out everything it contributes below
+  `sm`: its menu items, its pages, which show the host's "needs a bigger screen" note in their
+  place, and its slot contributions, card and requirement actions and requirement view.
+- **`hideOnPhone: true` on one `navItems` entry and on its `routes` entry** leaves out that one
+  page and keeps the rest of the plugin.
+- **A component that should vanish on its own** asks `useIsPhone()` and renders nothing.
+
+A browser's "desktop site" makes the viewport wide enough to bring all of it back.
 
 ## Build output
 

@@ -593,6 +593,7 @@ function ProjectNav({
         icon: item.icon,
         to: `${base}${item.path}`,
         selected: pathname === `${base}${item.path}`,
+        hideOnPhone: item.hideOnPhone,
       })),
   ].sort((a, b) => a.order - b.order);
 

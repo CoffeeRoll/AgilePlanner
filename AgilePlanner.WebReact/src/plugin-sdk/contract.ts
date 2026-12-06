@@ -91,6 +91,11 @@ export interface ProjectNavItem {
   order: number;
   /** Optional visibility check (e.g. behind a project feature flag). Defaults to visible. */
   isVisible?: (project: ProjectDto) => boolean;
+  /**
+   * Left off a phone's menu, below the `sm` breakpoint (Specs/MobileLayout.md D12), for a page that
+   * needs a desk's screen. Give its route the same flag. Contract 3.7.0.
+   */
+  hideOnPhone?: boolean;
 }
 
 /** An extra body view for the requirements editor (rendered as a toggle next to
@@ -122,6 +127,11 @@ export interface PluginRoute {
   path: string;
   /** Rendered inside the project layout. Lazy it yourself if it is heavy. */
   Component: ComponentType;
+  /**
+   * Not rendered on a phone: the host shows its note that the page needs a bigger screen instead,
+   * as it does for core's desk pages (Specs/MobileLayout.md D12). Contract 3.7.0.
+   */
+  hideOnPhone?: boolean;
 }
 
 /**
@@ -202,4 +212,13 @@ export interface FrontendPlugin {
 
   /** Pages owned by this plugin, typically the destinations of its navItems. */
   routes?: PluginRoute[];
+
+  /**
+   * The whole plugin stays off phones, below the `sm` breakpoint (Specs/MobileLayout.md D12): the
+   * host leaves out its menu items, shows its note in place of its pages, and renders none of its
+   * slot contributions, editor actions or requirement view. For a plugin that keeps some of itself
+   * on a phone, `hideOnPhone` on a nav item and its route hides one page, and a component asks
+   * `useIsPhone()` to hide itself. Contract 3.7.0.
+   */
+  hideOnPhone?: boolean;
 }

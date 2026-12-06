@@ -71,9 +71,14 @@ export default function App() {
             <Route path="/projects/:projectId/testplans/:planId/runs" element={<TestPlanRunsPage />} />
             <Route path="/projects/:projectId/testruns/:runId" element={<TestRunPage />} />
             {/* Pages owned by plugins. Declared by the plugin alongside the nav item that
-                points at it, so core neither imports nor names them. */}
-            {pluginRoutes.map(({ path, Component }) => (
-              <Route key={path} path={`/projects/:projectId${path}`} element={<Component />} />
+                points at it, so core neither imports nor names them. One that stays off phones
+                gets the same note as core's desk pages. */}
+            {pluginRoutes.map(({ path, Component, hideOnPhone }) => (
+              <Route
+                key={path}
+                path={`/projects/:projectId${path}`}
+                element={hideOnPhone ? <NotOnPhone><Component /></NotOnPhone> : <Component />}
+              />
             ))}
             {/* One timeline editor for both kinds of project; /gantt is the legacy alias. Phones do
                 not get the timelines, the dependency page, settings or the archive
