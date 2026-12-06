@@ -14,3 +14,15 @@ export function projectBoard(boards: readonly BoardDto[]): BoardDto | undefined 
  * alone says which project the shell is showing.
  */
 export const projectBoardPath = (projectId: number) => `/projects/${projectId}/board`;
+
+/**
+ * The column a phone's board is on, from how far it has scrolled (Specs/MobileLayout.md D2): the
+ * nearest column start, each column `step` pixels after the one before. Scrolled to the end it is
+ * the last column, whose start the box cannot reach while the column before it peeks in.
+ */
+export function columnAtScroll(scrollLeft: number, maxScroll: number, step: number, count: number): number {
+  if (count <= 0) return 0;
+  if (maxScroll > 0 && scrollLeft >= maxScroll - 1) return count - 1;
+  if (step <= 0) return 0;
+  return Math.min(count - 1, Math.max(0, Math.round(scrollLeft / step)));
+}

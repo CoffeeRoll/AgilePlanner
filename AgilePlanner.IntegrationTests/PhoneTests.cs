@@ -310,6 +310,38 @@ public class PhoneTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// A phone's board has a tab for each column, with its count. A tap on one brings its column on
+    /// screen, and swiping the board along moves the marked tab with it (Specs/MobileLayout.md D2).
+    /// </summary>
+    [Fact]
+    public async Task APhonesBoardTabsFollowItsColumns()
+    {
+        var project = await _seed.ProjectAsync();
+        var card = await _seed.CardAsync(project, $"Doing {Seed.Unique()}");
+        await _seed.SetStateAsync(card.Id, "In Progress");
+
+        await RunOnPhoneAsync(nameof(APhonesBoardTabsFollowItsColumns), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/board");
+            var tabs = page.GetByRole(AriaRole.Tablist, new() { Name = "Board columns" });
+            var inProgress = tabs.GetByRole(AriaRole.Tab, new() { Name = "In Progress 1", Exact = true });
+            await inProgress.TapAsync();
+            await Expect(inProgress).ToHaveAttributeAsync("aria-selected", "true");
+            await Expect(Cell(page, "In Progress").GetByText(card.Title)).ToBeInViewportAsync(new() { Ratio = 1 });
+
+            await Cell(page, "Done").EvaluateAsync(
+                """
+                (cell) => {
+                  let box = cell.parentElement;
+                  while (box && getComputedStyle(box).overflowX !== "auto") box = box.parentElement;
+                  box.scrollTo({ left: box.scrollWidth });
+                }
+                """);
+            await Expect(tabs.GetByRole(AriaRole.Tab, new() { Name = "Done 0", Exact = true })).ToHaveAttributeAsync("aria-selected", "true");
+        });
+    }
+
+    /// <summary>
     /// "Move to..." moves a card to another column by taps alone: the card's menu button, the menu
     /// item, and the column (Specs/MobileLayout.md D6).
     /// </summary>

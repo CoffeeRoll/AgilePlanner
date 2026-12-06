@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useIsPhone } from "../hooks/useIsPhone";
 import { dragSource } from "../pointerDrag";
@@ -16,6 +16,8 @@ import {
   MenuItem,
   Paper,
   Stack,
+  Tab,
+  Tabs,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -64,7 +66,7 @@ import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import QuickAddDialog from "../components/QuickAddDialog";
 import Expandable from "../components/Expandable";
 import WipLimitDialog from "../components/board/WipLimitDialog";
-import { projectBoard } from "../boards";
+import { columnAtScroll, projectBoard } from "../boards";
 import { cardMenuData, useCardFlagMenu } from "../components/useCardFlagMenu";
 import CardMarkers from "../components/CardMarkers";
 import ChecklistBadge from "../components/ChecklistBadge";
@@ -81,11 +83,13 @@ import ResponsiveDialog from "../components/ResponsiveDialog";
 
 const COL_WIDTH = 280;
 /**
- * A column's width: fixed on a desktop, and on a phone the width of the board's scroll box (`cqw`,
- * that box being a size container there), so one column fills the screen and a swipe moves to the
- * next (Specs/MobileLayout.md D2).
+ * A column's width: fixed on a desktop, and on a phone most of the board's scroll box (`cqw`, that
+ * box being a size container there), so one column fills the screen with the next peeking in at
+ * its edge, and a swipe moves to it (Specs/MobileLayout.md D2).
  */
-const COLUMN_WIDTH = { xs: "100cqw", sm: COL_WIDTH };
+const COLUMN_WIDTH = { xs: "85cqw", sm: COL_WIDTH };
+/** The height of a phone board's column tabs, a touch target's (D7); the headers stick under them. */
+const PHONE_TABS_HEIGHT = 44;
 /**
  * A phone's board is as tall as the screen under the top bar. Capped, it is a scroll box both
  * ways, so the column headers stick to its top as they do on a desktop; once the page has
@@ -216,6 +220,9 @@ export default function BoardPage() {
   const canEdit = canEditProject(project);
 
   const [dragged, setDragged] = useState<number | null>(null);
+  // A phone's board: the scroll box, and the column its tabs mark as the one on screen.
+  const boardBox = useRef<HTMLDivElement>(null);
+  const [phoneColumn, setPhoneColumn] = useState(0);
   // Where the dragged card would land: opens a gap in that cell (before a card, or at the end).
   const [dropHint, setDropHint] = useState<{ key: string; before: number | null } | null>(null);
   // The cell under the cursor: its whole area highlights so tall cells clearly read as droppable.
@@ -530,6 +537,24 @@ export default function BoardPage() {
     label: columnName,
   });
 
+  // A phone's column tabs follow the board as it is swiped, and a tap on one scrolls the board to
+  // its column (Specs/MobileLayout.md D2). Columns are measured as laid out, so the step from one
+  // to the next is whatever the peek and the gap make it.
+  const columnHeaders = (box: HTMLElement) => Array.from(box.querySelectorAll<HTMLElement>("[data-column-header]"));
+  const onBoardScroll = (e: UIEvent<HTMLDivElement>) => {
+    const box = e.currentTarget;
+    const [first, second] = columnHeaders(box);
+    const step = first && second ? second.getBoundingClientRect().left - first.getBoundingClientRect().left : box.clientWidth;
+    setPhoneColumn(columnAtScroll(box.scrollLeft, box.scrollWidth - box.clientWidth, step, orderedColumns.length));
+  };
+  const showColumn = (index: number) => {
+    const box = boardBox.current;
+    const header = box ? columnHeaders(box)[index] : undefined;
+    if (!box || !header) return;
+    setPhoneColumn(index);
+    box.scrollTo({ left: box.scrollLeft + header.getBoundingClientRect().left - box.getBoundingClientRect().left, behavior: "smooth" });
+  };
+
   // In sprint scope the columns come from the sprint's own board, provisioned on first view.
   if (!board || (scopeSprintId != null && !activeBoardId))
     return (
@@ -651,8 +676,10 @@ export default function BoardPage() {
         }}>
         {/* The board is its own scroll container (capped to the viewport) so the column
             headers can stick to its top while scrolling down. On a phone it also snaps, one
-            column per screen (Specs/MobileLayout.md D2). */}
+            column per screen with the next peeking in (Specs/MobileLayout.md D2). */}
         <Box
+          ref={boardBox}
+          onScroll={isPhone ? onBoardScroll : undefined}
           sx={{
             overflow: "auto",
             pb: 2,
@@ -666,13 +693,49 @@ export default function BoardPage() {
           }}
         >
           <Box sx={{ display: "inline-block", minWidth: "100%" }}>
-            {/* Column headers: sticky vertically, but scroll horizontally with the columns. */}
+            {/* A phone's column tabs: every column's name and count, each one tap away. They stay
+                at the box's top and left edge as the columns swipe past under them. */}
+            {isPhone && (
+              <Tabs
+                value={Math.min(phoneColumn, orderedColumns.length - 1)}
+                onChange={(_, index: number) => showColumn(index)}
+                variant="scrollable"
+                scrollButtons={false}
+                aria-label={t("board.column.tabs")}
+                sx={{
+                  position: "sticky",
+                  top: 0,
+                  left: 0,
+                  zIndex: 3,
+                  width: "100cqw",
+                  minHeight: PHONE_TABS_HEIGHT,
+                  bgcolor: "background.default",
+                }}
+              >
+                {orderedColumns.map((col) => (
+                  <Tab
+                    key={col.id}
+                    label={
+                      <span>
+                        {col.name}{" "}
+                        <Box component="span" sx={{ ml: 0.5, color: "text.secondary" }}>
+                          {cards.filter((c) => cardColumn(c) === col.id).length}
+                        </Box>
+                      </span>
+                    }
+                    sx={{ minHeight: PHONE_TABS_HEIGHT, minWidth: 0, px: 1.5, textTransform: "none" }}
+                  />
+                ))}
+              </Tabs>
+            )}
+            {/* Column headers: sticky vertically, but scroll horizontally with the columns. On a
+                phone they stick under the tabs. */}
             <Stack
               direction="row"
               spacing={2}
-              sx={{ mb: 1, position: "sticky", top: 0, zIndex: 2, bgcolor: "background.default" }}
+              sx={{ mb: 1, position: "sticky", top: { xs: PHONE_TABS_HEIGHT, sm: 0 }, zIndex: 2, bgcolor: "background.default" }}
             >
-              {orderedColumns.map((col, index) => {
+              {orderedColumns.map((col) => {
                 const count = cards.filter((c) => cardColumn(c) === col.id).length;
                 const over = col.wipLimit != null && count > col.wipLimit;
                 // `from` marks any column not defined on every board of the combined view
@@ -683,6 +746,7 @@ export default function BoardPage() {
                 return (
                   <Stack
                     key={col.id}
+                    data-column-header
                     direction="row"
                     sx={{
                       justifyContent: "space-between",
@@ -717,12 +781,6 @@ export default function BoardPage() {
                         }}>
                           {col.name}
                         </Typography>
-                        {/* With one column on screen, where it sits in the flow. */}
-                        {isPhone && (
-                          <Typography variant="caption" sx={{ color: "text.secondary", whiteSpace: "nowrap", flexShrink: 0 }}>
-                            {t("board.column.position", { index: index + 1, count: orderedColumns.length })}
-                          </Typography>
-                        )}
                       </Stack>
                       {from ? (
                         <Tooltip title={formatList(from)}>
