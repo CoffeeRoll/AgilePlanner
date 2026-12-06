@@ -17,13 +17,21 @@ import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import { login } from "../auth";
 import { useTranslation } from "react-i18next";
 import { apiErrorMessage } from "../apiError";
+import { useIsPhone } from "../hooks/useIsPhone";
 /**
  * Landing page for unauthenticated users: what the app does, how to get started, and the
  * sign-in form. Self-registration is intentionally not offered - accounts are provisioned
  * by an administrator.
+ *
+ * A phone gets the name, the tagline and the form, on one screen that does not scroll
+ * (Specs/MobileLayout.md D8). The feature list and the "new here" note are for a first look at the
+ * product, which happens at a desk; the form's own hint already says where an account comes from.
  */
 export default function WelcomePage() {
-  const { t } = useTranslation();  return (
+  const { t } = useTranslation();
+  const isPhone = useIsPhone();
+  if (isPhone) return <PhoneWelcome />;
+  return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default", display: "grid", placeItems: "center", p: 3 }}>
       <Box
         sx={{
@@ -91,6 +99,45 @@ export default function WelcomePage() {
         {/* Sign in */}
         <LoginCard />
       </Box>
+    </Box>
+  );
+}
+
+/**
+ * The welcome on a phone: the name and tagline over the form, centred in the visible screen.
+ * `100dvh` leaves out the browser's own bars, which `100vh` counts, so a page exactly that tall does
+ * not scroll by their height. The insets keep it clear of a notch in the installed app.
+ */
+function PhoneWelcome() {
+  const { t } = useTranslation();
+  return (
+    <Box
+      sx={{
+        minHeight: "100dvh",
+        bgcolor: "background.default",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        alignItems: "center",
+        gap: 3,
+        pt: "calc(16px + env(safe-area-inset-top))",
+        pb: "calc(16px + env(safe-area-inset-bottom))",
+        pl: "calc(16px + env(safe-area-inset-left))",
+        pr: "calc(16px + env(safe-area-inset-right))",
+      }}
+    >
+      <Box sx={{ textAlign: "center", maxWidth: 400 }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center" }}>
+          <ViewKanbanIcon color="primary" sx={{ fontSize: 36 }} />
+          <Typography variant="h4" color="primary" sx={{ fontWeight: 700 }}>
+            {t("common.productName")}
+          </Typography>
+        </Stack>
+        <Typography variant="body2" sx={{ color: "text.secondary", mt: 1 }}>
+          {t("welcome.tagline")}
+        </Typography>
+      </Box>
+      <LoginCard />
     </Box>
   );
 }

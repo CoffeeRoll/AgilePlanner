@@ -99,6 +99,27 @@ public class PhoneTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// The sign-in page fits the smallest screen a phone shows it on, an iPhone SE's with Safari's
+    /// bars taken off, with nothing to scroll to (Specs/MobileLayout.md D8).
+    /// </summary>
+    [Fact]
+    public async Task TheSignInPageFitsAPhoneWithoutScrolling()
+    {
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(TheSignInPageFitsAPhoneWithoutScrolling), async page =>
+        {
+            await page.SetViewportSizeAsync(375, 548);
+            await page.GotoAsync("/");
+            await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }))
+                .ToBeInViewportAsync(new() { Ratio = 1 });
+
+            var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollHeight - window.innerHeight");
+            Assert.True(overflow <= 0, $"The sign-in page scrolls by {overflow}px on a phone.");
+        }, screen: WebBrowser.Screen.Phone, signedIn: false);
+    }
+
+    /// <summary>
     /// Every button and link in the top bar sits on the screen.
     /// </summary>
     [Fact]

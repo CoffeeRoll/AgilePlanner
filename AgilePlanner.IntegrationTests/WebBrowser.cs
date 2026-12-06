@@ -102,15 +102,21 @@ public sealed class WebBrowser : IAsyncDisposable
     public static ViewportSize PhoneViewport { get; } = new() { Width = 375, Height = 812 };
 
     /// <summary>
-    /// Runs one test's steps in a fresh browser session, signed in. A failure keeps a screenshot
-    /// and a trace of the session, named for the test, and is thrown again.
+    /// Runs one test's steps in a fresh browser session, signed in unless <paramref name="signedIn"/>
+    /// is false. A failure keeps a screenshot and a trace of the session, named for the test, and is
+    /// thrown again.
     /// </summary>
     /// <remarks>
     /// Whatever the steps check, the session also fails if the page throws an error nothing
     /// caught, or if the API answers any request with a server error. Either can leave a page
     /// looking right while something behind it broke.
     /// </remarks>
-    public async Task RunAsync(string testName, Func<IPage, Task> steps, Account? account = null, Screen screen = Screen.Desktop)
+    public async Task RunAsync(
+        string testName,
+        Func<IPage, Task> steps,
+        Account? account = null,
+        Screen screen = Screen.Desktop,
+        bool signedIn = true)
     {
         var phone = screen == Screen.Phone;
         await using var context = await _browser.NewContextAsync(new BrowserNewContextOptions
@@ -138,7 +144,11 @@ public sealed class WebBrowser : IAsyncDisposable
         };
         try
         {
-            await SignInAsync(page, account ?? Account.Admin);
+            if (signedIn)
+            {
+                await SignInAsync(page, account ?? Account.Admin);
+            }
+
             await steps(page);
             Assert.True(problems.IsEmpty, string.Join(Environment.NewLine, problems));
             await context.Tracing.StopAsync();
