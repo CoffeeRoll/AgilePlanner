@@ -70,6 +70,7 @@ import { BACKLOG, offeredTypes, type Destination } from "../quickAdd";
 import { levelPlural, seededName } from "../labels";
 import { parentTargets, sprintTargets, type MoveGroup } from "../moveTargets";
 import { useIsPhone } from "../hooks/useIsPhone";
+import { programHome } from "../phonePages";
 import { useTranslation } from "react-i18next";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
@@ -400,9 +401,10 @@ export default function ProjectDetailPage() {
 
   // Programs have no backlog, sprints, or boards - their main editor is the program
   // timeline, so every "open the project" entry point (sidebar switcher, dashboard links)
-  // lands there instead of this planning page.
+  // lands there instead of this planning page. A phone, which does not get the timeline, lands
+  // on the program's dashboard.
   if (project.type === ProjectType.Program) {
-    return <Navigate to={`/projects/${projectId}/timeline`} replace />;
+    return <Navigate to={programHome(projectId, isPhone)} replace />;
   }
 
   // One column of the layout. A level column the project cannot show keeps its place, so

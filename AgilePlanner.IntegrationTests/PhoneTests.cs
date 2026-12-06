@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.Playwright;
@@ -142,6 +143,22 @@ public class PhoneTests(AuthenticatedApi api)
             {
                 await Expect(page.GetByRole(AriaRole.Link, new() { Name = name, Exact = true })).ToHaveCountAsync(0);
             }
+        });
+    }
+
+    /// <summary>
+    /// Opening a program on a phone lands on its dashboard, since phones do not get its timeline.
+    /// </summary>
+    [Fact]
+    public async Task AProgramOpensAtItsDashboardOnAPhone()
+    {
+        var program = await _seed.SendAsync<ProjectDto>(HttpMethod.Post, "/api/v1/projects",
+            new CreateProjectDto { Name = $"E2E program {Seed.Unique()}", Type = 5 });
+
+        await RunOnPhoneAsync(nameof(AProgramOpensAtItsDashboardOnAPhone), async page =>
+        {
+            await page.GotoAsync($"/projects/{program.Id}");
+            await Expect(page).ToHaveURLAsync(new Regex($"/projects/{program.Id}/dashboard$"));
         });
     }
 

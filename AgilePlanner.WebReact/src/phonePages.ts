@@ -16,3 +16,11 @@ export interface PhoneHideable {
 export function shownOn<T extends PhoneHideable>(items: readonly T[], isPhone: boolean): T[] {
   return isPhone ? items.filter((item) => !item.hideOnPhone) : [...items];
 }
+
+/**
+ * Where opening a program lands. A program has no planning page, so its timeline is its home on a
+ * desktop; a phone, which does not get the timeline, lands on the program's dashboard.
+ */
+export function programHome(programId: number, isPhone: boolean): string {
+  return `/projects/${programId}/${isPhone ? "dashboard" : "timeline"}`;
+}
