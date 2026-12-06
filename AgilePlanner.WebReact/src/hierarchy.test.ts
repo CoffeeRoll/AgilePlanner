@@ -99,15 +99,15 @@ describe("outsideLevel", () => {
   const looseStory = card(5, STORY);
   const programParent = card(6, FEATURE, 99);
   const cards = [epic, inEpic, loose, inLooseFeature, looseStory, programParent];
-  const outside = (includeWork: boolean) =>
-    outsideLevel(cards, (c) => types.get(c.type), [EPIC], 2, includeWork).map((c) => c.id);
+  const outside = outsideLevel(cards, (c) => types.get(c.type), [EPIC], 2).map((c) => c.id);
 
   it("lists the containers below a level that sit in none of its containers", () => {
-    expect(outside(false)).toEqual([3, 6]);
+    expect(outside).toEqual([3, 6]);
   });
 
-  /** A story in a feature that is in no epic is in no epic either. */
-  it("adds work when asked, judged by what holds its container", () => {
-    expect(outside(true)).toEqual([3, 4, 5, 6]);
+  /** The backlog column lists work in no container already; a second list would only repeat it. */
+  it("leaves work out, even work in no container at all", () => {
+    expect(outside).not.toContain(4);
+    expect(outside).not.toContain(5);
   });
 });

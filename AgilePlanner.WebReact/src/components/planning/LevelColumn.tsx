@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Button, FormControlLabel, IconButton, MenuItem, Paper, Stack, Switch, TextField, Tooltip, Typography } from "@mui/material";
+import { Box, Button, IconButton, MenuItem, Paper, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
@@ -44,9 +44,9 @@ export interface LevelColumnProps {
 
 /**
  * One planning column of containers on a level: a bucket per container, and first a "No {level}"
- * bucket of what could go in one and is in none (Specs/PlanningLayouts.md, "Putting features in
- * epics"). Dropping a card on a bucket puts it in that container, by the rule the server applies;
- * dropping it on "No {level}" takes it out of its container.
+ * bucket of the containers that could go in one and are in none (Specs/PlanningLayouts.md, The
+ * "No {level}" bucket). Dropping a card on a bucket puts it in that container, by the rule the
+ * server applies; dropping it on "No {level}" takes it out of its container.
  *
  * A layout can show several of these side by side, one per level, so a feature can be dragged
  * from the Features column into an epic in the Epics column.
@@ -71,10 +71,9 @@ export default function LevelColumn({
   // A container's row inside a bucket opens to what sits in it.
   const nested = { childrenOf, workOf: (id: number) => workUnder(projectCards, id) };
 
-  // The "No {level}" bucket. Work is left out unless asked for, as the backlog already lists it.
-  const [noneIncludesWork, setNoneIncludesWork] = useState(false);
+  // The "No {level}" bucket: containers only, as the backlog column already lists work.
   const [noneOpen, setNoneOpen] = useState(true);
-  const outside = outsideLevel(projectCards, typeOf, typesAtLevel, rank, noneIncludesWork);
+  const outside = outsideLevel(projectCards, typeOf, typesAtLevel, rank);
 
   // Containers start collapsed so a busy project scans as a summary.
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
@@ -208,13 +207,6 @@ export default function LevelColumn({
             onToggleCollapse={() => setNoneOpen((v) => !v)}
             rowVariant="epic"
             nested={nested}
-            headerAction={
-              <FormControlLabel
-                sx={{ mr: 0 }}
-                control={<Switch size="small" checked={noneIncludesWork} onChange={(e) => setNoneIncludesWork(e.target.checked)} />}
-                label={<Typography variant="caption">{t("planning.noContainer.includeWork")}</Typography>}
-              />
-            }
           />
 
           {containers.map((container) => (
