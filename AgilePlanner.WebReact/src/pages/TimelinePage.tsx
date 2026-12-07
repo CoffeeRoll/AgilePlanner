@@ -16,7 +16,6 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import FlagIcon from "@mui/icons-material/Flag";
-import ListAltIcon from "@mui/icons-material/ListAlt";
 import PlaylistAddCheckIcon from "@mui/icons-material/PlaylistAddCheck";
 import SpaceDashboardIcon from "@mui/icons-material/SpaceDashboard";
 import {
@@ -193,9 +192,6 @@ function ProjectTimeline({ project }: { project: ProjectDto }) {
               {seededName(markerType.name, markerType.nameKey)}
             </Button>
           )}
-          <Button size="small" startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${project.id}`}>
-            {t("timeline.planWork")}
-          </Button>
         </Stack>
       </Stack>
       <Typography

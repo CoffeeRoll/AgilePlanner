@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
-import { Link as RouterLink, Navigate, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -20,14 +20,12 @@ import {
   useTheme,
   Typography,
 } from "@mui/material";
-import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
 import {
   useActivateSprintMutation,
   useAssignCardParentMutation,
   useAssignCardSprintMutation,
   useCompleteSprintMutation,
   useCreateSprintMutation,
-  useGetBoardsByProjectQuery,
   useGetCardLevelsQuery,
   useGetCardTypesQuery,
   useGetProjectCardsQuery,
@@ -62,7 +60,6 @@ import ManageLayoutsDialog from "../components/planning/ManageLayoutsDialog";
 import { ProjectRole, ProjectType, SprintStatus, type CardDto, type PlanningLayoutDto, type SprintDto } from "../types";
 import { projectTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
-import { projectBoard, projectBoardPath } from "../boards";
 import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
 import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
@@ -93,7 +90,6 @@ export default function ProjectDetailPage() {
   const { t } = useTranslation();
   const { data: project } = useGetProjectQuery(projectId);
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
-  const { data: boards = [] } = useGetBoardsByProjectQuery(projectId);
 
   const [assignCardSprint] = useAssignCardSprintMutation();
   const [assignCardParent] = useAssignCardParentMutation();
@@ -106,7 +102,6 @@ export default function ProjectDetailPage() {
   // A "board" on a non-sprint project is a dateless sprint, so both modes plan into sprints -
   // only the labels and the date fields differ.
   const usesSprints = features.sprints;
-  const primaryBoard = projectBoard(boards);
   // Both modes plan into (non-completed) sprints; boards are just dateless sprints.
   const planningSprints = sprints.filter((s) => s.status !== SprintStatus.Completed);
 
@@ -702,11 +697,6 @@ export default function ProjectDetailPage() {
                 {t("planning.layouts.discard")}
               </Button>
             </>
-          )}
-          {primaryBoard && (
-            <Button variant="contained" startIcon={<ViewKanbanIcon />} component={RouterLink} to={projectBoardPath(primaryBoard.projectId)}>
-              {t("planning.openBoard")}
-            </Button>
           )}
         </Stack>
       </Stack>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -25,7 +25,6 @@ import {
   Typography,
 } from "@mui/material";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutlined";
-import ListAltIcon from "@mui/icons-material/ListAlt";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import {
@@ -208,14 +207,7 @@ export default function LevelPage() {
           gap: 1
         }}>
         <Typography variant="h4">{names.levels}</Typography>
-        <Stack direction="row" spacing={1.5} sx={{
-          alignItems: "center"
-        }}>
-          <MeasureToggle value={measure} onChange={setMeasure} />
-          <Button startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${projectId}`}>
-            {t("epics.planWork")}
-          </Button>
-        </Stack>
+        <MeasureToggle value={measure} onChange={setMeasure} />
       </Stack>
       <Typography
         variant="body2"

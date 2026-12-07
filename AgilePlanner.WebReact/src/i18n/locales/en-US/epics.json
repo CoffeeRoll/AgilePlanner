@@ -1,6 +1,5 @@
 {
   "intro": "Create {{levels}} and put work in them on the planning page.",
-  "planWork": "Plan work",
   "none": "No {{levels}} yet - create one on the planning page.",
   "levelNotFound": "That level couldn't be found. It may have been removed from the card hierarchy.",
   "search": "Search {{levels}}…",

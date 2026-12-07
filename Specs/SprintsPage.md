@@ -86,7 +86,7 @@ same search/filter/sort controls as the browse hub, applied to its contents.
 Sprints
 Time-boxed batches of work. Create sprints and plan work into them on the planning page.
 ────────────────────────────────────────────────────────────────────────────
-[ Search sprints…          ] [Status ▾] [Sort ▾]            [▤][▦]  [Plan work →]
+[ Search sprints…          ] [Status ▾] [Sort ▾]            [▤][▦]
 
 26 sprints · 1 active · 2 planned · 4 ending this month     ← clickable quick-filters
 ────────────────────────────────────────────────────────────────────────────

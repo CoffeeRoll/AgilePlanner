@@ -31,8 +31,6 @@
   "loading": "Loading board…",
   "select": "Select board",
   "activeSuffix": "active",
-  "backlogSprints": "Backlog & sprints",
-  "backlogBoards": "Backlog & boards",
   "addColumnButton": "Column",
   "addSwimlaneButton": "Swimlane",
   "empty": "This board has no columns yet.",

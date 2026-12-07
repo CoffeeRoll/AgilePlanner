@@ -87,7 +87,7 @@ it here would create a second place to change a title.
 Epics
 Themes of work. Create epics and assign work to them on the planning page.
 ────────────────────────────────────────────────────────────────────────────
-[ Search epics…            ] [Status ▾] [Contents ▾] [Sort ▾]   [▤][▦]  [Plan work →]
+[ Search epics…            ] [Status ▾] [Contents ▾] [Sort ▾]   [▤][▦]
 
 18 epics · 6 open · 2 overdue · 3 empty                     ← clickable quick-filters
 ────────────────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   Box,
   Button,
@@ -20,7 +20,6 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import ListAltIcon from "@mui/icons-material/ListAlt";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import { useGetProjectQuery, useGetSprintsQuery } from "../store/api";
@@ -142,14 +141,7 @@ export default function SprintsPage() {
           gap: 1
         }}>
         <Typography variant="h4">{t("sprints.title")}</Typography>
-        <Stack direction="row" spacing={1.5} sx={{
-          alignItems: "center"
-        }}>
-          <MeasureToggle value={measure} onChange={setMeasure} />
-          <Button startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${projectId}`}>
-            {t("sprints.planWork")}
-          </Button>
-        </Stack>
+        <MeasureToggle value={measure} onChange={setMeasure} />
       </Stack>
       <Typography
         variant="body2"
