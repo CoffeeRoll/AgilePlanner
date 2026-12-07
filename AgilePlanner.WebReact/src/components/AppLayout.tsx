@@ -51,7 +51,7 @@ import { projectBoard, projectBoardPath } from "../boards";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
 import { labelOf, pluginNavItems } from "../plugin-registry";
-import { shownOn, type PhoneHideable } from "../phonePages";
+import { DEPENDENCY_GRAPH_ON_PHONES, shownOn, type PhoneHideable } from "../phonePages";
 import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
 import QuickSearch from "./QuickSearch";
@@ -575,7 +575,7 @@ function ProjectNav({
         ]
       : []),
     ...(features.dependencies
-      ? [{ order: 45, label: t("shell.nav.dependencies"), icon: <HubIcon fontSize="small" />, to: `${base}/dependencies`, selected: pathname === `${base}/dependencies`, hideOnPhone: true }]
+      ? [{ order: 45, label: t("shell.nav.dependencies"), icon: <HubIcon fontSize="small" />, to: `${base}/dependencies`, selected: pathname === `${base}/dependencies`, hideOnPhone: !DEPENDENCY_GRAPH_ON_PHONES }]
       : []),
     ...(features.gantt
       ? [{ order: 50, label: t("shell.nav.timeline"), icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/gantt`, selected: pathname === `${base}/gantt`, hideOnPhone: true }]

@@ -11,6 +11,7 @@ import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useNavigate } from "react-router-dom";
 import HubIcon from "@mui/icons-material/Hub";
 import { DEFAULT_DEPTH, dependenciesPath } from "../dependencies/scope";
+import { DependencyGraphGate } from "./dependencies/DependencyShortcuts";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -1073,7 +1074,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
           <Divider />
           <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
             <Typography variant="subtitle1">{t("cards.editor.linkedWork")}</Typography>
-            {features.dependencies && (
+            <DependencyGraphGate projectId={active.projectId}>
               <Button
                 size="small"
                 startIcon={<HubIcon fontSize="small" />}
@@ -1084,7 +1085,7 @@ export default function CardEditorDialog({ card, onClose, readOnly: readOnlyProp
               >
                 {t("dependencies.showInGraph")}
               </Button>
-            )}
+            </DependencyGraphGate>
           </Stack>
           {links.length === 0 ? (
             <Typography variant="body2" sx={{

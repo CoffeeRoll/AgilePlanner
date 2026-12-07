@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
 import AppLayout from "./components/AppLayout";
 import NotOnPhone from "./components/NotOnPhone";
+import { DEPENDENCY_GRAPH_ON_PHONES } from "./phonePages";
 import { pluginRoutes } from "./plugin-registry";
 
 // Every page is its own chunk: the initial load ships only the shell + the visited page,
@@ -83,11 +84,15 @@ export default function App() {
               />
             ))}
             {/* One timeline editor for both kinds of project; /gantt is the legacy alias. Phones do
-                not get the timelines, the dependency page, settings or the archive
-                (Specs/MobileLayout.md D12): NotOnPhone shows them a note instead. */}
+                not get the timelines, settings or the archive (Specs/MobileLayout.md D12):
+                NotOnPhone shows them a note instead. Nor do they get the dependency page, unless
+                DEPENDENCY_GRAPH_ON_PHONES is turned on. */}
             <Route path="/projects/:projectId/gantt" element={<NotOnPhone><TimelinePage /></NotOnPhone>} />
             <Route path="/projects/:projectId/timeline" element={<NotOnPhone><TimelinePage /></NotOnPhone>} />
-            <Route path="/projects/:projectId/dependencies" element={<NotOnPhone><DependenciesPage /></NotOnPhone>} />
+            <Route
+              path="/projects/:projectId/dependencies"
+              element={DEPENDENCY_GRAPH_ON_PHONES ? <DependenciesPage /> : <NotOnPhone><DependenciesPage /></NotOnPhone>}
+            />
             <Route path="/projects/:projectId/dashboard" element={<ProgramDashboardPage />} />
             <Route path="/projects/:projectId/archive" element={<NotOnPhone><ArchivePage /></NotOnPhone>} />
             <Route path="/projects/:projectId/reports" element={<ReportsPage />} />

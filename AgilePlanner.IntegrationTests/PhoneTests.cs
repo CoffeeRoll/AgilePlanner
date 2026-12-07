@@ -168,6 +168,50 @@ public class PhoneTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// A phone gets no way into the dependency graph (Specs/MobileLayout.md D12), though the
+    /// project has the graph on and a sprint has a problem to count. The planning page has no
+    /// "Show dependencies" and no problem count, a sprint's and a container's page have no
+    /// "Show dependencies", and a card's page has no "Show in graph".
+    /// </summary>
+    [Fact]
+    public async Task APhoneHasNoWayIntoTheDependencyGraph()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var now = await _seed.ActiveSprintAsync(project, $"Now {Seed.Unique()}");
+        var today = DateTime.UtcNow.Date;
+        var next = await _seed.SprintAsync(project, $"Next {Seed.Unique()}", today.AddDays(14), today.AddDays(28));
+        var waiting = await _seed.CardAsync(project, $"Checkout page {Seed.Unique()}", c => c.SprintId = now.Id);
+        var later = await _seed.CardAsync(project, $"Fraud check {Seed.Unique()}", c => c.SprintId = next.Id);
+        await _seed.SendAsync<CardLinkDto>(HttpMethod.Post, "/api/v1/cardlinks",
+            new CreateCardLinkDto { SourceCardId = later.Id, TargetCardId = waiting.Id, LinkTypeId = 1 });
+        var epic = await _seed.EpicAsync(project, $"Checkout {Seed.Unique()}", waiting);
+
+        await RunOnPhoneAsync(nameof(APhoneHasNoWayIntoTheDependencyGraph), async page =>
+        {
+            var main = page.GetByRole(AriaRole.Main);
+            var showDependencies = main.GetByRole(AriaRole.Link, new() { Name = "Show dependencies" });
+
+            await page.GotoAsync($"/projects/{project.Id}");
+            await main.GetByRole(AriaRole.Tab, new() { Name = "Sprints", Exact = true }).TapAsync();
+            await Expect(main.GetByText(now.Name).First).ToBeVisibleAsync();
+            await Expect(showDependencies).ToHaveCountAsync(0);
+            await Expect(main.GetByRole(AriaRole.Link, new() { Name = "1 dependency problem in this sprint" })).ToHaveCountAsync(0);
+
+            await page.GotoAsync($"/projects/{project.Id}/sprints/{now.Id}");
+            await Expect(main.GetByText(waiting.Title).First).ToBeVisibleAsync();
+            await Expect(showDependencies).ToHaveCountAsync(0);
+
+            await page.GotoAsync($"/projects/{project.Id}/epics/{epic.Id}");
+            await Expect(main.GetByText(waiting.Title).First).ToBeVisibleAsync();
+            await Expect(showDependencies).ToHaveCountAsync(0);
+
+            await page.GotoAsync($"/cards/{Ref(waiting)}");
+            await Expect(main.GetByText(later.Title).First).ToBeVisibleAsync();
+            await Expect(main.GetByRole(AriaRole.Button, new() { Name = "Show in graph" })).ToHaveCountAsync(0);
+        });
+    }
+
+    /// <summary>
     /// Opening a program on a phone lands on its dashboard, since phones do not get its timeline.
     /// </summary>
     [Fact]

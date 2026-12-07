@@ -6,7 +6,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import HubIcon from "@mui/icons-material/Hub";
 import { dependenciesPath } from "../dependencies/scope";
-import { projectFeatures } from "../features";
+import { DependencyGraphGate } from "../components/dependencies/DependencyShortcuts";
 import {
   useAssignCardParentMutation,
   useGetCardLevelsQuery,
@@ -245,7 +245,7 @@ export default function ContainerPage() {
         </Box>
         {epic && (
           <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
-            {projectFeatures(project).dependencies && (
+            <DependencyGraphGate projectId={projectId}>
               <Button
                 size="small"
                 startIcon={<HubIcon fontSize="small" />}
@@ -254,7 +254,7 @@ export default function ContainerPage() {
               >
                 {t("dependencies.openPage")}
               </Button>
-            )}
+            </DependencyGraphGate>
             <Button size="small" startIcon={<OpenInNewIcon fontSize="small" />} onClick={() => setSelected(epic)}>
               {t("epics.detail.openCard")}
             </Button>

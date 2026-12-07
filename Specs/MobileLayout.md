@@ -520,6 +520,15 @@ How they leave:
 - **The addresses stay.** A link or a bookmark opened on a phone shows `NotOnPhone`'s note, that
   the page needs a bigger screen, with a link to the project or the dashboard. The page is not
   rendered, so its chunk is not loaded.
+- **The dependency graph's shortcuts go too.** Added on 2026-12-07, when they were found still
+  on phones. Besides its menu entry, the graph opens from:
+  - the planning page's sprint and container headers, with a button and the problem counts;
+  - a sprint's page and a container's page;
+  - a card's "Show in graph".
+
+  Each of these goes through `DependencyGraphGate`, which leaves it out on a phone. One switch,
+  `DEPENDENCY_GRAPH_ON_PHONES` in `phonePages.ts`, decides for all of them, and for the menu entry
+  and the page's address as well. Bringing the graph back to phones is that one change.
 - **Programs** have no planning page, so opening one went to its timeline. On a phone it goes to
   the program's dashboard (`programHome`), and the dashboard and reports drop their Timeline
   button.
@@ -676,7 +685,8 @@ that are real assertions rather than screenshots. A third context is the same ph
 - The Sprints, Containers and Reports titles keep the Points/Tasks toggle on their row, 320px wide
   (D14).
 - The sign-in page fits a small phone's visible screen without scrolling.
-- The pages of D12 show their note, and the menu and the board leave out what D12 takes away.
+- The pages of D12 show their note, and the menu, the board and every way into the dependency
+  graph leave out what D12 takes away.
 - The board's tabs bring a column on screen, and follow a swipe.
 - On its side a phone is a phone still: the pages fit it, so does the sign-in page, the board has
   its tabs and no editing, and a D12 page shows its note. A desktop window made short, and a phone

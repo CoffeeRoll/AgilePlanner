@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import HubIcon from "@mui/icons-material/Hub";
 import { dependenciesPath } from "../dependencies/scope";
-import { projectFeatures } from "../features";
+import { DependencyGraphGate } from "../components/dependencies/DependencyShortcuts";
 import {
   Alert,
   Box,
@@ -260,7 +260,7 @@ export default function SprintDetailPage() {
               {t("sprints.detail.complete")}
             </Button>
           )}
-          {projectFeatures(project).dependencies && (
+          <DependencyGraphGate projectId={projectId}>
             <Button
               size="small"
               startIcon={<HubIcon />}
@@ -269,7 +269,7 @@ export default function SprintDetailPage() {
             >
               {t("dependencies.openPage")}
             </Button>
-          )}
+          </DependencyGraphGate>
           {isDone && (
             <Button
               size="small"
