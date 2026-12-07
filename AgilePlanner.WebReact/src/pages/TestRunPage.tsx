@@ -65,7 +65,10 @@ export default function TestRunPage() {
   const [error, setError] = useState<string | null>(null);
   const fail = (e: unknown) => setError(apiErrorMessage(e));
 
-  useAdjustOnChange([run], () => {
+  // The summary form takes the run's saved result and notes when those change, and only then.
+  // Saving a step refetches the run, and a result or notes chosen but not yet saved must
+  // survive that.
+  useAdjustOnChange([run?.id, run?.status, run?.notes], () => {
     if (run) {
       setStatus(run.status);
       setNotes(run.notes ?? "");
