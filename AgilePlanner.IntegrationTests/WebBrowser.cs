@@ -94,12 +94,20 @@ public sealed class WebBrowser : IAsyncDisposable
         /// lays it out, by its viewport meta tag (Specs/MobileLayout.md, Testing).
         /// </summary>
         Phone,
+
+        /// <summary>The same phone on its side: 812x375, with touch.</summary>
+        PhoneOnItsSide,
     }
 
     /// <summary>
     /// The phone's screen in CSS pixels, an iPhone's, as Specs/MobileLayout.md tests it.
     /// </summary>
     public static ViewportSize PhoneViewport { get; } = new() { Width = 375, Height = 812 };
+
+    /// <summary>
+    /// The phone's screen on its side.
+    /// </summary>
+    public static ViewportSize PhoneOnItsSideViewport { get; } = new() { Width = 812, Height = 375 };
 
     /// <summary>
     /// Runs one test's steps in a fresh browser session, signed in unless <paramref name="signedIn"/>
@@ -118,13 +126,18 @@ public sealed class WebBrowser : IAsyncDisposable
         Screen screen = Screen.Desktop,
         bool signedIn = true)
     {
-        var phone = screen == Screen.Phone;
+        var phone = screen != Screen.Desktop;
         await using var context = await _browser.NewContextAsync(new BrowserNewContextOptions
         {
             BaseURL = Web.ToString(),
             // The AppHost serves the app and Keycloak with the machine's development certificate.
             IgnoreHTTPSErrors = true,
-            ViewportSize = phone ? PhoneViewport : new ViewportSize { Width = 1600, Height = 1000 },
+            ViewportSize = screen switch
+            {
+                Screen.Phone => PhoneViewport,
+                Screen.PhoneOnItsSide => PhoneOnItsSideViewport,
+                _ => new ViewportSize { Width = 1600, Height = 1000 },
+            },
             IsMobile = phone,
             HasTouch = phone,
             Locale = "en-US",

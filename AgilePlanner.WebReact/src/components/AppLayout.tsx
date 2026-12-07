@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
-import { useIsPhone } from "../hooks/useIsPhone";
+import { ON_ITS_SIDE, PHONE_TOP_BAR, useIsPhone } from "../hooks/useIsPhone";
 import {
   Alert,
   AppBar,
@@ -87,6 +87,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   // On a phone the search is an icon that opens across the whole bar (Specs/MobileLayout.md D5).
   const isPhone = useIsPhone();
   const [phoneSearch, setPhoneSearch] = useState(false);
+  // The top bar, and the spacers that clear it, are a phone's height on a phone either way up.
+  // The dense toolbar carries no heights of its own to override; a desktop keeps MUI's regular one.
+  const toolbarVariant = isPhone ? "dense" : "regular";
+  const phoneToolbar = isPhone
+    ? { minHeight: PHONE_TOP_BAR.upright, [ON_ITS_SIDE]: { minHeight: PHONE_TOP_BAR.onItsSide } }
+    : {};
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
@@ -102,7 +108,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           pr: "env(safe-area-inset-right)",
         }}
       >
-        <Toolbar sx={{ gap: 1 }}>
+        <Toolbar variant={toolbarVariant} sx={{ gap: 1, ...phoneToolbar }}>
           {isPhone && phoneSearch ? (
             <PhoneSearchBar onClose={() => setPhoneSearch(false)} />
           ) : (
@@ -199,7 +205,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           }}
         >
           {/* Spacer so the sidebar starts below the fixed top bar and its banners. */}
-          <Toolbar />
+          <Toolbar variant={toolbarVariant} sx={phoneToolbar} />
           <Box sx={{ height: `calc(${bannerHeight}px + env(safe-area-inset-top))` }} />
           <SidebarContent collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onNavigate={() => {}} />
         </Drawer>
@@ -209,21 +215,22 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         component="main"
         sx={{
           flexGrow: 1,
-          // Tighter on a phone (Specs/MobileLayout.md D7), where 24px a side is 13% of the width.
-          p: { xs: 1.5, sm: 3 },
-          pl: { xs: "calc(12px + env(safe-area-inset-left))", sm: "calc(24px + env(safe-area-inset-left))" },
-          pr: { xs: "calc(12px + env(safe-area-inset-right))", sm: "calc(24px + env(safe-area-inset-right))" },
+          // Tighter on a phone (Specs/MobileLayout.md D7), where 24px a side is 13% of the width
+          // upright, and 24px above and below is a tenth of the height on its side.
+          p: isPhone ? 1.5 : 3,
+          pl: `calc(${isPhone ? 12 : 24}px + env(safe-area-inset-left))`,
+          pr: `calc(${isPhone ? 12 : 24}px + env(safe-area-inset-right))`,
           width: { md: `calc(100% - ${drawerWidth}px)` },
           // A flex item grows to its widest content unless something caps it. The width above caps
           // it on a desktop, so a board scrolls inside its own box there. A phone has no width
           // here, so without this the board widened the page, and the browser's layout viewport
           // with it, and a full-screen dialog came out as wide as the board.
-          minWidth: { xs: 0, sm: "auto" },
+          minWidth: isPhone ? 0 : "auto",
           transition: (t) => t.transitions.create("width", { duration: t.transitions.duration.shorter }),
         }}
       >
         {/* Spacer so content clears the fixed top bar and its banners. */}
-        <Toolbar />
+        <Toolbar variant={toolbarVariant} sx={phoneToolbar} />
         <Box sx={{ height: `calc(${bannerHeight}px + env(safe-area-inset-top))` }} />
         <ProjectRoute>{children}</ProjectRoute>
         {/* Phones only; renders nothing on a desktop. */}

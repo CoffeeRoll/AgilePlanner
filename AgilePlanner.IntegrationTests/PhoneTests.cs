@@ -29,40 +29,61 @@ public class PhoneTests(AuthenticatedApi api)
     private static ILocator Cell(IPage page, string column) =>
         page.GetByRole(AriaRole.Group, new() { Name = column, Exact = true });
 
-    private async Task RunOnPhoneAsync(string testName, Func<IPage, Task> steps)
+    private async Task RunOnPhoneAsync(
+        string testName, Func<IPage, Task> steps, WebBrowser.Screen screen = WebBrowser.Screen.Phone)
     {
         var browser = await api.BrowserAsync();
-        await browser.RunAsync(testName, steps, screen: WebBrowser.Screen.Phone);
+        await browser.RunAsync(testName, steps, screen: screen);
     }
 
     /// <summary>
-    /// No page is wider than the phone, so none scrolls sideways. A board, a timeline or a table
-    /// may scroll sideways inside its own box; the page around it may not. The project is Generic,
-    /// which has every feature turned on, and holds a card, a sprint, an epic, a requirement and a
-    /// test run, so that each page has something to lay out. The placeholders in a path stand for
-    /// those.
+    /// The pages a phone gets, each with something to lay out: the placeholders in a path stand for
+    /// the card, sprint, epic and test run <see cref="FitsAsync"/> seeds. Left out are the reports,
+    /// which Specs/MobileLayout.md D8 leaves to be scrolled, and the pages phones do not get (D12),
+    /// which <see cref="ADeskPageTellsAPhoneItNeedsABiggerScreen"/> covers.
     /// </summary>
-    /// <remarks>
-    /// Left out are the reports, which Specs/MobileLayout.md D8 leaves to be scrolled, and the
-    /// pages phones do not get (D12), which <see cref="ADeskPageTellsAPhoneItNeedsABiggerScreen"/>
-    /// covers.
-    /// </remarks>
+    public static TheoryData<string> PhonePages { get; } = new()
+    {
+        "/",
+        "/search?q={word}",
+        "/cards/{card}",
+        "/profile",
+        "/projects/{project}",
+        "/projects/{project}/board",
+        "/projects/{project}/sprints",
+        "/projects/{project}/sprints/{sprint}",
+        "/projects/{project}/epics",
+        "/projects/{project}/epics/{epic}",
+        "/projects/{project}/requirements",
+        "/projects/{project}/testplans",
+        "/projects/{project}/testruns/{run}",
+        "/projects/{project}/team",
+    };
+
+    /// <summary>
+    /// No page is wider than the phone, so none scrolls sideways. A board, a timeline or a table
+    /// may scroll sideways inside its own box; the page around it may not.
+    /// </summary>
     [Theory]
-    [InlineData("/")]
-    [InlineData("/search?q={word}")]
-    [InlineData("/cards/{card}")]
-    [InlineData("/profile")]
-    [InlineData("/projects/{project}")]
-    [InlineData("/projects/{project}/board")]
-    [InlineData("/projects/{project}/sprints")]
-    [InlineData("/projects/{project}/sprints/{sprint}")]
-    [InlineData("/projects/{project}/epics")]
-    [InlineData("/projects/{project}/epics/{epic}")]
-    [InlineData("/projects/{project}/requirements")]
-    [InlineData("/projects/{project}/testplans")]
-    [InlineData("/projects/{project}/testruns/{run}")]
-    [InlineData("/projects/{project}/team")]
-    public async Task APageFitsAPhone(string path)
+    [MemberData(nameof(PhonePages))]
+    public Task APageFitsAPhone(string path) =>
+        FitsAsync(nameof(APageFitsAPhone), path, WebBrowser.Screen.Phone, WebBrowser.PhoneViewport.Width);
+
+    /// <summary>
+    /// The same pages fit the phone on its side, where it is a phone still (Specs/MobileLayout.md
+    /// D1): what is sized to a phone's screen, such as the board's columns, is sized to this one.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PhonePages))]
+    public Task APageFitsAPhoneOnItsSide(string path) =>
+        FitsAsync(nameof(APageFitsAPhoneOnItsSide), path, WebBrowser.Screen.PhoneOnItsSide, WebBrowser.PhoneOnItsSideViewport.Width);
+
+    /// <summary>
+    /// Opens one of <see cref="PhonePages"/> on the screen and checks that the page is no wider
+    /// than it. The project is Generic, which has every feature turned on, and holds a card, a
+    /// sprint, an epic, a requirement and a test run.
+    /// </summary>
+    private async Task FitsAsync(string testName, string path, WebBrowser.Screen screen, int screenWidth)
     {
         var project = await _seed.ProjectAsync(Seed.ProjectType.Generic);
         var word = Seed.Unique();
@@ -80,7 +101,7 @@ public class PhoneTests(AuthenticatedApi api)
             .Replace("{run}", run.Id.ToString())
             .Replace("{word}", word);
 
-        await RunOnPhoneAsync($"{nameof(APageFitsAPhone)}{path}", async page =>
+        await RunOnPhoneAsync($"{testName}{path}", async page =>
         {
             await page.GotoAsync(address);
             // A page's heading, or the board's columns, which it has in place of one; then its
@@ -92,9 +113,9 @@ public class PhoneTests(AuthenticatedApi api)
             // Against the phone's own width rather than the window's: a phone's browser widens its
             // layout to fit a page that overflows, and the window's width grows with it.
             var width = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth");
-            Assert.True(width <= WebBrowser.PhoneViewport.Width,
-                $"{address} is {width}px wide on a {WebBrowser.PhoneViewport.Width}px phone, so it scrolls sideways.");
-        });
+            Assert.True(width <= screenWidth,
+                $"{address} is {width}px wide on a {screenWidth}px phone, so it scrolls sideways.");
+        }, screen);
     }
 
     /// <summary>
@@ -164,16 +185,18 @@ public class PhoneTests(AuthenticatedApi api)
 
     /// <summary>
     /// The sign-in page fits the smallest screen a phone shows it on, an iPhone SE's with Safari's
-    /// bars taken off, with nothing to scroll to (Specs/MobileLayout.md D8).
+    /// bars taken off, either way up, with nothing to scroll to (Specs/MobileLayout.md D8).
     /// </summary>
-    [Fact]
-    public async Task TheSignInPageFitsAPhoneWithoutScrolling()
+    [Theory]
+    [InlineData(375, 548)]
+    [InlineData(667, 320)]
+    public async Task TheSignInPageFitsAPhoneWithoutScrolling(int width, int height)
     {
         var browser = await api.BrowserAsync();
 
-        await browser.RunAsync(nameof(TheSignInPageFitsAPhoneWithoutScrolling), async page =>
+        await browser.RunAsync($"{nameof(TheSignInPageFitsAPhoneWithoutScrolling)}{width}x{height}", async page =>
         {
-            await page.SetViewportSizeAsync(375, 548);
+            await page.SetViewportSizeAsync(width, height);
             await page.GotoAsync("/");
             await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }))
                 .ToBeInViewportAsync(new() { Ratio = 1 });
@@ -181,6 +204,58 @@ public class PhoneTests(AuthenticatedApi api)
             var overflow = await page.EvaluateAsync<int>("() => document.documentElement.scrollHeight - window.innerHeight");
             Assert.True(overflow <= 0, $"The sign-in page scrolls by {overflow}px on a phone.");
         }, screen: WebBrowser.Screen.Phone, signedIn: false);
+    }
+
+    /// <summary>
+    /// A phone on its side is a phone still (Specs/MobileLayout.md D1), though it is wider than the
+    /// `sm` breakpoint that once gave it the desktop: its board has the column tabs and no editing,
+    /// its menu leaves out the desk pages, and a desk page says it needs a bigger screen.
+    /// </summary>
+    [Fact]
+    public async Task APhoneOnItsSideIsStillAPhone()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Generic);
+        await _seed.CardAsync(project, $"Card {Seed.Unique()}");
+
+        await RunOnPhoneAsync(nameof(APhoneOnItsSideIsStillAPhone), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/board");
+            var main = page.GetByRole(AriaRole.Main);
+            await Expect(main.GetByRole(AriaRole.Tablist, new() { Name = "Board columns" })).ToBeVisibleAsync();
+            await Expect(main.GetByRole(AriaRole.Button, new() { Name = "Column", Exact = true })).ToHaveCountAsync(0);
+
+            await page.GetByRole(AriaRole.Button, new() { Name = "Open navigation", Exact = true }).TapAsync();
+            await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Board", Exact = true })).ToBeVisibleAsync();
+            await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Timeline", Exact = true })).ToHaveCountAsync(0);
+
+            await page.GotoAsync($"/projects/{project.Id}/timeline");
+            await Expect(main.GetByRole(AriaRole.Heading, new() { Name = "This page needs a bigger screen" })).ToBeVisibleAsync();
+        }, WebBrowser.Screen.PhoneOnItsSide);
+    }
+
+    /// <summary>
+    /// A short screen is a phone only if it is a touch screen under 960px wide
+    /// (Specs/MobileLayout.md D1). A desktop window made short keeps the desktop, and so does a
+    /// phone on its side showing the desktop site, whose page is 980px wide: the board has its
+    /// editing and no tabs.
+    /// </summary>
+    [Theory]
+    [InlineData(900, 450, false)]
+    [InlineData(980, 452, true)]
+    public async Task AShortScreenThatIsNoPhoneKeepsTheDesktop(int width, int height, bool touch)
+    {
+        var project = await _seed.ProjectAsync();
+        await _seed.CardAsync(project, $"Card {Seed.Unique()}");
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync($"{nameof(AShortScreenThatIsNoPhoneKeepsTheDesktop)}{width}x{height}", async page =>
+        {
+            await page.SetViewportSizeAsync(width, height);
+            await page.GotoAsync($"/projects/{project.Id}/board");
+            var main = page.GetByRole(AriaRole.Main);
+            await Expect(main.GetByRole(AriaRole.Button, new() { Name = "Column", Exact = true })).ToBeVisibleAsync();
+            await Expect(main.GetByRole(AriaRole.Tablist, new() { Name = "Board columns" })).ToHaveCountAsync(0);
+        }, screen: touch ? WebBrowser.Screen.PhoneOnItsSide : WebBrowser.Screen.Desktop);
     }
 
     /// <summary>

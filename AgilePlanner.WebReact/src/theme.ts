@@ -1,4 +1,5 @@
 import { createTheme, type Theme } from "@mui/material/styles";
+import { PHONE_QUERY } from "./hooks/useIsPhone";
 
 export type ThemeMode = "light" | "dark";
 
@@ -61,19 +62,19 @@ export function makeTheme(mode: ThemeMode): Theme {
         },
       },
       // A finger needs about 44px (Specs/MobileLayout.md D7); a small icon button is about 30. Set
-      // once here rather than at a hundred call sites, and only below sm, so a desktop keeps its
-      // density. The Autocomplete's own clear and open buttons sit inside a text field and are
-      // left alone, since growing them would grow the field.
+      // once here rather than at a hundred call sites, and only on a phone, either way up, so a
+      // desktop keeps its density. The Autocomplete's own clear and open buttons sit inside a text
+      // field and are left alone, since growing them would grow the field.
       MuiIconButton: {
         styleOverrides: {
-          root: ({ theme }) => ({
-            [theme.breakpoints.down("sm")]: {
+          root: {
+            [`@media ${PHONE_QUERY}`]: {
               "&:not(.MuiAutocomplete-clearIndicator):not(.MuiAutocomplete-popupIndicator)": {
                 minWidth: 44,
                 minHeight: 44,
               },
             },
-          }),
+          },
         },
       },
     },

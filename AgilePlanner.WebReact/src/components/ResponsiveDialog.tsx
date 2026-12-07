@@ -11,7 +11,8 @@ import { useIsPhone } from "../hooks/useIsPhone";
  * the whole width and its buttons stay on screen.
  *
  * A full-screen dialog pads itself by the safe-area insets, so an installed app keeps its title
- * clear of a notch and its buttons clear of the home indicator. A caller's own `fullScreen` wins.
+ * clear of a notch and its buttons clear of the home indicator, and on a phone on its side, its
+ * edges clear of the notch there. A caller's own `fullScreen` wins.
  */
 export default function ResponsiveDialog({ sx, ...props }: DialogProps) {
   const isPhone = useIsPhone();
@@ -25,6 +26,8 @@ export default function ResponsiveDialog({ sx, ...props }: DialogProps) {
           "& .MuiDialog-paperFullScreen": {
             pt: "env(safe-area-inset-top)",
             pb: "env(safe-area-inset-bottom)",
+            pl: "env(safe-area-inset-left)",
+            pr: "env(safe-area-inset-right)",
           },
         },
         ...(Array.isArray(sx) ? sx : [sx]),
