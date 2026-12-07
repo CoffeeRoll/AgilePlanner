@@ -551,7 +551,7 @@ reader path to everything the graph does.
 ### Phones
 
 Phones do not get this page ([MobileLayout.md](MobileLayout.md) D12, 2026-12-06). It leaves the
-menu below `sm`, and its address shows a note that it needs a bigger screen. A card's own links
+menu on a phone either way up, and its address shows a note that it needs a bigger screen. A card's own links
 are on its page. The phone layout this section first described (Table view by default, a
 read-only graph, a bottom sheet for the unlinked list) was built and then removed with D12.
 

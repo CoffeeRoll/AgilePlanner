@@ -1,6 +1,6 @@
 # Mobile layouts
 
-> **Status:** Implemented - All seven phases, and the SDK exports that let plugin pages follow the same rules (open question 6). On 2026-12-06, after use on a phone, D12 took the desk pages off phones and the board gained column tabs (D2). What emulated touch cannot prove is still to be checked on real phones.
+> **Status:** Implemented - All seven phases, and the SDK exports that let plugin pages follow the same rules (open question 6). On 2026-12-06, after use on a phone, D12 took the desk pages off phones, the board gained column tabs (D2), and a phone on its side became a phone too (D1). What emulated touch cannot prove is still to be checked on real phones.
 
 What it takes for the installed PWA to be worth using on a phone.
 
@@ -187,6 +187,26 @@ Expose the phone question once as a hook rather than as more inline calls:
 export const useIsPhone = () => useMediaQuery((t: Theme) => t.breakpoints.down("sm"));
 ```
 
+**Revised on 2026-12-06: a phone either way up.** Held sideways a phone is wider than `sm` (an
+iPhone is 667 to 932px wide that way), so it got the desktop: the timelines, the dependency graph,
+the board's editing and the desktop board, on a screen under 430px tall. A phone is now either:
+
+- a viewport below `sm`, whatever the pointer, as before; or
+- a touch screen (`pointer: coarse`) under 500px tall and under 960px wide.
+
+The second leaves out a desktop window made short, whose pointer is a mouse; a tablet on its
+side, which is taller than 500px; and a phone showing the desktop site, whose page is 980px wide,
+so the browser's "desktop site" still brings everything back (D12). The query is `PHONE_QUERY` in
+`useIsPhone.ts`. Everything that switches for a phone reads `useIsPhone()`, or the query itself
+where it cannot (the theme's 44px icon buttons, D7), rather than an `xs`/`sm` style, so the two
+never disagree on a phone on its side. Styles that only reflow, such as a dialog's fields going
+from a row to a column, still follow the width.
+
+On its side a phone has width and no height, so three things size themselves to that: the top
+bar is 48px rather than 56px (MUI's own height for a phone on its side), the board's columns stop
+at 360px so two show with a third peeking in (D2), and the sign-in page puts the name beside a
+compact form (D12).
+
 ### D2. The board on a phone
 
 Three candidates:
@@ -209,8 +229,8 @@ the reader was, but not what else there was or how much of it. The board now has
 any column is one tap away, and each column is **85% of the screen** wide, so the next one peeks
 in at the edge. A tap on a tab scrolls the board to its column; swiping the board moves the
 marked tab (`columnAtScroll` in `boards.ts`). The tabs and the column headers stick to the top of
-the board's box. Held sideways a phone is wider than `sm` and gets the desktop board, several
-columns side by side. Two other ideas were weighed and not taken: one list with a collapsible
+the board's box. Held sideways a phone is a phone still (D1), and there a column stops at 360px,
+so two show side by side with a third peeking in. Two other ideas were weighed and not taken: one list with a collapsible
 section per column (scrolling through Done to reach In Progress, as above), and two narrow
 columns with title-only cards (too little of each card to act on).
 
@@ -519,7 +539,7 @@ Two smaller cuts in the same pass:
 - **The board's header** drops its link to planning, which the menu has, so that without the
   editing buttons it is the board picker and the lane toggle.
 
-D11 holds: every one of these is below `sm` only.
+D11 holds: every one of these is on a phone only, either way up (D1).
 
 ## Approach: centralize, do not sprinkle
 
@@ -575,7 +595,8 @@ desktop, which is the argument for it being last rather than first.
 
 **Phase 8 - Scope (D12), added 2026-12-06.** The desk pages and the board's editing leave phones,
 plugins get `hideOnPhone`, the sign-in page fits one screen, the board gets column tabs (D2), and
-the planning page's "Move to..." offers every level and sprint (D6).
+the planning page's "Move to..." offers every level and sprint (D6). A phone on its side counts
+as a phone (D1).
 
 Phases 1 to 3 are the minimum that makes a phone worth installing: work goes in, the screen fits,
 and any card can be opened and changed. Phase 4 makes moving work quick. Everything after that is
@@ -606,7 +627,8 @@ pattern:
 **Browser tests: whether the layout fits.** `AgilePlanner.IntegrationTests` drives every
 signed-in page in Playwright, with one browser context at 1600x1000 (`WebBrowser.cs`). A second
 context at phone size (375x812, `IsMobile` and `HasTouch` on) runs the same pages with checks
-that are real assertions rather than screenshots:
+that are real assertions rather than screenshots. A third context is the same phone on its side
+(812x375).
 
 - No page scrolls sideways (`document.documentElement.scrollWidth` is not wider than the
   viewport), except the surfaces D8 leaves scrollable.
@@ -618,6 +640,9 @@ that are real assertions rather than screenshots:
 - The sign-in page fits a small phone's visible screen without scrolling.
 - The pages of D12 show their note, and the menu and the board leave out what D12 takes away.
 - The board's tabs bring a column on screen, and follow a swipe.
+- On its side a phone is a phone still: the pages fit it, so does the sign-in page, the board has
+  its tabs and no editing, and a D12 page shows its note. A desktop window made short, and a phone
+  showing the desktop site, keep the desktop.
 
 Emulated touch does not prove what a real finger does to HTML5 drag, long press or the safe
 areas. Those are checked on a real device, on the Meshnet dev cluster.
@@ -649,9 +674,9 @@ A check that matches nothing passes.
    call for v1. A project setting is the obvious follow-up if teams want their own word for the
    inbox, and the tag is free-form already, so nothing blocks it later. The Triage plugin's use
    of the word (D10, point 4) is a reason to keep the button's tooltip precise, not to rename.
-5. **Should `orientation` stay `"any"`?** A phone in landscape gets a board that works better
-   and a form layout that works worse. Leaving it free is the right default; worth confirming
-   nobody wants it locked.
+5. **Should `orientation` stay `"any"`?** Yes. Since 2026-12-06 a phone on its side is a phone
+   (D1), with a shorter top bar, two board columns on screen and the sign-in page laid out
+   across. Worth confirming nobody wants it locked.
 6. **Plugin surfaces.** Decided 2026-12-05: mobile support is a property of the whole product.
    The SDK exports `useIsPhone` and `ResponsiveDialog`, as additions to contract 3.7.0, which is
    not yet published, and [FrontendPlugins.md](FrontendPlugins.md#phones) says what a plugin page

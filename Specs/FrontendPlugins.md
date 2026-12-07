@@ -119,9 +119,10 @@ Mobile support is a property of the whole product, not only of core's pages
 ([MobileLayout.md](MobileLayout.md), open question 6). A plugin page follows the rules core's
 pages follow, through two SDK exports (contract 3.7.0):
 
-- **`useIsPhone()`** is core's own phone question: below the `sm` breakpoint, 600px
-  (MobileLayout D1). A plugin asks this rather than its own media query, so its screens switch at
-  the same width as everything around them.
+- **`useIsPhone()`** is core's own phone question: a viewport below the `sm` breakpoint, 600px,
+  or a phone on its side, a touch screen under 500px tall (MobileLayout D1). A plugin asks this
+  rather than its own media query or an `xs`/`sm` style, so its screens switch on the same
+  screens as everything around them.
 - **`ResponsiveDialog`** takes the place of MUI's `Dialog`. It fills the screen on a phone, padded
   for the notch and the home indicator, and is the plain dialog everywhere else (D4). A dialog
   sized `xs`, a confirmation or a one-field prompt, stays a floating card on a phone.
