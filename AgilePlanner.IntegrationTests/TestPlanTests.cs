@@ -97,6 +97,44 @@ public class TestPlanTests(AuthenticatedApi api)
             run.Steps!.OrderBy(s => s.Position).Select(s => (s.Status, s.Notes)));
     }
 
+    /// <summary>
+    /// An overall result chosen but not yet saved survives a step's save. Saving a step refetches
+    /// the run, and that once put the result and notes back to the saved ones, leaving nothing to
+    /// save.
+    /// </summary>
+    [Fact]
+    public async Task AStepsSaveKeepsTheOverallResultBeingWritten()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Generic);
+        var plan = await _seed.TestPlanAsync(project, $"Plan {Seed.Unique()}", ("Open the app", "It opens"));
+        var run = await _seed.SendAsync<TestRunDto>(HttpMethod.Post, "/api/v1/testruns", new CreateTestRunDto { TestPlanId = plan.Id });
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AStepsSaveKeepsTheOverallResultBeingWritten), async page =>
+        {
+            // The step's save is held until the overall result is written, then let through.
+            var held = new TaskCompletionSource();
+            await page.RouteAsync("**/api/v1/testruns/steps/**", async route =>
+            {
+                await held.Task;
+                await route.ContinueAsync();
+            });
+            await page.GotoAsync($"/projects/{project.Id}/testruns/{run.Id}");
+
+            var main = page.GetByRole(AriaRole.Main);
+            var status = main.GetByRole(AriaRole.Combobox, new() { Name = "Status" });
+            await ChooseAsync(page, main.GetByRole(AriaRole.Combobox, new() { Name = "Step 1 result" }), "Passed");
+            await ChooseAsync(page, status, "Failed");
+            await main.GetByLabel("Run notes (optional)").FillAsync("Sign-in is broken");
+            held.SetResult();
+
+            await Expect(main.GetByText("1 passed")).ToBeVisibleAsync();
+            await Expect(status).ToHaveTextAsync("Failed");
+            await Expect(main.GetByLabel("Run notes (optional)")).ToHaveValueAsync("Sign-in is broken");
+            await Expect(main.GetByRole(AriaRole.Button, new() { Name = "Save result", Exact = true })).ToBeEnabledAsync();
+        });
+    }
+
     [Fact]
     public async Task APlansRunsAreListedWithTheirResults()
     {
@@ -119,5 +157,7 @@ public class TestPlanTests(AuthenticatedApi api)
     {
         await select.ClickAsync();
         await page.GetByRole(AriaRole.Option, new() { Name = option, Exact = true }).ClickAsync();
+        // The menu fades out, and until it is gone it takes the next click.
+        await Expect(page.GetByRole(AriaRole.Listbox)).ToBeHiddenAsync();
     }
 }

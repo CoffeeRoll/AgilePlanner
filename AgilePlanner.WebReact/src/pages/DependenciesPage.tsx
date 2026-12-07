@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   Checkbox,
-  Drawer,
   FormControl,
   FormControlLabel,
   IconButton,
@@ -24,7 +23,6 @@ import {
   ToggleButtonGroup,
   Tooltip,
   Typography,
-  useMediaQuery,
   useTheme,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -81,7 +79,7 @@ import { prefKeys } from "../prefs";
 import { readPref, writePref } from "../storage";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { i18n } from "../i18n";
-import CardEditorDialog from "../components/CardEditorDialog";
+import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import CardNode from "../components/dependencies/CardNode";
 import LaneNode from "../components/dependencies/LaneNode";
 import LinkEdge from "../components/dependencies/LinkEdge";
@@ -218,7 +216,6 @@ export default function DependenciesPage() {
 function DependenciesView() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
   const navigate = useNavigate();
   const { fitView, screenToFlowPosition } = useReactFlow<FlowNode, LinkFlowEdge>();
   const { projectId: projectIdParam } = useParams();
@@ -261,10 +258,9 @@ function DependenciesView() {
   const [onlyProblems, setOnlyProblems] = useState(() => searchParams.has("problems"));
   const [hiddenTypes, setHiddenTypes] = useState<ReadonlySet<number>>(new Set());
   const [focusId, setFocusId] = useState<number | null>(null);
-  const [view, setView] = useState<"graph" | "table">(isPhone ? "table" : "graph");
+  const [view, setView] = useState<"graph" | "table">("graph");
   const [listOpen, setListOpen] = useState(true);
   const [problemsOpen, setProblemsOpen] = useState(true);
-  const [phoneListOpen, setPhoneListOpen] = useState(false);
   const [staged, setStaged] = useState<ReadonlyMap<number, DependencyCardDto>>(new Map());
   const [dropAt, setDropAt] = useState<ReadonlyMap<number, Point>>(new Map());
   const [selectedLinkId, setSelectedLinkId] = useState<number | null>(null);
@@ -661,14 +657,8 @@ function DependenciesView() {
       onGraph={shownIds}
       canLink={canLinkAnything}
       slotOf={slotOf}
-      onAdd={(card) => {
-        stage(card);
-        setPhoneListOpen(false);
-      }}
-      onLinkTo={(card) => {
-        setLinkFrom(card);
-        setPhoneListOpen(false);
-      }}
+      onAdd={stage}
+      onLinkTo={setLinkFrom}
     />
   );
 
@@ -886,33 +876,25 @@ function DependenciesView() {
         </Alert>
       )}
 
-      {isPhone && (
-        <Button size="small" variant="outlined" sx={{ mb: 1 }} onClick={() => setPhoneListOpen(true)}>
-          {t("dependencies.notLinked.count", { count: listCards.length })}
-        </Button>
-      )}
-
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: isPhone ? "1fr" : `${listOpen ? "260px" : "40px"} minmax(0, 1fr) ${problemsOpen ? "300px" : "40px"}`,
+          gridTemplateColumns: `${listOpen ? "260px" : "40px"} minmax(0, 1fr) ${problemsOpen ? "300px" : "40px"}`,
           gap: 1,
-          height: isPhone ? "auto" : "calc(100vh - 280px)",
+          height: "calc(100vh - 280px)",
           minHeight: 440,
         }}
       >
-        {!isPhone && (
-          <SidePanel
-            open={listOpen}
-            title={t("dependencies.notLinked.count", { count: listCards.length })}
-            collapseLabel={t("dependencies.notLinked.collapse")}
-            expandLabel={t("dependencies.notLinked.expand")}
-            side="left"
-            onToggle={() => setListOpen((o) => !o)}
-          >
-            {list}
-          </SidePanel>
-        )}
+        <SidePanel
+          open={listOpen}
+          title={t("dependencies.notLinked.count", { count: listCards.length })}
+          collapseLabel={t("dependencies.notLinked.collapse")}
+          expandLabel={t("dependencies.notLinked.expand")}
+          side="left"
+          onToggle={() => setListOpen((o) => !o)}
+        >
+          {list}
+        </SidePanel>
 
         {view === "table" ? (
           <Paper variant="outlined" sx={{ p: 1, overflow: "auto" }}>
@@ -932,7 +914,7 @@ function DependenciesView() {
         ) : (
           <Paper
             variant="outlined"
-            sx={{ position: "relative", overflow: "hidden", minHeight: isPhone ? 480 : 0 }}
+            sx={{ position: "relative", overflow: "hidden", minHeight: 0 }}
             onDragOver={onDragOver}
             onDrop={onDrop}
             data-testid="dependency-canvas"
@@ -951,8 +933,7 @@ function DependenciesView() {
               onEdgeClick={(_, edge) => setSelectedLinkId(Number(edge.id))}
               onPaneClick={() => setSelectedLinkId(null)}
               connectionMode={ConnectionMode.Loose}
-              nodesConnectable={canLinkAnything && !isPhone}
-              nodesDraggable={!isPhone}
+              nodesConnectable={canLinkAnything}
               deleteKeyCode={null}
               minZoom={0.1}
               maxZoom={2}
@@ -981,30 +962,17 @@ function DependenciesView() {
           </Paper>
         )}
 
-        {isPhone ? (
-          <Paper variant="outlined" sx={{ p: 1 }}>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>
-              {t("dependencies.problems.count", { count: problems.length })}
-            </Typography>
-            {problemsPanel}
-          </Paper>
-        ) : (
-          <SidePanel
-            open={problemsOpen}
-            title={t("dependencies.problems.count", { count: problems.length })}
-            collapseLabel={t("dependencies.problems.collapse")}
-            expandLabel={t("dependencies.problems.expand")}
-            side="right"
-            onToggle={() => setProblemsOpen((o) => !o)}
-          >
-            {problemsPanel}
-          </SidePanel>
-        )}
+        <SidePanel
+          open={problemsOpen}
+          title={t("dependencies.problems.count", { count: problems.length })}
+          collapseLabel={t("dependencies.problems.collapse")}
+          expandLabel={t("dependencies.problems.expand")}
+          side="right"
+          onToggle={() => setProblemsOpen((o) => !o)}
+        >
+          {problemsPanel}
+        </SidePanel>
       </Box>
-
-      <Drawer anchor="bottom" open={isPhone && phoneListOpen} onClose={() => setPhoneListOpen(false)}>
-        <Box sx={{ p: 2, height: "60vh" }}>{list}</Box>
-      </Drawer>
 
       <Menu open={!!nodeMenu} anchorEl={nodeMenu?.anchor} onClose={() => setNodeMenu(null)}>
         {menuCard && (
@@ -1095,7 +1063,7 @@ function DependenciesView() {
           onClose={() => setNewSprintOpen(false)}
         />
       )}
-      <CardEditorDialog card={openCardId != null ? (openCard ?? null) : null} readOnly={!canEditHere} onClose={() => setOpenCardId(null)} />
+      <ResponsiveCardEditor card={openCardId != null ? (openCard ?? null) : null} readOnly={!canEditHere} onClose={() => setOpenCardId(null)} />
       <Snackbar
         open={!!notice}
         autoHideDuration={notice?.undo ? 8000 : 4000}

@@ -1,6 +1,6 @@
 # Mobile layouts
 
-> **Status:** Partial - The one-column planning page and the dependency page's phone layout shipped with their own features. The seven phases here are not started.
+> **Status:** Implemented - All seven phases, and the SDK exports that let plugin pages follow the same rules (open question 6). On 2026-12-06, after use on a phone, D12 took the desk pages off phones, the board gained column tabs (D2), and a phone on its side became a phone too (D1). What emulated touch cannot prove is still to be checked on real phones.
 
 What it takes for the installed PWA to be worth using on a phone.
 
@@ -44,7 +44,7 @@ What the features shipped between 2026-09-20 and 2026-12-05 changed here:
 | [QuickAdd](QuickAdd.md) | `QuickAddDialog` exists. The capture screen (D9) becomes a mode of it, not a new component, as QuickAdd D7 already decided. The per-project default type is retired, so the type comes from the last-used memory instead. Open question 3 is answered. |
 | [CardHierarchy](CardHierarchy.md) | Container levels replace the Epics page with one browse page per level (`LevelPage`), checklists replace subtasks, and the editor gained a Parent picker. The nav is longer (D5), and checklists add a drag surface (D6). |
 | [PlanningLayouts](PlanningLayouts.md) | The planning page shows **one column at a time** below `md`, picked from tabs, with no dragging. That part of D9 is done. Columns of containers add another drag surface. |
-| [DependencyGraph](DependencyGraph.md) | A new page with its own phone layout, already built: Table view by default, a pan-and-zoom graph, "Link to..." in place of dragging, and a bottom sheet for unlinked work. |
+| [DependencyGraph](DependencyGraph.md) | A new page with its own phone layout, already built: Table view by default, a pan-and-zoom graph, "Link to..." in place of dragging, and a bottom sheet for unlinked work. Removed on 2026-12-06, when phones stopped getting the page (D12). |
 | [AdvancedSearch](AdvancedSearch.md) | `tag:needs-triage` is now a query, and `/search?query=...` opens it, so the triage queue (D10) is a link. The results table sizes itself from the chosen columns (D3). |
 | Banners, partner apps | The top bar gained a partner-apps menu, an advanced-search button and a banner strip. The overflow in D5 is worse. Both admin lists are ordered by drag (D6). |
 | [Internationalization](Internationalization.md) | Every new string goes into the catalogs, through `t()`. |
@@ -187,6 +187,26 @@ Expose the phone question once as a hook rather than as more inline calls:
 export const useIsPhone = () => useMediaQuery((t: Theme) => t.breakpoints.down("sm"));
 ```
 
+**Revised on 2026-12-06: a phone either way up.** Held sideways a phone is wider than `sm` (an
+iPhone is 667 to 932px wide that way), so it got the desktop: the timelines, the dependency graph,
+the board's editing and the desktop board, on a screen under 430px tall. A phone is now either:
+
+- a viewport below `sm`, whatever the pointer, as before; or
+- a touch screen (`pointer: coarse`) under 500px tall and under 960px wide.
+
+The second leaves out a desktop window made short, whose pointer is a mouse; a tablet on its
+side, which is taller than 500px; and a phone showing the desktop site, whose page is 980px wide,
+so the browser's "desktop site" still brings everything back (D12). The query is `PHONE_QUERY` in
+`useIsPhone.ts`. Everything that switches for a phone reads `useIsPhone()`, or the query itself
+where it cannot (the theme's 44px icon buttons, D7), rather than an `xs`/`sm` style, so the two
+never disagree on a phone on its side. Styles that only reflow, such as a dialog's fields going
+from a row to a column, still follow the width.
+
+On its side a phone has width and no height, so three things size themselves to that: the top
+bar is 48px rather than 56px (MUI's own height for a phone on its side), the board's columns stop
+at 360px so two show with a third peeking in (D2), and the sign-in page puts the name beside a
+compact form (D12).
+
 ### D2. The board on a phone
 
 Three candidates:
@@ -202,6 +222,17 @@ between columns is the gesture people already expect. Set `COL_WIDTH` to `100vw`
 below `sm`, add `scroll-snap-type: x mandatory` to the existing scroll container (at
 `BoardPage.tsx` line 597) and `scroll-snap-align: start` to each column. Add a small "3 of 5"
 indicator beside the column name so the position is legible.
+
+**Revised on 2026-12-06, after use on a phone.** One column per screen with "3 of 5" said where
+the reader was, but not what else there was or how much of it. The board now has a row of
+**tabs** above the columns, one per column with its card count, so the whole flow is in view and
+any column is one tap away, and each column is **85% of the screen** wide, so the next one peeks
+in at the edge. A tap on a tab scrolls the board to its column; swiping the board moves the
+marked tab (`columnAtScroll` in `boards.ts`). The tabs and the column headers stick to the top of
+the board's box. Held sideways a phone is a phone still (D1), and there a column stops at 360px,
+so two show side by side with a third peeking in. Two other ideas were weighed and not taken: one list with a collapsible
+section per column (scrolling through Done to reach In Progress, as above), and two narrow
+columns with title-only cards (too little of each card to act on).
 
 This is deliberately not what the planning page does. Planning columns are different kinds of
 list (backlog, sprints, a level), so picking one is natural; board columns are steps of one
@@ -275,20 +306,27 @@ it does now.
 
 Three changes, in this order, because they carry very different risk:
 
-**First, a card menu a finger can open.** Below `sm`, or wherever the primary pointer is coarse
-(`pointer: coarse`), every card and row shows its menu button all the time, rather than on hover
-and focus as [Accessibility](Accessibility.md) D8 plans for desktops. Touch has no hover, and a
-long press is not discoverable and does not fire on iOS.
+**First, a card menu a finger can open.** Below `sm`, every card and row shows its menu button
+all the time. Touch has no hover, and a long press is not discoverable and does not fire on iOS.
+Desktops keep the right-click menu as it is (D11); the button on hover and focus that
+[Accessibility](Accessibility.md) D8 plans for them is that spec's to add.
 
 **Then, an explicit move action.** Every card gets "Move to..." in that menu, opening a list of
 columns, sprints or parents depending on the surface. This works on every input device, is
 reachable by keyboard and screen reader, and the decision of "what can this card move to from
 here" is a pure function that can be unit tested in the existing style. It is the one-step
-version of what the editor's fields already do. Accessibility D8 specifies the same item; build
-it once.
+version of what the editor's fields already do. It shows on phones only (D11). Accessibility D8
+specifies the same item for desktops; when that is built it reuses this one rather than adding a
+second.
 
 Containers already have a non-drag move: `LevelPage`'s selection menu has "Move to" a new parent.
 The card menu's version should call the same move, not a second one.
+
+On the planning page "Move to..." first offered only what the layout's columns showed, as a drop
+would. A phone shows one column at a time, so that hid most of what the card's own Sprint and
+Parent fields allow: a story could not reach a feature from a layout with no Features column.
+Since 2026-12-06 it offers the backlog, every open sprint and every level's containers, whatever
+the layout is.
 
 **Then, pointer-based dragging**, migrating `BucketShell`, `LevelColumn`, `EpicBucket`,
 `BacklogBucket`, `BoardPage`, `DropSlot` and the planning page's drop handling from the HTML5
@@ -301,8 +339,8 @@ The other drag surfaces do not join that migration:
 
 | Surface | On a phone |
 | --- | --- |
-| Checklist items (`CardChecklist`) | Ticking works by tap, which is what a phone does with a checklist. Reordering gets move up and move down in the item's menu, with the banner and partner-app lists in Accessibility D8. |
-| Banners, partner apps | Admin lists. Move up and move down (Accessibility D8), no pointer drag. |
+| Checklist items (`CardChecklist`) | Ticking works by tap, which is what a phone does with a checklist. Reordering gets move up and move down buttons on each item, on phones only. |
+| Banners, partner apps | Admin lists, which D8 leaves as they are on a phone. Their move up and move down buttons are Accessibility D8's. |
 | Unlinked list onto the graph | Already replaced on phones by "Link to..." (DependencyGraph). |
 
 A library remains the alternative (`dnd-kit` and similar have touch sensors and solve autoscroll,
@@ -331,13 +369,13 @@ Saying this explicitly, because an unmade decision here becomes an endless backl
 
 | Surface | On a phone |
 | --- | --- |
-| Timeline / gantt | Read and pan, roll-ups included. No editing. Drag already works via pointer events, but the handles are far too small to hit, and shrinking a gantt to 375px is not a solved problem worth solving here. |
-| Dependency graph | Already decided by DependencyGraph: table first, graph read, pan, zoom and tap, links made with "Link to...". |
+| Timeline / gantt | **Not on phones since 2026-12-06 (D12).** First decided: read and pan, roll-ups included. No editing. Drag already works via pointer events, but the handles are far too small to hit, and shrinking a gantt to 375px is not a solved problem worth solving here. |
+| Dependency graph | **Not on phones since 2026-12-06 (D12).** First decided by DependencyGraph: table first, graph read, pan, zoom and tap, links made with "Link to...". |
 | Planning layouts | Choosing a saved layout and its column, yes. Adding columns and saving or sharing layouts is desk work, and "Add column" is already hidden below `md`. |
 | Test plan step editing (`StepsGrid`, `StepSetsLibrary`, `TestPlanEditor`) | Horizontally scrollable table, unchanged. Authoring a test procedure is a desk activity. |
 | Reports and program reports | Charts reflow (MUI X charts are width-responsive already); the comparison tables stay scrollable. |
 | The advanced search builder | Usable as it reflows; typing a query works. No phone-specific builder. The results get cards (D3). |
-| System settings, plugin install/browse, card types, hierarchy and link-type settings | Scrollable, unchanged. Administering an instance from a phone is not a use case worth designing for. |
+| System settings, plugin install/browse, card types, hierarchy and link-type settings | **Not on phones since 2026-12-06 (D12)**, with project settings and the archive. First decided: scrollable, unchanged. Administering an instance from a phone is not a use case worth designing for. |
 | Planning (`ProjectDetailPage`) | One column at a time, already built, plus capture. See D9. |
 | **Running** a test (`TestRunPage`) | **This one does get a phone layout.** Executing a test while away from a desk is the single most plausible phone task in the product. |
 
@@ -381,8 +419,7 @@ and is normalized on create. No backend change is needed.
 
 The floating button goes on the home dashboard, the project dashboard, the planning page and the
 board. It is the one thing a phone user is most likely to have opened the app to do, so it
-should never be more than one tap away. It shows at every width (open question 3): on a desktop
-it is the fast path that does not need a bucket.
+should never be more than one tap away. It shows on phones only (D11, open question 3).
 
 **The planning page itself** is already reduced on a phone (one column at a time, no dragging),
 by [PlanningLayouts](PlanningLayouts.md). Moving cards there goes through the editor until
@@ -446,6 +483,64 @@ Four things to be honest about with a tag-based approach:
    core reads plugin data without changing it. Its tooltip says so: "Removes the needs-triage
    tag".
 
+### D11. Desktop stays as it is
+
+Decided on 2026-12-05, when the work started: nothing in this spec changes what a desktop shows,
+with one exception.
+
+| Piece | Desktop |
+| --- | --- |
+| The capture button, "Move to...", the always-visible card menu button | Not shown |
+| Full-screen dialogs, the card page instead of the editor, cards instead of tables, scroll-snap, the compact top bar, the one-line banners, page padding, touch target sizes | Below `sm` only |
+| The **Triaged** button | **Shown**, but only on cards carrying `needs-triage`. The desk is where captured cards get sorted, so the button has to be there. Every other card looks as it does now. |
+| Pointer dragging (phase 7) | Replaces the HTML5 drag on every device, so a desktop drags with the same gestures, the same highlights and the same results as before. The existing browser tests that drag are the check. |
+
+Each phone-only piece reads `useIsPhone()`, so the desktop branch of every change is the code that
+was there before.
+
+### D12. What phones do not get at all
+
+Decided on 2026-12-06, after using the phone layouts. D8 left the desk pages as they were, to be
+scrolled. In use that was the worst of both: each one was too cramped to work in, and each still
+cost a test and a fix with every change. A phone is for capture, checking and moving work; the
+pages below are planning and admin, which happen at a desk, so phones do not get them.
+
+| Page or feature | Why it is desk work |
+| --- | --- |
+| The timelines: a project's Gantt and a program's timeline | Too little room either way: not enough height to edit a bar, and bars too narrow to read. |
+| Dependencies | The graph needs room, and on a phone the problems sat under a canvas that took the scroll. A card's own links are on its page. |
+| Project settings, system settings, the plugin browser | Administering a project or an instance. |
+| The archive | Restoring deleted work is rare and deliberate. |
+| Changing the board: adding, moving, limiting and deleting columns, adding and deleting lanes | Changes the board's shape for everyone. A phone moves and opens cards. |
+
+How they leave:
+
+- **The menus.** Below `sm` their entries are left out of the project menu (`shownOn` in
+  `phonePages.ts`), and the top bar leaves out the system settings icon.
+- **The addresses stay.** A link or a bookmark opened on a phone shows `NotOnPhone`'s note, that
+  the page needs a bigger screen, with a link to the project or the dashboard. The page is not
+  rendered, so its chunk is not loaded.
+- **Programs** have no planning page, so opening one went to its timeline. On a phone it goes to
+  the program's dashboard (`programHome`), and the dashboard and reports drop their Timeline
+  button.
+- **The way back is the browser's.** "Desktop site" in Chrome or "Request Desktop Website" in
+  Safari lays the page out wider than `sm`, which brings everything back. Nothing in the app needs
+  a switch of its own.
+- **Plugins** can do the same: `hideOnPhone` on a plugin leaves all of it off phones, and on one
+  nav item and its route leaves out one page ([FrontendPlugins.md](FrontendPlugins.md#phones)).
+- **What these pages had for phones is removed**, not kept out of reach: the dependency page's
+  Table default, its bottom sheet and its link cards.
+
+Two smaller cuts in the same pass:
+
+- **The sign-in page** on a phone is the product's name, the tagline and the form, centred in the
+  visible screen (`100dvh`), with nothing to scroll. The feature list and the "new here" note stay
+  on desktops; the form's hint already says where an account comes from.
+- **The board's header** drops its link to planning, which the menu has, so that without the
+  editing buttons it is the board picker and the lane toggle.
+
+D11 holds: every one of these is on a phone only, either way up (D1).
+
 ## Approach: centralize, do not sprinkle
 
 The failure mode for this kind of work is 400 inline `{ xs: ..., md: ... }` edits that nobody
@@ -483,7 +578,7 @@ once.
 phone moves work today, and because it improves every edit, not only moves.
 
 **Phase 4 - Moving without dragging (D6, first two parts).** The always-visible card menu button
-on touch, and "Move to..." in it. Built with Accessibility D8, which needs the same two things.
+on phones, and "Move to..." in it. Accessibility D8 reuses both for desktops later.
 
 **Phase 5 - Tables to cards (D3).** The phone rule in `useListView`, then cards for
 `SearchResults`, `TestRunPage` and `LinkTable`. Extract `<DataView>` here if the shapes agree.
@@ -497,6 +592,11 @@ riskiest and because phases 3 and 4 already removed the urgency.
 
 Phases 1 through 6 are each a day or two. Phase 7 is the one that could take a week and regress
 desktop, which is the argument for it being last rather than first.
+
+**Phase 8 - Scope (D12), added 2026-12-06.** The desk pages and the board's editing leave phones,
+plugins get `hideOnPhone`, the sign-in page fits one screen, the board gets column tabs (D2), and
+the planning page's "Move to..." offers every level and sprint (D6). A phone on its side counts
+as a phone (D1).
 
 Phases 1 to 3 are the minimum that makes a phone worth installing: work goes in, the screen fits,
 and any card can be opened and changed. Phase 4 makes moving work quick. Everything after that is
@@ -527,7 +627,8 @@ pattern:
 **Browser tests: whether the layout fits.** `AgilePlanner.IntegrationTests` drives every
 signed-in page in Playwright, with one browser context at 1600x1000 (`WebBrowser.cs`). A second
 context at phone size (375x812, `IsMobile` and `HasTouch` on) runs the same pages with checks
-that are real assertions rather than screenshots:
+that are real assertions rather than screenshots. A third context is the same phone on its side
+(812x375).
 
 - No page scrolls sideways (`document.documentElement.scrollWidth` is not wider than the
   viewport), except the surfaces D8 leaves scrollable.
@@ -535,7 +636,13 @@ that are real assertions rather than screenshots:
 - A dialog opened on a phone fills the screen, and a card opens as its page.
 - Capture end to end: the floating button, a title, and a card in the backlog carrying
   `needs-triage`.
-- "Move to..." moves a card, using taps.
+- "Move to..." moves a card, using taps, and on the planning page reaches a feature from any layout.
+- The sign-in page fits a small phone's visible screen without scrolling.
+- The pages of D12 show their note, and the menu and the board leave out what D12 takes away.
+- The board's tabs bring a column on screen, and follow a swipe.
+- On its side a phone is a phone still: the pages fit it, so does the sign-in page, the board has
+  its tabs and no editing, and a D12 page shows its note. A desktop window made short, and a phone
+  showing the desktop site, keep the desktop.
 
 Emulated touch does not prove what a real finger does to HTML5 drag, long press or the safe
 areas. Those are checked on a real device, on the Meshnet dev cluster.
@@ -559,19 +666,20 @@ A check that matches nothing passes.
    "most part" means the board, then tablets have the same drag problem as phones and the
    priority order does not change - but the D1 decision to leave tablets on the desktop layout
    would need revisiting. The planning page already gives portrait tablets one column at a time.
-3. **Should capture be phone-only?** Answered by QuickAdd D7: capture is the same component at
-   every width, and the floating button shows everywhere. The tag belongs to the capture entry
-   point, not to the width, so `needs-triage` means "captured quickly", which is the better
-   concept anyway. A bucket's `+` adds no tag.
+3. **Should capture be phone-only?** The component is shared at every width (QuickAdd D7), but
+   the floating button shows on phones only, to leave desktops as they are (D11). The tag
+   belongs to the capture entry point, not to the width: a bucket's `+` adds no tag. Showing the
+   button on desktops later is a one-line change.
 4. **Is `needs-triage` the right name, and should it be configurable?** A constant is the right
    call for v1. A project setting is the obvious follow-up if teams want their own word for the
    inbox, and the tag is free-form already, so nothing blocks it later. The Triage plugin's use
    of the word (D10, point 4) is a reason to keep the button's tooltip precise, not to rename.
-5. **Should `orientation` stay `"any"`?** A phone in landscape gets a board that works better
-   and a form layout that works worse. Leaving it free is the right default; worth confirming
-   nobody wants it locked.
-6. **Plugin surfaces.** Plugins render their own pages through the SDK and this spec does not
-   reach them. If mobile support is meant to be a property of the whole product rather than of
-   core, the SDK needs to export `useIsPhone` and `ResponsiveDialog` so plugins can follow the
-   same rules, and [PluginSdk.md](PluginSdk.md) needs a section saying so. Adding exports is a
-   minor contract change, made the way every SDK addition is.
+5. **Should `orientation` stay `"any"`?** Yes. Since 2026-12-06 a phone on its side is a phone
+   (D1), with a shorter top bar, two board columns on screen and the sign-in page laid out
+   across. Worth confirming nobody wants it locked.
+6. **Plugin surfaces.** Decided 2026-12-05: mobile support is a property of the whole product.
+   The SDK exports `useIsPhone` and `ResponsiveDialog`, as additions to contract 3.7.0, which is
+   not yet published, and [FrontendPlugins.md](FrontendPlugins.md#phones) says what a plugin page
+   does with them. The first-party plugins adopt them in AgilePlanner.Plugins once 3.7.0 is on
+   the feed. Since 2026-12-06 3.7.0 also has `hideOnPhone`, for a plugin or a page of one that
+   needs a desk (D12). No first-party plugin sets it: their pages already follow the phone rules.

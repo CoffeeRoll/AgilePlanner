@@ -8,6 +8,7 @@ import type {
   SlotEntry,
 } from "@agileplanner/plugin-sdk";
 import { PluginNamespace } from "./plugin-sdk/text";
+import { useIsPhone } from "./hooks/useIsPhone";
 
 /**
  * The frontend plugin registry: what plugins have contributed, in the shape each slot consumes.
@@ -41,6 +42,28 @@ function scoped<P extends object>(namespace: string, Contributed: ComponentType<
     createElement(PluginNamespace.Provider, { value: namespace }, createElement(Contributed, props));
   Scoped.displayName = `PluginScope(${namespace})`;
   return Scoped;
+}
+
+/**
+ * A component of a plugin that stays off phones (`hideOnPhone`, Specs/MobileLayout.md D12):
+ * nothing on a phone, and the component everywhere else.
+ */
+function offPhones<P extends object>(Contributed: ComponentType<P>): ComponentType<P> {
+  const OffPhones = (props: P) => (useIsPhone() ? null : createElement(Contributed, props));
+  OffPhones.displayName = `OffPhones(${Contributed.displayName ?? "Component"})`;
+  return OffPhones;
+}
+
+/**
+ * A requirement view of a plugin that stays off phones: never shown on one. Both hooks run on
+ * every render, so the editor's hook order does not change with the screen.
+ */
+function presenceOffPhones(usePresence: RequirementTabExtension["usePresence"]): RequirementTabExtension["usePresence"] {
+  return function usePresenceOffPhones(ctx) {
+    const isPhone = useIsPhone();
+    const presence = usePresence(ctx);
+    return isPhone ? { show: false, preferred: false } : presence;
+  };
 }
 
 /**
@@ -120,28 +143,41 @@ export function registerPlugins(loaded: readonly RegisteredPlugin[]): void {
 
   // Every component a plugin contributes is wrapped in its plugin's scope here, once, so no render
   // site has to remember to, and a component rendered inside another plugin's page still reads
-  // its own catalog.
+  // its own catalog. A plugin that stays off phones has each one wrapped once more, to render
+  // nothing on a phone.
+  const wrap = <P extends object>(p: FrontendPlugin, namespace: string, Contributed: ComponentType<P>) => {
+    const inScope = scoped(namespace, Contributed);
+    return p.hideOnPhone ? offPhones(inScope) : inScope;
+  };
   fill(
     requirementTabs,
     loaded.flatMap(({ plugin: p, namespace }) =>
-      p.requirementTab ? [{ ...p.requirementTab, View: scoped(namespace, p.requirementTab.View) }] : [],
+      p.requirementTab
+        ? [
+            {
+              ...p.requirementTab,
+              usePresence: p.hideOnPhone ? presenceOffPhones(p.requirementTab.usePresence) : p.requirementTab.usePresence,
+              View: wrap(p, namespace, p.requirementTab.View),
+            },
+          ]
+        : [],
     ),
   );
   fill(
     requirementActions,
     loaded.flatMap(({ plugin: p, namespace }) =>
-      p.RequirementAction ? [{ key: p.key, Action: scoped(namespace, p.RequirementAction) }] : [],
+      p.RequirementAction ? [{ key: p.key, Action: wrap(p, namespace, p.RequirementAction) }] : [],
     ),
   );
   fill(
     cardActions,
-    loaded.flatMap(({ plugin: p, namespace }) => (p.CardAction ? [{ key: p.key, Action: scoped(namespace, p.CardAction) }] : [])),
+    loaded.flatMap(({ plugin: p, namespace }) => (p.CardAction ? [{ key: p.key, Action: wrap(p, namespace, p.CardAction) }] : [])),
   );
 
   // Rebuilt wholesale, like every other slot above: a reload must not leave two of everything.
   slotContributionsByName.clear();
   const contributions = loaded.flatMap(({ plugin: p, namespace }) =>
-    (p.slots ?? []).map((c) => ({ pluginKey: p.key, ...c, Component: scoped(namespace, c.Component) })),
+    (p.slots ?? []).map((c) => ({ pluginKey: p.key, ...c, Component: wrap(p, namespace, c.Component) })),
   );
   for (const c of contributions) {
     const entries = slotContributionsByName.get(c.slot) ?? [];
@@ -155,11 +191,22 @@ export function registerPlugins(loaded: readonly RegisteredPlugin[]): void {
     entries.sort((a, b) => orderOf(a.key) - orderOf(b.key));
   }
 
-  fill(pluginNavItems, plugins.flatMap((p) => p.navItems ?? []).sort((a, b) => a.order - b.order));
+  // A plugin that stays off phones marks each of its menu items and pages, which the menu and the
+  // routes treat as they treat one marked alone.
+  fill(
+    pluginNavItems,
+    plugins
+      .flatMap((p) => (p.navItems ?? []).map((item) => (p.hideOnPhone ? { ...item, hideOnPhone: true } : item)))
+      .sort((a, b) => a.order - b.order),
+  );
   fill(
     pluginRoutes,
     loaded.flatMap(({ plugin: p, namespace }) =>
-      (p.routes ?? []).map((route) => ({ ...route, Component: scoped(namespace, route.Component) })),
+      (p.routes ?? []).map((route) => ({
+        ...route,
+        hideOnPhone: route.hideOnPhone || p.hideOnPhone,
+        Component: scoped(namespace, route.Component),
+      })),
     ),
   );
 }

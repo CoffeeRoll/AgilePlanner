@@ -347,7 +347,9 @@ checking the project-scoped `GET resources/providers?projectId=` list, so a plug
 for a project hides its UI there. A frontend plugin can also contribute **project navigation
 items** (`navItems` — label, icon, project-relative path, and an order slotted between the
 core items' 10/20/…/120): the `pipelines` plugin owns the "Pipelines" menu entry this way
-rather than the app shell hardcoding it. Discovery is at build
+rather than the app shell hardcoding it. A plugin that needs a desk's screen sets `hideOnPhone`,
+on itself or on one nav item and its route, and phones leave it out (see
+`Specs/FrontendPlugins.md`, Phones). Discovery is at build
 time — loading remote plugin bundles at runtime is a deliberate non-goal for now (security +
 complexity) and would slot into the same registry if ever needed.
 

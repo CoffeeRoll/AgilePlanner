@@ -18,6 +18,8 @@ import {
   TableHead,
   TableRow,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -33,6 +35,7 @@ import { canEditProject } from "../permissions";
 import { RUN_STATUSES, STEP_STATUSES, runStatusInfo, stepStatusInfo, suggestRunStatus } from "../testRunStatus";
 import { formatDate } from "../format";
 import { apiErrorMessage } from "../apiError";
+import { useIsPhone } from "../hooks/useIsPhone";
 
 /**
  * The manual test runner: work through a run's (snapshotted) steps as a grid - one step per
@@ -49,6 +52,7 @@ export default function TestRunPage() {
   const [updateRun, { isLoading: savingRun }] = useUpdateTestRunMutation();
   const [updateStep] = useUpdateTestRunStepMutation();
   const { t } = useTranslation();
+  const isPhone = useIsPhone();
 
   const canEditProj = canEditProject(project);
   // Reopening rewrites a finished record, so it's an admin-only escape hatch (the API
@@ -61,7 +65,10 @@ export default function TestRunPage() {
   const [error, setError] = useState<string | null>(null);
   const fail = (e: unknown) => setError(apiErrorMessage(e));
 
-  useAdjustOnChange([run], () => {
+  // The summary form takes the run's saved result and notes when those change, and only then.
+  // Saving a step refetches the run, and a result or notes chosen but not yet saved must
+  // survive that.
+  useAdjustOnChange([run?.id, run?.status, run?.notes], () => {
     if (run) {
       setStatus(run.status);
       setNotes(run.notes ?? "");
@@ -164,6 +171,19 @@ export default function TestRunPage() {
         }}>
           {t("testPlans.run.noSteps")}
         </Typography>
+      ) : isPhone ? (
+        <Stack spacing={1.5}>
+          {steps.map((step, i) => (
+            <StepCard
+              key={step.id}
+              step={step}
+              number={i + 1}
+              canEdit={canEdit}
+              onStatus={setStepStatus}
+              onNotes={saveStepNotes}
+            />
+          ))}
+        </Stack>
       ) : (
         <Box sx={{ overflowX: "auto" }}>
           <Table size="small" sx={{ minWidth: 760 }}>
@@ -358,6 +378,81 @@ export default function TestRunPage() {
         </Link>
       </Typography>
     </Box>
+  );
+}
+
+/** The outcomes a step can be marked with; pending is where every step starts. */
+const OUTCOMES = STEP_STATUSES.filter(
+  (s): s is Exclude<(typeof STEP_STATUSES)[number], { value: "pending" }> => s.value !== "pending",
+);
+
+/**
+ * One step of a run on a phone, as a card rather than a table row (Specs/MobileLayout.md D3, and
+ * D8: running a test is the phone task this page is for). What to do, what should happen and the
+ * image read top to bottom, and the outcome is one tap. Tapping the marked outcome again puts the
+ * step back to pending, which the desktop's select offers as an option.
+ */
+function StepCard({
+  step,
+  number,
+  canEdit,
+  onStatus,
+  onNotes,
+}: {
+  step: TestRunStepDto;
+  number: number;
+  canEdit: boolean;
+  onStatus: (step: TestRunStepDto, value: string | null) => void;
+  onNotes: (step: TestRunStepDto, value: string) => void;
+}) {
+  const { t } = useTranslation();
+  const info = stepStatusInfo(step.status);
+  return (
+    <Paper variant="outlined" sx={{ p: 1.5 }}>
+      <Stack spacing={1}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between" }}>
+          <Typography variant="subtitle2">{t("testPlans.run.step", { number })}</Typography>
+          {!canEdit && <Chip size="small" color={info.color} label={info.label} />}
+        </Stack>
+        <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+          {step.description}
+        </Typography>
+        {step.expectedResult && (
+          <Box>
+            <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+              {t("testPlans.grid.columns.expected")}
+            </Typography>
+            <Typography variant="body2" sx={{ color: "text.secondary", whiteSpace: "pre-wrap" }}>
+              {step.expectedResult}
+            </Typography>
+          </Box>
+        )}
+        {step.imageDataUrl && (
+          <Box
+            component="img"
+            src={step.imageDataUrl}
+            alt={t("testPlans.stepImage", { number })}
+            sx={{ maxWidth: "100%", maxHeight: 240, alignSelf: "flex-start", borderRadius: 1, border: 1, borderColor: "divider" }}
+          />
+        )}
+        {canEdit && (
+          <ToggleButtonGroup
+            exclusive
+            fullWidth
+            value={step.status}
+            onChange={(_, value: string | null) => onStatus(step, value ?? "pending")}
+            aria-label={t("testPlans.run.stepResult", { number })}
+          >
+            {OUTCOMES.map((s) => (
+              <ToggleButton key={s.value} value={s.value} color={s.color}>
+                {t(s.labelKey)}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+        )}
+        <StepNotes step={step} canEdit={canEdit} onCommit={onNotes} />
+      </Stack>
+    </Paper>
   );
 }
 

@@ -23,6 +23,7 @@ import {
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
 import {
   useActivateSprintMutation,
+  useAssignCardParentMutation,
   useAssignCardSprintMutation,
   useCompleteSprintMutation,
   useCreateSprintMutation,
@@ -66,12 +67,15 @@ import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
 import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
 import { BACKLOG, offeredTypes, type Destination } from "../quickAdd";
-import { levelPlural } from "../labels";
+import { levelPlural, seededName } from "../labels";
+import { parentTargets, sprintTargets, type MoveGroup } from "../moveTargets";
+import { useIsPhone } from "../hooks/useIsPhone";
+import { programHome } from "../phonePages";
 import { useTranslation } from "react-i18next";
 import AddIcon from "@mui/icons-material/Add";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
-import CardEditorDialog from "../components/CardEditorDialog";
+import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import QuickAddDialog from "../components/QuickAddDialog";
 import BacklogBucket from "../components/planning/BacklogBucket";
 import SprintBucket from "../components/planning/SprintBucket";
@@ -92,6 +96,7 @@ export default function ProjectDetailPage() {
   const { data: boards = [] } = useGetBoardsByProjectQuery(projectId);
 
   const [assignCardSprint] = useAssignCardSprintMutation();
+  const [assignCardParent] = useAssignCardParentMutation();
   const [activateSprint] = useActivateSprintMutation();
   const [completeSprint, { isLoading: completingBusy }] = useCompleteSprintMutation();
 
@@ -246,9 +251,10 @@ export default function ProjectDetailPage() {
   };
 
   // The containers columns' data: all project cards (a container's contents span backlog,
-  // sprints, and done work).
+  // sprints, and done work). A phone loads them whatever the layout, for "Move to...".
+  const isPhone = useIsPhone();
   const { data: projectCards = [] } = useGetProjectCardsQuery(projectId, {
-    skip: !columns.some((c) => c.kind === "level"),
+    skip: !columns.some((c) => c.kind === "level") && !(isPhone && features.epics),
   });
 
   const [createSprint, { isLoading: creatingSprint }] = useCreateSprintMutation();
@@ -279,10 +285,51 @@ export default function ProjectDetailPage() {
 
   const fail = (e: unknown) => setError(apiErrorMessage(e));
 
+  // "Move to..." on a phone: the backlog, every open sprint and every level's containers, whatever
+  // the layout's columns are, each move made the way a drop there makes it. A phone shows one
+  // column at a time, so a list bounded by the layout hid what the card's own Sprint and Parent
+  // fields offer: a story could not reach a feature from a layout without a Features column.
+  const typeOf = (c: CardDto) => cardTypes.find((ct) => ct.type === c.type);
+  const moveTargets = (card: CardDto): MoveGroup[] => {
+    // The backlog, then the sprints.
+    const [backlog, ...inSprints] = sprintTargets(card, planningSprints, t("planning.panels.backlog"));
+    const levelAt = (rank: number) => projectLevels.find((l) => l.rank === rank);
+    const containers = features.epics ? projectCards.filter((c) => typeOf(c)?.kind === "Container") : [];
+    return [
+      { title: "", targets: backlog ? [backlog] : [] },
+      {
+        title: usesSprints ? t("planning.panels.sprints") : t("planning.panels.boards"),
+        targets: inSprints,
+      },
+      ...parentTargets(
+        card,
+        containers,
+        typeOf,
+        (rank) => {
+          const level = levelAt(rank);
+          return level ? levelPlural(level) : "";
+        },
+        (rank) => {
+          const level = levelAt(rank);
+          return t("planning.noContainer.label", { level: level ? seededName(level.name, level.nameKey) : "" });
+        },
+      ),
+    ];
+  };
+
   const { openMenu: openCardMenu, menu: cardMenu } = useCardFlagMenu({
     canEdit,
     onOpen: setSelected,
     onError: fail,
+    move: {
+      targets: moveTargets,
+      onMove: (card, destination) => {
+        if (destination.kind === "sprint") assignCardTo(card, destination.sprintId);
+        else if (destination.kind === "parent") {
+          assignCardParent({ id: card.id, parentId: destination.parentId }).unwrap().catch(fail);
+        }
+      },
+    },
   });
 
   const addSprint = () => {
@@ -318,7 +365,10 @@ export default function ProjectDetailPage() {
   const assignTo = (sprintId: number | null) => {
     const card = dragged;
     setDragged(null);
-    if (!card) return;
+    if (card) assignCardTo(card, sprintId);
+  };
+  // What a drop on the backlog or a sprint does, and what "Move to..." there does on a phone.
+  const assignCardTo = (card: CardDto, sprintId: number | null) => {
     if (card.canContainChildren) {
       if (card.plannable) setPlanning({ container: card, sprintId });
       return;
@@ -351,9 +401,10 @@ export default function ProjectDetailPage() {
 
   // Programs have no backlog, sprints, or boards - their main editor is the program
   // timeline, so every "open the project" entry point (sidebar switcher, dashboard links)
-  // lands there instead of this planning page.
+  // lands there instead of this planning page. A phone, which does not get the timeline, lands
+  // on the program's dashboard.
   if (project.type === ProjectType.Program) {
-    return <Navigate to={`/projects/${projectId}/timeline`} replace />;
+    return <Navigate to={programHome(projectId, isPhone)} replace />;
   }
 
   // One column of the layout. A level column the project cannot show keeps its place, so
@@ -559,12 +610,25 @@ export default function ProjectDetailPage() {
           <Typography variant="h4">{project.name}</Typography>
           <Chip label={projectTypeLabel(project.type)} />
         </Stack>
+        {/* On a phone the controls wrap below the title, and a wrapped Stack spaces them with left
+            margins: the rows touched and the second row started indented. There they are a
+            two-column grid instead, level with the title, 40px tall like the sort field, with gaps
+            between the rows (Specs/MobileLayout.md D7). The switch steps back over its own 7px
+            padding so its track lines up too, and sits in 40px of its own, so the sort field's
+            "paused" line below it does not pull it off the field's middle. From sm up it is the
+            row it was (D11). */}
         <Stack
           direction="row"
-          spacing={1}
+          spacing={{ xs: 0, sm: 1 }}
           sx={{
-            alignItems: "center",
-            flexWrap: "wrap"
+            alignItems: { xs: "start", sm: "center" },
+            flexWrap: "wrap",
+            display: { xs: "grid", sm: "flex" },
+            gridTemplateColumns: "1fr 1fr",
+            gap: { xs: 1, sm: 0 },
+            width: { xs: "100%", sm: "auto" },
+            "& > .MuiButton-root": { minHeight: { xs: 40, sm: "auto" } },
+            "& > .MuiFormControlLabel-root": { ml: { xs: "-7px", sm: 0 }, minHeight: { xs: 40, sm: "auto" } },
           }}>
           <FormControlLabel
             control={<Switch size="small" checked={hideCompleted} onChange={(_, v) => setHideCompleted(v)} />}
@@ -717,7 +781,7 @@ export default function ProjectDetailPage() {
         />
       )}
 
-      <CardEditorDialog
+      <ResponsiveCardEditor
         card={selected}
         readOnly={!canEdit}
         onClose={() => setSelected(null)}

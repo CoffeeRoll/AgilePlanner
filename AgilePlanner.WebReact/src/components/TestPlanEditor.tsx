@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -49,6 +48,7 @@ import { PLAN_STATUSES } from "../testPlanStatus";
 import { type DraftStep, blankStep, parseSetSteps, refEntry, serializeSteps, stepsKey } from "../testSteps";
 import ConfirmDeleteDialog from "./ConfirmDeleteDialog";
 import { formatDate } from "../format";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 /**
  * The test plan editor: procedures as an ordered GRID of steps (one row each - description,
@@ -539,7 +539,7 @@ function SetPickerDialog({
 }) {
   const { t } = useTranslation();
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <ResponsiveDialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>{t("testPlans.picker.title")}</DialogTitle>
       <DialogContent>
         {library.length === 0 ? (
@@ -605,7 +605,7 @@ function SetPickerDialog({
       <DialogActions>
         <Button onClick={onClose}>{t("testPlans.close")}</Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 
@@ -630,7 +630,7 @@ function SaveSetDialog({
   });
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+    <ResponsiveDialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>{t("testPlans.saveSet.title")}</DialogTitle>
       <DialogContent>
         <Typography
@@ -660,6 +660,6 @@ function SaveSetDialog({
           {t("testPlans.saveSet.submit")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

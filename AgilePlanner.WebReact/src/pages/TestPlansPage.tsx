@@ -10,7 +10,6 @@ import {
   CardActions,
   CardContent,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -55,6 +54,7 @@ import { snippet, timeAgo } from "../format";
 import { useListView } from "../hooks/useListView";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "../components/ResponsiveDialog";
 
 type SortKey = PlanSortKey;
 
@@ -85,7 +85,7 @@ export default function TestPlansPage() {
   const [lastRunFilter, setLastRunFilter] = useState<LastRunFilter>("all");
   const [sort, setSort] = useState<SortKey>("updated");
   const [descending, setDescending] = useState(true);
-  const { view, setViewMode } = useListView("testplans");
+  const { view, setViewMode, choosable } = useListView("testplans");
   // Choosing a column resets to its natural direction; re-choosing the active one flips it.
   const chooseSort = (key: SortKey) => {
     setSort(key);
@@ -251,24 +251,26 @@ export default function TestPlansPage() {
               <MenuItem value="status">{t("testPlans.sort.status")}</MenuItem>
             </TextField>
             <Box sx={{ flexGrow: 1 }} />
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              value={view}
-              onChange={(_, v) => v && setViewMode(v)}
-              aria-label={t("testPlans.view.label")}
-            >
-              <ToggleButton value="table" aria-label={t("testPlans.view.table")}>
-                <Tooltip title={t("testPlans.view.table")}>
-                  <ViewListIcon fontSize="small" />
-                </Tooltip>
-              </ToggleButton>
-              <ToggleButton value="cards" aria-label={t("testPlans.view.cards")}>
-                <Tooltip title={t("testPlans.view.cards")}>
-                  <ViewModuleIcon fontSize="small" />
-                </Tooltip>
-              </ToggleButton>
-            </ToggleButtonGroup>
+            {choosable && (
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={view}
+                onChange={(_, v) => v && setViewMode(v)}
+                aria-label={t("testPlans.view.label")}
+              >
+                <ToggleButton value="table" aria-label={t("testPlans.view.table")}>
+                  <Tooltip title={t("testPlans.view.table")}>
+                    <ViewListIcon fontSize="small" />
+                  </Tooltip>
+                </ToggleButton>
+                <ToggleButton value="cards" aria-label={t("testPlans.view.cards")}>
+                  <Tooltip title={t("testPlans.view.cards")}>
+                    <ViewModuleIcon fontSize="small" />
+                  </Tooltip>
+                </ToggleButton>
+              </ToggleButtonGroup>
+            )}
           </Stack>
 
           {/* Health strip - clickable quick-filters. */}
@@ -639,7 +641,7 @@ function CreatePlanDialog({
   });
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+    <ResponsiveDialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>{t("testPlans.new")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{
@@ -673,6 +675,6 @@ function CreatePlanDialog({
           {t("testPlans.create.submit")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

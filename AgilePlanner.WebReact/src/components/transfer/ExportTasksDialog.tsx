@@ -4,7 +4,6 @@ import {
   Alert,
   Button,
   Checkbox,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -18,6 +17,7 @@ import { useGetTaskExportCountQuery } from "../../store/api";
 import { downloadTaskExport, exportScopeParams, type ExportScope } from "../../taskTransfer";
 import type { TaskExportOptions } from "../../types";
 import { apiErrorMessage } from "../../apiError";
+import ResponsiveDialog from "../ResponsiveDialog";
 
 interface Props {
   projectId: number;
@@ -76,7 +76,7 @@ export default function ExportTasksDialog({ projectId, label, scope, onClose }: 
   );
 
   return (
-    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
       <DialogTitle>
         <Stack direction="row" spacing={2} sx={{ alignItems: "baseline", justifyContent: "space-between" }}>
           <span>{t("transfer.export.title", { scope: label })}</span>
@@ -158,6 +158,6 @@ export default function ExportTasksDialog({ projectId, label, scope, onClose }: 
           {busy ? t("transfer.export.exporting") : t("transfer.export.submit")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

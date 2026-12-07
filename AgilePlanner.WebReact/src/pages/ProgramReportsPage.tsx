@@ -25,6 +25,8 @@ import { useGetProgramReportQuery, useGetProjectQuery } from "../store/api";
 import { type ProgramReportRowDto } from "../types";
 import { downloadCsv, type CsvValue } from "../csv";
 import { fmtCalendarDay } from "../components/timeline/dates";
+import { useIsPhone } from "../hooks/useIsPhone";
+import { programHome } from "../phonePages";
 
 const pct = (done: number, total: number) => (total > 0 ? Math.round((done / total) * 100) : 0);
 
@@ -38,6 +40,8 @@ export default function ProgramReportsPage() {
   const { data: project } = useGetProjectQuery(programId);
   const { data: report, isLoading, isError } = useGetProgramReportQuery(programId);
   const { t } = useTranslation();
+  // A phone does not get the timeline (Specs/MobileLayout.md D12).
+  const isPhone = useIsPhone();
 
   if (!project) return (
     <Typography sx={{
@@ -104,9 +108,11 @@ export default function ProgramReportsPage() {
           <Button size="small" startIcon={<FileDownloadIcon />} onClick={exportCsv} disabled={!report}>
             {t("programs.reports.exportCsv")}
           </Button>
-          <Button size="small" startIcon={<ViewTimelineIcon />} component={RouterLink} to={`/projects/${programId}/timeline`}>
-            {t("programs.links.timeline")}
-          </Button>
+          {!isPhone && (
+            <Button size="small" startIcon={<ViewTimelineIcon />} component={RouterLink} to={`/projects/${programId}/timeline`}>
+              {t("programs.links.timeline")}
+            </Button>
+          )}
           <Button size="small" startIcon={<SpaceDashboardIcon />} component={RouterLink} to={`/projects/${programId}/dashboard`}>
             {t("programs.links.dashboard")}
           </Button>
@@ -194,6 +200,7 @@ export default function ProgramReportsPage() {
 
 function ReportRow({ row }: { row: ProgramReportRowDto }) {
   const { t } = useTranslation();
+  const isPhone = useIsPhone();
   const taskPct = pct(row.doneTasks, row.totalTasks);
   return (
     <TableRow hover>
@@ -208,7 +215,7 @@ function ReportRow({ row }: { row: ProgramReportRowDto }) {
             label={row.key}
             component={RouterLink}
             clickable
-            to={row.isProgram ? `/projects/${row.projectId}/timeline` : `/projects/${row.projectId}`}
+            to={row.isProgram ? programHome(row.projectId, isPhone) : `/projects/${row.projectId}`}
           />
           <Typography variant="body2" noWrap>
             {row.name}

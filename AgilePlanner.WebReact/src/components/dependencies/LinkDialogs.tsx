@@ -15,6 +15,7 @@ import {
 } from "@mui/material";
 import type { DependencyCardDto } from "../../types";
 import type { RelationOption } from "../../dependencies/describe";
+import ResponsiveDialog from "../ResponsiveDialog";
 
 /** Which way two cards are linked, asked when a row is dropped onto a card. */
 export function RelationMenu({
@@ -71,7 +72,7 @@ export function LinkToDialog({
     onClose();
   };
   return (
-    <Dialog open={!!from} onClose={close} fullWidth maxWidth="sm">
+    <ResponsiveDialog open={!!from} onClose={close} fullWidth maxWidth="sm">
       <DialogTitle>{t("dependencies.linkTo.title", { ref: from?.ref ?? "" })}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
@@ -114,13 +115,16 @@ export function LinkToDialog({
           {t("dependencies.linkTo.submit")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 
 /** Asked before a link closes a loop of order links (decision G5). */
 export function LoopDialog({ cycle, onCancel, onConfirm }: { cycle: string | null; onCancel: () => void; onConfirm: () => void }) {
   const { t } = useTranslation();
+  // MUI's own Dialog, not ResponsiveDialog: this is a confirmation, so it stays a floating card on a
+  // phone like ResponsiveDialog's xs ones. Sizing it xs instead would narrow it on a desktop, which
+  // the mobile work leaves as it is (Specs/MobileLayout.md D11).
   return (
     <Dialog open={!!cycle} onClose={onCancel}>
       <DialogTitle>{t("dependencies.loop.title")}</DialogTitle>

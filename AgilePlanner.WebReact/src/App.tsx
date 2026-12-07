@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
 import AppLayout from "./components/AppLayout";
+import NotOnPhone from "./components/NotOnPhone";
 import { pluginRoutes } from "./plugin-registry";
 
 // Every page is its own chunk: the initial load ships only the shell + the visited page,
@@ -52,7 +53,7 @@ export default function App() {
             <Route path="/projects" element={<Navigate to="/" replace />} />
             <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
             <Route path="/projects/:projectId/team" element={<ProjectMembersPage />} />
-            <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />
+            <Route path="/projects/:projectId/settings" element={<NotOnPhone><ProjectSettingsPage /></NotOnPhone>} />
             <Route path="/projects/:projectId/sprints" element={<SprintsPage />} />
             <Route path="/projects/:projectId/sprints/:sprintId" element={<SprintDetailPage />} />
             {/* A page per level of the card hierarchy, by the level's id since a level can be
@@ -70,25 +71,32 @@ export default function App() {
             <Route path="/projects/:projectId/testplans/:planId/runs" element={<TestPlanRunsPage />} />
             <Route path="/projects/:projectId/testruns/:runId" element={<TestRunPage />} />
             {/* Pages owned by plugins. Declared by the plugin alongside the nav item that
-                points at it, so core neither imports nor names them. */}
-            {pluginRoutes.map(({ path, Component }) => (
-              <Route key={path} path={`/projects/:projectId${path}`} element={<Component />} />
+                points at it, so core neither imports nor names them. One that stays off phones
+                gets the same note as core's desk pages. */}
+            {pluginRoutes.map(({ path, Component, hideOnPhone }) => (
+              <Route
+                key={path}
+                path={`/projects/:projectId${path}`}
+                element={hideOnPhone ? <NotOnPhone><Component /></NotOnPhone> : <Component />}
+              />
             ))}
-            {/* One timeline editor for both kinds of project; /gantt is the legacy alias. */}
-            <Route path="/projects/:projectId/gantt" element={<TimelinePage />} />
-            <Route path="/projects/:projectId/timeline" element={<TimelinePage />} />
-            <Route path="/projects/:projectId/dependencies" element={<DependenciesPage />} />
+            {/* One timeline editor for both kinds of project; /gantt is the legacy alias. Phones do
+                not get the timelines, the dependency page, settings or the archive
+                (Specs/MobileLayout.md D12): NotOnPhone shows them a note instead. */}
+            <Route path="/projects/:projectId/gantt" element={<NotOnPhone><TimelinePage /></NotOnPhone>} />
+            <Route path="/projects/:projectId/timeline" element={<NotOnPhone><TimelinePage /></NotOnPhone>} />
+            <Route path="/projects/:projectId/dependencies" element={<NotOnPhone><DependenciesPage /></NotOnPhone>} />
             <Route path="/projects/:projectId/dashboard" element={<ProgramDashboardPage />} />
-            <Route path="/projects/:projectId/archive" element={<ArchivePage />} />
+            <Route path="/projects/:projectId/archive" element={<NotOnPhone><ArchivePage /></NotOnPhone>} />
             <Route path="/projects/:projectId/reports" element={<ReportsPage />} />
             <Route path="/projects/:projectId/board" element={<BoardPage />} />
             <Route path="/search" element={<SearchPage />} />
             {/* Accepts the readable ref (/cards/LAND-1) or the raw id (/cards/137). */}
             <Route path="/cards/:cardRef" element={<CardDetailPage />} />
             <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/system" element={<SystemSettingsPage />} />
+            <Route path="/system" element={<NotOnPhone><SystemSettingsPage /></NotOnPhone>} />
             {/* Browsing plugins is its own task, and needs room for search and filters. */}
-            <Route path="/system/plugins" element={<PluginBrowsePage />} />
+            <Route path="/system/plugins" element={<NotOnPhone><PluginBrowsePage /></NotOnPhone>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

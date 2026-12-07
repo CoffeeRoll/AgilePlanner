@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
+import { ON_ITS_SIDE, PHONE_TOP_BAR, useIsPhone } from "../hooks/useIsPhone";
 import {
   Alert,
   AppBar,
@@ -24,6 +25,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ManageSearchIcon from "@mui/icons-material/ManageSearch";
+import SearchIcon from "@mui/icons-material/Search";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import LightModeIcon from "@mui/icons-material/LightMode";
@@ -50,11 +52,14 @@ import { projectBoard, projectBoardPath } from "../boards";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
 import { labelOf, pluginNavItems } from "../plugin-registry";
+import { shownOn, type PhoneHideable } from "../phonePages";
 import { useThemeMode } from "./ThemeModeProvider";
 import UserAvatar from "./UserAvatar";
 import QuickSearch from "./QuickSearch";
+import PhoneSearchBar from "./PhoneSearchBar";
 import BannerStrip from "./BannerStrip";
 import PartnerAppsMenu from "./PartnerAppsMenu";
+import CaptureButton from "./CaptureButton";
 import { prefKeys } from "../prefs";
 import { readPref, writePref } from "../storage";
 
@@ -79,56 +84,91 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       return next;
     });
   const drawerWidth = collapsed ? DRAWER_WIDTH_COLLAPSED : DRAWER_WIDTH;
+  // On a phone the search is an icon that opens across the whole bar (Specs/MobileLayout.md D5).
+  const isPhone = useIsPhone();
+  const [phoneSearch, setPhoneSearch] = useState(false);
+  // The top bar, and the spacers that clear it, are a phone's height on a phone either way up.
+  // The dense toolbar carries no heights of its own to override; a desktop keeps MUI's regular one.
+  const toolbarVariant = isPhone ? "dense" : "regular";
+  const phoneToolbar = isPhone
+    ? { minHeight: PHONE_TOP_BAR.upright, [ON_ITS_SIDE]: { minHeight: PHONE_TOP_BAR.onItsSide } }
+    : {};
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
       {/* Persistent top bar: navigation trigger (mobile), brand, quick search, account menu. */}
-      <AppBar position="fixed" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
-        <Toolbar sx={{ gap: 1 }}>
-          <IconButton
-            color="inherit"
-            edge="start"
-            onClick={() => setMobileOpen(true)}
-            aria-label={t("shell.openNavigation")}
-            sx={{ display: { md: "none" } }}
-          >
-            <MenuIcon />
-          </IconButton>
-          {/* Other apps this deployment is wired to. Renders nothing until a system
-              administrator has configured some. */}
-          <PartnerAppsMenu />
-          <Stack
-            direction="row"
-            spacing={1}
-            component={RouterLink}
-            to="/"
-            sx={{
-              alignItems: "center",
-              color: "inherit",
-              textDecoration: "none",
-              flexShrink: 0,
-              mr: 1
-            }}>
-            <ViewKanbanIcon />
-            <Typography
-              variant="h6"
-              sx={{
-                fontWeight: 600,
-                display: { xs: "none", sm: "block" }
-              }}>
-              {t("common.productName")}
-            </Typography>
-          </Stack>
-          <Box sx={{ flexGrow: 1 }} />
-          <QuickSearch />
-          <Tooltip title={t("shell.advancedSearch")}>
-            <IconButton color="inherit" component={RouterLink} to="/search" aria-label={t("shell.advancedSearch")}>
-              <ManageSearchIcon />
-            </IconButton>
-          </Tooltip>
-          <Box sx={{ flexGrow: 1 }} />
-          <SystemSettingsButton />
-          <UserMenu />
+      {/* The safe-area insets are zero everywhere but an installed app on a phone with a notch or
+          a home indicator (viewport-fit=cover in index.html), so a desktop renders as before. */}
+      <AppBar
+        position="fixed"
+        sx={{
+          zIndex: (t) => t.zIndex.drawer + 1,
+          pt: "env(safe-area-inset-top)",
+          pl: "env(safe-area-inset-left)",
+          pr: "env(safe-area-inset-right)",
+        }}
+      >
+        <Toolbar variant={toolbarVariant} sx={{ gap: 1, ...phoneToolbar }}>
+          {isPhone && phoneSearch ? (
+            <PhoneSearchBar onClose={() => setPhoneSearch(false)} />
+          ) : (
+            <>
+              <IconButton
+                color="inherit"
+                edge="start"
+                onClick={() => setMobileOpen(true)}
+                aria-label={t("shell.openNavigation")}
+                sx={{ display: { md: "none" } }}
+              >
+                <MenuIcon />
+              </IconButton>
+              {/* Other apps this deployment is wired to. Renders nothing until a system
+                  administrator has configured some. */}
+              <PartnerAppsMenu />
+              <Stack
+                direction="row"
+                spacing={1}
+                component={RouterLink}
+                to="/"
+                sx={{
+                  alignItems: "center",
+                  color: "inherit",
+                  textDecoration: "none",
+                  flexShrink: 0,
+                  mr: 1
+                }}>
+                <ViewKanbanIcon />
+                <Typography
+                  variant="h6"
+                  sx={{
+                    fontWeight: 600,
+                    display: { xs: "none", sm: "block" }
+                  }}>
+                  {t("common.productName")}
+                </Typography>
+              </Stack>
+              <Box sx={{ flexGrow: 1 }} />
+              {isPhone ? (
+                <IconButton color="inherit" aria-label={t("shell.search.open")} onClick={() => setPhoneSearch(true)}>
+                  <SearchIcon />
+                </IconButton>
+              ) : (
+                <>
+                  <QuickSearch />
+                  <Tooltip title={t("shell.advancedSearch")}>
+                    <IconButton color="inherit" component={RouterLink} to="/search" aria-label={t("shell.advancedSearch")}>
+                      <ManageSearchIcon />
+                    </IconButton>
+                  </Tooltip>
+                </>
+              )}
+              {/* On a phone the search icon joins the buttons on the right rather than sitting
+                  centred between two spacers. */}
+              {!isPhone && <Box sx={{ flexGrow: 1 }} />}
+              <SystemSettingsButton />
+              <UserMenu />
+            </>
+          )}
         </Toolbar>
         {/* Directly below the navigation bar and spanning the full width, because it is
             inside the bar rather than beside the content. */}
@@ -141,7 +181,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
           ModalProps={{ keepMounted: true }}
-          sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: DRAWER_WIDTH } }}
+          sx={{
+            display: { xs: "block", md: "none" },
+            "& .MuiDrawer-paper": { width: DRAWER_WIDTH, pt: "env(safe-area-inset-top)", pl: "env(safe-area-inset-left)" },
+          }}
         >
           {/* Mobile drawer is never the icon rail - full labels always. */}
           <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
@@ -162,8 +205,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           }}
         >
           {/* Spacer so the sidebar starts below the fixed top bar and its banners. */}
-          <Toolbar />
-          <Box sx={{ height: bannerHeight }} />
+          <Toolbar variant={toolbarVariant} sx={phoneToolbar} />
+          <Box sx={{ height: `calc(${bannerHeight}px + env(safe-area-inset-top))` }} />
           <SidebarContent collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onNavigate={() => {}} />
         </Drawer>
       </Box>
@@ -172,15 +215,26 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         component="main"
         sx={{
           flexGrow: 1,
-          p: 3,
+          // Tighter on a phone (Specs/MobileLayout.md D7), where 24px a side is 13% of the width
+          // upright, and 24px above and below is a tenth of the height on its side.
+          p: isPhone ? 1.5 : 3,
+          pl: `calc(${isPhone ? 12 : 24}px + env(safe-area-inset-left))`,
+          pr: `calc(${isPhone ? 12 : 24}px + env(safe-area-inset-right))`,
           width: { md: `calc(100% - ${drawerWidth}px)` },
+          // A flex item grows to its widest content unless something caps it. The width above caps
+          // it on a desktop, so a board scrolls inside its own box there. A phone has no width
+          // here, so without this the board widened the page, and the browser's layout viewport
+          // with it, and a full-screen dialog came out as wide as the board.
+          minWidth: isPhone ? 0 : "auto",
           transition: (t) => t.transitions.create("width", { duration: t.transitions.duration.shorter }),
         }}
       >
         {/* Spacer so content clears the fixed top bar and its banners. */}
-        <Toolbar />
-        <Box sx={{ height: bannerHeight }} />
+        <Toolbar variant={toolbarVariant} sx={phoneToolbar} />
+        <Box sx={{ height: `calc(${bannerHeight}px + env(safe-area-inset-top))` }} />
         <ProjectRoute>{children}</ProjectRoute>
+        {/* Phones only; renders nothing on a desktop. */}
+        <CaptureButton />
       </Box>
     </Box>
   );
@@ -264,11 +318,12 @@ function NavRow({
 }
 
 /** Instance administration, to the right of the account menu - realm admins only (the
- * server enforces it too). */
+ * server enforces it too). Phones do not get system settings (Specs/MobileLayout.md D12). */
 function SystemSettingsButton() {
   const { t } = useTranslation();  const { data: me } = useGetMeQuery();
   const location = useLocation();
-  if (!me?.isSystemAdmin) return null;
+  const isPhone = useIsPhone();
+  if (!me?.isSystemAdmin || isPhone) return null;
   return (
     <Tooltip title={t("shell.systemSettings")}>
       <IconButton
@@ -447,6 +502,9 @@ function SidebarContent({
 }
 
 /** Navigation for the sidebar's current project, filtered by the project type's feature set. */
+/** A row of the project menu, which a phone leaves off when it is desk work. */
+type NavEntry = { order: number; label: string; icon: ReactNode; to: string; selected: boolean } & PhoneHideable;
+
 function ProjectNav({
   project,
   pathname,
@@ -469,25 +527,28 @@ function ProjectNav({
   const base = `/projects/${project.id}`;
   const onBoardOfProject = pathname === projectBoardPath(project.id);
   const isAdmin = project.myRole === ProjectRole.Admin;
+  // The timelines, dependencies, the archive and settings are desk work, left off a phone's menu
+  // (Specs/MobileLayout.md D12); their routes show a phone a note instead.
+  const isPhone = useIsPhone();
   // Settings is its own admin-only nav row.
   const settingsItem = isAdmin
-    ? [{ order: 130, label: t("shell.nav.settings"), icon: <SettingsIcon fontSize="small" />, to: `${base}/settings`, selected: pathname === `${base}/settings` }]
+    ? [{ order: 130, label: t("shell.nav.settings"), icon: <SettingsIcon fontSize="small" />, to: `${base}/settings`, selected: pathname === `${base}/settings`, hideOnPhone: true }]
     : [];
 
-  const render = (item: { label: string; icon: ReactNode; to: string; selected: boolean }) => (
+  const render = (item: NavEntry) => (
     <NavRow key={item.to} {...item} indent collapsed={collapsed} onNavigate={onNavigate} />
   );
 
   // Programs are planning/visibility only: Timeline, Dashboard, Reports, Team.
   if (isProgram) {
-    const programItems = [
-      { order: 10, label: t("shell.nav.timeline"), icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/timeline`, selected: pathname === `${base}/timeline` },
+    const programItems: NavEntry[] = [
+      { order: 10, label: t("shell.nav.timeline"), icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/timeline`, selected: pathname === `${base}/timeline`, hideOnPhone: true },
       { order: 20, label: t("shell.nav.dashboard"), icon: <SpaceDashboardIcon fontSize="small" />, to: `${base}/dashboard`, selected: pathname === `${base}/dashboard` },
       { order: 30, label: t("shell.nav.reports"), icon: <BarChartIcon fontSize="small" />, to: `${base}/reports`, selected: pathname === `${base}/reports` },
       { order: 40, label: t("shell.nav.team"), icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
       ...settingsItem,
     ];
-    return <>{programItems.map(render)}</>;
+    return <>{shownOn(programItems, isPhone).map(render)}</>;
   }
 
   // Ordered most-used first (orders 10..120 leave room for plugin items to slot between).
@@ -511,10 +572,10 @@ function ProjectNav({
         }))
       : []),
     ...(features.dependencies
-      ? [{ order: 45, label: t("shell.nav.dependencies"), icon: <HubIcon fontSize="small" />, to: `${base}/dependencies`, selected: pathname === `${base}/dependencies` }]
+      ? [{ order: 45, label: t("shell.nav.dependencies"), icon: <HubIcon fontSize="small" />, to: `${base}/dependencies`, selected: pathname === `${base}/dependencies`, hideOnPhone: true }]
       : []),
     ...(features.gantt
-      ? [{ order: 50, label: t("shell.nav.timeline"), icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/gantt`, selected: pathname === `${base}/gantt` }]
+      ? [{ order: 50, label: t("shell.nav.timeline"), icon: <ViewTimelineIcon fontSize="small" />, to: `${base}/gantt`, selected: pathname === `${base}/gantt`, hideOnPhone: true }]
       : []),
     { order: 60, label: t("shell.nav.requirements"), icon: <FactCheckIcon fontSize="small" />, to: `${base}/requirements`, selected: pathname === `${base}/requirements` },
     ...(features.reports
@@ -525,11 +586,11 @@ function ProjectNav({
       : []),
     // Archive is NOT gated on sprints: deleted work exists in every project, and the settings
     // page promises it is recoverable from here.
-    { order: 110, label: t("shell.nav.archive"), icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive` },
+    { order: 110, label: t("shell.nav.archive"), icon: <InventoryIcon fontSize="small" />, to: `${base}/archive`, selected: pathname === `${base}/archive`, hideOnPhone: true },
     { order: 120, label: t("shell.nav.team"), icon: <GroupsIcon fontSize="small" />, to: `${base}/team`, selected: pathname === `${base}/team` },
     ...settingsItem,
   ];
-  const subItems = [
+  const subItems: NavEntry[] = [
     ...coreItems,
     ...pluginNavItems
       .filter((item) => item.isVisible?.(project) ?? true)
@@ -539,8 +600,9 @@ function ProjectNav({
         icon: item.icon,
         to: `${base}${item.path}`,
         selected: pathname === `${base}${item.path}`,
+        hideOnPhone: item.hideOnPhone,
       })),
   ].sort((a, b) => a.order - b.order);
 
-  return <>{subItems.map(render)}</>;
+  return <>{shownOn(subItems, isPhone).map(render)}</>;
 }

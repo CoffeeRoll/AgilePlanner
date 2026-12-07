@@ -17,6 +17,8 @@ import { useGetProgramTimelineQuery, useGetProjectQuery } from "../store/api";
 import { ProjectType, type ProgramTimelineItemDto } from "../types";
 import { fmtCalendarDay } from "../components/timeline/dates";
 import { cardColor, readableText } from "../cardColors";
+import { useIsPhone } from "../hooks/useIsPhone";
+import { programHome } from "../phonePages";
 
 /**
  * The program dashboard: a comprehensive rollup of child progress. Each Program Epic's bar
@@ -28,6 +30,9 @@ export default function ProgramDashboardPage() {
   const { data: project } = useGetProjectQuery(programId);
   const { data: timeline, isLoading, isError } = useGetProgramTimelineQuery(programId);
   const { t } = useTranslation();
+  // A phone does not get the timeline (Specs/MobileLayout.md D12): no button to it, and a child
+  // program opens at its dashboard.
+  const isPhone = useIsPhone();
 
   const items = useMemo(() => timeline?.items ?? [], [timeline]);
   // This program's OWN Program Epics and Milestones (the timeline also carries the direct
@@ -62,9 +67,11 @@ export default function ProgramDashboardPage() {
           gap: 1
         }}>
         <Typography variant="h4">{t("programs.dashboard.title", { name: project.name })}</Typography>
-        <Button size="small" variant="outlined" startIcon={<ViewTimelineIcon />} component={RouterLink} to={`/projects/${programId}/timeline`}>
-          {t("programs.links.timeline")}
-        </Button>
+        {!isPhone && (
+          <Button size="small" variant="outlined" startIcon={<ViewTimelineIcon />} component={RouterLink} to={`/projects/${programId}/timeline`}>
+            {t("programs.links.timeline")}
+          </Button>
+        )}
       </Stack>
       <Typography
         variant="body2"
@@ -116,7 +123,7 @@ export default function ProgramDashboardPage() {
                     icon={c.isProgram ? <ViewTimelineIcon /> : undefined}
                     component={RouterLink}
                     clickable
-                    to={c.isProgram ? `/projects/${c.projectId}/timeline` : `/projects/${c.projectId}`}
+                    to={c.isProgram ? programHome(c.projectId, isPhone) : `/projects/${c.projectId}`}
                   />
                 ))}
               </Stack>

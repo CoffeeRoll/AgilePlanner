@@ -5,7 +5,6 @@ import {
   Button,
   Checkbox,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -22,6 +21,7 @@ import { useAssignCardProgramEpicMutation } from "../store/api";
 import type { ProgramTimelineItemDto } from "../types";
 import { fmtDay, parseDay } from "./timeline/dates";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 const dayLabel = (d?: string | null) => (d ? fmtDay(parseDay(d)) : null);
 
@@ -92,7 +92,7 @@ export default function AssignEpicsDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
         {t("timeline.assign.title", { ref: `${programEpic.projectKey}-${programEpic.number}` })}
         <Typography
@@ -170,6 +170,6 @@ export default function AssignEpicsDialog({
           {saving ? t("timeline.assign.saving") : changed.length > 0 ? t("timeline.assign.applyChanges", { count: changed.length }) : t("timeline.assign.apply")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

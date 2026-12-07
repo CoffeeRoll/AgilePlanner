@@ -8,6 +8,7 @@ import {
   Stack,
   TextField,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
 import ListAltIcon from "@mui/icons-material/ListAlt";
@@ -17,13 +18,21 @@ import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import { login } from "../auth";
 import { useTranslation } from "react-i18next";
 import { apiErrorMessage } from "../apiError";
+import { ON_ITS_SIDE, useIsPhone } from "../hooks/useIsPhone";
 /**
  * Landing page for unauthenticated users: what the app does, how to get started, and the
  * sign-in form. Self-registration is intentionally not offered - accounts are provisioned
  * by an administrator.
+ *
+ * A phone gets the name, the tagline and the form, on one screen that does not scroll
+ * (Specs/MobileLayout.md D8). The feature list and the "new here" note are for a first look at the
+ * product, which happens at a desk; the form's own hint already says where an account comes from.
  */
 export default function WelcomePage() {
-  const { t } = useTranslation();  return (
+  const { t } = useTranslation();
+  const isPhone = useIsPhone();
+  if (isPhone) return <PhoneWelcome />;
+  return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default", display: "grid", placeItems: "center", p: 3 }}>
       <Box
         sx={{
@@ -95,6 +104,49 @@ export default function WelcomePage() {
   );
 }
 
+/**
+ * The welcome on a phone: the name and tagline over the form, centred in the visible screen.
+ * `100dvh` leaves out the browser's own bars, which `100vh` counts, so a page exactly that tall does
+ * not scroll by their height. The insets keep it clear of a notch in the installed app.
+ *
+ * On its side the screen is short and wide, so the name sits beside the form rather than over it,
+ * and the form is the compact one.
+ */
+function PhoneWelcome() {
+  const { t } = useTranslation();
+  const onItsSide = useMediaQuery(ON_ITS_SIDE);
+  return (
+    <Box
+      sx={{
+        minHeight: "100dvh",
+        bgcolor: "background.default",
+        display: "flex",
+        flexDirection: onItsSide ? "row" : "column",
+        justifyContent: "center",
+        alignItems: "center",
+        gap: onItsSide ? 4 : 3,
+        pt: "calc(16px + env(safe-area-inset-top))",
+        pb: "calc(16px + env(safe-area-inset-bottom))",
+        pl: "calc(16px + env(safe-area-inset-left))",
+        pr: "calc(16px + env(safe-area-inset-right))",
+      }}
+    >
+      <Box sx={{ textAlign: "center", maxWidth: onItsSide ? 260 : 400 }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center" }}>
+          <ViewKanbanIcon color="primary" sx={{ fontSize: 36 }} />
+          <Typography variant="h4" color="primary" sx={{ fontWeight: 700 }}>
+            {t("common.productName")}
+          </Typography>
+        </Stack>
+        <Typography variant="body2" sx={{ color: "text.secondary", mt: 1 }}>
+          {t("welcome.tagline")}
+        </Typography>
+      </Box>
+      <LoginCard dense={onItsSide} />
+    </Box>
+  );
+}
+
 function Feature({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
   return (
     <Stack direction="row" spacing={1.5} sx={{
@@ -115,7 +167,8 @@ function Feature({ icon, title, text }: { icon: React.ReactNode; title: string; 
   );
 }
 
-function LoginCard() {
+/** The sign-in form; `dense` is the compact one, for a phone on its side. */
+function LoginCard({ dense = false }: { dense?: boolean }) {
   const { t } = useTranslation();  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -136,9 +189,9 @@ function LoginCard() {
   };
 
   return (
-    <Card elevation={4} sx={{ width: "100%", maxWidth: 400, justifySelf: { xs: "center", md: "end" } }}>
-      <CardContent sx={{ p: 3 }}>
-        <Typography variant="h5" sx={{
+    <Card elevation={4} sx={{ width: "100%", maxWidth: dense ? 360 : 400, justifySelf: { xs: "center", md: "end" } }}>
+      <CardContent sx={{ p: dense ? 2 : 3, "&:last-child": dense ? { pb: 2 } : {} }}>
+        <Typography variant={dense ? "h6" : "h5"} sx={{
           mb: 0.5
         }}>
           {t("welcome.signIn.title")}
@@ -147,12 +200,12 @@ function LoginCard() {
           variant="body2"
           sx={{
             color: "text.secondary",
-            mb: 2
+            mb: dense ? 1.5 : 2
           }}>
           {t("welcome.signIn.hint")}
         </Typography>
         <form onSubmit={submit}>
-          <Stack spacing={2}>
+          <Stack spacing={dense ? 1.5 : 2}>
             {error && <Alert severity="error">{error}</Alert>}
             <TextField
               label={t("welcome.signIn.username")}
@@ -161,6 +214,7 @@ function LoginCard() {
               autoFocus
               autoComplete="username"
               required
+              size={dense ? "small" : "medium"}
             />
             <TextField
               label={t("welcome.signIn.password")}
@@ -169,8 +223,9 @@ function LoginCard() {
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
               required
+              size={dense ? "small" : "medium"}
             />
-            <Button type="submit" variant="contained" size="large" disabled={busy || !username || !password}>
+            <Button type="submit" variant="contained" size={dense ? "medium" : "large"} disabled={busy || !username || !password}>
               {busy ? t("welcome.signIn.submitting") : t("welcome.signIn.submit")}
             </Button>
           </Stack>

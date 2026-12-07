@@ -88,6 +88,14 @@ export type { DateFormat } from "../format";
 export { cardRef } from "../labels";
 export { canEditProject } from "../permissions";
 
+// ---- Phones -------------------------------------------------------------------------
+// The one question core asks before a layout switches for a phone (Specs/MobileLayout.md D1),
+// and the dialog that fills a phone's screen (D4). A plugin page asks the same question and gets
+// the same answer, so a plugin's screens change where core's do, and nowhere else: a desktop sees
+// no difference (D11).
+export { useIsPhone } from "../hooks/useIsPhone";
+export { default as ResponsiveDialog } from "../components/ResponsiveDialog";
+
 // ---- Components ----------------------------------------------------------------------
 // Host components a plugin may render. CardEditorDialog is the interesting one: it renders
 // the plugin registry's card actions, so a plugin that opened its own copy would get a

@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   Button,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -19,6 +18,7 @@ import { PROJECT_TYPE_INFO } from "../features";
 import { useDebounced } from "../hooks/useDebounced";
 import { assignedKeyNotice, duplicateNameNotice, takenKeyNotice } from "../projectIdentity";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 /**
  * Creates a project or a program. Projects start on the type-template picker (the type only
@@ -93,7 +93,7 @@ export default function CreateProjectDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
         {asProgram ? t("projects.create.newProgram") : step === "type" ? t("projects.create.chooseType") : t("projects.create.newProject")}
       </DialogTitle>
@@ -212,6 +212,6 @@ export default function CreateProjectDialog({
           </Button>
         )}
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

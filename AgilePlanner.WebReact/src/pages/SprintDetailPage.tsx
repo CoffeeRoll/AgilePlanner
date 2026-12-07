@@ -21,16 +21,18 @@ import EditIcon from "@mui/icons-material/Edit";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import {
   useActivateSprintMutation,
+  useAssignCardSprintMutation,
   useCompleteSprintMutation,
   useGetCardsBySprintQuery,
   useGetProjectQuery,
   useGetSprintQuery,
+  useGetSprintsQuery,
 } from "../store/api";
 import { ProjectRole, SprintStatus, type CardDto, type SprintDto } from "../types";
 import { canEditProject } from "../permissions";
 import { apiErrorMessage } from "../apiError";
 import { completedAmount, sprintTotal, type Measure } from "../reports";
-import CardEditorDialog from "../components/CardEditorDialog";
+import ResponsiveCardEditor from "../components/ResponsiveCardEditor";
 import MeasureToggle from "../components/MeasureToggle";
 import UserAvatar from "../components/UserAvatar";
 import WorkItemBrowser from "../components/WorkItemBrowser";
@@ -39,6 +41,7 @@ import CompleteSprintDialog from "../components/CompleteSprintDialog";
 import EditSprintDialog from "../components/EditSprintDialog";
 import SprintStatusChip from "../components/SprintStatusChip";
 import { daysLeftLabel } from "../sprintBrowse";
+import { sprintTargets } from "../moveTargets";
 import SlotHost from "../components/SlotHost";
 import { CoreSlots, type SprintSlotContext } from "../plugin-sdk/coreSlots";
 import { formatDate } from "../format";
@@ -61,6 +64,8 @@ export default function SprintDetailPage() {
   const { data: project } = useGetProjectQuery(projectId);
   const { data: sprint, isLoading, isError } = useGetSprintQuery(sprintId);
   const { data: cards = [] } = useGetCardsBySprintQuery(sprintId);
+  const { data: sprints = [] } = useGetSprintsQuery(projectId);
+  const [assignCardSprint] = useAssignCardSprintMutation();
 
   const [activateSprint] = useActivateSprintMutation();
   const [completeSprint, { isLoading: completingBusy }] = useCompleteSprintMutation();
@@ -75,7 +80,37 @@ export default function SprintDetailPage() {
   const canAct = canEditProject(project);
   const fail = (e: unknown) => setError(apiErrorMessage(e));
 
-  const { openMenu, menu } = useCardFlagMenu({ canEdit: canAct, onOpen: setSelected, onError: fail });
+  const { openMenu, menu } = useCardFlagMenu({
+    canEdit: canAct,
+    onOpen: setSelected,
+    onError: fail,
+    // "Move to..." on a phone: the backlog or another open sprint, as the editor's Sprint field
+    // moves it. A completed sprint's work stays where it was done, and a container goes into a
+    // sprint only by planning its work, which is the planning page's.
+    move:
+      sprint && sprint.status !== SprintStatus.Completed
+        ? {
+            targets: (card) =>
+              card.canContainChildren
+                ? []
+                : [
+                    {
+                      title: "",
+                      targets: sprintTargets(
+                        card,
+                        sprints.filter((s) => s.status !== SprintStatus.Completed),
+                        t("planning.panels.backlog"),
+                      ),
+                    },
+                  ],
+            onMove: (card, destination) => {
+              if (destination.kind === "sprint") {
+                assignCardSprint({ id: card.id, sprintId: destination.sprintId }).unwrap().catch(fail);
+              }
+            },
+          }
+        : undefined,
+  });
 
   const backToBrowse = `/projects/${projectId}/sprints`;
 
@@ -327,7 +362,7 @@ export default function SprintDetailPage() {
         ]}
         emptyMessage={t("sprints.detail.empty")}
         onOpenCard={setSelected}
-        onCardContextMenu={openMenu}
+        onCardContextMenu={canAct ? openMenu : undefined}
       />
 
       {menu}
@@ -358,7 +393,7 @@ export default function SprintDetailPage() {
         context={{ projectId, sprintId, canEdit: canAct }}
       />
 
-      <CardEditorDialog card={selected} onClose={() => setSelected(null)} readOnly={!canAct} />
+      <ResponsiveCardEditor card={selected} onClose={() => setSelected(null)} readOnly={!canAct} />
     </Box>
   );
 }

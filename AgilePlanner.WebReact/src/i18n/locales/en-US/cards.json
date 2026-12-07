@@ -37,6 +37,7 @@
   },
   "flagMenu": {
     "open": "Open",
+    "button": "Actions for {{title}}",
     "addFlag": "Add flag",
     "removeFlag": "Remove flag",
     "block": "Mark as blocked…",
@@ -46,8 +47,18 @@
     "reasonPlaceholder": "What is it waiting on?",
     "confirmBlock": "Mark blocked"
   },
+  "move": {
+    "menu": "Move to…",
+    "title": "Move {{ref}} to",
+    "here": "Here now",
+    "full": "At its WIP limit",
+    "nowhere": "There is nowhere to move this card from here."
+  },
   "quickAdd": {
     "title": "Add an item",
+    "captureTitle": "Add to the backlog",
+    "project": "Project",
+    "captureNote": "It goes to the backlog tagged {{tag}}, to be sorted later.",
     "type": "Type",
     "noTypes": "This project has no card types to create.",
     "titleLabel": "Title",
@@ -115,6 +126,8 @@
     "overBy": "Over allocation by {{amount}}.",
     "tags": "Tags",
     "tagsPlaceholder": "Type a tag and press Enter",
+    "triaged": "Triaged",
+    "triagedHelp": "Takes the {{tag}} tag off. Save to keep the change.",
     "priority": "Priority",
     "createdBy": "Created by",
     "unknown": "Unknown",

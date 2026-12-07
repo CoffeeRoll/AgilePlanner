@@ -19,14 +19,27 @@ import type { CardDto } from "../types";
 import { cardRef } from "../labels";
 import CardTypeChip from "./CardTypeChip";
 import { useDebounced } from "../hooks/useDebounced";
-import CardEditorDialog from "./CardEditorDialog";
+import ResponsiveCardEditor from "./ResponsiveCardEditor";
 
 /**
  * The top-bar quick search: a cross-project typeahead over title and card ref ("AGILE-123").
  * Picking a result opens the card right here; Enter (or "Advanced search") goes to the
  * /search page with the query carried over.
+ *
+ * With no props it is the desktop field. A phone opens it across the whole top bar
+ * (`PhoneSearchBar`): full width, focused at once, and closed again when it has done its job.
  */
-export default function QuickSearch() {
+export default function QuickSearch({
+  fullWidth = false,
+  autoFocus = false,
+  onDone,
+}: {
+  /** Fill the space it is given, rather than the desktop's fixed widths. */
+  fullWidth?: boolean;
+  autoFocus?: boolean;
+  /** Called once the search has led somewhere: the results page, or a card that was closed again. */
+  onDone?: () => void;
+} = {}) {
   const navigate = useNavigate();
   const { t } = useTranslation();  const [term, setTerm] = useState("");
   const [focused, setFocused] = useState(false);
@@ -45,6 +58,7 @@ export default function QuickSearch() {
   const goAllResults = () => {
     setFocused(false);
     navigate(`/search?q=${encodeURIComponent(term.trim())}`);
+    onDone?.();
   };
 
   const pick = (card: CardDto) => {
@@ -54,13 +68,14 @@ export default function QuickSearch() {
 
   return (
     <ClickAwayListener onClickAway={() => setFocused(false)}>
-      <Box ref={setAnchor} sx={{ width: { xs: 180, sm: 320, md: 420 } }}>
+      <Box ref={setAnchor} sx={{ width: fullWidth ? "100%" : { xs: 180, sm: 320, md: 420 } }}>
         <TextField
           size="small"
           fullWidth
           placeholder={t("shell.search.placeholder")}
           value={term}
           onChange={(e) => setTerm(e.target.value)}
+          autoFocus={autoFocus}
           onFocus={() => setFocused(true)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && term.trim().length > 0) goAllResults();
@@ -140,7 +155,14 @@ export default function QuickSearch() {
           </Paper>
         </Popper>
 
-        <CardEditorDialog card={selected} onClose={() => setSelected(null)} />
+        {/* The card opens over the search, so the search waits for it to close before it is done. */}
+        <ResponsiveCardEditor
+          card={selected}
+          onClose={() => {
+            setSelected(null);
+            onDone?.();
+          }}
+        />
       </Box>
     </ClickAwayListener>
   );

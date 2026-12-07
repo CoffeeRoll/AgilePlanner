@@ -5,7 +5,6 @@ import {
   Button,
   Checkbox,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -20,15 +19,19 @@ import {
   useCreateCardMutation,
   useGetCardTypesQuery,
   useGetProjectEpicsQuery,
+  useGetProjectsQuery,
   useGetSprintsQuery,
 } from "../store/api";
-import { CardType, ProjectType, type CardDto } from "../types";
+import { CardType, ProjectType, type CardDto, type ProjectDto } from "../types";
 import { readableText } from "../cardColors";
 import { prefKeys } from "../prefs";
 import {
   BACKLOG,
+  TRIAGE_TAG,
   adjustDestination,
+  buildCapture,
   buildCreate,
+  captureProjects,
   offeredTypes,
   preselectedType,
   type Destination,
@@ -36,6 +39,7 @@ import {
 import { readPref, writePref } from "../storage";
 import { useTranslation } from "react-i18next";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 function readLastType(projectId: number): number | null {
   try {
@@ -84,11 +88,11 @@ export interface QuickAddProps {
 export default function QuickAddDialog(props: QuickAddProps) {
   const { open, onClose, destination } = props;
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open={open} onClose={onClose} fullWidth maxWidth="sm">
       {/* Keyed remount rather than an effect that resets state on open: each "+" gets a form whose
           initial state is already correct, so there is no render showing the previous one. */}
       {open && <QuickAddForm key={destinationKey(destination)} {...props} />}
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 
@@ -106,6 +110,55 @@ function destinationKey(d: Destination): string {
   }
 }
 
+export interface CaptureProps {
+  /** The project the form opens on (`captureProject` in quickAdd.ts). */
+  projectId: number;
+  open: boolean;
+  onClose: () => void;
+  /** Opens the created card ("Create and open"). */
+  onOpenCard?: (card: CardDto) => void;
+}
+
+/**
+ * Capture (Specs/MobileLayout.md D9): the quick-add form with a project picker in place of a
+ * destination. The card goes to the backlog tagged `needs-triage`, to be sorted at a desk later.
+ *
+ * The same form as quick add rather than a second one (Specs/QuickAdd.md D7): two create paths
+ * would drift into disagreeing about what a new card gets. Full screen on a phone, where it is
+ * opened from.
+ */
+export function CaptureDialog({ projectId: initialProjectId, open, onClose, onOpenCard }: CaptureProps) {
+  const { data: projects = [] } = useGetProjectsQuery(undefined, { skip: !open });
+  const editable = useMemo(() => captureProjects(projects), [projects]);
+  // Another project picked in the form, until it closes; each opening starts from the caller's.
+  const [chosen, setChosen] = useState<number | null>(null);
+  const project = editable.find((p) => p.id === (chosen ?? initialProjectId));
+  const close = () => {
+    setChosen(null);
+    onClose();
+  };
+  return (
+    <ResponsiveDialog open={open} onClose={close} fullWidth maxWidth="sm">
+      {open && project && (
+        <QuickAddForm
+          projectId={project.id}
+          projectType={project.type}
+          destination={BACKLOG}
+          open
+          onClose={close}
+          onOpenCard={onOpenCard}
+          capture={{ projects: editable, onProject: setChosen }}
+        />
+      )}
+    </ResponsiveDialog>
+  );
+}
+
+interface FormProps extends QuickAddProps {
+  /** Set for capture: the projects to pick from. The destination is then always the backlog. */
+  capture?: { projects: ProjectDto[]; onProject: (projectId: number) => void };
+}
+
 function QuickAddForm({
   projectId,
   projectType,
@@ -113,7 +166,8 @@ function QuickAddForm({
   destination: initialDestination,
   onClose,
   onOpenCard,
-}: QuickAddProps) {
+  capture,
+}: FormProps) {
   const [createCard, { isLoading: saving }] = useCreateCardMutation();
   const { t } = useTranslation();
   const typeLabelId = useId();
@@ -189,7 +243,9 @@ function QuickAddForm({
     setError(null);
     try {
       const created = await createCard(
-        buildCreate(projectId, title, type as CardType, destination, description),
+        capture
+          ? buildCapture(projectId, title, type as CardType, description)
+          : buildCreate(projectId, title, type as CardType, destination, description),
       ).unwrap();
       writeLastType(projectId, type);
       if (thenOpen) {
@@ -218,10 +274,27 @@ function QuickAddForm({
 
   return (
     <>
-      <DialogTitle sx={{ pb: 1 }}>{t("cards.quickAdd.title")}</DialogTitle>
+      <DialogTitle sx={{ pb: 1 }}>{capture ? t("cards.quickAdd.captureTitle") : t("cards.quickAdd.title")}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2} sx={{ mt: 0.5 }}>
           {error && <Alert severity="error">{error}</Alert>}
+
+          {capture && (
+            <TextField
+              select
+              label={t("cards.quickAdd.project")}
+              size="small"
+              value={projectId}
+              onChange={(e) => capture.onProject(Number(e.target.value))}
+              fullWidth
+            >
+              {capture.projects.map((p) => (
+                <MenuItem key={p.id} value={p.id}>
+                  {p.name}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
 
           {/* Chips rather than a select: one tap, and the colors match the cards they create. */}
           <Box>
@@ -280,55 +353,57 @@ function QuickAddForm({
             autoFocus
           />
 
-          <Box>
-            <TextField
-              select
-              label={destination.kind === "boardCell" ? t("cards.quickAdd.column") : t("cards.quickAdd.addTo")}
-              size="small"
-              value={destinationValue}
-              onChange={(e) => chooseDestination(e.target.value)}
-              disabled={destinationFixed}
-              helperText={
-                destination.kind === "boardCell"
-                  ? t("cards.quickAdd.addedTo", { place: destination.label })
-                  : destination.kind === "project"
-                    ? t("cards.quickAdd.fromTimeline")
-                    : undefined
-              }
-              sx={{ minWidth: 240 }}
-            >
-              {destinationFixed ? (
-                <MenuItem value="">
-                  {destination.kind === "boardCell" ? destination.label : t("cards.quickAdd.timeline")}
-                </MenuItem>
-              ) : (
-                [
-                  <MenuItem key="backlog" value="backlog">
-                    {t("cards.quickAdd.backlog")}
-                  </MenuItem>,
-                  ...sprints
-                    .filter((s) => !s.completedAt)
-                    .map((s) => (
-                      <MenuItem key={`sprint:${s.id}`} value={`sprint:${s.id}`}>
-                        {usesSprints ? t("cards.quickAdd.sprintOption", { name: s.name }) : t("cards.quickAdd.boardOption", { name: s.name })}
+          {!capture && (
+            <Box>
+              <TextField
+                select
+                label={destination.kind === "boardCell" ? t("cards.quickAdd.column") : t("cards.quickAdd.addTo")}
+                size="small"
+                value={destinationValue}
+                onChange={(e) => chooseDestination(e.target.value)}
+                disabled={destinationFixed}
+                helperText={
+                  destination.kind === "boardCell"
+                    ? t("cards.quickAdd.addedTo", { place: destination.label })
+                    : destination.kind === "project"
+                      ? t("cards.quickAdd.fromTimeline")
+                      : undefined
+                }
+                sx={{ minWidth: 240 }}
+              >
+                {destinationFixed ? (
+                  <MenuItem value="">
+                    {destination.kind === "boardCell" ? destination.label : t("cards.quickAdd.timeline")}
+                  </MenuItem>
+                ) : (
+                  [
+                    <MenuItem key="backlog" value="backlog">
+                      {t("cards.quickAdd.backlog")}
+                    </MenuItem>,
+                    ...sprints
+                      .filter((s) => !s.completedAt)
+                      .map((s) => (
+                        <MenuItem key={`sprint:${s.id}`} value={`sprint:${s.id}`}>
+                          {usesSprints ? t("cards.quickAdd.sprintOption", { name: s.name }) : t("cards.quickAdd.boardOption", { name: s.name })}
+                        </MenuItem>
+                      )),
+                    ...epics.map((e) => (
+                      <MenuItem key={`epic:${e.id}`} value={`epic:${e.id}`}>
+                        {t("cards.quickAdd.epicOption", { name: e.title })}
                       </MenuItem>
                     )),
-                  ...epics.map((e) => (
-                    <MenuItem key={`epic:${e.id}`} value={`epic:${e.id}`}>
-                      {t("cards.quickAdd.epicOption", { name: e.title })}
-                    </MenuItem>
-                  )),
-                ]
+                  ]
+                )}
+              </TextField>
+              {/* Why the destination moved under them. The rule is learnable this way; a filtered
+                  list that silently omits the option is not. */}
+              {note && (
+                <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>
+                  {note}
+                </Typography>
               )}
-            </TextField>
-            {/* Why the destination moved under them. The rule is learnable this way; a filtered
-                list that silently omits the option is not. */}
-            {note && (
-              <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>
-                {note}
-              </Typography>
-            )}
-          </Box>
+            </Box>
+          )}
 
           {showDescription ? (
             <TextField
@@ -346,9 +421,17 @@ function QuickAddForm({
               </Link>
             </Box>
           )}
+
+          {/* Says where the card goes, since capture has no destination field to show it. */}
+          {capture && (
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {t("cards.quickAdd.captureNote", { tag: TRIAGE_TAG })}
+            </Typography>
+          )}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ justifyContent: "space-between", px: 3 }}>
+      {/* Wraps only when the row does not fit, which is a phone: at the desktop width it does. */}
+      <DialogActions sx={{ justifyContent: "space-between", px: 3, flexWrap: "wrap", rowGap: 1 }}>
         <FormControlLabel
           control={<Checkbox size="small" checked={again} onChange={(e) => setAgain(e.target.checked)} />}
           label={<Typography variant="body2">{t("cards.quickAdd.again")}</Typography>}

@@ -107,10 +107,50 @@ The SDK's surface, derived from what plugins actually use today:
 - **Store** — `useAppDispatch` / `useAppSelector`.
 - **Utilities** — `cardRef` and friends from `labels`, `permissions`, `features`, `apiError`.
 - **Components** — `UserAvatar`, `MarkdownView`, `CardTypeChip`, `CardEditorDialog`.
+- **Phones**: `useIsPhone`, `ResponsiveDialog` and `hideOnPhone`; see [Phones](#phones).
 
 Versioned independently of the app, semver, and stated in each plugin's manifest. The host
 refuses to load a plugin whose required major does not match — better a missing plugin with a
 clear log line than a plugin calling a function that changed shape.
+
+## Phones
+
+Mobile support is a property of the whole product, not only of core's pages
+([MobileLayout.md](MobileLayout.md), open question 6). A plugin page follows the rules core's
+pages follow, through two SDK exports (contract 3.7.0):
+
+- **`useIsPhone()`** is core's own phone question: a viewport below the `sm` breakpoint, 600px,
+  or a phone on its side, a touch screen under 500px tall (MobileLayout D1). A plugin asks this
+  rather than its own media query or an `xs`/`sm` style, so its screens switch on the same
+  screens as everything around them.
+- **`ResponsiveDialog`** takes the place of MUI's `Dialog`. It fills the screen on a phone, padded
+  for the notch and the home indicator, and is the plain dialog everywhere else (D4). A dialog
+  sized `xs`, a confirmation or a one-field prompt, stays a floating card on a phone.
+
+What a plugin page is expected to do with them:
+
+- **Change nothing on a desktop** (D11). Every phone layout sits behind `useIsPhone()`, so the
+  `false` branch is the page as it was.
+- **Show a list as cards on a phone** (D3). A page that offers a table and cards shows the cards
+  there, hides the toggle, and leaves the stored choice alone for the desktop.
+- **Never scroll the page sideways.** A wide table, graph or editor scrolls inside its own box.
+- **Put no action behind hover or right-click alone.** A phone has neither.
+
+Touch targets need nothing from a plugin: the host's theme gives every icon button 44px on a
+phone (D7), and a plugin renders with the host's MUI.
+
+**A plugin, or one of its pages, can stay off phones** (contract 3.7.0), as core's timelines,
+dependency page, settings and archive do (MobileLayout D12). Planning and admin work that needs
+a desk's screen is better left out than offered cramped.
+
+- **`hideOnPhone: true` on the `FrontendPlugin`** leaves out everything it contributes below
+  `sm`: its menu items, its pages, which show the host's "needs a bigger screen" note in their
+  place, and its slot contributions, card and requirement actions and requirement view.
+- **`hideOnPhone: true` on one `navItems` entry and on its `routes` entry** leaves out that one
+  page and keeps the rest of the plugin.
+- **A component that should vanish on its own** asks `useIsPhone()` and renders nothing.
+
+A browser's "desktop site" makes the viewport wide enough to bring all of it back.
 
 ## Build output
 

@@ -1,6 +1,5 @@
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -13,6 +12,7 @@ import type { CardDto } from "../types";
 import { cardRef } from "../labels";
 import { formatDate } from "../format";
 import { useTranslation } from "react-i18next";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 /**
  * Confirms closing a work item from somewhere other than the board, and warns before REOPENING one.
@@ -49,7 +49,7 @@ export default function ConfirmCloseDialog({
 
   if (mode === "reopen") {
     return (
-      <Dialog open onClose={onCancel} maxWidth="xs" fullWidth>
+      <ResponsiveDialog open onClose={onCancel} maxWidth="xs" fullWidth>
         <DialogTitle>{t("cards.close.reopenTitle", { ref })}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{
@@ -69,12 +69,12 @@ export default function ConfirmCloseDialog({
             {t("cards.close.reopen")}
           </Button>
         </DialogActions>
-      </Dialog>
+      </ResponsiveDialog>
     );
   }
 
   return (
-    <Dialog open onClose={onCancel} maxWidth="xs" fullWidth>
+    <ResponsiveDialog open onClose={onCancel} maxWidth="xs" fullWidth>
       <DialogTitle>{t("cards.close.closeTitle", { ref })}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" sx={{
@@ -112,6 +112,6 @@ export default function ConfirmCloseDialog({
           {t("cards.close.closeTask")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

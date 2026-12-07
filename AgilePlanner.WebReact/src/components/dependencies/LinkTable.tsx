@@ -41,7 +41,7 @@ const ORDER = { loop: 0, error: 1, warning: 2, fine: 3, done: 4, noOrder: 5 } as
 
 /**
  * The same links as the graph, as a table (Specs/DependencyGraph.md, "Table view"): the keyboard
- * and screen reader path to everything the graph does, and the default on a phone.
+ * and screen reader path to everything the graph does.
  */
 export default function LinkTable({ links, looks, cards, candidates, options, canEdit, slotOf, onChange, onRemove, onAdd }: Props) {
   const { t } = useTranslation();

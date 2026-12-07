@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   Typography,
 } from "@mui/material";
 import { useTranslation } from "react-i18next";
+import ResponsiveDialog from "./ResponsiveDialog";
 interface Props {
   open: boolean;
   /** The question, e.g. "Delete requirement?". Phrased as a question, because it is one. */
@@ -51,7 +51,7 @@ export default function ConfirmDeleteDialog({
 }: Props) {
   const { t } = useTranslation();
   return (
-    <Dialog open={open} onClose={busy ? undefined : onCancel} maxWidth="xs" fullWidth>
+    <ResponsiveDialog open={open} onClose={busy ? undefined : onCancel} maxWidth="xs" fullWidth>
       <DialogTitle>{title}</DialogTitle>
       <DialogContent>
         <Typography variant="body2">{children}</Typography>
@@ -65,6 +65,6 @@ export default function ConfirmDeleteDialog({
           {confirmLabel ?? t("common.delete")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

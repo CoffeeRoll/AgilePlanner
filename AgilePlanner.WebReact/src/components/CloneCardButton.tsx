@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -17,6 +16,7 @@ import type { CardDto } from "../types";
 import { cardRef } from "../labels";
 import { canEditProject } from "../permissions";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 /**
  * Clone a task into an editable project's backlog (details copied; comments/completion not).
@@ -71,7 +71,7 @@ export default function CloneCardButton({ card }: { card: CardDto }) {
         {t("cards.clone.button")}
       </Button>
 
-      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="xs" fullWidth>
+      <ResponsiveDialog open={open} onClose={() => setOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle>{t("cards.clone.title", { ref: cardRef(card) })}</DialogTitle>
         <DialogContent>
           <Typography
@@ -103,7 +103,7 @@ export default function CloneCardButton({ card }: { card: CardDto }) {
             {cloning ? t("cards.clone.cloning") : t("cards.clone.button")}
           </Button>
         </DialogActions>
-      </Dialog>
+      </ResponsiveDialog>
 
       <Snackbar
         open={message != null}

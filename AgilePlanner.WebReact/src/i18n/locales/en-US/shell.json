@@ -1,6 +1,7 @@
 {
   "openNavigation": "Open navigation",
   "advancedSearch": "Advanced search",
+  "capture": "Add to the backlog",
   "systemSettings": "System settings",
   "account": {
     "fallbackName": "Account",
@@ -31,6 +32,8 @@
   "search": {
     "placeholder": "Search cards… (title or AGP-42)",
     "noMatches": "No matches.",
+    "open": "Search",
+    "close": "Close search",
     "allResults": "All results…"
   },
   "banner": {
@@ -44,5 +47,11 @@
   },
   "partnerApps": {
     "title": "Other apps"
+  },
+  "notOnPhone": {
+    "title": "This page needs a bigger screen",
+    "body": "Open it on a computer or a tablet, or ask your browser for the desktop site.",
+    "toProject": "Go to the project",
+    "toDashboard": "Go to the dashboard"
   }
 }

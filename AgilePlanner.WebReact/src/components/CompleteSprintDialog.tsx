@@ -1,7 +1,6 @@
 import {
   Button,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -14,6 +13,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useGetCardsBySprintQuery, useGetProjectQuery } from "../store/api";
 import { projectFeatures } from "../features";
 import type { CardDto, SprintDto } from "../types";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 interface Props {
   sprint: SprintDto;
@@ -36,7 +36,7 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
   const pts = (list: CardDto[]) => list.reduce((s, c) => s + (c.storyPoints ?? 0), 0);
 
   return (
-    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
       <DialogTitle>{t("planning.complete.title", { name: sprint.name })}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
@@ -105,6 +105,6 @@ export default function CompleteSprintDialog({ sprint, busy, onConfirm, onClose,
           {busy ? t("planning.complete.completing") : usesSprints ? t("planning.complete.completeSprint") : t("planning.complete.completeBoard")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

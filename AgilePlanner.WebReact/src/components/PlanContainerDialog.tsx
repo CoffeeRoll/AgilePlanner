@@ -1,7 +1,6 @@
 import {
   Alert,
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -14,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { useGetPlanPreviewQuery, usePlanContainerMutation } from "../store/api";
 import type { CardDto, PlanItemDto } from "../types";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "./ResponsiveDialog";
 
 interface Props {
   container: CardDto;
@@ -45,7 +45,7 @@ export default function PlanContainerDialog({ container, sprintId, sprintName, o
   const failure = error ?? planError;
 
   return (
-    <Dialog open onClose={planning ? undefined : onClose} fullWidth maxWidth="sm">
+    <ResponsiveDialog open onClose={planning ? undefined : onClose} fullWidth maxWidth="sm">
       <DialogTitle>
         {sprintId == null
           ? t("planning.plan.toBacklog", { title: container.title })
@@ -112,6 +112,6 @@ export default function PlanContainerDialog({ container, sprintId, sprintName, o
           {t("planning.plan.confirm")}
         </Button>
       </DialogActions>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

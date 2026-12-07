@@ -5,7 +5,6 @@ import {
   Alert,
   Box,
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -22,6 +21,7 @@ import { canEditProject } from "../permissions";
 import RequirementEditor from "../components/RequirementEditor";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 import { apiErrorMessage } from "../apiError";
+import ResponsiveDialog from "../components/ResponsiveDialog";
 
 /** One requirement on its own route - the editor (read-only for observers). Reached from the
  * browse page and after creating a requirement, and linkable/bookmarkable on its own. */
@@ -111,7 +111,7 @@ export default function RequirementEditorPage() {
         />
       )}
 
-      <Dialog open={confirmLeave} onClose={() => setConfirmLeave(false)} maxWidth="xs" fullWidth>
+      <ResponsiveDialog open={confirmLeave} onClose={() => setConfirmLeave(false)} maxWidth="xs" fullWidth>
         <DialogTitle>{t("requirements.page.discardTitle")}</DialogTitle>
         <DialogContent>
           <Typography variant="body2">
@@ -132,7 +132,7 @@ export default function RequirementEditorPage() {
             {t("requirements.page.discard")}
           </Button>
         </DialogActions>
-      </Dialog>
+      </ResponsiveDialog>
 
       <ConfirmDeleteDialog
         open={confirmDelete}

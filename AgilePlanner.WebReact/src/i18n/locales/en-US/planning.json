@@ -77,8 +77,7 @@
   "noContainers": "No {{level}} yet.",
   "noContainer": {
     "title": "No {{level}} ({{n}})",
-    "label": "No {{level}}",
-    "includeWork": "Include work"
+    "label": "No {{level}}"
   },
   "plan": {
     "intoSprint": "Plan {{title}} into {{sprint}}",
