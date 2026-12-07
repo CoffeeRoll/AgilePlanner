@@ -259,6 +259,39 @@ public class PhoneTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// A list keeps its search in view on a phone and tucks its other filters behind an arrow
+    /// (Specs/MobileLayout.md D13). While they are tucked, a dot on the arrow says one of them is
+    /// narrowing the list.
+    /// </summary>
+    [Fact]
+    public async Task AListsFiltersAreTuckedBehindAnArrow()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        await _seed.SprintAsync(project, $"Sprint {Seed.Unique()}");
+
+        await RunOnPhoneAsync(nameof(AListsFiltersAreTuckedBehindAnArrow), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/sprints");
+            var main = page.GetByRole(AriaRole.Main);
+            var status = main.GetByRole(AriaRole.Combobox, new() { Name = "Status" });
+            var show = main.GetByRole(AriaRole.Button, new() { Name = "Show filters", Exact = true });
+            var dot = show.Locator(".MuiBadge-badge");
+            await Expect(main.GetByPlaceholder("Search sprints\u2026")).ToBeVisibleAsync();
+            await Expect(status).ToHaveCountAsync(0);
+            await Expect(dot).ToBeHiddenAsync();
+
+            await show.ClickAsync();
+            await status.ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = "Any status", Exact = true }).ClickAsync();
+            await Expect(page.GetByRole(AriaRole.Listbox)).ToBeHiddenAsync();
+            await main.GetByRole(AriaRole.Button, new() { Name = "Hide filters", Exact = true }).ClickAsync();
+
+            await Expect(status).ToHaveCountAsync(0);
+            await Expect(dot).ToBeVisibleAsync();
+        });
+    }
+
+    /// <summary>
     /// Every button and link in the top bar sits on the screen.
     /// </summary>
     [Fact]

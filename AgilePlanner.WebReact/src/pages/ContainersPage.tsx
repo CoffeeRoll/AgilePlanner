@@ -58,6 +58,7 @@ import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useListView } from "../hooks/useListView";
 import { epicDates } from "../epicDates";
 import { inContainerOn, isInside, useProjectLevels } from "../projectLevels";
+import FilterBar from "../components/FilterBar";
 
 /**
  * The project's containers on one page (Specs/PlanningLayouts.md, "One page for every level"):
@@ -255,22 +256,17 @@ export default function ContainersPage() {
         }}>{t("epics.none", names)}</Typography>
       ) : (
         <>
-          <Stack
-            direction="row"
-            spacing={1}
-            useFlexGap
-            sx={{
-              flexWrap: "wrap",
-              mb: 1.5,
-              alignItems: "center"
-            }}>
-            <TextField
-              size="small"
-              placeholder={t("epics.search", names)}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              sx={{ minWidth: 200, flexGrow: 1 }}
-            />
+          <FilterBar
+            active={status !== "open" || contents !== "any" || parentFilter !== "any" || (levelOptions.length > 1 && level != null)}
+            primary={
+              <TextField
+                size="small"
+                placeholder={t("epics.search", names)}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                sx={{ minWidth: 200, flexGrow: 1 }}
+              />
+            }>
             {levelOptions.length > 1 && (
               <TextField
                 select
@@ -368,7 +364,7 @@ export default function ContainersPage() {
                 </ToggleButton>
               </ToggleButtonGroup>
             )}
-          </Stack>
+          </FilterBar>
 
           {/* Health strip - clickable quick-filters. */}
           <Stack

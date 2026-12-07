@@ -43,6 +43,7 @@ import { useListView } from "../hooks/useListView";
 import { formatDate } from "../format";
 import { parseDay } from "../components/timeline/dates";
 import { i18n } from "../i18n";
+import FilterBar from "../components/FilterBar";
 
 
 const fmtDate = (d?: string | null) => (d ? formatDate(parseDay(d)) : null);
@@ -162,22 +163,17 @@ export default function SprintsPage() {
         }}>{t("sprints.none")}</Typography>
       ) : (
         <>
-          <Stack
-            direction="row"
-            spacing={1}
-            useFlexGap
-            sx={{
-              flexWrap: "wrap",
-              mb: 1.5,
-              alignItems: "center"
-            }}>
-            <TextField
-              size="small"
-              placeholder={t("sprints.search")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              sx={{ minWidth: 200, flexGrow: 1 }}
-            />
+          <FilterBar
+            active={status !== "live"}
+            primary={
+              <TextField
+                size="small"
+                placeholder={t("sprints.search")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                sx={{ minWidth: 200, flexGrow: 1 }}
+              />
+            }>
             <TextField
               select
               size="small"
@@ -227,7 +223,7 @@ export default function SprintsPage() {
                 </ToggleButton>
               </ToggleButtonGroup>
             )}
-          </Stack>
+          </FilterBar>
 
           {/* Health strip - clickable quick-filters. */}
           <Stack

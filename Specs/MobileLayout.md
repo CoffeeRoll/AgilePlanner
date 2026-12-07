@@ -541,6 +541,29 @@ Two smaller cuts in the same pass:
 
 D11 holds: every one of these is on a phone only, either way up (D1).
 
+### D13. A list's filters tuck away
+
+Decided on 2026-12-06, after using the phone layouts. A list page's row of search, filters, sort
+and view switch wrapped to three or four rows on a phone, so the list started below the fold, and
+most of those controls are rarely touched.
+
+On a phone a list keeps one control in view, with an arrow to its right that opens the rest in a
+row below it. They start closed. While closed, a dot on the arrow says that one of them is
+narrowing the list, so a short list is never a mystery. The sort is not counted: it changes the
+order, not what is shown.
+
+| Page | In view | Behind the arrow |
+| --- | --- | --- |
+| Containers, Sprints, Requirements, Test plans | The search field | Type, status, contents, the level above, coverage, last run, sort |
+| A sprint's and a container's work (`WorkItemBrowser`) | The search field | State, assignee, type, grouping, sort |
+| Search | The search field | Project, type, state, tag, assignee |
+| Planning | The layout picker, and Save, Save as and Discard when the layout has changed | Hide completed, sort |
+
+`FilterBar` is the shared piece. On a desktop it is the row each page had, with the page's own
+spacing, so the desktop is unchanged (D11). The search page and the planning page lay their
+controls out differently on a desktop, so they keep that layout and use the phone half alone
+(`PhoneFilters`). The board's header is already one row on a phone (D12) and is left alone.
+
 ## Approach: centralize, do not sprinkle
 
 The failure mode for this kind of work is 400 inline `{ xs: ..., md: ... }` edits that nobody
@@ -637,6 +660,8 @@ that are real assertions rather than screenshots. A third context is the same ph
 - Capture end to end: the floating button, a title, and a card in the backlog carrying
   `needs-triage`.
 - "Move to..." moves a card, using taps, and on the planning page reaches a feature from any layout.
+- A list keeps its search in view and opens its other filters with the arrow, which carries a dot
+  while a tucked filter narrows the list (D13).
 - The sign-in page fits a small phone's visible screen without scrolling.
 - The pages of D12 show their note, and the menu and the board leave out what D12 takes away.
 - The board's tabs bring a column on screen, and follow a swipe.

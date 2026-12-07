@@ -55,6 +55,7 @@ import { useListView } from "../hooks/useListView";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 import { apiErrorMessage } from "../apiError";
 import ResponsiveDialog from "../components/ResponsiveDialog";
+import FilterBar from "../components/FilterBar";
 
 type SortKey = RequirementSortKey;
 
@@ -197,22 +198,19 @@ export default function RequirementsPage() {
       ) : (
         <>
           {/* Filter / sort bar */}
-          <Stack
-            direction="row"
+          <FilterBar
+            active={statusFilter !== "" || coverage !== "all"}
             spacing={1.5}
-            useFlexGap
-            sx={{
-              flexWrap: "wrap",
-              alignItems: "center",
-              mb: 1.5
-            }}>
-            <TextField
-              size="small"
-              placeholder={t("requirements.search")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              sx={{ minWidth: 220, flex: 1 }}
-            />
+            sx={{ flexWrap: "wrap", alignItems: "center", mb: 1.5 }}
+            primary={
+              <TextField
+                size="small"
+                placeholder={t("requirements.search")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                sx={{ minWidth: 220, flex: 1 }}
+              />
+            }>
             <TextField
               select
               size="small"
@@ -275,7 +273,7 @@ export default function RequirementsPage() {
                 </ToggleButton>
               </ToggleButtonGroup>
             )}
-          </Stack>
+          </FilterBar>
 
           {/* Health strip - clickable quick-filters. */}
           <Stack

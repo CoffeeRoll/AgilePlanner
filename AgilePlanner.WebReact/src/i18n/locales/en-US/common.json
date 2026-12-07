@@ -21,6 +21,10 @@
     "diagramError": "Mermaid: {{error}}",
     "rendering": "Rendering diagram…"
   },
+  "filters": {
+    "show": "Show filters",
+    "hide": "Hide filters"
+  },
   "measure": {
     "label": "Progress measure",
     "points": "Points",
