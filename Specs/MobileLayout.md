@@ -564,6 +564,17 @@ spacing, so the desktop is unchanged (D11). The search page and the planning pag
 controls out differently on a desktop, so they keep that layout and use the phone half alone
 (`PhoneFilters`). The board's header is already one row on a phone (D12) and is left alone.
 
+### D14. A title keeps its toggle beside it
+
+Decided on 2026-12-06, with D13. On a desktop the Sprints, Containers and Reports pages have the
+Points/Tasks toggle on the title's row. On a phone it wrapped below, because a "Plan work" button
+shared the row (since removed) or, on the reports, the export button and the sprint picker did.
+
+On a phone the toggle stays on the title's row, and the title gives way before the row wraps, cut
+short with an ellipsis (`TitleRow`). There is room for it: the longest title, "Containers", and the
+toggle fit a phone 320px wide. The reports make the room by showing the export as an icon, and by
+giving the sprint picker a row of its own below. On a desktop each header is as it was (D11).
+
 ## Approach: centralize, do not sprinkle
 
 The failure mode for this kind of work is 400 inline `{ xs: ..., md: ... }` edits that nobody
@@ -662,6 +673,8 @@ that are real assertions rather than screenshots. A third context is the same ph
 - "Move to..." moves a card, using taps, and on the planning page reaches a feature from any layout.
 - A list keeps its search in view and opens its other filters with the arrow, which carries a dot
   while a tucked filter narrows the list (D13).
+- The Sprints, Containers and Reports titles keep the Points/Tasks toggle on their row, 320px wide
+  (D14).
 - The sign-in page fits a small phone's visible screen without scrolling.
 - The pages of D12 show their note, and the menu and the board leave out what D12 takes away.
 - The board's tabs bring a column on screen, and follow a swipe.

@@ -8,6 +8,7 @@ import {
   Card,
   CardContent,
   Chip,
+  IconButton,
 
   MenuItem,
   Paper,
@@ -23,6 +24,7 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { LineChart } from "@mui/x-charts/LineChart";
@@ -38,6 +40,8 @@ import { useCloneCard } from "../hooks/useCloneCard";
 import ArchivedCardDialog from "../components/ArchivedCardDialog";
 import ProgramReportsPage from "./ProgramReportsPage";
 import { formatDate } from "../format";
+import TitleRow from "../components/TitleRow";
+import { useIsPhone } from "../hooks/useIsPhone";
 import { apiErrorMessage } from "../apiError";
 
 /** Programs get the per-project health report; everything else gets the sprint charts. */
@@ -53,6 +57,7 @@ function SprintReportsPage() {
   const { data: project } = useGetProjectQuery(projectId);
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
   const { t } = useTranslation();
+  const isPhone = useIsPhone();
 
   const completedSprints = useMemo(() => sprints.filter((s) => s.status === SprintStatus.Completed), [sprints]);
 
@@ -162,63 +167,81 @@ function SprintReportsPage() {
     }}>{t("common.loading")}</Typography>
   );
 
+  // The header's controls. A phone keeps the measure on the title's row, with the export as an
+  // icon, and gives the sprint picker a row of its own (Specs/MobileLayout.md D14).
+  const exportButton = (
+    <Button size="small" startIcon={<FileDownloadIcon />} onClick={exportCsv} disabled={!sprint}>
+      {t("reports.exportCsv")}
+    </Button>
+  );
+  const measureToggle = (
+    <ToggleButtonGroup
+      size="small"
+      exclusive
+      value={measure}
+      onChange={(_, v: Measure | null) => v && setMeasure(v)}
+      aria-label={t("reports.chartMeasure")}
+    >
+      <ToggleButton value="points" sx={{ px: 1.5, textTransform: "none" }}>
+        {t("common.measure.points")}
+      </ToggleButton>
+      <ToggleButton value="tasks" sx={{ px: 1.5, textTransform: "none" }}>
+        {t("common.measure.tasks")}
+      </ToggleButton>
+    </ToggleButtonGroup>
+  );
+  const sprintPicker = (fullWidth: boolean) => (
+    <TextField
+      select
+      size="small"
+      label={t("reports.sprint")}
+      value={sprintId}
+      onChange={(e) => setSprintId(Number(e.target.value))}
+      fullWidth={fullWidth}
+      sx={{ minWidth: 220 }}
+    >
+      {sprints.length === 0 && <MenuItem value="">{t("reports.noSprints")}</MenuItem>}
+      {sprints.map((s) => (
+        <MenuItem key={s.id} value={s.id}>
+          {s.isActive
+            ? t("reports.sprintActive", { name: s.name })
+            : s.status === SprintStatus.Completed
+              ? t("reports.sprintCompleted", { name: s.name })
+              : s.name}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+
   return (
     <Box>
-      <Stack
-        direction="row"
-        sx={{
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 1,
-          mb: 2
-        }}>
-        <Typography variant="h4">{t("reports.title")}</Typography>
-        <Stack
-          direction="row"
-          spacing={1.5}
-          sx={{
-            alignItems: "center",
-            flexWrap: "wrap"
-          }}>
-          <Button size="small" startIcon={<FileDownloadIcon />} onClick={exportCsv} disabled={!sprint}>
-            {t("reports.exportCsv")}
-          </Button>
-          <ToggleButtonGroup
-            size="small"
-            exclusive
-            value={measure}
-            onChange={(_, v: Measure | null) => v && setMeasure(v)}
-            aria-label={t("reports.chartMeasure")}
-          >
-            <ToggleButton value="points" sx={{ px: 1.5, textTransform: "none" }}>
-              {t("common.measure.points")}
-            </ToggleButton>
-            <ToggleButton value="tasks" sx={{ px: 1.5, textTransform: "none" }}>
-              {t("common.measure.tasks")}
-            </ToggleButton>
-          </ToggleButtonGroup>
-          <TextField
-            select
-            size="small"
-            label={t("reports.sprint")}
-            value={sprintId}
-            onChange={(e) => setSprintId(Number(e.target.value))}
-            sx={{ minWidth: 220 }}
-          >
-            {sprints.length === 0 && <MenuItem value="">{t("reports.noSprints")}</MenuItem>}
-            {sprints.map((s) => (
-              <MenuItem key={s.id} value={s.id}>
-                {s.isActive
-                  ? t("reports.sprintActive", { name: s.name })
-                  : s.status === SprintStatus.Completed
-                    ? t("reports.sprintCompleted", { name: s.name })
-                    : s.name}
-              </MenuItem>
-            ))}
-          </TextField>
-        </Stack>
-      </Stack>
+      <TitleRow title={t("reports.title")} mb={2}>
+        {isPhone ? (
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
+            <Tooltip title={t("reports.exportCsv")}>
+              <span>
+                <IconButton onClick={exportCsv} disabled={!sprint} aria-label={t("reports.exportCsv")}>
+                  <FileDownloadIcon />
+                </IconButton>
+              </span>
+            </Tooltip>
+            {measureToggle}
+          </Stack>
+        ) : (
+          <Stack
+            direction="row"
+            spacing={1.5}
+            sx={{
+              alignItems: "center",
+              flexWrap: "wrap"
+            }}>
+            {exportButton}
+            {measureToggle}
+            {sprintPicker(false)}
+          </Stack>
+        )}
+      </TitleRow>
+      {isPhone && <Box sx={{ mb: 2 }}>{sprintPicker(true)}</Box>}
 
       {!sprint ? (
         <Typography sx={{

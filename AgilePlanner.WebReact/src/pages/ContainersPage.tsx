@@ -41,6 +41,7 @@ import { cardRef, levelPlural, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
 import type { Measure } from "../reports";
 import MeasureToggle from "../components/MeasureToggle";
+import TitleRow from "../components/TitleRow";
 import {
   defaultDescending,
   epicAmounts,
@@ -225,18 +226,9 @@ export default function ContainersPage() {
 
   return (
     <Box sx={{ maxWidth: 1100 }}>
-      <Stack
-        direction="row"
-        sx={{
-          justifyContent: "space-between",
-          alignItems: "center",
-          mb: 1,
-          flexWrap: "wrap",
-          gap: 1
-        }}>
-        <Typography variant="h4">{t("epics.containers.title")}</Typography>
+      <TitleRow title={t("epics.containers.title")}>
         <MeasureToggle value={measure} onChange={setMeasure} />
-      </Stack>
+      </TitleRow>
       <Typography
         variant="body2"
         sx={{

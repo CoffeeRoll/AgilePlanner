@@ -26,6 +26,7 @@ import { useGetProjectQuery, useGetSprintsQuery } from "../store/api";
 import { SprintStatus, type SprintDto } from "../types";
 import type { Measure } from "../reports";
 import MeasureToggle from "../components/MeasureToggle";
+import TitleRow from "../components/TitleRow";
 import SprintStatusChip from "../components/SprintStatusChip";
 import {
   defaultDescending,
@@ -132,18 +133,9 @@ export default function SprintsPage() {
 
   return (
     <Box sx={{ maxWidth: 1100 }}>
-      <Stack
-        direction="row"
-        sx={{
-          justifyContent: "space-between",
-          alignItems: "center",
-          mb: 1,
-          flexWrap: "wrap",
-          gap: 1
-        }}>
-        <Typography variant="h4">{t("sprints.title")}</Typography>
+      <TitleRow title={t("sprints.title")}>
         <MeasureToggle value={measure} onChange={setMeasure} />
-      </Stack>
+      </TitleRow>
       <Typography
         variant="body2"
         sx={{

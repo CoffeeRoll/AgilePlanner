@@ -292,6 +292,34 @@ public class PhoneTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// A page's title keeps its Points/Tasks toggle on its row on a phone, as on a desktop, rather
+    /// than wrapping it below (Specs/MobileLayout.md D14), even on a phone 320px wide. The reports
+    /// give their sprint picker a row of its own to make the room.
+    /// </summary>
+    [Theory]
+    [InlineData("/sprints", "Progress measure")]
+    [InlineData("/containers", "Progress measure")]
+    [InlineData("/reports", "Chart measure")]
+    public async Task ATitleKeepsItsMeasureToggleBesideIt(string path, string toggle)
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Generic);
+
+        await RunOnPhoneAsync($"{nameof(ATitleKeepsItsMeasureToggleBesideIt)}{path}", async page =>
+        {
+            await page.SetViewportSizeAsync(320, 640);
+            await page.GotoAsync($"/projects/{project.Id}{path}");
+            var main = page.GetByRole(AriaRole.Main);
+            var measure = main.GetByRole(AriaRole.Group, new() { Name = toggle, Exact = true });
+            await Expect(measure).ToBeVisibleAsync();
+
+            var title = await main.Locator("h4").First.BoundingBoxAsync();
+            var box = await measure.BoundingBoxAsync();
+            Assert.True(box!.Y < title!.Y + title.Height, $"The toggle sits at {box.Y}, below the title's row ({title.Y} to {title.Y + title.Height}).");
+            Assert.True(box.X + box.Width <= 320, $"The toggle ends at {box.X + box.Width}, past the screen.");
+        });
+    }
+
+    /// <summary>
     /// Every button and link in the top bar sits on the screen.
     /// </summary>
     [Fact]
