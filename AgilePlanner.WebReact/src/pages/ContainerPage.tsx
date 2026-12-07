@@ -69,7 +69,7 @@ export default function ContainerPage() {
     onOpen: setSelected,
     onError: (e) => setError(apiErrorMessage(e)),
     // "Move to..." on a phone: any container of the project the card may go in, or out of the one
-    // holding it, the move LevelPage's "Move to" makes.
+    // holding it, the move ContainersPage's "Move to" makes.
     move: {
       targets: (card) => {
         const levelAt = (rank: number) => hierarchyLevels.find((l) => l.rank === rank);
@@ -113,7 +113,7 @@ export default function ContainerPage() {
     const l = hierarchyLevels.find((x) => x.rank === rank);
     return l ? seededName(l.name, l.nameKey) : "";
   };
-  const backToBrowse = level ? `/projects/${projectId}/levels/${level.id}` : `/projects/${projectId}`;
+  const backToBrowse = level ? `/projects/${projectId}/containers?level=${level.id}` : `/projects/${projectId}`;
   const backLabel = level ? names.levels : t("epics.detail.toPlanning");
 
   if (epicsLoading || cardsLoading) return (

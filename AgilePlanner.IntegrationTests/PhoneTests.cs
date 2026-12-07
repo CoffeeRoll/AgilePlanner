@@ -52,7 +52,7 @@ public class PhoneTests(AuthenticatedApi api)
         "/projects/{project}/board",
         "/projects/{project}/sprints",
         "/projects/{project}/sprints/{sprint}",
-        "/projects/{project}/epics",
+        "/projects/{project}/containers",
         "/projects/{project}/epics/{epic}",
         "/projects/{project}/requirements",
         "/projects/{project}/testplans",

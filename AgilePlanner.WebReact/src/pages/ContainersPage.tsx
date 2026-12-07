@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -34,7 +34,6 @@ import {
   useGetProjectEpicsQuery,
   useGetProjectQuery,
 } from "../store/api";
-import { canParent } from "../hierarchy";
 import { canEditProject } from "../permissions";
 import { apiErrorMessage } from "../apiError";
 import type { CardDto } from "../types";
@@ -54,41 +53,53 @@ import {
   type EpicSortKey,
   type EpicStatusFilter,
 } from "../epicBrowse";
+import { chosenLevel, levelAbove, moveDestinations, unassignedBuckets } from "../containerBrowse";
+import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useListView } from "../hooks/useListView";
 import { epicDates } from "../epicDates";
 import { inContainerOn, isInside, useProjectLevels } from "../projectLevels";
 
 /**
- * One level's browse page: search, filter and sort over the project's containers on that level
- * ("Features", "Epics", or a level of the project's own), opening one at its own route, plus the
- * "No {level}" bucket (Specs/PlanningLayouts.md, "A browse page for every level").
+ * The project's containers on one page (Specs/PlanningLayouts.md, "One page for every level"):
+ * its epics, features and containers on levels of its own, searched, filtered and sorted, each
+ * opening at its own route. A type filter, kept in the address as `?level=`, narrows it to one
+ * level, which brings back what only a level has: its "No {level}" bucket alone, and a column and
+ * filter named for the level above.
  *
  * It grew from the Epics page (Specs/EpicsPage.md), which asks the server for every container
  * with its contents rolled up rather than downloading every card in the project.
  */
-export default function LevelPage() {
-  const { projectId: projectIdParam, levelId: levelIdParam } = useParams();
+export default function ContainersPage() {
+  const { projectId: projectIdParam } = useParams();
   const projectId = Number(projectIdParam);
-  const levelId = Number(levelIdParam);
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { data: project } = useGetProjectQuery(projectId);
   const { data, isLoading } = useGetProjectEpicsQuery(projectId);
   const { data: hierarchyLevels = [] } = useGetCardLevelsQuery();
+  const { levels: projectLevels, isLoading: levelsLoading } = useProjectLevels(projectId);
   const { t } = useTranslation();
 
-  const level = useMemo(() => hierarchyLevels.find((l) => l.id === levelId), [hierarchyLevels, levelId]);
-  const rank = level?.rank ?? -1;
-  // Every container comes back; this page is the ones on its level.
-  const all = useMemo(() => data?.epics ?? [], [data]);
-  const epics = useMemo(() => all.filter((e) => e.levelRank === rank), [all, rank]);
-  const names = { level: level ? seededName(level.name, level.nameKey) : "", levels: level ? levelPlural(level) : "" };
-  // The "No {level}" bucket: the work in no container on this level, as the server counts it,
-  // and the containers below it that sit in none.
-  const outside = data?.outsideLevels?.find((o) => o.levelId === levelId);
-  const outsideContainers = all.filter((e) => (e.levelRank ?? 0) < rank && !inContainerOn(e, rank, all));
-  // The level above, which holds these: a column and a filter named for it ("Epic" on Features).
-  const { levels: projectLevels } = useProjectLevels(projectId);
-  const parentLevel = projectLevels.find((l) => l.rank > rank);
+  // One level, every level (null), or one the address names that is no container level.
+  const choice = chosenLevel(searchParams.get("level"), projectLevels, hierarchyLevels);
+  const level = choice === "unknown" ? null : choice;
+  const rank = level?.rank ?? null;
+  // Every container comes back; with a level chosen, this page is the ones on it. Left to the
+  // compiler to memoize.
+  const all = data?.epics ?? [];
+  const epics = rank == null ? all : all.filter((e) => e.levelRank === rank);
+  const names = level
+    ? { level: seededName(level.name, level.nameKey), levels: levelPlural(level) }
+    : { level: t("epics.containers.one"), levels: t("epics.containers.other") };
+  const levelNameOf = (e: CardDto) => {
+    const l = hierarchyLevels.find((x) => x.rank === e.levelRank);
+    return l ? seededName(l.name, l.nameKey) : "";
+  };
+  // The "No {level}" buckets: the chosen level's, or every level's that has something in it.
+  const buckets = unassignedBuckets(level ? [level] : projectLevels, data?.outsideLevels, all);
+  // The level above the chosen one, which holds these: a column and a filter named for it ("Epic"
+  // on Features).
+  const parentLevel = rank == null ? undefined : projectLevels.find((l) => l.rank > rank);
   const parentRank = parentLevel?.rank ?? null;
   const parentName = parentLevel ? seededName(parentLevel.name, parentLevel.nameKey) : "";
   const parents = parentLevel ? all.filter((e) => e.levelRank === parentLevel.rank) : [];
@@ -103,17 +114,15 @@ export default function LevelPage() {
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [moveMenu, setMoveMenu] = useState<HTMLElement | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
-  const typeOf = (c: CardDto) => cardTypes.find((ct) => ct.type === c.type);
   const pickedCards = epics.filter((e) => picked.has(e.id));
-  const destinations = all.filter(
-    (c) =>
-      (c.levelRank ?? 0) > rank &&
-      pickedCards.every((p) => {
-        const child = typeOf(p);
-        const parent = typeOf(c);
-        return !!child && !!parent && canParent(child, parent, "SameProject");
-      }),
-  );
+  const destinations = moveDestinations(pickedCards, all, cardTypes);
+  // Out of their containers: named for the level they leave when the picks share one.
+  const leaving = levelAbove(pickedCards, projectLevels);
+  const moveOutLabel = !leaving
+    ? null
+    : new Set(pickedCards.map((p) => p.levelRank)).size === 1
+      ? t("epics.parent.none", { level: seededName(leaving.name, leaving.nameKey) })
+      : t("epics.containers.noContainer");
   const togglePicked = (id: number) =>
     setPicked((prev) => {
       const next = new Set(prev);
@@ -128,6 +137,11 @@ export default function LevelPage() {
       .then(() => setPicked(new Set()))
       .catch((e) => setMoveError(apiErrorMessage(e)));
   };
+  // Another level shows other rows and another level above: the picks and that filter start over.
+  useAdjustOnChange([rank], () => {
+    setPicked(new Set());
+    setParentFilter("any");
+  });
 
   const [measure, setMeasure] = useState<Measure>("points");
   const [search, setSearch] = useState("");
@@ -146,6 +160,19 @@ export default function LevelPage() {
     if (sort === key) setDescending((d) => !d);
     else chooseSort(key);
   };
+  // The level is kept in the address, so a link or a reload lands on the same list.
+  const chooseLevel = (value: string) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value === "all") next.delete("level");
+        else next.set("level", value);
+        return next;
+      },
+      { replace: true },
+    );
+  // A level the address names that the project's types no longer use stays choosable while shown.
+  const levelOptions = level && !projectLevels.some((l) => l.id === level.id) ? [...projectLevels, level] : projectLevels;
 
   const options = useMemo<EpicBrowseOptions>(
     () => ({ search, status, contents, sort, descending, overdueOnly }),
@@ -158,7 +185,7 @@ export default function LevelPage() {
       ? parentRank == null || !inContainerOn(e, parentRank, all)
       : isInside(e, parentFilter, all));
   const shown = filterSortEpics(epics.filter(inParent), options);
-  const health = useMemo(() => epicHealth(epics), [epics]);
+  const health = epicHealth(epics);
 
   const narrowed = search.trim() !== "" || status !== "open" || contents !== "any" || overdueOnly || parentFilter !== "any";
   const clearFilters = () => {
@@ -170,7 +197,7 @@ export default function LevelPage() {
   };
 
   const open = (id: number) => navigate(`/projects/${projectId}/containers/${id}`);
-  const openNone = () => navigate(`/projects/${projectId}/levels/${levelId}/none`);
+  const openNone = (levelId: number) => navigate(`/projects/${projectId}/levels/${levelId}/none`);
 
   const sortHeader = (field: EpicSortKey, label: string, align: "left" | "right" = "left") => {
     const active = sort === field;
@@ -184,16 +211,16 @@ export default function LevelPage() {
     );
   };
 
-  if (!project || (hierarchyLevels.length === 0 && !level)) return (
+  if (!project || levelsLoading) return (
     <Typography sx={{
       color: "text.secondary"
     }}>{t("common.loading")}</Typography>
   );
-  if (!level || level.rank === 0) {
+  if (choice === "unknown") {
     return <Alert severity="info">{t("epics.levelNotFound")}</Alert>;
   }
 
-  const hasUnassigned = (outside?.itemCount ?? 0) > 0 || outsideContainers.length > 0;
+  const bucketName = (b: (typeof buckets)[number]) => seededName(b.level.name, b.level.nameKey);
 
   return (
     <Box sx={{ maxWidth: 1100 }}>
@@ -206,7 +233,7 @@ export default function LevelPage() {
           flexWrap: "wrap",
           gap: 1
         }}>
-        <Typography variant="h4">{names.levels}</Typography>
+        <Typography variant="h4">{t("epics.containers.title")}</Typography>
         <MeasureToggle value={measure} onChange={setMeasure} />
       </Stack>
       <Typography
@@ -222,7 +249,7 @@ export default function LevelPage() {
         <Typography sx={{
           color: "text.secondary"
         }}>{t("common.loading")}</Typography>
-      ) : epics.length === 0 && !hasUnassigned ? (
+      ) : epics.length === 0 && buckets.length === 0 ? (
         <Typography sx={{
           color: "text.secondary"
         }}>{t("epics.none", names)}</Typography>
@@ -244,6 +271,23 @@ export default function LevelPage() {
               onChange={(e) => setSearch(e.target.value)}
               sx={{ minWidth: 200, flexGrow: 1 }}
             />
+            {levelOptions.length > 1 && (
+              <TextField
+                select
+                size="small"
+                label={t("epics.containers.type")}
+                value={level ? String(level.id) : "all"}
+                onChange={(e) => chooseLevel(e.target.value)}
+                sx={{ minWidth: 130 }}
+              >
+                <MenuItem value="all">{t("epics.containers.allTypes")}</MenuItem>
+                {levelOptions.map((l) => (
+                  <MenuItem key={l.id} value={String(l.id)}>
+                    {levelPlural(l)}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
             <TextField
               select
               size="small"
@@ -368,7 +412,7 @@ export default function LevelPage() {
             </Typography>
           </Stack>
 
-          {shown.length === 0 && !hasUnassigned ? (
+          {shown.length === 0 && buckets.length === 0 ? (
             <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
               <Typography gutterBottom sx={{
                 color: "text.secondary"
@@ -384,20 +428,21 @@ export default function LevelPage() {
           ) : view === "cards" ? (
             <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 2, alignItems: "stretch" }}>
               {shown.map((e) => (
-                <EpicCard key={e.id} epic={e} measure={measure} onOpen={() => open(e.id)} />
+                <EpicCard key={e.id} epic={e} typeName={level ? undefined : levelNameOf(e)} measure={measure} onOpen={() => open(e.id)} />
               ))}
-              {/* Pinned last, and only when there is something in it: work that belongs to no theme
+              {/* Pinned last, and only when there is something in them: work that belongs to no theme
                   is exactly the work that goes missing, and it had nowhere to be seen before. */}
-              {hasUnassigned && (
+              {buckets.map((b) => (
                 <NoEpicCard
-                  levelName={names.level}
-                  itemCount={outside?.itemCount ?? 0}
-                  done={measure === "tasks" ? outside?.doneItemCount ?? 0 : outside?.donePoints ?? 0}
-                  total={measure === "tasks" ? outside?.itemCount ?? 0 : outside?.totalPoints ?? 0}
+                  key={b.level.id}
+                  levelName={bucketName(b)}
+                  itemCount={b.work?.itemCount ?? 0}
+                  done={measure === "tasks" ? b.work?.doneItemCount ?? 0 : b.work?.donePoints ?? 0}
+                  total={measure === "tasks" ? b.work?.itemCount ?? 0 : b.work?.totalPoints ?? 0}
                   measure={measure}
-                  onOpen={openNone}
+                  onOpen={() => openNone(b.level.id)}
                 />
-              )}
+              ))}
             </Box>
           ) : (
             <Paper variant="outlined" sx={{ overflowX: "auto" }}>
@@ -409,16 +454,20 @@ export default function LevelPage() {
               {picked.size > 0 && (
                 <Stack direction="row" spacing={1} sx={{ alignItems: "center", px: 2, py: 1, bgcolor: "action.selected" }}>
                   <Typography variant="body2">{t("epics.selection.picked", { n: picked.size })}</Typography>
-                  <Button size="small" variant="contained" onClick={(e) => setMoveMenu(e.currentTarget)}>
+                  {/* Nowhere to go: picks on the top level, or mixed with nothing above them all. */}
+                  <Button
+                    size="small"
+                    variant="contained"
+                    disabled={!moveOutLabel && destinations.length === 0}
+                    onClick={(e) => setMoveMenu(e.currentTarget)}
+                  >
                     {t("epics.selection.moveTo")}
                   </Button>
                   <Button size="small" onClick={() => setPicked(new Set())}>
                     {t("epics.selection.clear")}
                   </Button>
                   <Menu anchorEl={moveMenu} open={moveMenu != null} onClose={() => setMoveMenu(null)} slotProps={{ paper: { sx: { maxHeight: 360 } } }}>
-                    {parentLevel && (
-                      <MenuItem onClick={() => moveTo(null)}>{t("epics.parent.none", { level: parentName })}</MenuItem>
-                    )}
+                    {moveOutLabel && <MenuItem onClick={() => moveTo(null)}>{moveOutLabel}</MenuItem>}
                     {destinations.map((c) => (
                       <MenuItem key={c.id} onClick={() => moveTo(c.id)}>
                         {cardRef(c)} · {c.title}
@@ -442,7 +491,8 @@ export default function LevelPage() {
                       </TableCell>
                     )}
                     {sortHeader("ref", t("epics.columns.ref"))}
-                    {sortHeader("title", names.level)}
+                    {sortHeader("title", level ? names.level : t("epics.sort.title"))}
+                    {!level && <TableCell>{t("epics.containers.type")}</TableCell>}
                     {parentLevel && <TableCell>{parentName}</TableCell>}
                     <TableCell>{t("epics.columns.status")}</TableCell>
                     {sortHeader("due", t("epics.columns.dates"))}
@@ -474,6 +524,9 @@ export default function LevelPage() {
                           />
                         </TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{e.title}</TableCell>
+                        {!level && (
+                          <TableCell sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{levelNameOf(e)}</TableCell>
+                        )}
                         {parentLevel && (
                           <TableCell sx={{ color: "text.secondary" }}>{holderOf(e)?.title ?? "-"}</TableCell>
                         )}
@@ -507,24 +560,25 @@ export default function LevelPage() {
                       </TableRow>
                     );
                   })}
-                  {hasUnassigned && (
-                    <TableRow hover sx={{ cursor: "pointer" }} onClick={openNone}>
+                  {buckets.map((b) => (
+                    <TableRow key={`none-${b.level.id}`} hover sx={{ cursor: "pointer" }} onClick={() => openNone(b.level.id)}>
                       {canEdit && <TableCell padding="checkbox" />}
                       <TableCell>
                         <Chip size="small" variant="outlined" label="-" />
                       </TableCell>
-                      <TableCell sx={{ fontStyle: "italic" }}>{t("epics.noEpic.title", names)}</TableCell>
+                      <TableCell sx={{ fontStyle: "italic" }}>{t("epics.noEpic.title", { level: bucketName(b) })}</TableCell>
+                      {!level && <TableCell />}
                       {parentLevel && <TableCell />}
                       <TableCell />
                       <TableCell />
-                      <TableCell align="right">{outside?.itemCount ?? 0}</TableCell>
+                      <TableCell align="right">{b.work?.itemCount ?? 0}</TableCell>
                       <TableCell sx={{ color: "text.secondary" }}>
                         {measure === "tasks"
-                          ? t("epics.progressTasks", { done: outside?.doneItemCount ?? 0, total: outside?.itemCount ?? 0 })
-                          : t("epics.progressPoints", { done: outside?.donePoints ?? 0, total: outside?.totalPoints ?? 0 })}
+                          ? t("epics.progressTasks", { done: b.work?.doneItemCount ?? 0, total: b.work?.itemCount ?? 0 })
+                          : t("epics.progressPoints", { done: b.work?.donePoints ?? 0, total: b.work?.totalPoints ?? 0 })}
                       </TableCell>
                     </TableRow>
-                  )}
+                  ))}
                 </TableBody>
               </Table>
             </Paper>
@@ -535,7 +589,18 @@ export default function LevelPage() {
   );
 }
 
-function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; onOpen: () => void }) {
+function EpicCard({
+  epic,
+  typeName,
+  measure,
+  onOpen,
+}: {
+  epic: CardDto;
+  /** Its level's name, shown when the page lists every level. */
+  typeName?: string;
+  measure: Measure;
+  onOpen: () => void;
+}) {
   const { t } = useTranslation();
   const { done, total } = epicAmounts(epic, measure);
   const late = isEpicOverdue(epic);
@@ -568,6 +633,11 @@ function EpicCard({ epic, measure, onOpen }: { epic: CardDto; measure: Measure; 
           label={cardRef(epic)}
           sx={{ bgcolor: cardColor(epic), color: readableText(cardColor(epic)) }}
         />
+        {typeName && (
+          <Typography variant="caption" noWrap sx={{ color: "text.secondary" }}>
+            {typeName}
+          </Typography>
+        )}
         <Box sx={{ flexGrow: 1 }} />
         <Chip size="small" variant="outlined" label={epic.state} />
       </Stack>

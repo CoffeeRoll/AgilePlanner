@@ -129,8 +129,8 @@ Worth stating because it changes the size of the job:
 - **The shell is already responsive.** `AppLayout` swaps a permanent drawer for a temporary one
   below `md`, has the hamburger, and hides the brand wordmark below `sm`. Navigation on a phone
   is largely done.
-- **Four kinds of browse page already have a card view.** Sprints, the level pages (one per
-  container level, which replaced the Epics page), Requirements and Test plans. They share
+- **Four kinds of browse page already have a card view.** Sprints, Containers (which replaced
+  the Epics page, and later the page per level), Requirements and Test plans. They share
   `useListView`, which owns the mode and its persistence, so the phone rule in D3 has one home.
   The shared component is designed in [DataView](DataView.md).
 - **The planning page already has a phone layout.** Below `md` it shows one column of the
@@ -319,7 +319,7 @@ version of what the editor's fields already do. It shows on phones only (D11). A
 specifies the same item for desktops; when that is built it reuses this one rather than adding a
 second.
 
-Containers already have a non-drag move: `LevelPage`'s selection menu has "Move to" a new parent.
+Containers already have a non-drag move: `ContainersPage`'s selection menu has "Move to" a new parent.
 The card menu's version should call the same move, not a second one.
 
 On the planning page "Move to..." first offered only what the layout's columns showed, as a drop

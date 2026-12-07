@@ -47,7 +47,6 @@ import { Link as RouterLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";import { logout } from "../auth";
 import { useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectQuery, useGetProjectsQuery } from "../store/api";
 import { useProjectLevels } from "../projectLevels";
-import { levelPlural } from "../labels";
 import { projectBoard, projectBoardPath } from "../boards";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
 import { projectFeatures } from "../features";
@@ -521,8 +520,8 @@ function ProjectNav({
   // The project-level board (sprint boards also appear in this list).
   const primaryBoard = projectBoard(boards);
   const features = projectFeatures(project);
-  // One entry per container level the project's types use, lowest first (Specs/PlanningLayouts.md,
-  // "A browse page for every level").
+  // The container levels the project's types use: with none, no Containers entry
+  // (Specs/PlanningLayouts.md, "One page for every level").
   const { levels } = useProjectLevels(project.id);
   const base = `/projects/${project.id}`;
   const onBoardOfProject = pathname === projectBoardPath(project.id);
@@ -562,14 +561,18 @@ function ProjectNav({
     ...(features.sprints
       ? [{ order: 30, label: t("shell.nav.sprints"), icon: <DirectionsRunIcon fontSize="small" />, to: `${base}/sprints`, selected: pathname === `${base}/sprints` }]
       : []),
-    ...(features.epics
-      ? levels.map((level, i) => ({
-          order: 40 + i / 10,
-          label: levelPlural(level),
-          icon: <AccountTreeIcon fontSize="small" />,
-          to: `${base}/levels/${level.id}`,
-          selected: pathname.startsWith(`${base}/levels/${level.id}`),
-        }))
+    // One entry for every level of container, whatever the project's levels are called. It stays
+    // marked on a container's page and on a level's "No {level}".
+    ...(features.epics && levels.length > 0
+      ? [
+          {
+            order: 40,
+            label: t("shell.nav.containers"),
+            icon: <AccountTreeIcon fontSize="small" />,
+            to: `${base}/containers`,
+            selected: pathname.startsWith(`${base}/containers`) || pathname.startsWith(`${base}/levels/`),
+          },
+        ]
       : []),
     ...(features.dependencies
       ? [{ order: 45, label: t("shell.nav.dependencies"), icon: <HubIcon fontSize="small" />, to: `${base}/dependencies`, selected: pathname === `${base}/dependencies`, hideOnPhone: true }]

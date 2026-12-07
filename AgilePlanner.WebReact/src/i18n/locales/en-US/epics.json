@@ -1,6 +1,14 @@
 {
   "intro": "Create {{levels}} and put work in them on the planning page.",
   "none": "No {{levels}} yet - create one on the planning page.",
+  "containers": {
+    "title": "Containers",
+    "one": "container",
+    "other": "containers",
+    "type": "Type",
+    "allTypes": "All",
+    "noContainer": "No container"
+  },
   "levelNotFound": "That level couldn't be found. It may have been removed from the card hierarchy.",
   "search": "Search {{levels}}…",
   "status": {
