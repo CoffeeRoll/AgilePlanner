@@ -283,8 +283,12 @@ public class PlanningTests(AuthenticatedApi api)
             await Expect(noEpic).ToHaveCountAsync(0);
 
             // By hand rather than with DragToAsync, which waits for its target before the drag
-            // starts, and this target appears only once it has.
-            var row = await Bucket(page, epic.Title).GetByText(feature.Title).BoundingBoxAsync();
+            // starts, and this target appears only once it has. Hovering first waits for the row to
+            // take the press: the bucket opens over 200ms with its rows clipped, and a press before
+            // then lands on the bucket around the row and drags nothing.
+            var title = Bucket(page, epic.Title).GetByText(feature.Title);
+            await title.HoverAsync();
+            var row = await title.BoundingBoxAsync();
             await page.Mouse.MoveAsync(row!.X + 10, row.Y + row.Height / 2);
             await page.Mouse.DownAsync();
             await page.Mouse.MoveAsync(row.X + 10, row.Y + row.Height / 2 + 20, new() { Steps = 4 });
