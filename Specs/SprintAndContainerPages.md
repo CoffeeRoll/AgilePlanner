@@ -1,8 +1,8 @@
 # Sprint and container pages: a job each
 
-> **Status:** Design - not built. Revisits "creation stays on the planning page" in
-> `SprintsPage.md` and `EpicsPage.md`, and the Containers page in `PlanningLayouts.md` section 3.
-> `Teams.md` builds on this spec; nothing here needs teams.
+> **Status:** Design - not built, decisions S1-S8 confirmed on 2026-12-08. Revisits "creation
+> stays on the planning page" in `SprintsPage.md` and `EpicsPage.md`, and the Containers page in
+> `PlanningLayouts.md` section 3. `Teams.md` builds on this spec; nothing here needs teams.
 
 The Sprints and Containers pages list things that are made and changed somewhere else. This spec
 gives each page one job the planning page does badly:
@@ -308,9 +308,10 @@ Phases 1 to 3 are small. Phase 4 is the largest, and 5 and 6 build on it.
 
 ## Decisions
 
-Each decision lists its options, with the recommended one first.
+All eight were confirmed as recommended, on 2026-12-08. The sections above describe the
+confirmed choice.
 
-| # | Decision | Options | Recommended |
+| # | Decision | Options | Confirmed |
 | --- | --- | --- | --- |
 | S1 | Which pages open as a table | (a) All four browse pages. (b) Sprints and Containers only | **(a)**. They share the hook, and one rule is easier to explain than two |
 | S2 | Creating sprints | (a) One at a time, and several at once. (b) One at a time | **(a)**. Teams that run a fixed cadence set up a quarter at once |

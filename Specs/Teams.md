@@ -1,7 +1,7 @@
 # Teams: focused areas in one project
 
-> **Status:** Design - not built. Optional per project; a project that leaves it off sees no
-> change. Builds on `SprintAndContainerPages.md`.
+> **Status:** Design - not built, decisions T1-T8 confirmed on 2026-12-08. Optional per project;
+> a project that leaves it off sees no change. Builds on `SprintAndContainerPages.md`.
 
 This spec is for a project worked by several teams. It covers:
 
@@ -48,7 +48,7 @@ be a project.
   them.
 - **The two combine.** A program can hold projects, and some of those projects can have teams.
 
-Teams are recommended for the second case, rather than stretching programs to cover it.
+This spec builds teams for the second case, rather than stretching programs to cover it.
 
 ## What the code does today
 
@@ -271,7 +271,7 @@ Three ways to handle that (decision T4):
 - **(b)** Count everything, as today, and say so in the column header: "5/6 across teams".
 - **(c)** WIP limits per team.
 
-(b) is recommended for the first version:
+The first version takes (b):
 
 - **A limit is a project rule today.** Under (b) it stays one.
 - **A team that wants its own limits already has a way.** Its sprint's own board (`Board.SprintId`)
@@ -365,16 +365,17 @@ for a new assignment. The errors are coded:
 
 ## Decisions
 
-Each decision lists its options, with the recommended one first.
+All eight were confirmed on 2026-12-08: T6 as written below, and the rest as recommended. The
+sections above describe the confirmed choice.
 
-| # | Decision | Options | Recommended |
+| # | Decision | Options | Confirmed |
 | --- | --- | --- | --- |
 | T1 | The member page's name | (a) Rename "Team" to "People", and use "team" for this. (b) Keep "Team", and call this "Squads" or "Groups" | **(a)**. "Team" is the word people use for this |
 | T2 | Who puts people on teams | (a) Admins, and members can join or leave themselves. (b) Project admins only | **(a)**. A team grants nothing, so it needs no gatekeeper |
 | T3 | Planning a card into another team's sprint | (a) Fill a missing team, never overwrite one, and flag the rest. (b) Always take the sprint's team. (c) Refuse | **(a)**. No surprise writes, and nothing is lost |
 | T4 | WIP limits on a board showing several teams | (a) Count only what is shown. (b) Count everything and say so. (c) Limits per team | **(b)** for the first version. A sprint's own board covers per-team limits |
 | T5 | Remember the chip's choice | (a) Per project, in the browser. (b) Always open on "My teams" | **(a)**. Someone who wants everything should not ask every time |
-| T6 | Where work with no team shows | (a) Always on the planning page, whatever the chip says; never on a board narrowed to a team; under "My teams" everywhere else. (b) Under "My teams" everywhere. (c) Only under "All teams" or "No team" | **(a)**, decided on 2026-12-08. New work starts with no team and is given one while planning, so it must not vanish there. A team's board shows that team's work |
+| T6 | Where work with no team shows | (a) Always on the planning page, whatever the chip says; never on a board narrowed to a team; under "My teams" everywhere else. (b) Under "My teams" everywhere. (c) Only under "All teams" or "No team" | **(a)**. New work starts with no team and is given one while planning, so it must not vanish there. A team's board shows that team's work |
 | T7 | Removing a team that is in use | (a) Archive it; delete only a team nothing points at. (b) Delete it, clearing its sprints and cards | **(a)**. Past sprints and reports keep their labels |
 | T8 | Teams per card | (a) One. (b) Several | **(a)**. "Whose is this" has one answer. Shared work has no team, or sits in a container that spans teams |
 
