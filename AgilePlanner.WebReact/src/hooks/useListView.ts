@@ -14,6 +14,14 @@ export type ViewMode = "cards" | "table";
 export const shownView = (isPhone: boolean, chosen: ViewMode): ViewMode => (isPhone ? "cards" : chosen);
 
 /**
+ * The view a stored preference asks for. A browse page opens as a table unless someone chose
+ * cards (Specs/SprintAndContainerPages.md S1): a table shows more rows to the screen, and it is
+ * the view a desktop is most often asked to scan. So an absent key, a blocked store and a value
+ * left over from an older build all land on the table rather than on undefined.
+ */
+export const storedView = (stored: string | null): ViewMode => (stored === "cards" ? "cards" : "table");
+
+/**
  * The list/grid toggle, remembered per page.
  *
  * Shared by `SprintsPage`, `ContainersPage`, `RequirementsPage` and `TestPlansPage`
@@ -33,9 +41,7 @@ export function useListView(page: Parameters<typeof prefKeys.listView>[0]) {
   const key = prefKeys.listView(page);
   const isPhone = useIsPhone();
 
-  // Anything other than "table" reads as "cards", so an absent key, a blocked store and a value
-  // left over from an older build all land on the default rather than on undefined.
-  const [chosen, setChosen] = useState<ViewMode>(() => (readPref(key) === "table" ? "table" : "cards"));
+  const [chosen, setChosen] = useState<ViewMode>(() => storedView(readPref(key)));
 
   const setViewMode = (next: ViewMode) => {
     setChosen(next);
