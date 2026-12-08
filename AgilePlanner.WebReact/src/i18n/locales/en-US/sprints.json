@@ -17,6 +17,18 @@
     "creating": "Creating…",
     "failed": "Could not create the sprint."
   },
+  "plan": {
+    "menu": "More ways to create sprints",
+    "item": "Plan several…",
+    "title": "Plan sprints",
+    "start": "First start",
+    "length": "Length",
+    "count": "How many",
+    "preview": "Sprints to create",
+    "create_one": "Create {{count}} sprint",
+    "create_other": "Create {{count}} sprints",
+    "failed": "Could not create the sprints."
+  },
   "search": "Search sprints…",
   "status": {
     "label": "Status",

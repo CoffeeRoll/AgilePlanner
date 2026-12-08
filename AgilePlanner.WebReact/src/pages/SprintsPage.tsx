@@ -4,8 +4,10 @@ import { useNavigate, useParams } from "react-router-dom";
 import {
   Box,
   Button,
+  ButtonGroup,
   IconButton,
   LinearProgress,
+  Menu,
   MenuItem,
   Paper,
   Stack,
@@ -22,11 +24,13 @@ import {
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import { useGetProjectQuery, useGetSprintsQuery } from "../store/api";
 import { isProjectAdmin } from "../permissions";
 import NewSprintDialog from "../components/NewSprintDialog";
+import PlanSprintsDialog from "../components/PlanSprintsDialog";
 import { useIsPhone } from "../hooks/useIsPhone";
 import { SprintStatus, type SprintDto } from "../types";
 import type { Measure } from "../reports";
@@ -82,7 +86,13 @@ export default function SprintsPage() {
   const [descending, setDescending] = useState(true);
   const { view, setViewMode, choosable } = useListView("sprints");
   const isPhone = useIsPhone();
-  const [creating, setCreating] = useState(false);
+  // Which way of creating is open: one sprint, or several back to back.
+  const [creating, setCreating] = useState<"one" | "several" | null>(null);
+  const [createMenu, setCreateMenu] = useState<HTMLElement | null>(null);
+  const chooseCreate = (how: "one" | "several") => {
+    setCreateMenu(null);
+    setCreating(how);
+  };
 
   const chooseSort = (key: SprintSortKey) => {
     setSort(key);
@@ -147,17 +157,28 @@ export default function SprintsPage() {
               project with sprints off has boards, which stay on the planning page. */}
           {isProjectAdmin(project) && project.enableSprints &&
             (isPhone ? (
-              <IconButton color="primary" aria-label={t("sprints.new.button")} onClick={() => setCreating(true)}>
+              // A phone has room for one button here, so both ways are in its menu.
+              <IconButton color="primary" aria-label={t("sprints.new.button")} onClick={(e) => setCreateMenu(e.currentTarget)}>
                 <AddIcon />
               </IconButton>
             ) : (
-              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>
-                {t("sprints.new.button")}
-              </Button>
+              <ButtonGroup variant="contained">
+                <Button startIcon={<AddIcon />} onClick={() => chooseCreate("one")}>
+                  {t("sprints.new.button")}
+                </Button>
+                <Button size="small" aria-label={t("sprints.plan.menu")} onClick={(e) => setCreateMenu(e.currentTarget)}>
+                  <ArrowDropDownIcon />
+                </Button>
+              </ButtonGroup>
             ))}
+          <Menu anchorEl={createMenu} open={createMenu != null} onClose={() => setCreateMenu(null)}>
+            {isPhone && <MenuItem onClick={() => chooseCreate("one")}>{t("sprints.new.button")}</MenuItem>}
+            <MenuItem onClick={() => chooseCreate("several")}>{t("sprints.plan.item")}</MenuItem>
+          </Menu>
         </Stack>
       </TitleRow>
-      {creating && <NewSprintDialog projectId={projectId} sprints={sprints} onClose={() => setCreating(false)} />}
+      {creating === "one" && <NewSprintDialog projectId={projectId} sprints={sprints} onClose={() => setCreating(null)} />}
+      {creating === "several" && <PlanSprintsDialog projectId={projectId} sprints={sprints} onClose={() => setCreating(null)} />}
       <Typography
         variant="body2"
         sx={{

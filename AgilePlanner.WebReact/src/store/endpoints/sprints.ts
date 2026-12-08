@@ -25,6 +25,11 @@ export const sprintsApi = api.injectEndpoints({
       query: (body) => ({ url: "sprints", method: "POST", body }),
       invalidatesTags: ["Sprints"],
     }),
+    // Several sprints in one project, all created or none (Specs/SprintAndContainerPages.md).
+    createSprints: build.mutation<SprintDto[], CreateSprintDto[]>({
+      query: (body) => ({ url: "sprints/batch", method: "POST", body }),
+      invalidatesTags: ["Sprints"],
+    }),
     updateSprint: build.mutation<SprintDto, { id: number; body: UpdateSprintDto }>({
       query: ({ id, body }) => ({ url: `sprints/${id}`, method: "PUT", body }),
       invalidatesTags: ["Sprints"],
@@ -45,6 +50,7 @@ export const {
   useGetSprintsQuery,
   useGetSprintQuery,
   useCreateSprintMutation,
+  useCreateSprintsMutation,
   useUpdateSprintMutation,
   useActivateSprintMutation,
   useCompleteSprintMutation,

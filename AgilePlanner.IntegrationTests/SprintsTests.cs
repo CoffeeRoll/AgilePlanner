@@ -197,6 +197,45 @@ public class SprintsTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// "Plan several..." lays out a run of sprints after the last one, each as long as it was, shows
+    /// them before creating them, and creates them all at once.
+    /// </summary>
+    [Fact]
+    public async Task SeveralSprintsArePlannedBackToBack()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var series = $"Run {Seed.Unique()}";
+        var today = DateTime.UtcNow.Date;
+        await _seed.SprintAsync(project, $"{series} 3", today.AddDays(-13), today);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(SeveralSprintsArePlannedBackToBack), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/sprints");
+            await page.GetByRole(AriaRole.Button, new() { Name = "More ways to create sprints" }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Plan several" }).ClickAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Plan sprints" });
+            await Expect(dialog.GetByLabel("First start")).ToHaveValueAsync(today.AddDays(1).ToString("yyyy-MM-dd"));
+            await Expect(dialog.GetByRole(AriaRole.Combobox, new() { Name = "Length" })).ToHaveTextAsync("2 weeks");
+            await dialog.GetByRole(AriaRole.Combobox, new() { Name = "How many" }).ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = "3", Exact = true }).ClickAsync();
+
+            var preview = dialog.GetByRole(AriaRole.List, new() { Name = "Sprints to create" });
+            await Expect(preview.GetByRole(AriaRole.Listitem)).ToHaveCountAsync(3);
+            await Expect(preview).ToContainTextAsync($"{series} 4");
+            await Expect(preview).ToContainTextAsync($"{series} 6");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Create 3 sprints" }).ClickAsync();
+
+            await Expect(dialog).ToHaveCountAsync(0);
+            foreach (var n in new[] { 4, 5, 6 })
+            {
+                await Expect(Row(page, $"{series} {n}")).ToContainTextAsync("Planned");
+            }
+        });
+    }
+
+    /// <summary>
     /// Creating sprints is a project admin's, on this page as on the planning page and the server.
     /// A member sees the sprints and no way to make one.
     /// </summary>
