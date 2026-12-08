@@ -1,7 +1,22 @@
 {
   "title": "Sprints",
-  "intro": "Time-boxed batches of work. Create sprints and plan work into them on the planning page.",
-  "none": "No sprints yet - create one on the planning page.",
+  "intro": "Time-boxed batches of work. Plan work into them on the planning page.",
+  "none": "No sprints yet.",
+  "new": {
+    "button": "New sprint",
+    "title": "New sprint",
+    "defaultName": "Sprint {{n}}",
+    "lengthWeeks_one": "{{count}} week",
+    "lengthWeeks_other": "{{count}} weeks",
+    "lengthDays_one": "{{count}} day",
+    "lengthDays_other": "{{count}} days",
+    "datesTogether": "Give both dates, or leave both empty for a sprint without dates.",
+    "overlaps": "These dates overlap another sprint:",
+    "overlap": "{{name}}, {{start}} – {{end}}",
+    "create": "Create",
+    "creating": "Creating…",
+    "failed": "Could not create the sprint."
+  },
   "search": "Search sprints…",
   "status": {
     "label": "Status",

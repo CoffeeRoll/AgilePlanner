@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import {
   Box,
   Button,
+  IconButton,
   LinearProgress,
   MenuItem,
   Paper,
@@ -20,9 +21,13 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import { useGetProjectQuery, useGetSprintsQuery } from "../store/api";
+import { canEditProject } from "../permissions";
+import NewSprintDialog from "../components/NewSprintDialog";
+import { useIsPhone } from "../hooks/useIsPhone";
 import { SprintStatus, type SprintDto } from "../types";
 import type { Measure } from "../reports";
 import MeasureToggle from "../components/MeasureToggle";
@@ -76,6 +81,8 @@ export default function SprintsPage() {
   const [sort, setSort] = useState<SprintSortKey>("start");
   const [descending, setDescending] = useState(true);
   const { view, setViewMode, choosable } = useListView("sprints");
+  const isPhone = useIsPhone();
+  const [creating, setCreating] = useState(false);
 
   const chooseSort = (key: SprintSortKey) => {
     setSort(key);
@@ -134,8 +141,22 @@ export default function SprintsPage() {
   return (
     <Box sx={{ maxWidth: 1100 }}>
       <TitleRow title={t("sprints.title")}>
-        <MeasureToggle value={measure} onChange={setMeasure} />
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
+          <MeasureToggle value={measure} onChange={setMeasure} />
+          {/* A project with sprints off has boards, which stay on the planning page. */}
+          {canEditProject(project) && project.enableSprints &&
+            (isPhone ? (
+              <IconButton color="primary" aria-label={t("sprints.new.button")} onClick={() => setCreating(true)}>
+                <AddIcon />
+              </IconButton>
+            ) : (
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>
+                {t("sprints.new.button")}
+              </Button>
+            ))}
+        </Stack>
       </TitleRow>
+      {creating && <NewSprintDialog projectId={projectId} sprints={sprints} onClose={() => setCreating(false)} />}
       <Typography
         variant="body2"
         sx={{

@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.Playwright;
@@ -152,5 +153,44 @@ public class SprintsTests(AuthenticatedApi api)
 
         Assert.Equal((int)Seed.SprintStatus.Completed, (await _seed.GetSprintAsync(sprint.Id)).Status);
         Assert.Null((await _seed.GetCardAsync(open.Id)).SprintId);
+    }
+
+    /// <summary>
+    /// "New sprint" offers the next sprint in the series: the next name, from the day after the last
+    /// one ends, as long as it was. Dates over the last one's are flagged, and do not stop it.
+    /// </summary>
+    [Fact]
+    public async Task ANewSprintFollowsTheLastOne()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var series = $"Run {Seed.Unique()}";
+        // Fourteen days ending tomorrow, so the next sprint is offered from the day after.
+        var today = DateTime.UtcNow.Date;
+        var last = await _seed.SprintAsync(project, $"{series} 7", today.AddDays(-13), today.AddDays(1));
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ANewSprintFollowsTheLastOne), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/sprints");
+            await page.GetByRole(AriaRole.Button, new() { Name = "New sprint", Exact = true }).ClickAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "New sprint" });
+            var start = dialog.GetByLabel("Start date");
+            await Expect(dialog.GetByLabel("Name")).ToHaveValueAsync($"{series} 8");
+            await Expect(start).ToHaveValueAsync(today.AddDays(2).ToString("yyyy-MM-dd"));
+            await Expect(dialog.GetByLabel("End date")).ToHaveValueAsync(today.AddDays(16).ToString("yyyy-MM-dd"));
+            await Expect(dialog).ToContainTextAsync("2 weeks");
+
+            await start.FillAsync(today.ToString("yyyy-MM-dd"));
+            await Expect(dialog).ToContainTextAsync("These dates overlap another sprint:");
+            await Expect(dialog).ToContainTextAsync(last.Name);
+
+            await start.FillAsync(today.AddDays(2).ToString("yyyy-MM-dd"));
+            await Expect(dialog).Not.ToContainTextAsync("overlap");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Create", Exact = true }).ClickAsync();
+
+            await Expect(dialog).ToHaveCountAsync(0);
+            await Expect(Row(page, $"{series} 8")).ToContainTextAsync("Planned");
+        });
     }
 }
