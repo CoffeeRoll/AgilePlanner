@@ -317,12 +317,17 @@ Dragging moves one container. Moving twenty features is a job for the level page
 whose table gets row selection and a "Move to..." action with a container picker. The picker
 applies the same `canParent` filter as the card editor's Parent picker.
 
-## 3. A browse page for every level
+## 3. One page for every level
 
-### One page, a route per level
+### One page, narrowed by level
 
-The Epics page and its detail page become the pages for any level. Each level the project's types
-use gets its own entry in the project navigation, with the level's plural name.
+Revised on 2026-12-06 (decisions P4 and P5). Each level first had a page and a navigation entry
+of its own, which filled the menu with entries that shared one icon. They are now one Containers
+page.
+
+The Epics page and its detail page become the pages for any level. The project navigation has one
+"Containers" entry, a page listing the containers on every level the project's types use. A type
+filter narrows the list to one level.
 
 ```
 Project nav (a project using Feature and Epic types)
@@ -330,50 +335,58 @@ Project nav (a project using Feature and Epic types)
   Planning
   Board
   Sprints
-  Features        -> /projects/{id}/levels/{featureLevelId}
-  Epics           -> /projects/{id}/levels/{epicLevelId}
+  Containers      -> /projects/{id}/containers                     every level
+                     /projects/{id}/containers?level={featureLevelId}  Type: Features
   Timeline
   ...
 ```
 
 ```mermaid
 graph LR
-    N1["Nav: Features"] --> H1["Level page<br/>/levels/{featureId}"]
-    N2["Nav: Epics"] --> H2["Level page<br/>/levels/{epicId}"]
-    H1 -->|open| D["Container page<br/>/containers/{cardId}"]
-    H2 -->|open| D
-    H1 -->|"No Feature"| U1["/levels/{featureId}/none"]
+    N["Nav: Containers"] --> H["Containers page<br/>/containers"]
+    H -->|"Type: Features"| H1["/containers?level={featureId}"]
+    H -->|open| D["Container page<br/>/containers/{cardId}"]
+    H1 -->|open| D
+    H -->|"No Feature"| U1["/levels/{featureId}/none"]
     D -->|"breadcrumb: Epic"| D2["Container page<br/>(its parent)"]
-    O1["/epics"] -.->|redirect| H2
+    O1["/epics"] -.->|redirect| H2["/containers?level={epicId}"]
     O2["/epics/{cardId}"] -.->|redirect| D
+    O3["/levels/{levelId}"] -.->|redirect| H1
 ```
 
 - **Routes:**
-  - `/projects/{id}/levels/{levelId}` is a level's page.
+  - `/projects/{id}/containers` lists every container, and `?level={levelId}` narrows it to one
+    level. A project whose types use one level gets that level without the parameter, and no
+    type filter.
   - `/projects/{id}/levels/{levelId}/none` is the work and containers in no container of that
     level.
   - `/projects/{id}/containers/{cardId}` is one container.
   - The URLs use the level's id, since a level can be renamed.
-  - The old `/epics`, `/epics/none` and `/epics/{id}` routes redirect, so bookmarks and links keep
-    working (decision P5).
-- **Navigation:** one entry per container level that the project's types use, from the lowest
-  level up. The entries sit where "Epics" is today and use the same icon. The project's "Epics"
-  feature switch gates them all, and is relabeled "Containers" (decision P4).
+  - The old `/epics`, `/epics/none` and `/epics/{id}` routes redirect, and so does each level's
+    own page from before, `/levels/{levelId}`, so bookmarks and links keep working (decision P5).
+- **Navigation:** one "Containers" entry, where "Epics" was, with the same icon. It stays marked
+  on a container's page and on a "No {level}" page. The project's "Containers" feature switch
+  gates it (decision P4).
 - **Plural names:** a level gains a `PluralName` (and `PluralNameKey` for the seeded ones:
   "Features", "Epics", "Program Epics"). System admins edit it next to the name in Settings, Card
-  hierarchy. Nav entries and headings use it (decision P6).
+  hierarchy. The type filter uses it (decision P6).
 
-### The level page
+### Every level, and one level
 
-The page keeps the Epics page's search, filters, cards/table switch and health summary, scoped to
-one level. Two things are added because a level has a level above it:
+The page keeps the Epics page's search, filters, cards/table switch and health summary.
+
+With every level shown, the table has a Type column and each card names its level. Every level
+with something in its "No {level}" bucket gets a row of its own at the end.
+
+Once the type filter picks one level, the page is that level's. It shows its own "No {level}" row,
+and two things that need the level above:
 
 ```
 +----------------------------------------------------------------------------------------------+
-| Features                                                          [Cards | Table]            |
+| Containers                                                        [Cards | Table]            |
 | 12 open - 3 overdue - 2 not in an Epic                                                       |
 |                                                                                              |
-| [ Search features...        ]  Status: [Open v]  Epic: [Any v]  [ ] Overdue  Sort: [Due v]   |
+| [ Search features... ]  Type: [Features v]  Status: [Open v]  Epic: [Any v]  Sort: [Due v]   |
 |                                                                                              |
 | [ ] Ref      Title              Epic         State        Progress        Due        Points   |
 | [x] AGP-20   Login              Accounts     In progress  ======--  3/5   Dec 12     13       |
@@ -391,8 +404,12 @@ one level. Two things are added because a level has a level above it:
   "None" and each container on that level.
 - **Row selection and "Move to..."**, in the table view, for moving many containers at once.
   "Move to" offers containers that `canParent` allows, and "No Epic".
-- **Creation stays on the planning page**, as `EpicsPage.md` decided. The page links to the
-  planning page with the Breakdown layout for "New Feature".
+  - With every level shown, the picks may be on different levels. They are offered only the
+    containers above them all, and the way out only when the project has a level above them all,
+    named "No container" since they leave containers on different levels.
+  - Picks with nowhere to go, such as an epic with a feature in a project without program epics,
+    leave "Move to..." disabled.
+- **Creation stays on the planning page**, as `EpicsPage.md` decided, which the menu reaches.
 
 ### The container page
 
@@ -495,8 +512,8 @@ choice.
 | P1 | Who owns a layout? | (a) Personal only. (b) Personal, plus layouts a project admin shares with the project. (c) Every layout is the project's, editable by its members | **(b)**. A team refinement session can open the same columns, and personal layouts stay personal |
 | P2 | Where does a personal layout apply? | (a) In every project. (b) In the project it was made in | **(a)**. Layouts name levels, not projects. Columns a project cannot show become a placeholder, so the layout keeps its shape |
 | P3 | How many columns? | (a) 2 to 3, as today. (b) 1 to 3 | **(b)**. One wide Breakdown column is useful on a laptop, and nothing is lost by allowing it |
-| P4 | Navigation for levels | (a) One entry per level used, with the plural name. (b) One "Containers" entry with level tabs on the page | **(a)**. Features are as easy to find as epics, the entry count is bounded by the levels (three by default), and a project that only uses epics sees no change |
-| P5 | URLs | (a) New `/levels/{levelId}` and `/containers/{cardId}`, old routes redirect. (b) Keep `/epics` and add `?level=` | **(a)**. A feature at `/epics/42` would read wrong in every shared link |
+| P4 | Navigation for levels | (a) One entry per level used, with the plural name. (b) One "Containers" entry with level tabs on the page | **(a)**. Features are as easy to find as epics, the entry count is bounded by the levels (three by default), and a project that only uses epics sees no change. Revised on 2026-12-06 to **(b)**, with a type filter in place of tabs: an entry per level filled the menu with entries that shared one icon |
+| P5 | URLs | (a) New `/levels/{levelId}` and `/containers/{cardId}`, old routes redirect. (b) Keep `/epics` and add `?level=` | **(a)**. A feature at `/epics/42` would read wrong in every shared link. Revised on 2026-12-06 with P4: the list is `/containers`, with `?level={levelId}` for one level, and `/levels/{levelId}` redirects there. `/levels/{levelId}/none` stays |
 | P6 | Plural level names | (a) Add `PluralName`, editable. (b) Use the singular everywhere ("Feature", "Epic") | **(a)**. Headings and nav read "Features" and "Epics", as the app does today for epics |
 | P7 | Dragging a container's bar on the timeline | (a) Moves the container only, as today. (b) Moves its children by the same number of days | **(a)** for now. Moving children rewrites many cards' dates in one drag; it can come later as an explicit "Move with work" action |
 | P8 | What the "No {level}" bucket lists | (a) Containers only, with an "Include work" toggle. (b) Containers and work | **(a)**. Unparented work is already the backlog column. The toggle was removed on 2026-12-05: turned on, it repeated most of the backlog |

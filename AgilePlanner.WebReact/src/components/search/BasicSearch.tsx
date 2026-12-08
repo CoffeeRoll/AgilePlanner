@@ -16,6 +16,8 @@ import { useSearchPages } from "../../hooks/useSearchPages";
 import type { SearchColumn } from "../../searchColumns";
 import ExportTasksDialog from "../transfer/ExportTasksDialog";
 import SearchResults from "./SearchResults";
+import { PhoneFilters } from "../FilterBar";
+import { useIsPhone } from "../../hooks/useIsPhone";
 
 const PAGE = 50;
 
@@ -38,6 +40,7 @@ interface Props {
  */
 export default function BasicSearch({ initialTerm, onOpen }: Props) {
   const { t } = useTranslation();
+  const isPhone = useIsPhone();
   const [term, setTerm] = useState(initialTerm);
   const [projectId, setProjectId] = useState("");
   const [type, setType] = useState("");
@@ -109,59 +112,76 @@ export default function BasicSearch({ initialTerm, onOpen }: Props) {
     }
   };
 
+  const termField = (
+    <TextField
+      autoFocus
+      fullWidth
+      placeholder={t("search.placeholder")}
+      value={term}
+      onChange={(e) => setTerm(e.target.value)}
+      slotProps={{
+        input: {
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon />
+            </InputAdornment>
+          ),
+        },
+      }}
+    />
+  );
+  const filters = (
+    <>
+      <TextField select size="small" label={t("search.filter.project")} value={projectId} onChange={(e) => setProjectId(e.target.value)} sx={{ minWidth: 180 }}>
+        <MenuItem value="">{t("search.filter.allProjects")}</MenuItem>
+        {projects.map((p) => (
+          <MenuItem key={p.id} value={String(p.id)}>
+            {p.key} · {p.name}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField select size="small" label={t("search.filter.type")} value={type} onChange={(e) => setType(e.target.value)} sx={{ minWidth: 140 }}>
+        <MenuItem value="">{t("search.filter.anyType")}</MenuItem>
+        {typeOptions.map((option) => (
+          <MenuItem key={option.type} value={String(option.type)}>
+            {seededName(option.name, option.nameKey)}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField size="small" label={t("search.filter.state")} placeholder={t("search.filter.statePlaceholder")} value={state} onChange={(e) => setState(e.target.value)} sx={{ width: 150 }} />
+      <TextField size="small" label={t("search.filter.tag")} value={tag} onChange={(e) => setTag(e.target.value)} sx={{ width: 150 }} />
+      <Autocomplete
+        size="small"
+        sx={{ minWidth: 200 }}
+        options={users}
+        value={assignee}
+        onChange={(_, v) => setAssignee(v)}
+        inputValue={assigneeSearch}
+        onInputChange={(_, v) => setAssigneeSearch(v)}
+        getOptionLabel={userLabel}
+        isOptionEqualToValue={(o, v) => o.id === v.id}
+        renderInput={(p) => <TextField {...p} label={t("search.filter.assignee")} />}
+      />
+    </>
+  );
+  // Narrowed by a filter that a phone has tucked away.
+  const filtered = projectId !== "" || type !== "" || state !== "" || tag !== "" || assignee != null;
+
   return (
     <>
       <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-        <Stack spacing={1.5}>
-          <TextField
-            autoFocus
-            fullWidth
-            placeholder={t("search.placeholder")}
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon />
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-          <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
-            <TextField select size="small" label={t("search.filter.project")} value={projectId} onChange={(e) => setProjectId(e.target.value)} sx={{ minWidth: 180 }}>
-              <MenuItem value="">{t("search.filter.allProjects")}</MenuItem>
-              {projects.map((p) => (
-                <MenuItem key={p.id} value={String(p.id)}>
-                  {p.key} · {p.name}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField select size="small" label={t("search.filter.type")} value={type} onChange={(e) => setType(e.target.value)} sx={{ minWidth: 140 }}>
-              <MenuItem value="">{t("search.filter.anyType")}</MenuItem>
-              {typeOptions.map((option) => (
-                <MenuItem key={option.type} value={String(option.type)}>
-                  {seededName(option.name, option.nameKey)}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField size="small" label={t("search.filter.state")} placeholder={t("search.filter.statePlaceholder")} value={state} onChange={(e) => setState(e.target.value)} sx={{ width: 150 }} />
-            <TextField size="small" label={t("search.filter.tag")} value={tag} onChange={(e) => setTag(e.target.value)} sx={{ width: 150 }} />
-            <Autocomplete
-              size="small"
-              sx={{ minWidth: 200 }}
-              options={users}
-              value={assignee}
-              onChange={(_, v) => setAssignee(v)}
-              inputValue={assigneeSearch}
-              onInputChange={(_, v) => setAssigneeSearch(v)}
-              getOptionLabel={userLabel}
-              isOptionEqualToValue={(o, v) => o.id === v.id}
-              renderInput={(p) => <TextField {...p} label={t("search.filter.assignee")} />}
-            />
+        {isPhone ? (
+          <PhoneFilters primary={termField} active={filtered}>
+            {filters}
+          </PhoneFilters>
+        ) : (
+          <Stack spacing={1.5}>
+            {termField}
+            <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+              {filters}
+            </Stack>
           </Stack>
-        </Stack>
+        )}
       </Paper>
 
       <SearchResults

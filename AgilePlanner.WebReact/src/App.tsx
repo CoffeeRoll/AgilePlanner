@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
 import AppLayout from "./components/AppLayout";
 import NotOnPhone from "./components/NotOnPhone";
+import { DEPENDENCY_GRAPH_ON_PHONES } from "./phonePages";
 import { pluginRoutes } from "./plugin-registry";
 
 // Every page is its own chunk: the initial load ships only the shell + the visited page,
@@ -16,9 +17,10 @@ const ArchivePage = lazy(() => import("./pages/ArchivePage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const SprintsPage = lazy(() => import("./pages/SprintsPage"));
 const SprintDetailPage = lazy(() => import("./pages/SprintDetailPage"));
-const LevelPage = lazy(() => import("./pages/LevelPage"));
+const ContainersPage = lazy(() => import("./pages/ContainersPage"));
 const ContainerPage = lazy(() => import("./pages/ContainerPage"));
 const LegacyEpicsRedirect = lazy(() => import("./pages/LegacyEpicsRedirect"));
+const LegacyLevelRedirect = lazy(() => import("./pages/LegacyLevelRedirect"));
 const RequirementsPage = lazy(() => import("./pages/RequirementsPage"));
 const RequirementEditorPage = lazy(() => import("./pages/RequirementEditorPage"));
 const TestPlansPage = lazy(() => import("./pages/TestPlansPage"));
@@ -56,10 +58,11 @@ export default function App() {
             <Route path="/projects/:projectId/settings" element={<NotOnPhone><ProjectSettingsPage /></NotOnPhone>} />
             <Route path="/projects/:projectId/sprints" element={<SprintsPage />} />
             <Route path="/projects/:projectId/sprints/:sprintId" element={<SprintDetailPage />} />
-            {/* A page per level of the card hierarchy, by the level's id since a level can be
-                renamed; "none" is what sits in no container on it. The Epics page's routes
-                redirect here. */}
-            <Route path="/projects/:projectId/levels/:levelId" element={<LevelPage />} />
+            {/* Every container on one page, narrowed to a level by ?level= with the level's id,
+                since a level can be renamed. A level's "none" is what sits in no container on it.
+                The Epics page's and the old per-level pages' routes redirect here. */}
+            <Route path="/projects/:projectId/containers" element={<ContainersPage />} />
+            <Route path="/projects/:projectId/levels/:levelId" element={<LegacyLevelRedirect />} />
             <Route path="/projects/:projectId/levels/:levelId/none" element={<ContainerPage />} />
             <Route path="/projects/:projectId/containers/:cardId" element={<ContainerPage />} />
             <Route path="/projects/:projectId/epics" element={<LegacyEpicsRedirect />} />
@@ -81,11 +84,15 @@ export default function App() {
               />
             ))}
             {/* One timeline editor for both kinds of project; /gantt is the legacy alias. Phones do
-                not get the timelines, the dependency page, settings or the archive
-                (Specs/MobileLayout.md D12): NotOnPhone shows them a note instead. */}
+                not get the timelines, settings or the archive (Specs/MobileLayout.md D12):
+                NotOnPhone shows them a note instead. Nor do they get the dependency page, unless
+                DEPENDENCY_GRAPH_ON_PHONES is turned on. */}
             <Route path="/projects/:projectId/gantt" element={<NotOnPhone><TimelinePage /></NotOnPhone>} />
             <Route path="/projects/:projectId/timeline" element={<NotOnPhone><TimelinePage /></NotOnPhone>} />
-            <Route path="/projects/:projectId/dependencies" element={<NotOnPhone><DependenciesPage /></NotOnPhone>} />
+            <Route
+              path="/projects/:projectId/dependencies"
+              element={DEPENDENCY_GRAPH_ON_PHONES ? <DependenciesPage /> : <NotOnPhone><DependenciesPage /></NotOnPhone>}
+            />
             <Route path="/projects/:projectId/dashboard" element={<ProgramDashboardPage />} />
             <Route path="/projects/:projectId/archive" element={<NotOnPhone><ArchivePage /></NotOnPhone>} />
             <Route path="/projects/:projectId/reports" element={<ReportsPage />} />

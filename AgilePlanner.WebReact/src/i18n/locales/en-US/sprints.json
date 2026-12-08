@@ -1,7 +1,6 @@
 {
   "title": "Sprints",
   "intro": "Time-boxed batches of work. Create sprints and plan work into them on the planning page.",
-  "planWork": "Plan work",
   "none": "No sprints yet - create one on the planning page.",
   "search": "Search sprints…",
   "status": {

@@ -16,7 +16,7 @@ export const shownView = (isPhone: boolean, chosen: ViewMode): ViewMode => (isPh
 /**
  * The list/grid toggle, remembered per page.
  *
- * Shared by `SprintsPage`, `LevelPage`, `RequirementsPage` and `TestPlansPage`
+ * Shared by `SprintsPage`, `ContainersPage`, `RequirementsPage` and `TestPlansPage`
  * (Specs/CodeQualityReview.md C3, D1). Four copies of six lines is not expensive to maintain, but
  * it is four separate places for a storage bug to live, and the copy that gets fixed need not be
  * the copy that broke.

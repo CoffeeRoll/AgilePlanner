@@ -24,6 +24,7 @@
     "board": "Board",
     "planning": "Planning",
     "sprints": "Sprints",
+    "containers": "Containers",
     "dependencies": "Dependencies",
     "requirements": "Requirements",
     "testPlans": "Test plans",

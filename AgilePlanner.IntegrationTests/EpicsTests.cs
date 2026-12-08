@@ -5,8 +5,9 @@ using static Microsoft.Playwright.Assertions;
 namespace AgilePlanner.IntegrationTests;
 
 /// <summary>
-/// The Epics page, which lists a project's epics with their progress, and an epic's own page. The
-/// old /epics routes lead to the Epic level's page and the container page.
+/// The Containers page, which lists a project's epics, features and other containers with their
+/// progress, and a container's own page. The old /epics routes lead to the Containers page showing
+/// the Epic level, and to the container page.
 /// </summary>
 [Collection(nameof(AuthenticatedApiCollection))]
 public class EpicsTests(AuthenticatedApi api)
@@ -65,11 +66,40 @@ public class EpicsTests(AuthenticatedApi api)
     }
 
     /// <summary>
-    /// Features have a page of their own in the navigation, where several are picked and moved
-    /// into an epic together.
+    /// Every level is on the one page, each row saying which it is, and the type filter narrows it
+    /// to one level. The level stays in the address, so a reload keeps it.
     /// </summary>
     [Fact]
-    public async Task FeaturesPickedOnTheirPageMoveIntoAnEpicTogether()
+    public async Task EveryLevelIsListedTogetherAndNarrowedByType()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var epic = await _seed.EpicAsync(project, $"Epic {Seed.Unique()}");
+        var feature = await _seed.CardAsync(project, $"Feature {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Feature);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(EveryLevelIsListedTogetherAndNarrowedByType), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}");
+            await page.GetByRole(AriaRole.Navigation).GetByRole(AriaRole.Link, new() { Name = "Containers", Exact = true }).ClickAsync();
+            var main = page.GetByRole(AriaRole.Main);
+            await Expect(main.GetByRole(AriaRole.Heading, new() { Name = "Containers", Exact = true })).ToBeVisibleAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Table view", Exact = true }).ClickAsync();
+            await Expect(Row(page, epic.Title)).ToContainTextAsync("Epic");
+            await Expect(Row(page, feature.Title)).ToContainTextAsync("Feature");
+
+            await ChooseTypeAsync(page, "Epics");
+            await Expect(Row(page, feature.Title)).ToHaveCountAsync(0);
+            await page.ReloadAsync();
+            await Expect(Row(page, epic.Title)).ToHaveCountAsync(1);
+            await Expect(Row(page, feature.Title)).ToHaveCountAsync(0);
+        });
+    }
+
+    /// <summary>
+    /// Features picked on the Containers page move into an epic together.
+    /// </summary>
+    [Fact]
+    public async Task FeaturesPickedTogetherMoveIntoAnEpic()
     {
         var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
         var epic = await _seed.EpicAsync(project, $"Epic {Seed.Unique()}");
@@ -77,13 +107,13 @@ public class EpicsTests(AuthenticatedApi api)
         var second = await _seed.CardAsync(project, $"Feature {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Feature);
         var browser = await api.BrowserAsync();
 
-        await browser.RunAsync(nameof(FeaturesPickedOnTheirPageMoveIntoAnEpicTogether), async page =>
+        await browser.RunAsync(nameof(FeaturesPickedTogetherMoveIntoAnEpic), async page =>
         {
-            await page.GotoAsync($"/projects/{project.Id}");
-            await page.GetByRole(AriaRole.Navigation).GetByRole(AriaRole.Link, new() { Name = "Features", Exact = true }).ClickAsync();
+            await page.GotoAsync($"/projects/{project.Id}/containers");
             var main = page.GetByRole(AriaRole.Main);
-            await Expect(main.GetByRole(AriaRole.Heading, new() { Name = "Features", Exact = true })).ToBeVisibleAsync();
             await page.GetByRole(AriaRole.Button, new() { Name = "Table view", Exact = true }).ClickAsync();
+            // One level shows the column for the level above, where the move shows.
+            await ChooseTypeAsync(page, "Features");
 
             await main.GetByRole(AriaRole.Checkbox, new() { Name = $"Select {first.Title}", Exact = true }).CheckAsync();
             await main.GetByRole(AriaRole.Checkbox, new() { Name = $"Select {second.Title}", Exact = true }).CheckAsync();
@@ -96,6 +126,32 @@ public class EpicsTests(AuthenticatedApi api)
 
         Assert.Equal(epic.Id, (await _seed.GetCardAsync(first.Id)).ParentId);
         Assert.Equal(epic.Id, (await _seed.GetCardAsync(second.Id)).ParentId);
+    }
+
+    /// <summary>
+    /// An epic picked with a feature has nothing in the project above both, so there is nowhere to
+    /// move them, rather than an empty menu.
+    /// </summary>
+    [Fact]
+    public async Task PicksFromTwoLevelsWithNothingAboveBothCannotMove()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var epic = await _seed.EpicAsync(project, $"Epic {Seed.Unique()}");
+        var feature = await _seed.CardAsync(project, $"Feature {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Feature);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(PicksFromTwoLevelsWithNothingAboveBothCannotMove), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/containers");
+            var main = page.GetByRole(AriaRole.Main);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Table view", Exact = true }).ClickAsync();
+            var move = main.GetByRole(AriaRole.Button, new() { Name = "Move to\u2026", Exact = true });
+
+            await main.GetByRole(AriaRole.Checkbox, new() { Name = $"Select {feature.Title}", Exact = true }).CheckAsync();
+            await Expect(move).ToBeEnabledAsync();
+            await main.GetByRole(AriaRole.Checkbox, new() { Name = $"Select {epic.Title}", Exact = true }).CheckAsync();
+            await Expect(move).ToBeDisabledAsync();
+        });
     }
 
     /// <summary>
@@ -121,5 +177,12 @@ public class EpicsTests(AuthenticatedApi api)
             await Expect(main.GetByText(outside.Title)).ToBeVisibleAsync();
             await Expect(main.GetByText(inside.Title)).ToHaveCountAsync(0);
         });
+    }
+
+    private static async Task ChooseTypeAsync(IPage page, string type)
+    {
+        await page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Combobox, new() { Name = "Type" }).ClickAsync();
+        await page.GetByRole(AriaRole.Option, new() { Name = type, Exact = true }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Listbox)).ToBeHiddenAsync();
     }
 }

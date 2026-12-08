@@ -55,6 +55,7 @@ import { useListView } from "../hooks/useListView";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 import { apiErrorMessage } from "../apiError";
 import ResponsiveDialog from "../components/ResponsiveDialog";
+import FilterBar from "../components/FilterBar";
 
 type SortKey = PlanSortKey;
 
@@ -207,22 +208,19 @@ export default function TestPlansPage() {
       ) : (
         <>
           {/* Filter / sort bar */}
-          <Stack
-            direction="row"
+          <FilterBar
+            active={statusFilter !== "" || lastRunFilter !== "all"}
             spacing={1.5}
-            useFlexGap
-            sx={{
-              flexWrap: "wrap",
-              alignItems: "center",
-              mb: 1.5
-            }}>
-            <TextField
-              size="small"
-              placeholder={t("testPlans.search")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              sx={{ minWidth: 220, flex: 1 }}
-            />
+            sx={{ flexWrap: "wrap", alignItems: "center", mb: 1.5 }}
+            primary={
+              <TextField
+                size="small"
+                placeholder={t("testPlans.search")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                sx={{ minWidth: 220, flex: 1 }}
+              />
+            }>
             <TextField select size="small" label={t("testPlans.filter.status")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} sx={{ minWidth: 150 }}>
               <MenuItem value="">{t("testPlans.filter.anyStatus")}</MenuItem>
               {PLAN_STATUSES.map((s) => (
@@ -271,7 +269,7 @@ export default function TestPlansPage() {
                 </ToggleButton>
               </ToggleButtonGroup>
             )}
-          </Stack>
+          </FilterBar>
 
           {/* Health strip - clickable quick-filters. */}
           <Stack

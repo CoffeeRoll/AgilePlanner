@@ -34,6 +34,7 @@ import {
   type WorkItemGroupKey,
   type WorkItemSortKey,
 } from "../workItemBrowse";
+import FilterBar from "./FilterBar";
 
 /**
  * A filterable, groupable list of work items - the contents of a sprint or of an epic.
@@ -115,21 +116,18 @@ export default function WorkItemBrowser({
 
   return (
     <Box>
-      <Stack
-        direction="row"
-        spacing={1}
-        useFlexGap
-        sx={{
-          flexWrap: "wrap",
-          mb: 1.5
-        }}>
-        <TextField
-          size="small"
-          placeholder={t("cards.browser.search")}
-          value={filter.search}
-          onChange={(e) => set("q", e.target.value, e.target.value === "")}
-          sx={{ minWidth: 180, flexGrow: 1 }}
-        />
+      <FilterBar
+        active={filter.state !== "" || filter.assignee !== "" || filter.type !== ""}
+        sx={{ flexWrap: "wrap", mb: 1.5 }}
+        primary={
+          <TextField
+            size="small"
+            placeholder={t("cards.browser.search")}
+            value={filter.search}
+            onChange={(e) => set("q", e.target.value, e.target.value === "")}
+            sx={{ minWidth: 180, flexGrow: 1 }}
+          />
+        }>
         <TextField
           select
           size="small"
@@ -205,7 +203,7 @@ export default function WorkItemBrowser({
           <MenuItem value="points">{t("cards.browser.sortBy.points")}</MenuItem>
           <MenuItem value="assignee">{t("cards.browser.sortBy.assignee")}</MenuItem>
         </TextField>
-      </Stack>
+      </FilterBar>
 
       {shown.length === 0 ? (
         // "Nothing here" would be a lie: there IS work, just none matching. Say which and offer out.

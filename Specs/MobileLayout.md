@@ -129,8 +129,8 @@ Worth stating because it changes the size of the job:
 - **The shell is already responsive.** `AppLayout` swaps a permanent drawer for a temporary one
   below `md`, has the hamburger, and hides the brand wordmark below `sm`. Navigation on a phone
   is largely done.
-- **Four kinds of browse page already have a card view.** Sprints, the level pages (one per
-  container level, which replaced the Epics page), Requirements and Test plans. They share
+- **Four kinds of browse page already have a card view.** Sprints, Containers (which replaced
+  the Epics page, and later the page per level), Requirements and Test plans. They share
   `useListView`, which owns the mode and its persistence, so the phone rule in D3 has one home.
   The shared component is designed in [DataView](DataView.md).
 - **The planning page already has a phone layout.** Below `md` it shows one column of the
@@ -319,7 +319,7 @@ version of what the editor's fields already do. It shows on phones only (D11). A
 specifies the same item for desktops; when that is built it reuses this one rather than adding a
 second.
 
-Containers already have a non-drag move: `LevelPage`'s selection menu has "Move to" a new parent.
+Containers already have a non-drag move: `ContainersPage`'s selection menu has "Move to" a new parent.
 The card menu's version should call the same move, not a second one.
 
 On the planning page "Move to..." first offered only what the layout's columns showed, as a drop
@@ -520,6 +520,15 @@ How they leave:
 - **The addresses stay.** A link or a bookmark opened on a phone shows `NotOnPhone`'s note, that
   the page needs a bigger screen, with a link to the project or the dashboard. The page is not
   rendered, so its chunk is not loaded.
+- **The dependency graph's shortcuts go too.** Added on 2026-12-07, when they were found still
+  on phones. Besides its menu entry, the graph opens from:
+  - the planning page's sprint and container headers, with a button and the problem counts;
+  - a sprint's page and a container's page;
+  - a card's "Show in graph".
+
+  Each of these goes through `DependencyGraphGate`, which leaves it out on a phone. One switch,
+  `DEPENDENCY_GRAPH_ON_PHONES` in `phonePages.ts`, decides for all of them, and for the menu entry
+  and the page's address as well. Bringing the graph back to phones is that one change.
 - **Programs** have no planning page, so opening one went to its timeline. On a phone it goes to
   the program's dashboard (`programHome`), and the dashboard and reports drop their Timeline
   button.
@@ -540,6 +549,40 @@ Two smaller cuts in the same pass:
   editing buttons it is the board picker and the lane toggle.
 
 D11 holds: every one of these is on a phone only, either way up (D1).
+
+### D13. A list's filters tuck away
+
+Decided on 2026-12-06, after using the phone layouts. A list page's row of search, filters, sort
+and view switch wrapped to three or four rows on a phone, so the list started below the fold, and
+most of those controls are rarely touched.
+
+On a phone a list keeps one control in view, with an arrow to its right that opens the rest in a
+row below it. They start closed. While closed, a dot on the arrow says that one of them is
+narrowing the list, so a short list is never a mystery. The sort is not counted: it changes the
+order, not what is shown.
+
+| Page | In view | Behind the arrow |
+| --- | --- | --- |
+| Containers, Sprints, Requirements, Test plans | The search field | Type, status, contents, the level above, coverage, last run, sort |
+| A sprint's and a container's work (`WorkItemBrowser`) | The search field | State, assignee, type, grouping, sort |
+| Search | The search field | Project, type, state, tag, assignee |
+| Planning | The layout picker, and Save, Save as and Discard when the layout has changed | Hide completed, sort |
+
+`FilterBar` is the shared piece. On a desktop it is the row each page had, with the page's own
+spacing, so the desktop is unchanged (D11). The search page and the planning page lay their
+controls out differently on a desktop, so they keep that layout and use the phone half alone
+(`PhoneFilters`). The board's header is already one row on a phone (D12) and is left alone.
+
+### D14. A title keeps its toggle beside it
+
+Decided on 2026-12-06, with D13. On a desktop the Sprints, Containers and Reports pages have the
+Points/Tasks toggle on the title's row. On a phone it wrapped below, because a "Plan work" button
+shared the row (since removed) or, on the reports, the export button and the sprint picker did.
+
+On a phone the toggle stays on the title's row, and the title gives way before the row wraps, cut
+short with an ellipsis (`TitleRow`). There is room for it: the longest title, "Containers", and the
+toggle fit a phone 320px wide. The reports make the room by showing the export as an icon, and by
+giving the sprint picker a row of its own below. On a desktop each header is as it was (D11).
 
 ## Approach: centralize, do not sprinkle
 
@@ -637,8 +680,13 @@ that are real assertions rather than screenshots. A third context is the same ph
 - Capture end to end: the floating button, a title, and a card in the backlog carrying
   `needs-triage`.
 - "Move to..." moves a card, using taps, and on the planning page reaches a feature from any layout.
+- A list keeps its search in view and opens its other filters with the arrow, which carries a dot
+  while a tucked filter narrows the list (D13).
+- The Sprints, Containers and Reports titles keep the Points/Tasks toggle on their row, 320px wide
+  (D14).
 - The sign-in page fits a small phone's visible screen without scrolling.
-- The pages of D12 show their note, and the menu and the board leave out what D12 takes away.
+- The pages of D12 show their note, and the menu, the board and every way into the dependency
+  graph leave out what D12 takes away.
 - The board's tabs bring a column on screen, and follow a swipe.
 - On its side a phone is a phone still: the pages fit it, so does the sign-in page, the board has
   its tabs and no editing, and a D12 page shows its note. A desktop window made short, and a phone

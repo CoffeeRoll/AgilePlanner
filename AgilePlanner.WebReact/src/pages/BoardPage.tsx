@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type UIEve
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { ON_ITS_SIDE, PHONE_TOP_BAR, useIsPhone } from "../hooks/useIsPhone";
 import { dragSource } from "../pointerDrag";
-import { Link as RouterLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -639,12 +639,6 @@ export default function BoardPage() {
                 {allLanesCollapsed ? <UnfoldMoreIcon fontSize="small" /> : <UnfoldLessIcon fontSize="small" />}
               </IconButton>
             </Tooltip>
-          )}
-          {/* A phone reaches planning from the menu, and keeps the header to one row. */}
-          {!isPhone && (
-            <Button size="small" component={RouterLink} to={`/projects/${projectId}`}>
-              {usesSprints ? t("board.backlogSprints") : t("board.backlogBoards")}
-            </Button>
           )}
           {editsBoard && (
             <>

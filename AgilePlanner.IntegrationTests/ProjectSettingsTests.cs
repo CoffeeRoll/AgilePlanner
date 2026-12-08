@@ -65,12 +65,12 @@ public class ProjectSettingsTests(AuthenticatedApi api)
         {
             var main = await OpenTabAsync(page, project, "Features");
             var navigation = page.GetByRole(AriaRole.Navigation);
-            await Expect(navigation.GetByRole(AriaRole.Link, new() { Name = "Epics", Exact = true })).ToBeVisibleAsync();
+            await Expect(navigation.GetByRole(AriaRole.Link, new() { Name = "Containers", Exact = true })).ToBeVisibleAsync();
 
             await main.GetByRole(AriaRole.Switch, new() { Name = "Containers" }).ClickAsync();
             await Button(main, "Save features").ClickAsync();
 
-            await Expect(navigation.GetByRole(AriaRole.Link, new() { Name = "Epics", Exact = true })).ToHaveCountAsync(0);
+            await Expect(navigation.GetByRole(AriaRole.Link, new() { Name = "Containers", Exact = true })).ToHaveCountAsync(0);
         });
 
         Assert.False((await _seed.GetProjectAsync(project.Id)).EnableEpics);

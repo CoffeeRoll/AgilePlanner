@@ -5,8 +5,9 @@ import { useProjectLevels } from "../projectLevels";
 
 /**
  * The routes the Epics page had, kept so bookmarks and shared links still land
- * (Specs/PlanningLayouts.md, P5). `/epics` and `/epics/none` go to the top level the project uses,
- * the one its epics were on; `/epics/{id}` goes to that container.
+ * (Specs/PlanningLayouts.md, P5). `/epics` goes to the Containers page showing the top level the
+ * project uses, the one its epics were on, and `/epics/none` to that level's "No {level}";
+ * `/epics/{id}` goes to that container.
  */
 export default function LegacyEpicsRedirect() {
   const { projectId, epicId } = useParams();
@@ -17,5 +18,10 @@ export default function LegacyEpicsRedirect() {
   if (isLoading) return <Typography sx={{ color: "text.secondary" }}>{t("common.loading")}</Typography>;
   const top = levels.at(-1);
   if (!top) return <Navigate to={`/projects/${projectId}`} replace />;
-  return <Navigate to={`/projects/${projectId}/levels/${top.id}${epicId === "none" ? "/none" : ""}`} replace />;
+  return (
+    <Navigate
+      to={epicId === "none" ? `/projects/${projectId}/levels/${top.id}/none` : `/projects/${projectId}/containers?level=${top.id}`}
+      replace
+    />
+  );
 }

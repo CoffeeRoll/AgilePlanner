@@ -3,8 +3,8 @@ import { offeredTypes } from "./quickAdd";
 import { ProjectType, type CardDto, type CardTypeDefinitionDto, type HierarchyLevelDto } from "./types";
 
 /**
- * The container levels a project's types use, lowest first: the levels it has a page and a
- * navigation entry for (Specs/PlanningLayouts.md, "A browse page for every level"). A level no
+ * The container levels a project's types use, lowest first: the levels its Containers page lists
+ * and offers in its type filter (Specs/PlanningLayouts.md, "One page for every level"). A level no
  * type the project offers sits on is left out, so a project that only uses epics sees Epics alone.
  */
 export function containerLevelsOf(

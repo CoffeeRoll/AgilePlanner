@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
-import { Link as RouterLink, Navigate, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -20,14 +20,12 @@ import {
   useTheme,
   Typography,
 } from "@mui/material";
-import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
 import {
   useActivateSprintMutation,
   useAssignCardParentMutation,
   useAssignCardSprintMutation,
   useCompleteSprintMutation,
   useCreateSprintMutation,
-  useGetBoardsByProjectQuery,
   useGetCardLevelsQuery,
   useGetCardTypesQuery,
   useGetProjectCardsQuery,
@@ -62,7 +60,6 @@ import ManageLayoutsDialog from "../components/planning/ManageLayoutsDialog";
 import { ProjectRole, ProjectType, SprintStatus, type CardDto, type PlanningLayoutDto, type SprintDto } from "../types";
 import { projectTypeLabel } from "../labels";
 import { projectFeatures } from "../features";
-import { projectBoard, projectBoardPath } from "../boards";
 import { canEditProject } from "../permissions";
 import { prefKeys } from "../prefs";
 import { CARD_SORTS, isCardSort, type CardSort } from "../cardSort";
@@ -70,6 +67,7 @@ import { BACKLOG, offeredTypes, type Destination } from "../quickAdd";
 import { levelPlural, seededName } from "../labels";
 import { parentTargets, sprintTargets, type MoveGroup } from "../moveTargets";
 import { useIsPhone } from "../hooks/useIsPhone";
+import { PhoneFilters } from "../components/FilterBar";
 import { programHome } from "../phonePages";
 import { useTranslation } from "react-i18next";
 import AddIcon from "@mui/icons-material/Add";
@@ -93,7 +91,6 @@ export default function ProjectDetailPage() {
   const { t } = useTranslation();
   const { data: project } = useGetProjectQuery(projectId);
   const { data: sprints = [] } = useGetSprintsQuery(projectId);
-  const { data: boards = [] } = useGetBoardsByProjectQuery(projectId);
 
   const [assignCardSprint] = useAssignCardSprintMutation();
   const [assignCardParent] = useAssignCardParentMutation();
@@ -106,7 +103,6 @@ export default function ProjectDetailPage() {
   // A "board" on a non-sprint project is a dateless sprint, so both modes plan into sprints -
   // only the labels and the date fields differ.
   const usesSprints = features.sprints;
-  const primaryBoard = projectBoard(boards);
   // Both modes plan into (non-completed) sprints; boards are just dateless sprints.
   const planningSprints = sprints.filter((s) => s.status !== SprintStatus.Completed);
 
@@ -593,6 +589,90 @@ export default function ProjectDetailPage() {
     }
   };
 
+  // The toolbar's pieces. A phone keeps the layout in view and tucks the rest behind an arrow
+  // (Specs/MobileLayout.md D13); a desktop has them in one row, as it always had.
+  const hideCompletedSwitch = (
+    <FormControlLabel
+      control={<Switch size="small" checked={hideCompleted} onChange={(_, v) => setHideCompleted(v)} />}
+      label={t("planning.hideCompleted")}
+      sx={{ mr: 0 }}
+    />
+  );
+  const sortField = (
+    <TextField
+      select
+      size="small"
+      label={t("planning.sort.label")}
+      value={sort}
+      onChange={(e) => setSort(e.target.value as CardSort)}
+      sx={{ minWidth: 130 }}
+      helperText={sort === "default" ? undefined : t("planning.sort.paused")}
+      slotProps={{ formHelperText: { sx: { mx: 0, mt: 0.25, whiteSpace: "nowrap" } } }}
+    >
+      {CARD_SORTS.map((s) => (
+        <MenuItem key={s.value} value={s.value}>
+          {t(s.labelKey)}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+  const layoutControls = (
+    <>
+      <LayoutMenu
+        choices={layouts}
+        currentKey={layout.key}
+        changed={changed}
+        onChoose={chooseLayout}
+        actions={(close) => [
+          <MenuItem
+            key="saveAs"
+            onClick={() => {
+              close();
+              setSavingAs(true);
+            }}
+          >
+            {t("planning.layouts.saveAs")}
+          </MenuItem>,
+          savedLayouts.length > 0 && (
+            <MenuItem
+              key="manage"
+              onClick={() => {
+                close();
+                setManaging(true);
+              }}
+            >
+              {t("planning.layouts.manage.open")}
+            </MenuItem>
+          ),
+        ]}
+      />
+      {changed && (
+        <>
+          {canSave && saved && (
+            <Button
+              size="small"
+              variant="contained"
+              onClick={() =>
+                updateLayout({ id: saved.id, body: { columns: columnDtos(columns) } })
+                  .unwrap()
+                  .then(discardChanges)
+                  .catch(fail)
+              }
+            >
+              {t("common.save")}
+            </Button>
+          )}
+          <Button size="small" onClick={() => setSavingAs(true)}>
+            {t("planning.layouts.saveAs")}
+          </Button>
+          <Button size="small" onClick={discardChanges}>
+            {t("planning.layouts.discard")}
+          </Button>
+        </>
+      )}
+    </>
+  );
+
   return (
     <Box>
       <Stack
@@ -610,105 +690,19 @@ export default function ProjectDetailPage() {
           <Typography variant="h4">{project.name}</Typography>
           <Chip label={projectTypeLabel(project.type)} />
         </Stack>
-        {/* On a phone the controls wrap below the title, and a wrapped Stack spaces them with left
-            margins: the rows touched and the second row started indented. There they are a
-            two-column grid instead, level with the title, 40px tall like the sort field, with gaps
-            between the rows (Specs/MobileLayout.md D7). The switch steps back over its own 7px
-            padding so its track lines up too, and sits in 40px of its own, so the sort field's
-            "paused" line below it does not pull it off the field's middle. From sm up it is the
-            row it was (D11). */}
-        <Stack
-          direction="row"
-          spacing={{ xs: 0, sm: 1 }}
-          sx={{
-            alignItems: { xs: "start", sm: "center" },
-            flexWrap: "wrap",
-            display: { xs: "grid", sm: "flex" },
-            gridTemplateColumns: "1fr 1fr",
-            gap: { xs: 1, sm: 0 },
-            width: { xs: "100%", sm: "auto" },
-            "& > .MuiButton-root": { minHeight: { xs: 40, sm: "auto" } },
-            "& > .MuiFormControlLabel-root": { ml: { xs: "-7px", sm: 0 }, minHeight: { xs: 40, sm: "auto" } },
-          }}>
-          <FormControlLabel
-            control={<Switch size="small" checked={hideCompleted} onChange={(_, v) => setHideCompleted(v)} />}
-            label={t("planning.hideCompleted")}
-            sx={{ mr: 0 }}
-          />
-          <TextField
-            select
-            size="small"
-            label={t("planning.sort.label")}
-            value={sort}
-            onChange={(e) => setSort(e.target.value as CardSort)}
-            sx={{ minWidth: 130 }}
-            helperText={sort === "default" ? undefined : t("planning.sort.paused")}
-            slotProps={{ formHelperText: { sx: { mx: 0, mt: 0.25, whiteSpace: "nowrap" } } }}
-          >
-            {CARD_SORTS.map((s) => (
-              <MenuItem key={s.value} value={s.value}>
-                {t(s.labelKey)}
-              </MenuItem>
-            ))}
-          </TextField>
-          <LayoutMenu
-            choices={layouts}
-            currentKey={layout.key}
-            changed={changed}
-            onChoose={chooseLayout}
-            actions={(close) => [
-              <MenuItem
-                key="saveAs"
-                onClick={() => {
-                  close();
-                  setSavingAs(true);
-                }}
-              >
-                {t("planning.layouts.saveAs")}
-              </MenuItem>,
-              savedLayouts.length > 0 && (
-                <MenuItem
-                  key="manage"
-                  onClick={() => {
-                    close();
-                    setManaging(true);
-                  }}
-                >
-                  {t("planning.layouts.manage.open")}
-                </MenuItem>
-              ),
-            ]}
-          />
-          {changed && (
-            <>
-              {canSave && saved && (
-                <Button
-                  size="small"
-                  variant="contained"
-                  onClick={() =>
-                    updateLayout({ id: saved.id, body: { columns: columnDtos(columns) } })
-                      .unwrap()
-                      .then(discardChanges)
-                      .catch(fail)
-                  }
-                >
-                  {t("common.save")}
-                </Button>
-              )}
-              <Button size="small" onClick={() => setSavingAs(true)}>
-                {t("planning.layouts.saveAs")}
-              </Button>
-              <Button size="small" onClick={discardChanges}>
-                {t("planning.layouts.discard")}
-              </Button>
-            </>
-          )}
-          {primaryBoard && (
-            <Button variant="contained" startIcon={<ViewKanbanIcon />} component={RouterLink} to={projectBoardPath(primaryBoard.projectId)}>
-              {t("planning.openBoard")}
-            </Button>
-          )}
-        </Stack>
+        {isPhone ? (
+          <PhoneFilters primary={layoutControls} active={!hideCompleted || sort !== "default"} sx={{ width: "100%" }}>
+            {hideCompletedSwitch}
+            {sortField}
+          </PhoneFilters>
+        ) : (
+          // The switch's label sits flush, without MUI's -11px.
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", "& > .MuiFormControlLabel-root": { ml: 0 } }}>
+            {hideCompletedSwitch}
+            {sortField}
+            {layoutControls}
+          </Stack>
+        )}
       </Stack>
 
       {error && (

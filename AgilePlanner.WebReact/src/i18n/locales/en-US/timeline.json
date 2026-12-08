@@ -7,7 +7,6 @@
     "default": "Default",
     "startDate": "Start date"
   },
-  "planWork": "Plan work",
   "intro": "Gantt-style planning: drag a bar to move it, drag its edges to change the start or due date, click it to open the item. Milestones live on the pinned lane below the dates.",
   "loose": "Not in an epic",
   "empty": "Nothing to plan yet - create epics and tasks first.",

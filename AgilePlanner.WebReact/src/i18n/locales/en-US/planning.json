@@ -59,7 +59,6 @@
     "priority": "Priority",
     "dueDate": "Due date"
   },
-  "openBoard": "Open board",
   "addBacklogItem": "Add a backlog item",
   "collapseAll": "Collapse all",
   "expandAll": "Expand all",

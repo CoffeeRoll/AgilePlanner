@@ -6,7 +6,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import HubIcon from "@mui/icons-material/Hub";
 import { dependenciesPath } from "../dependencies/scope";
-import { projectFeatures } from "../features";
+import { DependencyGraphGate } from "../components/dependencies/DependencyShortcuts";
 import {
   useAssignCardParentMutation,
   useGetCardLevelsQuery,
@@ -69,7 +69,7 @@ export default function ContainerPage() {
     onOpen: setSelected,
     onError: (e) => setError(apiErrorMessage(e)),
     // "Move to..." on a phone: any container of the project the card may go in, or out of the one
-    // holding it, the move LevelPage's "Move to" makes.
+    // holding it, the move ContainersPage's "Move to" makes.
     move: {
       targets: (card) => {
         const levelAt = (rank: number) => hierarchyLevels.find((l) => l.rank === rank);
@@ -113,7 +113,7 @@ export default function ContainerPage() {
     const l = hierarchyLevels.find((x) => x.rank === rank);
     return l ? seededName(l.name, l.nameKey) : "";
   };
-  const backToBrowse = level ? `/projects/${projectId}/levels/${level.id}` : `/projects/${projectId}`;
+  const backToBrowse = level ? `/projects/${projectId}/containers?level=${level.id}` : `/projects/${projectId}`;
   const backLabel = level ? names.levels : t("epics.detail.toPlanning");
 
   if (epicsLoading || cardsLoading) return (
@@ -245,7 +245,7 @@ export default function ContainerPage() {
         </Box>
         {epic && (
           <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
-            {projectFeatures(project).dependencies && (
+            <DependencyGraphGate projectId={projectId}>
               <Button
                 size="small"
                 startIcon={<HubIcon fontSize="small" />}
@@ -254,7 +254,7 @@ export default function ContainerPage() {
               >
                 {t("dependencies.openPage")}
               </Button>
-            )}
+            </DependencyGraphGate>
             <Button size="small" startIcon={<OpenInNewIcon fontSize="small" />} onClick={() => setSelected(epic)}>
               {t("epics.detail.openCard")}
             </Button>

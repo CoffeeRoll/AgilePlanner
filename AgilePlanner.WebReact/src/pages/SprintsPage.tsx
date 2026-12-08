@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   Box,
   Button,
@@ -20,13 +20,13 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import ListAltIcon from "@mui/icons-material/ListAlt";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import { useGetProjectQuery, useGetSprintsQuery } from "../store/api";
 import { SprintStatus, type SprintDto } from "../types";
 import type { Measure } from "../reports";
 import MeasureToggle from "../components/MeasureToggle";
+import TitleRow from "../components/TitleRow";
 import SprintStatusChip from "../components/SprintStatusChip";
 import {
   defaultDescending,
@@ -44,6 +44,7 @@ import { useListView } from "../hooks/useListView";
 import { formatDate } from "../format";
 import { parseDay } from "../components/timeline/dates";
 import { i18n } from "../i18n";
+import FilterBar from "../components/FilterBar";
 
 
 const fmtDate = (d?: string | null) => (d ? formatDate(parseDay(d)) : null);
@@ -132,25 +133,9 @@ export default function SprintsPage() {
 
   return (
     <Box sx={{ maxWidth: 1100 }}>
-      <Stack
-        direction="row"
-        sx={{
-          justifyContent: "space-between",
-          alignItems: "center",
-          mb: 1,
-          flexWrap: "wrap",
-          gap: 1
-        }}>
-        <Typography variant="h4">{t("sprints.title")}</Typography>
-        <Stack direction="row" spacing={1.5} sx={{
-          alignItems: "center"
-        }}>
-          <MeasureToggle value={measure} onChange={setMeasure} />
-          <Button startIcon={<ListAltIcon />} component={RouterLink} to={`/projects/${projectId}`}>
-            {t("sprints.planWork")}
-          </Button>
-        </Stack>
-      </Stack>
+      <TitleRow title={t("sprints.title")}>
+        <MeasureToggle value={measure} onChange={setMeasure} />
+      </TitleRow>
       <Typography
         variant="body2"
         sx={{
@@ -170,22 +155,17 @@ export default function SprintsPage() {
         }}>{t("sprints.none")}</Typography>
       ) : (
         <>
-          <Stack
-            direction="row"
-            spacing={1}
-            useFlexGap
-            sx={{
-              flexWrap: "wrap",
-              mb: 1.5,
-              alignItems: "center"
-            }}>
-            <TextField
-              size="small"
-              placeholder={t("sprints.search")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              sx={{ minWidth: 200, flexGrow: 1 }}
-            />
+          <FilterBar
+            active={status !== "live"}
+            primary={
+              <TextField
+                size="small"
+                placeholder={t("sprints.search")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                sx={{ minWidth: 200, flexGrow: 1 }}
+              />
+            }>
             <TextField
               select
               size="small"
@@ -235,7 +215,7 @@ export default function SprintsPage() {
                 </ToggleButton>
               </ToggleButtonGroup>
             )}
-          </Stack>
+          </FilterBar>
 
           {/* Health strip - clickable quick-filters. */}
           <Stack

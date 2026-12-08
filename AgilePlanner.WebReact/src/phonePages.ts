@@ -6,6 +6,15 @@
  * page. A browser's "desktop site" makes the viewport wide enough to bring them back.
  */
 
+/**
+ * Whether phones get the dependency graph, the one switch for all of it. Off, as D12 decided: on a
+ * phone the menu entry, the planning page's shortcuts and problem counts, the "Show dependencies"
+ * buttons on a sprint's and a container's page and the card's "Show in graph" are all left out
+ * (`DependencyGraphGate`), and the page's address shows the note. On, every one of them comes back,
+ * with the desktop page as it is.
+ */
+export const DEPENDENCY_GRAPH_ON_PHONES = false;
+
 /** A menu entry or a route that may be left off a phone. */
 export interface PhoneHideable {
   /** Left off a phone. Absent means shown on every screen. */

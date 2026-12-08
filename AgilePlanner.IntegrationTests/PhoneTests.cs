@@ -52,7 +52,7 @@ public class PhoneTests(AuthenticatedApi api)
         "/projects/{project}/board",
         "/projects/{project}/sprints",
         "/projects/{project}/sprints/{sprint}",
-        "/projects/{project}/epics",
+        "/projects/{project}/containers",
         "/projects/{project}/epics/{epic}",
         "/projects/{project}/requirements",
         "/projects/{project}/testplans",
@@ -168,6 +168,50 @@ public class PhoneTests(AuthenticatedApi api)
     }
 
     /// <summary>
+    /// A phone gets no way into the dependency graph (Specs/MobileLayout.md D12), though the
+    /// project has the graph on and a sprint has a problem to count. The planning page has no
+    /// "Show dependencies" and no problem count, a sprint's and a container's page have no
+    /// "Show dependencies", and a card's page has no "Show in graph".
+    /// </summary>
+    [Fact]
+    public async Task APhoneHasNoWayIntoTheDependencyGraph()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var now = await _seed.ActiveSprintAsync(project, $"Now {Seed.Unique()}");
+        var today = DateTime.UtcNow.Date;
+        var next = await _seed.SprintAsync(project, $"Next {Seed.Unique()}", today.AddDays(14), today.AddDays(28));
+        var waiting = await _seed.CardAsync(project, $"Checkout page {Seed.Unique()}", c => c.SprintId = now.Id);
+        var later = await _seed.CardAsync(project, $"Fraud check {Seed.Unique()}", c => c.SprintId = next.Id);
+        await _seed.SendAsync<CardLinkDto>(HttpMethod.Post, "/api/v1/cardlinks",
+            new CreateCardLinkDto { SourceCardId = later.Id, TargetCardId = waiting.Id, LinkTypeId = 1 });
+        var epic = await _seed.EpicAsync(project, $"Checkout {Seed.Unique()}", waiting);
+
+        await RunOnPhoneAsync(nameof(APhoneHasNoWayIntoTheDependencyGraph), async page =>
+        {
+            var main = page.GetByRole(AriaRole.Main);
+            var showDependencies = main.GetByRole(AriaRole.Link, new() { Name = "Show dependencies" });
+
+            await page.GotoAsync($"/projects/{project.Id}");
+            await main.GetByRole(AriaRole.Tab, new() { Name = "Sprints", Exact = true }).TapAsync();
+            await Expect(main.GetByText(now.Name).First).ToBeVisibleAsync();
+            await Expect(showDependencies).ToHaveCountAsync(0);
+            await Expect(main.GetByRole(AriaRole.Link, new() { Name = "1 dependency problem in this sprint" })).ToHaveCountAsync(0);
+
+            await page.GotoAsync($"/projects/{project.Id}/sprints/{now.Id}");
+            await Expect(main.GetByText(waiting.Title).First).ToBeVisibleAsync();
+            await Expect(showDependencies).ToHaveCountAsync(0);
+
+            await page.GotoAsync($"/projects/{project.Id}/epics/{epic.Id}");
+            await Expect(main.GetByText(waiting.Title).First).ToBeVisibleAsync();
+            await Expect(showDependencies).ToHaveCountAsync(0);
+
+            await page.GotoAsync($"/cards/{Ref(waiting)}");
+            await Expect(main.GetByText(later.Title).First).ToBeVisibleAsync();
+            await Expect(main.GetByRole(AriaRole.Button, new() { Name = "Show in graph" })).ToHaveCountAsync(0);
+        });
+    }
+
+    /// <summary>
     /// Opening a program on a phone lands on its dashboard, since phones do not get its timeline.
     /// </summary>
     [Fact]
@@ -256,6 +300,67 @@ public class PhoneTests(AuthenticatedApi api)
             await Expect(main.GetByRole(AriaRole.Button, new() { Name = "Column", Exact = true })).ToBeVisibleAsync();
             await Expect(main.GetByRole(AriaRole.Tablist, new() { Name = "Board columns" })).ToHaveCountAsync(0);
         }, screen: touch ? WebBrowser.Screen.PhoneOnItsSide : WebBrowser.Screen.Desktop);
+    }
+
+    /// <summary>
+    /// A list keeps its search in view on a phone and tucks its other filters behind an arrow
+    /// (Specs/MobileLayout.md D13). While they are tucked, a dot on the arrow says one of them is
+    /// narrowing the list.
+    /// </summary>
+    [Fact]
+    public async Task AListsFiltersAreTuckedBehindAnArrow()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        await _seed.SprintAsync(project, $"Sprint {Seed.Unique()}");
+
+        await RunOnPhoneAsync(nameof(AListsFiltersAreTuckedBehindAnArrow), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/sprints");
+            var main = page.GetByRole(AriaRole.Main);
+            var status = main.GetByRole(AriaRole.Combobox, new() { Name = "Status" });
+            var show = main.GetByRole(AriaRole.Button, new() { Name = "Show filters", Exact = true });
+            var dot = show.Locator(".MuiBadge-badge");
+            await Expect(main.GetByPlaceholder("Search sprints\u2026")).ToBeVisibleAsync();
+            await Expect(status).ToHaveCountAsync(0);
+            await Expect(dot).ToBeHiddenAsync();
+
+            await show.ClickAsync();
+            await status.ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = "Any status", Exact = true }).ClickAsync();
+            await Expect(page.GetByRole(AriaRole.Listbox)).ToBeHiddenAsync();
+            await main.GetByRole(AriaRole.Button, new() { Name = "Hide filters", Exact = true }).ClickAsync();
+
+            await Expect(status).ToHaveCountAsync(0);
+            await Expect(dot).ToBeVisibleAsync();
+        });
+    }
+
+    /// <summary>
+    /// A page's title keeps its Points/Tasks toggle on its row on a phone, as on a desktop, rather
+    /// than wrapping it below (Specs/MobileLayout.md D14), even on a phone 320px wide. The reports
+    /// give their sprint picker a row of its own to make the room.
+    /// </summary>
+    [Theory]
+    [InlineData("/sprints", "Progress measure")]
+    [InlineData("/containers", "Progress measure")]
+    [InlineData("/reports", "Chart measure")]
+    public async Task ATitleKeepsItsMeasureToggleBesideIt(string path, string toggle)
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Generic);
+
+        await RunOnPhoneAsync($"{nameof(ATitleKeepsItsMeasureToggleBesideIt)}{path}", async page =>
+        {
+            await page.SetViewportSizeAsync(320, 640);
+            await page.GotoAsync($"/projects/{project.Id}{path}");
+            var main = page.GetByRole(AriaRole.Main);
+            var measure = main.GetByRole(AriaRole.Group, new() { Name = toggle, Exact = true });
+            await Expect(measure).ToBeVisibleAsync();
+
+            var title = await main.Locator("h4").First.BoundingBoxAsync();
+            var box = await measure.BoundingBoxAsync();
+            Assert.True(box!.Y < title!.Y + title.Height, $"The toggle sits at {box.Y}, below the title's row ({title.Y} to {title.Y + title.Height}).");
+            Assert.True(box.X + box.Width <= 320, $"The toggle ends at {box.X + box.Width}, past the screen.");
+        });
     }
 
     /// <summary>
