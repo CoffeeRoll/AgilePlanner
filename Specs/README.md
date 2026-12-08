@@ -56,6 +56,7 @@ The contract a third party integrates against. Start with PluginSdk, then Plugin
 | [Programs](Programs.md) | Implemented | Programs as a planning layer over projects. |
 | [ProjectIdentity](ProjectIdentity.md) | Implemented | Project keys, card refs, and renaming. |
 | [SprintsPage](SprintsPage.md) | Implemented | The sprint browse page. |
+| [SprintAndContainerPages](SprintAndContainerPages.md) | Design | A job each for the Sprints and Containers pages: tables by default, creating sprints (one or several), and containers as an outline that nests by drag. |
 | [EpicsPage](EpicsPage.md) | Implemented | The epic browse page and roll-ups. |
 | [ArchivePage](ArchivePage.md) | Implemented | Archived work and restoring it. |
 | [Requirements](Requirements.md) | Implemented | Requirement documents and their links to work. |
