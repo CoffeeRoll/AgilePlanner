@@ -25,7 +25,7 @@ import AddIcon from "@mui/icons-material/Add";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import { useGetProjectQuery, useGetSprintsQuery } from "../store/api";
-import { canEditProject } from "../permissions";
+import { isProjectAdmin } from "../permissions";
 import NewSprintDialog from "../components/NewSprintDialog";
 import { useIsPhone } from "../hooks/useIsPhone";
 import { SprintStatus, type SprintDto } from "../types";
@@ -143,8 +143,9 @@ export default function SprintsPage() {
       <TitleRow title={t("sprints.title")}>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
           <MeasureToggle value={measure} onChange={setMeasure} />
-          {/* A project with sprints off has boards, which stay on the planning page. */}
-          {canEditProject(project) && project.enableSprints &&
+          {/* Creating a sprint is a project admin's, as on the planning page and the server. A
+              project with sprints off has boards, which stay on the planning page. */}
+          {isProjectAdmin(project) && project.enableSprints &&
             (isPhone ? (
               <IconButton color="primary" aria-label={t("sprints.new.button")} onClick={() => setCreating(true)}>
                 <AddIcon />

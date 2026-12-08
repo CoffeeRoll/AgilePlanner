@@ -7,3 +7,12 @@ import { ProjectRole, type ProjectDto } from "./types";
 export function canEditProject(project?: ProjectDto | null): boolean {
   return project?.myRole === ProjectRole.Admin || project?.myRole === ProjectRole.Member;
 }
+
+/**
+ * Whether the current user administers this project: shapes its sprints and boards and manages its
+ * members. The server's `IsAdminAsync` checks the same role, so a control shown on this answer is
+ * one the server accepts.
+ */
+export function isProjectAdmin(project?: ProjectDto | null): boolean {
+  return project?.myRole === ProjectRole.Admin;
+}

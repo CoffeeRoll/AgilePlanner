@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
+using Account = AgilePlanner.IntegrationTests.WebBrowser.Account;
 
 namespace AgilePlanner.IntegrationTests;
 
@@ -192,5 +193,26 @@ public class SprintsTests(AuthenticatedApi api)
             await Expect(dialog).ToHaveCountAsync(0);
             await Expect(Row(page, $"{series} 8")).ToContainTextAsync("Planned");
         });
+    }
+
+    /// <summary>
+    /// Creating sprints is a project admin's, on this page as on the planning page and the server.
+    /// A member sees the sprints and no way to make one.
+    /// </summary>
+    [Fact]
+    public async Task AMemberSeesTheSprintsButCannotCreateOne()
+    {
+        const int memberRole = 0;
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var planned = await _seed.SprintAsync(project, $"Planned {Seed.Unique()}");
+        await _seed.AddMemberAsync(project, Account.Alice, memberRole);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AMemberSeesTheSprintsButCannotCreateOne), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/sprints");
+            await Expect(Row(page, planned.Name)).ToContainTextAsync("Planned");
+            await Expect(page.GetByRole(AriaRole.Button, new() { Name = "New sprint" })).ToHaveCountAsync(0);
+        }, Account.Alice);
     }
 }
