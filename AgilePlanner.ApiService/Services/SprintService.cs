@@ -146,6 +146,25 @@ public class SprintService(
         return _mapper.Map<SprintDto>(sprint);
     }
 
+    /// <summary>
+    /// Several sprints, each made as <see cref="AddAsync"/> makes one, in the order given.
+    /// </summary>
+    /// <remarks>
+    /// One transaction, for the Sprints page's "Plan several..." (Specs/SprintAndContainerPages.md
+    /// section 2): a failure part way creates none, rather than leaving a run of sprints with a gap
+    /// in it that someone has to find and fill by hand.
+    /// </remarks>
+    public Task<IReadOnlyList<SprintDto>> AddManyAsync(IReadOnlyList<CreateSprintDto> dtos, string createdBy) =>
+        _transaction.RunAsync<IReadOnlyList<SprintDto>>(async () =>
+        {
+            var created = new List<SprintDto>(dtos.Count);
+            foreach (var dto in dtos)
+            {
+                created.Add(await AddAsync(dto, createdBy));
+            }
+            return created;
+        });
+
     public async Task<SprintDto?> UpdateAsync(long id, UpdateSprintDto dto)
     {
         var sprint = await _sprintRepository.GetByIdAsync(id);
