@@ -17,7 +17,12 @@ export interface PlannedSprint {
   end: string | null;
 }
 
-/** How long a sprint runs when there is no earlier one to copy: start to end, two weeks. */
+/**
+ * How long a sprint runs when there is no earlier one to copy: two weeks. A length counts a
+ * sprint's first and last day, so two weeks from a Monday ends on the second Sunday and the next
+ * sprint starts on a Monday again. Counting from start to end instead would move every sprint in a
+ * run a weekday later than the one before.
+ */
 export const DEFAULT_SPRINT_DAYS = 14;
 
 /** The most sprints "Plan several..." creates in one go. A quarter of weekly sprints. */
@@ -29,10 +34,13 @@ const atMidnight = (day: string) => Date.parse(`${day}T00:00:00Z`);
 /** `day` moved by `n` days. */
 export const addDays = (day: string, n: number): string => new Date(atMidnight(day) + n * DAY_MS).toISOString().slice(0, 10);
 
-/** Days from `start` to `end`: 14 for the 3rd to the 17th. */
+/** Days from `start` to `end`: 14 for the 3rd to the 17th. A sprint's length is one more. */
 export const daysBetween = (start: string, end: string): number => Math.round((atMidnight(end) - atMidnight(start)) / DAY_MS);
 
 const dayOf = (stored?: string | null): string | null => (stored ? stored.slice(0, 10) : null);
+
+/** How many days a sprint runs, its first and last included: 14 for the 1st to the 14th. */
+export const sprintLength = (start: string, end: string): number => Math.max(1, daysBetween(start, end) + 1);
 
 /** The sprint the next one follows: the one that ends last, and the newest of any that tie. */
 const lastDated = (sprints: SprintDto[]): SprintDto | undefined =>
@@ -86,18 +94,18 @@ export function nextSprint(sprints: SprintDto[], today: string, fallback: (n: nu
   const previous = lastDated(sprints);
   const afterPrevious = previous ? addDays(dayOf(previous.endDate)!, 1) : today;
   const start = afterPrevious > today ? afterPrevious : today;
-  const length = previous ? Math.max(1, daysBetween(dayOf(previous.startDate)!, dayOf(previous.endDate)!)) : DEFAULT_SPRINT_DAYS;
+  const length = previous ? sprintLength(dayOf(previous.startDate)!, dayOf(previous.endDate)!) : DEFAULT_SPRINT_DAYS;
   return {
     name: nextName(namedAfter(sprints)?.name, sprints.map((s) => s.name), fallback),
     start,
-    end: addDays(start, length),
+    end: addDays(start, length - 1),
   };
 }
 
 /**
- * `count` sprints back to back, the first starting on `start`, each `length` days long and
- * starting the day after the one before it ends. The names follow on from the latest sprint, as
- * "New sprint" names one, and from each other.
+ * `count` sprints back to back, the first starting on `start`, each `length` days long counting
+ * its first and last day, and each starting the day after the one before it ends. The names
+ * follow on from the latest sprint, as "New sprint" names one, and from each other.
  */
 export function sprintRun(
   sprints: SprintDto[],
@@ -112,7 +120,7 @@ export function sprintRun(
   let from = start;
   for (let i = 0; i < count; i++) {
     const name = nextName(previous, names, fallback);
-    const end = addDays(from, length);
+    const end = addDays(from, length - 1);
     run.push({ name, start: from, end });
     names.push(name);
     previous = name;

@@ -165,9 +165,10 @@ public class SprintsTests(AuthenticatedApi api)
     {
         var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
         var series = $"Run {Seed.Unique()}";
-        // Fourteen days ending tomorrow, so the next sprint is offered from the day after.
+        // Two weeks ending tomorrow, first and last day counted, so the next sprint is offered from
+        // the day after for two weeks more.
         var today = DateTime.UtcNow.Date;
-        var last = await _seed.SprintAsync(project, $"{series} 7", today.AddDays(-13), today.AddDays(1));
+        var last = await _seed.SprintAsync(project, $"{series} 7", today.AddDays(-12), today.AddDays(1));
         var browser = await api.BrowserAsync();
 
         await browser.RunAsync(nameof(ANewSprintFollowsTheLastOne), async page =>
@@ -179,7 +180,7 @@ public class SprintsTests(AuthenticatedApi api)
             var start = dialog.GetByLabel("Start date");
             await Expect(dialog.GetByLabel("Name")).ToHaveValueAsync($"{series} 8");
             await Expect(start).ToHaveValueAsync(today.AddDays(2).ToString("yyyy-MM-dd"));
-            await Expect(dialog.GetByLabel("End date")).ToHaveValueAsync(today.AddDays(16).ToString("yyyy-MM-dd"));
+            await Expect(dialog.GetByLabel("End date")).ToHaveValueAsync(today.AddDays(15).ToString("yyyy-MM-dd"));
             await Expect(dialog).ToContainTextAsync("2 weeks");
 
             await start.FillAsync(today.ToString("yyyy-MM-dd"));

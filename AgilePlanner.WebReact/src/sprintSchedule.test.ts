@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { SprintStatus, type SprintDto } from "./types";
-import { addDays, daysBetween, nextName, nextSprint, overlapping, sprintRun } from "./sprintSchedule";
+import { addDays, daysBetween, nextName, nextSprint, overlapping, sprintLength, sprintRun } from "./sprintSchedule";
 
 // West of UTC, where a stored midnight read as local time is the day before. The functions under
 // test must not care; components/timeline/dates.test.ts says why this zone.
@@ -41,6 +41,12 @@ describe("addDays and daysBetween", () => {
     expect(addDays("2027-01-31", 1)).toBe("2027-02-01");
     expect(daysBetween("2027-03-03", "2027-03-17")).toBe(14);
     expect(daysBetween("2027-10-30", "2027-11-08")).toBe(9);
+  });
+
+  it("count a sprint's first and last day in its length", () => {
+    expect(sprintLength("2027-03-01", "2027-03-14")).toBe(14);
+    expect(sprintLength("2027-03-01", "2027-03-01")).toBe(1);
+    expect(sprintLength("2027-03-14", "2027-03-01")).toBe(1);
   });
 });
 
@@ -92,9 +98,9 @@ describe("nextSprint", () => {
     expect(nextSprint([sprint({ id: 1, name: "Sprint 1" })], today, fallback)).toEqual({
       name: "Sprint 2",
       start: today,
-      end: "2027-03-24",
+      end: "2027-03-23",
     });
-    expect(nextSprint([], today, fallback)).toEqual({ name: "Sprint 1", start: today, end: "2027-03-24" });
+    expect(nextSprint([], today, fallback)).toEqual({ name: "Sprint 1", start: today, end: "2027-03-23" });
   });
 
   it("follows the sprint that ends last, not the newest", () => {
@@ -112,11 +118,18 @@ describe("nextSprint", () => {
 describe("sprintRun", () => {
   it("runs back to back, each named after the one before", () => {
     const sprints = [dated(1, "Sprint 27", "2027-03-04", "2027-03-18")];
-    expect(sprintRun(sprints, "2027-03-19", 13, 3, fallback)).toEqual([
+    expect(sprintRun(sprints, "2027-03-19", 14, 3, fallback)).toEqual([
       { name: "Sprint 28", start: "2027-03-19", end: "2027-04-01" },
       { name: "Sprint 29", start: "2027-04-02", end: "2027-04-15" },
       { name: "Sprint 30", start: "2027-04-16", end: "2027-04-29" },
     ]);
+  });
+
+  it("keeps every sprint of a two-week run on the same weekday", () => {
+    // 2027-03-15 is a Monday.
+    const run = sprintRun([], "2027-03-15", 14, 4, fallback);
+    expect(run.map((s) => new Date(`${s.start}T00:00:00Z`).getUTCDay())).toEqual([1, 1, 1, 1]);
+    expect(run.map((s) => new Date(`${s.end}T00:00:00Z`).getUTCDay())).toEqual([0, 0, 0, 0]);
   });
 
   it("starts a series of its own in a project without sprints", () => {
