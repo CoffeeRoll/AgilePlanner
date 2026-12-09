@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Playwright;
@@ -55,6 +57,23 @@ public class RateLimitTests(AuthenticatedApi api)
                 await route.ContinueAsync();
             }
         });
+
+    /// <summary>
+    /// The app waits as long as a refusal's Retry-After says, and on the local stack, as wherever
+    /// Cors:AllowedOrigins is set, the app is on another origin than the API: a script there reads
+    /// the header only if the API names it.
+    /// </summary>
+    [Fact]
+    public async Task TheApiLetsTheAppReadHowLongToWait()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/projects");
+        request.Headers.Add("Origin", "https://app.example.test");
+
+        using var response = await api.Admin.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.True(response.Headers.TryGetValues("Access-Control-Expose-Headers", out var exposed), "no headers are exposed");
+        Assert.Contains("Retry-After", exposed.SelectMany(value => value.Split(',', System.StringSplitOptions.TrimEntries)));
+    }
 
     /// <summary>
     /// A spent allowance refuses several requests in a row, not one: a single refusal the app
