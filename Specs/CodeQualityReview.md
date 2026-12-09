@@ -275,6 +275,14 @@ Retry-After, which a cross-origin page could not otherwise read. A project page 
 refusing says to slow down, with a way to try again, where it used to say the project might not
 exist.
 
+**Plugin assets are not counted (2026-12-09).** The plugin bundles, catalogs and lists the app
+asks for before anyone signs in fell under the limit for callers with no user, 60 a minute per
+address, and one app load asks for about a dozen of them with three plugins. A few people behind
+one address opening the app together spent it, and the app started with no plugins and said
+nothing. The plugin browser tests found it, with several users' browsers on one machine.
+`PluginAssetsController` is now `[DisableRateLimiting]`: it serves static files already open to
+anyone, as nginx serves the SPA's own JavaScript, uncounted.
+
 ### A5. Secrets in the reference deployment (low, but fix before publishing)
 
 `ArtifactKeeper.txt` at the repo root carries `admin/Admin123!` in plain text, and the seeded
