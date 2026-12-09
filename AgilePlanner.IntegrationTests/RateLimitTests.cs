@@ -98,4 +98,30 @@ public class RateLimitTests(AuthenticatedApi api)
             Assert.True(asked >= 4, $"the project was asked for {asked} time(s), so it was never let through");
         });
     }
+
+    [Fact]
+    public async Task AProjectTheLimiterKeepsRefusingSaysToSlowDownAndCanBeAskedForAgain()
+    {
+        var project = await _seed.ProjectAsync();
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AProjectTheLimiterKeepsRefusingSaysToSlowDownAndCanBeAskedForAgain), async page =>
+        {
+            var refusing = 1;
+            await RefuseTheProjectAsync(page, project.Id, () => Volatile.Read(ref refusing) == 1);
+
+            await page.GotoAsync($"/projects/{project.Id}");
+
+            // The app waits up to ten seconds for room before it gives up and says why.
+            var main = page.GetByRole(AriaRole.Main);
+            var alert = main.GetByRole(AriaRole.Alert);
+            await Expect(alert).ToContainTextAsync("Too many requests. Slow down and try again shortly.", new() { Timeout = 20_000 });
+            await Expect(alert).Not.ToContainTextAsync("may not exist");
+
+            Volatile.Write(ref refusing, 0);
+            await alert.GetByRole(AriaRole.Button, new() { Name = "Try again", Exact = true }).ClickAsync();
+
+            await Expect(main.GetByRole(AriaRole.Heading, new() { Name = project.Name, Exact = true })).ToBeVisibleAsync();
+        });
+    }
 }

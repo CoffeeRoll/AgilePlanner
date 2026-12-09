@@ -5,6 +5,7 @@ import {
   Alert,
   AppBar,
   Box,
+  Button,
   Divider,
   Drawer,
   IconButton,
@@ -46,6 +47,7 @@ import LogoutIcon from "@mui/icons-material/Logout";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";import { logout } from "../auth";
 import { useGetBoardsByProjectQuery, useGetMeQuery, useGetProjectQuery, useGetProjectsQuery } from "../store/api";
+import { apiErrorMessage } from "../apiError";
 import { useProjectLevels } from "../projectLevels";
 import { projectBoard, projectBoardPath } from "../boards";
 import { ProjectRole, ProjectType, type ProjectDto } from "../types";
@@ -240,19 +242,37 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 }
 
 /**
- * A project page whose project the API will not give: one that does not exist, or that the
- * signed-in user may not see. Each project page waits for its project before it draws anything,
- * so without this one would say "Loading" for good. The query is the one the page itself makes,
- * so this adds no request.
+ * A project page whose project the API will not give. Each project page waits for its project
+ * before it draws anything, so without this one would say "Loading" for good. The query is the one
+ * the page itself makes, so this adds no request.
+ *
+ * Only a 403 or a 404 means the project is not there for this user. Any other failure says what
+ * the server said, with a way to ask again: it once all read "it may not exist", which told a
+ * person the rate limiter had refused that a project they had just been using might be gone.
  */
 function ProjectRoute({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { t } = useTranslation();
   const match = location.pathname.match(/^\/projects\/(\d+)/);
   const projectId = match ? Number(match[1]) : 0;
-  const { isError } = useGetProjectQuery(projectId, { skip: !projectId });
+  const { error, isError, refetch } = useGetProjectQuery(projectId, { skip: !projectId });
   if (projectId && isError) {
-    return <Alert severity="warning">{t("projects.unavailable")}</Alert>;
+    const status = (error as { status?: unknown } | undefined)?.status;
+    if (status === 403 || status === 404) {
+      return <Alert severity="warning">{t("projects.unavailable")}</Alert>;
+    }
+    return (
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" size="small" onClick={() => void refetch()}>
+            {t("common.tryAgain")}
+          </Button>
+        }
+      >
+        {apiErrorMessage(error, t("projects.loadFailed"))}
+      </Alert>
+    );
   }
   return <>{children}</>;
 }

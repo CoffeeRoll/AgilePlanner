@@ -59,6 +59,7 @@
     "keyAssigned": "{{requested}} was taken, so this was created as {{assigned}}."
   },
   "unavailable": "This project couldn't be loaded - it may not exist, or you may not have access.",
+  "loadFailed": "This project couldn't be loaded. Try again in a moment.",
   "team": {
     "title": "Team",
     "subtitle": "Everyone on {{name}}, and how to reach them.",
