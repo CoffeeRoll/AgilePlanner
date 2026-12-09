@@ -7,6 +7,7 @@ import {
   Button,
   Checkbox,
   Chip,
+  IconButton,
   LinearProgress,
   Menu,
   MenuItem,
@@ -25,6 +26,7 @@ import {
   Typography,
 } from "@mui/material";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutlined";
+import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import {
@@ -61,7 +63,13 @@ import { epicDates } from "../epicDates";
 import { inContainerOn, isInside, useProjectLevels } from "../projectLevels";
 import FilterBar from "../components/FilterBar";
 import ContainerOutline from "../components/ContainerOutline";
+import NewContainerDialog from "../components/NewContainerDialog";
 import { useIsPhone } from "../hooks/useIsPhone";
+import { useOutlineOpen } from "../hooks/useOutlineOpen";
+import { ancestorsOf } from "../containerOutline";
+import { offeredTypes } from "../quickAdd";
+import AddIcon from "@mui/icons-material/Add";
+import type { HierarchyLevelDto } from "../types";
 
 /**
  * The project's containers on one page (Specs/PlanningLayouts.md, "One page for every level"):
@@ -162,6 +170,25 @@ export default function ContainersPage() {
   const { view, setViewMode, choosable } = useListView("epics", { phoneChoosable: level == null });
   const isPhone = useIsPhone();
   const outlined = view === "table" && level == null;
+  const openState = useOutlineOpen(projectId);
+
+  // "New": one item per container level the project can create on, top first, or one button when
+  // there is only one (Specs/SprintAndContainerPages.md, "The \"New\" button").
+  const containerTypes = project ? offeredTypes(cardTypes, project.type).filter((x) => x.kind === "Container") : [];
+  const typesOn = (l: HierarchyLevelDto) => containerTypes.filter((x) => x.level === l.rank);
+  const creatable = [...projectLevels].filter((l) => typesOn(l).length > 0).sort((a, b) => b.rank - a.rank);
+  const [newMenu, setNewMenu] = useState<HTMLElement | null>(null);
+  const [creating, setCreating] = useState<HierarchyLevelDto | null>(null);
+  const chooseNew = (l: HierarchyLevelDto) => {
+    setNewMenu(null);
+    setCreating(l);
+  };
+  const newLabel = (l: HierarchyLevelDto) => t("epics.new.level", { level: seededName(l.name, l.nameKey) });
+  // A container made inside another shows in the outline: the way down to it opens.
+  const created = (c: CardDto) => {
+    if (c.parentId == null) return;
+    openState.setOpen(new Set([...openState.open, c.parentId, ...ancestorsOf([c.parentId], all)]));
+  };
 
   const chooseSort = (key: EpicSortKey) => {
     setSort(key);
@@ -285,8 +312,47 @@ export default function ContainersPage() {
   return (
     <Box sx={{ maxWidth: 1100 }}>
       <TitleRow title={t("epics.containers.title")}>
-        <MeasureToggle value={measure} onChange={setMeasure} />
+        <Stack direction="row" spacing={1}>
+          <MeasureToggle value={measure} onChange={setMeasure} />
+          {canEdit && creatable.length > 0 &&
+            (isPhone ? (
+              <IconButton
+                color="primary"
+                aria-label={creatable.length === 1 ? newLabel(creatable[0]) : t("epics.new.button")}
+                onClick={(e) => (creatable.length === 1 ? chooseNew(creatable[0]) : setNewMenu(e.currentTarget))}
+              >
+                <AddIcon />
+              </IconButton>
+            ) : (
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                endIcon={creatable.length > 1 ? <ArrowDropDownIcon /> : undefined}
+                onClick={(e) => (creatable.length === 1 ? chooseNew(creatable[0]) : setNewMenu(e.currentTarget))}
+              >
+                {creatable.length === 1 ? newLabel(creatable[0]) : t("epics.new.button")}
+              </Button>
+            ))}
+          <Menu anchorEl={newMenu} open={newMenu != null} onClose={() => setNewMenu(null)}>
+            {creatable.map((l) => (
+              <MenuItem key={l.id} onClick={() => chooseNew(l)}>
+                {newLabel(l)}
+              </MenuItem>
+            ))}
+          </Menu>
+        </Stack>
       </TitleRow>
+      {creating && (
+        <NewContainerDialog
+          projectId={projectId}
+          levelName={seededName(creating.name, creating.nameKey)}
+          types={typesOn(creating)}
+          allTypes={cardTypes}
+          containers={all}
+          onCreated={created}
+          onClose={() => setCreating(null)}
+        />
+      )}
       <Typography
         variant="body2"
         sx={{
@@ -474,6 +540,8 @@ export default function ContainersPage() {
           ) : outlined ? (
             <ContainerOutline
               projectId={projectId}
+              projectType={project.type}
+              openState={openState}
               containers={all}
               sorted={sortedAll}
               matched={matched}

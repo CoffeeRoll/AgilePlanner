@@ -1,6 +1,21 @@
 {
-  "intro": "Create {{levels}} and put work in them on the planning page.",
-  "none": "No {{levels}} yet - create one on the planning page.",
+  "intro": "The {{levels}} and the work in them. Plan the work on the planning page.",
+  "none": "No {{levels}} yet.",
+  "new": {
+    "button": "New",
+    "level": "New {{level}}",
+    "title": "Title",
+    "parent": "In",
+    "create": "Create",
+    "creating": "Creating…",
+    "failed": "Could not create it."
+  },
+  "add": {
+    "placeholder": "Add to {{name}}",
+    "label": "Add to {{name}}",
+    "type": "Type of what to add to {{name}}",
+    "failed": "Could not add it."
+  },
   "containers": {
     "title": "Containers",
     "one": "container",

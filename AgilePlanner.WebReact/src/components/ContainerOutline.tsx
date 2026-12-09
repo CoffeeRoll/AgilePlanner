@@ -24,7 +24,7 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import DriveFileMoveOutlinedIcon from "@mui/icons-material/DriveFileMoveOutlined";
 import { useGetCardLevelsQuery } from "../store/api";
-import type { CardDto, CardTypeDefinitionDto } from "../types";
+import type { CardDto, CardTypeDefinitionDto, ProjectType } from "../types";
 import type { Measure } from "../reports";
 import { cardRef, levelPlural, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
@@ -32,14 +32,20 @@ import { epicAmounts, epicProgress, isEpicOverdue, type EpicSortKey } from "../e
 import { epicDates } from "../epicDates";
 import { ancestorsOf, currentStep, outlineRows, outlineSteps, type OutlineRow } from "../containerOutline";
 import { useContainerWork } from "../hooks/useContainerWork";
-import { useOutlineOpen } from "../hooks/useOutlineOpen";
+import type { useOutlineOpen } from "../hooks/useOutlineOpen";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
 import { useOutlineMoves } from "../hooks/useOutlineMoves";
 import { parentTargets } from "../moveTargets";
 import MoveToDialog from "./MoveToDialog";
+import OutlineAddRow from "./OutlineAddRow";
+import { canParent } from "../hierarchy";
+import { offeredTypes } from "../quickAdd";
 
 interface Props {
   projectId: number;
+  projectType: ProjectType;
+  /** Which containers are open: the page's, so that it can open the way to one it creates. */
+  openState: ReturnType<typeof useOutlineOpen>;
   /** Every container in the project. */
   containers: CardDto[];
   /** The same, in the page's sort. */
@@ -74,7 +80,7 @@ interface Props {
 }
 
 const keyOf = (row: OutlineRow) =>
-  row.kind === "loading" ? `loading-${row.parentId}` : `${row.kind}-${row.card.id}`;
+  row.kind === "loading" || row.kind === "add" ? `${row.kind}-${row.parentId}` : `${row.kind}-${row.card.id}`;
 
 /**
  * The Containers page's outline (Specs/SprintAndContainerPages.md section 3): every container
@@ -87,11 +93,14 @@ const keyOf = (row: OutlineRow) =>
  * - Work is fetched when its container first opens (`useContainerWork`).
  * - Someone who can edit moves a row into another container by dragging it there, or with "Move
  *   to..." on a phone, which has no dragging (`useOutlineMoves`).
+ * - They can open any container, an empty one too, and its last row adds to it (`OutlineAddRow`).
  *
  * Rows the filters leave out stay on screen, muted, while something inside them matches.
  */
 export default function ContainerOutline({
   projectId,
+  projectType,
+  openState,
   containers,
   sorted,
   matched,
@@ -107,7 +116,7 @@ export default function ContainerOutline({
 }: Props) {
   const { t } = useTranslation();
   const { data: levels = [] } = useGetCardLevelsQuery();
-  const { open, setOpen, toggle } = useOutlineOpen(projectId);
+  const { open, setOpen, toggle } = openState;
 
   // The path to every match opens while a filter narrows, without being remembered. A row closed
   // by hand stays closed until the filters change.
@@ -121,7 +130,7 @@ export default function ContainerOutline({
   const everything = steps.length > 0 && step === steps[steps.length - 1];
 
   // The containers whose work is on screen: a first pass notes the ones the rows would ask for.
-  const base = { containers, sorted, matched, open, reveal: revealed };
+  const base = { containers, sorted, matched, open, reveal: revealed, adding: canEdit };
   const wanted: number[] = [];
   outlineRows({ ...base, workOf: (id) => (wanted.push(id), []) });
   const workOf = useContainerWork(projectId, wanted, everything);
@@ -145,6 +154,8 @@ export default function ContainerOutline({
   const tabStop = rows.some((r) => keyOf(r) === focused) ? focused : rows.length > 0 ? keyOf(rows[0]) : null;
   const focusAt = (index: number) => body.current?.querySelectorAll<HTMLElement>("[data-outline-row]")[index]?.focus();
   const onKeyDown = (e: KeyboardEvent<HTMLTableRowElement>, index: number) => {
+    // Keys typed into a row's own fields, the add row's title above all, are theirs.
+    if (e.target !== e.currentTarget) return;
     const row = rows[index];
     switch (e.key) {
       case "ArrowDown":
@@ -160,7 +171,7 @@ export default function ContainerOutline({
         focusAt(rows.length - 1);
         break;
       case "ArrowRight":
-        if (row.kind === "container" && row.hasChildren) {
+        if (row.kind === "container" && row.openable) {
           if (row.open) focusAt(index + 1);
           else setRowOpen(row.card.id, true);
         }
@@ -170,7 +181,8 @@ export default function ContainerOutline({
         else if (row.parentId != null) focusAt(rows.findIndex((r) => r.kind === "container" && r.card.id === row.parentId));
         break;
       case "Enter":
-        if (row.kind !== "loading") onOpenCard(row.card);
+        if (row.kind === "add") body.current?.querySelectorAll<HTMLElement>("[data-outline-row]")[index]?.querySelector("input")?.focus();
+        else if (row.kind !== "loading") onOpenCard(row.card);
         break;
       default:
         return;
@@ -185,6 +197,14 @@ export default function ContainerOutline({
   // The card a phone is moving with "Move to...".
   const [moving, setMoving] = useState<CardDto | null>(null);
   const levelAt = (rank: number) => levels.find((l) => l.rank === rank);
+  // What a container's add row offers: the types it may hold, work included, never a marker.
+  const offered = offeredTypes([...cardTypes], projectType).filter((x) => !x.timelineMarker);
+  const childTypes = (container: CardDto) => {
+    const holder = moves.typeOf(container);
+    return holder ? offered.filter((x) => canParent(x, holder, "SameProject")) : [];
+  };
+  // Rows without a grip line up with the ones that have one.
+  const gripWidth = draggable ? 4.5 : 0;
 
   const picking = selection && !compact ? selection : undefined;
   const columns = (compact ? 2 : 6) + (picking ? 1 : 0) + (movable ? 1 : 0);
@@ -270,10 +290,23 @@ export default function ContainerOutline({
                 onFocus: () => setFocused(key),
                 onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => onKeyDown(e, index),
               };
+              if (row.kind === "add") {
+                return (
+                  <OutlineAddRow
+                    key={key}
+                    projectId={projectId}
+                    container={row.card}
+                    types={childTypes(row.card)}
+                    columns={columns}
+                    indent={indent(row.depth, false) + gripWidth}
+                    rowProps={shared}
+                  />
+                );
+              }
               if (row.kind === "loading") {
                 return (
                   <TableRow key={key} {...shared}>
-                    <TableCell colSpan={columns} sx={{ pl: indent(row.depth, true), color: "text.secondary" }}>
+                    <TableCell colSpan={columns} sx={{ pl: indent(row.depth, true) + gripWidth, color: "text.secondary" }}>
                       <Typography variant="caption">{t("common.loading")}</Typography>
                     </TableCell>
                   </TableRow>
@@ -290,7 +323,7 @@ export default function ContainerOutline({
                   {...moves.source(row.card, draggable)}
                   {...(container ? moves.containerTarget(row.card) : {})}
                   hover
-                  aria-expanded={container?.hasChildren ? container.open : undefined}
+                  aria-expanded={container?.openable ? container.open : undefined}
                   selected={!!container && !!picking?.picked.has(row.card.id)}
                   onClick={() => onOpenCard(row.card)}
                   sx={{
@@ -314,15 +347,15 @@ export default function ContainerOutline({
                     </TableCell>
                   )}
                   {/* The grip keeps to the left edge, and the indent comes after it. */}
-                  <TableCell sx={{ pl: draggable ? 1 : indent(row.depth, !container?.hasChildren) }}>
+                  <TableCell sx={{ pl: draggable ? 1 : indent(row.depth, !container?.openable) }}>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
                       {draggable && (
                         <>
                           <DragIndicatorIcon fontSize="small" sx={{ color: "text.disabled", cursor: "grab" }} />
-                          <Box sx={{ width: (theme) => theme.spacing(indent(row.depth, !container?.hasChildren) - 1), flexShrink: 0 }} />
+                          <Box sx={{ width: (theme) => theme.spacing(indent(row.depth, !container?.openable) - 1), flexShrink: 0 }} />
                         </>
                       )}
-                      {container?.hasChildren && (
+                      {container?.openable && (
                         <IconButton
                           size="small"
                           tabIndex={-1}

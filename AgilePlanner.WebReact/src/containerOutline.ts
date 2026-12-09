@@ -16,13 +16,17 @@ export type OutlineRow =
       parentId: number | null;
       /** Whether anything is inside it to open: containers, or work at any depth. */
       hasChildren: boolean;
+      /** Whether it opens: something is inside, or something can be added to it. */
+      openable: boolean;
       open: boolean;
       /** Shown only because something inside it matches the filters. */
       muted: boolean;
     }
   | { kind: "work"; card: CardDto; depth: number; parentId: number }
   /** An open container whose work has not arrived yet. */
-  | { kind: "loading"; depth: number; parentId: number };
+  | { kind: "loading"; depth: number; parentId: number }
+  /** The last row of an open container, for adding to it: `card` is the container. */
+  | { kind: "add"; card: CardDto; depth: number; parentId: number };
 
 export interface OutlineInput {
   /** Every container in the project, with its roll-ups. */
@@ -37,6 +41,11 @@ export interface OutlineInput {
   reveal?: ReadonlySet<number>;
   /** A container's own work, in order; undefined while it loads. */
   workOf: (containerId: number) => readonly CardDto[] | undefined;
+  /**
+   * Someone who can edit is looking: every container opens, empty ones too, and ends with a row
+   * for adding to it.
+   */
+  adding?: boolean;
 }
 
 /**
@@ -72,7 +81,7 @@ export function ancestorsOf(ids: Iterable<number>, containers: readonly CardDto[
  * - A container that does not match shows only when something inside it does, as a muted row.
  */
 export function outlineRows(input: OutlineInput): OutlineRow[] {
-  const { containers, sorted, matched, open, reveal, workOf } = input;
+  const { containers, sorted, matched, open, reveal, workOf, adding = false } = input;
   const position = new Map(sorted.map((c, i) => [c.id, i]));
   const shown = new Set([...matched, ...ancestorsOf(matched, containers)]);
   const children = new Map<number, CardDto[]>();
@@ -97,16 +106,19 @@ export function outlineRows(input: OutlineInput): OutlineRow[] {
       visited.add(card.id);
       const inner = children.get(card.id) ?? [];
       const hasChildren = inner.length > 0 || card.itemCount > 0;
-      const isOpen = hasChildren && (open.has(card.id) || !!reveal?.has(card.id));
-      rows.push({ kind: "container", card, depth, parentId, hasChildren, open: isOpen, muted: !matched.has(card.id) });
+      const openable = hasChildren || adding;
+      const isOpen = openable && (open.has(card.id) || !!reveal?.has(card.id));
+      rows.push({ kind: "container", card, depth, parentId, hasChildren, openable, open: isOpen, muted: !matched.has(card.id) });
       if (!isOpen) continue;
       walk(inner, depth + 1, card.id);
       // Work only when the container holds some directly: one whose work is all further down
       // asks for nothing.
-      if (ownWork(card, inner) === 0) continue;
-      const work = workOf(card.id);
-      if (work === undefined) rows.push({ kind: "loading", depth: depth + 1, parentId: card.id });
-      else for (const w of work) rows.push({ kind: "work", card: w, depth: depth + 1, parentId: card.id });
+      if (ownWork(card, inner) > 0) {
+        const work = workOf(card.id);
+        if (work === undefined) rows.push({ kind: "loading", depth: depth + 1, parentId: card.id });
+        else for (const w of work) rows.push({ kind: "work", card: w, depth: depth + 1, parentId: card.id });
+      }
+      if (adding) rows.push({ kind: "add", card, depth: depth + 1, parentId: card.id });
     }
   };
   walk(topContainers(containers), 0, null);

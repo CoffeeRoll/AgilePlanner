@@ -358,6 +358,47 @@ public class EpicsTests(AuthenticatedApi api)
         Assert.Null((await _seed.GetCardAsync(feature.Id)).ParentId);
     }
 
+    /// <summary>
+    /// An epic is created from the page's "New", then broken into a feature and the feature into a
+    /// story, each typed into the last row of the container it goes in, without leaving the page.
+    /// </summary>
+    [Fact]
+    public async Task AnEpicIsCreatedAndBrokenDownOnThePage()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var word = Seed.Unique();
+        var (epic, feature, story) = ($"Epic {word}", $"Feature {word}", $"Story {word}");
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AnEpicIsCreatedAndBrokenDownOnThePage), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/containers");
+            var main = page.GetByRole(AriaRole.Main);
+            await main.GetByRole(AriaRole.Button, new() { Name = "New", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "New Epic", Exact = true }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "New Epic" });
+            await dialog.GetByLabel("Title").FillAsync(epic);
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Create", Exact = true }).ClickAsync();
+            await Expect(dialog).ToHaveCountAsync(0);
+
+            await Outline(page).GetByRole(AriaRole.Button, new() { Name = $"Open {epic}" }).ClickAsync();
+            var addToEpic = Outline(page).GetByRole(AriaRole.Textbox, new() { Name = $"Add to {epic}" });
+            await addToEpic.FillAsync(feature);
+            await addToEpic.PressAsync("Enter");
+            await Expect(OutlineRow(page, feature)).ToHaveAttributeAsync("aria-level", "2");
+            await Expect(addToEpic).ToHaveValueAsync("");
+
+            await Outline(page).GetByRole(AriaRole.Button, new() { Name = $"Open {feature}" }).ClickAsync();
+            await Outline(page).GetByRole(AriaRole.Combobox, new() { Name = $"Type of what to add to {feature}" }).ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = "Story", Exact = true }).ClickAsync();
+            var addToFeature = Outline(page).GetByRole(AriaRole.Textbox, new() { Name = $"Add to {feature}" });
+            await addToFeature.FillAsync(story);
+            await addToFeature.PressAsync("Enter");
+            await Expect(OutlineRow(page, story)).ToHaveAttributeAsync("aria-level", "3");
+            await Expect(OutlineRow(page, story)).ToContainTextAsync("Story");
+        });
+    }
+
     private static async Task ChooseTypeAsync(IPage page, string type)
     {
         await page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Combobox, new() { Name = "Type" }).ClickAsync();

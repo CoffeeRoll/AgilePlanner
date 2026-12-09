@@ -27,7 +27,13 @@ const rows = (over: Partial<OutlineInput> = {}) =>
     ...over,
   });
 const lines = (r: ReturnType<typeof rows>) =>
-  r.map((row) => (row.kind === "loading" ? `${"  ".repeat(row.depth)}...` : `${"  ".repeat(row.depth)}${row.card.id}${row.kind === "container" && row.muted ? " (muted)" : ""}`));
+  r.map((row) =>
+    row.kind === "loading"
+      ? `${"  ".repeat(row.depth)}...`
+      : row.kind === "add"
+        ? `${"  ".repeat(row.depth)}+ ${row.card.id}`
+        : `${"  ".repeat(row.depth)}${row.card.id}${row.kind === "container" && row.muted ? " (muted)" : ""}`,
+  );
 
 describe("topContainers", () => {
   it("are the containers in no container on this page", () => {
@@ -86,6 +92,12 @@ describe("outlineRows", () => {
     const r = rows({ matched: new Set([2]), open, reveal: ancestorsOf([2], CONTAINERS) });
     expect(lines(r)).toEqual(["1 (muted)", "  2"]);
     expect(open.size).toBe(0);
+  });
+
+  it("opens an empty container, and ends each open one with a row to add to it, for an editor", () => {
+    const r = rows({ open: new Set([1, 3]), adding: true });
+    expect(lines(r)).toEqual(["1", "  2", "  3", "    + 3", "  + 1", "4", "5"]);
+    expect(r.find((row) => row.kind === "container" && row.card.id === 3)).toMatchObject({ hasChildren: false, openable: true, open: true });
   });
 
   it("gives each row its depth and parent", () => {
