@@ -244,6 +244,28 @@ anything parses it, and the item cap then produces a message that explains itsel
 that both import endpoints actually carry the attributes, since a policy can be defined, correct,
 and applied to nothing. Shown to fail: partitioning on IP alone (3 red), attributes removed (1 red).
 
+**Revised on 2026-12-09: token buckets, and limits a deployment can set.** The browser tests
+failed now and then with 429s. They all run as one administrator, back to back, at about the 600
+requests a minute allowed, so whichever test loaded a page as a minute's budget ran out was
+refused. The traces showed a second problem, in the limiter itself: every refusal said
+`Retry-After: 60`. A fixed window reports its whole length, not the time left in it, and refuses
+everything until it ends.
+
+- **Token buckets replace the fixed windows**, at the same rates. A bucket holds a minute's
+  requests, so a page load's burst still goes through at once, and refills continuously: a caller
+  who has spent it gets requests back within seconds and is told so (`Retry-After: 1` at 600 a
+  minute). Only a caller who stays above the rate for more than a minute is refused at all. The
+  refill comes in the fewest whole seconds that keep the rate exact (`RateLimiting.Bucket`).
+- **The two global limits are settings**: `RateLimiting:PermitsPerMinute` (600) and
+  `RateLimiting:AnonymousPermitsPerMinute` (60), read once at startup. A limit below one is refused
+  at startup, since it reads like "off" and would refuse everything. The import limit stays fixed
+  at 10.
+- **The local stack raises the per-user limit** to 60,000 in the AppHost, which the browser tests
+  run on. A deployment keeps the default.
+
+A test drives the API's own limiter through its settings and was shown to fail against the fixed
+window: a spent user was told 60 seconds, not 1.
+
 ### A5. Secrets in the reference deployment (low, but fix before publishing)
 
 `ArtifactKeeper.txt` at the repo root carries `admin/Admin123!` in plain text, and the seeded

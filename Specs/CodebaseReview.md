@@ -87,7 +87,7 @@ holding statics (F3).
 | The loaded plugins | `Resources/PluginCatalog.cs`: a static array, replaced on each registration. The only mutable static in core | Filled at startup, and it mirrors the assemblies this process loaded |
 | Plugin search fields | `Services/Search/PluginSearchFields.cs`: the only singleton core registers | Immutable after startup, derived from the loaded plugins |
 | The plugin pointer lock | `Resources/PluginInstaller.cs`: a static lock around `state.json` on the plugins volume | Covers one process, as the type's own comment says |
-| Rate limit windows | `Resources/RateLimiting.cs`: 600 requests a minute per user, 60 anonymous, 10 imports | Counters are per process, so the ceiling multiplies with replicas |
+| Rate limit buckets | `Resources/RateLimiting.cs`: 600 requests a minute per user and 60 anonymous by default (`RateLimiting` settings), 10 imports | Counters are per process, so the ceiling multiplies with replicas |
 | Plugin schema readiness | `PluginSdk.Data/PluginDatabase.cs`: a singleton and a hosted migrator per plugin database | Describes this process's own startup |
 | Restart on request | `Controllers/PluginInstallController.cs`: `Task.Run`, then `StopApplication` | Restarts only the process that served the request |
 
