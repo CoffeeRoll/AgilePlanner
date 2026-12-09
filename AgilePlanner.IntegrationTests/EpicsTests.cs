@@ -293,6 +293,71 @@ public class EpicsTests(AuthenticatedApi api)
         });
     }
 
+    /// <summary>
+    /// A feature dragged onto an epic goes into it, the epic opens to show it, and the move can be
+    /// undone from the notice it leaves.
+    /// </summary>
+    [Fact]
+    public async Task AFeatureDraggedOntoAnEpicGoesIntoItAndComesBackOnUndo()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var (epic, _, _, loose) = await NestedAsync(project);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AFeatureDraggedOntoAnEpicGoesIntoItAndComesBackOnUndo), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/containers");
+            await OutlineRow(page, loose.Title).DragToAsync(OutlineRow(page, epic.Title));
+
+            await Expect(page.GetByText($"{loose.Title} moved into {epic.Title}.")).ToBeVisibleAsync();
+            await Expect(OutlineRow(page, epic.Title)).ToHaveAttributeAsync("aria-expanded", "true");
+            await Expect(OutlineRow(page, loose.Title)).ToHaveAttributeAsync("aria-level", "2");
+            Assert.Equal(epic.Id, (await _seed.GetCardAsync(loose.Id)).ParentId);
+
+            await page.GetByRole(AriaRole.Button, new() { Name = "Undo", Exact = true }).ClickAsync();
+            await Expect(OutlineRow(page, loose.Title)).ToHaveAttributeAsync("aria-level", "1");
+        });
+
+        Assert.Null((await _seed.GetCardAsync(loose.Id)).ParentId);
+    }
+
+    /// <summary>
+    /// While a row in a container is dragged, the outline's header becomes the place to drop it
+    /// out of its container. Rows that cannot take it dim: a feature holds no epic.
+    /// </summary>
+    [Fact]
+    public async Task ARowDroppedOnTheHeaderLeavesItsContainer()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var (epic, feature, _, loose) = await NestedAsync(project);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ARowDroppedOnTheHeaderLeavesItsContainer), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/containers");
+
+            // An epic lifted: the loose feature cannot hold it.
+            var epicBox = (await OutlineRow(page, epic.Title).BoundingBoxAsync())!;
+            // On the grip, clear of the row's checkbox.
+            await page.Mouse.MoveAsync(epicBox.X + 66, epicBox.Y + epicBox.Height / 2);
+            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(epicBox.X + 86, epicBox.Y + epicBox.Height / 2 + 30, new() { Steps = 5 });
+            await Expect(OutlineRow(page, loose.Title)).ToHaveCSSAsync("opacity", "0.35");
+            await page.Keyboard.PressAsync("Escape");
+            await page.Mouse.UpAsync();
+            await Expect(OutlineRow(page, loose.Title)).ToHaveCSSAsync("opacity", "1");
+
+            await Outline(page).GetByRole(AriaRole.Button, new() { Name = $"Open {epic.Title}" }).ClickAsync();
+            var header = Outline(page).GetByRole(AriaRole.Row).First;
+            await OutlineRow(page, feature.Title).DragToAsync(header);
+
+            await Expect(page.GetByText($"{feature.Title} moved out of its container.")).ToBeVisibleAsync();
+            await Expect(OutlineRow(page, feature.Title)).ToHaveAttributeAsync("aria-level", "1");
+        });
+
+        Assert.Null((await _seed.GetCardAsync(feature.Id)).ParentId);
+    }
+
     private static async Task ChooseTypeAsync(IPage page, string type)
     {
         await page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Combobox, new() { Name = "Type" }).ClickAsync();

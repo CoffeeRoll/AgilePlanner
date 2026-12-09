@@ -483,6 +483,8 @@ export default function ContainersPage() {
               sortHeader={sortHeader}
               onOpenCard={openCard}
               compact={isPhone}
+              canEdit={canEdit}
+              cardTypes={cardTypes}
               selection={
                 canEdit
                   ? {

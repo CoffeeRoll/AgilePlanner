@@ -606,4 +606,33 @@ public class PhoneTests(AuthenticatedApi api)
             Assert.True(width <= WebBrowser.PhoneViewport.Width, $"The outline is {width}px wide on a phone.");
         });
     }
+
+    /// <summary>
+    /// A phone does not drag in the outline. Each row has "Move" instead, which offers the
+    /// containers that may hold it.
+    /// </summary>
+    [Fact]
+    public async Task APhoneMovesAContainerFromTheOutline()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var epic = await _seed.EpicAsync(project, $"Epic {Seed.Unique()}");
+        var feature = await _seed.CardAsync(project, $"Feature {Seed.Unique()}", c => c.Type = (int)Seed.CardType.Feature);
+
+        await RunOnPhoneAsync(nameof(APhoneMovesAContainerFromTheOutline), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/containers");
+            var main = page.GetByRole(AriaRole.Main);
+            await main.GetByRole(AriaRole.Button, new() { Name = "Show filters" }).ClickAsync();
+            await main.GetByRole(AriaRole.Button, new() { Name = "Outline view" }).ClickAsync();
+            var outline = main.GetByRole(AriaRole.Treegrid);
+
+            await outline.GetByRole(AriaRole.Button, new() { Name = $"Move {feature.Title}", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Dialog).GetByText(epic.Title, new() { Exact = true }).ClickAsync();
+
+            await Expect(outline.GetByRole(AriaRole.Row).Filter(new() { HasText = feature.Title }))
+                .ToHaveAttributeAsync("aria-level", "2");
+        });
+
+        Assert.Equal(epic.Id, (await _seed.GetCardAsync(feature.Id)).ParentId);
+    }
 }

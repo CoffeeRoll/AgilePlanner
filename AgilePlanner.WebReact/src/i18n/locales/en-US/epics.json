@@ -55,7 +55,12 @@
     "open": "Open {{title}}",
     "close": "Close {{title}}",
     "points_one": "{{count}} pt",
-    "points_other": "{{count}} pts"
+    "points_other": "{{count}} pts",
+    "takeOut": "Drop here to take it out of its container",
+    "movedInto": "{{title}} moved into {{into}}.",
+    "movedOut": "{{title}} moved out of its container.",
+    "undo": "Undo",
+    "move": "Move {{title}}"
   },
   "count_one": "{{count}} {{level}}",
   "count_other": "{{count}} {{levels}}",

@@ -2,11 +2,13 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Box,
+  Button,
   Checkbox,
   Chip,
   IconButton,
   LinearProgress,
   Paper,
+  Snackbar,
   Stack,
   Table,
   TableBody,
@@ -19,10 +21,12 @@ import {
 } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
+import DriveFileMoveOutlinedIcon from "@mui/icons-material/DriveFileMoveOutlined";
 import { useGetCardLevelsQuery } from "../store/api";
-import type { CardDto } from "../types";
+import type { CardDto, CardTypeDefinitionDto } from "../types";
 import type { Measure } from "../reports";
-import { cardRef, levelPlural } from "../labels";
+import { cardRef, levelPlural, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
 import { epicAmounts, epicProgress, isEpicOverdue, type EpicSortKey } from "../epicBrowse";
 import { epicDates } from "../epicDates";
@@ -30,6 +34,9 @@ import { ancestorsOf, currentStep, outlineRows, outlineSteps, type OutlineRow } 
 import { useContainerWork } from "../hooks/useContainerWork";
 import { useOutlineOpen } from "../hooks/useOutlineOpen";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
+import { useOutlineMoves } from "../hooks/useOutlineMoves";
+import { parentTargets } from "../moveTargets";
+import MoveToDialog from "./MoveToDialog";
 
 interface Props {
   projectId: number;
@@ -49,6 +56,10 @@ interface Props {
   onOpenCard: (card: CardDto) => void;
   /** A phone: an indented list of title and progress, with no other columns (decision S6). */
   compact: boolean;
+  /** Whether rows can be moved: dragged on a desktop, "Move to..." on a phone. */
+  canEdit: boolean;
+  /** The project's card types, which say what each container may hold. */
+  cardTypes: readonly CardTypeDefinitionDto[];
   /**
    * Picking containers to move together, as in the flat table, for someone who can edit. `bar`
    * is the page's row of what to do with them, drawn above the rows.
@@ -74,6 +85,8 @@ const keyOf = (row: OutlineRow) =>
  * - It is a tree grid: Up and Down move between rows, Right opens a row or steps into it, Left
  *   closes it or steps out to its parent, and Enter opens the card.
  * - Work is fetched when its container first opens (`useContainerWork`).
+ * - Someone who can edit moves a row into another container by dragging it there, or with "Move
+ *   to..." on a phone, which has no dragging (`useOutlineMoves`).
  *
  * Rows the filters leave out stay on screen, muted, while something inside them matches.
  */
@@ -88,6 +101,8 @@ export default function ContainerOutline({
   sortHeader,
   onOpenCard,
   compact,
+  canEdit,
+  cardTypes,
   selection,
 }: Props) {
   const { t } = useTranslation();
@@ -163,8 +178,16 @@ export default function ContainerOutline({
     e.preventDefault();
   };
 
+  const moves = useOutlineMoves({ containers, cardTypes, open, setOpen });
+  const { dragged, over } = moves;
+  const draggable = canEdit && !compact;
+  const movable = canEdit && compact;
+  // The card a phone is moving with "Move to...".
+  const [moving, setMoving] = useState<CardDto | null>(null);
+  const levelAt = (rank: number) => levels.find((l) => l.rank === rank);
+
   const picking = selection && !compact ? selection : undefined;
-  const columns = (compact ? 2 : 6) + (picking ? 1 : 0);
+  const columns = (compact ? 2 : 6) + (picking ? 1 : 0) + (movable ? 1 : 0);
   const allPicked = matched.size > 0 && [...matched].every((id) => picking?.picked.has(id));
 
   return (
@@ -197,25 +220,44 @@ export default function ContainerOutline({
         <Table size="small" role="treegrid" aria-label={t("epics.outline.label")}>
           {!compact && (
             <TableHead>
-              <TableRow>
-                {picking && (
-                  <TableCell padding="checkbox">
-                    <Checkbox
-                      size="small"
-                      checked={allPicked}
-                      indeterminate={picking.picked.size > 0 && !allPicked}
-                      onChange={(e) => picking.setAll(e.target.checked)}
-                      slotProps={{ input: { "aria-label": t("epics.selection.all") } }}
-                    />
+              {/* While a row that is in a container is dragged, the header is where it comes out:
+                  the same height, so nothing under the pointer moves. */}
+              {dragged && moves.mayLeave(dragged) ? (
+                <TableRow {...moves.outTarget()}>
+                  <TableCell
+                    colSpan={columns}
+                    sx={{
+                      textAlign: "center",
+                      color: "text.secondary",
+                      bgcolor: over === "out" ? "action.selected" : "action.hover",
+                      outline: (theme) => `2px dashed ${over === "out" ? theme.palette.primary.main : theme.palette.divider}`,
+                      outlineOffset: -4,
+                    }}
+                  >
+                    {t("epics.outline.takeOut")}
                   </TableCell>
-                )}
-                {sortHeader("title", t("epics.sort.title"))}
-                <TableCell>{t("epics.containers.type")}</TableCell>
-                <TableCell>{t("epics.columns.status")}</TableCell>
-                {sortHeader("due", t("epics.columns.dates"))}
-                {sortHeader("items", t("epics.columns.items"), "right")}
-                {sortHeader("progress", t("epics.columns.progress"))}
-              </TableRow>
+                </TableRow>
+              ) : (
+                <TableRow>
+                  {picking && (
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        size="small"
+                        checked={allPicked}
+                        indeterminate={picking.picked.size > 0 && !allPicked}
+                        onChange={(e) => picking.setAll(e.target.checked)}
+                        slotProps={{ input: { "aria-label": t("epics.selection.all") } }}
+                      />
+                    </TableCell>
+                  )}
+                  {sortHeader("title", t("epics.sort.title"))}
+                  <TableCell>{t("epics.containers.type")}</TableCell>
+                  <TableCell>{t("epics.columns.status")}</TableCell>
+                  {sortHeader("due", t("epics.columns.dates"))}
+                  {sortHeader("items", t("epics.columns.items"), "right")}
+                  {sortHeader("progress", t("epics.columns.progress"))}
+                </TableRow>
+              )}
             </TableHead>
           )}
           <TableBody ref={body}>
@@ -238,15 +280,24 @@ export default function ContainerOutline({
                 );
               }
               const container = row.kind === "container" ? row : null;
+              // While a row is dragged, the rows that would refuse it dim; the row itself fades.
+              const lifted = dragged?.id === row.card.id;
+              const refuses = dragged != null && !lifted && !(container && moves.accepts(row.card));
               return (
                 <TableRow
                   key={key}
                   {...shared}
+                  {...moves.source(row.card, draggable)}
+                  {...(container ? moves.containerTarget(row.card) : {})}
                   hover
                   aria-expanded={container?.hasChildren ? container.open : undefined}
                   selected={!!container && !!picking?.picked.has(row.card.id)}
                   onClick={() => onOpenCard(row.card)}
-                  sx={{ cursor: "pointer", opacity: container?.muted ? 0.55 : 1 }}
+                  sx={{
+                    cursor: "pointer",
+                    opacity: lifted ? 0.4 : refuses ? 0.35 : container?.muted ? 0.55 : 1,
+                    boxShadow: (theme) => (over === row.card.id ? `inset 0 0 0 2px ${theme.palette.primary.main}` : "none"),
+                  }}
                 >
                   {picking && (
                     <TableCell padding="checkbox" onClick={(ev) => ev.stopPropagation()}>
@@ -262,8 +313,15 @@ export default function ContainerOutline({
                       )}
                     </TableCell>
                   )}
-                  <TableCell sx={{ pl: indent(row.depth, !container?.hasChildren) }}>
+                  {/* The grip keeps to the left edge, and the indent comes after it. */}
+                  <TableCell sx={{ pl: draggable ? 1 : indent(row.depth, !container?.hasChildren) }}>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
+                      {draggable && (
+                        <>
+                          <DragIndicatorIcon fontSize="small" sx={{ color: "text.disabled", cursor: "grab" }} />
+                          <Box sx={{ width: (theme) => theme.spacing(indent(row.depth, !container?.hasChildren) - 1), flexShrink: 0 }} />
+                        </>
+                      )}
                       {container?.hasChildren && (
                         <IconButton
                           size="small"
@@ -312,12 +370,63 @@ export default function ContainerOutline({
                       )
                     )}
                   </TableCell>
+                  {movable && (
+                    <TableCell padding="none" align="right" onClick={(ev) => ev.stopPropagation()}>
+                      <IconButton size="small" aria-label={t("epics.outline.move", { title: row.card.title })} onClick={() => setMoving(row.card)}>
+                        <DriveFileMoveOutlinedIcon fontSize="small" />
+                      </IconButton>
+                    </TableCell>
+                  )}
                 </TableRow>
               );
             })}
           </TableBody>
         </Table>
       </Paper>
+      {moving && (
+        <MoveToDialog
+          card={moving}
+          groups={parentTargets(
+            moving,
+            containers,
+            moves.typeOf,
+            (rank) => {
+              const level = levelAt(rank);
+              return level ? levelPlural(level) : "";
+            },
+            (rank) => {
+              const level = levelAt(rank);
+              return t("planning.noContainer.label", { level: level ? seededName(level.name, level.nameKey) : "" });
+            },
+          )}
+          onPick={(destination) => {
+            if (destination.kind === "parent") moves.move(moving, destination.parentId);
+            setMoving(null);
+          }}
+          onClose={() => setMoving(null)}
+        />
+      )}
+      <Snackbar
+        open={moves.notice != null}
+        autoHideDuration={moves.notice?.undo ? 8000 : 4000}
+        onClose={moves.clearNotice}
+        message={moves.notice?.text}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+        action={
+          moves.notice?.undo && (
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => {
+                moves.notice?.undo?.();
+                moves.clearNotice();
+              }}
+            >
+              {t("epics.outline.undo")}
+            </Button>
+          )
+        }
+      />
     </>
   );
 }
