@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -250,11 +250,13 @@ export default function ContainersPage() {
   const openCard = (c: CardDto) => ((c.levelRank ?? 0) > 0 ? open(c.id) : navigate(cardPath(c)));
   const openNone = (levelId: number) => navigate(`/projects/${projectId}/levels/${levelId}/none`);
 
-  const sortHeader = (field: EpicSortKey, label: string, align: "left" | "right" = "left") => {
+  // `lead` is a control put before the label, such as the outline's "Expand all".
+  const sortHeader = (field: EpicSortKey, label: string, align: "left" | "right" = "left", lead?: { node: ReactNode; pl: number }) => {
     const active = sort === field;
     const direction = active ? (descending ? "desc" : "asc") : "asc";
     return (
-      <TableCell sortDirection={active ? direction : false} align={align} sx={{ whiteSpace: "nowrap" }}>
+      <TableCell sortDirection={active ? direction : false} align={align} sx={{ whiteSpace: "nowrap", ...(lead && { pl: lead.pl }) }}>
+        {lead?.node}
         <TableSortLabel active={active} direction={direction} onClick={() => toggleSort(field)}>
           {label}
         </TableSortLabel>

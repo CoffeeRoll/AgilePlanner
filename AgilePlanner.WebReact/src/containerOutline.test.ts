@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ancestorsOf, currentStep, outlineRows, outlineSteps, topContainers, type OutlineInput } from "./containerOutline";
+import { ancestorsOf, holderIds, outlineRows, topContainers, type OutlineInput } from "./containerOutline";
 import type { CardDto } from "./types";
 
 // Epics are rank 2, features rank 1, work rank 0. `items` is work at any depth, as the server counts it.
@@ -113,24 +113,12 @@ describe("outlineRows", () => {
   });
 });
 
-describe("outlineSteps", () => {
-  it("steps down one level at a time to the work", () => {
-    const steps = outlineSteps(CONTAINERS);
-    expect(steps.map((s) => [s.rank, [...s.open].sort()])).toEqual([
-      [2, []],
-      [1, [1, 4]],
-      [0, [1, 2, 4, 5]],
-    ]);
+describe("holderIds", () => {
+  it("names the containers that hold another or work, and not the empty ones", () => {
+    expect(holderIds(CONTAINERS).sort()).toEqual([1, 2, 4, 5]);
   });
 
   it("has none when nothing holds anything", () => {
-    expect(outlineSteps([card(1, 2), card(2, 1)])).toEqual([]);
-  });
-
-  it("knows the step the open containers match, ignoring empty ones", () => {
-    const steps = outlineSteps(CONTAINERS);
-    expect(currentStep(steps, new Set())?.rank).toBe(2);
-    expect(currentStep(steps, new Set([1, 4, 3]))?.rank).toBe(1);
-    expect(currentStep(steps, new Set([1]))).toBeUndefined();
+    expect(holderIds([card(1, 2), card(2, 1)])).toEqual([]);
   });
 });

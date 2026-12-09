@@ -206,8 +206,8 @@ public class EpicsTests(AuthenticatedApi api)
 
     /// <summary>
     /// With every level shown, the table is an outline: top rows closed on a first visit, each
-    /// opening to its containers and then its work, and left as it was on the next visit. The depth
-    /// control opens or closes a whole level.
+    /// opening to its containers and then its work, and left as it was on the next visit. The
+    /// header's button opens or closes them all.
     /// </summary>
     [Fact]
     public async Task TheOutlineOpensToTheWorkAndRemembersItsRows()
@@ -232,10 +232,9 @@ public class EpicsTests(AuthenticatedApi api)
             await page.ReloadAsync();
             await Expect(OutlineRow(page, story.Title)).ToBeVisibleAsync();
 
-            var depth = page.GetByRole(AriaRole.Group, new() { Name = "Show", Exact = true });
-            await depth.GetByRole(AriaRole.Button, new() { Name = "Epics", Exact = true }).ClickAsync();
+            await Outline(page).GetByRole(AriaRole.Button, new() { Name = "Collapse all", Exact = true }).ClickAsync();
             await Expect(OutlineRow(page, feature.Title)).ToHaveCountAsync(0);
-            await depth.GetByRole(AriaRole.Button, new() { Name = "+ Work", Exact = true }).ClickAsync();
+            await Outline(page).GetByRole(AriaRole.Button, new() { Name = "Expand all", Exact = true }).ClickAsync();
             await Expect(OutlineRow(page, story.Title)).ToBeVisibleAsync();
 
             await OutlineRow(page, story.Title).ClickAsync();

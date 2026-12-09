@@ -65,8 +65,6 @@
   },
   "outline": {
     "label": "Containers and their work",
-    "depth": "Show",
-    "depthMore": "+ {{level}}",
     "open": "Open {{title}}",
     "close": "Close {{title}}",
     "points_one": "{{count}} pt",

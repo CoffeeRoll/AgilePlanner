@@ -134,34 +134,12 @@ export function ownWork(card: CardDto, inner: readonly CardDto[]): number {
   return Math.max(0, card.itemCount - inner.reduce((sum, c) => sum + c.itemCount, 0));
 }
 
-/** One button of the depth control: the containers it opens, and the level it names. */
-export interface OutlineStep {
-  /** The level shown down to: a container level's rank, or 0 for work. */
-  rank: number;
-  open: Set<number>;
-}
-
 /**
- * The depth control, `Show: [Epics] [+ Features] [+ Work]`: the top level alone, one level more
- * at each step, then everything with its work. Built from the levels that hold something, as on
- * the timeline.
+ * The containers that hold something: another container, or work. "Expand all" opens these, and
+ * not the empty ones an editor can also open, which would only show a row to add to each.
  */
-export function outlineSteps(containers: readonly CardDto[]): OutlineStep[] {
+export function holderIds(containers: readonly CardDto[]): number[] {
   const ids = new Set(containers.map((c) => c.id));
-  const holders = containers.filter((c) => c.itemCount > 0 || containers.some((x) => x.parentId === c.id && ids.has(x.id)));
-  const ranks = [...new Set(holders.map((c) => c.levelRank ?? 0))].filter((r) => r > 0).sort((a, b) => b - a);
-  if (ranks.length === 0) return [];
-  return [...ranks, 0].map((rank) => ({
-    rank,
-    open: new Set(holders.filter((c) => (c.levelRank ?? 0) > rank).map((c) => c.id)),
-  }));
-}
-
-/**
- * The step the open containers match exactly, if any. Only the containers that hold something
- * count, which are the ones the last step opens: an empty one open or closed changes nothing seen.
- */
-export function currentStep(steps: readonly OutlineStep[], open: ReadonlySet<number>): OutlineStep | undefined {
-  const holders = [...(steps.at(-1)?.open ?? [])];
-  return steps.find((s) => holders.every((id) => s.open.has(id) === open.has(id)));
+  const parents = new Set(containers.flatMap((c) => (c.parentId != null && ids.has(c.parentId) ? [c.parentId] : [])));
+  return containers.filter((c) => c.itemCount > 0 || parents.has(c.id)).map((c) => c.id);
 }

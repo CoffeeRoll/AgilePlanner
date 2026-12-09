@@ -15,14 +15,15 @@ import {
   TableCell,
   TableHead,
   TableRow,
-  ToggleButton,
-  ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import DriveFileMoveOutlinedIcon from "@mui/icons-material/DriveFileMoveOutlined";
+import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
+import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import { useGetCardLevelsQuery } from "../store/api";
 import type { CardDto, CardTypeDefinitionDto, ProjectType } from "../types";
 import type { Measure } from "../reports";
@@ -30,7 +31,7 @@ import { cardRef, levelPlural, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
 import { epicAmounts, epicProgress, isEpicOverdue, type EpicSortKey } from "../epicBrowse";
 import { epicDates } from "../epicDates";
-import { ancestorsOf, currentStep, outlineRows, outlineSteps, type OutlineRow } from "../containerOutline";
+import { ancestorsOf, holderIds, outlineRows, type OutlineRow } from "../containerOutline";
 import { useContainerWork } from "../hooks/useContainerWork";
 import type { useOutlineOpen } from "../hooks/useOutlineOpen";
 import { useAdjustOnChange } from "../hooks/useAdjustOnChange";
@@ -57,8 +58,8 @@ interface Props {
   measure: Measure;
   /** A card's type, as the Type column names it. */
   typeNameOf: (card: CardDto) => string;
-  /** The page's sortable header cell. */
-  sortHeader: (field: EpicSortKey, label: string, align?: "left" | "right") => ReactNode;
+  /** The page's sortable header cell, with a control of the outline's before the label. */
+  sortHeader: (field: EpicSortKey, label: string, align?: "left" | "right", lead?: { node: ReactNode; pl: number }) => ReactNode;
   onOpenCard: (card: CardDto) => void;
   /** A phone: an indented list of title and progress, with no other columns (decision S6). */
   compact: boolean;
@@ -86,7 +87,8 @@ const keyOf = (row: OutlineRow) =>
  * The Containers page's outline (Specs/SprintAndContainerPages.md section 3): every container
  * nested in the one that holds it, opening to its containers and then its own work.
  *
- * - A chevron opens or closes a row, and the depth control opens or closes a whole level.
+ * - A chevron opens or closes a row, and the header's button opens or closes them all, as the
+ *   planning page's columns do.
  * - Open rows are remembered per project. A first visit shows the top rows closed.
  * - It is a tree grid: Up and Down move between rows, Right opens a row or steps into it, Left
  *   closes it or steps out to its parent, and Enter opens the card.
@@ -125,9 +127,11 @@ export default function ContainerOutline({
   useAdjustOnChange([reveal, [...matched].join(",")], () => setUnrevealed(new Set()));
   const revealed = reveal ? new Set([...ancestorsOf(matched, containers)].filter((id) => !unrevealed.has(id))) : undefined;
 
-  const steps = outlineSteps(containers);
-  const step = currentStep(steps, open);
-  const everything = steps.length > 0 && step === steps[steps.length - 1];
+  // "Expand all" opens every container that holds something. With all of them open, the project's
+  // work is fetched in one request rather than one per container.
+  const holders = holderIds(containers);
+  const allOpen = holders.length > 0 && holders.every((id) => open.has(id));
+  const everything = allOpen;
 
   // The containers whose work is on screen: a first pass notes the ones the rows would ask for.
   const base = { containers, sorted, matched, open, reveal: revealed, adding: canEdit };
@@ -140,12 +144,6 @@ export default function ContainerOutline({
     toggle(id, to);
     if (to && unrevealed.has(id)) setUnrevealed(new Set([...unrevealed].filter((x) => x !== id)));
     if (!to && revealed?.has(id)) setUnrevealed(new Set([...unrevealed, id]));
-  };
-
-  const stepLabel = (rank: number, first: boolean) => {
-    const level = levels.find((l) => l.rank === rank);
-    const name = level ? levelPlural(level) : String(rank);
-    return first ? name : t("epics.outline.depthMore", { level: name });
   };
 
   // One row takes Tab; the arrows move between the rest (a tree grid's roving focus).
@@ -212,29 +210,6 @@ export default function ContainerOutline({
 
   return (
     <>
-      {steps.length > 0 && (
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1 }}>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {t("epics.outline.depth")}
-          </Typography>
-          <ToggleButtonGroup
-            size="small"
-            exclusive
-            value={step?.rank ?? null}
-            onChange={(_, rank: number | null) => {
-              const chosen = steps.find((s) => s.rank === rank);
-              if (chosen) setOpen(chosen.open);
-            }}
-            aria-label={t("epics.outline.depth")}
-          >
-            {steps.map((s, i) => (
-              <ToggleButton key={s.rank} value={s.rank} sx={{ py: 0.25, textTransform: "none" }}>
-                {stepLabel(s.rank, i === 0)}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-        </Stack>
-      )}
       <Paper variant="outlined" sx={{ overflowX: "auto" }}>
         {picking?.bar}
         <Table size="small" role="treegrid" aria-label={t("epics.outline.label")}>
@@ -270,7 +245,22 @@ export default function ContainerOutline({
                       />
                     </TableCell>
                   )}
-                  {sortHeader("title", t("epics.sort.title"))}
+                  {sortHeader("title", t("epics.sort.title"), "left", {
+                    // Over the chevrons, which sit after the grips.
+                    pl: draggable ? 5.5 : 1,
+                    node: holders.length > 0 && (
+                      <Tooltip title={allOpen ? t("planning.collapseAll") : t("planning.expandAll")}>
+                        <IconButton
+                          size="small"
+                          aria-label={allOpen ? t("planning.collapseAll") : t("planning.expandAll")}
+                          onClick={() => setOpen(allOpen ? new Set() : new Set([...open, ...holders]))}
+                          sx={{ mr: 1 }}
+                        >
+                          {allOpen ? <UnfoldLessIcon fontSize="small" /> : <UnfoldMoreIcon fontSize="small" />}
+                        </IconButton>
+                      </Tooltip>
+                    ),
+                  })}
                   <TableCell>{t("epics.containers.type")}</TableCell>
                   <TableCell>{t("epics.columns.status")}</TableCell>
                   {sortHeader("due", t("epics.columns.dates"))}
