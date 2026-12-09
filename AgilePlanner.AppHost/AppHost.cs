@@ -130,6 +130,12 @@ public partial class Program
             // .nupkg is fetched from. With only the former, the UI truthfully lists plugins it
             // then refuses to install - which is exactly how this presented.
             .WithEnvironment("Plugins__Feed", pluginFeed)
+            // The per-user request limit, raised far past any person on this stack only. The browser
+            // tests all sign in as one administrator and run back to back, at about the 600 a minute
+            // a deployment allows, so a page load in whichever test ran as the minute's budget ran
+            // out was refused, and that test failed. A deployment keeps the API's default. To see
+            // the real limit here: dotnet run --project AgilePlanner.AppHost -- --RateLimiting:PermitsPerMinute=600
+            .WithEnvironment("RateLimiting__PermitsPerMinute", builder.Configuration["RateLimiting:PermitsPerMinute"] ?? "60000")
             .WithReference(postgresDb)
             .WithReference(keycloak)
             .WithReference(identityProvisioner)

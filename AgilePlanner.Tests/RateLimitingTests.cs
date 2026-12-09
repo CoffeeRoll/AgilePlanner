@@ -4,11 +4,14 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 
 namespace AgilePlanner.Tests;
 
@@ -162,6 +165,95 @@ public class RateLimitingTests
     [Fact]
     public void The_import_body_cap_is_far_above_what_the_item_cap_allows()
         => Assert.True(RateLimiting.ImportBodyLimitBytes >= 4 * 1024 * 1024);
+
+    private static IConfiguration Settings(params (string Key, string Value)[] values) =>
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(values.Select(v => new KeyValuePair<string, string?>(v.Key, v.Value)))
+            .Build();
+
+    /// <summary>
+    /// A deployment that says nothing gets the limits the API has always had, and one that says
+    /// something gets what it said, one limit at a time.
+    /// </summary>
+    [Fact]
+    public void The_limits_are_the_defaults_unless_the_configuration_sets_them()
+    {
+        var defaults = RateLimiting.Limits(Settings());
+        Assert.Equal((600, 60), (defaults.PermitsPerMinute, defaults.AnonymousPermitsPerMinute));
+
+        var raised = RateLimiting.Limits(Settings(("RateLimiting:PermitsPerMinute", "60000")));
+        Assert.Equal((60000, 60), (raised.PermitsPerMinute, raised.AnonymousPermitsPerMinute));
+    }
+
+    /// <summary>
+    /// Zero reads like "off" and would refuse every request, so it stops the API at startup.
+    /// </summary>
+    [Theory]
+    [InlineData("RateLimiting:PermitsPerMinute", "0")]
+    [InlineData("RateLimiting:AnonymousPermitsPerMinute", "-5")]
+    public void A_limit_below_one_request_a_minute_stops_the_api_at_startup(string key, string value)
+    {
+        Assert.Throws<InvalidOperationException>(() => RateLimiting.Limits(Settings((key, value))));
+    }
+
+    /// <summary>
+    /// A bucket holds a minute's requests, so a page load's burst goes through as it did under the
+    /// window, and refills at the rate exactly, in the fewest whole seconds that need no rounding.
+    /// </summary>
+    [Theory]
+    [InlineData(600, 10, 1)]
+    [InlineData(90, 3, 2)]
+    [InlineData(60, 1, 1)]
+    [InlineData(10, 1, 6)]
+    [InlineData(7, 7, 60)]
+    public void A_bucket_holds_a_minute_and_refills_at_exactly_that_rate(int perMinute, int tokens, int seconds)
+    {
+        var bucket = RateLimiting.Bucket(perMinute);
+
+        Assert.Equal(perMinute, bucket.TokenLimit);
+        Assert.Equal((tokens, TimeSpan.FromSeconds(seconds)), (bucket.TokensPerPeriod, bucket.ReplenishmentPeriod));
+        Assert.Equal(perMinute, tokens * 60 / seconds);
+        Assert.Equal(0, bucket.QueueLimit);
+    }
+
+    /// <summary>
+    /// The API's own limiter, as configured: a user who has spent a minute's requests is refused
+    /// and told to come back in a second, while another user is untouched. The fixed window this
+    /// replaced said 60 seconds however close the minute's end was, and before the limit could be
+    /// configured, a minute here was 600 requests whatever the settings said.
+    /// </summary>
+    [Fact]
+    public void A_user_who_spends_the_configured_minute_is_told_to_come_back_in_a_second()
+    {
+        using var services = new ServiceCollection()
+            .AddPlannerRateLimiting(Settings(("RateLimiting:PermitsPerMinute", "120")))
+            .BuildServiceProvider();
+        var limiter = services.GetRequiredService<IOptions<RateLimiterOptions>>().Value.GlobalLimiter!;
+        var alice = Context("alice");
+
+        for (var i = 0; i < 120; i++)
+        {
+            using var granted = limiter.AttemptAcquire(alice);
+            Assert.True(granted.IsAcquired, $"request {i + 1} of a minute's 120 was refused");
+        }
+        using var refused = limiter.AttemptAcquire(alice);
+        using var other = limiter.AttemptAcquire(Context("bob"));
+
+        Assert.False(refused.IsAcquired);
+        Assert.True(refused.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter));
+        Assert.Equal(1, RateLimiting.RetryAfterSeconds(retryAfter));
+        Assert.True(other.IsAcquired);
+    }
+
+    [Theory]
+    [InlineData(100, 1)]
+    [InlineData(1000, 1)]
+    [InlineData(1200, 2)]
+    [InlineData(6000, 6)]
+    public void Retry_after_is_whole_seconds_rounded_up_and_never_zero(int milliseconds, int seconds)
+    {
+        Assert.Equal(seconds, RateLimiting.RetryAfterSeconds(TimeSpan.FromMilliseconds(milliseconds)));
+    }
 
     /// <summary>
     /// It answered in plain text, the one refusal a client could not read the way it reads the rest.

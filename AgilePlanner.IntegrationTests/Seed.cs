@@ -233,8 +233,10 @@ public sealed class Seed(HttpClient admin)
     /// </summary>
     /// <remarks>
     /// The whole suite runs as one administrator, so its seeding and its browsers share one
-    /// per-user budget of requests a minute. A burst of tests can spend it; the limit says when to
-    /// come back, and the seed waits rather than failing a test that did nothing wrong.
+    /// per-user budget of requests a minute. The local stack raises that budget far past what the
+    /// suite spends (AgilePlanner.AppHost), but a stack started with the deployed limit can still
+    /// run out of it; the limit says when to come back, and the seed waits rather than failing a
+    /// test that did nothing wrong.
     /// </remarks>
     private async Task<HttpResponseMessage> SendOnceAllowedAsync(HttpMethod method, string path, object? body)
     {
