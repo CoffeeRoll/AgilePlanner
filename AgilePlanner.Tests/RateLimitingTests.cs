@@ -129,6 +129,25 @@ public class RateLimitingTests
     }
 
     /// <summary>
+    /// The plugin bundles, catalogs and lists the app asks for before anyone signs in are static
+    /// files, as open as the SPA's own JavaScript, and are not counted. Counted, a few app loads
+    /// from one address spent the allowance for callers with no user, and the app started with no
+    /// plugins.
+    /// </summary>
+    [Fact]
+    public void Plugin_assets_are_never_rate_limited()
+    {
+        var controller = typeof(PluginAssetsController);
+        Assert.NotNull(controller.GetCustomAttribute<DisableRateLimitingAttribute>());
+
+        var optedBackIn = controller
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(m => m.GetCustomAttribute<EnableRateLimitingAttribute>() is not null)
+            .Select(m => m.Name);
+        Assert.Empty(optedBackIn);
+    }
+
+    /// <summary>
     /// The structural half. The policy and the byte cap can both exist, be correct, and protect
     /// nothing, because applying them is a separate act from defining them.
     /// </summary>
