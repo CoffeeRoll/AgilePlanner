@@ -1,7 +1,9 @@
+using System;
 using System.Threading.Tasks;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
+using Account = AgilePlanner.IntegrationTests.WebBrowser.Account;
 
 namespace AgilePlanner.IntegrationTests;
 
@@ -105,6 +107,34 @@ public class SprintsTests(AuthenticatedApi api)
         });
     }
 
+    /// <summary>
+    /// A row's pencil edits its sprint where it is, without opening the sprint's page.
+    /// </summary>
+    [Fact]
+    public async Task ASprintIsEditedFromItsRowInTheList()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var sprint = await _seed.SprintAsync(project, $"Before {Seed.Unique()}");
+        var renamed = $"After {Seed.Unique()}";
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ASprintIsEditedFromItsRowInTheList), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/sprints");
+            await page.GetByRole(AriaRole.Button, new() { Name = $"Edit {sprint.Name}", Exact = true }).ClickAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Edit sprint" });
+            await dialog.GetByLabel("Name").FillAsync(renamed);
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+
+            await Expect(dialog).ToBeHiddenAsync();
+            await Expect(Row(page, renamed)).ToBeVisibleAsync();
+            Assert.EndsWith($"/projects/{project.Id}/sprints", new Uri(page.Url).AbsolutePath);
+        });
+
+        Assert.Equal(renamed, (await _seed.GetSprintAsync(sprint.Id)).Name);
+    }
+
     [Fact]
     public async Task ASprintIsRenamedFromItsOwnPage()
     {
@@ -152,5 +182,105 @@ public class SprintsTests(AuthenticatedApi api)
 
         Assert.Equal((int)Seed.SprintStatus.Completed, (await _seed.GetSprintAsync(sprint.Id)).Status);
         Assert.Null((await _seed.GetCardAsync(open.Id)).SprintId);
+    }
+
+    /// <summary>
+    /// "New sprint" offers the next sprint in the series: the next name, from the day after the last
+    /// one ends, as long as it was. Dates over the last one's are flagged, and do not stop it.
+    /// </summary>
+    [Fact]
+    public async Task ANewSprintFollowsTheLastOne()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var series = $"Run {Seed.Unique()}";
+        // Two weeks ending tomorrow, first and last day counted, so the next sprint is offered from
+        // the day after for two weeks more.
+        var today = DateTime.UtcNow.Date;
+        var last = await _seed.SprintAsync(project, $"{series} 7", today.AddDays(-12), today.AddDays(1));
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ANewSprintFollowsTheLastOne), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/sprints");
+            await page.GetByRole(AriaRole.Button, new() { Name = "New sprint", Exact = true }).ClickAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "New sprint" });
+            var start = dialog.GetByLabel("Start date");
+            await Expect(dialog.GetByLabel("Name")).ToHaveValueAsync($"{series} 8");
+            await Expect(start).ToHaveValueAsync(today.AddDays(2).ToString("yyyy-MM-dd"));
+            await Expect(dialog.GetByLabel("End date")).ToHaveValueAsync(today.AddDays(15).ToString("yyyy-MM-dd"));
+            await Expect(dialog).ToContainTextAsync("2 weeks");
+
+            await start.FillAsync(today.ToString("yyyy-MM-dd"));
+            await Expect(dialog).ToContainTextAsync("These dates overlap another sprint:");
+            await Expect(dialog).ToContainTextAsync(last.Name);
+
+            await start.FillAsync(today.AddDays(2).ToString("yyyy-MM-dd"));
+            await Expect(dialog).Not.ToContainTextAsync("overlap");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Create", Exact = true }).ClickAsync();
+
+            await Expect(dialog).ToHaveCountAsync(0);
+            await Expect(Row(page, $"{series} 8")).ToContainTextAsync("Planned");
+        });
+    }
+
+    /// <summary>
+    /// "Plan several..." lays out a run of sprints after the last one, each as long as it was, shows
+    /// them before creating them, and creates them all at once.
+    /// </summary>
+    [Fact]
+    public async Task SeveralSprintsArePlannedBackToBack()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var series = $"Run {Seed.Unique()}";
+        var today = DateTime.UtcNow.Date;
+        await _seed.SprintAsync(project, $"{series} 3", today.AddDays(-13), today);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(SeveralSprintsArePlannedBackToBack), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/sprints");
+            await page.GetByRole(AriaRole.Button, new() { Name = "More ways to create sprints" }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Plan several" }).ClickAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Plan sprints" });
+            await Expect(dialog.GetByLabel("First start")).ToHaveValueAsync(today.AddDays(1).ToString("yyyy-MM-dd"));
+            await Expect(dialog.GetByRole(AriaRole.Combobox, new() { Name = "Length" })).ToHaveTextAsync("2 weeks");
+            await dialog.GetByRole(AriaRole.Combobox, new() { Name = "How many" }).ClickAsync();
+            await page.GetByRole(AriaRole.Option, new() { Name = "3", Exact = true }).ClickAsync();
+
+            var preview = dialog.GetByRole(AriaRole.List, new() { Name = "Sprints to create" });
+            await Expect(preview.GetByRole(AriaRole.Listitem)).ToHaveCountAsync(3);
+            await Expect(preview).ToContainTextAsync($"{series} 4");
+            await Expect(preview).ToContainTextAsync($"{series} 6");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Create 3 sprints" }).ClickAsync();
+
+            await Expect(dialog).ToHaveCountAsync(0);
+            foreach (var n in new[] { 4, 5, 6 })
+            {
+                await Expect(Row(page, $"{series} {n}")).ToContainTextAsync("Planned");
+            }
+        });
+    }
+
+    /// <summary>
+    /// Creating sprints is a project admin's, on this page as on the planning page and the server.
+    /// A member sees the sprints and no way to make one.
+    /// </summary>
+    [Fact]
+    public async Task AMemberSeesTheSprintsButCannotCreateOne()
+    {
+        const int memberRole = 0;
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var planned = await _seed.SprintAsync(project, $"Planned {Seed.Unique()}");
+        await _seed.AddMemberAsync(project, Account.Alice, memberRole);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(AMemberSeesTheSprintsButCannotCreateOne), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/sprints");
+            await Expect(Row(page, planned.Name)).ToContainTextAsync("Planned");
+            await Expect(page.GetByRole(AriaRole.Button, new() { Name = "New sprint" })).ToHaveCountAsync(0);
+        }, Account.Alice);
     }
 }

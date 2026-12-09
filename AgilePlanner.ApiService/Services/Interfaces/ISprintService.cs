@@ -8,6 +8,7 @@ namespace AgilePlanner.ApiService.Services.Interfaces
     {
         Task<SprintDto?> ActivateAsync(long id);
         Task<SprintDto> AddAsync(CreateSprintDto dto, string createdBy);
+        Task<IReadOnlyList<SprintDto>> AddManyAsync(IReadOnlyList<CreateSprintDto> dtos, string createdBy);
         Task<SprintDto?> CompleteAsync(long id);
         Task<bool> DeleteAsync(long id);
         Task<SprintDto?> GetActiveAsync(long projectId);

@@ -14,6 +14,14 @@ export type ViewMode = "cards" | "table";
 export const shownView = (isPhone: boolean, chosen: ViewMode): ViewMode => (isPhone ? "cards" : chosen);
 
 /**
+ * The view a stored preference asks for. A browse page opens as a table unless someone chose
+ * cards (Specs/SprintAndContainerPages.md S1): a table shows more rows to the screen, and it is
+ * the view a desktop is most often asked to scan. So an absent key, a blocked store and a value
+ * left over from an older build all land on the table rather than on undefined.
+ */
+export const storedView = (stored: string | null): ViewMode => (stored === "cards" ? "cards" : "table");
+
+/**
  * The list/grid toggle, remembered per page.
  *
  * Shared by `SprintsPage`, `ContainersPage`, `RequirementsPage` and `TestPlansPage`
@@ -28,19 +36,30 @@ export const shownView = (isPhone: boolean, chosen: ViewMode): ViewMode => (isPh
  * This is deliberately only the state. The visual toggle is still each page's own, because the
  * pages do not yet agree on what sits beside it; `<DataView>` in Specs/DataView.md is where that
  * gets settled.
+ *
+ * `phoneChoosable` is for a page whose "table" a phone can show: the Containers page's outline,
+ * drawn on a phone as an indented list (Specs/SprintAndContainerPages.md S6). A phone then gets
+ * the toggle too. It starts on cards, as D3 has it, and its choice is kept apart from the
+ * desktop's, so neither moves the other.
  */
-export function useListView(page: Parameters<typeof prefKeys.listView>[0]) {
+export function useListView(page: Parameters<typeof prefKeys.listView>[0], { phoneChoosable = false } = {}) {
   const key = prefKeys.listView(page);
+  const phoneKey = prefKeys.listViewPhone(page);
   const isPhone = useIsPhone();
 
-  // Anything other than "table" reads as "cards", so an absent key, a blocked store and a value
-  // left over from an older build all land on the default rather than on undefined.
-  const [chosen, setChosen] = useState<ViewMode>(() => (readPref(key) === "table" ? "table" : "cards"));
+  const [chosen, setChosen] = useState<ViewMode>(() => storedView(readPref(key)));
+  const [phoneChosen, setPhoneChosen] = useState<ViewMode>(() => (readPref(phoneKey) === "table" ? "table" : "cards"));
 
   const setViewMode = (next: ViewMode) => {
-    setChosen(next);
-    writePref(key, next);
+    if (isPhone) {
+      setPhoneChosen(next);
+      writePref(phoneKey, next);
+    } else {
+      setChosen(next);
+      writePref(key, next);
+    }
   };
 
-  return { view: shownView(isPhone, chosen), setViewMode, choosable: !isPhone };
+  const view = isPhone && phoneChoosable ? phoneChosen : shownView(isPhone, chosen);
+  return { view, setViewMode, choosable: !isPhone || phoneChoosable };
 }

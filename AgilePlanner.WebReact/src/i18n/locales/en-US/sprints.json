@@ -1,7 +1,34 @@
 {
   "title": "Sprints",
-  "intro": "Time-boxed batches of work. Create sprints and plan work into them on the planning page.",
-  "none": "No sprints yet - create one on the planning page.",
+  "intro": "Time-boxed batches of work. Plan work into them on the planning page.",
+  "none": "No sprints yet.",
+  "new": {
+    "button": "New sprint",
+    "title": "New sprint",
+    "defaultName": "Sprint {{n}}",
+    "lengthWeeks_one": "{{count}} week",
+    "lengthWeeks_other": "{{count}} weeks",
+    "lengthDays_one": "{{count}} day",
+    "lengthDays_other": "{{count}} days",
+    "datesTogether": "Give both dates, or leave both empty for a sprint without dates.",
+    "overlaps": "These dates overlap another sprint:",
+    "overlap": "{{name}}, {{start}} – {{end}}",
+    "create": "Create",
+    "creating": "Creating…",
+    "failed": "Could not create the sprint."
+  },
+  "plan": {
+    "menu": "More ways to create sprints",
+    "item": "Plan several…",
+    "title": "Plan sprints",
+    "start": "First start",
+    "length": "Length",
+    "count": "How many",
+    "preview": "Sprints to create",
+    "create_one": "Create {{count}} sprint",
+    "create_other": "Create {{count}} sprints",
+    "failed": "Could not create the sprints."
+  },
   "search": "Search sprints…",
   "status": {
     "label": "Status",
@@ -48,6 +75,7 @@
     "progress": "Progress",
     "goal": "Goal"
   },
+  "editRow": "Edit {{name}}",
   "progressPoints": "{{done}}/{{total}} pts",
   "progressTasks": "{{done}}/{{total}} tasks",
   "empty": "empty",

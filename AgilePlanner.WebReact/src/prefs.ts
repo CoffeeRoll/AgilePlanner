@@ -42,6 +42,11 @@ export const prefKeys = {
   timelineOrder: (projectId: number) => `agileplanner.timeline.order.${projectId}`,
   /** JSON array of the container ids collapsed on a project's or program's timeline. */
   timelineCollapsed: (projectId: number) => `agileplanner.timeline.collapsed.${projectId}`,
+  /**
+   * JSON array of the container ids open in a project's containers outline. Open rather than
+   * collapsed, unlike the timeline's, because the outline starts with everything closed.
+   */
+  containersOpen: (projectId: number) => `agileplanner.containers.open.${projectId}`,
   /** "configured" | "assignee" - board lane mode, per board. */
   boardLanes: (boardId: number) => `agileplanner.board.lanes.${boardId}`,
   /**
@@ -60,6 +65,9 @@ export const prefKeys = {
    */
   listView: (page: "sprints" | "epics" | "requirements" | "testplans") =>
     `agileplanner.${page}.view`,
+  /** The same choice made on a phone, for a page that offers one there (`useListView`). */
+  listViewPhone: (page: "sprints" | "epics" | "requirements" | "testplans") =>
+    `agileplanner.${page}.view.phone`,
   /**
    * "flow" | "lanes" - the dependency graph's layout, per scope kind (Specs/DependencyGraph.md,
    * "Layouts"): a sprint reads best in lanes and a container in flow, so each remembers its own.

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -7,6 +7,7 @@ import {
   Button,
   Checkbox,
   Chip,
+  IconButton,
   LinearProgress,
   Menu,
   MenuItem,
@@ -25,6 +26,7 @@ import {
   Typography,
 } from "@mui/material";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutlined";
+import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
 import {
@@ -37,7 +39,7 @@ import {
 import { canEditProject } from "../permissions";
 import { apiErrorMessage } from "../apiError";
 import type { CardDto } from "../types";
-import { cardRef, levelPlural, seededName } from "../labels";
+import { cardPath, cardRef, levelPlural, seededName } from "../labels";
 import { cardColor, readableText } from "../cardColors";
 import type { Measure } from "../reports";
 import MeasureToggle from "../components/MeasureToggle";
@@ -60,6 +62,14 @@ import { useListView } from "../hooks/useListView";
 import { epicDates } from "../epicDates";
 import { inContainerOn, isInside, useProjectLevels } from "../projectLevels";
 import FilterBar from "../components/FilterBar";
+import ContainerOutline from "../components/ContainerOutline";
+import NewContainerDialog from "../components/NewContainerDialog";
+import { useIsPhone } from "../hooks/useIsPhone";
+import { useOutlineOpen } from "../hooks/useOutlineOpen";
+import { ancestorsOf } from "../containerOutline";
+import { offeredTypes } from "../quickAdd";
+import AddIcon from "@mui/icons-material/Add";
+import type { HierarchyLevelDto } from "../types";
 
 /**
  * The project's containers on one page (Specs/PlanningLayouts.md, "One page for every level"):
@@ -70,6 +80,10 @@ import FilterBar from "../components/FilterBar";
  *
  * It grew from the Epics page (Specs/EpicsPage.md), which asks the server for every container
  * with its contents rolled up rather than downloading every card in the project.
+ *
+ * With every level shown, the table is an outline (Specs/SprintAndContainerPages.md section 3):
+ * containers nested in the ones that hold them, opening to their work. One level chosen is the
+ * flat table, with what only a level has.
  */
 export default function ContainersPage() {
   const { projectId: projectIdParam } = useParams();
@@ -125,13 +139,17 @@ export default function ContainersPage() {
     : new Set(pickedCards.map((p) => p.levelRank)).size === 1
       ? t("epics.parent.none", { level: seededName(leaving.name, leaving.nameKey) })
       : t("epics.containers.noContainer");
-  const togglePicked = (id: number) =>
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  // A new pick starts over from any failed move's message.
+  const pick = (next: Set<number>) => {
+    setMoveError(null);
+    setPicked(next);
+  };
+  const togglePicked = (id: number) => {
+    const next = new Set(picked);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    pick(next);
+  };
   const moveTo = (parentId: number | null) => {
     setMoveMenu(null);
     setMoveError(null);
@@ -152,7 +170,29 @@ export default function ContainersPage() {
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [sort, setSort] = useState<EpicSortKey>("due");
   const [descending, setDescending] = useState(false);
-  const { view, setViewMode, choosable } = useListView("epics");
+  // The outline is the one table a phone can show, as an indented list (decision S6).
+  const { view, setViewMode, choosable } = useListView("epics", { phoneChoosable: level == null });
+  const isPhone = useIsPhone();
+  const outlined = view === "table" && level == null;
+  const openState = useOutlineOpen(projectId);
+
+  // "New": one item per container level the project can create on, top first, or one button when
+  // there is only one (Specs/SprintAndContainerPages.md, "The \"New\" button").
+  const containerTypes = project ? offeredTypes(cardTypes, project.type).filter((x) => x.kind === "Container") : [];
+  const typesOn = (l: HierarchyLevelDto) => containerTypes.filter((x) => x.level === l.rank);
+  const creatable = [...projectLevels].filter((l) => typesOn(l).length > 0).sort((a, b) => b.rank - a.rank);
+  const [newMenu, setNewMenu] = useState<HTMLElement | null>(null);
+  const [creating, setCreating] = useState<HierarchyLevelDto | null>(null);
+  const chooseNew = (l: HierarchyLevelDto) => {
+    setNewMenu(null);
+    setCreating(l);
+  };
+  const newLabel = (l: HierarchyLevelDto) => t("epics.new.level", { level: seededName(l.name, l.nameKey) });
+  // A container made inside another shows in the outline: the way down to it opens.
+  const created = (c: CardDto) => {
+    if (c.parentId == null) return;
+    openState.setOpen(new Set([...openState.open, c.parentId, ...ancestorsOf([c.parentId], all)]));
+  };
 
   const chooseSort = (key: EpicSortKey) => {
     setSort(key);
@@ -188,6 +228,17 @@ export default function ContainersPage() {
       : isInside(e, parentFilter, all));
   const shown = filterSortEpics(epics.filter(inParent), options);
   const health = epicHealth(epics);
+  // The outline's order is the sort's, over every container, so a muted row sorts as it would match.
+  const sortedAll = filterSortEpics(all, { search: "", status: "any", contents: "any", sort, descending });
+  const matched = new Set(shown.map((e) => e.id));
+  // A filter that narrows the list opens the path to every match. "Open", the default, does not,
+  // or every first visit would open every container.
+  const reveal = search.trim() !== "" || contents !== "any" || overdueOnly || (status !== "open" && status !== "any");
+  // A card's type by name in the outline: "Story" on work, the container's own type above it.
+  const typeNameOf = (c: CardDto) => {
+    const type = cardTypes.find((x) => x.type === c.type);
+    return type ? seededName(type.name, type.nameKey) : levelNameOf(c);
+  };
 
   const narrowed = search.trim() !== "" || status !== "open" || contents !== "any" || overdueOnly || parentFilter !== "any";
   const clearFilters = () => {
@@ -199,13 +250,17 @@ export default function ContainersPage() {
   };
 
   const open = (id: number) => navigate(`/projects/${projectId}/containers/${id}`);
+  // An outline row opens its container's page, or a work card's own.
+  const openCard = (c: CardDto) => ((c.levelRank ?? 0) > 0 ? open(c.id) : navigate(cardPath(c)));
   const openNone = (levelId: number) => navigate(`/projects/${projectId}/levels/${levelId}/none`);
 
-  const sortHeader = (field: EpicSortKey, label: string, align: "left" | "right" = "left") => {
+  // `lead` is a control put before the label, such as the outline's "Expand all".
+  const sortHeader = (field: EpicSortKey, label: string, align: "left" | "right" = "left", lead?: { node: ReactNode; pl: number }) => {
     const active = sort === field;
     const direction = active ? (descending ? "desc" : "asc") : "asc";
     return (
-      <TableCell sortDirection={active ? direction : false} align={align} sx={{ whiteSpace: "nowrap" }}>
+      <TableCell sortDirection={active ? direction : false} align={align} sx={{ whiteSpace: "nowrap", ...(lead && { pl: lead.pl }) }}>
+        {lead?.node}
         <TableSortLabel active={active} direction={direction} onClick={() => toggleSort(field)}>
           {label}
         </TableSortLabel>
@@ -224,11 +279,100 @@ export default function ContainersPage() {
 
   const bucketName = (b: (typeof buckets)[number]) => seededName(b.level.name, b.level.nameKey);
 
+  // Picks that include the top level have nowhere to go, and the strip says so.
+  const nowhere = picked.size > 0 && !moveOutLabel && destinations.length === 0;
+  const topPicked = projectLevels.find((l) => l.rank === Math.max(...pickedCards.map((p) => p.levelRank ?? 0)));
+
+  // What to do with the picked rows. It takes the health strip's place, at the same height, so
+  // picking a row moves nothing below it.
+  const selectionBar = (
+    <Stack
+      direction="row"
+      spacing={1}
+      useFlexGap
+      sx={{ alignItems: "center", flexWrap: "wrap", width: "100%", px: 1, py: 0.25, borderRadius: 1, bgcolor: "action.selected" }}
+    >
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+        {t("epics.selection.picked", { n: picked.size })}
+      </Typography>
+      <Button
+        size="small"
+        variant="contained"
+        disabled={nowhere}
+        aria-describedby={nowhere ? "containers-move-nowhere" : undefined}
+        onClick={(e) => setMoveMenu(e.currentTarget)}
+      >
+        {t("epics.selection.moveTo")}
+      </Button>
+      <Button size="small" onClick={() => pick(new Set())}>
+        {t("epics.selection.clear")}
+      </Button>
+      {moveError ? (
+        <Typography variant="body2" role="alert" sx={{ color: "error.main" }}>
+          {moveError}
+        </Typography>
+      ) : (
+        nowhere && (
+          <Typography id="containers-move-nowhere" variant="body2" sx={{ color: "text.secondary" }}>
+            {topPicked ? t("epics.selection.nowhereTop", { level: levelPlural(topPicked) }) : t("epics.selection.nowhere")}
+          </Typography>
+        )
+      )}
+      <Menu anchorEl={moveMenu} open={moveMenu != null} onClose={() => setMoveMenu(null)} slotProps={{ paper: { sx: { maxHeight: 360 } } }}>
+        {moveOutLabel && <MenuItem onClick={() => moveTo(null)}>{moveOutLabel}</MenuItem>}
+        {destinations.map((c) => (
+          <MenuItem key={c.id} onClick={() => moveTo(c.id)}>
+            {cardRef(c)} · {c.title}
+          </MenuItem>
+        ))}
+      </Menu>
+    </Stack>
+  );
+
   return (
     <Box sx={{ maxWidth: 1100 }}>
       <TitleRow title={t("epics.containers.title")}>
-        <MeasureToggle value={measure} onChange={setMeasure} />
+        <Stack direction="row" spacing={1}>
+          <MeasureToggle value={measure} onChange={setMeasure} />
+          {canEdit && creatable.length > 0 &&
+            (isPhone ? (
+              <IconButton
+                color="primary"
+                aria-label={creatable.length === 1 ? newLabel(creatable[0]) : t("epics.new.button")}
+                onClick={(e) => (creatable.length === 1 ? chooseNew(creatable[0]) : setNewMenu(e.currentTarget))}
+              >
+                <AddIcon />
+              </IconButton>
+            ) : (
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                endIcon={creatable.length > 1 ? <ArrowDropDownIcon /> : undefined}
+                onClick={(e) => (creatable.length === 1 ? chooseNew(creatable[0]) : setNewMenu(e.currentTarget))}
+              >
+                {creatable.length === 1 ? newLabel(creatable[0]) : t("epics.new.button")}
+              </Button>
+            ))}
+          <Menu anchorEl={newMenu} open={newMenu != null} onClose={() => setNewMenu(null)}>
+            {creatable.map((l) => (
+              <MenuItem key={l.id} onClick={() => chooseNew(l)}>
+                {newLabel(l)}
+              </MenuItem>
+            ))}
+          </Menu>
+        </Stack>
       </TitleRow>
+      {creating && (
+        <NewContainerDialog
+          projectId={projectId}
+          levelName={seededName(creating.name, creating.nameKey)}
+          types={typesOn(creating)}
+          allTypes={cardTypes}
+          containers={all}
+          onCreated={created}
+          onClose={() => setCreating(null)}
+        />
+      )}
       <Typography
         variant="body2"
         sx={{
@@ -344,8 +488,8 @@ export default function ContainersPage() {
                 onChange={(_, v) => v && setViewMode(v)}
                 aria-label={t("epics.view.label")}
               >
-                <ToggleButton value="table" aria-label={t("epics.view.table")}>
-                  <Tooltip title={t("epics.view.table")}>
+                <ToggleButton value="table" aria-label={t(level ? "epics.view.table" : "epics.view.outline")}>
+                  <Tooltip title={t(level ? "epics.view.table" : "epics.view.outline")}>
                     <ViewListIcon fontSize="small" />
                   </Tooltip>
                 </ToggleButton>
@@ -358,49 +502,54 @@ export default function ContainersPage() {
             )}
           </FilterBar>
 
-          {/* Health strip - clickable quick-filters. */}
-          <Stack
-            direction="row"
-            spacing={2}
-            useFlexGap
-            sx={{
-              flexWrap: "wrap",
-              mb: 2,
-              alignItems: "baseline"
-            }}>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
-              {t("epics.count", { count: health.total, ...names })}
-            </Typography>
-            <Typography
-              variant="body2"
-              onClick={() => setStatus(status === "open" ? "any" : "open")}
-              sx={{
-                color: "text.secondary",
-                cursor: "pointer"
-              }}>
-              {t("epics.health.open", { count: health.open })}
-            </Typography>
-            <Typography
-              variant="body2"
-              color={health.overdue ? "error.main" : "text.secondary"}
-              sx={{ cursor: "pointer" }}
-              onClick={() => setOverdueOnly((v) => !v)}
-            >
-              {t("epics.health.overdue", { count: health.overdue })}
-            </Typography>
-            <Typography
-              variant="body2"
-              color={health.empty ? "warning.main" : "text.secondary"}
-              sx={{ cursor: "pointer" }}
-              onClick={() => setContents(contents === "empty" ? "any" : "empty")}
-            >
-              {t("epics.health.empty", { count: health.empty })}
-            </Typography>
-          </Stack>
+          {/* The health strip, clickable quick-filters, or what to do with the picked rows. */}
+          <Box sx={{ display: "flex", alignItems: "center", minHeight: 36, mb: 1 }}>
+            {picked.size > 0 ? (
+              selectionBar
+            ) : (
+              <Stack
+                direction="row"
+                spacing={2}
+                useFlexGap
+                sx={{
+                  flexWrap: "wrap",
+                    alignItems: "baseline"
+                }}>
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
+                  {t("epics.count", { count: health.total, ...names })}
+                </Typography>
+                <Typography
+                  variant="body2"
+                  onClick={() => setStatus(status === "open" ? "any" : "open")}
+                  sx={{
+                    color: "text.secondary",
+                    cursor: "pointer"
+                  }}>
+                  {t("epics.health.open", { count: health.open })}
+                </Typography>
+                <Typography
+                  variant="body2"
+                  color={health.overdue ? "error.main" : "text.secondary"}
+                  sx={{ cursor: "pointer" }}
+                  onClick={() => setOverdueOnly((v) => !v)}
+                >
+                  {t("epics.health.overdue", { count: health.overdue })}
+                </Typography>
+                <Typography
+                  variant="body2"
+                  color={health.empty ? "warning.main" : "text.secondary"}
+                  sx={{ cursor: "pointer" }}
+                  onClick={() => setContents(contents === "empty" ? "any" : "empty")}
+                >
+                  {t("epics.health.empty", { count: health.empty })}
+                </Typography>
+              </Stack>
+            )}
+          </Box>
 
-          {shown.length === 0 && buckets.length === 0 ? (
+          {shown.length === 0 && (outlined || buckets.length === 0) ? (
             <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
               <Typography gutterBottom sx={{
                 color: "text.secondary"
@@ -413,6 +562,32 @@ export default function ContainersPage() {
                 </Button>
               )}
             </Paper>
+          ) : outlined ? (
+            <ContainerOutline
+              projectId={projectId}
+              projectType={project.type}
+              openState={openState}
+              containers={all}
+              sorted={sortedAll}
+              matched={matched}
+              reveal={reveal}
+              measure={measure}
+              typeNameOf={typeNameOf}
+              sortHeader={sortHeader}
+              onOpenCard={openCard}
+              compact={isPhone}
+              canEdit={canEdit}
+              cardTypes={cardTypes}
+              selection={
+                canEdit
+                  ? {
+                      picked,
+                      toggle: togglePicked,
+                      setAll: (on) => pick(on ? new Set(shown.map((s) => s.id)) : new Set()),
+                    }
+                  : undefined
+              }
+            />
           ) : view === "cards" ? (
             <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 2, alignItems: "stretch" }}>
               {shown.map((e) => (
@@ -434,36 +609,6 @@ export default function ContainersPage() {
             </Box>
           ) : (
             <Paper variant="outlined" sx={{ overflowX: "auto" }}>
-              {moveError && (
-                <Alert severity="error" onClose={() => setMoveError(null)} sx={{ m: 1 }}>
-                  {moveError}
-                </Alert>
-              )}
-              {picked.size > 0 && (
-                <Stack direction="row" spacing={1} sx={{ alignItems: "center", px: 2, py: 1, bgcolor: "action.selected" }}>
-                  <Typography variant="body2">{t("epics.selection.picked", { n: picked.size })}</Typography>
-                  {/* Nowhere to go: picks on the top level, or mixed with nothing above them all. */}
-                  <Button
-                    size="small"
-                    variant="contained"
-                    disabled={!moveOutLabel && destinations.length === 0}
-                    onClick={(e) => setMoveMenu(e.currentTarget)}
-                  >
-                    {t("epics.selection.moveTo")}
-                  </Button>
-                  <Button size="small" onClick={() => setPicked(new Set())}>
-                    {t("epics.selection.clear")}
-                  </Button>
-                  <Menu anchorEl={moveMenu} open={moveMenu != null} onClose={() => setMoveMenu(null)} slotProps={{ paper: { sx: { maxHeight: 360 } } }}>
-                    {moveOutLabel && <MenuItem onClick={() => moveTo(null)}>{moveOutLabel}</MenuItem>}
-                    {destinations.map((c) => (
-                      <MenuItem key={c.id} onClick={() => moveTo(c.id)}>
-                        {cardRef(c)} · {c.title}
-                      </MenuItem>
-                    ))}
-                  </Menu>
-                </Stack>
-              )}
               <Table size="small">
                 <TableHead>
                   <TableRow>
@@ -473,7 +618,7 @@ export default function ContainersPage() {
                           size="small"
                           checked={shown.length > 0 && shown.every((e) => picked.has(e.id))}
                           indeterminate={picked.size > 0 && !shown.every((e) => picked.has(e.id))}
-                          onChange={(e) => setPicked(e.target.checked ? new Set(shown.map((s) => s.id)) : new Set())}
+                          onChange={(e) => pick(e.target.checked ? new Set(shown.map((s) => s.id)) : new Set())}
                           slotProps={{ input: { "aria-label": t("epics.selection.all") } }}
                         />
                       </TableCell>

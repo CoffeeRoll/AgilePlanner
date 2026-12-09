@@ -1,8 +1,9 @@
 # Sprint and container pages: a job each
 
-> **Status:** Design - not built, decisions S1-S8 confirmed on 2026-12-08. Revisits "creation
-> stays on the planning page" in `SprintsPage.md` and `EpicsPage.md`, and the Containers page in
-> `PlanningLayouts.md` section 3. `Teams.md` builds on this spec; nothing here needs teams.
+> **Status:** Implemented - all six phases, on 2026-12-08, decisions S1-S8 as confirmed.
+> Deviations are recorded under "As built" at the end. Revisits "creation stays on the planning
+> page" in `SprintsPage.md` and `EpicsPage.md`, and the Containers page in `PlanningLayouts.md`
+> section 3. `Teams.md` builds on this spec; nothing here needs teams.
 
 The Sprints and Containers pages list things that are made and changed somewhere else. This spec
 gives each page one job the planning page does badly:
@@ -336,3 +337,42 @@ confirmed choice.
   wastes the width a desktop has.
 - **Creating sprints without dates, as the planning page does.** Dates are what make a sprint more
   than a list, and the Sprints page is where they can be seen.
+
+## As built
+
+All six phases shipped on 2026-12-08, in one pull request with a commit or more per phase. Each
+phase added the browser tests its "Done when" names, in `SprintsTests`, `EpicsTests` and
+`PhoneTests`.
+
+### Deviations from the design
+
+| Designed | Built | Why |
+| --- | --- | --- |
+| "New sprint" for anyone who can edit the project | For project admins only | The server lets only a project admin create a sprint, and the planning page shows its name box to admins alone. A member would have met a refusal |
+| `POST api/v1/projects/{id}/sprints/batch`, taking a new `CreateSprintsDto` | `POST api/v1/sprints/batch`, taking a list of `CreateSprintDto`: 1 to 12 sprints, all in one project | One sprint is created at `POST api/v1/sprints`, and its DTO already names the project. No DTO is added, so the contract does not move |
+| "Each sprint still raises its own lifecycle event" | No event on creation, for one sprint or many | Creating a sprint has never raised one. Activating and completing do. A "created" event is a change of its own |
+| End is the start plus the last sprint's length | A length counts its first and last day | Counted from start to end, two weeks from a Monday ended on a Monday, and each sprint of a run began a weekday later than the one before |
+| A phone shows the outline (S6) | A phone opens Containers as cards, and its view switch offers the outline. The choice made at a phone's width is remembered apart from a desktop's | `MobileLayout.md` D3 gives phones cards first, and the outline is one tap away |
+| The depth control from the timeline, `Show: [Epics] [+ Features] [+ Work]` | One "Expand all" / "Collapse all" button in the outline's header. It opens every container that holds something | It is how the planning page's columns expand. Each row's chevron already opens one level at a time |
+| A strip above the first row takes a container out | While a row in a container is dragged, the header row becomes the strip | At the header's own height, nothing under the pointer moves when the drag starts |
+| On a phone, a row's menu has "Move to..." | Each row has a "Move" button that opens the same dialog | A phone row has no menu, and one action does not need one |
+| "New" opens the quick-add dialog | A form of its own (`NewContainerDialog`): title, type when a level has several, and parent | Quick add places a card in a sprint, a board cell or an epic, and its rules take a container out of an epic, so it cannot put a feature in one. A parent picker there would change every quick add |
+| The last row of an open container adds to it | For an editor, every container opens, an empty one too | An empty container could not be opened, so nothing could be added to it |
+| Intro: "{Levels} and the work in them. Plan them into sprints on the planning page." | "The {levels} and the work in them. Plan the work on the planning page." | Containers are not planned into sprints; their work is |
+
+### Decided during implementation
+
+- **Only a container's own work is fetched.** The roll-up counts work at any depth, so a container
+  whose work all sits in its children would ask for items it does not hold. Its own work is its
+  roll-up less its child containers' roll-ups (`ownWork` in `containerOutline.ts`).
+- **Picking rows came with the outline** (phase 4), not with dragging (phase 5). The flat table's
+  selection tests ran on the outline as soon as it became the default.
+- **"Plan several" offers whole weeks**, one to four, and the last sprint's length when that is not
+  a whole number of weeks.
+- **A sprint is edited from its row.** Each row of the sprints table ends in a pencil that opens
+  the edit dialog in place, so dates change without opening the sprint.
+- **Picking rows moves nothing.** The row of actions for picked containers takes the place of the
+  counts above the table, at the same height. When the picks include the top level, it says why
+  "Move to..." is disabled.
+- **Every move gets its own notice.** A move made while the last notice showed would otherwise
+  inherit its timer, and the click a drag makes would close it, Undo and all.

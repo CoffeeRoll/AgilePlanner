@@ -1,6 +1,21 @@
 {
-  "intro": "Create {{levels}} and put work in them on the planning page.",
-  "none": "No {{levels}} yet - create one on the planning page.",
+  "intro": "The {{levels}} and the work in them. Plan the work on the planning page.",
+  "none": "No {{levels}} yet.",
+  "new": {
+    "button": "New",
+    "level": "New {{level}}",
+    "title": "Title",
+    "parent": "In",
+    "create": "Create",
+    "creating": "Creating…",
+    "failed": "Could not create it."
+  },
+  "add": {
+    "placeholder": "Add to {{name}}",
+    "label": "Add to {{name}}",
+    "type": "Type of what to add to {{name}}",
+    "failed": "Could not add it."
+  },
   "containers": {
     "title": "Containers",
     "one": "container",
@@ -30,6 +45,8 @@
     "picked": "{{n}} selected",
     "moveTo": "Move to…",
     "clear": "Clear",
+    "nowhereTop": "{{level}} are the top level, so nothing can hold them.",
+    "nowhere": "Nothing can hold every row selected.",
     "all": "Select every row shown",
     "one": "Select {{title}}"
   },
@@ -45,7 +62,20 @@
   "view": {
     "label": "View mode",
     "table": "Table view",
+    "outline": "Outline view",
     "cards": "Card view"
+  },
+  "outline": {
+    "label": "Containers and their work",
+    "open": "Open {{title}}",
+    "close": "Close {{title}}",
+    "points_one": "{{count}} pt",
+    "points_other": "{{count}} pts",
+    "takeOut": "Drop here to take it out of its container",
+    "movedInto": "{{title}} moved into {{into}}.",
+    "movedOut": "{{title}} moved out of its container.",
+    "undo": "Undo",
+    "move": "Move {{title}}"
   },
   "count_one": "{{count}} {{level}}",
   "count_other": "{{count}} {{levels}}",

@@ -4622,6 +4622,48 @@
         }
       }
     },
+    "/api/v1/sprints/batch": {
+      "post": {
+        "tags": [
+          "Sprints"
+        ],
+        "summary": "Several sprints in one project, all created or none, for the Sprints page's \"Plan\r\nseveral...\". The same rule as one sprint: a project admin's.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CreateSprintDto"
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CreateSprintDto"
+                }
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CreateSprintDto"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/sprints/{id}/activate": {
       "post": {
         "tags": [

@@ -217,6 +217,8 @@ function onKeyDown(e: KeyboardEvent) {
   e.preventDefault();
   e.stopPropagation();
   cancel(g);
+  // The button is still down, and its release would click whatever is under it.
+  swallowRelease(g.pointerId);
 }
 
 function onContextMenu(e: MouseEvent) {
@@ -382,6 +384,27 @@ function swallowClick() {
   };
   window.addEventListener("click", swallow, true);
   window.setTimeout(() => window.removeEventListener("click", swallow, true), 400);
+}
+
+/**
+ * After Escape the gesture is gone but the pointer is still down: its release, whenever it comes,
+ * clicks nothing. A cancelled pointer clicks nothing anyway.
+ */
+function swallowRelease(pointerId: number) {
+  const done = () => {
+    window.removeEventListener("pointerup", onUp, true);
+    window.removeEventListener("pointercancel", onCancel, true);
+  };
+  const onUp = (e: PointerEvent) => {
+    if (e.pointerId !== pointerId) return;
+    done();
+    swallowClick();
+  };
+  const onCancel = (e: PointerEvent) => {
+    if (e.pointerId === pointerId) done();
+  };
+  window.addEventListener("pointerup", onUp, true);
+  window.addEventListener("pointercancel", onCancel, true);
 }
 
 /** Put the element back without a drop, as Escape or a cancelled pointer did before. */

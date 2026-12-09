@@ -191,6 +191,9 @@
     "valueTooLong_other": "A value in a search may be at most {{count}} characters long."
   },
   "sprints": {
+    "batchProjects": "Sprints created together must all be in one project.",
+    "batchSize_one": "Between 1 and {{count}} sprint can be created at once.",
+    "batchSize_other": "Between 1 and {{count}} sprints can be created at once.",
     "datesRequiredToActivate": "Start and end dates are required before a sprint can be activated."
   },
   "systemHealth": {

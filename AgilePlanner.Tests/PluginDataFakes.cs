@@ -235,6 +235,7 @@ internal sealed class FakeSprintService : ISprintService
 
     public Task<SprintDto?> ActivateAsync(long id) => throw new NotSupportedException();
     public Task<SprintDto> AddAsync(CreateSprintDto dto, string createdBy) => throw new NotSupportedException();
+    public Task<IReadOnlyList<SprintDto>> AddManyAsync(IReadOnlyList<CreateSprintDto> dtos, string createdBy) => throw new NotSupportedException();
     public Task<SprintDto?> CompleteAsync(long id) => throw new NotSupportedException();
     public Task<bool> DeleteAsync(long id) => throw new NotSupportedException();
     public Task<IReadOnlyList<SprintScopeEventDto>> GetScopeEventsAsync(long sprintId) => throw new NotSupportedException();

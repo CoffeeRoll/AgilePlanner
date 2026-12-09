@@ -3,6 +3,8 @@ using AgilePlanner.ApiService.Services.Interfaces;
 using AgilePlanner.Dtos.Planner;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace AgilePlanner.ApiService.Controllers;
@@ -84,6 +86,36 @@ public class SprintsController(
 
         var created = await svc.AddAsync(dto, CurrentUser);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
+    }
+
+    /// <summary>
+    /// The most sprints one request creates: a quarter of weekly sprints. The Sprints page offers
+    /// the same number.
+    /// </summary>
+    public const int MaxBatch = 12;
+
+    /// <summary>
+    /// Several sprints in one project, all created or none, for the Sprints page's "Plan
+    /// several...". The same rule as one sprint: a project admin's.
+    /// </summary>
+    [HttpPost("batch")]
+    public async Task<IActionResult> CreateMany(List<CreateSprintDto> dtos)
+    {
+        if (dtos.Count is 0 or > MaxBatch)
+        {
+            return Invalid(SprintErrors.BatchSize(MaxBatch));
+        }
+        var projectId = dtos[0].ProjectId;
+        if (dtos.Any(d => d.ProjectId != projectId))
+        {
+            return Invalid(SprintErrors.BatchProjects());
+        }
+        if (!await members.IsAdminAsync(projectId, User))
+        {
+            return Forbid();
+        }
+
+        return Ok(await svc.AddManyAsync(dtos, CurrentUser));
     }
 
     [HttpPut("{id:long}")]
