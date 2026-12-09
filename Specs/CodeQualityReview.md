@@ -266,6 +266,15 @@ everything until it ends.
 A test drives the API's own limiter through its settings and was shown to fail against the fixed
 window: a spent user was told 60 seconds, not 1.
 
+**The web app waits out a refusal (2026-12-09).** Every request the app makes, through the store
+or not, is sent again when the limiter refuses it, after the Retry-After the refusal gives, for up
+to ten seconds in all (`AgilePlanner.WebReact/src/rateLimit.ts`). The limiter refuses before
+anything runs, so a save is as safe to send again as a read. A plugin's quota 429 comes after its
+work ran and is never sent again; the code in the body tells the two apart. CORS exposes
+Retry-After, which a cross-origin page could not otherwise read. A project page the limiter keeps
+refusing says to slow down, with a way to try again, where it used to say the project might not
+exist.
+
 ### A5. Secrets in the reference deployment (low, but fix before publishing)
 
 `ArtifactKeeper.txt` at the repo root carries `admin/Admin123!` in plain text, and the seeded
