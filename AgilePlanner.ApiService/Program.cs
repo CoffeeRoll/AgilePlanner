@@ -134,7 +134,7 @@ public partial class Program
         builder.Services.AddAuthorization();
 
         // A ceiling on accidents and trivial abuse (Specs/CodeQualityReview.md A4).
-        builder.Services.AddPlannerRateLimiting();
+        builder.Services.AddPlannerRateLimiting(builder.Configuration);
 
         // CORS is a DEVELOPMENT concern here, which is why the deployed default is to allow
         // nothing.

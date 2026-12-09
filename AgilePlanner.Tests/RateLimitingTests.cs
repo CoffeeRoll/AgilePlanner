@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using System.Reflection;
@@ -162,6 +163,36 @@ public class RateLimitingTests
     [Fact]
     public void The_import_body_cap_is_far_above_what_the_item_cap_allows()
         => Assert.True(RateLimiting.ImportBodyLimitBytes >= 4 * 1024 * 1024);
+
+    private static IConfiguration Settings(params (string Key, string Value)[] values) =>
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(values.Select(v => new KeyValuePair<string, string?>(v.Key, v.Value)))
+            .Build();
+
+    /// <summary>
+    /// A deployment that says nothing gets the limits the API has always had, and one that says
+    /// something gets what it said, one limit at a time.
+    /// </summary>
+    [Fact]
+    public void The_limits_are_the_defaults_unless_the_configuration_sets_them()
+    {
+        var defaults = RateLimiting.Limits(Settings());
+        Assert.Equal((600, 60), (defaults.PermitsPerMinute, defaults.AnonymousPermitsPerMinute));
+
+        var raised = RateLimiting.Limits(Settings(("RateLimiting:PermitsPerMinute", "60000")));
+        Assert.Equal((60000, 60), (raised.PermitsPerMinute, raised.AnonymousPermitsPerMinute));
+    }
+
+    /// <summary>
+    /// Zero reads like "off" and would refuse every request, so it stops the API at startup.
+    /// </summary>
+    [Theory]
+    [InlineData("RateLimiting:PermitsPerMinute", "0")]
+    [InlineData("RateLimiting:AnonymousPermitsPerMinute", "-5")]
+    public void A_limit_below_one_request_a_minute_stops_the_api_at_startup(string key, string value)
+    {
+        Assert.Throws<InvalidOperationException>(() => RateLimiting.Limits(Settings((key, value))));
+    }
 
     /// <summary>
     /// It answered in plain text, the one refusal a client could not read the way it reads the rest.

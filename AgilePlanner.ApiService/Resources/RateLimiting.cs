@@ -2,6 +2,7 @@ using AgilePlanner.ApiService.Errors;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Globalization;
@@ -38,8 +39,10 @@ public static class RateLimiting
     /// </summary>
     public const long ImportBodyLimitBytes = 8 * 1024 * 1024;
 
-    public static IServiceCollection AddPlannerRateLimiting(this IServiceCollection services) =>
-        services.AddRateLimiter(options =>
+    public static IServiceCollection AddPlannerRateLimiting(this IServiceCollection services, IConfiguration configuration)
+    {
+        var limits = Limits(configuration);
+        return services.AddRateLimiter(options =>
         {
             // 429 rather than the default 503: this is "slow down", not "the server is broken",
             // and a client that cannot tell them apart will retry the wrong one.
@@ -58,7 +61,7 @@ public static class RateLimiting
                 await WriteRefusalAsync(context.HttpContext, token);
             };
 
-            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(PartitionFor);
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context => PartitionFor(context, limits));
 
             // Bulk import: expensive server-side, and nobody imports repeatedly by hand.
             options.AddPolicy(ImportPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
@@ -70,6 +73,25 @@ public static class RateLimiting
                     QueueLimit = 0,
                 }));
         });
+    }
+
+    /// <summary>
+    /// The limits the configuration sets, or the defaults where it sets none.
+    /// </summary>
+    /// <remarks>
+    /// A limit of zero or less reads like a way to switch limiting off, and would instead refuse
+    /// every request. It stops the API at startup rather than at the first request.
+    /// </remarks>
+    internal static RateLimitOptions Limits(IConfiguration configuration)
+    {
+        var limits = configuration.GetSection(RateLimitOptions.Section).Get<RateLimitOptions>() ?? new RateLimitOptions();
+        if (limits.PermitsPerMinute <= 0 || limits.AnonymousPermitsPerMinute <= 0)
+        {
+            throw new InvalidOperationException(
+                $"{RateLimitOptions.Section}: every limit must allow at least one request a minute.");
+        }
+        return limits;
+    }
 
     /// <summary>
     /// The 429's body: ProblemDetails with a code, like every other refusal, so the client can say
@@ -135,7 +157,7 @@ public static class RateLimiting
             : "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
     }
 
-    private static RateLimitPartition<string> PartitionFor(HttpContext context)
+    private static RateLimitPartition<string> PartitionFor(HttpContext context, RateLimitOptions limits)
     {
         var key = PartitionKey(context);
         var authenticated = key.StartsWith("user:", StringComparison.Ordinal);
@@ -144,7 +166,7 @@ public static class RateLimiting
         {
             // A board drag can fire a handful of requests at once and a page load fans out to
             // several endpoints, so this has to sit well above anything a person generates.
-            PermitLimit = authenticated ? 600 : 60,
+            PermitLimit = authenticated ? limits.PermitsPerMinute : limits.AnonymousPermitsPerMinute,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0,
         });
