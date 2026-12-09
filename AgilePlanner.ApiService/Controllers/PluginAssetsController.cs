@@ -2,6 +2,7 @@
 using AgilePlanner.Dtos.Plugins;
 using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Logging;
 using System;
@@ -21,8 +22,16 @@ namespace AgilePlanner.ApiService.Controllers;
 /// the web container already serves to anyone. What it discloses is which plugins are installed
 /// and enabled; that is the same thing the login page's appearance discloses once they load.
 /// Plugin DATA stays behind the plugin's own authorized endpoints, which are unaffected.
+///
+/// Not rate limited either, for the same reason: nginx serves the SPA's own JavaScript to anyone
+/// without counting. Asked for before sign-in, these fell under the limit for callers with no
+/// user, 60 a minute per address, and one app load asks for a dozen of them with three plugins:
+/// a few people behind one address opening the app together spent it, and the app started for
+/// them with no plugins and no word of why. The browser tests found it, with several people's
+/// browsers on one machine.
 /// </summary>
 [ApiController]
+[DisableRateLimiting]
 [Route("api/v1/plugins")]
 public class PluginAssetsController(
     PluginGate gate, ILogger<PluginAssetsController> logger, IMapper mapper)
