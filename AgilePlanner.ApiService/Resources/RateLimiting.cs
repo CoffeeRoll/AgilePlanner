@@ -39,6 +39,9 @@ public static class RateLimiting
     /// </summary>
     public const long ImportBodyLimitBytes = 8 * 1024 * 1024;
 
+    /// <summary>Imports a minute for one caller, whatever the configuration says.</summary>
+    public const int ImportPermitsPerMinute = 10;
+
     public static IServiceCollection AddPlannerRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
         var limits = Limits(configuration);
@@ -55,7 +58,7 @@ public static class RateLimiting
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
                 {
                     context.HttpContext.Response.Headers.RetryAfter =
-                        ((int)retryAfter.TotalSeconds).ToString(NumberFormatInfo.InvariantInfo);
+                        RetryAfterSeconds(retryAfter).ToString(NumberFormatInfo.InvariantInfo);
                 }
 
                 await WriteRefusalAsync(context.HttpContext, token);
@@ -64,14 +67,9 @@ public static class RateLimiting
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context => PartitionFor(context, limits));
 
             // Bulk import: expensive server-side, and nobody imports repeatedly by hand.
-            options.AddPolicy(ImportPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
+            options.AddPolicy(ImportPolicy, context => RateLimitPartition.GetTokenBucketLimiter(
                 PartitionKey(context),
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 10,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0,
-                }));
+                _ => Bucket(ImportPermitsPerMinute)));
         });
     }
 
@@ -92,6 +90,41 @@ public static class RateLimiting
         }
         return limits;
     }
+
+    /// <summary>
+    /// A bucket that holds a minute's requests and refills at that rate, a little at a time.
+    /// </summary>
+    /// <remarks>
+    /// It replaced a fixed one-minute window. The window let a minute's requests through at once,
+    /// as the bucket does, but once they were spent it refused everything until the minute was
+    /// over, and the Retry-After it gave was always the whole minute, however close the end was.
+    /// The bucket refills as it goes: a caller who has spent it gets requests back within
+    /// seconds, and is told so. Only a caller who keeps above the rate for more than a minute is
+    /// refused at all.
+    /// <para>
+    /// The refill comes in the fewest whole seconds that keep the rate exact, so no rate is
+    /// rounded: 600 a minute is 10 every second, 90 is 3 every 2 seconds, 10 is 1 every 6.
+    /// </para>
+    /// </remarks>
+    internal static TokenBucketRateLimiterOptions Bucket(int perMinute)
+    {
+        var shared = GreatestCommonDivisor(perMinute, 60);
+        return new TokenBucketRateLimiterOptions
+        {
+            TokenLimit = perMinute,
+            TokensPerPeriod = perMinute / shared,
+            ReplenishmentPeriod = TimeSpan.FromSeconds(60 / shared),
+            QueueLimit = 0,
+        };
+    }
+
+    /// <summary>
+    /// A wait as Retry-After's whole seconds, rounded up: a wait under a second would otherwise
+    /// read "0", which a client takes as "now".
+    /// </summary>
+    internal static int RetryAfterSeconds(TimeSpan wait) => Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds));
+
+    private static int GreatestCommonDivisor(int a, int b) => b == 0 ? a : GreatestCommonDivisor(b, a % b);
 
     /// <summary>
     /// The 429's body: ProblemDetails with a code, like every other refusal, so the client can say
@@ -162,13 +195,10 @@ public static class RateLimiting
         var key = PartitionKey(context);
         var authenticated = key.StartsWith("user:", StringComparison.Ordinal);
 
-        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
-        {
-            // A board drag can fire a handful of requests at once and a page load fans out to
-            // several endpoints, so this has to sit well above anything a person generates.
-            PermitLimit = authenticated ? limits.PermitsPerMinute : limits.AnonymousPermitsPerMinute,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-        });
+        // A board drag can fire a handful of requests at once and a page load fans out to
+        // several endpoints, so this has to sit well above anything a person generates.
+        return RateLimitPartition.GetTokenBucketLimiter(
+            key,
+            _ => Bucket(authenticated ? limits.PermitsPerMinute : limits.AnonymousPermitsPerMinute));
     }
 }
