@@ -36,17 +36,30 @@ export const storedView = (stored: string | null): ViewMode => (stored === "card
  * This is deliberately only the state. The visual toggle is still each page's own, because the
  * pages do not yet agree on what sits beside it; `<DataView>` in Specs/DataView.md is where that
  * gets settled.
+ *
+ * `phoneChoosable` is for a page whose "table" a phone can show: the Containers page's outline,
+ * drawn on a phone as an indented list (Specs/SprintAndContainerPages.md S6). A phone then gets
+ * the toggle too. It starts on cards, as D3 has it, and its choice is kept apart from the
+ * desktop's, so neither moves the other.
  */
-export function useListView(page: Parameters<typeof prefKeys.listView>[0]) {
+export function useListView(page: Parameters<typeof prefKeys.listView>[0], { phoneChoosable = false } = {}) {
   const key = prefKeys.listView(page);
+  const phoneKey = prefKeys.listViewPhone(page);
   const isPhone = useIsPhone();
 
   const [chosen, setChosen] = useState<ViewMode>(() => storedView(readPref(key)));
+  const [phoneChosen, setPhoneChosen] = useState<ViewMode>(() => (readPref(phoneKey) === "table" ? "table" : "cards"));
 
   const setViewMode = (next: ViewMode) => {
-    setChosen(next);
-    writePref(key, next);
+    if (isPhone) {
+      setPhoneChosen(next);
+      writePref(phoneKey, next);
+    } else {
+      setChosen(next);
+      writePref(key, next);
+    }
   };
 
-  return { view: shownView(isPhone, chosen), setViewMode, choosable: !isPhone };
+  const view = isPhone && phoneChoosable ? phoneChosen : shownView(isPhone, chosen);
+  return { view, setViewMode, choosable: !isPhone || phoneChoosable };
 }
