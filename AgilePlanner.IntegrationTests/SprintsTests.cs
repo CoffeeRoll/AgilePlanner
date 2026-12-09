@@ -107,6 +107,34 @@ public class SprintsTests(AuthenticatedApi api)
         });
     }
 
+    /// <summary>
+    /// A row's pencil edits its sprint where it is, without opening the sprint's page.
+    /// </summary>
+    [Fact]
+    public async Task ASprintIsEditedFromItsRowInTheList()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var sprint = await _seed.SprintAsync(project, $"Before {Seed.Unique()}");
+        var renamed = $"After {Seed.Unique()}";
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ASprintIsEditedFromItsRowInTheList), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/sprints");
+            await page.GetByRole(AriaRole.Button, new() { Name = $"Edit {sprint.Name}", Exact = true }).ClickAsync();
+
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Edit sprint" });
+            await dialog.GetByLabel("Name").FillAsync(renamed);
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+
+            await Expect(dialog).ToBeHiddenAsync();
+            await Expect(Row(page, renamed)).ToBeVisibleAsync();
+            Assert.EndsWith($"/projects/{project.Id}/sprints", new Uri(page.Url).AbsolutePath);
+        });
+
+        Assert.Equal(renamed, (await _seed.GetSprintAsync(sprint.Id)).Name);
+    }
+
     [Fact]
     public async Task ASprintIsRenamedFromItsOwnPage()
     {

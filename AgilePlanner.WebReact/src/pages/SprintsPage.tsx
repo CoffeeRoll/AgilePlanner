@@ -27,9 +27,11 @@ import AddIcon from "@mui/icons-material/Add";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import ViewModuleIcon from "@mui/icons-material/ViewModule";
+import EditIcon from "@mui/icons-material/Edit";
 import { useGetProjectQuery, useGetSprintsQuery } from "../store/api";
-import { isProjectAdmin } from "../permissions";
+import { canEditProject, isProjectAdmin } from "../permissions";
 import NewSprintDialog from "../components/NewSprintDialog";
+import EditSprintDialog from "../components/EditSprintDialog";
 import PlanSprintsDialog from "../components/PlanSprintsDialog";
 import { useIsPhone } from "../hooks/useIsPhone";
 import { SprintStatus, type SprintDto } from "../types";
@@ -89,6 +91,8 @@ export default function SprintsPage() {
   // Which way of creating is open: one sprint, or several back to back.
   const [creating, setCreating] = useState<"one" | "several" | null>(null);
   const [createMenu, setCreateMenu] = useState<HTMLElement | null>(null);
+  // A row's pencil edits the sprint in place, as its own page's Edit does, without opening it.
+  const [editing, setEditing] = useState<SprintDto | null>(null);
   const chooseCreate = (how: "one" | "several") => {
     setCreateMenu(null);
     setCreating(how);
@@ -179,6 +183,7 @@ export default function SprintsPage() {
       </TitleRow>
       {creating === "one" && <NewSprintDialog projectId={projectId} sprints={sprints} onClose={() => setCreating(null)} />}
       {creating === "several" && <PlanSprintsDialog projectId={projectId} sprints={sprints} onClose={() => setCreating(null)} />}
+      {editing && <EditSprintDialog sprint={editing} requireDates={project?.enableSprints !== false} onClose={() => setEditing(null)} />}
       <Typography
         variant="body2"
         sx={{
@@ -334,6 +339,7 @@ export default function SprintsPage() {
                     {sortHeader("items", t("sprints.columns.items"), "right")}
                     {sortHeader("progress", t("sprints.columns.progress"))}
                     <TableCell>{t("sprints.columns.goal")}</TableCell>
+                    {canEditProject(project) && <TableCell padding="checkbox" />}
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -365,6 +371,22 @@ export default function SprintsPage() {
                           </Stack>
                         </TableCell>
                         <TableCell sx={{ color: "text.secondary" }}>{s.goal || "-"}</TableCell>
+                        {canEditProject(project) && (
+                          <TableCell padding="checkbox" sx={{ pr: 1 }}>
+                            <Tooltip title={t("sprints.detail.edit")}>
+                              <IconButton
+                                size="small"
+                                aria-label={t("sprints.editRow", { name: s.name })}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditing(s);
+                                }}
+                              >
+                                <EditIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          </TableCell>
+                        )}
                       </TableRow>
                     );
                   })}

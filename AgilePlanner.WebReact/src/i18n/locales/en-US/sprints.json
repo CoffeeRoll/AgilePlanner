@@ -75,6 +75,7 @@
     "progress": "Progress",
     "goal": "Goal"
   },
+  "editRow": "Edit {{name}}",
   "progressPoints": "{{done}}/{{total}} pts",
   "progressTasks": "{{done}}/{{total}} tasks",
   "empty": "empty",
