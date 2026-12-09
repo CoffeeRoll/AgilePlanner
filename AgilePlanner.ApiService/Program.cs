@@ -156,6 +156,11 @@ public partial class Program
         {
             options.AddPolicy(SpaCorsPolicy, policy =>
             {
+                // A cross-origin script reads only a few response headers unless the API names
+                // more. The app waits out a rate-limit refusal for as long as its Retry-After says
+                // (AgilePlanner.WebReact/src/rateLimit.ts), and without this it never sees one.
+                policy.WithExposedHeaders("Retry-After");
+
                 if (builder.Environment.IsDevelopment())
                 {
                     policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
