@@ -4,6 +4,7 @@ import { config } from "./config";
 import { i18n } from "./i18n";
 import { pluginNamespaces, setPluginCatalogs, type PluginCatalogs } from "./i18n/pluginTranslations";
 import { registerPlugins, type RegisteredPlugin } from "./plugin-registry";
+import { fetchPastRateLimit } from "./rateLimit";
 
 /**
  * Finds the frontend plugins and constructs them, before the app renders.
@@ -158,7 +159,7 @@ async function loadFromWorkspace(): Promise<RegisteredPlugin[]> {
 async function fetchTranslations(): Promise<Map<string, PluginCatalogs>> {
   const catalogs = new Map<string, PluginCatalogs>();
   try {
-    const response = await fetch(`${config.apiUrl}/api/v1/plugins/translations`);
+    const response = await fetchPastRateLimit(`${config.apiUrl}/api/v1/plugins/translations`);
     if (!response.ok) {
       console.error(`Could not list plugin translations (HTTP ${response.status}); plugins will show their English.`);
       return catalogs;
@@ -175,7 +176,7 @@ async function fetchTranslations(): Promise<Map<string, PluginCatalogs>> {
 }
 
 async function fetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url);
+  const response = await fetchPastRateLimit(url);
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} for ${url}`);
   }
@@ -194,7 +195,10 @@ async function loadFromServer(): Promise<RegisteredPlugin[]> {
 
   let manifests: FrontendPluginManifest[];
   try {
-    const response = await fetch(`${config.apiUrl}/api/v1/plugins/frontend`);
+    // Past the rate limiter, as every call the store makes is: asked for before anyone signs in, it
+    // counts against the address's smaller allowance, and a refusal here would start the app with
+    // no plugins and no word of why.
+    const response = await fetchPastRateLimit(`${config.apiUrl}/api/v1/plugins/frontend`);
     if (!response.ok) {
       console.error(`Could not list plugins (HTTP ${response.status}); continuing without them.`);
       return [];

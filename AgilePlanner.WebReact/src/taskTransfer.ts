@@ -13,6 +13,7 @@ import { config } from "./config";
 import { i18n } from "./i18n";
 import type { ImportResultDto, TaskExportOptions } from "./types";
 import { apiErrorMessage, apiMessageText } from "./apiError";
+import { fetchPastRateLimit } from "./rateLimit";
 
 export type ExportScope =
   | { kind: "project" }
@@ -75,7 +76,7 @@ export async function downloadTaskExport(
 ): Promise<void> {
   const params = new URLSearchParams({ ...exportScopeParams(scope), ...exportOptionParams(options) });
   const token = await getAccessToken();
-  const response = await fetch(
+  const response = await fetchPastRateLimit(
     `${config.apiUrl}/api/v1/projects/${projectId}/tasks/export?${params}`,
     { headers: token ? { Authorization: `Bearer ${token}` } : {} },
   );

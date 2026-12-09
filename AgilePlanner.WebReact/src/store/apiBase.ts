@@ -2,6 +2,7 @@ import { createApi, fetchBaseQuery, type BaseQueryFn } from "@reduxjs/toolkit/qu
 import type { FetchArgs, FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { clearSession, forceRefresh, getAccessToken } from "../auth";
 import { config } from "../config";
+import { isRateLimited, sendPastRateLimit } from "../rateLimit";
 
 const rawBaseQuery = fetchBaseQuery({
   // apiUrl="" -> "/api/v1" (same-origin via the container's nginx proxy); full URL in dev.
@@ -13,15 +14,28 @@ const rawBaseQuery = fetchBaseQuery({
   },
 });
 
+// A request the rate limiter refused is sent again once it has room, which is usually a second
+// later: the limiter refuses before anything runs, so a save is as safe to send again as a read
+// (rateLimit.ts). A plugin's own 429 is not the limiter's and is never sent again.
+const limitedBaseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = (args, apiCtx, extra) =>
+  sendPastRateLimit(
+    async () => rawBaseQuery(args, apiCtx, extra),
+    async (result) =>
+      result.error && isRateLimited(result.error.status, result.error.data)
+        ? { retryAfter: result.meta?.response?.headers.get("Retry-After") ?? null }
+        : null,
+    apiCtx.signal,
+  );
+
 // A 401 usually just means the access token lapsed mid-request (or was rejected for clock skew).
 // Force one refresh and retry before giving up: only a SECOND 401 - i.e. the refresh itself
 // couldn't produce a usable token - drops the session and bounces back to the login form. This
 // keeps a single expired request from logging the user out.
 const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (args, apiCtx, extra) => {
-  let result = await rawBaseQuery(args, apiCtx, extra);
+  let result = await limitedBaseQuery(args, apiCtx, extra);
   if (result.error && result.error.status === 401) {
     if (await forceRefresh()) {
-      result = await rawBaseQuery(args, apiCtx, extra);
+      result = await limitedBaseQuery(args, apiCtx, extra);
     }
     if (result.error && result.error.status === 401) {
       clearSession();
