@@ -139,13 +139,17 @@ export default function ContainersPage() {
     : new Set(pickedCards.map((p) => p.levelRank)).size === 1
       ? t("epics.parent.none", { level: seededName(leaving.name, leaving.nameKey) })
       : t("epics.containers.noContainer");
-  const togglePicked = (id: number) =>
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  // A new pick starts over from any failed move's message.
+  const pick = (next: Set<number>) => {
+    setMoveError(null);
+    setPicked(next);
+  };
+  const togglePicked = (id: number) => {
+    const next = new Set(picked);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    pick(next);
+  };
   const moveTo = (parentId: number | null) => {
     setMoveMenu(null);
     setMoveError(null);
@@ -275,40 +279,54 @@ export default function ContainersPage() {
 
   const bucketName = (b: (typeof buckets)[number]) => seededName(b.level.name, b.level.nameKey);
 
-  // What to do with the picked rows, above the flat table or the outline.
+  // Picks that include the top level have nowhere to go, and the strip says so.
+  const nowhere = picked.size > 0 && !moveOutLabel && destinations.length === 0;
+  const topPicked = projectLevels.find((l) => l.rank === Math.max(...pickedCards.map((p) => p.levelRank ?? 0)));
+
+  // What to do with the picked rows. It takes the health strip's place, at the same height, so
+  // picking a row moves nothing below it.
   const selectionBar = (
-    <>
-      {moveError && (
-        <Alert severity="error" onClose={() => setMoveError(null)} sx={{ m: 1 }}>
+    <Stack
+      direction="row"
+      spacing={1}
+      useFlexGap
+      sx={{ alignItems: "center", flexWrap: "wrap", width: "100%", px: 1, py: 0.25, borderRadius: 1, bgcolor: "action.selected" }}
+    >
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+        {t("epics.selection.picked", { n: picked.size })}
+      </Typography>
+      <Button
+        size="small"
+        variant="contained"
+        disabled={nowhere}
+        aria-describedby={nowhere ? "containers-move-nowhere" : undefined}
+        onClick={(e) => setMoveMenu(e.currentTarget)}
+      >
+        {t("epics.selection.moveTo")}
+      </Button>
+      <Button size="small" onClick={() => pick(new Set())}>
+        {t("epics.selection.clear")}
+      </Button>
+      {moveError ? (
+        <Typography variant="body2" role="alert" sx={{ color: "error.main" }}>
           {moveError}
-        </Alert>
+        </Typography>
+      ) : (
+        nowhere && (
+          <Typography id="containers-move-nowhere" variant="body2" sx={{ color: "text.secondary" }}>
+            {topPicked ? t("epics.selection.nowhereTop", { level: levelPlural(topPicked) }) : t("epics.selection.nowhere")}
+          </Typography>
+        )
       )}
-      {picked.size > 0 && (
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", px: 2, py: 1, bgcolor: "action.selected" }}>
-          <Typography variant="body2">{t("epics.selection.picked", { n: picked.size })}</Typography>
-          {/* Nowhere to go: picks on the top level, or mixed with nothing above them all. */}
-          <Button
-            size="small"
-            variant="contained"
-            disabled={!moveOutLabel && destinations.length === 0}
-            onClick={(e) => setMoveMenu(e.currentTarget)}
-          >
-            {t("epics.selection.moveTo")}
-          </Button>
-          <Button size="small" onClick={() => setPicked(new Set())}>
-            {t("epics.selection.clear")}
-          </Button>
-          <Menu anchorEl={moveMenu} open={moveMenu != null} onClose={() => setMoveMenu(null)} slotProps={{ paper: { sx: { maxHeight: 360 } } }}>
-            {moveOutLabel && <MenuItem onClick={() => moveTo(null)}>{moveOutLabel}</MenuItem>}
-            {destinations.map((c) => (
-              <MenuItem key={c.id} onClick={() => moveTo(c.id)}>
-                {cardRef(c)} · {c.title}
-              </MenuItem>
-            ))}
-          </Menu>
-        </Stack>
-      )}
-    </>
+      <Menu anchorEl={moveMenu} open={moveMenu != null} onClose={() => setMoveMenu(null)} slotProps={{ paper: { sx: { maxHeight: 360 } } }}>
+        {moveOutLabel && <MenuItem onClick={() => moveTo(null)}>{moveOutLabel}</MenuItem>}
+        {destinations.map((c) => (
+          <MenuItem key={c.id} onClick={() => moveTo(c.id)}>
+            {cardRef(c)} · {c.title}
+          </MenuItem>
+        ))}
+      </Menu>
+    </Stack>
   );
 
   return (
@@ -484,47 +502,52 @@ export default function ContainersPage() {
             )}
           </FilterBar>
 
-          {/* Health strip - clickable quick-filters. */}
-          <Stack
-            direction="row"
-            spacing={2}
-            useFlexGap
-            sx={{
-              flexWrap: "wrap",
-              mb: 2,
-              alignItems: "baseline"
-            }}>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
-              {t("epics.count", { count: health.total, ...names })}
-            </Typography>
-            <Typography
-              variant="body2"
-              onClick={() => setStatus(status === "open" ? "any" : "open")}
-              sx={{
-                color: "text.secondary",
-                cursor: "pointer"
-              }}>
-              {t("epics.health.open", { count: health.open })}
-            </Typography>
-            <Typography
-              variant="body2"
-              color={health.overdue ? "error.main" : "text.secondary"}
-              sx={{ cursor: "pointer" }}
-              onClick={() => setOverdueOnly((v) => !v)}
-            >
-              {t("epics.health.overdue", { count: health.overdue })}
-            </Typography>
-            <Typography
-              variant="body2"
-              color={health.empty ? "warning.main" : "text.secondary"}
-              sx={{ cursor: "pointer" }}
-              onClick={() => setContents(contents === "empty" ? "any" : "empty")}
-            >
-              {t("epics.health.empty", { count: health.empty })}
-            </Typography>
-          </Stack>
+          {/* The health strip, clickable quick-filters, or what to do with the picked rows. */}
+          <Box sx={{ display: "flex", alignItems: "center", minHeight: 36, mb: 1 }}>
+            {picked.size > 0 ? (
+              selectionBar
+            ) : (
+              <Stack
+                direction="row"
+                spacing={2}
+                useFlexGap
+                sx={{
+                  flexWrap: "wrap",
+                    alignItems: "baseline"
+                }}>
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
+                  {t("epics.count", { count: health.total, ...names })}
+                </Typography>
+                <Typography
+                  variant="body2"
+                  onClick={() => setStatus(status === "open" ? "any" : "open")}
+                  sx={{
+                    color: "text.secondary",
+                    cursor: "pointer"
+                  }}>
+                  {t("epics.health.open", { count: health.open })}
+                </Typography>
+                <Typography
+                  variant="body2"
+                  color={health.overdue ? "error.main" : "text.secondary"}
+                  sx={{ cursor: "pointer" }}
+                  onClick={() => setOverdueOnly((v) => !v)}
+                >
+                  {t("epics.health.overdue", { count: health.overdue })}
+                </Typography>
+                <Typography
+                  variant="body2"
+                  color={health.empty ? "warning.main" : "text.secondary"}
+                  sx={{ cursor: "pointer" }}
+                  onClick={() => setContents(contents === "empty" ? "any" : "empty")}
+                >
+                  {t("epics.health.empty", { count: health.empty })}
+                </Typography>
+              </Stack>
+            )}
+          </Box>
 
           {shown.length === 0 && (outlined || buckets.length === 0) ? (
             <Paper variant="outlined" sx={{ p: 3, textAlign: "center" }}>
@@ -560,8 +583,7 @@ export default function ContainersPage() {
                   ? {
                       picked,
                       toggle: togglePicked,
-                      setAll: (on) => setPicked(on ? new Set(shown.map((s) => s.id)) : new Set()),
-                      bar: selectionBar,
+                      setAll: (on) => pick(on ? new Set(shown.map((s) => s.id)) : new Set()),
                     }
                   : undefined
               }
@@ -587,7 +609,6 @@ export default function ContainersPage() {
             </Box>
           ) : (
             <Paper variant="outlined" sx={{ overflowX: "auto" }}>
-              {selectionBar}
               <Table size="small">
                 <TableHead>
                   <TableRow>
@@ -597,7 +618,7 @@ export default function ContainersPage() {
                           size="small"
                           checked={shown.length > 0 && shown.every((e) => picked.has(e.id))}
                           indeterminate={picked.size > 0 && !shown.every((e) => picked.has(e.id))}
-                          onChange={(e) => setPicked(e.target.checked ? new Set(shown.map((s) => s.id)) : new Set())}
+                          onChange={(e) => pick(e.target.checked ? new Set(shown.map((s) => s.id)) : new Set())}
                           slotProps={{ input: { "aria-label": t("epics.selection.all") } }}
                         />
                       </TableCell>

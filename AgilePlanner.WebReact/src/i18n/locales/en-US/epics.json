@@ -45,6 +45,8 @@
     "picked": "{{n}} selected",
     "moveTo": "Move to…",
     "clear": "Clear",
+    "nowhereTop": "{{level}} are the top level, so nothing can hold them.",
+    "nowhere": "Nothing can hold every row selected.",
     "all": "Select every row shown",
     "one": "Select {{title}}"
   },

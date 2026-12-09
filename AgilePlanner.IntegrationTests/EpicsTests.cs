@@ -128,7 +128,8 @@ public class EpicsTests(AuthenticatedApi api)
 
     /// <summary>
     /// An epic picked with a feature has nothing in the project above both, so there is nowhere to
-    /// move them, rather than an empty menu.
+    /// move them, rather than an empty menu, and the row of actions says why. That row takes the
+    /// place of the counts above the table, so picking moves no row of it.
     /// </summary>
     [Fact]
     public async Task PicksFromTwoLevelsWithNothingAboveBothCannotMove()
@@ -144,10 +145,15 @@ public class EpicsTests(AuthenticatedApi api)
             var main = page.GetByRole(AriaRole.Main);
             var move = main.GetByRole(AriaRole.Button, new() { Name = "Move to\u2026", Exact = true });
 
+            var featureRow = main.GetByRole(AriaRole.Row).Filter(new() { HasText = feature.Title });
+            var before = (await featureRow.BoundingBoxAsync())!.Y;
+
             await main.GetByRole(AriaRole.Checkbox, new() { Name = $"Select {feature.Title}", Exact = true }).CheckAsync();
             await Expect(move).ToBeEnabledAsync();
+            Assert.Equal(before, (await featureRow.BoundingBoxAsync())!.Y);
             await main.GetByRole(AriaRole.Checkbox, new() { Name = $"Select {epic.Title}", Exact = true }).CheckAsync();
             await Expect(move).ToBeDisabledAsync();
+            await Expect(move).ToHaveAccessibleDescriptionAsync("Epics are the top level, so nothing can hold them.");
         });
     }
 

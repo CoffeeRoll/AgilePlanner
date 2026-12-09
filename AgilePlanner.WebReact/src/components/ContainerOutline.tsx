@@ -67,16 +67,12 @@ interface Props {
   canEdit: boolean;
   /** The project's card types, which say what each container may hold. */
   cardTypes: readonly CardTypeDefinitionDto[];
-  /**
-   * Picking containers to move together, as in the flat table, for someone who can edit. `bar`
-   * is the page's row of what to do with them, drawn above the rows.
-   */
+  /** Picking containers to move together, as in the flat table, for someone who can edit. */
   selection?: {
     picked: ReadonlySet<number>;
     toggle: (id: number) => void;
     /** Every container that matches, or none. */
     setAll: (all: boolean) => void;
-    bar: ReactNode;
   };
 }
 
@@ -211,7 +207,6 @@ export default function ContainerOutline({
   return (
     <>
       <Paper variant="outlined" sx={{ overflowX: "auto" }}>
-        {picking?.bar}
         <Table size="small" role="treegrid" aria-label={t("epics.outline.label")}>
           {!compact && (
             <TableHead>
