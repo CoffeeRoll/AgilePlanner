@@ -353,6 +353,7 @@ phase added the browser tests its "Done when" names, in `SprintsTests`, `EpicsTe
 | "Each sprint still raises its own lifecycle event" | No event on creation, for one sprint or many | Creating a sprint has never raised one. Activating and completing do. A "created" event is a change of its own |
 | End is the start plus the last sprint's length | A length counts its first and last day | Counted from start to end, two weeks from a Monday ended on a Monday, and each sprint of a run began a weekday later than the one before |
 | A phone shows the outline (S6) | A phone opens Containers as cards, and its view switch offers the outline. The choice made at a phone's width is remembered apart from a desktop's | `MobileLayout.md` D3 gives phones cards first, and the outline is one tap away |
+| The depth control from the timeline, `Show: [Epics] [+ Features] [+ Work]` | One "Expand all" / "Collapse all" button in the outline's header. It opens every container that holds something | It is how the planning page's columns expand. Each row's chevron already opens one level at a time |
 | A strip above the first row takes a container out | While a row in a container is dragged, the header row becomes the strip | At the header's own height, nothing under the pointer moves when the drag starts |
 | On a phone, a row's menu has "Move to..." | Each row has a "Move" button that opens the same dialog | A phone row has no menu, and one action does not need one |
 | "New" opens the quick-add dialog | A form of its own (`NewContainerDialog`): title, type when a level has several, and parent | Quick add places a card in a sprint, a board cell or an epic, and its rules take a container out of an epic, so it cannot put a feature in one. A parent picker there would change every quick add |
@@ -368,5 +369,10 @@ phase added the browser tests its "Done when" names, in `SprintsTests`, `EpicsTe
   selection tests ran on the outline as soon as it became the default.
 - **"Plan several" offers whole weeks**, one to four, and the last sprint's length when that is not
   a whole number of weeks.
+- **A sprint is edited from its row.** Each row of the sprints table ends in a pencil that opens
+  the edit dialog in place, so dates change without opening the sprint.
+- **Picking rows moves nothing.** The row of actions for picked containers takes the place of the
+  counts above the table, at the same height. When the picks include the top level, it says why
+  "Move to..." is disabled.
 - **Every move gets its own notice.** A move made while the last notice showed would otherwise
   inherit its timer, and the click a drag makes would close it, Undo and all.
