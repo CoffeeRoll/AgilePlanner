@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using AgilePlanner.Dtos.Planner;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
@@ -30,7 +31,6 @@ public class EpicsTests(AuthenticatedApi api)
         await browser.RunAsync(nameof(TheListShowsOpenEpicsWithTheirProgressAndClosedOnesOnRequest), async page =>
         {
             await page.GotoAsync($"/projects/{project.Id}/epics");
-            await page.GetByRole(AriaRole.Button, new() { Name = "Table view", Exact = true }).ClickAsync();
 
             await Expect(Row(page, open.Title)).ToContainTextAsync("0/3 pts");
             await Expect(Row(page, closed.Title)).ToHaveCountAsync(0);
@@ -83,7 +83,6 @@ public class EpicsTests(AuthenticatedApi api)
             await page.GetByRole(AriaRole.Navigation).GetByRole(AriaRole.Link, new() { Name = "Containers", Exact = true }).ClickAsync();
             var main = page.GetByRole(AriaRole.Main);
             await Expect(main.GetByRole(AriaRole.Heading, new() { Name = "Containers", Exact = true })).ToBeVisibleAsync();
-            await page.GetByRole(AriaRole.Button, new() { Name = "Table view", Exact = true }).ClickAsync();
             await Expect(Row(page, epic.Title)).ToContainTextAsync("Epic");
             await Expect(Row(page, feature.Title)).ToContainTextAsync("Feature");
 
@@ -111,7 +110,6 @@ public class EpicsTests(AuthenticatedApi api)
         {
             await page.GotoAsync($"/projects/{project.Id}/containers");
             var main = page.GetByRole(AriaRole.Main);
-            await page.GetByRole(AriaRole.Button, new() { Name = "Table view", Exact = true }).ClickAsync();
             // One level shows the column for the level above, where the move shows.
             await ChooseTypeAsync(page, "Features");
 
@@ -144,7 +142,6 @@ public class EpicsTests(AuthenticatedApi api)
         {
             await page.GotoAsync($"/projects/{project.Id}/containers");
             var main = page.GetByRole(AriaRole.Main);
-            await page.GetByRole(AriaRole.Button, new() { Name = "Table view", Exact = true }).ClickAsync();
             var move = main.GetByRole(AriaRole.Button, new() { Name = "Move to\u2026", Exact = true });
 
             await main.GetByRole(AriaRole.Checkbox, new() { Name = $"Select {feature.Title}", Exact = true }).CheckAsync();
@@ -176,6 +173,123 @@ public class EpicsTests(AuthenticatedApi api)
             await Expect(main.GetByText("Work in no Epic (1)")).ToBeVisibleAsync();
             await Expect(main.GetByText(outside.Title)).ToBeVisibleAsync();
             await Expect(main.GetByText(inside.Title)).ToHaveCountAsync(0);
+        });
+    }
+
+    // ------------------------------------------------------------------ the outline
+
+    private static ILocator Outline(IPage page) => page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Treegrid);
+
+    private static ILocator OutlineRow(IPage page, string title) =>
+        Outline(page).GetByRole(AriaRole.Row).Filter(new() { HasText = title });
+
+    /// <summary>
+    /// An epic holding a feature holding a story, and a feature in no epic.
+    /// </summary>
+    private async Task<(CardDto Epic, CardDto Feature, CardDto Story, CardDto Loose)> NestedAsync(ProjectDto project)
+    {
+        var word = Seed.Unique();
+        var epic = await _seed.EpicAsync(project, $"Epic {word}");
+        var feature = await _seed.CardAsync(project, $"Feature {word}", c =>
+        {
+            c.Type = (int)Seed.CardType.Feature;
+            c.ParentId = epic.Id;
+        });
+        var story = await _seed.CardAsync(project, $"Story {word}", c =>
+        {
+            c.ParentId = feature.Id;
+            c.StoryPoints = 3;
+        });
+        var loose = await _seed.CardAsync(project, $"Loose {word}", c => c.Type = (int)Seed.CardType.Feature);
+        return (epic, feature, story, loose);
+    }
+
+    /// <summary>
+    /// With every level shown, the table is an outline: top rows closed on a first visit, each
+    /// opening to its containers and then its work, and left as it was on the next visit. The depth
+    /// control opens or closes a whole level.
+    /// </summary>
+    [Fact]
+    public async Task TheOutlineOpensToTheWorkAndRemembersItsRows()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var (epic, feature, story, loose) = await NestedAsync(project);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(TheOutlineOpensToTheWorkAndRemembersItsRows), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/containers");
+            await Expect(OutlineRow(page, epic.Title)).ToHaveAttributeAsync("aria-expanded", "false");
+            await Expect(OutlineRow(page, loose.Title)).ToHaveAttributeAsync("aria-level", "1");
+            await Expect(OutlineRow(page, feature.Title)).ToHaveCountAsync(0);
+
+            await Outline(page).GetByRole(AriaRole.Button, new() { Name = $"Open {epic.Title}" }).ClickAsync();
+            await Expect(OutlineRow(page, feature.Title)).ToHaveAttributeAsync("aria-level", "2");
+            await Outline(page).GetByRole(AriaRole.Button, new() { Name = $"Open {feature.Title}" }).ClickAsync();
+            await Expect(OutlineRow(page, story.Title)).ToHaveAttributeAsync("aria-level", "3");
+            await Expect(OutlineRow(page, story.Title)).ToContainTextAsync("3 pts");
+
+            await page.ReloadAsync();
+            await Expect(OutlineRow(page, story.Title)).ToBeVisibleAsync();
+
+            var depth = page.GetByRole(AriaRole.Group, new() { Name = "Show", Exact = true });
+            await depth.GetByRole(AriaRole.Button, new() { Name = "Epics", Exact = true }).ClickAsync();
+            await Expect(OutlineRow(page, feature.Title)).ToHaveCountAsync(0);
+            await depth.GetByRole(AriaRole.Button, new() { Name = "+ Work", Exact = true }).ClickAsync();
+            await Expect(OutlineRow(page, story.Title)).ToBeVisibleAsync();
+
+            await OutlineRow(page, story.Title).ClickAsync();
+            await page.WaitForURLAsync($"**/cards/{story.ProjectKey}-{story.Number}");
+        });
+    }
+
+    /// <summary>
+    /// The outline is a tree grid: the arrows move between rows, Right opens a row and Left closes
+    /// it or steps out to the row holding it.
+    /// </summary>
+    [Fact]
+    public async Task TheOutlineIsWalkedWithTheArrowKeys()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var (epic, feature, _, _) = await NestedAsync(project);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(TheOutlineIsWalkedWithTheArrowKeys), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/containers");
+            var epicRow = OutlineRow(page, epic.Title);
+            await epicRow.FocusAsync();
+
+            await page.Keyboard.PressAsync("ArrowRight");
+            await Expect(epicRow).ToHaveAttributeAsync("aria-expanded", "true");
+            await page.Keyboard.PressAsync("ArrowDown");
+            await Expect(OutlineRow(page, feature.Title)).ToBeFocusedAsync();
+            await page.Keyboard.PressAsync("ArrowLeft");
+            await Expect(epicRow).ToBeFocusedAsync();
+            await page.Keyboard.PressAsync("ArrowLeft");
+            await Expect(epicRow).ToHaveAttributeAsync("aria-expanded", "false");
+            await Expect(OutlineRow(page, feature.Title)).ToHaveCountAsync(0);
+        });
+    }
+
+    /// <summary>
+    /// A search keeps the containers above a match on screen, muted, and opens the way down to it.
+    /// </summary>
+    [Fact]
+    public async Task ASearchShowsAMatchInsideTheContainersAboveIt()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var (epic, feature, _, loose) = await NestedAsync(project);
+        var browser = await api.BrowserAsync();
+
+        await browser.RunAsync(nameof(ASearchShowsAMatchInsideTheContainersAboveIt), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/containers");
+            await page.GetByRole(AriaRole.Main).GetByPlaceholder("Search containers").FillAsync(feature.Title);
+
+            await Expect(OutlineRow(page, feature.Title)).ToHaveAttributeAsync("aria-level", "2");
+            await Expect(OutlineRow(page, epic.Title)).ToHaveCSSAsync("opacity", "0.55");
+            await Expect(OutlineRow(page, loose.Title)).ToHaveCountAsync(0);
         });
     }
 

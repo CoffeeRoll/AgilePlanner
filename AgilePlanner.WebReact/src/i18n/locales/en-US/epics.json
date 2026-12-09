@@ -45,7 +45,17 @@
   "view": {
     "label": "View mode",
     "table": "Table view",
+    "outline": "Outline view",
     "cards": "Card view"
+  },
+  "outline": {
+    "label": "Containers and their work",
+    "depth": "Show",
+    "depthMore": "+ {{level}}",
+    "open": "Open {{title}}",
+    "close": "Close {{title}}",
+    "points_one": "{{count}} pt",
+    "points_other": "{{count}} pts"
   },
   "count_one": "{{count}} {{level}}",
   "count_other": "{{count}} {{levels}}",

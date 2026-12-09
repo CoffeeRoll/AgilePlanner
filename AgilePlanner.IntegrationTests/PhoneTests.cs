@@ -573,4 +573,37 @@ public class PhoneTests(AuthenticatedApi api)
 
         Assert.Equal(feature.Id, (await _seed.GetCardAsync(story.Id)).ParentId);
     }
+
+    /// <summary>
+    /// A phone starts the Containers page on cards, and can switch to the outline: an indented list
+    /// that opens to what is inside, still a phone's width (Specs/SprintAndContainerPages.md S6).
+    /// </summary>
+    [Fact]
+    public async Task APhoneOpensTheContainersOutline()
+    {
+        var project = await _seed.ProjectAsync(Seed.ProjectType.Scrum);
+        var epic = await _seed.EpicAsync(project, $"Epic {Seed.Unique()}");
+        var feature = await _seed.CardAsync(project, $"Feature {Seed.Unique()} with a title long enough to wrap", c =>
+        {
+            c.Type = (int)Seed.CardType.Feature;
+            c.ParentId = epic.Id;
+        });
+
+        await RunOnPhoneAsync(nameof(APhoneOpensTheContainersOutline), async page =>
+        {
+            await page.GotoAsync($"/projects/{project.Id}/containers");
+            var main = page.GetByRole(AriaRole.Main);
+            await Expect(main.GetByText(epic.Title)).ToBeVisibleAsync();
+            await Expect(main.GetByRole(AriaRole.Treegrid)).ToHaveCountAsync(0);
+
+            await main.GetByRole(AriaRole.Button, new() { Name = "Show filters" }).ClickAsync();
+            await main.GetByRole(AriaRole.Button, new() { Name = "Outline view" }).ClickAsync();
+            var outline = main.GetByRole(AriaRole.Treegrid);
+            await outline.GetByRole(AriaRole.Button, new() { Name = $"Open {epic.Title}" }).ClickAsync();
+            await Expect(outline.GetByRole(AriaRole.Row).Filter(new() { HasText = feature.Title })).ToBeVisibleAsync();
+
+            var width = await page.EvaluateAsync<int>("() => document.documentElement.scrollWidth");
+            Assert.True(width <= WebBrowser.PhoneViewport.Width, $"The outline is {width}px wide on a phone.");
+        });
+    }
 }
