@@ -9,6 +9,8 @@ import { ancestorsOf } from "../containerOutline";
 
 /** What the outline says after a move or a failure; a move can be undone. */
 export interface OutlineNotice {
+  /** New for every notice, so each one is shown afresh, with its own time on screen. */
+  id: number;
   text: string;
   undo?: () => void;
 }
@@ -40,7 +42,8 @@ export function useOutlineMoves({
   const [assignCardParent] = useAssignCardParentMutation();
   const [dragged, setDragged] = useState<CardDto | null>(null);
   const [over, setOver] = useState<number | "out" | null>(null);
-  const [notice, setNotice] = useState<OutlineNotice | null>(null);
+  const [notice, setNoticeState] = useState<OutlineNotice | null>(null);
+  const setNotice = (next: Omit<OutlineNotice, "id">) => setNoticeState({ ...next, id: Date.now() });
 
   const typeOf = (c: CardDto) => cardTypes.find((x) => x.type === c.type);
   const byId = new Map(containers.map((c) => [c.id, c]));
@@ -103,7 +106,7 @@ export function useOutlineMoves({
     dragged,
     over,
     notice,
-    clearNotice: () => setNotice(null),
+    clearNotice: () => setNoticeState(null),
     move,
     mayLeave,
     /** Props that let a row be dragged, when `enabled`. */

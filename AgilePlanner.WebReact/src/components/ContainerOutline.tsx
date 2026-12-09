@@ -406,10 +406,15 @@ export default function ContainerOutline({
           onClose={() => setMoving(null)}
         />
       )}
+      {/* Keyed by the notice, so a move made while one shows gets its own time on screen. A click
+          elsewhere, a drag's above all, leaves it showing: only its time or its own buttons end it. */}
       <Snackbar
+        key={moves.notice?.id}
         open={moves.notice != null}
         autoHideDuration={moves.notice?.undo ? 8000 : 4000}
-        onClose={moves.clearNotice}
+        onClose={(_, reason) => {
+          if (reason !== "clickaway") moves.clearNotice();
+        }}
         message={moves.notice?.text}
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
         action={
